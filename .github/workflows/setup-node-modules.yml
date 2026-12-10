@@ -65,7 +65,8 @@ on:
       runner_provider:
         description: >-
           Runner provider forwarded from the caller. Leave empty to defer to the repo
-          NAMESPACE_RUNNER_* Actions variables (see .github/CONTRIBUTING.md).
+          NAMESPACE_RUNNER_* Actions variables (see .github/CONTRIBUTING.md). Only used
+          when `platform` is empty; iOS and Android always run on Namespace.
         required: false
         type: string
         default: ''
@@ -104,15 +105,11 @@ jobs:
     # Platform-specific runner to match consumer (build needs same OS for native deps/symlinks)
     runs-on: >-
       ${{
+        inputs.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' ||
+        inputs.platform == 'android' && 'namespace-profile-metamask-android-build' ||
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
-         (inputs.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS ||
-          inputs.platform == 'android' && vars.NAMESPACE_RUNNER_ANDROID ||
-          inputs.platform != 'ios' && inputs.platform != 'android' && vars.NAMESPACE_RUNNER_LINUX) ||
-         vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
-        (inputs.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' ||
-         (inputs.platform == 'android' && 'namespace-profile-metamask-android-build' || 'namespace-profile-metamask-ci-linux')) ||
-        (inputs.platform == 'ios' && 'ghcr.io/cirruslabs/macos-runner:tahoe-xl' ||
-         (inputs.platform == 'android' && 'ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg' || 'ubuntu-latest'))
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux' || 'ubuntu-latest'
       }}
     permissions:
       contents: read
@@ -122,11 +119,9 @@ jobs:
       # directly, or a provider set through the repo variables would be ignored.
       RESOLVED_RUNNER_PROVIDER: >-
         ${{
+          (inputs.platform == 'ios' || inputs.platform == 'android') && 'namespace' ||
           inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
-          (inputs.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS ||
-           inputs.platform == 'android' && vars.NAMESPACE_RUNNER_ANDROID ||
-           inputs.platform != 'ios' && inputs.platform != 'android' && vars.NAMESPACE_RUNNER_LINUX) ||
-          vars.NAMESPACE_RUNNER_PROVIDER || 'current'
+          vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current'
         }}
       # Must match build.yml's CACHE_GENERATION; the two compose the same cache key.
       CACHE_GENERATION: v2
@@ -181,7 +176,6 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && (inputs.platform == 'android' && 'yarn' || (inputs.platform == 'ios' && 'yarn') || '') || '' }}
 
       - name: Setup Ruby (iOS)
         if: inputs.platform == 'ios'

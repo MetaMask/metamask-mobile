@@ -161,7 +161,6 @@ jobs:
       signing_aws_secret: ${{ steps.config.outputs.signing_aws_secret }}
       signing_android_keystore_path: ${{ steps.config.outputs.signing_android_keystore_path }}
       script_name: ${{ steps.config.outputs.script_name }}
-      build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
       checkout_ref_for_setup: ${{ inputs.source_branch }}
       should_cache: ${{ (startsWith(github.ref_name, 'release/') || github.event_name == 'workflow_dispatch') && steps.cache-mode.outputs.mode == 'write' }}
       cache_mode: ${{ steps.cache-mode.outputs.mode }}
@@ -237,27 +236,6 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'script_name=' + (build.script_name || process.env.BUILD_NAME) + '\n');
           "
 
-      # Only unsigned, dev-signed and UAT-signed builds honour the runner_provider input. Any other
-      # signer (production, RC, or one added later) takes its runner provider from the repo
-      # NAMESPACE_RUNNER_* variables only, so the dispatcher cannot move it to another provider.
-      - name: Resolve build runner provider
-        id: build-runner-provider
-        env:
-          SIGNING_AWS_SECRET: ${{ steps.config.outputs.signing_aws_secret }}
-          RUNNER_PROVIDER_INPUT: ${{ inputs.runner_provider }}
-        run: |
-          case "$SIGNING_AWS_SECRET" in
-            ''|*-dev-signer*|*-uat-signer*)
-              echo "runner_provider=${RUNNER_PROVIDER_INPUT}" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              if [ -n "$RUNNER_PROVIDER_INPUT" ] && [ "$RUNNER_PROVIDER_INPUT" != 'inherit' ]; then
-                echo "::warning::Ignoring runner_provider '${RUNNER_PROVIDER_INPUT}': ${SIGNING_AWS_SECRET} builds use the repo NAMESPACE_RUNNER_* variables."
-              fi
-              echo "runner_provider=" >> "$GITHUB_OUTPUT"
-              ;;
-          esac
-
   # Setup dependencies (no secrets) - uses reusable workflow on platform-specific runner
   setup-dependencies:
     name: Setup Dependencies (${{ matrix.platform }})
@@ -281,8 +259,6 @@ jobs:
       upload-artifact: ${{ needs.prepare.outputs.should_cache != 'true' }}
       artifact-name: node-modules-${{ inputs.build_name }}-${{ matrix.platform }}
       artifact-retention-days: 1
-      # Must match the build job's provider: the node_modules tarball/cache is only valid on the same fleet.
-      runner_provider: ${{ needs.prepare.outputs.build_runner_provider }}
       cache_mode: ${{ needs.prepare.outputs.cache_mode }}
 
   # Build
@@ -293,49 +269,17 @@ jobs:
     strategy:
       matrix:
         platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
-    # Namespace: per-platform build profiles. Cirrus fallback: lg (large) runner for the
-    # 8GB Gradle heap on Android, macOS Tahoe for iOS (has Xcode 26.x).
-    runs-on: >-
-      ${{
-        (needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
-         (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
-         vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
-        (matrix.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build') ||
-        (matrix.platform == 'ios' && 'ghcr.io/cirruslabs/macos-runner:tahoe-xl' || 'ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg')
-      }}
+    runs-on: ${{ matrix.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build' }}
     environment: ${{ needs.prepare.outputs.github_environment }}
     permissions:
       contents: read
       id-token: write # AWS OIDC role assumption for signing certificates
     env:
-      # Effective provider for this job. Steps must test this, never inputs.runner_provider
-      # directly, or a provider set through the repo variables would be ignored.
-      RESOLVED_RUNNER_PROVIDER: >-
-        ${{
-          needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
-          (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
-          vars.NAMESPACE_RUNNER_PROVIDER || 'current'
-        }}
-      # Namespace runners use the standard runner home; Cirrus images run as `admin`.
-      # Cannot reference RESOLVED_RUNNER_PROVIDER: env entries in the same block are
-      # not visible to each other.
-      GRADLE_USER_HOME: >-
-        ${{
-          (needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
-           (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
-           vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
-          '/home/runner/_work/.gradle' || '/home/admin/_work/.gradle'
-        }}
+      GRADLE_USER_HOME: /home/runner/_work/.gradle
       # Must match setup-node-modules.yml's CACHE_GENERATION; the two compose the same cache key.
       CACHE_GENERATION: v2
     steps:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
-        with:
-          ref: ${{ inputs.source_branch }}
-          submodules: recursive
-      - uses: actions/checkout@v6
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           ref: ${{ inputs.source_branch }}
           submodules: recursive
@@ -534,7 +478,7 @@ jobs:
             node -e "require('fs').writeFileSync('ios/debug.xcconfig',''); require('fs').writeFileSync('ios/release.xcconfig','');"
             yarn pod:install
 
-      # Android only: minimal env (SDK is pre-installed on Cirrus runner)
+      # Android only: minimal env (SDK is pre-installed on the runner image)
       - name: Set Android environment variables
         if: matrix.platform == 'android'
         run: |
@@ -555,33 +499,13 @@ jobs:
         run: cp android/gradle.properties.release android/gradle.properties
 
       - name: Configure Namespace Gradle cache (Android)
-        if: ${{ matrix.platform == 'android' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' && needs.prepare.outputs.cache_mode == 'write' }}
+        if: ${{ matrix.platform == 'android' && needs.prepare.outputs.cache_mode == 'write' }}
         uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1.4.3
         with:
           cache: gradle
           path: |
             ${{ env.GRADLE_USER_HOME }}/caches
             ${{ env.GRADLE_USER_HOME }}/wrapper
-
-      # Rollback (`current`) arm only; Namespace runners use the cache volume above.
-      - name: Restore Gradle dependencies from branch cache (Android)
-        if: ${{ matrix.platform == 'android' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare.outputs.cache_mode != 'none' }}
-        id: gradle-cache-restore
-        uses: cirruslabs/cache@bba69c6578b863ad0398ad40567bd2ef70290fe0 # v4
-        with:
-          path: |
-            ~/_work/.gradle/caches
-            ~/_work/.gradle/wrapper
-          key: gradle-release-${{ github.ref_name }}-${{ env.CACHE_GENERATION }}-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-
-      - name: Restore Gradle dependencies from main cache (Android)
-        if: ${{ matrix.platform == 'android' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' && needs.prepare.outputs.cache_mode != 'none' && steps.gradle-cache-restore.outputs.cache-hit != 'true' && github.ref_name != 'main' }}
-        uses: cirruslabs/cache/restore@bba69c6578b863ad0398ad40567bd2ef70290fe0 # v4
-        with:
-          path: |
-            ~/_work/.gradle/caches
-            ~/_work/.gradle/wrapper
-          key: gradle-release-main-${{ env.CACHE_GENERATION }}-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
 
       # iOS: Clean up any existing keychains from previous runs
       - name: Clean up existing keychains
