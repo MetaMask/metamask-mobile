@@ -1,3 +1,4 @@
+import Logger from '../../../../../util/Logger';
 import {
   BASE_DEPOSIT_NETWORK,
   BASE_SEPOLIA_DEPOSIT_NETWORK,
@@ -14,11 +15,15 @@ import {
   checkDepositPlan as checkPlan,
   type DepositPlanExpectation,
 } from './checkDepositPlan';
-
 import {
   depositTestVerification,
   signTestDeposit,
 } from './depositSignature.testUtils';
+
+jest.mock('../../../../../util/Logger', () => ({
+  error: jest.fn(),
+  log: jest.fn(),
+}));
 
 const NOW = Date.parse('2026-11-13T12:00:00.000Z');
 const DEPOSIT_ADDRESS: PredictHex =
@@ -86,6 +91,10 @@ const checkDepositPlan = async (
   });
 
 describe('checkDepositPlan', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('accepts a plan that matches on every field and answers it', async () => {
     expect(await checkDepositPlan(deposit(), expected())).toStrictEqual({
       ok: true,
@@ -120,8 +129,34 @@ describe('checkDepositPlan', () => {
     });
   });
 
-  it('refuses a signed plan when MetaMask Auth cannot read the profile', async () => {
-    const result = await checkPlan(deposit(), expected(), {
+  it.each(['flags-not-loaded', 'venue-disabled'] as const)(
+    'refuses the plan without alerting when the key set is %s',
+    async (reason) => {
+      const operation = deposit();
+
+      const result = await checkPlan(operation, expected(), {
+        ...depositTestVerification,
+        getSigningKeySet: () => ({ status: 'unverified', reason }),
+        now: () => NOW,
+      });
+
+      expect(result).toStrictEqual({
+        ok: false,
+        reason: 'signature_unverified',
+        signatureReason: reason,
+      });
+      expect(Logger.log).toHaveBeenCalledWith(expect.any(String), {
+        operationId: operation.operationId,
+        reason,
+      });
+      expect(Logger.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a signed plan without alerting when MetaMask Auth cannot read the profile', async () => {
+    const operation = deposit();
+
+    const result = await checkPlan(operation, expected(), {
       ...depositTestVerification,
       getExpectedSubject: async () => {
         throw new Error('Session unavailable');
@@ -133,6 +168,31 @@ describe('checkDepositPlan', () => {
       ok: false,
       reason: 'signature_unverified',
       signatureReason: 'missing-expected-subject',
+    });
+    expect(Logger.log).toHaveBeenCalledWith(expect.any(String), {
+      operationId: operation.operationId,
+      reason: 'missing-expected-subject',
+    });
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
+
+  it('alerts when the signed subject does not match the active profile', async () => {
+    const operation = deposit();
+
+    const result = await checkPlan(operation, expected(), {
+      ...depositTestVerification,
+      getExpectedSubject: async () => 'different-test-profile',
+      now: () => NOW,
+    });
+
+    expect(result).toStrictEqual({
+      ok: false,
+      reason: 'signature_unverified',
+      signatureReason: 'user-mismatch',
+    });
+    expect(Logger.error).toHaveBeenCalledWith(expect.any(Error), {
+      tags: { feature: 'predict', venue: 'kalshi', reason: 'user-mismatch' },
+      extras: { operationId: operation.operationId },
     });
   });
 

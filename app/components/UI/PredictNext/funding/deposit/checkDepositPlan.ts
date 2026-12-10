@@ -80,6 +80,13 @@ export type DepositPlanCheck =
       signatureReason: DepositSignatureFailureReason;
     };
 
+const NON_ALERTING_SIGNATURE_REASONS = new Set<DepositSignatureFailureReason>([
+  'expired',
+  'flags-not-loaded',
+  'venue-disabled',
+  'missing-expected-subject',
+]);
+
 const sameAddress = (a: string, b: string): boolean =>
   a.toLowerCase() === b.toLowerCase();
 
@@ -147,8 +154,8 @@ export const checkDepositPlan = async (
   if (verification.status !== 'verified') {
     const { reason } = verification;
     // The verifier already alerts for unusable key configuration.
-    if (reason === 'expired') {
-      Logger.log('PredictNext: Kalshi deposit signature expired', {
+    if (NON_ALERTING_SIGNATURE_REASONS.has(reason)) {
+      Logger.log('PredictNext: Kalshi deposit signature not verified', {
         operationId,
         reason,
       });
