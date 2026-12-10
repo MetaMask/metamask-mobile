@@ -70,7 +70,8 @@ sign_android() {
     echo "::error::Keystore not found at ${ks}"
     exit 1
   fi
-  trap 'rm -f "$ks" "${SIGNING_ENV_FILE:-}"' EXIT
+  ANDROID_KS_TO_CLEANUP="$ks"
+  trap 'rm -f "${ANDROID_KS_TO_CLEANUP:-}" "${SIGNING_ENV_FILE:-}"' EXIT
 
   local sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
   local apksigner
