@@ -262,6 +262,12 @@ export interface PackPartnerReceipt {
   memo: string;
 }
 
+/** Read one wallet receipt by operation ID or page through its pending receipts. */
+type WalletReceiptQuery = { wallet: string; status?: 'pending' } & (
+  | { operationId: string; cursor?: never }
+  | { operationId?: never; cursor?: string }
+);
+
 export type PackOpeningReceipt = { packId: string } & (
   | { status: 'pending' }
   | { status: 'refunded' }
@@ -288,10 +294,7 @@ export interface CollectiblesApiClient {
     operationId: string;
     signedTransaction: string;
   }): Promise<PackPartnerReceipt>;
-  transactions(request: {
-    wallet: string;
-    operationId: string;
-  }): Promise<{ items: PackPartnerReceipt[]; nextCursor: string | null }>;
+  transactions(request: WalletReceiptQuery): Promise<Page<PackPartnerReceipt>>;
   open(packId: string): Promise<PackOpeningReceipt>;
   opening(packId: string): Promise<PackOpeningReceipt>;
 
