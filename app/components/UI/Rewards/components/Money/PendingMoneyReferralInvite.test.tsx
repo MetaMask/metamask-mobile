@@ -331,8 +331,11 @@ describe('PendingMoneyReferralInvite', () => {
   });
 
   it.each([
-    ['already a referrer', buildReferralMe({ roles: ['REFERRER'] })],
-    ['already a referee', buildReferralMe({ roles: ['REFEREE'] })],
+    [
+      'a KOL referrer',
+      buildReferralMe({ roles: ['REFERRER'], user_type: 'KOL' }),
+    ],
+    ['a referee', buildReferralMe({ roles: ['REFEREE'] })],
   ])('drops the code when the user is %s', async (_label, referralMe) => {
     const { store } = renderInvite({ referralMe });
 
@@ -340,6 +343,19 @@ describe('PendingMoneyReferralInvite', () => {
       expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
     });
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the code for a regular referrer, who can accept an invite', async () => {
+    const { store } = renderInvite({
+      referralMe: buildReferralMe({
+        roles: ['REFERRER'],
+        user_type: 'REGULAR',
+      }),
+    });
+
+    await waitFor(() => {
+      expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
+    });
   });
 
   it('drops the code and does not navigate when a settled entry has error true and stale REFEREE data', async () => {

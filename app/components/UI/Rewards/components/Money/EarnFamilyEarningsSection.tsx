@@ -160,6 +160,8 @@ interface EarnFamilyEarningsSectionProps {
   funnelRefreshing?: boolean;
   onRetry: () => void;
   onRetryFunnel?: () => void;
+  /** Whether to draw the trailing divider under the section. Defaults to shown. */
+  showTrailingDivider?: boolean;
 }
 
 /**
@@ -177,6 +179,7 @@ const EarnFamilyEarningsSection: React.FC<EarnFamilyEarningsSectionProps> = ({
   funnelRefreshing = false,
   onRetry,
   onRetryFunnel,
+  showTrailingDivider = true,
 }) => {
   const hasSummary = summary.data !== null;
   const totals = familyDisplayTotals(summary.data, branch, family);
@@ -257,7 +260,12 @@ const EarnFamilyEarningsSection: React.FC<EarnFamilyEarningsSectionProps> = ({
           />
         </Box>
       ) : null}
-      <SectionDivider marginVertical={8} />
+      {showTrailingDivider ? (
+        <SectionDivider
+          marginVertical={8}
+          testID={EARN_FAMILY_EARNINGS_TEST_IDS.TRAILING_DIVIDER}
+        />
+      ) : null}
     </>
   );
 };
