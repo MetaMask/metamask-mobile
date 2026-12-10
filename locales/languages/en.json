@@ -1429,7 +1429,7 @@
     "kalshi_vendor_mfa_unsupported": {
       "title": "This sign-in method isn’t supported yet",
       "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to email codes, then come back to link your account."
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
     },
     "kalshi_continue_on_kalshi": {
       "title": "Finish setting up on Kalshi",
