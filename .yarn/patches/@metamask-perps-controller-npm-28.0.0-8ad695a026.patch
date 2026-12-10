@@ -58,3 +58,169 @@ index 6d6bfd9e8df3a6b36231aba274db0eef06423bf0..d64fc66e01c644abde22369cd5afc35c
              });
              traceData = { success: true };
              return result;
+diff --git a/dist/providers/LighterProvider.js b/dist/providers/LighterProvider.js
+index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0e64acb3d 100644
+--- a/dist/providers/LighterProvider.js
++++ b/dist/providers/LighterProvider.js
+@@ -65,6 +65,29 @@ function summarizeBatch(results, error) {
+         ...(error === undefined ? {} : { error }),
+     };
+ }
++// Best levels of one book side, best price first, without sorting the side.
++function selectBestLevels(levels, side, limit) {
++    if (limit <= 0) {
++        return [];
++    }
++    const isBetter = side === 'bids' ? (price, other) => price > other : (price, other) => price < other;
++    const best = [];
++    for (const [priceKey, size] of levels) {
++        const price = Number(priceKey);
++        if (best.length === limit && !isBetter(price, best[limit - 1].price)) {
++            continue;
++        }
++        let index = best.length;
++        while (index > 0 && isBetter(price, best[index - 1].price)) {
++            index -= 1;
++        }
++        best.splice(index, 0, { price, entry: [priceKey, size] });
++        if (best.length > limit) {
++            best.pop();
++        }
++    }
++    return best.map(({ entry }) => entry);
++}
+ const NOOP_UNSUBSCRIBE = () => undefined;
+ const LIGHTER_INACTIVE_HISTORY_ROW_LIMIT = 10_000;
+ /**
+@@ -15039,14 +15062,11 @@ export class LighterProvider {
+             return;
+         }
+         const currentState = this.#orderBookState.get(marketId);
+-        let nextState;
+-        if (type.startsWith('subscribed')) {
+-            nextState = { bids: new Map(), asks: new Map(), nonce };
+-        }
+-        else if (!currentState ||
++        const isSnapshot = type.startsWith('subscribed');
++        if (!isSnapshot && (!currentState ||
+             typeof beginNonce !== 'number' ||
+             !Number.isSafeInteger(beginNonce) ||
+-            beginNonce !== currentState.nonce) {
++            beginNonce !== currentState.nonce)) {
+             // A delta cannot be applied to an unknown or discontinuous base.
+             // Drop the local book and request a new subscribed snapshot.
+             this.#orderBookState.delete(marketId);
+@@ -15057,13 +15077,7 @@ export class LighterProvider {
+             }
+             return;
+         }
+-        else {
+-            nextState = {
+-                bids: new Map(currentState.bids),
+-                asks: new Map(currentState.asks),
+-                nonce: currentState.nonce,
+-            };
+-        }
++        const changes = [];
+         for (const side of ['bids', 'asks']) {
+             for (const level of message.orderBook[side] ?? []) {
+                 const price = parseStrictDecimal(level?.price);
+@@ -15076,12 +15090,16 @@ export class LighterProvider {
+                     size < 0) {
+                     throw new Error(`${LIGHTER_DATA_INTEGRITY_PREFIX} malformed order-book level`);
+                 }
+-                if (size === 0) {
+-                    nextState[side].delete(level.price);
+-                }
+-                else {
+-                    nextState[side].set(level.price, level.size);
+-                }
++                changes.push({ side, price: level.price, size: level.size, isRemoval: size === 0 });
++            }
++        }
++        const nextState = isSnapshot || !currentState ? { bids: new Map(), asks: new Map(), nonce } : currentState;
++        for (const change of changes) {
++            if (change.isRemoval) {
++                nextState[change.side].delete(change.price);
++            }
++            else {
++                nextState[change.side].set(change.price, change.size);
+             }
+         }
+         nextState.nonce = nonce;
+@@ -15111,20 +15129,16 @@ export class LighterProvider {
+                 };
+             });
+         };
+-        for (const subscriber of subscribers) {
+-            const levels = subscriber.levels ?? 10;
+-            const bids = toContractLevels([...nextState.bids.entries()]
+-                .sort((a, b) => Number(b[0]) - Number(a[0]))
+-                .slice(0, levels));
+-            const asks = toContractLevels([...nextState.asks.entries()]
+-                .sort((a, b) => Number(a[0]) - Number(b[0]))
+-                .slice(0, levels));
++        const booksByDepth = new Map();
++        const buildBook = (levels) => {
++            const bids = toContractLevels(selectBestLevels(nextState.bids, 'bids', levels));
++            const asks = toContractLevels(selectBestLevels(nextState.asks, 'asks', levels));
+             const top = calculateOrderBookSpread({
+                 bestBid: bids[0]?.price,
+                 bestAsk: asks[0]?.price,
+             });
+             const maxTotal = Math.max(Number(bids[bids.length - 1]?.total ?? '0'), Number(asks[asks.length - 1]?.total ?? '0'));
+-            const book = {
++            return {
+                 bids,
+                 asks,
+                 spread: String(top?.spread ?? 0),
+@@ -15133,6 +15147,14 @@ export class LighterProvider {
+                 lastUpdated: Date.now(),
+                 maxTotal: String(maxTotal),
+             };
++        };
++        for (const subscriber of subscribers) {
++            const levels = subscriber.levels ?? 10;
++            let book = booksByDepth.get(levels);
++            if (!book) {
++                book = buildBook(levels);
++                booksByDepth.set(levels, book);
++            }
+             try {
+                 subscriber.callback(book);
+             }
+diff --git a/dist/utils/hyperLiquidOrderBookProcessor.js b/dist/utils/hyperLiquidOrderBookProcessor.js
+index 206398fe80e7d5987de69cf93f4689399a2bb540..1f05e7d164cfd7a976a820b7ba5d77fecaaa93dd 100644
+--- a/dist/utils/hyperLiquidOrderBookProcessor.js
++++ b/dist/utils/hyperLiquidOrderBookProcessor.js
+@@ -59,20 +59,23 @@ export function processBboData(params) {
+     const bidPrice = bestBid ? parseFloat(bestBid.px) : 0;
+     const askPrice = bestAsk ? parseFloat(bestAsk.px) : 0;
+     const spread = bidPrice > 0 && askPrice > 0 ? (askPrice - bidPrice).toFixed(5) : undefined;
++    // Notify only on a changed quote, and only that symbol's subscribers.
++    const previous = orderBookCache.get(symbol);
++    const isUnchanged = previous?.bestBid === bestBid?.px && previous?.bestAsk === bestAsk?.px && previous?.spread === spread;
+     orderBookCache.set(symbol, {
+         bestBid: bestBid?.px,
+         bestAsk: bestAsk?.px,
+         spread,
+         lastUpdated: Date.now(),
+     });
+-    const currentCachedPrice = cachedPriceData?.get(symbol);
+-    if (!currentCachedPrice) {
++    if (isUnchanged) {
+         return;
+     }
+-    const updatedPrice = createPriceUpdate(symbol, currentCachedPrice.price);
+-    if (cachedPriceData) {
+-        cachedPriceData.set(symbol, updatedPrice);
+-        notifySubscribers();
++    const currentCachedPrice = cachedPriceData?.get(symbol);
++    if (!currentCachedPrice || !cachedPriceData) {
++        return;
+     }
++    cachedPriceData.set(symbol, createPriceUpdate(symbol, currentCachedPrice.price));
++    notifySubscribers(new Set([symbol]));
+ }
+ //# sourceMappingURL=hyperLiquidOrderBookProcessor.js.map
+\ No newline at end of file
