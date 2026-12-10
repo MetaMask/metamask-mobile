@@ -26,7 +26,7 @@ const mockToast = jest.mocked(toast);
 const mockDismissPrePrompt = jest.fn();
 const mockRequestPushPermission = jest.fn();
 const mockEnableNotificationsInBackground = jest.fn();
-const mockEnableMarketingConsent = jest.fn();
+const mockMessengerCall = jest.fn();
 const mockTrackPrePromptViewed = jest.fn();
 const mockTrackPrePromptDismissed = jest.fn();
 const mockTrackPrePromptButtonClicked = jest.fn();
@@ -37,21 +37,26 @@ const mockIdentifyPushNotificationsEnabled = jest.fn();
 const mockOnComplete = jest.fn();
 const mockOnUserAnswered = jest.fn();
 
+jest.mock('../../../../core/Engine', () => ({
+  controllerMessenger: {
+    call: (...args: unknown[]) => mockMessengerCall(...args),
+  },
+}));
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: {
+    identify: jest.fn(),
+    isEnabled: jest.fn(() => false),
+    trackEvent: jest.fn(),
+  },
+}));
+
 jest.mock(
   '../../../../util/notifications/hooks/usePushPermissionNotificationSetup',
   () => ({
     usePushPermissionNotificationSetup: () => ({
       enableNotificationsInBackground: mockEnableNotificationsInBackground,
       requestPushPermission: mockRequestPushPermission,
-    }),
-  }),
-);
-
-jest.mock(
-  '../../../../util/notifications/hooks/useEnableMarketingConsent',
-  () => ({
-    useEnableMarketingConsent: () => ({
-      enableMarketingConsent: mockEnableMarketingConsent,
     }),
   }),
 );
@@ -267,7 +272,7 @@ describe('PushNotificationOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     Platform.OS = 'ios';
-    mockEnableMarketingConsent.mockResolvedValue(undefined);
+    mockMessengerCall.mockResolvedValue(undefined);
     mockOnUserAnswered.mockResolvedValue(undefined);
     mockRequestPushPermission.mockResolvedValue(false);
     mockIsPushPermissionPromptable.mockResolvedValue(true);
@@ -317,7 +322,7 @@ describe('PushNotificationOnboarding', () => {
       expect(mockOnComplete).toHaveBeenCalledWith('engage');
     });
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockMessengerCall).not.toHaveBeenCalled();
     expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
     expect(mockDismissPrePrompt).toHaveBeenCalledTimes(1);
     expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
@@ -361,7 +366,7 @@ describe('PushNotificationOnboarding', () => {
       expect(mockOnComplete).toHaveBeenCalledWith('engage');
     });
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockMessengerCall).not.toHaveBeenCalled();
     expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(false);
     expect(mockTrackOsPromptResponse).toHaveBeenCalledWith(
       'push_permission',
@@ -383,7 +388,7 @@ describe('PushNotificationOnboarding', () => {
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
-      expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+      expect(mockMessengerCall).not.toHaveBeenCalled();
       expect(mockRequestPushPermission).not.toHaveBeenCalled();
       expect(mockTrackOsPromptShown).not.toHaveBeenCalled();
       expect(mockTrackOsPromptResponse).not.toHaveBeenCalled();
@@ -432,7 +437,7 @@ describe('PushNotificationOnboarding', () => {
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
-      expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+      expect(mockMessengerCall).not.toHaveBeenCalled();
       expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(false);
       expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(false);
     });
@@ -565,7 +570,7 @@ describe('PushNotificationOnboarding', () => {
     expect(mockTrackOsPromptShown).not.toHaveBeenCalled();
     expect(mockTrackOsPromptResponse).not.toHaveBeenCalled();
     expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(true);
-    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockMessengerCall).not.toHaveBeenCalled();
     expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
     expectNotificationsOnToast();
   });
@@ -586,7 +591,7 @@ describe('PushNotificationOnboarding', () => {
     expectNotificationsOffToast();
   });
 
-  it('sets marketing consent when the marketing prompt is confirmed', () => {
+  it('sets marketing consent through MarketingConsentSyncService when the marketing prompt is confirmed', async () => {
     const { getByTestId } = renderPushNotificationOnboarding({
       nativeOsPermissionEnabled: true,
       prePromptVariant: 'marketing_consent',
@@ -596,20 +601,29 @@ describe('PushNotificationOnboarding', () => {
 
     expect(mockOnComplete).toHaveBeenCalledWith('engage');
     expect(mockRequestPushPermission).not.toHaveBeenCalled();
-    expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
+    expect(mockMessengerCall).toHaveBeenCalledTimes(1);
+    expect(mockMessengerCall).toHaveBeenCalledWith(
+      'MarketingConsentSyncService:setMarketingConsent',
+      true,
+    );
     expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
       'marketing_consent',
       'confirm',
     );
     expectPersonalizedAlertsOnToast();
+    await waitFor(() =>
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true),
+    );
   });
 
-  it('initializes notification preferences once marketing consent is saved when the marketing prompt is confirmed', async () => {
+  it('awaits MarketingConsentSyncService before initializing notification preferences when the marketing prompt is confirmed', async () => {
     let resolveMarketingConsent: () => void = () => undefined;
-    mockEnableMarketingConsent.mockReturnValue(
-      new Promise<void>((resolve) => {
-        resolveMarketingConsent = resolve;
-      }),
+    mockMessengerCall.mockImplementation(async (action: string) =>
+      action === 'MarketingConsentSyncService:setMarketingConsent'
+        ? new Promise<void>((resolve) => {
+            resolveMarketingConsent = resolve;
+          })
+        : undefined,
     );
     const { getByTestId } = renderPushNotificationOnboarding({
       nativeOsPermissionEnabled: true,
@@ -619,6 +633,10 @@ describe('PushNotificationOnboarding', () => {
     fireEvent.press(getByTestId('mock-marketing-consent-confirm'));
     await Promise.resolve();
 
+    expect(mockMessengerCall).toHaveBeenCalledWith(
+      'MarketingConsentSyncService:setMarketingConsent',
+      true,
+    );
     expect(mockEnableNotificationsInBackground).not.toHaveBeenCalled();
 
     resolveMarketingConsent();
@@ -626,10 +644,13 @@ describe('PushNotificationOnboarding', () => {
     await waitFor(() =>
       expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true),
     );
+    expect(mockMessengerCall.mock.invocationCallOrder[0]).toBeLessThan(
+      mockEnableNotificationsInBackground.mock.invocationCallOrder[0],
+    );
   });
 
   it('initializes notification preferences when saving marketing consent fails', async () => {
-    mockEnableMarketingConsent.mockRejectedValue(new Error('AUS error'));
+    mockMessengerCall.mockRejectedValue(new Error('AUS error'));
     const { getByTestId } = renderPushNotificationOnboarding({
       nativeOsPermissionEnabled: true,
       prePromptVariant: 'marketing_consent',
@@ -664,7 +685,7 @@ describe('PushNotificationOnboarding', () => {
     fireEvent.press(getByTestId('mock-marketing-consent-not-now'));
 
     expect(mockOnComplete).toHaveBeenCalledWith('dismiss');
-    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockMessengerCall).not.toHaveBeenCalled();
     expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
       'marketing_consent',
       'not_now',

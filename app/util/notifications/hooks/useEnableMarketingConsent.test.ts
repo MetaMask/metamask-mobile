@@ -8,6 +8,13 @@ import { analyticsControllerWithMarketingConsent } from '../../test/marketingCon
 import { analytics } from '../../analytics/analytics';
 import { useEnableMarketingConsent } from './useEnableMarketingConsent';
 
+const mockMessengerCall = jest.fn();
+jest.mock('../../../core/Engine', () => ({
+  controllerMessenger: {
+    call: (...args: unknown[]) => mockMessengerCall(...args),
+  },
+}));
+
 jest.mock('../../analytics/analytics', () => ({
   analytics: {
     identify: jest.fn(),
@@ -47,32 +54,62 @@ const renderUseEnableMarketingConsent = ({
 describe('useEnableMarketingConsent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockMessengerCall.mockResolvedValue(undefined);
     jest.mocked(analytics.isEnabled).mockReturnValue(false);
     jest.mocked(analytics.optIn).mockResolvedValue(undefined);
   });
 
   it('records marketing consent when MetaMetrics is off, without turning MetaMetrics on and without sending signals', async () => {
     // analytics.isEnabled returns false (set in beforeEach)
-    const { result, store } = renderUseEnableMarketingConsent();
+    const { result } = renderUseEnableMarketingConsent();
 
     await act(async () => {
       await result.current.enableMarketingConsent();
     });
 
     expect(analytics.optIn).not.toHaveBeenCalled();
-    expect(store.getState().security.dataCollectionForMarketing).toBe(true);
+    expect(mockMessengerCall).toHaveBeenCalledWith(
+      'MarketingConsentSyncService:setMarketingConsent',
+      true,
+    );
     expect(analytics.identify).not.toHaveBeenCalled();
     expect(analytics.trackEvent).not.toHaveBeenCalled();
   });
 
-  it('dispatches and identifies marketing consent when MetaMetrics is already enabled', async () => {
+  it('awaits MarketingConsentSyncService before identifying and tracking marketing consent when MetaMetrics is already enabled', async () => {
+    let resolveConsent: () => void = () => undefined;
+    mockMessengerCall.mockImplementation(
+      async () =>
+        new Promise<void>((resolve) => {
+          resolveConsent = resolve;
+        }),
+    );
     jest.mocked(analytics.isEnabled).mockReturnValue(true);
-    const { result, store } = renderUseEnableMarketingConsent();
+    const { result } = renderUseEnableMarketingConsent();
+
+    let settled = false;
+    let promise: Promise<void>;
+    act(() => {
+      promise = result.current.enableMarketingConsent().then(() => {
+        settled = true;
+      });
+    });
+    await Promise.resolve();
+
+    expect(mockMessengerCall).toHaveBeenCalledWith(
+      'MarketingConsentSyncService:setMarketingConsent',
+      true,
+    );
+    expect(settled).toBe(false);
+    expect(analytics.identify).not.toHaveBeenCalled();
+    expect(analytics.trackEvent).not.toHaveBeenCalled();
 
     await act(async () => {
-      await result.current.enableMarketingConsent();
+      resolveConsent();
+      await promise;
     });
 
+    expect(settled).toBe(true);
     expect(analytics.optIn).not.toHaveBeenCalled();
     expect(analytics.identify).toHaveBeenCalledWith({
       [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
@@ -102,7 +139,21 @@ describe('useEnableMarketingConsent', () => {
         }),
       }),
     );
-    expect(store.getState().security.dataCollectionForMarketing).toBe(true);
+  });
+
+  it('does not send analytics signals when saving marketing consent fails', async () => {
+    mockMessengerCall.mockRejectedValueOnce(new Error('AUS error'));
+    jest.mocked(analytics.isEnabled).mockReturnValue(true);
+    const { result } = renderUseEnableMarketingConsent();
+
+    await expect(
+      act(async () => {
+        await result.current.enableMarketingConsent();
+      }),
+    ).rejects.toThrow('AUS error');
+
+    expect(analytics.identify).not.toHaveBeenCalled();
+    expect(analytics.trackEvent).not.toHaveBeenCalled();
   });
 
   it('does nothing when marketing consent is already enabled', async () => {
@@ -115,6 +166,7 @@ describe('useEnableMarketingConsent', () => {
       await result.current.enableMarketingConsent();
     });
 
+    expect(mockMessengerCall).not.toHaveBeenCalled();
     expect(analytics.identify).not.toHaveBeenCalled();
     expect(analytics.trackEvent).not.toHaveBeenCalled();
   });
