@@ -687,10 +687,15 @@ export const getOrderPositionDirection = (order: Order): OrderDirection =>
   resolveOrderDirection(order.side, isClosingOrder(order));
 
 /**
- * Localized Core label of the order's normalized type: the trigger placement
- * type when present, otherwise `orderType`.
+ * Format just the order type portion of an order label (no direction/close),
+ * using the trigger placement type when present, otherwise `orderType`.
+ *
+ * Examples: "Limit", "Stop market", "Take limit"
+ *
+ * @param order - The order object
+ * @returns Formatted order type string for compact UI pills
  */
-const getOrderTypeLabel = (order: Order): string =>
+export const formatOrderTypeLabel = (order: Order): string =>
   strings(
     PERPS_ORDER_TYPE_LABELS[order.triggerOrderType ?? order.orderType].key,
   );
@@ -731,21 +736,10 @@ const getLocalizedOrderDirectionLabel = (
  * @returns Formatted order label string
  */
 export const formatOrderLabel = (order: Order): string =>
-  `${getOrderTypeLabel(order)} ${getLocalizedOrderDirectionLabel(
+  `${formatOrderTypeLabel(order)} ${getLocalizedOrderDirectionLabel(
     order,
     isClosingOrder(order),
   )}`;
-
-/**
- * Format just the order type portion of an order label (no direction/close).
- *
- * Examples: "Limit", "Stop market", "Take limit"
- *
- * @param order - The order object
- * @returns Formatted order type string for compact UI pills
- */
-export const formatOrderTypeLabel = (order: Order): string =>
-  getOrderTypeLabel(order);
 
 /**
  * Get just the direction portion of an order label

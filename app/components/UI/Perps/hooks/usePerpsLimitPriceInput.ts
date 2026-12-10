@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import {
   DECIMAL_PRECISION_CONFIG,
+  formatWithSignificantDigits,
   isPriceOutsideDeviationBand,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
@@ -15,10 +16,7 @@ import {
 import { usePerpsLivePrices, usePerpsTopOfBook } from './stream';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 import { usePerpsProvider } from './usePerpsProvider';
-import {
-  formatLimitPriceInput,
-  formatWithSignificantDigits,
-} from '../utils/formatUtils';
+import { formatLimitPriceInput } from '../utils/formatUtils';
 import { getLimitPriceDirectionWarning } from '../utils/limitPriceFarFromMarket';
 import {
   calculateLimitPriceForPercentage,

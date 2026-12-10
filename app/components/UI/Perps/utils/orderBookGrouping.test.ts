@@ -2,8 +2,6 @@ import {
   calculateGroupingOptions,
   formatGroupingLabel,
   selectDefaultGrouping,
-  aggregateOrderBookLevels,
-  groupOrderBook,
   getDepthRatio,
   getDepthWidth,
   formatSpreadPercent,
@@ -15,7 +13,9 @@ import {
 import { formatPerpsOrderBookPrice } from './formatUtils';
 import type { OrderBookLevel } from '../hooks/stream/usePerpsLiveOrderBook';
 import {
+  aggregateOrderBookLevels,
   getPerpsOrderBookPriceFormat,
+  groupOrderBook,
   type OrderBookData,
 } from '@metamask/perps-controller';
 

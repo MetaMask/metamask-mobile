@@ -2,8 +2,10 @@ import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import PerpsMarketStatisticsCard from './PerpsMarketStatisticsCard';
 import type { PerpsMarketStatisticsCardProps } from './PerpsMarketStatisticsCard.types';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
-import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
+import {
+  FUNDING_RATE_CONFIG,
+  PERPS_CONSTANTS,
+} from '@metamask/perps-controller';
 import {
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsOrderBookViewSelectorsIDs,

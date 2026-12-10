@@ -2,8 +2,10 @@ import React from 'react';
 import { render, within } from '@testing-library/react-native';
 import PerpsProMarketStatsBar from './PerpsProMarketStatsBar';
 import type { PerpsProMarketStatsBarProps } from './PerpsProMarketStatsBar.types';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
-import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
+import {
+  FUNDING_RATE_CONFIG,
+  PERPS_CONSTANTS,
+} from '@metamask/perps-controller';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
 import {
   FontWeight,

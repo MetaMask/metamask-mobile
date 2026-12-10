@@ -22,6 +22,7 @@ import {
   calculateOrderBookAggregationParams,
   getPerpsDisplaySymbol,
   getPerpsOrderBookPriceFormat,
+  groupOrderBook,
   type PerpsOrderBookPriceFormat,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
@@ -76,7 +77,6 @@ import {
   getDepthWidth,
   getOrderBookPriceValue,
   getProOrderBookCadence,
-  groupOrderBook,
   isSameOrderBookLevel,
   FAST_ORDER_BOOK_LEVELS,
   ORDER_BOOK_AGGREGATED_LEVELS,

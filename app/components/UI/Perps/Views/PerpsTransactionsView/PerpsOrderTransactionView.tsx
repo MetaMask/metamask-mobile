@@ -166,13 +166,10 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
   ];
 
   // Use universal ranges to show the exact recorded fee instead of "< $0.01".
-  const formatFee = (fee: number) =>
-    formatPerpsFiat(fee, { ranges: PRICE_RANGES_UNIVERSAL });
-
   const feeValue =
     isFeeLoading || hasFeeError || totalFee === undefined
       ? PERPS_CONSTANTS.FallbackDataDisplay
-      : formatFee(totalFee);
+      : formatPerpsFiat(totalFee, { ranges: PRICE_RANGES_UNIVERSAL });
 
   const feeRows = [
     {

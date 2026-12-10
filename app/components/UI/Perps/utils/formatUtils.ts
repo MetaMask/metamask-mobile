@@ -11,7 +11,6 @@ import { createFormatters, type Formatters } from '@metamask/client-utils';
 import { getFormatters as getAppFormatters } from '../../../hooks/useFormatters';
 import { bpsToPercent } from '../constants/slippageConfig';
 import {
-  type FiatRangeConfig,
   type PerpsCompactFormatOptions,
   formatCrossMarginRatio as formatCrossMarginRatioWithFormatters,
   type PerpsDisplayFormatOptions,
@@ -37,16 +36,12 @@ import {
   formatPositionSize as formatPositionSizeEnUs,
   formatWithSignificantDigits,
   DECIMAL_PRECISION_CONFIG,
-  PERPS_CONSTANTS,
   PERPS_DISPLAY_PRECISION,
   PRICE_RANGES_UNIVERSAL,
 } from '@metamask/perps-controller';
 
 // Decimal formatters moved to controller for cross-platform sharing
-export type { FiatRangeConfig };
 export {
-  PRICE_THRESHOLD,
-  formatWithSignificantDigits,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
 } from '@metamask/perps-controller';
@@ -68,13 +63,6 @@ const getFormatters = (): Formatters =>
 /** Core `formatPerpsDuration` in the app language. */
 export const formatPerpsDuration = (durationMs: PerpsDisplayValue): string =>
   formatPerpsDurationEnUs(durationMs, { formatters: getFormatters() });
-
-const toDisplayOptions = (
-  decimalsOrOptions?: number | PerpsDisplayFormatOptions,
-): PerpsDisplayFormatOptions =>
-  typeof decimalsOrOptions === 'number'
-    ? { decimals: decimalsOrOptions }
-    : { ...decimalsOrOptions };
 
 /** Core `formatPnl` in the app language. */
 export const formatPnl = (
@@ -146,7 +134,9 @@ export const formatPositionSize = (
 ): string =>
   formatPositionSizeEnUs(size, {
     formatters: getFormatters(),
-    ...toDisplayOptions(szDecimalsOrOptions),
+    ...(typeof szDecimalsOrOptions === 'number'
+      ? { decimals: szDecimalsOrOptions }
+      : szDecimalsOrOptions),
   });
 
 /**
@@ -1164,27 +1154,6 @@ export const truncateToTwoDecimals = (value: number): number =>
   new BigNumber(value).decimalPlaces(2, BigNumber.ROUND_DOWN).toNumber();
 
 /**
- * Default price range configurations
- * Applied in order - first matching condition wins
- */
-export const DEFAULT_PRICE_RANGES: FiatRangeConfig[] = [
-  {
-    // Medium-large numbers (>= 1000)
-    condition: (val: number) => Math.abs(val) >= 1000,
-    minimumDecimals: 2,
-    maximumDecimals: 4,
-    threshold: 100,
-  },
-  {
-    // Default range (1 <= val < 1000)
-    condition: () => true,
-    minimumDecimals: 2,
-    maximumDecimals: 4,
-    threshold: 0.0001,
-  },
-];
-
-/**
  * USD volume or open interest with a magnitude suffix, e.g. `$1.23M`, through
  * Core `formatPerpsCompact`.
  */
@@ -1197,17 +1166,6 @@ export const formatLeverage = (
   options?: PerpsLeverageFormatOptions,
 ): string =>
   formatLeverageEnUs(leverage, { formatters: getFormatters(), ...options });
-
-/**
- * Formats a distance to liquidation, already in percent, e.g. `30.05` →
- * `"30.05%"`, for estimates that have no liquidation price to pass to
- * {@link formatLiquidationDistance}.
- */
-export const formatLiquidationDistancePercent = (distance: number): string =>
-  formatPercentage(distance, {
-    decimals: PERPS_DISPLAY_PRECISION.LiquidationDistancePercent,
-    sign: 'never',
-  });
 
 /**
  * Core `formatLiquidationDistance` in the app language, e.g. `"30.05%"`.
@@ -1317,24 +1275,6 @@ export const formatPerpsBalance = (
   const numeric =
     typeof balance === 'string' ? parseCurrencyString(balance) : balance;
   return formatPerpsFiat(truncateToTwoDecimals(numeric));
-};
-
-/**
- * Parses formatted percentage strings back to numeric values
- * @param formattedValue - Formatted percentage string (handles %, +/- signs)
- * @returns Raw numeric percentage value
- * @example parsePercentageString("+2.50%") => 2.5
- * @example parsePercentageString("-10.75%") => -10.75
- * @example parsePercentageString("5%") => 5
- */
-export const parsePercentageString = (formattedValue: string): number => {
-  if (!formattedValue) return 0;
-  const cleanedValue = formattedValue
-    .replace(/%/g, '')
-    .replace(/\s/g, '')
-    .trim();
-  const parsed = parseFloat(cleanedValue);
-  return isNaN(parsed) ? 0 : parsed;
 };
 
 /**
