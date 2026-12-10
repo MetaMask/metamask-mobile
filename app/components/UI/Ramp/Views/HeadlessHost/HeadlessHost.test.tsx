@@ -14,7 +14,9 @@ import {
   getSession,
 } from '../../headless/sessionRegistry';
 import type { Quote } from '../../types';
-import { renderScreen } from '../../../../../util/test/renderWithProvider';
+import renderWithProvider, {
+  renderScreen,
+} from '../../../../../util/test/renderWithProvider';
 import Routes from '../../../../../constants/navigation/Routes';
 
 // =============================================================================
@@ -33,6 +35,7 @@ const mockHeadlessEntrySetOptions = jest.fn();
 const mockContinueWithQuote = jest.fn();
 const mockUseContinueWithQuoteOptions = jest.fn();
 let mockIsFocused = true;
+let mockRouteParamsOverride: HeadlessHostParams | null = null;
 
 interface BeforeRemoveEvent {
   data: { action: { type: string } };
@@ -58,6 +61,10 @@ jest.mock('@react-navigation/native', () => {
       }),
     }),
     useIsFocused: () => mockIsFocused,
+    useRoute: () =>
+      mockRouteParamsOverride
+        ? { params: mockRouteParamsOverride }
+        : actual.useRoute(),
   };
 });
 
@@ -117,9 +124,13 @@ jest.mock('../../hooks/useAnalytics', () => ({
 
 // Logger is fire-and-forget; silence it here so failed-path assertions stay
 // readable.
+const mockLoggerError = jest.fn();
 jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
-  default: { error: jest.fn(), log: jest.fn() },
+  default: {
+    error: (...args: unknown[]) => mockLoggerError(...args),
+    log: jest.fn(),
+  },
 }));
 
 // =============================================================================
@@ -207,6 +218,7 @@ describe('HeadlessHost', () => {
     __resetSessionRegistryForTests();
     registeredBeforeRemoveListener = null;
     mockIsFocused = true;
+    mockRouteParamsOverride = null;
     mockAddListener.mockImplementation(
       (eventName: string, listener: (e?: BeforeRemoveEvent) => void) => {
         if (eventName === 'beforeRemove') {
@@ -459,20 +471,87 @@ describe('HeadlessHost', () => {
       });
 
       it('does not fail the session after the host unmounts', () => {
-        const quote = buildNativeQuote();
-        const session = seedSession(quote);
-        const callbacks = session.callbacks;
-        const { unmount } = renderHost({ headlessSessionId: session.id });
+        const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+        const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+        try {
+          const quote = buildNativeQuote();
+          const session = seedSession(quote);
+          const callbacks = session.callbacks;
+          const { unmount } = renderHost({ headlessSessionId: session.id });
 
-        act(() => {
-          jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
-        });
-        unmount();
-        act(() => {
-          jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS);
-        });
+          const walletTimerCallIndex = setTimeoutSpy.mock.calls.findIndex(
+            ([, delay]) => delay === WALLET_ADDRESS_TIMEOUT_MS,
+          );
+          expect(walletTimerCallIndex).toBeGreaterThanOrEqual(0);
+          const walletTimerId =
+            setTimeoutSpy.mock.results[walletTimerCallIndex]?.value;
 
-        expect(callbacks.onError).not.toHaveBeenCalled();
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
+          });
+          expect(clearTimeoutSpy).not.toHaveBeenCalledWith(walletTimerId);
+          unmount();
+          expect(clearTimeoutSpy).toHaveBeenCalledWith(walletTimerId);
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS);
+          });
+
+          expect(callbacks.onError).not.toHaveBeenCalled();
+        } finally {
+          setTimeoutSpy.mockRestore();
+          clearTimeoutSpy.mockRestore();
+        }
+      });
+
+      it('cancels the timeout and continues when walletAddress resolves before the grace period', async () => {
+        const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+        const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+        try {
+          let setWalletAddress: ((address: string | null) => void) | undefined;
+          mockUseRampAccountAddress.mockImplementation(() => {
+            const [address, setState] = React.useState<string | null>(null);
+            setWalletAddress = setState;
+            return address;
+          });
+          const quote = buildNativeQuote();
+          const session = seedSession(quote);
+          const callbacks = session.callbacks;
+          renderHost({ headlessSessionId: session.id });
+
+          const walletTimerCallIndex = setTimeoutSpy.mock.calls.findIndex(
+            ([, delay]) => delay === WALLET_ADDRESS_TIMEOUT_MS,
+          );
+          expect(walletTimerCallIndex).toBeGreaterThanOrEqual(0);
+          const walletTimerId =
+            setTimeoutSpy.mock.results[walletTimerCallIndex]?.value;
+
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
+          });
+          expect(mockContinueWithQuote).not.toHaveBeenCalled();
+          expect(callbacks.onError).not.toHaveBeenCalled();
+
+          expect(clearTimeoutSpy).not.toHaveBeenCalledWith(walletTimerId);
+          await act(async () => {
+            setWalletAddress?.('0xWALLET');
+          });
+
+          expect(clearTimeoutSpy).toHaveBeenCalledWith(walletTimerId);
+          expect(mockContinueWithQuote).toHaveBeenCalledTimes(1);
+          expect(mockContinueWithQuote).toHaveBeenCalledWith(
+            quote,
+            expect.objectContaining({ walletAddress: '0xWALLET' }),
+          );
+
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS);
+          });
+
+          expect(callbacks.onError).not.toHaveBeenCalled();
+        } finally {
+          setTimeoutSpy.mockRestore();
+          clearTimeoutSpy.mockRestore();
+        }
       });
     });
 
@@ -520,6 +599,7 @@ describe('HeadlessHost', () => {
       });
       expect(callbacks.onError).not.toHaveBeenCalled();
       expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+      expect(mockLoggerError).not.toHaveBeenCalled();
     });
 
     it('surfaces a continueWithQuote rejection that arrives after a dependency changed mid-flight', async () => {
@@ -925,6 +1005,39 @@ describe('HeadlessHost', () => {
         await Promise.resolve();
       });
       expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('allows a second session on the same mounted host to fail and dismiss after the first failed', async () => {
+      const firstSession = seedSession(buildAggregatorQuote());
+      const secondSession = seedSession(buildAggregatorQuote());
+      mockRouteParamsOverride = { headlessSessionId: firstSession.id };
+
+      mockContinueWithQuote.mockRejectedValueOnce(new Error('first failed'));
+      const { rerender } = renderWithProvider(<HeadlessHost />, {
+        state: {},
+      });
+
+      await waitFor(() => {
+        expect(firstSession.callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: 'first failed',
+        });
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(getSession(firstSession.id)).toBeUndefined();
+
+      mockRouteParamsOverride = { headlessSessionId: secondSession.id };
+      mockContinueWithQuote.mockRejectedValueOnce(new Error('second failed'));
+      rerender(<HeadlessHost />);
+
+      await waitFor(() => {
+        expect(secondSession.callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: 'second failed',
+        });
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(2);
+      expect(getSession(secondSession.id)).toBeUndefined();
     });
   });
 

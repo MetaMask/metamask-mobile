@@ -1,7 +1,5 @@
 import React from 'react';
-import { type ViewStyle } from 'react-native';
-import { render, fireEvent, renderHook } from '@testing-library/react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { render, fireEvent } from '@testing-library/react-native';
 import PlanSelectorCard from './PlanSelectorCard';
 import { BenefitsTestIds } from '../Benefits.testIds';
 import { ORANGE_LIME, type PlanOption } from '../Benefits.constants';
@@ -13,13 +11,6 @@ const ANNUAL_PLAN: PlanOption = {
   label: 'pro_subscription.plans.annual.label',
   price: 'pro_subscription.plans.annual.price',
   ctaLabel: 'pro_subscription.plans.annual.cta',
-};
-
-const MONTHLY_PLAN: PlanOption = {
-  id: 'monthly',
-  label: 'pro_subscription.plans.monthly.label',
-  price: 'pro_subscription.plans.monthly.price',
-  ctaLabel: 'pro_subscription.plans.monthly.cta',
 };
 
 const PRICE_COPY: PlanSelectorCardCopy = { price: '$49.99/year' };
@@ -50,16 +41,6 @@ const renderCard = ({
   const view = render(card);
 
   return { ...view, onPress };
-};
-
-/** Token colors resolved by the preset, so assertions stay theme-agnostic. */
-const useIndicatorColors = () => {
-  const { result } = renderHook(() => useTailwind());
-  const tw = result.current;
-  return {
-    iconDefault: (tw.style('bg-icon-default') as ViewStyle).backgroundColor,
-    muted: (tw.style('bg-background-muted') as ViewStyle).backgroundColor,
-  };
 };
 
 describe('PlanSelectorCard', () => {
@@ -95,57 +76,7 @@ describe('PlanSelectorCard', () => {
     );
   });
 
-  it('renders a trial banner on the selected monthly plan', () => {
-    const { getByTestId } = renderCard({
-      plan: MONTHLY_PLAN,
-      isSelected: true,
-      copy: {
-        price: '$4.99/month',
-        trialLabel: '7 day free trial',
-      },
-    });
-
-    expect(
-      getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
-    ).toHaveTextContent('7 day free trial');
-    expect(getByTestId(BenefitsTestIds.PLAN_CARD('monthly'))).toHaveProp(
-      'accessibilityLabel',
-      `7 day free trial, ${strings('pro_subscription.plans.monthly.label')}, $4.99/month`,
-    );
-  });
-
-  it('renders a trial banner on the selected annual plan', () => {
-    const { getByTestId } = renderCard({
-      isSelected: true,
-      copy: {
-        price: '$49.99/year',
-        trialLabel: '7 day free trial',
-      },
-    });
-
-    expect(
-      getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-    ).toHaveTextContent('7 day free trial');
-    expect(getByTestId(BenefitsTestIds.PLAN_CARD('annual'))).toHaveProp(
-      'accessibilityLabel',
-      `7 day free trial, ${strings('pro_subscription.plans.annual.label')}, $49.99/year`,
-    );
-  });
-
-  it.each([
-    ['annual', ANNUAL_PLAN],
-    ['monthly', MONTHLY_PLAN],
-  ])('hides the trial banner when the %s plan is unselected', (id, plan) => {
-    const { queryByTestId } = renderCard({
-      plan,
-      isSelected: false,
-      copy: { price: '$4.99/month', trialLabel: '7 day free trial' },
-    });
-
-    expect(queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL(id))).toBeNull();
-  });
-
-  it('omits the savings badge, sub price, and trial label when copy has none', () => {
+  it('omits the savings badge and sub price when copy has none', () => {
     const { queryByTestId } = renderCard();
 
     expect(
@@ -154,7 +85,6 @@ describe('PlanSelectorCard', () => {
     expect(
       queryByTestId(BenefitsTestIds.PLAN_CARD_SUB_PRICE('annual')),
     ).toBeNull();
-    expect(queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual'))).toBeNull();
   });
 
   it('reports its selection state for assistive tech', () => {
@@ -209,29 +139,12 @@ describe('PlanSelectorCard', () => {
       ).toHaveStyle({ backgroundColor: ORANGE_LIME });
     });
 
-    it('fills with the muted background when unselected', () => {
-      const { muted } = useIndicatorColors();
-
-      const { getByTestId } = renderCard();
+    it('is omitted when unselected', () => {
+      const { queryByTestId } = renderCard({ isSelected: false });
 
       expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_RADIO('annual')),
-      ).toHaveStyle({ backgroundColor: muted });
-    });
-  });
-
-  describe('trial banner', () => {
-    it('fills with the default icon color when the plan is selected', () => {
-      const { iconDefault } = useIndicatorColors();
-
-      const { getByTestId } = renderCard({
-        isSelected: true,
-        copy: { price: '$49.99/year', trialLabel: '7 day free trial' },
-      });
-
-      expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toHaveStyle({ backgroundColor: iconDefault });
+        queryByTestId(BenefitsTestIds.PLAN_CARD_RADIO('annual')),
+      ).toBeNull();
     });
   });
 });

@@ -327,60 +327,25 @@ export function usePredictBalance() {
 }
 ```
 
-### ✅ Correct: Unified Toast Hook
+### ✅ Correct: Predict Toast Helpers
+
+Call the shared helpers from `utils/predictToasts.tsx` directly. They wrap the MMDS `toast()` API.
 
 ```tsx
-// hooks/usePredictToast.ts
+// components/UI/Predict/hooks/<hookName>.tsx
+import { strings } from '../../../../../locales/i18n';
+import {
+  showErrorToast,
+  showPendingToast,
+  showSuccessToast,
+} from '../utils/predictToasts';
 
-type ToastType = 'deposit' | 'claim' | 'withdraw' | 'order';
-
-interface ToastConfig {
-  type: ToastType;
-}
-
-export function usePredictToast({ type }: ToastConfig) {
-  const { toastRef } = useContext(ToastContext);
-
-  const showPending = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Loading,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
-
-  const showSuccess = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Success,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
-
-  const showError = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Error,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
-
-  return { showPending, showSuccess, showError };
-}
-
-// Backward-compatible exports
-export const usePredictDepositToasts = () =>
-  usePredictToast({ type: 'deposit' });
-export const usePredictClaimToasts = () => usePredictToast({ type: 'claim' });
-export const usePredictWithdrawToasts = () =>
-  usePredictToast({ type: 'withdraw' });
+showPendingToast({ title: strings('predict.deposit.adding_funds') });
+showSuccessToast({ title: strings('predict.order.prediction_placed') });
+showErrorToast({ title: strings('predict.withdraw.error_title') });
 ```
+
+Transaction lifecycle toasts (`deposit`, `claim`, `withdraw`, `order`) are not triggered from individual screens. They are registered at the app level via `usePredictToastRegistrations` (`hooks/usePredictToastRegistrations.tsx`) through `ControllerEventToastBridge`.
 
 ---
 

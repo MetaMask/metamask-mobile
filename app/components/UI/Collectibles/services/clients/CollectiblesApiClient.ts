@@ -31,9 +31,12 @@ export function createCollectiblesApiHttpClient(
       read(`pack-types/${encodeURIComponent(packType)}/cards`, {
         query: { cursor, limit },
       }),
-    getPackTypes: async (query) => read('pack-types', { query: { ...query } }),
-    getPackTypeStats: async ({ packType }) =>
-      read(`pack-types/${encodeURIComponent(packType)}/stats`),
+    getPackTypes: async ({ sort = 'featured', ...filters }) =>
+      read('pack-types', { query: { sort, ...filters } }),
+    getPackType: async ({ packType }) =>
+      read(`pack-types/${encodeURIComponent(packType)}`),
+    getPackTypeStats: async ({ packType, ...query }) =>
+      read(`pack-types/${encodeURIComponent(packType)}/stats`, { query }),
     getPacks: async (query) => read('packs', { query: { ...query } }),
     getPackCategories: async () => read('pack-categories'),
     getCardStats: async ({ cardId }) =>

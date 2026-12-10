@@ -749,6 +749,33 @@ describe('usePerpsTrading', () => {
       expect(response).toEqual(mockResult);
     });
 
+    it('passes the chosen venue to depositWithConfirmation', async () => {
+      const { result } = renderHook(() => usePerpsTrading());
+
+      await result.current.depositWithConfirmation('100', {
+        providerId: 'lighter',
+      });
+
+      expect(
+        Engine.context.PerpsController.depositWithConfirmation,
+      ).toHaveBeenCalledWith({
+        amount: '100',
+        placeOrder: false,
+        providerId: 'lighter',
+      });
+    });
+
+    it('omits providerId from depositWithConfirmation when no venue is chosen', async () => {
+      const { result } = renderHook(() => usePerpsTrading());
+
+      await result.current.depositWithConfirmation('100');
+
+      const [args] = (
+        Engine.context.PerpsController.depositWithConfirmation as jest.Mock
+      ).mock.calls[0];
+      expect(args).not.toHaveProperty('providerId');
+    });
+
     it('calls depositWithOrder when no provider is given', async () => {
       const mockResult = { result: Promise.resolve('0xdef456') };
       (

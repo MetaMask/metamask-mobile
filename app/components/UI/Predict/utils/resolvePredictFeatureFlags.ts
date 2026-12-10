@@ -71,6 +71,19 @@ function resolveChainlinkApiKey(flag: unknown): string | undefined {
   return CHAINLINK_API_KEY_FORMAT.test(trimmed) ? trimmed : undefined;
 }
 
+function resolveBooleanFlag(flag: unknown, fallback = false): boolean {
+  if (typeof flag === 'boolean') {
+    return flag;
+  }
+
+  const unwrapped = unwrapRemoteFeatureFlag<{ enabled?: unknown }>(flag);
+  if (typeof unwrapped?.enabled === 'boolean') {
+    return unwrapped.enabled;
+  }
+
+  return fallback;
+}
+
 function resolveVersionGatedBooleanFlag(
   flag: unknown,
   fallback = false,
@@ -185,7 +198,7 @@ export function resolvePredictFeatureFlags(
     flags.predictSportCardLivePrices,
     true,
   );
-  const isMembershipFeeWaiverEnabled = resolveVersionGatedBooleanFlag(
+  const isMembershipFeeWaiverEnabled = resolveBooleanFlag(
     flags.predictSubscriptionFeeWaiverEnabled,
   );
   const disablePolymarketV2Markets = resolveVersionGatedBooleanFlag(
