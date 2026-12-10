@@ -25,6 +25,7 @@ import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/s
 import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
 import { PerpsSelectRow } from '../perps-select-row';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
@@ -66,11 +67,10 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
 
   const rowLabel = strings('confirm.label.to');
   const selectedLabel = strings(`confirm.perps_receive_to.${destination}`);
-  const selectedBalance = providerBalance[destination];
-  const selectedBalanceText =
-    selectedBalance.status === 'unavailable'
-      ? strings('transactions.unavailable')
-      : (selectedBalance.formatted ?? '--');
+  const selectedBalanceText = formatPerpsBalanceText(
+    providerBalance[destination],
+    { fallback: '--' },
+  );
 
   return (
     <>
@@ -111,6 +111,16 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
               <Box className="px-4 pb-4" gap={2}>
                 {DESTINATIONS.map((option) => {
                   const isSelected = option === destination;
+                  const description = formatPerpsBalanceText(
+                    providerBalance[option],
+                    {
+                      fallback: '--',
+                      formatAvailable: (amount) =>
+                        strings('confirm.perps_receive_to.available', {
+                          amount,
+                        }),
+                    },
+                  );
                   return (
                     <ListItemSelect
                       key={option}
@@ -122,13 +132,7 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
                           </Tag>
                         ) : undefined
                       }
-                      description={
-                        providerBalance[option].status === 'unavailable'
-                          ? strings('transactions.unavailable')
-                          : strings('confirm.perps_receive_to.available', {
-                              amount: providerBalance[option].formatted ?? '--',
-                            })
-                      }
+                      description={description}
                       startAccessory={<PerpsBalanceAvatar provider={option} />}
                       endAccessory={
                         <RadioButton

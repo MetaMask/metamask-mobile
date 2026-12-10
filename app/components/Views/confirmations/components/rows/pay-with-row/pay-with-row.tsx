@@ -60,6 +60,7 @@ import {
   usePerpsTransferTarget,
 } from '../../../hooks/pay/usePerpsTransferTarget';
 import { getPerpsBalanceProvider } from '../../../utils/perps-balance-asset';
+import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
 import { PerpsProviderAvatar } from '../perps-select-row';
 import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
@@ -448,10 +449,7 @@ function PayWithRowPerpsAccount({
     });
   }, [navigation, preferredPaymentToken, setConfirmationMetric]);
 
-  const balanceText =
-    balance.status === 'unavailable'
-      ? strings('transactions.unavailable')
-      : balance.formatted;
+  const balanceText = formatPerpsBalanceText(balance);
 
   return (
     <PayWithRowLayout

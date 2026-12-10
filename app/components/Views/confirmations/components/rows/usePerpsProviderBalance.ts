@@ -6,13 +6,12 @@ import { selectPerpsBalances } from '../../../../UI/Perps/selectors/perpsControl
 import { parseCurrencyString } from '../../../../UI/Perps/utils/formatUtils';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { useLighterAccountState } from '../../hooks/pay/useLighterAccountState';
+import type {
+  PerpsBalanceStatus,
+  PerpsFormattedBalance,
+} from '../../utils/perps-balance-display';
 
-export type PerpsBalanceStatus = 'loaded' | 'loading' | 'unavailable';
-
-export interface PerpsFormattedBalance {
-  formatted: string | undefined;
-  status: PerpsBalanceStatus;
-}
+export type { PerpsBalanceStatus, PerpsFormattedBalance };
 
 export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
   new BigNumber(parseCurrencyString(balance ?? '')).decimalPlaces(

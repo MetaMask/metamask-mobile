@@ -8,10 +8,8 @@ import {
 } from '../../../../UI/Perps/selectors/perpsController';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
-import {
-  type PerpsFormattedBalance,
-  toPerpsFiatAmount,
-} from '../../components/rows/usePerpsProviderBalance';
+import { toPerpsFiatAmount } from '../../components/rows/usePerpsProviderBalance';
+import type { PerpsFormattedBalance } from '../../utils/perps-balance-display';
 import {
   getPerpsWithdrawType,
   type PerpsProviderSelection,
