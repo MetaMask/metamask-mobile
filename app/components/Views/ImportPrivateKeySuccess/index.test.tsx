@@ -74,8 +74,9 @@ describe('ImportPrivateKeySuccess hardware back', () => {
     jest.restoreAllMocks();
   });
 
-  it('registers after the opening transition and consumes the back event', () => {
+  it('dismisses the import flow on hardware back after the opening transition', () => {
     const navigation = createNavigation(true);
+    navigation.canGoBack.mockReturnValue(true);
     renderSuccess(navigation);
 
     expect(BackHandler.addEventListener).not.toHaveBeenCalled();
@@ -88,6 +89,10 @@ describe('ImportPrivateKeySuccess hardware back', () => {
       .calls[0]?.[1];
     expect(handler?.({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
     expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(navigation.popToTop.mock.invocationCallOrder[0]).toBeLessThan(
+      navigation.goBack.mock.invocationCallOrder[0],
+    );
   });
 
   it('registers on the next frame when no enter animation starts', () => {
@@ -97,6 +102,20 @@ describe('ImportPrivateKeySuccess hardware back', () => {
     expect(BackHandler.addEventListener).not.toHaveBeenCalled();
     frames[0]?.(0);
     expect(BackHandler.addEventListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('consumes hardware back when there is no parent route to return to', () => {
+    const navigation = createNavigation(true);
+    renderSuccess(navigation);
+    frames[0]?.(0);
+    const handler = jest.mocked(BackHandler.addEventListener).mock
+      .calls[0]?.[1];
+
+    const consumed = handler?.({ type: 'hardwareBackPress', timeStamp: 0 });
+
+    expect(consumed).toBe(true);
+    expect(navigation.popToTop).toHaveBeenCalledTimes(1);
+    expect(navigation.goBack).not.toHaveBeenCalled();
   });
 
   it('registers immediately when navigation cannot report transitions', () => {

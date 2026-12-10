@@ -112,7 +112,7 @@ class ImportPrivateKeySuccess extends PureComponent {
   };
 
   handleBackPress = () => {
-    this.props.navigation.popToTop();
+    this.dismiss();
     return true;
   };
 

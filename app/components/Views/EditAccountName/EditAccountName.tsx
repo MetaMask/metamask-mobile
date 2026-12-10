@@ -56,6 +56,8 @@ type EditAccountNameRouteProp = RouteProp<
   'EditAccountName'
 >;
 
+const KEYBOARD_HIDE_TIMEOUT_MS = 500;
+
 const EditAccountName = () => {
   const route = useRoute<EditAccountNameRouteProp>();
   const { selectedAccount } = route.params;
@@ -66,11 +68,7 @@ const EditAccountName = () => {
   const { setOptions, goBack, navigate } = navigation;
   const [accountName, setAccountName] = useState<string>();
   const [ens, setEns] = useState<string>();
-  const saveInFlightRef = useRef(false);
-  const saveCancelledRef = useRef(false);
-  const completingSaveRef = useRef(false);
-  const saveCompletedRef = useRef(false);
-  const hideSubscriptionRef = useRef<{ remove: () => void } | null>(null);
+  const pendingSaveRef = useRef<(() => void) | null>(null);
 
   const selectedChecksummedAddress = selectedAccount?.address
     ? toChecksumHexAddress(selectedAccount.address)
@@ -113,56 +111,41 @@ const EditAccountName = () => {
     setAccountName(name);
   };
 
-  const cancelPendingSave = useCallback(() => {
-    if (completingSaveRef.current) {
-      return;
-    }
-    saveCancelledRef.current = true;
-    saveInFlightRef.current = false;
-    hideSubscriptionRef.current?.remove();
-    hideSubscriptionRef.current = null;
-  }, []);
-
   useEffect(() => {
-    if (typeof navigation.addListener !== 'function') {
-      return undefined;
-    }
-    const unsubscribe = navigation.addListener('blur', cancelPendingSave);
-    return () => {
-      unsubscribe();
+    const cancelPendingSave = (): void => pendingSaveRef.current?.();
+    const unsubscribe = navigation.addListener?.('blur', cancelPendingSave);
+    return (): void => {
+      unsubscribe?.();
       cancelPendingSave();
     };
-  }, [cancelPendingSave, navigation]);
+  }, [navigation]);
 
-  const saveAccountName = () => {
-    if (
-      saveInFlightRef.current ||
-      !accountName ||
-      accountName.length === 0 ||
-      !selectedAccount?.address
-    ) {
+  const saveAccountName = (): void => {
+    if (pendingSaveRef.current || !accountName || !selectedAccount?.address) {
       return;
     }
 
-    saveInFlightRef.current = true;
-    saveCancelledRef.current = false;
-    saveCompletedRef.current = false;
     const address = selectedAccount.address;
-    const savedName = accountName;
-    Engine.setAccountLabel(address, savedName);
+    let hideSubscription: ReturnType<typeof Keyboard.addListener> | undefined;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const completeSave = async () => {
-      if (saveCancelledRef.current || saveCompletedRef.current) {
+    const cancel = (): void => {
+      if (pendingSaveRef.current !== cancel) {
         return;
       }
-      saveCompletedRef.current = true;
-      completingSaveRef.current = true;
+      pendingSaveRef.current = null;
+      hideSubscription?.remove();
+      clearTimeout(fallbackTimer);
+    };
+
+    const completeSave = (): void => {
+      if (pendingSaveRef.current !== cancel) {
+        return;
+      }
+      cancel();
       navigate(Routes.WALLET.HOME);
 
       try {
-        if (saveCancelledRef.current) {
-          return;
-        }
         const accountType = getAddressAccountType(address);
         const account_type =
           accountType === 'QR Hardware' ? 'hardware' : accountType;
@@ -176,25 +159,33 @@ const EditAccountName = () => {
         );
       } catch {
         return;
-      } finally {
-        completingSaveRef.current = false;
       }
     };
 
-    const keyboardIsVisible =
-      typeof Keyboard.isVisible === 'function' && Keyboard.isVisible();
-    if (!keyboardIsVisible) {
-      void completeSave();
-      return;
-    }
+    pendingSaveRef.current = cancel;
+    try {
+      Engine.setAccountLabel(address, accountName);
+      if (pendingSaveRef.current !== cancel) {
+        return;
+      }
 
-    const subscription = Keyboard.addListener('keyboardDidHide', () => {
-      subscription.remove();
-      hideSubscriptionRef.current = null;
-      void completeSave();
-    });
-    hideSubscriptionRef.current = subscription;
-    Keyboard.dismiss();
+      const keyboardIsVisible = Keyboard.isVisible?.();
+      if (keyboardIsVisible) {
+        hideSubscription = Keyboard.addListener(
+          'keyboardDidHide',
+          completeSave,
+        );
+        // Native keyboard events can be omitted even when visibility is cached.
+        fallbackTimer = setTimeout(completeSave, KEYBOARD_HIDE_TIMEOUT_MS);
+      }
+      Keyboard.dismiss();
+      if (!keyboardIsVisible) {
+        completeSave();
+      }
+    } catch (error) {
+      cancel();
+      throw error;
+    }
   };
 
   return (
