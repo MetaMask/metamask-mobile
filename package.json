@@ -423,7 +423,7 @@
     "@metamask/eth-money-mpc-keyring": "^0.4.0",
     "@metamask/eth-qr-keyring": "^3.0.2",
     "@metamask/eth-query": "^4.0.0",
-    "@metamask/eth-sig-util": "^10.0.1",
+    "@metamask/eth-sig-util": "^11.0.0",
     "@metamask/eth-snap-keyring": "^24.1.2",
     "@metamask/etherscan-link": "^2.0.0",
     "@metamask/ethjs-contract": "^0.4.1",
@@ -983,6 +983,16 @@
       "appium-uiautomator2-driver>appium-android-driver>appium-chromedriver>@appium/base-driver>@appium/support>sharp": false,
       "appium-xcuitest-driver>appium-ios-remotexpc>appium-ios-tuntap": false,
       "mockttp>tls-impersonate": false
+    }
+  },
+  "previewBuilds": {
+    "@metamask/eth-json-rpc-middleware": {
+      "type": "non-breaking",
+      "previewVersion": "26.1.0-preview-54d1c0ddb"
+    },
+    "@metamask/eth-sig-util": {
+      "type": "non-breaking",
+      "previewVersion": "11.0.0-preview-54d1c0ddb"
     }
   },
   "packageManager": "yarn@4.14.1+sha256.5c7a0c5ea1c5b690df603c8e16b3742f87169b814d56bb5e63881145e8a84033",

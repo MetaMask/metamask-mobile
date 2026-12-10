@@ -39,7 +39,10 @@ import {
 import { createEngineStream } from '@metamask/json-rpc-middleware-stream';
 const createFilterMiddleware = require('@metamask/eth-json-rpc-filters');
 const createSubscriptionManager = require('@metamask/eth-json-rpc-filters/subscriptionManager');
-import { providerAsMiddleware } from '@metamask/eth-json-rpc-middleware';
+import {
+  createTypedDataNormalizationMiddleware,
+  providerAsMiddleware,
+} from '@metamask/eth-json-rpc-middleware';
 const pump = require('pump');
 // eslint-disable-next-line import-x/no-nodejs-modules
 const EventEmitter = require('events').EventEmitter;
@@ -634,6 +637,10 @@ export class BackgroundBridge extends EventEmitter {
     // metadata
     engine.push(createOriginMiddleware({ origin }));
     engine.push(createSelectedNetworkMiddleware(Engine.controllerMessenger));
+    // Replace typed data with the values that are signed for it, before any
+    // middleware reads it, so that the typed data that is displayed and
+    // validated is the typed data that is signed.
+    engine.push(asLegacyMiddleware(createTypedDataNormalizationMiddleware()));
     engine.push(createLoggerMiddleware({ origin }));
     // filter and subscription polyfills
     engine.push(filterMiddleware);
@@ -843,6 +850,11 @@ export class BackgroundBridge extends EventEmitter {
         origin,
       ),
     );
+
+    // Replace the typed data of requests unwrapped by `wallet_invokeMethod`
+    // with the values that are signed for it, before any middleware below
+    // reads it.
+    engine.push(asLegacyMiddleware(createTypedDataNormalizationMiddleware()));
 
     // user-facing RPC methods
     engine.push(
