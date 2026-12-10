@@ -2,10 +2,6 @@ import {
   type OrderBookLevel,
   type PerpsOrderBookPriceFormat,
 } from '@metamask/perps-controller';
-export {
-  aggregateOrderBookLevels,
-  groupOrderBook,
-} from '@metamask/perps-controller';
 import { BigNumber } from 'bignumber.js';
 import { formatPercentage, formatPerpsCompact } from './formatUtils';
 

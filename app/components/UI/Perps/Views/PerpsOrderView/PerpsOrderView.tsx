@@ -75,6 +75,7 @@ import {
   PERPS_CONSTANTS,
   calculatePositionSize,
   calculateRoEForPrice,
+  formatWithSignificantDigits,
   getPerpsDisplaySymbol,
   type InputMethod,
   type OrderParams,
@@ -160,7 +161,6 @@ import {
   formatPercentage,
   formatPercentageNumber,
   formatPerpsFiat,
-  formatWithSignificantDigits,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';

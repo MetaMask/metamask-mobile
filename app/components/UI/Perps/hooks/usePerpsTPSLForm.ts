@@ -11,10 +11,12 @@ import {
   calculateRoEForPrice,
   calculateSignedRoEForPrice,
   formatRoePercent,
+  hasExceededSignificantFigures,
   isPositiveTriggerPrice,
   isStopLossSafeFromLiquidation,
   isValidStopLossPrice,
   isValidTakeProfitPrice,
+  roundToSignificantFigures,
   validateTPSLPrices,
   type OrderType,
   type Position,
@@ -26,9 +28,7 @@ import {
   getStopLossErrorDirection,
   getStopLossLiquidationErrorDirection,
   getTakeProfitErrorDirection,
-  hasExceededSignificantFigures,
   hasTPSLValuesChanged,
-  roundToSignificantFigures,
   sanitizePercentageInput,
 } from '../utils/tpslValidation';
 import { usePerpsOrderFees } from './usePerpsOrderFees';

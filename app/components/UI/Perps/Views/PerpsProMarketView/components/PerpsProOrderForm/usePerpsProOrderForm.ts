@@ -13,6 +13,7 @@ import {
   sizeHyperLiquidScaleLadder,
   // Locale-independent: the full-close size is submitted to the venue.
   formatPositionSize as formatCanonicalPositionSize,
+  formatWithSignificantDigits,
   getTriggerExecution,
   isLimitExecutionOrderType,
   isTriggerOrderType,
@@ -127,7 +128,6 @@ import {
   formatPerpsFiat,
   formatPerpsPrice,
   formatPositionSize,
-  formatWithSignificantDigits,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
 } from '../../../../utils/formatUtils';
@@ -4119,14 +4119,14 @@ export const usePerpsProOrderForm = ({
               });
       }
     }
-    const formatMargin = (value: number | string) =>
-      formatPerpsFiat(value, { ranges: PRICE_RANGES_MINIMAL_VIEW });
     const formatBeforeAfter = (before: string, after: string) =>
       strings('perps.pro_order_form.before_after', { before, after });
 
     const orderMarginDisplay =
       effectiveMarginRequired !== undefined && effectiveMarginRequired !== null
-        ? formatMargin(effectiveMarginRequired)
+        ? formatPerpsFiat(effectiveMarginRequired, {
+            ranges: PRICE_RANGES_MINIMAL_VIEW,
+          })
         : PERPS_CONSTANTS.FallbackDataDisplay;
     let orderLiquidationDisplay: string = PERPS_CONSTANTS.FallbackDataDisplay;
     if (marginMode === 'cross') {
@@ -4791,10 +4791,6 @@ export const usePerpsProOrderForm = ({
     (value: string) => setTwapMinutes(normalizeTwapDurationPart(value)),
     [],
   );
-  const onTwapRandomizeChange = useCallback(
-    (value: boolean) => setTwapRandomize(value),
-    [],
-  );
   const onTwapRuntimeInfoPress = useCallback(
     () => setSelectedTooltip('twap_runtime'),
     [setSelectedTooltip],
@@ -4809,14 +4805,13 @@ export const usePerpsProOrderForm = ({
       onDaysChange: onTwapDaysChange,
       onHoursChange: onTwapHoursChange,
       onMinutesChange: onTwapMinutesChange,
-      onRandomizeChange: onTwapRandomizeChange,
+      onRandomizeChange: setTwapRandomize,
       onRuntimeInfoPress: onTwapRuntimeInfoPress,
     }),
     [
       onTwapDaysChange,
       onTwapHoursChange,
       onTwapMinutesChange,
-      onTwapRandomizeChange,
       onTwapRuntimeInfoPress,
       twapDays,
       twapDurationErrorMessage,

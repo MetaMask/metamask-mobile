@@ -15,12 +15,6 @@ import {
   validateTPSLPrices,
   type OrderType,
 } from '@metamask/perps-controller';
-// Re-export significant figures utilities from controller for backwards compatibility
-export {
-  countSignificantFigures,
-  hasExceededSignificantFigures,
-  roundToSignificantFigures,
-} from '@metamask/perps-controller';
 
 export interface PerpsOrderTpSlWarningsInput {
   orderType: OrderType;

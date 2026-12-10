@@ -29,6 +29,7 @@ import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
 import Engine from '../../../../core/Engine';
 import {
   PERPS_CONSTANTS,
+  PRICE_RANGES_UNIVERSAL,
   parseCommaSeparatedString,
   type PerpsPlatformDependencies,
   type PerpsControllerConfig,
@@ -38,7 +39,6 @@ import {
   type PerpsAnalyticsEvent,
   type PerpsAnalyticsProperties,
   type VersionGatedFeatureFlag,
-  type MarketDataFormatters,
   type InvalidateCacheParams,
 } from '@metamask/perps-controller';
 import { PerpsCacheInvalidator } from '../services/PerpsCacheInvalidator';
@@ -48,7 +48,6 @@ import {
   formatPercentage,
   formatVolume,
   formatPerpsFiat,
-  PRICE_RANGES_UNIVERSAL,
 } from '../utils/formatUtils';
 
 import {
@@ -427,7 +426,14 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
     },
 
     // === Market Data Formatting ===
-    marketDataFormatters: createMobileMarketDataFormatters(),
+    marketDataFormatters: {
+      formatVolume,
+      formatPerpsFiat,
+      // A flat market shows 0.00% without a sign.
+      formatPercentage: (percent: number): string =>
+        formatPercentage(percent, { sign: 'exceptZero' }),
+      priceRangesUniversal: PRICE_RANGES_UNIVERSAL,
+    },
 
     // === Cache Invalidation ===
     cacheInvalidator: createCacheInvalidatorAdapter(),
@@ -469,20 +475,5 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
         return Engine.context.RewardsController.getPerpsTradingFeeGrant(scope);
       },
     },
-  };
-}
-
-/**
- * Creates mobile-specific market data formatters.
- * Wires up the app-language perps formatters for portable market data transformation.
- */
-function createMobileMarketDataFormatters(): MarketDataFormatters {
-  return {
-    formatVolume,
-    formatPerpsFiat,
-    // A flat market shows 0.00% without a sign.
-    formatPercentage: (percent: number): string =>
-      formatPercentage(percent, { sign: 'exceptZero' }),
-    priceRangesUniversal: PRICE_RANGES_UNIVERSAL,
   };
 }

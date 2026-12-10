@@ -126,16 +126,6 @@ export const usePerpsProOrderEdit = ({
     savedTradeConfig?.leverage,
   ]);
 
-  const isOrderEditable = useCallback(
-    (order: Order) => isLimitOrderEditable(order),
-    [],
-  );
-
-  const isOrderSizeEditable = useCallback(
-    (order: Order) => isLimitOrderSizeEditable(order),
-    [],
-  );
-
   const closeEditSheet = useCallback(() => {
     setEditingOrder(null);
     setEditingOrderSheet(null);
@@ -342,8 +332,8 @@ export const usePerpsProOrderEdit = ({
 
   return {
     editingOrderId,
-    isOrderEditable,
-    isOrderSizeEditable,
+    isOrderEditable: isLimitOrderEditable,
+    isOrderSizeEditable: isLimitOrderSizeEditable,
     handleEditOrderPrice,
     handleEditOrderSize,
     renderOrderEditSheets,

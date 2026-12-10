@@ -21,14 +21,12 @@ import {
   formatLiquidationDistance,
   parseCurrencyString,
   truncateToTwoDecimals,
-  parsePercentageString,
   formatTransactionDate,
   formatProOrderCardTimestamp,
   formatDateSection,
   formatFundingRate,
   PRICE_RANGES_UNIVERSAL,
   PRICE_RANGES_MINIMAL_VIEW,
-  formatLiquidationDistancePercent,
   formatPercentageNumber,
   formatRoePercentage,
   formatPerpsUsdCents,
@@ -42,11 +40,11 @@ import {
 } from './formatUtils';
 import {
   countSignificantFigures,
+  FUNDING_RATE_CONFIG,
   hasExceededSignificantFigures,
   PERPS_CONSTANTS,
   roundToSignificantFigures,
 } from '@metamask/perps-controller';
-import { FUNDING_RATE_CONFIG } from '../constants/perpsConfig';
 
 // Mock the formatWithThreshold utility
 jest.mock('../../../../util/assets', () => ({
@@ -321,14 +319,6 @@ describe('formatUtils', () => {
 
     it('returns the placeholder for an unknown value', () => {
       expect(formatRoePercentage(undefined, true)).toBe('--%');
-    });
-  });
-
-  describe('formatLiquidationDistancePercent', () => {
-    it('formats an unsigned distance at two decimals', () => {
-      const formatted = formatLiquidationDistancePercent(31.926);
-
-      expect(formatted).toBe('31.93%');
     });
   });
 
@@ -1734,37 +1724,6 @@ describe('formatUtils', () => {
         PERPS_CONSTANTS.FallbackPriceDisplay,
       );
       expect(formatPerpsBalance('')).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
-    });
-  });
-
-  describe('parsePercentageString', () => {
-    it('should parse formatted percentage strings', () => {
-      expect(parsePercentageString('+2.50%')).toBe(2.5);
-      expect(parsePercentageString('-10.75%')).toBe(-10.75);
-      expect(parsePercentageString('5%')).toBe(5);
-      expect(parsePercentageString('0%')).toBe(0);
-      expect(parsePercentageString('+0.00%')).toBe(0);
-    });
-
-    it('should handle strings without percentage symbols', () => {
-      expect(parsePercentageString('2.5')).toBe(2.5);
-      expect(parsePercentageString('-10.75')).toBe(-10.75);
-      expect(parsePercentageString('+5')).toBe(5);
-    });
-
-    it('should handle spaces in the string', () => {
-      expect(parsePercentageString('+ 2.50 %')).toBe(2.5);
-      expect(parsePercentageString(' -10.75% ')).toBe(-10.75);
-    });
-
-    it('should handle invalid inputs', () => {
-      expect(parsePercentageString('')).toBe(0);
-      expect(parsePercentageString('abc')).toBe(0);
-      expect(parsePercentageString('%')).toBe(0);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect(parsePercentageString(undefined as any)).toBe(0);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect(parsePercentageString(null as any)).toBe(0);
     });
   });
 
