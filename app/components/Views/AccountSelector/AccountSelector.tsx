@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Modal, Platform, useWindowDimensions } from 'react-native';
+import { Modal, Platform } from 'react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,7 +75,6 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheetRef>(null);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const routeParams = useMemo(() => route?.params, [route?.params]);
@@ -324,9 +323,6 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
           onClose={handleSheetClosed}
           shouldNavigateBack={false}
           keyboardAvoidingViewEnabled={keyboardAvoidingViewEnabled}
-          // TMCU-1969 prototype: explicit 80% viewport height so the flex
-          // containers in the list expand instead of collapsing to 0.
-          style={{ height: Math.round(windowHeight * 0.8) }}
         >
           <HeaderStandardGlass
             isGlass={isGlassHeader}

@@ -115,8 +115,8 @@ const BalanceEndContainer = ({
         <Pressable onPress={onSelectAccount}>
           <View style={styles.balanceContainer}>
             <SensitiveText
-              variant={TextVariant.BodyMd}
-              color={TextColor.TextDefault}
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
               fontWeight={FontWeight.Medium}
               length={SensitiveTextLength.Long}
               isHidden={isBalanceHidden}
