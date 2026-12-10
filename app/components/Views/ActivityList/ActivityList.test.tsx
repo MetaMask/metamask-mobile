@@ -51,6 +51,13 @@ jest.mock('../../../selectors/accountsController', () => ({
   selectSelectedInternalAccount: jest.fn((state) => state.selectedAccount),
 }));
 
+jest.mock('../../../selectors/keyringController', () => ({
+  ...jest.requireActual('../../../selectors/keyringController'),
+  selectMoneyKeyringAddresses: jest.fn(
+    (state) => state.moneyAccountAddresses ?? [],
+  ),
+}));
+
 jest.mock('../../../selectors/currencyRateController', () => ({
   selectCurrentCurrency: jest.fn((state) => state.currentCurrency),
   selectConversionRateByChainId: jest.fn(),
@@ -644,6 +651,7 @@ const selectorValues = {
   selectedAccount: { address: '0xselected' },
   selectedGroupAccounts: [{ address: '0xevm', type: 'eip155:eoa' }],
   localTransactions: [] as unknown[],
+  moneyAccountAddresses: [] as string[],
 };
 
 const confirmedItem = {
@@ -690,6 +698,7 @@ describe('ActivityList', () => {
     selectorValues.predictEnabled = false;
     selectorValues.localTransactions = [];
     selectorValues.fiatOrders = [];
+    selectorValues.moneyAccountAddresses = [];
     mockPerpsSourceState = { items: [], isLoading: false, error: null };
     mockPredictSourceState = { items: [], isLoading: false, error: null };
     mockFilledLimitOrdersState = {
@@ -1163,6 +1172,18 @@ describe('ActivityList', () => {
       location: 'home',
       chain_id_source: '1',
       chain_id_destination: '1',
+    });
+  });
+
+  it('tracks a send to a Money account as a Money deposit', () => {
+    selectorValues.moneyAccountAddresses = ['0xto'];
+    render(<ActivityList header={<></>} />);
+
+    fireEvent.press(screen.getByTestId('row-0xconfirmed'));
+
+    expect(getActivityDetailsOpenedCalls()[0][0].properties).toMatchObject({
+      transaction_type: 'money_account_deposit',
+      monetized_primitive: 'money_account',
     });
   });
 

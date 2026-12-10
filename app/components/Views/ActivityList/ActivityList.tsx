@@ -41,6 +41,7 @@ import ExtendedKeyringTypes from '../../../constants/keyringTypes';
 import Routes from '../../../constants/navigation/Routes';
 import { RPC } from '../../../constants/network';
 import { selectSelectedInternalAccount } from '../../../selectors/accountsController';
+import { selectMoneyKeyringAddresses } from '../../../selectors/keyringController';
 import { selectNonEvmTransactionsForSelectedAccountGroup } from '../../../selectors/multichain/multichain';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../selectors/multichainAccounts/accountTreeController';
 import {
@@ -279,6 +280,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     });
     const isInactivePredictVenueItem = predictSource.isInactiveVenueItem;
     const localTransactions = useSelector(selectLocalTransactions);
+    const moneyAccountAddresses = useSelector(selectMoneyKeyringAddresses);
     const localTransactionByLookupKey = useMemo(() => {
       const byKey = new Map<string, TransactionMeta>();
       for (const tx of localTransactions) {
@@ -830,12 +832,13 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
               getActivityDetailsOpenedProperties(
                 item,
                 TransactionDetailLocation.Home,
+                moneyAccountAddresses,
               ),
             )
             .build(),
         );
       },
-      [trackEvent, createEventBuilder],
+      [trackEvent, createEventBuilder, moneyAccountAddresses],
     );
 
     const handleActivityItemPress = useCallback(

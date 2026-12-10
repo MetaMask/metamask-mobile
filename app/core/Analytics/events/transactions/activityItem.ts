@@ -100,6 +100,23 @@ function formatChainId(chainId: CaipChainId): string {
   return namespace === 'eip155' ? reference : chainId;
 }
 
+function getMoneyMovementType(
+  item: ActivityListItem,
+  moneyAccountAddresses: readonly string[],
+): 'money_account_deposit' | 'money_account_withdraw' | undefined {
+  if (item.type === 'send') {
+    return moneyAccountAddresses.includes(item.data.to.toLowerCase())
+      ? 'money_account_deposit'
+      : undefined;
+  }
+  if (item.type === 'receive') {
+    return moneyAccountAddresses.includes(item.data.from.toLowerCase())
+      ? 'money_account_withdraw'
+      : undefined;
+  }
+  return undefined;
+}
+
 function getDestinationChainId(item: ActivityListItem): CaipChainId {
   if (item.type !== 'bridge') {
     return item.chainId;
@@ -115,16 +132,23 @@ function getDestinationChainId(item: ActivityListItem): CaipChainId {
  *
  * @param item - The tapped row.
  * @param location - Surface the row was tapped on.
+ * @param moneyAccountAddresses - Lowercased Money account addresses. Money
+ * deposits and withdrawals render as plain sends and receives, so the row's
+ * counterparty is the only way to tell them apart.
  * @returns The event properties.
  */
 export function getActivityDetailsOpenedProperties(
   item: ActivityListItem,
   location: TransactionDetailLocation,
+  moneyAccountAddresses: readonly string[] = [],
 ): ActivityDetailsOpenedProperties {
-  const monetizedPrimitive = getMonetizedPrimitive(item.type);
+  const moneyMovementType = getMoneyMovementType(item, moneyAccountAddresses);
+  const monetizedPrimitive = moneyMovementType
+    ? MonetizedPrimitive.MoneyAccount
+    : getMonetizedPrimitive(item.type);
 
   return {
-    transaction_type: getTransactionType(item.type),
+    transaction_type: moneyMovementType ?? getTransactionType(item.type),
     transaction_status: TRANSACTION_STATUS_BY_STATUS[item.status],
     location,
     chain_id_source: formatChainId(item.chainId),

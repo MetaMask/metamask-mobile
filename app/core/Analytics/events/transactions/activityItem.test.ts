@@ -109,6 +109,34 @@ describe('getActivityDetailsOpenedProperties', () => {
     expect(result).not.toHaveProperty('monetized_primitive');
   });
 
+  it.each([
+    ['send', { from: '0x1', to: '0xMONEY' }, 'money_account_deposit'],
+    ['receive', { from: '0xMONEY', to: '0x1' }, 'money_account_withdraw'],
+  ] as const)(
+    'reports a %s to or from a Money account as %s',
+    (type, data, expectedType) => {
+      const result = getActivityDetailsOpenedProperties(
+        createItem({ type, data }),
+        TransactionDetailLocation.Home,
+        ['0xmoney'],
+      );
+
+      expect(result.transaction_type).toBe(expectedType);
+      expect(result.monetized_primitive).toBe(MonetizedPrimitive.MoneyAccount);
+    },
+  );
+
+  it('keeps a plain send when the recipient is not a Money account', () => {
+    const result = getActivityDetailsOpenedProperties(
+      createItem(),
+      TransactionDetailLocation.Home,
+      ['0xmoney'],
+    );
+
+    expect(result.transaction_type).toBe('simple_send');
+    expect(result).not.toHaveProperty('monetized_primitive');
+  });
+
   it('keeps the CAIP-2 chain ID for non-EVM rows', () => {
     const solana = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 

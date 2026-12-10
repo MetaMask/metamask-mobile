@@ -11,6 +11,7 @@ import {
 } from '../../../core/Analytics/events/transactions';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { selectErc20MetadataLookup } from '../../../selectors/assets/assets-controller';
+import { selectMoneyKeyringAddresses } from '../../../selectors/keyringController';
 import { ActivityListItemRow } from '../ActivityListItemRow/ActivityListItemRow';
 import { type ActivityListItem } from '../../../util/activity-adapters';
 import { findBridgeHistoryItem } from '../../../util/bridge/findBridgeHistoryItem';
@@ -108,6 +109,8 @@ export const AssetDetailsActivityListItem = ({
     tx,
   ]);
 
+  const moneyAccountAddresses = useSelector(selectMoneyKeyringAddresses);
+
   const handlePress = useCallback(
     (item: ActivityListItem) => {
       const detailsRoute = getActivityDetailsRoute(item);
@@ -119,6 +122,7 @@ export const AssetDetailsActivityListItem = ({
               getActivityDetailsOpenedProperties(
                 item,
                 TransactionDetailLocation.AssetDetails,
+                moneyAccountAddresses,
               ),
             )
             .build(),
@@ -126,7 +130,7 @@ export const AssetDetailsActivityListItem = ({
         navigation.navigate(Routes.ACTIVITY_DETAILS, detailsRoute);
       }
     },
-    [analytics, navigation],
+    [analytics, moneyAccountAddresses, navigation],
   );
 
   const handleImportTimePress = useCallback(() => {
