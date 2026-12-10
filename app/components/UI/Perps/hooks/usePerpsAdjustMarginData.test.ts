@@ -293,8 +293,10 @@ describe('usePerpsAdjustMarginData', () => {
         }),
       );
 
-      expect(result.current.currentMargin).toBe(0);
-      expect(result.current.positionValue).toBe(0);
+      expect(result.current.currentMargin).toBeUndefined();
+      expect(result.current.newMargin).toBeUndefined();
+      expect(result.current.positionValue).toBeUndefined();
+      expect(result.current.hasValidPositionData).toBe(false);
       expect(result.current.currentLiquidationPrice).toBeUndefined();
       expect(result.current.currentPrice).toBeUndefined();
       expect(result.current.maxAmount).toBeUndefined();
@@ -499,7 +501,7 @@ describe('usePerpsAdjustMarginData', () => {
       },
     );
 
-    it('re-reads the limits for the position and settled balance, not its PnL', () => {
+    it('keys the limits stream on the position, not its PnL', () => {
       const { rerender } = renderHook(() =>
         usePerpsAdjustMarginData({
           symbol: 'BTC',
@@ -530,7 +532,6 @@ describe('usePerpsAdjustMarginData', () => {
       expect(first).toMatchObject({
         symbol: 'BTC',
         contextKey: '0xaccount|testnet',
-        settledBalance: 14500,
         enabled: true,
       });
       expect(second).toEqual(first);

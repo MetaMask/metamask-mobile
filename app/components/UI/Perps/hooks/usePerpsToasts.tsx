@@ -47,7 +47,7 @@ import {
   type MarginModeLockReason,
   type Position,
 } from '@metamask/perps-controller';
-import { formatRoePercentage, formatPerpsFiat } from '../utils/formatUtils';
+import { formatPerpsFiat, formatPercentage } from '../utils/formatUtils';
 import {
   handlePerpsError,
   type OrderEditRejection,
@@ -300,7 +300,7 @@ const renderPnlDescription = (roeValue: number): React.ReactNode => (
       color={roeValue >= 0 ? TextColor.SuccessDefault : TextColor.ErrorDefault}
     >
       {' '}
-      {formatRoePercentage(roeValue, roeValue < 0)}
+      {formatPercentage(roeValue, PERPS_DISPLAY_PRECISION.RoePercent)}
     </Text>
   </Text>
 );

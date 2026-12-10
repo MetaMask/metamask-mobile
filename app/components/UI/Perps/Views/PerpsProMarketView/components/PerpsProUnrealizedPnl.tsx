@@ -18,7 +18,8 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
-import { formatPnl, formatRoePercentage } from '../../../utils/formatUtils';
+import { PERPS_DISPLAY_PRECISION } from '@metamask/perps-controller';
+import { formatPercentage, formatPnl } from '../../../utils/formatUtils';
 
 interface PerpsProUnrealizedPnlProps {
   /** Aggregate PnL; `undefined` while unknown renders the placeholder */
@@ -75,7 +76,7 @@ const PerpsProUnrealizedPnl = ({
             color={valueColor}
             isHidden={privacyMode}
             length={SensitiveTextLength.Short}
-          >{`${formatPnl(unrealizedPnl)} (${formatRoePercentage(roe, pnl !== undefined && pnl < 0)})`}</SensitiveText>
+          >{`${formatPnl(unrealizedPnl)} (${formatPercentage(roe, PERPS_DISPLAY_PRECISION.RoePercent)})`}</SensitiveText>
         </Box>
         <Button
           variant={ButtonVariant.Tertiary}

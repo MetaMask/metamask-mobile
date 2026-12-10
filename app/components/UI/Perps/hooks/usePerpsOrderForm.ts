@@ -134,6 +134,11 @@ export interface UsePerpsOrderFormReturn {
   handleMinAmount: () => void;
   maxPossibleAmount: number;
   /**
+   * Whether `maxPossibleAmount` is a real cap. It is 0 and not a cap while the
+   * balance or the fee quote is unknown.
+   */
+  isMaxAmountKnown: boolean;
+  /**
    * Temporarily replace the margin-based max (e.g. Reduce Only, where max is
    * the open position notional). Pass `null` to restore the margin-based cap.
    */
@@ -409,8 +414,9 @@ export function usePerpsOrderForm(
   // For priced placements, use the prospective execution price so the 100% slider
   // correctly reflects the max order size at the user-specified price
   const marginBasedMaxPossibleAmount = useMemo(() => {
-    // No cap can be derived until the Perps balance is known.
-    if (balanceForMax === undefined) {
+    // No cap can be derived until the Perps balance and the fee quote are
+    // known: sizing without the fee overstates the max and the order fails.
+    if (balanceForMax === undefined || estimatedFeeRate === undefined) {
       return 0;
     }
     // Margin + fee <= balance, with fee = rate * notional = rate * margin * leverage.
@@ -422,9 +428,9 @@ export function usePerpsOrderForm(
       !isTriggerOrderType(orderForm.type);
     const slippageReserveRate =
       hasPaymentBalance && isMarketOrder ? effectiveMaxSlippageBps / 10_000 : 0;
-    const feeRate = estimatedFeeRate ?? 0;
     const feeAdjustedBalance =
-      balanceForMax / (1 + feeRate * orderForm.leverage + slippageReserveRate);
+      balanceForMax /
+      (1 + estimatedFeeRate * orderForm.leverage + slippageReserveRate);
     const marketPrice = Number.parseFloat(currentPrice?.price) || 0;
     const sizeDecimals = assetSzDecimals;
     const canonicalLimitPrice = canonicalizeOrderPrice(
@@ -507,6 +513,11 @@ export function usePerpsOrderForm(
     maxPossibleAmountOverride !== null
       ? maxPossibleAmountOverride
       : marginBasedMaxPossibleAmount;
+  // The margin-based max is 0 while the balance or fee quote is unknown; that
+  // 0 is not a cap, so amount shortcuts and clamps wait for it.
+  const isMaxAmountKnown =
+    maxPossibleAmountOverride !== null ||
+    (balanceForMax !== undefined && estimatedFeeRate !== undefined);
 
   // Update amount only once when the hook first calculates the initial value.
   // Any amount the user sets also settles it, so a late venue figure never
@@ -765,26 +776,26 @@ export function usePerpsOrderForm(
   // Clamp to maxPossibleAmount so near-100% values never exceed the buffered max.
   const handlePercentageAmount = useCallback(
     (percentage: number) => {
-      if (!balanceForMax) return;
+      if (!balanceForMax || !isMaxAmountKnown) return;
       const raw = balanceForMax * orderForm.leverage * percentage;
       const clamped = Math.min(raw, maxPossibleAmount);
       const newAmount = Math.floor(clamped).toString();
       hasSetInitialAmount.current = true;
       setOrderForm((prev) => ({ ...prev, amount: newAmount }));
     },
-    [balanceForMax, orderForm.leverage, maxPossibleAmount],
+    [balanceForMax, isMaxAmountKnown, orderForm.leverage, maxPossibleAmount],
   );
 
   // Handle max amount selection (respects custom token amount when set).
   // Uses maxPossibleAmount (includes margin buffer) to avoid "Insufficient margin" rejections.
   const handleMaxAmount = useCallback(() => {
-    if (!balanceForMax) return;
+    if (!balanceForMax || !isMaxAmountKnown) return;
     hasSetInitialAmount.current = true;
     setOrderForm((prev) => ({
       ...prev,
       amount: Math.floor(maxPossibleAmount).toString(),
     }));
-  }, [balanceForMax, maxPossibleAmount]);
+  }, [balanceForMax, isMaxAmountKnown, maxPossibleAmount]);
 
   // Handle min amount selection
   const handleMinAmount = useCallback(() => {
@@ -825,6 +836,7 @@ export function usePerpsOrderForm(
       handleMaxAmount,
       handleMinAmount,
       maxPossibleAmount,
+      isMaxAmountKnown,
       setMaxPossibleAmountOverride,
       setEstimatedFeeRate,
       // 0 only while `isAvailableToTradeLoading`; callers gate on that flag.
@@ -859,6 +871,7 @@ export function usePerpsOrderForm(
       handleMaxAmount,
       handleMinAmount,
       maxPossibleAmount,
+      isMaxAmountKnown,
       setMaxPossibleAmountOverride,
       setEstimatedFeeRate,
       balanceForMax,

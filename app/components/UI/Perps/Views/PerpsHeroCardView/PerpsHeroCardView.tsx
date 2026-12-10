@@ -36,9 +36,9 @@ import PerpsTokenLogo from '../../components/PerpsTokenLogo';
 import {
   formatLeverage,
   formatPerpsFiat,
-  formatRoePercentage,
   parseCurrencyString,
   PRICE_RANGES_UNIVERSAL,
+  formatPercentage,
 } from '../../utils/formatUtils';
 import MetaMaskLogo from '../../../../../images/branding/metamask-name.png';
 import NegativePnlCharacter1 from '../../../../../images/negative_pnl_character_1_3x.png';
@@ -51,6 +51,7 @@ import {
   PERPS_EVENT_VALUE,
   getPerpsDisplaySymbol,
   type Position,
+  PERPS_DISPLAY_PRECISION,
 } from '@metamask/perps-controller';
 import styleSheet from './PerpsHeroCardView.styles';
 import Logger from '../../../../../util/Logger';
@@ -182,7 +183,10 @@ const PerpsHeroCardView: React.FC = () => {
   };
 
   const isRoeLoss = data.roe !== undefined && data.roe < 0;
-  const pnlDisplay = formatRoePercentage(data.roe, isRoeLoss);
+  const pnlDisplay = formatPercentage(
+    data.roe,
+    PERPS_DISPLAY_PRECISION.RoePercent,
+  );
   let pnlStyle = styles.pnlPositive;
   if (data.roe === undefined) {
     pnlStyle = styles.priceValue;

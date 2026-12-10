@@ -193,6 +193,9 @@ export const PERPS_INFO_BUTTON_HIT_SLOP = 12;
 /**
  * Decimal places for the take profit / stop loss percentages summarised on
  * order forms, position rows and the stop-loss prompt (e.g. `TP 25%`).
+ * `PERPS_DISPLAY_PRECISION` in perps-controller 28.0.0 has no TP/SL percent
+ * key; replace this with Core's key once it adds one, so every client shares
+ * the precision.
  */
 export const PERPS_TPSL_PERCENT_DISPLAY_DECIMALS = 0;
 
@@ -201,12 +204,6 @@ export const PERPS_TPSL_PERCENT_DISPLAY_DECIMALS = 0;
  * over the live stream. Later submissions are still re-checked before sending.
  */
 export const MARGIN_REMOVAL_FRESH_LIMIT_HOLD_MS = 10_000;
-
-/** Settled balance change (a deposit, not a price tick) that re-reads the margin limits. */
-export const MARGIN_LIMITS_SETTLED_BALANCE_STEP_USD = 1;
-
-/** Price frames a failed margin limits read is retried on. */
-export const MARGIN_LIMITS_MAX_RETRIES = 2;
 
 /**
  * TP/SL View UI configuration

@@ -4,15 +4,16 @@ import {
   getPerpsDisplaySymbol,
   type AccountState,
   type Position,
+  PERPS_DISPLAY_PRECISION,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import {
   formatLeverage,
-  formatRoePercentage,
   formatPerpsFiat,
   formatPnl,
   formatPositionSize,
   PRICE_RANGES_MINIMAL_VIEW,
+  formatPercentage,
 } from './formatUtils';
 
 export interface PerpsPositionHeaderDisplay {
@@ -57,7 +58,7 @@ export const formatAccountPnl = (
     | undefined,
 ): string => {
   const formatRoe = (roe: number | undefined) =>
-    `(${formatRoePercentage(roe, roe !== undefined && roe < 0)})`;
+    `(${formatPercentage(roe, PERPS_DISPLAY_PRECISION.RoePercent)})`;
   if (!account) {
     return `${formatPnl(undefined)} ${formatRoe(undefined)}`;
   }
@@ -142,7 +143,7 @@ export const getPerpsPositionHeaderDisplay = (
       absoluteSize.toString(),
     )} ${displaySymbol} • ${positionValue}`,
     pnlText: formatPnl(pnl),
-    roeText: formatRoePercentage(roe, pnl < 0),
+    roeText: formatPercentage(roe, PERPS_DISPLAY_PRECISION.RoePercent),
     pnlColor,
   };
 };

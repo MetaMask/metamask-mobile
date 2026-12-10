@@ -3,7 +3,10 @@
  * Each row pins the output a screen shows for an input, so a formatter change
  * shows up here as an explicit expectation diff.
  */
-import type { OrderFill } from '@metamask/perps-controller';
+import {
+  PERPS_DISPLAY_PRECISION,
+  type OrderFill,
+} from '@metamask/perps-controller';
 import I18n from '../../../../../locales/i18n';
 import {
   formatFundingRate,
@@ -12,7 +15,6 @@ import {
   formatPerpsFiat,
   formatPnl,
   formatPositionSize,
-  formatRoePercentage,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
 } from './formatUtils';
@@ -317,8 +319,8 @@ describe('perps display format characterization', () => {
     const formatted = {
       pnl: formatPnl(1234.5),
       percentage: formatPercentage(-1234.56),
-      roe: formatRoePercentage(10.25, false),
-      roeLossZero: formatRoePercentage(-0.04, true),
+      roe: formatPercentage(10.25, PERPS_DISPLAY_PRECISION.RoePercent),
+      roeLossZero: formatPercentage(-0.04, PERPS_DISPLAY_PRECISION.RoePercent),
       funding: formatFundingRate(0.0005),
       size: formatPositionSize(1234.5),
       fiat: formatPerpsFiat(1234.56, { ranges: PRICE_RANGES_MINIMAL_VIEW }),
@@ -336,7 +338,7 @@ describe('perps display format characterization', () => {
         "pnl": "+1.234,50\u00a0$",
         "price": "75.231\u00a0$",
         "roe": "+10,3%",
-        "roeLossZero": "-0,0%",
+        "roeLossZero": "+0,0%",
         "size": "1234,5",
         "twap": "33,33%",
       }

@@ -55,6 +55,7 @@ describe('PerpsOrderContext', () => {
     handleMaxAmount: jest.fn(),
     handleMinAmount: jest.fn(),
     maxPossibleAmount: 1000,
+    isMaxAmountKnown: true,
     setMaxPossibleAmountOverride: jest.fn(),
     setEstimatedFeeRate: jest.fn(),
     balanceForValidation: 1000,
