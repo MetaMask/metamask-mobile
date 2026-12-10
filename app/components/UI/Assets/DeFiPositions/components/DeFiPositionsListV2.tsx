@@ -68,12 +68,18 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
   );
   const [refreshing, setRefreshing] = useState(false);
 
-  const { positions, isLoading, isError, hasFetched, refresh } =
-    useDeFiPositionsV2({
-      enabled: true,
-      // Full view / list surface is the viewport — fetch immediately when mounted.
-      isVisible: true,
-    });
+  const {
+    positions,
+    isLoading,
+    isError,
+    hasFetched,
+    hasVerifiedPositions,
+    refresh,
+  } = useDeFiPositionsV2({
+    enabled: true,
+    // Full view / list surface is the viewport — fetch immediately when mounted.
+    isVisible: true,
+  });
 
   const formattedPositions = useMemo(() => {
     const filtered = filterDeFiPositionsByEnabledNetworks(
@@ -81,8 +87,8 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
       enabledNetworksByNamespace,
     );
 
-    return [...filtered].sort((a, b) => {
-      if (tokenSortConfig.key === 'tokenFiatAmount') {
+    return filtered.sort((a, b) => {
+      if (hasVerifiedPositions && tokenSortConfig.key === 'tokenFiatAmount') {
         return tokenSortConfig.order === 'dsc'
           ? b.marketValue - a.marketValue
           : a.marketValue - b.marketValue;
@@ -93,7 +99,12 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
         ? nameB.localeCompare(nameA)
         : nameA.localeCompare(nameB);
     });
-  }, [positions, enabledNetworksByNamespace, tokenSortConfig]);
+  }, [
+    positions,
+    enabledNetworksByNamespace,
+    hasVerifiedPositions,
+    tokenSortConfig,
+  ]);
 
   const handleDeFiRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -104,16 +115,19 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
     ListRenderItem<DeFiProtocolPositionGroup>
   >(
     ({ item }) => (
-      <DeFiPositionsListItemV2 position={item} privacyMode={privacyMode} />
+      <DeFiPositionsListItemV2
+        position={item}
+        privacyMode={privacyMode}
+        showValue={hasVerifiedPositions}
+      />
     ),
-    [privacyMode],
+    [hasVerifiedPositions, privacyMode],
   );
 
   const listLength = formattedPositions.length;
-  // Idle before the deferred first fetch settles looks like loaded-empty
-  // (isLoading false, positions []). Gate on hasFetched like DeFiSectionV2.
-  const isReady = hasFetched && !isLoading && !isError;
-  const showIdlePlaceholder = !hasFetched && !isLoading && !isError;
+  const showError = isError && !hasVerifiedPositions;
+  const isReady = hasVerifiedPositions && !isLoading;
+  const showIdlePlaceholder = !hasFetched && !isLoading && !showError;
 
   const refreshControl = (
     <RefreshControl
@@ -151,7 +165,7 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
     );
   }
 
-  if (isError) {
+  if (showError) {
     return (
       <View style={styles.emptyView}>
         <Icon
@@ -190,6 +204,7 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
           key={getPositionKey(position)}
           position={position}
           privacyMode={privacyMode}
+          showValue={hasVerifiedPositions}
         />
       ))}
     </View>

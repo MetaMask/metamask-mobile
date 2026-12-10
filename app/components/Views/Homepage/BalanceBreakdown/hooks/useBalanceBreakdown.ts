@@ -83,13 +83,8 @@ function aggregateStatus(
 
 export function useBalanceBreakdown(): BreakdownData {
   const { toUserCurrency, userCurrency } = useFiatNormalizer();
-  // DeFi first: its overlap projection tells the Tokens slice how much of the
-  // token balance DeFi already accounts for.
+  const tokensSlice = useTokensSlice();
   const defiSlice = useDefiSlice(toUserCurrency);
-  const tokensSlice = useTokensSlice(
-    defiSlice.overlappingTokensFiat,
-    defiSlice.overlappingTokensPreviousFiat,
-  );
   const moneySlice = useMoneySlice(toUserCurrency);
   const perpsSlice = usePerpsSlice(toUserCurrency);
   const predictSlice = usePredictSlice(toUserCurrency);

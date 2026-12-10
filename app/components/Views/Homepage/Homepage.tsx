@@ -133,7 +133,9 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
     const isDeFiV1Enabled = useSelector(selectDeFiPositionsSectionEnabled);
     const isDeFiV2Enabled = useSelector(selectDeFiPositionsV2SectionEnabled);
-    const isDeFiEnabled = isDeFiV1Enabled || isDeFiV2Enabled;
+    const shouldMountDeFi =
+      ((isDeFiV1Enabled || isDeFiV2Enabled) && shouldMountOptionalSections) ||
+      (isDeFiV2Enabled && networkTier === 'NONE' && isPrimaryTokenContentReady);
     const isTopTradersEnabled = useSelector(selectSocialLeaderboardEnabled);
     const isWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
 
@@ -245,7 +247,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
           },
           {
             name: HomeSectionNames.DEFI,
-            enabled: isDeFiEnabled && shouldMountOptionalSections,
+            enabled: shouldMountDeFi,
           },
           { name: HomeSectionNames.NFTS, enabled: shouldMountOptionalSections },
         ].filter((section) => section.enabled),
@@ -256,7 +258,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
         showTopTradersAboveAllocation,
         isPredictEnabled,
         isCollectiblesEnabled,
-        isDeFiEnabled,
+        shouldMountDeFi,
         isTopTradersEnabled,
         isWatchlistEnabled,
       ],
@@ -317,7 +319,10 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
           suppressErrorView
         >
           <PerpsStreamProvider>
-            <DeFiPositionsV2Provider enabled={isDeFiV2Enabled}>
+            <DeFiPositionsV2Provider
+              enabled={isDeFiV2Enabled}
+              isOffline={networkTier === 'NONE'}
+            >
               <Box
                 marginBottom={8}
                 testID={WalletViewSelectorsIDs.HOMEPAGE_CONTAINER}
@@ -383,7 +388,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
                       totalSectionsLoaded={totalSectionsLoaded}
                     />
                   )}
-                {shouldMountOptionalSections && isDeFiEnabled && (
+                {shouldMountDeFi && (
                   <DeFiSection
                     ref={defiSectionRef}
                     sectionIndex={getSectionIndex(HomeSectionNames.DEFI)}

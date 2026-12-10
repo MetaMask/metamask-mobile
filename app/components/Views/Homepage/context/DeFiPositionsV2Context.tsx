@@ -1,7 +1,9 @@
-import React, { createContext, useContext, type ReactNode } from 'react';
-import { useSelector } from 'react-redux';
-import { selectDeFiPositionsV2SectionEnabled } from '../../../../selectors/deFiPositionsV2SectionEnabled';
-import { useNetworkTierState } from '../../../../hooks/useNetworkTier';
+import React, {
+  createContext,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from 'react';
 import {
   useDeFiPositionsV2,
   type UseDeFiPositionsV2Result,
@@ -23,24 +25,25 @@ export interface HomepageDeFiPositionsV2Lifecycle
 const DeFiPositionsV2Context =
   createContext<HomepageDeFiPositionsV2Lifecycle | null>(null);
 
-const EnabledDeFiPositionsV2Provider = ({
+/** Shares one request between the Home section and balance breakdown. */
+export const DeFiPositionsV2Provider = ({
+  enabled,
+  isOffline,
   children,
 }: {
+  enabled: boolean;
+  isOffline: boolean;
   children: ReactNode;
 }) => {
-  const isEnabled = useSelector(selectDeFiPositionsV2SectionEnabled);
-  const { tier } = useNetworkTierState();
-  const isOffline = tier === 'NONE';
-
   const lifecycle = useDeFiPositionsV2({
-    enabled: isEnabled && !isOffline,
+    enabled: enabled && !isOffline,
     isVisible: true,
   });
 
-  const value: HomepageDeFiPositionsV2Lifecycle = {
-    ...lifecycle,
-    isOffline,
-  };
+  const value = useMemo(
+    () => (enabled ? { ...lifecycle, isOffline } : null),
+    [enabled, isOffline, lifecycle],
+  );
 
   return (
     <DeFiPositionsV2Context.Provider value={value}>
@@ -50,25 +53,7 @@ const EnabledDeFiPositionsV2Provider = ({
 };
 
 /**
- * @param props.enabled - Whether the V2 DeFi surface is on for this visit.
- * @param props.children - Homepage content that consumes the lifecycle.
- */
-export const DeFiPositionsV2Provider = ({
-  enabled,
-  children,
-}: {
-  enabled: boolean;
-  children: ReactNode;
-}) =>
-  enabled ? (
-    <EnabledDeFiPositionsV2Provider>{children}</EnabledDeFiPositionsV2Provider>
-  ) : (
-    <>{children}</>
-  );
-
-/**
- * Shared homepage DeFi V2 lifecycle, or null when rendered outside the
- * provider (where consumers fall back to cached state).
+ * Shared Home request, or null outside Home or while the flag is off.
  */
 export const useDeFiPositionsV2Lifecycle = () =>
   useContext(DeFiPositionsV2Context);

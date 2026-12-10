@@ -6,6 +6,7 @@ import DeFiPositionsListItemV2 from './DeFiPositionsListItemV2';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEventBuilder';
+import { WalletViewSelectorsIDs } from '../../../../Views/Wallet/WalletView.testIds';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -101,6 +102,23 @@ describe('DeFiPositionsListItemV2', () => {
     );
 
     expect(await findByText('€1,234.50')).toBeOnTheScreen();
+  });
+
+  it('shows an unverified cached position without its fiat value or details link', () => {
+    const { getByText, getByTestId, queryByText } = renderWithProvider(
+      <DeFiPositionsListItemV2
+        position={mockPosition}
+        privacyMode={false}
+        showValue={false}
+      />,
+      { state: eurState },
+    );
+
+    expect(getByText('Aave V3')).toBeOnTheScreen();
+    expect(queryByText('€1,234.50')).not.toBeOnTheScreen();
+    expect(
+      getByTestId(WalletViewSelectorsIDs.DEFI_POSITION_LIST_ITEM('Aave V3')),
+    ).toBeDisabled();
   });
 
   it('hides the market value in privacy mode', async () => {

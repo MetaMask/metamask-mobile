@@ -108,6 +108,7 @@ const makeHookResult = (
   isLoading: false,
   isError: false,
   hasFetched: true,
+  hasVerifiedPositions: true,
   refresh: jest.fn().mockResolvedValue(undefined),
   ...overrides,
 });
@@ -151,7 +152,7 @@ describe('DeFiPositionsListV2', () => {
 
   it('renders the loading message before the first fetch settles', () => {
     mockUseDeFiPositionsV2.mockReturnValue(
-      makeHookResult({ hasFetched: false }),
+      makeHookResult({ hasFetched: false, hasVerifiedPositions: false }),
     );
 
     const { getByText, queryByTestId } = renderComponent();
@@ -164,7 +165,9 @@ describe('DeFiPositionsListV2', () => {
   });
 
   it('renders the error messages when in error state', () => {
-    mockUseDeFiPositionsV2.mockReturnValue(makeHookResult({ isError: true }));
+    mockUseDeFiPositionsV2.mockReturnValue(
+      makeHookResult({ isError: true, hasVerifiedPositions: false }),
+    );
 
     const { getByText } = renderComponent();
 
@@ -174,6 +177,19 @@ describe('DeFiPositionsListV2', () => {
     expect(
       getByText(strings('defi_positions.error_visit_again')),
     ).toBeOnTheScreen();
+  });
+
+  it('keeps a verified position visible when a refresh fails', () => {
+    mockUseDeFiPositionsV2.mockReturnValue(
+      makeHookResult({
+        isError: true,
+        positions: [makePosition({ protocolId: 'Aave' })],
+      }),
+    );
+
+    const { getByTestId } = renderComponent();
+
+    expect(getByTestId('list-item')).toHaveTextContent('Aave|100|false');
   });
 
   it('renders the control bar and list items when ready with items', () => {
@@ -465,7 +481,7 @@ describe('DeFiPositionsListV2', () => {
 
   it('does not track the screen viewed event before the first fetch settles', () => {
     mockUseDeFiPositionsV2.mockReturnValue(
-      makeHookResult({ hasFetched: false }),
+      makeHookResult({ hasFetched: false, hasVerifiedPositions: false }),
     );
 
     renderComponent(true);

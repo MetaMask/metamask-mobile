@@ -36,6 +36,7 @@ import {
   MAX_POSITIONS_DISPLAYED,
 } from './DeFiSection.shared';
 import DeFiSectionV2 from './DeFiSectionV2';
+import { useDeFiPositionsV2Lifecycle } from '../../context/DeFiPositionsV2Context';
 
 /**
  * DeFiSectionV1 - Displays user's DeFi positions on the homepage.
@@ -181,12 +182,14 @@ const DeFiSectionV1 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
 const DeFiSection = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
   (props, ref) => {
     const isV2Enabled = useSelector(selectDeFiPositionsV2SectionEnabled);
+    const lifecycle = useDeFiPositionsV2Lifecycle();
 
-    return isV2Enabled ? (
-      <DeFiSectionV2 ref={ref} {...props} />
-    ) : (
-      <DeFiSectionV1 ref={ref} {...props} />
-    );
+    if (isV2Enabled) {
+      return lifecycle ? (
+        <DeFiSectionV2 ref={ref} {...props} lifecycle={lifecycle} />
+      ) : null;
+    }
+    return <DeFiSectionV1 ref={ref} {...props} />;
   },
 );
 

@@ -61,26 +61,8 @@ describe('useTokensSlice', () => {
     expect(result.current).toMatchObject({
       status: 'ready',
       valueFiat: 125,
-      delta: { amount: 5, percent: 5 / 120 },
+      delta: { amount: 5, percent: 4.1667 / 100 },
     });
-  });
-
-  it('subtracts the DeFi overlap from the token subtotal and its baseline', () => {
-    const { result } = renderHook(() => useTokensSlice(25, 20));
-
-    expect(result.current).toMatchObject({
-      status: 'ready',
-      valueFiat: 100,
-      delta: { amount: 0, percent: 0 },
-    });
-  });
-
-  it('never returns a negative subtotal or applies a non-finite overlap', () => {
-    const { result: overDeducted } = renderHook(() => useTokensSlice(500));
-    const { result: nonFinite } = renderHook(() => useTokensSlice(Number.NaN));
-
-    expect(overDeducted.current.valueFiat).toBe(0);
-    expect(nonFinite.current.valueFiat).toBe(125);
   });
 
   it('stays loading until the account-group balance is fetched', () => {

@@ -10,18 +10,14 @@ import {
   calculateBalanceChangeForAllWallets,
   type BalanceChangePeriod,
   MultichainAssetsControllerState,
-  DEFI_POSITION_LIABILITY_TYPES,
-  type DeFiPositionsByAccount,
+  type DeFiProtocolPositionGroup,
 } from '@metamask/assets-controllers';
 import {
   calculateBalanceForAllWallets as calculateBalanceForAllWalletsFromUnified,
   calculateBalanceChangeForAccountGroup as calculateBalanceChangeForAccountGroupFromUnified,
   getAggregatedBalanceForAccount,
-  normalizeAssetId,
   type AccountGroupBalance,
-  type AssetBalance,
   type AssetsControllerState,
-  type Caip19AssetId,
   type EnabledNetworkMap,
 } from '@metamask/assets-controller';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
@@ -67,7 +63,6 @@ import {
 } from '../accountsController';
 import type { NetworkConfig } from '@metamask/network-enablement-controller';
 import { selectAssetsControllerStateForBalances } from './assets-controller';
-import { selectDeFiPositionsV2State } from '../defiPositionsControllerV2';
 import { augmentArcExcludedAssets } from '../../enablement/assets/arc';
 import { filterExcludedTokenBalances } from '../../enablement/assets/networks-customization';
 
@@ -374,36 +369,11 @@ export const selectBalanceBySelectedAccountGroup = (
   return createDeepEqualSelector([selectRawBalance], (balance) => balance);
 };
 
-/**
- * DeFi V2 value for the selected account group plus the part of it that the
- * unified Tokens balance already counts.
- *
- * The Tokens balance aggregates every token holding, including tokens backing
- * a DeFi position (e.g. supplied USDC). DeFi positions are therefore not
- * additive on their own: summing both double-counts those holdings. The
- * overlap is reported so the Tokens slice can drop exactly that contribution.
- */
+/** Net value and position presence for in-scope DeFi V2 holdings. */
 export interface DeFiV2BalanceAggregate {
-  /** Net in-scope DeFi value, in AssetsController `selectedCurrency`. */
   valueFiat: number;
-  /** Whether any in-scope position exists, even when the net value is zero. */
   hasPositions: boolean;
-  /** Token value already counted by the Tokens slice for those holdings. */
-  overlappingTokensFiat: number;
-  /**
-   * Value of {@link overlappingTokensFiat} one day ago, on the same
-   * AssetsController 1d price baseline. The Tokens delta deducts it too, so the
-   * 24h change matches the deducted subtotal.
-   */
-  overlappingTokensPreviousFiat: number;
 }
-
-const EMPTY_DEFI_V2_AGGREGATE: DeFiV2BalanceAggregate = {
-  valueFiat: 0,
-  hasPositions: false,
-  overlappingTokensFiat: 0,
-  overlappingTokensPreviousFiat: 0,
-};
 
 const isChainInEnabledNetworkMap = (
   enabledNetworkMap: EnabledNetworkMap,
@@ -431,210 +401,37 @@ const isChainInEnabledNetworkMap = (
 };
 
 /**
- * Canonical CAIP-19 id used to match a DeFi holding to its token balance.
- * `normalizeAssetId` checksums EVM ERC-20 references so casing differences
- * between the DeFi API and AssetsController cannot miss a match.
- */
-const toCanonicalAssetId = (assetId: string): string => {
-  try {
-    return normalizeAssetId(assetId as Caip19AssetId);
-  } catch {
-    return assetId.toLowerCase();
-  }
-};
-
-/**
- * Computes DeFi V2's in-scope value and the token contribution it duplicates.
+ * Sums protocol values independently of liquid wallet balances. A shared
+ * underlying asset ID does not establish that the wallet holds the position.
  *
- * Only positive DeFi holdings can duplicate a token balance: liabilities have
- * no token counterpart, and the Tokens balance ignores zero amounts.
- *
- * @param params.positionsByAccount - DeFi V2 positions keyed by internal account id.
- * @param params.accountIds - Accounts in the selected group.
- * @param params.assetsControllerState - Unified AssetsController state.
+ * @param params.positions - Merged positions for the selected account group.
+ * @param params.popularNetworks - Homepage scope when configured.
  * @param params.enabledNetworkMap - Networks included in the homepage balance.
- * @returns Aggregated DeFi value, position presence, and overlapping token value.
+ * @returns Net DeFi value and whether any in-scope positions exist.
  */
 export function getDeFiV2BalanceAggregate({
-  positionsByAccount,
-  accountIds,
-  assetsControllerState,
+  positions,
+  popularNetworks,
   enabledNetworkMap,
 }: {
-  positionsByAccount: DeFiPositionsByAccount;
-  accountIds: string[];
-  assetsControllerState: AssetsControllerState;
+  positions: readonly DeFiProtocolPositionGroup[];
+  popularNetworks?: readonly CaipChainId[];
   enabledNetworkMap: EnabledNetworkMap;
 }): DeFiV2BalanceAggregate {
-  const augmentedState = augmentAssetsControllerStateForBalances(
-    assetsControllerState,
-  );
-
   let valueFiat = 0;
   let hasPositions = false;
-  // Sum of positive position values per account and canonical asset id, used
-  // as the cap on how much token value one asset can duplicate.
-  const positivePositionValuesByAccount = new Map<
-    string,
-    Map<string, number>
-  >();
 
-  for (const accountId of accountIds) {
-    const groups = positionsByAccount[accountId];
-    if (!groups?.length) {
-      continue;
-    }
-
-    for (const group of groups) {
-      if (!isChainInEnabledNetworkMap(enabledNetworkMap, group.chainId)) {
-        continue;
-      }
-      hasPositions = true;
-      if (Number.isFinite(group.marketValue)) {
-        valueFiat += group.marketValue;
-      }
-
-      for (const section of group.sections) {
-        for (const position of section.positions) {
-          if (
-            position.marketValue === undefined ||
-            position.marketValue <= 0 ||
-            DEFI_POSITION_LIABILITY_TYPES.has(position.positionType)
-          ) {
-            continue;
-          }
-          let assetValues = positivePositionValuesByAccount.get(accountId);
-          if (!assetValues) {
-            assetValues = new Map();
-            positivePositionValuesByAccount.set(accountId, assetValues);
-          }
-          const canonicalAssetId = toCanonicalAssetId(position.assetId);
-          assetValues.set(
-            canonicalAssetId,
-            (assetValues.get(canonicalAssetId) ?? 0) + position.marketValue,
-          );
-        }
-      }
-    }
+  for (const group of positions) {
+    const isInScope = popularNetworks?.length
+      ? popularNetworks.includes(group.chainId)
+      : isChainInEnabledNetworkMap(enabledNetworkMap, group.chainId);
+    if (!isInScope) continue;
+    hasPositions = true;
+    if (Number.isFinite(group.marketValue)) valueFiat += group.marketValue;
   }
 
-  if (positivePositionValuesByAccount.size === 0) {
-    return {
-      valueFiat,
-      hasPositions,
-      overlappingTokensFiat: 0,
-      overlappingTokensPreviousFiat: 0,
-    };
-  }
-
-  let overlappingTokensFiat = 0;
-  let overlappingTokensPreviousFiat = 0;
-
-  // Per account, restrict the unified aggregation to the matched holdings and
-  // deduct no more than the position value for each asset. A wallet can hold
-  // more of the same token than the DeFi position is worth (e.g. $10,000 of
-  // liquid USDC next to a $10 supplied position); only the position-sized part
-  // is double-counted, so the rest must stay in the Tokens subtotal.
-  // Keys are plain strings here because they come back from `Object.entries`;
-  // the source record already guarantees CAIP-19 ids.
-  for (const [accountId, assetValues] of positivePositionValuesByAccount) {
-    const balances = augmentedState.assetsBalance?.[accountId];
-    if (!balances) {
-      continue;
-    }
-    const matching: Record<string, AssetBalance> = {};
-    for (const [assetId, balance] of Object.entries(balances)) {
-      if (assetValues.has(toCanonicalAssetId(assetId))) {
-        matching[assetId] = balance;
-      }
-    }
-    if (Object.keys(matching).length === 0) {
-      continue;
-    }
-
-    // `getAggregatedBalanceForAccount` resolves explicit account ids; the
-    // selected-account argument is only a placeholder.
-    const { entries = [] } = getAggregatedBalanceForAccount(
-      { ...augmentedState, assetsBalance: { [accountId]: matching } },
-      { id: accountId } as InternalAccount,
-      enabledNetworkMap,
-      undefined,
-      [accountId],
-    );
-
-    for (const entry of entries) {
-      const positionValue = assetValues.get(toCanonicalAssetId(entry.assetId));
-      const price = augmentedState.assetsPrice?.[entry.assetId] as
-        | { price?: number; pricePercentChange1d?: number }
-        | undefined;
-      const contribution = Number(entry.amount) * (price?.price ?? 0);
-      if (positionValue === undefined || !(contribution > 0)) {
-        continue;
-      }
-
-      const deducted = Math.min(contribution, positionValue);
-      if (!(deducted > 0)) {
-        continue;
-      }
-
-      // Mirrors the unified selector's 1d baseline: a -100% move is treated as
-      // flat so the previous contribution never divides by zero.
-      const percentChange = Number.isFinite(price?.pricePercentChange1d)
-        ? Number(price?.pricePercentChange1d)
-        : 0;
-      const denominator = Number((1 + percentChange / 100).toFixed(8));
-      const previousContribution =
-        denominator === 0 ? contribution : contribution / denominator;
-
-      overlappingTokensFiat += deducted;
-      overlappingTokensPreviousFiat +=
-        previousContribution * (deducted / contribution);
-    }
-  }
-
-  return {
-    valueFiat,
-    hasPositions,
-    overlappingTokensFiat,
-    overlappingTokensPreviousFiat,
-  };
+  return { valueFiat, hasPositions };
 }
-
-/**
- * DeFi V2 aggregate for the selected account group over the same networks the
- * Tokens slice sums.
- *
- * @param popularChainIds - Optional popular CAIP chain ids for network filtering.
- */
-export const selectDeFiV2BalanceAggregateBySelectedAccountGroup = (
-  popularChainIds?: CaipChainId[],
-) =>
-  createDeepEqualSelector(
-    [
-      selectDeFiPositionsV2State,
-      selectSelectedAccountGroupId,
-      selectAccountTreeStateForBalances,
-      selectAssetsControllerStateForBalances,
-      selectNetworksMapForBalances(popularChainIds),
-    ],
-    (
-      positionsByAccount: DeFiPositionsByAccount,
-      selectedGroupId: string | null,
-      accountTreeState: AccountTreeControllerState,
-      assetsControllerState: AssetsControllerState,
-      enabledNetworkMap: Record<string, Record<string, boolean>> | undefined,
-    ): DeFiV2BalanceAggregate => {
-      if (!selectedGroupId) {
-        return EMPTY_DEFI_V2_AGGREGATE;
-      }
-      return getDeFiV2BalanceAggregate({
-        positionsByAccount,
-        accountIds: getAccountIdsForGroup(accountTreeState, selectedGroupId),
-        assetsControllerState,
-        enabledNetworkMap,
-      });
-    },
-  );
 
 /**
  * Aggregated fiat balance for the selected account group from unified

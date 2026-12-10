@@ -16,8 +16,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import SectionRow from '../../components/SectionRow';
 import ErrorState from '../../components/ErrorState';
 import { SectionRefreshHandle } from '../../types';
-import { useDeFiPositionsV2 } from './hooks';
-import { useDeFiPositionsV2Lifecycle } from '../../context/DeFiPositionsV2Context';
+import type { HomepageDeFiPositionsV2Lifecycle } from '../../context/DeFiPositionsV2Context';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { selectEnabledNetworksByNamespace } from '../../../../../selectors/networkEnablementController';
 import DeFiPositionsListItemV2 from '../../../../UI/Assets/DeFiPositions/components/DeFiPositionsListItemV2';
@@ -37,16 +36,18 @@ import {
   MAX_POSITIONS_DISPLAYED,
 } from './DeFiSection.shared';
 
+interface DeFiSectionV2Props extends DeFiSectionProps {
+  lifecycle: HomepageDeFiPositionsV2Lifecycle;
+}
+
 /**
  * DeFiSectionV2 - DeFi positions homepage section backed by the on-demand V2
  * controller.
  *
- * Always mounted while enabled (measurable placeholder while idle); fetches
- * only when scrolled into the viewport; collapses after a confirmed empty
- * fetch. Rendered by {@link DeFiSection} when the V2 flag is enabled.
+ * Uses the shared Home fetch and can render cached positions offline.
  */
-const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
-  ({ sectionIndex, totalSectionsLoaded }, ref) => {
+const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionV2Props>(
+  ({ sectionIndex, totalSectionsLoaded, lifecycle }, ref) => {
     const sectionViewRef = useRef<View>(null);
     const navigation = useNavigation<AppNavigationProp>();
     const privacyMode = useSelector(selectPrivacyMode);
@@ -58,17 +59,15 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
     const { isVisible, onLayout: visibilityOnLayout } =
       useSectionViewportVisible(sectionViewRef, { isLoading: false });
 
-    // Prefer the homepage-wide lifecycle so the balance aggregate and this
-    // section share one request and one set of states. Standalone renders
-    // (no provider) keep the viewport-gated request.
-    const sharedLifecycle = useDeFiPositionsV2Lifecycle();
-    const fallbackLifecycle = useDeFiPositionsV2({
-      enabled: sharedLifecycle === null,
-      isVisible,
-    });
-    const { positions, isLoading, isError, hasFetched, refresh } =
-      sharedLifecycle ?? fallbackLifecycle;
-    const isOffline = sharedLifecycle?.isOffline ?? false;
+    const {
+      positions,
+      isLoading,
+      isError,
+      hasFetched,
+      hasVerifiedPositions,
+      refresh,
+      isOffline,
+    } = lifecycle;
 
     const displayedPositions = useMemo(() => {
       const filtered = filterDeFiPositionsByEnabledNetworks(
@@ -76,10 +75,12 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
         enabledNetworksByNamespace,
       );
 
-      return [...filtered]
-        .sort((a, b) => b.marketValue - a.marketValue)
-        .slice(0, MAX_POSITIONS_DISPLAYED);
-    }, [positions, enabledNetworksByNamespace]);
+      return (
+        hasVerifiedPositions
+          ? filtered.sort((a, b) => b.marketValue - a.marketValue)
+          : filtered
+      ).slice(0, MAX_POSITIONS_DISPLAYED);
+    }, [positions, enabledNetworksByNamespace, hasVerifiedPositions]);
 
     const handleViewAllDeFi = useCallback(() => {
       navigation.navigate(Routes.WALLET.DEFI_FULL_VIEW);
@@ -88,27 +89,17 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
     useImperativeHandle(ref, () => ({ refresh }), [refresh]);
 
     const isEmpty =
-      hasFetched && !isLoading && !isError && displayedPositions.length === 0;
-
-    // Offline nothing will be fetched; hide the section instead of leaving a
-    // skeleton that can never resolve. Cached positions still render.
-    const isOfflineWithoutData =
-      isOffline &&
-      !hasFetched &&
-      !isError &&
-      !isLoading &&
-      positions.length === 0;
-
-    // Stays mounted while enabled until a completed fetch confirms empty.
-    const sectionMountsVisibleRoot = !isEmpty;
+      displayedPositions.length === 0 && (isOffline || hasVerifiedPositions);
+    const showSkeleton = !isOffline && !hasVerifiedPositions && !isError;
+    const showError = !isOffline && isError && !hasVerifiedPositions;
 
     const { onLayout: homeViewedOnLayout } = useHomeViewedEvent({
-      sectionRef: sectionMountsVisibleRoot ? sectionViewRef : null,
+      sectionRef: isEmpty ? null : sectionViewRef,
       isLoading,
       sectionName: HomeSectionNames.DEFI,
       sectionIndex,
       totalSectionsLoaded,
-      isEmpty: isEmpty || isError,
+      isEmpty: isEmpty || showError,
       itemCount: isEmpty ? 0 : displayedPositions.length,
       fireImmediateWhenNoView: false,
     });
@@ -127,31 +118,29 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
 
     useSectionPerformance({
       sectionId: HomeSectionNames.DEFI,
-      // The idle placeholder is mounted before the viewport-gated request.
-      // Only a settled fetch represents resolved DeFi content.
-      contentReady: hasFetched && !isLoading,
+      contentReady: isOffline
+        ? displayedPositions.length > 0
+        : hasFetched && !isLoading,
       // Cached positions can render without a loading transition. Count them
       // only when the section enters the viewport so offscreen cache dwell is
       // not reported as user-demanded time.
       demandStarted:
         hasFetched ||
         isLoading ||
-        isError ||
+        showError ||
         (isVisible && displayedPositions.length > 0),
       cacheState,
-      isEmpty: isEmpty && !isError,
-      contentStateForTrace: isError ? 'error' : undefined,
+      isEmpty,
+      contentStateForTrace: showError ? 'error' : undefined,
       isLoading,
       enabled: true,
     });
 
-    // Collapse only after a completed empty fetch (or when offline with
-    // nothing cached, where no fetch can run).
-    if (!isLoading && (isEmpty || isOfflineWithoutData)) {
+    if (isEmpty) {
       return null;
     }
 
-    if (!isLoading && isError) {
+    if (showError) {
       return (
         <View ref={sectionViewRef} onLayout={handleLayout}>
           <SectionDivider />
@@ -171,11 +160,6 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
       );
     }
 
-    // V2 fetches only when scrolled into view, so before the first fetch we are
-    // idle (not loading). Keep a measurable skeleton so layout/viewport
-    // detection still works; collapse to null only after a confirmed empty fetch.
-    const showIdlePlaceholder = !hasFetched && !isLoading && !isError;
-
     return (
       <View ref={sectionViewRef} onLayout={handleLayout}>
         <SectionDivider />
@@ -186,7 +170,7 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
           testID={WalletViewSelectorsIDs.HOMEPAGE_SECTION_TITLE('defi')}
         />
         <SectionRow>
-          {isLoading || showIdlePlaceholder ? (
+          {showSkeleton ? (
             <DeFiPositionsSkeleton />
           ) : (
             displayedPositions.map((position) => (
@@ -194,6 +178,7 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
                 key={`${position.chainId}-${position.protocolId}`}
                 position={position}
                 privacyMode={privacyMode}
+                showValue={hasVerifiedPositions}
               />
             ))
           )}

@@ -45,8 +45,6 @@ function makeSlice(
     valueFiat,
     percentOfTotal: 0,
     status,
-    overlappingTokensFiat: 0,
-    overlappingTokensPreviousFiat: 0,
   };
 }
 
@@ -77,17 +75,16 @@ describe('useBalanceBreakdown', () => {
     });
   });
 
-  it('passes the DeFi overlap to the tokens slice', () => {
-    mockUseDefiSlice.mockReturnValue({
-      ...makeSlice('defi', 70),
-      hasPositions: true,
-      overlappingTokensFiat: 40,
-      overlappingTokensPreviousFiat: 10,
-    });
+  it('adds a DeFi deposit without reducing the liquid token subtotal', () => {
+    mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 10_000));
+    mockUseDefiSlice.mockReturnValue(makeSlice('defi', 10));
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0));
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0));
 
-    renderHook(() => useBalanceBreakdown());
+    const { result } = renderHook(() => useBalanceBreakdown());
 
-    expect(mockUseTokensSlice).toHaveBeenCalledWith(40, 10);
+    expect(result.current.hero.totalFiat).toBe(10_010);
+    expect(result.current.slices.tokens.valueFiat).toBe(10_000);
   });
 
   it('computes percentOfTotal for each slice', () => {
