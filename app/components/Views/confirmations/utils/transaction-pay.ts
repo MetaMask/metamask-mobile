@@ -41,6 +41,14 @@ interface ResolvedPayTokenRequest {
 
 const FOUR_BYTE_TOKEN_TRANSFER = '0xa9059cbb';
 
+// CAIP namespaces of required assets identified by their EVM address, being
+// EVM tokens and the Lighter and Hyperliquid Perps balances.
+const EVM_ADDRESS_NAMESPACES: string[] = [
+  KnownCaipNamespace.Eip155,
+  'hyperliq',
+  'lighter',
+];
+
 function toAddressWord(address: string): string {
   return address.toLowerCase().replace(/^0x/, '').padStart(64, '0');
 }
@@ -153,8 +161,10 @@ export function getTokenTransferData(
 }
 
 /**
- * Check if a required token is identified by its EVM address rather than a
- * declared Solana `assetId`, whose address only stands in for it.
+ * Check if a required token is identified by its EVM address. A required token
+ * that declares a non-EVM `assetId`, such as a Solana token, only uses its
+ * address as a stand-in. A Perps balance keeps the address of the EVM USDC it
+ * is funded with.
  *
  * @param token - Required token.
  * @returns Whether the required token is an EVM token.
@@ -162,11 +172,9 @@ export function getTokenTransferData(
 export function isEvmRequiredToken(
   token: Pick<TransactionPayRequiredToken, 'assetId'>,
 ): boolean {
-  return !isSolanaAssetId(token.assetId);
-}
+  const namespace = token.assetId?.split(':')[0];
 
-function isSolanaAssetId(assetId: string | undefined): boolean {
-  return Boolean(assetId?.startsWith(`${KnownCaipNamespace.Solana}:`));
+  return !namespace || EVM_ADDRESS_NAMESPACES.includes(namespace);
 }
 
 export function getTokenAddress(

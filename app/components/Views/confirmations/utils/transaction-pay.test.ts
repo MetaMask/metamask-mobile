@@ -12,6 +12,7 @@ import {
   getRequiredBalance,
   getTokenAddress,
   getTokenTransferData,
+  isEvmRequiredToken,
   isMatchingPayToken,
   isTokenBlocked,
   replaceAccountInNestedTransactions,
@@ -178,6 +179,30 @@ describe('Transaction Pay Utils', () => {
         to: TO_MOCK,
         index: 1,
       });
+    });
+  });
+
+  describe('isEvmRequiredToken', () => {
+    it.each([
+      ['a token without an asset ID', undefined, true],
+      [
+        'an EVM asset ID',
+        'eip155:42161/erc20:0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+        true,
+      ],
+      ['a Lighter balance', 'lighter:mainnet/perps:usdc', true],
+      ['a Hyperliquid balance', 'hyperliq:mainnet/perps:usdc', true],
+      [
+        'a Solana asset ID',
+        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        false,
+      ],
+    ])('returns whether %s is an EVM token', (_name, assetId, expected) => {
+      expect(
+        isEvmRequiredToken({
+          assetId,
+        } as TransactionPayRequiredToken),
+      ).toBe(expected);
     });
   });
 

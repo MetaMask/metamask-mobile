@@ -23,9 +23,5 @@ export function NonEvmTargetInfo() {
       assetsBalance[solanaAccount.id]?.[SOLANA_NATIVE_ASSET_ID]?.amount) ??
     '0';
 
-  return (
-    <CustomAmountInfo
-      footerText={`Then: Solana USDC purchase · Gas balance ${solBalance} SOL`}
-    />
-  );
+  return <CustomAmountInfo footerText={`Solana Balance: ${solBalance} SOL`} />;
 }
