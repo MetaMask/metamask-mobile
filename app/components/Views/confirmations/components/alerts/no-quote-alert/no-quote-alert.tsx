@@ -5,7 +5,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { QuoteErrorInfo } from '@metamask/transaction-pay-controller';
 import { AlertMessage } from '../alert-message';
 import { usePayAlternativeAssetLabel } from '../../../hooks/pay/usePayAlternativeAssetLabel';
-import { formatUsdAmount } from '../../../utils/fiat';
+import { formatFiat } from '../../../utils/fiat';
 
 const TAPS_TO_TOGGLE = 2;
 
@@ -72,7 +72,7 @@ function getAmountTooHighMessage(
     return strings('alert_system.pay_amount_too_high.message');
   }
 
-  const amount = formatUsdAmount(maxAmountUsd);
+  const amount = formatFiat(maxAmountUsd, 'usd');
 
   if (chainName && symbol) {
     return strings(
