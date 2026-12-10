@@ -109,7 +109,7 @@ const resolveLiveMoneyAccountDisplay = ({
   }
 
   // Missing data is not a zero balance. Loading keeps the row off "$0.00".
-  if (withdrawableMusd === undefined || !withdrawableMusd.isFinite()) {
+  if (!withdrawableMusd?.isFinite()) {
     return isMoneyBalanceLoading ? { state: 'loading' } : { state: 'fallback' };
   }
 

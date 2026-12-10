@@ -388,7 +388,7 @@ export const useBridgeQuoteData = ({
 
   useEffect(() => {
     if (isActive) {
-      validateQuote();
+      void validateQuote();
     }
   }, [validateQuote, isActive]);
 

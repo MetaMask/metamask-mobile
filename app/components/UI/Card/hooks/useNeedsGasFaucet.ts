@@ -231,12 +231,12 @@ export const useNeedsGasFaucet = (
 
   // Run check when dependencies change
   useEffect(() => {
-    checkNeedsFaucet();
+    void checkNeedsFaucet();
   }, [checkNeedsFaucet]);
 
   // Refetch function for manual refresh
   const refetch = useCallback(() => {
-    checkNeedsFaucet();
+    void checkNeedsFaucet();
   }, [checkNeedsFaucet]);
 
   return {

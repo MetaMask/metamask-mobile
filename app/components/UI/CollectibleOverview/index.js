@@ -297,7 +297,7 @@ const CollectibleOverview = ({
 
   const shareCollectible = useCallback(() => {
     if (!collectible?.externalLink) return;
-    Share.open({
+    void Share.open({
       message: `${strings('collectible.share_check_out_nft')} ${
         collectible.externalLink
       }\n${strings('collectible.share_via')} ${
