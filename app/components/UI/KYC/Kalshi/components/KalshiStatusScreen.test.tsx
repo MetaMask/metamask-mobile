@@ -31,6 +31,9 @@ describe('KalshiStatusScreen', () => {
     );
 
     expect(screen.getByText(strings(content.titleKey))).toBeOnTheScreen();
+    expect(
+      screen.getByRole('header', { name: strings(content.titleKey) }),
+    ).toBeOnTheScreen();
     expect(screen.getByText(strings(content.bodyKey))).toBeOnTheScreen();
     expect(
       screen.getByText(strings(content.primaryLabelKey)),

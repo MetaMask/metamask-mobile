@@ -70,6 +70,7 @@ const KalshiStatusScreen = ({
                 <Text
                   variant={TextVariant.HeadingLg}
                   className="w-full text-center"
+                  accessibilityRole="header"
                 >
                   {strings(content.titleKey)}
                 </Text>
