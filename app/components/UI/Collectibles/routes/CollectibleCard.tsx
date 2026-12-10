@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import {
-  StackActions,
   useNavigation,
   useRoute,
   type RouteProp,
@@ -25,6 +24,7 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { useBoolean } from '../../../hooks/useBoolean';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
@@ -39,15 +39,13 @@ import {
 } from '../routeNames';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { SoldCardView } from '../views/SoldCardView';
 
-export function RevealedCard() {
+export function CollectibleCard() {
   const { style } = useTailwind();
   const { params } =
     useRoute<
-      RouteProp<
-        CollectiblesStackParamList,
-        typeof collectiblesRoutes.revealedCard
-      >
+      RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.card>
     >();
   const navigation = useNavigation();
   const { formatCurrency } = useFormatters();
@@ -56,6 +54,7 @@ export function RevealedCard() {
   const card: Omit<ApiCard, 'external_id'> | undefined =
     params && 'mockPurchase' in params ? mockRevealedCard : data;
   const isLoading = !card && isEnabled && isFetching;
+  const { value: isSold, setTrue: setSold } = useBoolean();
   const handleShare = useShareCard(
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
   );
@@ -84,10 +83,11 @@ export function RevealedCard() {
   const openBuyback = () => {
     if (!amount || !isOfferActive()) return;
 
-    navigation.dispatch(
-      StackActions.replace(collectiblesRoutes.soldCard, params),
-    );
+    // Buyback will be implemented here
+    setSold();
   };
+
+  if (isSold && card) return <SoldCardView card={card} />;
 
   return (
     <SafeAreaView
@@ -111,9 +111,9 @@ export function RevealedCard() {
         }
       />
       <ScrollView contentContainerStyle={style('grow justify-center px-4')}>
-        {isLoading && <CardDetailsSkeleton />}
-
         {card && <CardDetails card={card} />}
+
+        {isLoading && <CardDetailsSkeleton />}
 
         {!card && !isLoading && (
           <View
