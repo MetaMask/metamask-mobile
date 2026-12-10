@@ -68,6 +68,15 @@ export const useRecipientInitialization = (
   useEffect(() => {
     // Only initialize if we haven't done so before, or if the current address doesn't match the network type
     if (destinationAccounts.length === 0) {
+      // No account can be the recipient, so drop a stale address rather than
+      // keep requesting quotes with a recipient on the wrong chain
+      if (
+        destAddress &&
+        destToken?.chainId &&
+        !isDestAddressValidForDestChain
+      ) {
+        dispatch(setDestAddress(undefined));
+      }
       return;
     }
 
@@ -95,7 +104,9 @@ export const useRecipientInitialization = (
       hasInitializedRecipient.current = true;
     }
   }, [
+    dispatch,
     destAddress,
+    destToken?.chainId,
     destinationAccounts,
     handleSelectAccount,
     currentlySelectedAccount,

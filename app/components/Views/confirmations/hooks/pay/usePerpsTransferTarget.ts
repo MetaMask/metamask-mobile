@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { TransactionType } from '@metamask/transaction-controller';
 
@@ -8,8 +7,9 @@ import {
   selectPerpsAccountState,
   selectPerpsBalances,
 } from '../../../../UI/Perps/selectors/perpsController';
-import { formatPerpsBalance } from '../../../../UI/Perps/utils/formatUtils';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
+import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
+import { toPerpsFiatAmount } from '../../components/rows/usePerpsProviderBalance';
 import {
   getPerpsWithdrawType,
   type PerpsProviderSelection,
@@ -76,39 +76,32 @@ export function usePerpsTransferBalance(
 ): string | undefined {
   const accountState = useSelector(selectPerpsAccountState);
   const perpsBalances = useSelector(selectPerpsBalances);
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
   const { accountState: lighterAccountState, status: lighterStatus } =
     useLighterAccountState({
       enabled: provider === 'lighter' && controllerLighterBalance === undefined,
     });
 
-  return useMemo(() => {
-    if (provider === 'hyperliquid') {
-      return formatPerpsBalance(accountState?.totalBalance);
+  if (provider === 'hyperliquid') {
+    return formatFiat(toPerpsFiatAmount(accountState?.totalBalance));
+  }
+
+  if (provider === 'lighter') {
+    if (controllerLighterBalance !== undefined) {
+      return formatFiat(toPerpsFiatAmount(controllerLighterBalance));
     }
 
-    if (provider === 'lighter') {
-      if (controllerLighterBalance !== undefined) {
-        return formatPerpsBalance(controllerLighterBalance);
-      }
+    if (lighterStatus === 'ready' && lighterAccountState) {
+      return formatFiat(toPerpsFiatAmount(lighterAccountState.totalBalance));
+    }
 
-      if (lighterStatus === 'ready' && lighterAccountState) {
-        return formatPerpsBalance(lighterAccountState.totalBalance);
-      }
-
-      if (lighterStatus === 'unavailable') {
-        return strings('transactions.unavailable');
-      }
-
-      return undefined;
+    if (lighterStatus === 'unavailable') {
+      return strings('transactions.unavailable');
     }
 
     return undefined;
-  }, [
-    accountState?.totalBalance,
-    controllerLighterBalance,
-    lighterAccountState,
-    lighterStatus,
-    provider,
-  ]);
+  }
+
+  return undefined;
 }

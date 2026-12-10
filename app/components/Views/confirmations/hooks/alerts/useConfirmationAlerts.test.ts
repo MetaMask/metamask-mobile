@@ -36,6 +36,7 @@ import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
+import { useWatchOnlyAccountAlert } from './useWatchOnlyAccountAlert';
 
 jest.mock('./useBlockaidAlerts');
 jest.mock('./useGasEstimateFailedAlert');
@@ -66,6 +67,7 @@ jest.mock('./useAccountNoFundsAlert');
 jest.mock('./useMMPayHardwareAccountAlert');
 jest.mock('./useSuggestedGasFeeHighAlert');
 jest.mock('./useLighterAccountLookupAlert');
+jest.mock('./useWatchOnlyAccountAlert');
 
 describe('useConfirmationAlerts', () => {
   const ALERT_MESSAGE_MOCK = 'This is a test alert message.';
@@ -244,6 +246,7 @@ describe('useConfirmationAlerts', () => {
     (useMMPayHardwareAccountAlert as jest.Mock).mockReturnValue([]);
     (useSuggestedGasFeeHighAlert as jest.Mock).mockReturnValue([]);
     (useLighterAccountLookupAlert as jest.Mock).mockReturnValue([]);
+    (useWatchOnlyAccountAlert as jest.Mock).mockReturnValue([]);
   });
 
   it('returns empty array if no alerts', () => {
@@ -468,5 +471,16 @@ describe('useConfirmationAlerts', () => {
       ...mockLookupAlert,
       ...mockNoPayTokenQuotesAlert,
     ]);
+  });
+
+  it('includes the watch-only account alert for signatures', () => {
+    const watchOnlyAlert = { key: AlertKeys.WatchOnlyAccount } as Alert;
+    (useWatchOnlyAccountAlert as jest.Mock).mockReturnValue([watchOnlyAlert]);
+
+    const { result } = renderHookWithProvider(() => useConfirmationAlerts(), {
+      state: siweSignatureConfirmationState,
+    });
+
+    expect(result.current).toContain(watchOnlyAlert);
   });
 });

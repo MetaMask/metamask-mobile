@@ -228,7 +228,7 @@ jest.mock('../../UI/Predict/selectors/featureFlags', () => ({
 }));
 
 jest.mock('../../UI/Collectibles/hooks/useHomePacks', () => ({
-  useHomePacks: () => ({ isPending: true, refetch: jest.fn() }),
+  useHomePacks: () => ({ isLoading: true, refetch: jest.fn() }),
 }));
 
 jest.mock('../../UI/Collectibles/selectors/featureFlags', () => ({

@@ -15,9 +15,10 @@ import { useStyles } from '../../../../../../component-library/hooks';
 import { Box } from '../../../../../UI/Box/Box';
 import { AlignItems } from '../../../../../UI/Box/box.types';
 import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
-import { formatPerpsBalance } from '../../../../../UI/Perps/utils/formatUtils';
+import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { useLighterAccountState } from '../../../hooks/pay/useLighterAccountState';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { toPerpsFiatAmount } from '../../rows/usePerpsProviderBalance';
 import styleSheet from './perps-withdraw-balance.styles';
 
 function WithdrawableBalance({
@@ -40,13 +41,16 @@ function WithdrawableBalance({
 
 function HyperliquidWithdrawBalance(): React.ReactElement {
   const { account } = usePerpsLiveAccount();
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
 
-  // formatPerpsBalance truncates (ROUND_DOWN) to 2 decimals so the displayed
+  // toPerpsFiatAmount truncates (ROUND_DOWN) to 2 decimals so the displayed
   // balance matches the Max button value and never overstates what the user
   // can actually withdraw.
   return (
     <WithdrawableBalance
-      formattedBalance={formatPerpsBalance(account?.withdrawableBalance)}
+      formattedBalance={formatFiat(
+        toPerpsFiatAmount(account?.withdrawableBalance),
+      )}
     />
   );
 }
@@ -56,6 +60,7 @@ function LighterWithdrawBalance({
 }: {
   address?: string;
 }): React.ReactElement {
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
   const { accountState, status } = useLighterAccountState({
     address,
     enabled: true,
@@ -75,7 +80,9 @@ function LighterWithdrawBalance({
 
   return (
     <WithdrawableBalance
-      formattedBalance={formatPerpsBalance(accountState.withdrawableBalance)}
+      formattedBalance={formatFiat(
+        toPerpsFiatAmount(accountState.withdrawableBalance),
+      )}
     />
   );
 }

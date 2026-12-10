@@ -2111,11 +2111,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Bridge/hooks/useSwapBridgeNavigation/useSwapBridgeNavigation.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/UI/Bridge/hooks/useSwapQuotes/useSwapQuotes.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -3889,11 +3884,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Collectibles/mocks/homePacks.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Compliance/AccessRestrictedModal/AccessRestrictedModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -3904,11 +3894,6 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Compliance/hooks/useComplianceGate.ts": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -6502,9 +6487,6 @@
     }
   },
   "app/components/UI/Perps/components/PerpsBalanceBottomSheet/PerpsBalanceBottomSheet.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 4
     }
@@ -7226,9 +7208,6 @@
   "app/components/UI/Perps/hooks/usePerpsHomeActions.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 4
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/hooks/usePerpsHomeData.test.ts": {
@@ -15547,11 +15526,6 @@
       "count": 2
     }
   },
-  "app/components/Views/NetworkSelector/NetworkSelector.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/NetworkSelector/NetworkSelector.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -15981,11 +15955,6 @@
   },
   "app/components/Views/ProSubscription/screens/Benefits/Benefits.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProSubscription/screens/Benefits/components/PlanSelectorCard.test.tsx": {
-    "react-hooks/rules-of-hooks": {
       "count": 1
     }
   },
@@ -21377,11 +21346,6 @@
       "count": 1
     }
   },
-  "app/core/NotificationsManager.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/core/OAuthService/OAuthLoginHandlers/baseHandler.test.ts": {
     "typescript/promise-function-async": {
       "count": 7
@@ -21586,7 +21550,7 @@
       "count": 1
     },
     "typescript/prefer-promise-reject-errors": {
-      "count": 3
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 8
@@ -23265,11 +23229,6 @@
   "app/util/blockaid/index.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/util/bridge/hooks/useSubmitBridgeTx.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 9
     }
   },
   "app/util/browser/downloadFile.ts": {

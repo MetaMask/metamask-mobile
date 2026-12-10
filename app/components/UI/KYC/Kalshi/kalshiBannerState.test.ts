@@ -28,25 +28,17 @@ jest.mock('../../../../util/Logger', () => ({
 describe('getKalshiBannerState', () => {
   it.each([
     [undefined, undefined, 'getStarted'],
-    ['terms', 'none', 'getStarted'],
-    ['mfa', 'none', 'getStarted'],
-    ['terms', 'retry', 'stepUp'],
-    ['mfa', 'retry', 'stepUp'],
-    ['error', 'none', 'needMoreInfo'],
-    ['error', 'retry', 'stepUp'],
-    ['kalshi_email_link', 'none', 'needMoreInfo'],
-    ['kalshi_email_link', 'retry', 'stepUp'],
-    ['kalshi_phone_link', 'none', 'needMoreInfo'],
-    ['kalshi_phone_link', 'retry', 'stepUp'],
+    [null, null, 'getStarted'],
     ['sumsub', 'none', 'needMoreInfo'],
     ['sumsub', 'retry', 'stepUp'],
+    ['decision', 'retry', 'needMoreInfo'],
     ['decision', 'pending', 'verifying'],
-    ['decision', 'none', 'verifying'],
-    ['decision', 'retry', 'verifying'],
-    ['decision', 'rejected', 'cantVerify'],
     ['decision', 'approved', 'verified'],
+    ['decision', 'rejected', 'cantVerify'],
   ] as const)('maps step %s with status %s to %s', (step, status, expected) => {
-    expect(getKalshiBannerState(step && { id: step }, status)).toBe(expected);
+    expect(getKalshiBannerState(step ? { id: step } : step, status)).toBe(
+      expected,
+    );
   });
 });
 

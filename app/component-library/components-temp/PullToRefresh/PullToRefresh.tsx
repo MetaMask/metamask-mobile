@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import {
   AccessibilityInfo,
+  Platform,
   RefreshControl,
   ScrollView,
   type NativeScrollEvent,
@@ -116,6 +117,10 @@ const renderPullToRefreshScrollComponent = (
   props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
 ) => <PullToRefreshScrollComponent {...props} />;
 
+interface RefreshAttempt {
+  mode: 'rive' | 'native';
+}
+
 /**
  * Container-agnostic pull-to-refresh primitive that drives the Fox Rive
  * animation and falls back to the native `RefreshControl` when Rive is
@@ -190,7 +195,9 @@ const PullToRefresh = ({
     refreshing ? 'refreshing' : 'idle',
   );
   const screenReaderEnabledRef = useRef(false);
-  const pullRefreshCommittedRef = useRef(false);
+  const activeRefreshRef = useRef<RefreshAttempt | null>(null);
+  const [controlledAttempt, setControlledAttempt] =
+    useState<RefreshAttempt | null>(null);
   const outroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousTopScrollOffsetRef = useRef(topScrollOffset);
 
@@ -321,79 +328,135 @@ const PullToRefresh = ({
     refreshLock,
   ]);
 
-  useEffect(() => cancelOutroTimer, [cancelOutroTimer]);
+  useEffect(
+    () => () => {
+      activeRefreshRef.current = null;
+      cancelOutroTimer();
+    },
+    [cancelOutroTimer],
+  );
 
   const resetRivePull = useCallback(() => {
     writeRivePulling(false);
     writeRiveProgress(0);
   }, [writeRiveProgress, writeRivePulling]);
 
-  const completeFailedRefresh = useCallback(() => {
+  const finishRiveRefresh = useCallback(() => {
     refreshingShared.value = false;
     writeRiveRefreshing(false);
     writeRiveProgress(0);
-    announceRefreshComplete();
-    startOutroLock();
+    if (riveViewRef || refreshCommitRequested.value) {
+      startOutroLock();
+    }
   }, [
-    announceRefreshComplete,
+    refreshCommitRequested,
     refreshingShared,
+    riveViewRef,
     startOutroLock,
     writeRiveProgress,
     writeRiveRefreshing,
   ]);
 
-  const commitRefresh = useCallback(() => {
-    if (refreshingShared.value || refreshLock.value) {
-      return;
-    }
-
-    refreshingShared.value = true;
-    pullRefreshCommittedRef.current = true;
-    pullDistance.value = withTiming(refreshHoldDistance, {
-      duration: 200,
-    });
-    writeRiveRefreshing(true);
-    writeRivePulling(false);
-    announceRefreshStart();
-    fireImpact(ImpactMoment.PullToRefresh);
-
-    try {
-      const refreshResult = onRefresh();
-      if (refreshResult && typeof refreshResult.then === 'function') {
-        refreshResult.catch(completeFailedRefresh);
+  const finishAttempt = useCallback(
+    (attempt: RefreshAttempt) => {
+      if (activeRefreshRef.current !== attempt) {
+        return;
       }
-    } catch (error) {
-      Logger.error(error as Error, 'PullToRefresh: refresh failed to start');
-      completeFailedRefresh();
-    }
-  }, [
-    completeFailedRefresh,
-    onRefresh,
-    pullDistance,
-    refreshHoldDistance,
-    refreshLock,
-    refreshingShared,
-    announceRefreshStart,
-    writeRivePulling,
-    writeRiveRefreshing,
-  ]);
+
+      activeRefreshRef.current = null;
+      if (previousRefreshingRef.current) {
+        // A controlled refresh is still visible. Its falling edge will retract
+        // the indicator, but it cannot finish an in-flight handler.
+        return;
+      }
+
+      if (attempt.mode === 'rive') {
+        finishRiveRefresh();
+      } else {
+        refreshingShared.value = false;
+      }
+      announceRefreshComplete();
+    },
+    [announceRefreshComplete, finishRiveRefresh, refreshingShared],
+  );
+
+  const startRefresh = useCallback(
+    (mode: RefreshAttempt['mode']): void => {
+      if (
+        activeRefreshRef.current ||
+        (mode === 'rive' && (refreshingShared.value || refreshLock.value))
+      ) {
+        return;
+      }
+
+      const attempt: RefreshAttempt = { mode };
+      activeRefreshRef.current = attempt;
+      refreshingShared.value = true;
+
+      if (mode === 'rive') {
+        pullDistance.value = withTiming(refreshHoldDistance, {
+          duration: 200,
+        });
+        writeRiveRefreshing(true);
+        writeRivePulling(false);
+      }
+      fireImpact(ImpactMoment.PullToRefresh);
+
+      try {
+        const result = onRefresh();
+        if (result) {
+          announceRefreshStart();
+          const finish = () => finishAttempt(attempt);
+          result.then(finish, finish);
+          return;
+        }
+        // Reconcile void handlers after React commits the caller's prop update,
+        // even if the handler never made refreshing true.
+        setControlledAttempt(attempt);
+      } catch (error) {
+        Logger.error(error as Error, 'PullToRefresh: refresh failed to start');
+        finishAttempt(attempt);
+      }
+    },
+    [
+      announceRefreshStart,
+      finishAttempt,
+      onRefresh,
+      pullDistance,
+      refreshHoldDistance,
+      refreshLock,
+      refreshingShared,
+      writeRivePulling,
+      writeRiveRefreshing,
+    ],
+  );
+
+  const commitRefresh = useCallback(() => {
+    startRefresh('rive');
+  }, [startRefresh]);
 
   useEffect(() => {
-    refreshingShared.value = refreshing;
     const wasRefreshing = previousRefreshingRef.current;
     previousRefreshingRef.current = refreshing;
+    const attempt = activeRefreshRef.current;
 
-    if (refreshing && !wasRefreshing) {
-      announceRefreshStart();
-    } else if (!refreshing && wasRefreshing) {
-      announceRefreshComplete();
-    }
-
-    if (!riveViewRef) {
+    if (attempt) {
+      if (attempt === controlledAttempt) {
+        if (refreshing) {
+          announceRefreshStart();
+        } else {
+          finishAttempt(attempt);
+        }
+      }
       return;
     }
 
-    if (refreshing) {
+    refreshingShared.value = refreshing;
+    if (refreshing && !wasRefreshing) {
+      announceRefreshStart();
+    }
+
+    if (refreshing && riveViewRef) {
       cancelOutroTimer();
       refreshLock.value = false;
       indicatorOutroActive.value = false;
@@ -403,20 +466,19 @@ const PullToRefresh = ({
       });
       writeRivePulling(false);
       writeRiveRefreshing(true);
-      if (!pullRefreshCommittedRef.current) {
-        writeRiveProgress(0);
-      }
-      pullRefreshCommittedRef.current = false;
-    } else if (wasRefreshing) {
-      writeRiveRefreshing(false);
       writeRiveProgress(0);
-      startOutroLock();
+    } else if (wasRefreshing && !refreshing) {
+      finishRiveRefresh();
+      announceRefreshComplete();
     }
   }, [
     refreshing,
     announceRefreshComplete,
     announceRefreshStart,
     cancelOutroTimer,
+    controlledAttempt,
+    finishAttempt,
+    finishRiveRefresh,
     indicatorOutroActive,
     pullDistance,
     refreshCommitRequested,
@@ -424,7 +486,6 @@ const PullToRefresh = ({
     refreshingShared,
     riveViewRef,
     refreshLock,
-    startOutroLock,
     writeRiveProgress,
     writeRivePulling,
     writeRiveRefreshing,
@@ -514,47 +575,34 @@ const PullToRefresh = ({
     [callerOnAccessibilityAction, commitRefresh, useCustomGesture],
   );
 
-  // Only pass a native RefreshControl when Rive is genuinely unavailable
-  // (accessibility/device/network policy or a runtime load/binding error).
-  // Toggling `refreshControl` between `<RefreshControl />` and `undefined`
-  // during transient blur/focus or initial Rive binding changes ScrollView's
-  // unkeyed child layout on iOS (1 vs 2 children) and its root wrapper on
-  // Android, forcing React to unmount and remount the entire ScrollView
-  // content subtree on every navigation/tab switch.
-  const shouldUseNativeFallback = !isRiveEligible || hasRiveError;
+  // Keep the same ScrollView subtree when fallback eligibility changes. On
+  // Android honors `enabled`; iOS needs bouncing disabled whenever the
+  // native control is inactive, including before Rive binds and on blur.
+  const nativeRefreshEnabled =
+    isActive && isScreenFocused && (!isRiveEligible || hasRiveError);
 
-  const fallbackRefreshControl = shouldUseNativeFallback ? (
+  const fallbackRefreshControl = (
     <RefreshControl
+      enabled={nativeRefreshEnabled}
       progressViewOffset={refreshControlTopInset}
-      refreshing={refreshing}
-      onRefresh={() => {
-        announceRefreshStart();
-        try {
-          const refreshResult = onRefresh();
-          if (refreshResult && typeof refreshResult.then === 'function') {
-            refreshResult
-              .then(announceRefreshComplete)
-              .catch(announceRefreshComplete);
-          }
-        } catch (error) {
-          Logger.error(
-            error as Error,
-            'PullToRefresh: refresh failed to start',
-          );
-          announceRefreshComplete();
-        }
-      }}
-      tintColor={colors.icon.default}
+      refreshing={nativeRefreshEnabled && refreshing}
+      onRefresh={
+        nativeRefreshEnabled ? () => startRefresh('native') : undefined
+      }
+      tintColor={nativeRefreshEnabled ? colors.icon.default : 'transparent'}
       colors={[colors.primary.default]}
-      testID={PullToRefreshTestIds.FALLBACK}
+      testID={nativeRefreshEnabled ? PullToRefreshTestIds.FALLBACK : undefined}
     />
-  ) : undefined;
+  );
 
   const scrollProps: PullToRefreshScrollProps = {
     ...(externalScrollY
       ? {}
       : { onScroll: handleScroll, scrollEventThrottle: 16 }),
-    bounces: useCustomGesture ? false : bounces,
+    bounces:
+      useCustomGesture || (Platform.OS === 'ios' && !nativeRefreshEnabled)
+        ? false
+        : bounces,
     overScrollMode: useCustomGesture ? 'never' : overScrollMode,
     accessibilityActions,
     accessibilityState,

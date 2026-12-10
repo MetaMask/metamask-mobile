@@ -100,7 +100,7 @@ const PerpsWithdrawView: React.FC = () => {
 
   // Hooks
   const { showToast, PerpsToastOptions } = usePerpsToasts();
-  const { account } = usePerpsLiveAccount();
+  const { account, isInitialLoading: isAccountLoading } = usePerpsLiveAccount();
 
   const perpsNetwork = usePerpsNetwork();
   const isTestnet = perpsNetwork === 'testnet';
@@ -173,7 +173,10 @@ const PerpsWithdrawView: React.FC = () => {
   });
 
   const { track } = usePerpsEventTracking();
-  const isWithdrawBlocked = Boolean(hasAmount) && hasInsufficientBalance;
+  // Before the account loads, validation compares against a zero balance; the
+  // event latches, so judging then would record `withdrawable` as 0.
+  const isWithdrawBlocked =
+    !isAccountLoading && Boolean(hasAmount) && hasInsufficientBalance;
   const wasWithdrawBlockedRef = useRef(false);
   useEffect(() => {
     if (isWithdrawBlocked && !wasWithdrawBlockedRef.current) {

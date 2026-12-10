@@ -3,7 +3,7 @@ import { TransactionType } from '@metamask/transaction-controller';
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   selectPerpsAccountState,
@@ -25,6 +25,8 @@ jest.mock('react-redux', () => ({
 jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../../../../UI/Perps/utils/lighterFeatureFlags');
 jest.mock('./useLighterAccountState');
+
+const ORIGINAL_LOCALE = I18n.locale;
 
 describe('usePerpsTransferTarget', () => {
   const useSelectorMock = jest.mocked(useSelector);
@@ -178,6 +180,20 @@ describe('usePerpsTransferTarget', () => {
   });
 
   describe('usePerpsTransferBalance', () => {
+    afterEach(() => {
+      I18n.locale = ORIGINAL_LOCALE;
+    });
+
+    it('formats the balance with the app locale fiat formatter', () => {
+      I18n.locale = 'de-DE';
+
+      const { result } = renderHook(() =>
+        usePerpsTransferBalance('hyperliquid'),
+      );
+
+      expect(result.current).toBe('$4.892,06');
+    });
+
     it('formats the Hyperliquid balance from the account state', () => {
       const { result } = renderHook(() =>
         usePerpsTransferBalance('hyperliquid'),

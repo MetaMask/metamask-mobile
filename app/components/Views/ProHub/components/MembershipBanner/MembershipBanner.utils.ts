@@ -122,10 +122,10 @@ const addFundsAlert = (
     severity: BannerAlertSeverity.Info,
     titleKey: formattedDate
       ? 'pro_hub.membership_alert.low_balance.title'
-      : 'pro_hub.membership_alert.low_balance.description',
+      : 'pro_hub.membership_alert.low_balance.title_no_date',
     descriptionKey: formattedDate
       ? 'pro_hub.membership_alert.low_balance.description'
-      : undefined,
+      : 'pro_hub.membership_alert.low_balance.description_no_date',
     descriptionValues: formattedDate ? { date: formattedDate } : undefined,
     actionKey: 'pro_hub.membership_alert.low_balance.action',
     action: MembershipAlertAction.AddFunds,
@@ -182,7 +182,7 @@ const pendingCancellationAlert = (
     descriptionKey: alert.descriptionKey
       ? 'pro_hub.membership_alert.pending_cancel.description'
       : undefined,
-    actionKey: 'pro_hub.membership.resume_membership',
+    actionKey: 'pro_hub.membership_alert.pending_cancel.action',
     action: MembershipAlertAction.Resume,
   };
 };
