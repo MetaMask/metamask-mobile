@@ -866,7 +866,7 @@ export function createStateFixture(): StateFixtureBuilder {
         string,
         unknown
       >;
-      current = deepMerge(current as PlainObject, {
+      const approvalOverride: PlainObject = {
         engine: {
           backgroundState: {
             ...bg,
@@ -877,7 +877,8 @@ export function createStateFixture(): StateFixtureBuilder {
             },
           },
         },
-      });
+      };
+      current = deepMerge(current as PlainObject, approvalOverride);
       return api;
     },
     withOverrides(overrides) {
