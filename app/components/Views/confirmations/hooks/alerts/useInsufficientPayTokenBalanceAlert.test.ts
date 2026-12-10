@@ -489,7 +489,7 @@ describe('useInsufficientPayTokenBalanceAlert', () => {
       useTokenWithBalanceMock.mockReturnValue({
         ...NATIVE_TOKEN_MOCK,
         balanceRaw: '99',
-      } as ReturnType<typeof useTokenWithBalance>);
+      });
 
       useTransactionPayTokenMock.mockReturnValue({
         payToken: {

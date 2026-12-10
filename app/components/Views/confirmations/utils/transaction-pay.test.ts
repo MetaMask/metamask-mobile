@@ -825,7 +825,7 @@ describe('Transaction Pay Utils', () => {
     it('hides Solana balances that are empty', () => {
       const result = getAvailableTokens({
         isSolanaPayEnabled: true,
-        tokens: [{ ...USDC_TOKEN_MOCK, balance: '0' } as AssetType],
+        tokens: [{ ...USDC_TOKEN_MOCK, balance: '0' }],
       });
 
       expect(result).toStrictEqual([]);
@@ -834,7 +834,7 @@ describe('Transaction Pay Utils', () => {
     it('keeps an already selected Solana source visible after a rollback', () => {
       const result = getAvailableTokens({
         payToken: SOLANA_PAY_TOKEN_MOCK,
-        tokens: [{ ...USDC_TOKEN_MOCK, balance: '0' } as AssetType],
+        tokens: [{ ...USDC_TOKEN_MOCK, balance: '0' }],
       });
 
       expect(result).toHaveLength(1);
@@ -864,7 +864,7 @@ describe('Transaction Pay Utils', () => {
         isSolanaPayAsset({
           ...SOL_TOKEN_MOCK,
           assetId: `${SolScope.Mainnet}/token:USDCMint`,
-        } as AssetType),
+        }),
       ).toBe(true);
     });
 
@@ -875,13 +875,13 @@ describe('Transaction Pay Utils', () => {
           ...SOL_TOKEN_MOCK,
           assetId: `${SolScope.Devnet}/slip44:501`,
           chainId: SolScope.Devnet,
-        } as AssetType),
+        }),
       ).toBe(false);
       expect(
         isSolanaPayAsset({
           ...SOL_TOKEN_MOCK,
           accountId: undefined,
-        } as AssetType),
+        }),
       ).toBe(false);
     });
   });

@@ -394,7 +394,7 @@ describe('PayWithModal', () => {
         time: 0,
         txParams: { from: EMPTY_ADDRESS },
         type: TransactionType.moneyAccountDeposit,
-      } as unknown as ReturnType<typeof useTransactionMetadataRequest>);
+      });
 
       const { findByText } = render();
 
