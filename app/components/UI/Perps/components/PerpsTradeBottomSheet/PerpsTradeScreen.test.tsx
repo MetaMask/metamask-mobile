@@ -1078,6 +1078,65 @@ describe('PerpsTradeScreen errors', () => {
     expect(screen.queryByText('$98.5')).not.toBeOnTheScreen();
   });
 
+  it('renders the limit price keypad outside the scrolling content while editing a limit price', () => {
+    render(
+      <PerpsTradeScreen
+        {...defaultProps}
+        orderType="limit"
+        limitPrice="100"
+        limitPriceWarning="Limit price is below current price. Your order may execute as a market order."
+        isLimitPriceFocused
+      />,
+    );
+
+    const scrollContent = screen.getByTestId(
+      PerpsTradeSheetSelectorsIDs.CONTENT_SCROLL,
+    );
+
+    // The keypad being part of the clipped stack pushed its bottom row below
+    // the sheet on small screens, so it must live outside the scroll area.
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      within(scrollContent).queryByTestId(
+        PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON,
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      within(scrollContent).getByTestId(
+        PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_ROW,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('alert', {
+        name: 'Limit price is below current price. Your order may execute as a market order.',
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  it('renders the amount keypad outside the scrolling content while editing the amount', () => {
+    render(<PerpsTradeScreen {...defaultProps} isInputFocused />);
+
+    const scrollContent = screen.getByTestId(
+      PerpsTradeSheetSelectorsIDs.CONTENT_SCROLL,
+    );
+
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      within(scrollContent).queryByTestId(
+        PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      within(scrollContent).getByTestId(
+        PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL,
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it.each([
     ['LIMIT_PRICE_PRESET_MID', 'mid'],
     ['LIMIT_PRICE_PRESET_BOOK', 'book'],
