@@ -104,19 +104,18 @@ export const usePredictDepositLauncher = (
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
 
   return useCallback(() => {
-    const environment =
-      environmentResolution.status === 'ready'
-        ? environmentResolution.environment
-        : undefined;
-    if (environment?.transferMode === 'wallet' && fundingWallet && container) {
+    if (
+      environmentResolution.status === 'ready' &&
+      environmentResolution.environment.transferMode === 'wallet' &&
+      fundingWallet &&
+      container
+    ) {
+      const { environment, amountPolicy } = environmentResolution;
       const deposit = {
         venueId,
         from: fundingWallet,
         network: environment.network,
-        ...(environmentResolution.status === 'ready' &&
-        environmentResolution.amountPolicy
-          ? { amountPolicy: environmentResolution.amountPolicy }
-          : {}),
+        ...(amountPolicy ? { amountPolicy } : {}),
       };
       const retry = (isFailedConfirmationOpen: () => boolean): void => {
         // The toast can outlive the caller. Use the app tree at tap time,

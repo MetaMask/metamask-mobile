@@ -9,7 +9,6 @@ import { TraceName, TraceOperation } from '../../../../util/trace';
 import { PredictError, PredictErrorCode } from '../errors';
 import { isUnsentCommitFailure } from '../errors/commitOutcome';
 import type { VenueFundingAdapter } from '../adapters/types';
-import { isCancellableDeposit } from '../funding/deposit/depositLifecycle';
 import { cancelQuietly } from '../funding/deposit/runDeposit';
 import {
   clearAllSessionDepositTransfers,
@@ -1572,7 +1571,9 @@ export class PredictFundingService {
       transactions: this.#getTransactions(),
       deposit,
     });
-    if (generation !== this.#generation || isSignalAborted(signal)) {
+    const isCurrent = (): boolean =>
+      generation === this.#generation && !isSignalAborted(signal);
+    if (!isCurrent()) {
       return;
     }
     if (match.kind === 'report') {
@@ -1597,7 +1598,7 @@ export class PredictFundingService {
         ) {
           this.#refusedTransferReports.add(reportKey);
         }
-        if (!isSignalAborted(signal) && generation === this.#generation) {
+        if (isCurrent()) {
           Logger.error(
             ensureError(error, 'PredictFundingService.reportResumedTransfer'),
             'PredictNext: failed to report matched deposit transfer on resume',
@@ -1606,7 +1607,7 @@ export class PredictFundingService {
       }
       return;
     }
-    if (match.kind === 'cancel' && isCancellableDeposit(deposit)) {
+    if (match.kind === 'cancel') {
       await cancelQuietly(
         {
           funding: {
@@ -1617,13 +1618,13 @@ export class PredictFundingService {
           },
           getTransactions: this.#getTransactions,
           logError: (error, message) => {
-            if (generation === this.#generation && !isSignalAborted(signal)) {
+            if (isCurrent()) {
               Logger.error(ensureError(error), message);
             }
           },
         },
         deposit,
-        () => generation === this.#generation && !isSignalAborted(signal),
+        isCurrent,
       );
     }
   }

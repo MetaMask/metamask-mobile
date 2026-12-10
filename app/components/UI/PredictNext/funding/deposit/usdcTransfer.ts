@@ -31,6 +31,12 @@ export const isSameUsdAmount = (a: string, b: string): boolean => {
   return left !== undefined && right !== undefined && left === right;
 };
 
+export function meetsUsdMinimum(amount: string, minimum: string): boolean {
+  const value = toUsdcBaseUnits(amount);
+  const floor = toUsdcBaseUnits(minimum);
+  return value !== undefined && floor !== undefined && value >= floor;
+}
+
 const toWord = (hex: string): string =>
   hex.toLowerCase().padStart(WORD_HEX_LENGTH, '0');
 

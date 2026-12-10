@@ -1,4 +1,16 @@
-import type { PredictDepositOperation } from '../../types';
+import type { PredictDepositOperation, PredictFundingPlan } from '../../types';
+
+/** Only transfer fields belong on the wallet plan. The operation keeps its signature. */
+export function getDepositPlan({
+  next,
+}: PredictDepositOperation): PredictFundingPlan | undefined {
+  if (next?.kind !== 'wallet_transfer') {
+    return undefined;
+  }
+  const { chainId, tokenContract, amount, depositAddress, planExpiresAt } =
+    next;
+  return { chainId, tokenContract, amount, depositAddress, planExpiresAt };
+}
 
 export const isResumableDepositPlan = (
   deposit: PredictDepositOperation,

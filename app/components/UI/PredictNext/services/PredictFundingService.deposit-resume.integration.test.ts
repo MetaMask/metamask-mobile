@@ -62,6 +62,18 @@ const ACTIVITY_PATH = '/v1/venues/kalshi/activity';
 
 const TX_HASH = transferReported.txHash as PredictHex;
 
+const fundingFor = (
+  service: PredictFundingService,
+): DepositWorkflowDeps['funding'] => ({
+  prepareDeposit: async (params) =>
+    service.prepareDeposit(KALSHI_VENUE_ID, params, { kind: 'user-approved' }),
+  getDeposit: async (id) => service.getDeposit(KALSHI_VENUE_ID, id),
+  listOpenDeposits: async () => service.listOpenDeposits(KALSHI_VENUE_ID),
+  reportDepositTransfer: async (id, params) =>
+    service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
+  cancelDeposit: async (id) => service.cancelDeposit(KALSHI_VENUE_ID, id),
+});
+
 describe('PredictFundingService deposit resume across service restart', () => {
   const harnesses: PredictNextIntegrationHarness[] = [];
   const services: PredictFundingService[] = [];
@@ -535,20 +547,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
       ),
     }));
     const deps: DepositWorkflowDeps = {
-      funding: {
-        prepareDeposit: async (params) =>
-          sessionB.service.prepareDeposit(KALSHI_VENUE_ID, params, {
-            kind: 'user-approved',
-          }),
-        getDeposit: async (id) =>
-          sessionB.service.getDeposit(KALSHI_VENUE_ID, id),
-        listOpenDeposits: async () =>
-          sessionB.service.listOpenDeposits(KALSHI_VENUE_ID),
-        reportDepositTransfer: async (id, params) =>
-          sessionB.service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
-        cancelDeposit: async (id) =>
-          sessionB.service.cancelDeposit(KALSHI_VENUE_ID, id),
-      },
+      funding: fundingFor(sessionB.service),
       executor: { mode: 'wallet', send },
       network: BASE_SEPOLIA_DEPOSIT_NETWORK,
       from: DEFAULT_DEPOSIT_SENDER,
@@ -708,19 +707,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
 
       await service.listOpenDeposits(KALSHI_VENUE_ID);
       const deps: DepositWorkflowDeps = {
-        funding: {
-          prepareDeposit: async (params) =>
-            service.prepareDeposit(KALSHI_VENUE_ID, params, {
-              kind: 'user-approved',
-            }),
-          getDeposit: async (id) => service.getDeposit(KALSHI_VENUE_ID, id),
-          listOpenDeposits: async () =>
-            service.listOpenDeposits(KALSHI_VENUE_ID),
-          reportDepositTransfer: async (id, params) =>
-            service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
-          cancelDeposit: async (id) =>
-            service.cancelDeposit(KALSHI_VENUE_ID, id),
-        },
+        funding: fundingFor(service),
         executor: {
           mode: 'wallet',
           send: jest.fn(async () => {
@@ -994,17 +981,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
       transactions: () => TransactionMeta[],
       now: () => number,
     ): DepositWorkflowDeps => ({
-      funding: {
-        prepareDeposit: async (params) =>
-          service.prepareDeposit(KALSHI_VENUE_ID, params, {
-            kind: 'user-approved',
-          }),
-        getDeposit: async (id) => service.getDeposit(KALSHI_VENUE_ID, id),
-        listOpenDeposits: async () => service.listOpenDeposits(KALSHI_VENUE_ID),
-        reportDepositTransfer: async (id, params) =>
-          service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
-        cancelDeposit: async (id) => service.cancelDeposit(KALSHI_VENUE_ID, id),
-      },
+      funding: fundingFor(service),
       executor: { mode: 'wallet', send: jest.fn() },
       network: BASE_SEPOLIA_DEPOSIT_NETWORK,
       from: DEFAULT_DEPOSIT_SENDER,

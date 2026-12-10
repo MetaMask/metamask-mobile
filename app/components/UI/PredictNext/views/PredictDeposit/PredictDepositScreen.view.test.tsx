@@ -109,38 +109,22 @@ type Handler = (...params: never[]) => unknown;
 
 /** Answers the funding routes; every other action resolves to nothing. */
 const mockFunding = (handlers: Record<string, Handler>): void => {
-  mockPredictNextMessenger(async (action, ...params) => {
-    if (action === 'PredictFundingService:prepareDeposit') {
-      try {
-        return await handlers[action]?.(...params);
-      } catch (error) {
-        if (
-          error instanceof PredictError &&
-          error.code === PredictErrorCode.DEPOSIT_IN_PROGRESS &&
-          !error.metadata?.depositOperationId
-        ) {
-          const [open] = (await handlers[
-            'PredictFundingService:listOpenDeposits'
-          ]?.()) as PredictDepositOperation[];
-          throw PredictError.from(error.code, {
-            metadata: { depositOperationId: open.operationId },
-          });
-        }
-        throw error;
-      }
-    }
-    if (action === 'PredictFundingService:getDeposit' && !handlers[action]) {
-      const open = (await handlers[
-        'PredictFundingService:listOpenDeposits'
-      ]?.()) as PredictDepositOperation[] | undefined;
-      return (
-        open?.find((deposit) => deposit.operationId === params[1]) ??
-        makeDeposit()
-      );
-    }
-    return await handlers[action]?.(...params);
-  });
+  mockPredictNextMessenger((action, ...params) =>
+    handlers[action]?.(...params),
+  );
 };
+
+const conflictWith = ({ operationId }: PredictDepositOperation) =>
+  PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+    metadata: { depositOperationId: operationId },
+  });
+
+const openDepositRoutes = (deposit: PredictDepositOperation) => ({
+  'PredictFundingService:prepareDeposit': async () => {
+    throw conflictWith(deposit);
+  },
+  'PredictFundingService:getDeposit': async () => deposit,
+});
 
 const mockUsdcBalance = (baseUnits: string): void => {
   jest
@@ -597,11 +581,7 @@ describe('PredictDepositScreen', () => {
       const prepareDeposit = jest
         .fn()
         .mockResolvedValueOnce(openDeposit)
-        .mockRejectedValueOnce(
-          PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
-            metadata: { depositOperationId: openDeposit.operationId },
-          }),
-        );
+        .mockRejectedValueOnce(conflictWith(openDeposit));
       const cancelDeposit = jest.fn(async () => ({
         ...openDeposit,
         status: 'cancelled',
@@ -620,7 +600,6 @@ describe('PredictDepositScreen', () => {
       mockFunding({
         'PredictFundingService:prepareDeposit': prepareDeposit,
         'PredictFundingService:getDeposit': async () => openDeposit,
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
         'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
         'PredictFundingService:cancelDeposit': cancelDeposit,
       });
@@ -714,11 +693,7 @@ describe('PredictDepositScreen', () => {
         environment: 'sandbox',
       });
       mockFunding({
-        'PredictFundingService:prepareDeposit': async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-        },
-        'PredictFundingService:getDeposit': async () => openDeposit,
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        ...openDepositRoutes(openDeposit),
         'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
       });
       mockWallet(async () => TX_HASH);
@@ -792,11 +767,7 @@ describe('PredictDepositScreen', () => {
         environment: 'production',
       });
       mockFunding({
-        'PredictFundingService:prepareDeposit': async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-        },
-        'PredictFundingService:getDeposit': async () => openDeposit,
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        ...openDepositRoutes(openDeposit),
         'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
         'PredictFundingService:cancelDeposit': cancelDeposit,
       });
@@ -929,10 +900,7 @@ describe('PredictDepositScreen', () => {
       next: null,
     }));
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -966,11 +934,7 @@ describe('PredictDepositScreen', () => {
       status: 'processing',
     }));
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     mockWallet(async () => TX_HASH);
@@ -1178,6 +1142,8 @@ describe('PredictDepositScreen', () => {
     mockFunding({
       'PredictFundingService:prepareDeposit': async () =>
         makeDeposit({ planAmount: '250.00' }),
+      'PredictFundingService:getDeposit': async () =>
+        makeDeposit({ planAmount: '250.00' }),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -1205,6 +1171,8 @@ describe('PredictDepositScreen', () => {
     const cancelDeposit = jest.fn(async () => undefined);
     mockFunding({
       'PredictFundingService:prepareDeposit': async () =>
+        makeDeposit({ planExpiresAt: minutesFromNow(1) }),
+      'PredictFundingService:getDeposit': async () =>
         makeDeposit({ planExpiresAt: minutesFromNow(1) }),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
@@ -1277,6 +1245,7 @@ describe('PredictDepositScreen', () => {
     const prepareDeposit = jest.fn(async () => makeDeposit());
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
+      'PredictFundingService:getDeposit': async () => makeDeposit(),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
     mockWallet(async () => {
@@ -1366,10 +1335,7 @@ describe('PredictDepositScreen', () => {
   it('announces when cancelling an open deposit fails', async () => {
     const openDeposit = makeDeposit({ amount: '40.00' });
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:cancelDeposit': async () => {
         throw new Error('cancel failed');
       },
@@ -1400,10 +1366,7 @@ describe('PredictDepositScreen', () => {
       next: { kind: 'review', supportReference: 'REF-12345' },
     };
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [reviewDeposit],
+      ...openDepositRoutes(reviewDeposit),
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
@@ -1459,11 +1422,7 @@ describe('PredictDepositScreen', () => {
     const prepareDeposit = jest
       .fn()
       .mockResolvedValueOnce(openDeposit)
-      .mockRejectedValueOnce(
-        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
-          metadata: { depositOperationId: openDeposit.operationId },
-        }),
-      );
+      .mockRejectedValueOnce(conflictWith(openDeposit));
     const reportDepositTransfer = jest
       .fn()
       .mockRejectedValueOnce(PredictError.from(PredictErrorCode.NETWORK_ERROR))
@@ -1471,7 +1430,6 @@ describe('PredictDepositScreen', () => {
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
       'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     jest
@@ -1559,11 +1517,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -1629,11 +1583,7 @@ describe('PredictDepositScreen', () => {
       listeners.get(event)?.delete(handler);
     }) as never);
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -1681,11 +1631,7 @@ describe('PredictDepositScreen', () => {
     const prepareDeposit = jest
       .fn()
       .mockResolvedValueOnce(openDeposit)
-      .mockRejectedValueOnce(
-        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
-          metadata: { depositOperationId: openDeposit.operationId },
-        }),
-      );
+      .mockRejectedValueOnce(conflictWith(openDeposit));
     const reportDepositTransfer = jest
       .fn()
       .mockRejectedValueOnce(PredictError.from(PredictErrorCode.NETWORK_ERROR))
@@ -1693,7 +1639,6 @@ describe('PredictDepositScreen', () => {
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
       'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     jest
@@ -1786,11 +1731,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => newDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [newDeposit],
+      ...openDepositRoutes(newDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     mockWallet(async () => newHash);
@@ -1864,10 +1805,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
 
@@ -1928,11 +1866,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => nearExpiryDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [nearExpiryDeposit],
+      ...openDepositRoutes(nearExpiryDeposit),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
 
@@ -2074,10 +2008,7 @@ describe('PredictDepositScreen', () => {
       const trackEvent = jest.spyOn(analytics, 'trackEvent');
       const openDeposit = makeDeposit({ amount: '40.00' });
       mockFunding({
-        'PredictFundingService:prepareDeposit': async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-        },
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        ...openDepositRoutes(openDeposit),
         'PredictFundingService:cancelDeposit': async () => ({
           ...openDeposit,
           status: 'cancelled',

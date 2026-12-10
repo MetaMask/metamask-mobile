@@ -1,15 +1,14 @@
+import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../../../funding/deposit/checkDepositPlan';
 import {
-  DEFAULT_DEPOSIT_AMOUNT_POLICY,
-  depositInputUnits,
-  meetsDepositAmountMinimum,
-} from '../../../funding/deposit/depositAmountPolicy';
+  meetsUsdMinimum,
+  toUsdcBaseUnits,
+} from '../../../funding/deposit/usdcTransfer';
 import type { PredictAmount } from '../../../types';
 
 const USDC_BASE_UNITS_PER_CENT = BigInt(10_000);
 const CENTS_PER_DOLLAR = BigInt(100);
 
-/** Whether keypad input is a complete amount: digits, then at most two
- * decimals. `'25.'` is still being typed. */
+/** A trailing point is incomplete, even if the amount otherwise meets the floor. */
 export const isCompleteDepositAmount = (
   amount: string,
   amountDecimals = 2,
@@ -23,16 +22,16 @@ export const depositInputBaseUnits = (
   amountDecimals = 2,
 ): bigint | undefined =>
   isCompleteDepositAmount(input, amountDecimals)
-    ? depositInputUnits(input)
+    ? toUsdcBaseUnits(input)
     : undefined;
 
-/** Whether complete keypad input reaches the 1 USD minimum. */
+/** Whether complete keypad input reaches the catalog minimum. */
 export const meetsDepositMinimum = (
   input: string,
   policy = DEFAULT_DEPOSIT_AMOUNT_POLICY,
 ): boolean =>
   isCompleteDepositAmount(input, policy.amountDecimals) &&
-  meetsDepositAmountMinimum(input, policy);
+  meetsUsdMinimum(input, policy.minimumAmount);
 
 /** Complete keypad input as the funding routes carry it: USD with two
  * decimals, `'25'` as `'25.00'`. */

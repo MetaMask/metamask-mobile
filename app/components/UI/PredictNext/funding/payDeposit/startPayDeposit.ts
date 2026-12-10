@@ -34,6 +34,7 @@ import {
   recordSessionDepositTransfer,
 } from '../deposit/reconcileDepositTransfer';
 import { cancelQuietly, payDeposit, paysPlan } from '../deposit/runDeposit';
+import { getDepositPlan } from '../deposit/depositLifecycle';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
   createPayDepositSharedDeps,
@@ -101,24 +102,6 @@ const settleUnpaid = async (
   );
 };
 
-/** The deposit's Funding Plan when the transfer carries the deposit's request
- * ID and its call data pays the plan. */
-const planPaidBy = (
-  deposit: PredictDepositOperation,
-  transaction: TransactionMeta,
-  transfer: SubmittedDepositTransfer,
-): PredictFundingPlan | undefined => {
-  const { next } = deposit;
-  if (
-    next?.kind !== 'wallet_transfer' ||
-    transaction.requestId !== depositTransferRequestId(deposit.operationId)
-  ) {
-    return undefined;
-  }
-  const { kind: _kind, ...plan } = next;
-  return paysPlan(transfer, plan) ? plan : undefined;
-};
-
 /** Reports the transfer through the deposit workflow, which checks its call
  * data pays the deposit's plan again, records it for the session, then
  * reports the hash. No executor: the confirmation already sent it. */
@@ -161,7 +144,7 @@ const reportTransfer = async (
  * A transfer the wallet no longer holds leaves the deposit open: it may pay
  * it. Without a checked plan in the session, the transfer is reported only
  * when it carries the deposit's request ID and its call data pays the
- * deposit's plan; otherwise the deposit is cancelled.
+ * deposit's plan. An unmatched submission leaves the deposit open.
  */
 const reportPaid = async (
   session: PayDepositSession | undefined,
@@ -197,7 +180,9 @@ const reportPaid = async (
     to: submitted.txParams.to,
     data: submitted.txParams.data,
   };
-  const plan = session.plan ?? planPaidBy(deposit, submitted, transfer);
+  const tagged =
+    submitted.requestId === depositTransferRequestId(deposit.operationId);
+  const plan = session.plan ?? (tagged ? getDepositPlan(deposit) : undefined);
   if (!plan || !paysPlan(transfer, plan)) {
     return;
   }

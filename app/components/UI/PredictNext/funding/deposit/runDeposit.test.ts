@@ -160,13 +160,11 @@ describe('startDeposit', () => {
   });
 
   it('does not choose an operation from the list when a conflict names none', async () => {
-    const open = awaitingTransfer({ amount: '10.00' });
     const { deps, funding, executor } = setup({
       funding: {
         prepareDeposit: jest.fn(async () => {
           throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
         }),
-        listOpenDeposits: jest.fn(async () => [open]),
       },
     });
 
@@ -174,22 +172,13 @@ describe('startDeposit', () => {
       kind: 'in_progress',
       deposit: null,
     });
+    expect(funding.getDeposit).not.toHaveBeenCalled();
     expect(funding.listOpenDeposits).not.toHaveBeenCalled();
     expect(executor.send).not.toHaveBeenCalled();
     expect(funding.cancelDeposit).not.toHaveBeenCalled();
   });
 
-  it('opens the deposit the refusal names, not the oldest open one', async () => {
-    const reviewed = {
-      ...awaitingTransfer({ amount: '5.00' }),
-      operationId: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60' as PredictEntityId,
-      status: 'under_review' as const,
-      planExpiresAt: null,
-      next: {
-        kind: 'review' as const,
-        supportReference: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60',
-      },
-    };
+  it('reads only the deposit named in the conflict', async () => {
     const blocked = awaitingTransfer({ amount: '2.00' });
     const { deps, funding, executor } = setup({
       funding: {
@@ -198,7 +187,6 @@ describe('startDeposit', () => {
             metadata: { depositOperationId: blocked.operationId },
           });
         }),
-        listOpenDeposits: jest.fn(async () => [reviewed, blocked]),
         getDeposit: jest.fn(async () => blocked),
       },
     });
@@ -207,18 +195,19 @@ describe('startDeposit', () => {
       kind: 'in_progress',
       deposit: blocked,
     });
-    expect(funding.getDeposit).toHaveBeenCalledWith(blocked.operationId);
-    expect(funding.listOpenDeposits).not.toHaveBeenCalled();
+    expect(funding.getDeposit.mock.calls).toEqual([[blocked.operationId]]);
     expect(executor.send).not.toHaveBeenCalled();
   });
 
-  it('answers in_progress without a deposit when the open list cannot be read', async () => {
+  it('answers in_progress without a deposit when the exact detail cannot be read', async () => {
     const { deps } = setup({
       funding: {
         prepareDeposit: jest.fn(async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+            metadata: { depositOperationId: OPERATION_ID },
+          });
         }),
-        listOpenDeposits: jest.fn(async () => {
+        getDeposit: jest.fn(async () => {
           throw new Error('offline');
         }),
       },

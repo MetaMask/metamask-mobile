@@ -170,8 +170,7 @@ export const hasDispatchedPayRoute = (
  * longer expose a recipient. An approved transfer may dispatch while we read. */
 export const hasDepositDispatch = (
   transactions: readonly TransactionMeta[],
-  operationId: string,
-  chainId?: number,
+  { operationId, chainId }: PredictDepositOperation,
 ): boolean => {
   const requestId = depositTransferRequestId(operationId);
   return transactions.some(

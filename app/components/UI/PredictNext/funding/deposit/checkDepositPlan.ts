@@ -2,11 +2,12 @@ import { isValidHexAddress } from '@metamask/utils';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type {
   PredictAmount,
+  PredictDepositAmountPolicy,
   PredictDepositOperation,
   PredictFundingPlan,
 } from '../../types';
 import { isSameUsdAmount } from './usdcTransfer';
-import { isResumableDepositPlan } from './depositLifecycle';
+import { getDepositPlan, isResumableDepositPlan } from './depositLifecycle';
 
 /** A plan must leave more than this before `planExpiresAt`: time to confirm
  * in the wallet and for the transfer to land. */
@@ -17,13 +18,9 @@ export const depositPlanCutoff = (
   deposit: PredictDepositOperation,
   plan: PredictFundingPlan,
 ): number => {
-  const serverTime =
-    deposit.serverTime === undefined
-      ? undefined
-      : Date.parse(deposit.serverTime);
   const offset =
-    serverTime !== undefined && deposit.receivedAt !== undefined
-      ? deposit.receivedAt - serverTime
+    deposit.serverTime !== undefined && deposit.receivedAt !== undefined
+      ? deposit.receivedAt - Date.parse(deposit.serverTime)
       : 0;
   return (
     Date.parse(plan.planExpiresAt) + offset - DEPOSIT_PLAN_MIN_REMAINING_MS
@@ -33,6 +30,12 @@ export const depositPlanCutoff = (
 /** The smallest deposit the Predict API takes: 1 USD. It sets no maximum;
  * the venue refuses an amount it will not take. */
 export const MINIMUM_DEPOSIT_USD = 1;
+
+export const DEFAULT_DEPOSIT_AMOUNT_POLICY: PredictDepositAmountPolicy = {
+  minimumAmount: String(MINIMUM_DEPOSIT_USD),
+  amountCurrency: 'USD',
+  amountDecimals: 2,
+};
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
@@ -95,17 +98,10 @@ const checkDepositPlanIntent = (
   deposit: PredictDepositOperation,
   expected: DepositPlanIntent,
 ): DepositPlanCheck => {
-  const { next } = deposit;
-  if (next?.kind !== 'wallet_transfer' || !isResumableDepositPlan(deposit)) {
+  const plan = getDepositPlan(deposit);
+  if (!plan || !isResumableDepositPlan(deposit)) {
     return { ok: false, reason: 'no_plan' };
   }
-  const plan: PredictFundingPlan = {
-    chainId: next.chainId,
-    tokenContract: next.tokenContract,
-    amount: next.amount,
-    depositAddress: next.depositAddress,
-    planExpiresAt: next.planExpiresAt,
-  };
   if (!isSameUsdAmount(plan.amount, expected.amount)) {
     return { ok: false, reason: 'amount' };
   }

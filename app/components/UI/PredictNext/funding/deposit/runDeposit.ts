@@ -27,6 +27,7 @@ import {
   type ExistingDepositTransfer,
 } from './reconcileDepositTransfer';
 import {
+  getDepositPlan,
   isCancellableDeposit,
   isPendingDepositAddress,
   isResumableDepositPlan,
@@ -133,11 +134,16 @@ export type DepositOutcome =
 /** The deposit routes refuse these for good: a retry needs a new Client
  * Operation ID. */
 const DEFINITIVE_PREPARE_ERRORS: readonly PredictErrorCode[] = [
+  PredictErrorCode.DEPOSIT_IN_PROGRESS,
   PredictErrorCode.DEPOSIT_FAILED,
   PredictErrorCode.DEPOSIT_MISMATCH,
   PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
   PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
 ];
+
+export const isAmbiguousDepositCreate = (error: unknown): boolean =>
+  !(error instanceof PredictError) ||
+  !DEFINITIVE_PREPARE_ERRORS.includes(error.code);
 
 /**
  * Whether the next attempt at the same amount may reuse the Client
@@ -150,15 +156,12 @@ const DEFINITIVE_PREPARE_ERRORS: readonly PredictErrorCode[] = [
 export const canReuseClientOperationId = (outcome: DepositOutcome): boolean =>
   outcome.kind === 'failed' &&
   outcome.stage === 'prepare' &&
-  !DEFINITIVE_PREPARE_ERRORS.includes(outcome.error.code);
+  isAmbiguousDepositCreate(outcome.error);
 
 const toPredictError = (error: unknown): PredictError =>
   error instanceof PredictError
     ? error
     : PredictError.from(PredictErrorCode.UNKNOWN);
-
-const hasPlan = (deposit: PredictDepositOperation): boolean =>
-  deposit.next?.kind === 'wallet_transfer';
 
 export const readExactDeposit = async (
   funding: Pick<DepositFunding, 'getDeposit'>,
@@ -210,11 +213,7 @@ export const cancelQuietly = async (
       !isCancellableDeposit(latest) ||
       (latest.actions !== undefined && !deps.getTransactions) ||
       beforeCancel?.(latest) === false ||
-      hasDepositDispatch(
-        deps.getTransactions?.() ?? [],
-        operationId,
-        latest.chainId,
-      )
+      hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
     ) {
       return false;
     }
@@ -223,11 +222,7 @@ export const cancelQuietly = async (
       cancelled?.operationId === operationId &&
       cancelled.status === 'cancelled' &&
       cancelled.txHash === null &&
-      !hasDepositDispatch(
-        deps.getTransactions?.() ?? [],
-        operationId,
-        latest.chainId,
-      )
+      !hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
     ) {
       return true;
     }
@@ -321,20 +316,6 @@ const recordTransfer = (
   map.set(transferMemoryKey(from, operationId, plan), transfer);
 };
 
-const extractPlan = (deposit: PredictDepositOperation): PredictFundingPlan => {
-  const { next } = deposit;
-  if (next?.kind !== 'wallet_transfer') {
-    throw new Error('Expected wallet_transfer Funding Plan');
-  }
-  return {
-    chainId: next.chainId,
-    tokenContract: next.tokenContract,
-    amount: next.amount,
-    depositAddress: next.depositAddress,
-    planExpiresAt: next.planExpiresAt,
-  };
-};
-
 const isCommittedExistingTransfer = (
   existing: ExistingDepositTransfer | undefined,
 ): boolean =>
@@ -356,11 +337,11 @@ export const payDeposit = async (
   deposit: PredictDepositOperation,
   approvedAmount: PredictAmount,
 ): Promise<DepositOutcome> => {
-  if (!hasPlan(deposit)) {
+  const plan = getDepositPlan(deposit);
+  if (!plan) {
     await cancelQuietly(deps, deposit);
     return { kind: 'plan_mismatch', reason: 'no_plan' };
   }
-  const plan = extractPlan(deposit);
 
   const recorded = getRecordedTransfer(
     deps.funding,
@@ -385,11 +366,7 @@ export const payDeposit = async (
   if (!isCommittedExistingTransfer(existing)) {
     if (
       !isResumableDepositPlan(deposit) ||
-      hasDepositDispatch(
-        deps.getTransactions?.() ?? [],
-        deposit.operationId,
-        deposit.chainId,
-      )
+      hasDepositDispatch(deps.getTransactions?.() ?? [], deposit)
     ) {
       return { kind: 'in_progress', deposit };
     }
@@ -523,7 +500,7 @@ const readOpenDeposit = async (
       ? null
       : await readExactDeposit(deps.funding, operationId);
   } catch (error) {
-    deps.logError(error, 'PredictNext: failed to read open deposits');
+    deps.logError(error, 'PredictNext: failed to read the conflicting deposit');
     return null;
   }
 };
@@ -565,18 +542,7 @@ export const startDeposit = async (
   }
 
   deposit = await awaitFundingPlan(deps, deposit);
-  if (!hasPlan(deposit)) {
-    if (deposit.next === null) {
-      return {
-        kind: 'failed',
-        stage: 'prepare',
-        error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED),
-      };
-    }
-    // Still waiting for its address, or already past the transfer step.
-    return { kind: 'in_progress', deposit };
-  }
-  return payDeposit(deps, deposit, params.amount);
+  return payIfReady(deps, deposit, params.amount);
 };
 
 /**
@@ -634,13 +600,7 @@ export const continueDeposit = async (
         isSameUsdAmount(fresh.amount, deposit.amount),
     ))
   ) {
-    if (
-      hasDepositDispatch(
-        deps.getTransactions(),
-        latest.operationId,
-        latest.chainId,
-      )
-    ) {
+    if (hasDepositDispatch(deps.getTransactions(), latest)) {
       const observed = await readExactDeposit(
         deps.funding,
         latest.operationId,
@@ -652,15 +612,23 @@ export const continueDeposit = async (
       clientOperationId: deps.newClientOperationId(deposit.amount),
     });
   }
-  if (!hasPlan(latest)) {
-    if (latest.next === null) {
-      return {
-        kind: 'failed',
-        stage: 'prepare',
-        error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED),
-      };
-    }
-    return { kind: 'in_progress', deposit: latest };
-  }
-  return payDeposit(deps, latest, deposit.amount);
+  return payIfReady(deps, latest, deposit.amount);
 };
+
+async function payIfReady(
+  deps: DepositWorkflowDeps,
+  deposit: PredictDepositOperation,
+  approvedAmount: PredictAmount,
+): Promise<DepositOutcome> {
+  if (deposit.next === null) {
+    return {
+      kind: 'failed',
+      stage: 'prepare',
+      error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED),
+    };
+  }
+  if (deposit.next.kind !== 'wallet_transfer') {
+    return { kind: 'in_progress', deposit };
+  }
+  return payDeposit(deps, deposit, approvedAmount);
+}

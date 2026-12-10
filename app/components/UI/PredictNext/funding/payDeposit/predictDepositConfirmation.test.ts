@@ -60,7 +60,10 @@ jest.mock('../../../../../selectors/accountsController', () => ({
   selectInternalAccounts: () => [],
 }));
 
-const transaction = makePayDepositTx({ status: TransactionStatus.unapproved });
+const transaction = makePayDepositTx({
+  status: TransactionStatus.unapproved,
+  hash: undefined,
+});
 const tokenTransfer = {
   ...transaction,
   type: TransactionType.tokenMethodTransfer,

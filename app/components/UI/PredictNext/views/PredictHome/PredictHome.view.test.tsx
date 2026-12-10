@@ -3349,29 +3349,20 @@ describe('PredictHome', () => {
         } else {
           await waitForDepositSheetClosed(view);
         }
-
-        const detailRead = [
-          'PredictFundingService:getDeposit',
-          'kalshi',
-          awaitingTransferDeposit.operationId,
-        ];
+        const detail = 'PredictFundingService:getDeposit';
+        const cancel = 'PredictFundingService:cancelDeposit';
+        const expectedActions =
+          label === 'failed detail read' ? [detail, detail] : [detail, cancel];
         expect(
           messengerCall.mock.calls.filter(
-            ([action]) =>
-              action === 'PredictFundingService:getDeposit' ||
-              action === 'PredictFundingService:cancelDeposit',
+            ([action]) => action === detail || action === cancel,
           ),
         ).toEqual(
-          label === 'failed detail read'
-            ? [detailRead, detailRead]
-            : [
-                detailRead,
-                [
-                  'PredictFundingService:cancelDeposit',
-                  'kalshi',
-                  awaitingTransferDeposit.operationId,
-                ],
-              ],
+          expectedActions.map((action) => [
+            action,
+            'kalshi',
+            awaitingTransferDeposit.operationId,
+          ]),
         );
       },
     );

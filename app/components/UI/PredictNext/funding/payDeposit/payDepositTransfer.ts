@@ -9,16 +9,12 @@ import type {
 } from '../../types';
 import {
   checkDepositPlan,
+  DEFAULT_DEPOSIT_AMOUNT_POLICY,
   depositPlanCutoff,
   isDepositPlanPastCutoff,
   type DepositPlanExpectation,
 } from '../deposit/checkDepositPlan';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
-import {
-  DEFAULT_DEPOSIT_AMOUNT_POLICY,
-  depositInputUnits,
-  meetsDepositAmountMinimum,
-} from '../deposit/depositAmountPolicy';
 import {
   isCancellableDeposit,
   isPendingDepositAddress,
@@ -30,13 +26,17 @@ import {
 } from '../deposit/reconcileDepositTransfer';
 import {
   awaitFundingPlan,
-  canReuseClientOperationId,
+  isAmbiguousDepositCreate,
   cancelQuietly,
   paysPlan,
   readExactDeposit,
   type DepositFunding,
 } from '../deposit/runDeposit';
-import { encodeUsdcTransfer, isSameUsdAmount } from '../deposit/usdcTransfer';
+import {
+  encodeUsdcTransfer,
+  isSameUsdAmount,
+  meetsUsdMinimum,
+} from '../deposit/usdcTransfer';
 import type {
   PayDepositSession,
   PayDepositSessionUpdate,
@@ -141,14 +141,14 @@ export const toPayDepositAmount = (
   const [whole, decimals = ''] = amountHuman.split('.');
   const normalizedWhole = whole.replace(/^0+(?=\d)/u, '');
   const trimmed = decimals.replace(/0+$/u, '');
-  if (normalizedWhole.length > 9 || trimmed.length > amountDecimals) {
+  // The signing request always uses integer cents, even if the catalog is finer.
+  if (
+    normalizedWhole.length > 9 ||
+    trimmed.length > Math.min(amountDecimals, 2)
+  ) {
     return undefined;
   }
-  const amount = `${normalizedWhole}.${trimmed.padEnd(
-    2,
-    '0',
-  )}` as PredictAmount;
-  return depositInputUnits(amount) === undefined ? undefined : amount;
+  return `${normalizedWhole}.${trimmed.padEnd(2, '0')}` as PredictAmount;
 };
 
 /** The catalog floor for display on the MetaMask Pay confirmation. */
@@ -177,24 +177,6 @@ const failureForPrepareError = (error: unknown): PayDepositFailure => {
   }
 };
 
-/** Whether the next Continue at the same amount may reuse the Client
- * Operation ID after `prepareDeposit` threw: only a call that failed without
- * a definitive answer, never one refused because another deposit is open. */
-const canRetryClientOperation = (error: unknown): boolean => {
-  const predictError =
-    error instanceof PredictError
-      ? error
-      : PredictError.from(PredictErrorCode.UNKNOWN);
-  return (
-    predictError.code !== PredictErrorCode.DEPOSIT_IN_PROGRESS &&
-    canReuseClientOperationId({
-      kind: 'failed',
-      stage: 'prepare',
-      error: predictError,
-    })
-  );
-};
-
 /** Reads the session's deposit again and answers it, with its Funding Plan,
  * only while the venue still awaits this transfer, so a deposit closed
  * elsewhere is never paid. Continue runs it before reusing a plan; Add funds,
@@ -218,12 +200,7 @@ export const readPayableDeposit = async (
     walletAddresses: deps.walletAddresses,
     now: deps.now(),
   });
-  return check.ok &&
-    !hasDepositDispatch(
-      deps.getTransactions?.() ?? [],
-      latest.operationId,
-      latest.chainId,
-    )
+  return check.ok && !hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
     ? { deposit: latest, plan: check.plan }
     : undefined;
 };
@@ -319,13 +296,7 @@ async function prepareTransfer(
       throw new PayDepositContinueError('in_progress');
     }
     await run.ensureOpen(latest);
-    if (
-      hasDepositDispatch(
-        deps.getTransactions?.() ?? [],
-        latest.operationId,
-        latest.chainId,
-      )
-    ) {
+    if (hasDepositDispatch(deps.getTransactions?.() ?? [], latest)) {
       await readForContinue(run, latest.operationId).catch(() => undefined);
       throw new PayDepositContinueError('in_progress');
     }
@@ -355,15 +326,11 @@ function requirePayableAmount(
   amountHuman: string,
   policy: PredictDepositAmountPolicy = DEFAULT_DEPOSIT_AMOUNT_POLICY,
 ): PredictAmount {
-  // A Pay deposit is signed in integer cents, even if the catalog is finer.
-  const amount = toPayDepositAmount(
-    amountHuman,
-    Math.min(policy.amountDecimals, 2),
-  );
+  const amount = toPayDepositAmount(amountHuman, policy.amountDecimals);
   if (!amount) {
     throw new PayDepositContinueError('precision');
   }
-  if (!meetsDepositAmountMinimum(amount, policy)) {
+  if (!meetsUsdMinimum(amount, policy.minimumAmount)) {
     throw new PayDepositContinueError('minimum');
   }
   return amount;
@@ -443,11 +410,7 @@ function buildContinueRun(
           !isSuperseded() &&
           deps.getSession(transactionId) !== undefined &&
           depositPlanCutoff(deposit, plan) > deps.now() &&
-          !hasDepositDispatch(
-            deps.getTransactions?.() ?? [],
-            deposit.operationId,
-            deposit.chainId,
-          ),
+          !hasDepositDispatch(deps.getTransactions?.() ?? [], deposit),
       });
     } catch (error) {
       await ensureOpen(deposit);
@@ -531,7 +494,7 @@ async function openDeposit(
       clientOperationId: clientOperation.id,
     });
   } catch (error) {
-    if (!canRetryClientOperation(error)) {
+    if (!isAmbiguousDepositCreate(error)) {
       deps.updateSession(transactionId, { clientOperation: undefined });
     }
     if (!(error instanceof PredictError)) {
@@ -576,7 +539,7 @@ async function acceptPlan(
     clientOperation: undefined,
   });
   const transactions = deps.getTransactions?.() ?? [];
-  if (hasDepositDispatch(transactions, deposit.operationId, deposit.chainId)) {
+  if (hasDepositDispatch(transactions, deposit)) {
     throw new PayDepositContinueError('in_progress');
   }
   if (deposit.next?.kind !== 'wallet_transfer') {

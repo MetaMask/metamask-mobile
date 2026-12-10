@@ -53,32 +53,31 @@ const PLAN: PredictFundingPlan = {
 };
 
 const awaitingTransfer = ({
-  amount = '25.50',
+  amount = PLAN.amount,
   operationId = OPERATION_ID,
-  planExpiresAt = '2026-11-30T12:15:00.000Z',
+  planExpiresAt = PLAN.planExpiresAt,
+  depositAddress = PLAN.depositAddress,
 }: {
   amount?: string;
   operationId?: string;
   planExpiresAt?: string;
-} = {}): PredictDepositOperation => ({
-  operationId: operationId as PredictEntityId,
-  status: 'awaiting_transfer',
-  amount: amount as PredictAmount,
-  chainId: 8453,
-  tokenContract: USDC,
-  depositAddress: DEPOSIT_ADDRESS,
-  planExpiresAt: planExpiresAt as PredictTimestamp,
-  txHash: null,
-  createdAt: '2026-11-30T12:00:00.000Z' as PredictTimestamp,
-  next: {
-    kind: 'wallet_transfer',
-    chainId: 8453,
-    tokenContract: USDC,
+  depositAddress?: PredictHex;
+} = {}): PredictDepositOperation => {
+  const plan = {
+    ...PLAN,
     amount: amount as PredictAmount,
-    depositAddress: DEPOSIT_ADDRESS,
     planExpiresAt: planExpiresAt as PredictTimestamp,
-  },
-});
+    depositAddress,
+  };
+  return {
+    ...plan,
+    operationId: operationId as PredictEntityId,
+    status: 'awaiting_transfer',
+    txHash: null,
+    createdAt: '2026-11-30T12:00:00.000Z' as PredictTimestamp,
+    next: { kind: 'wallet_transfer', ...plan },
+  };
+};
 
 const requestingAddress = (): PredictDepositOperation => ({
   ...awaitingTransfer(),
@@ -488,20 +487,16 @@ describe('preparePayDepositTransfer', () => {
       };
       funding.prepareDeposit.mockResolvedValueOnce(deposit);
       await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
-      funding.getDeposit.mockResolvedValue(
-        blocker === 'wrong operation'
-          ? {
-              ...awaitingTransfer({ operationId: SECOND_OPERATION_ID }),
-              actions: deposit.actions,
-            }
-          : {
-              ...deposit,
-              actions: {
-                cancellable: blocker !== 'not cancellable',
-                resumable: true,
-              },
-            },
-      );
+      funding.getDeposit.mockResolvedValue({
+        ...awaitingTransfer({
+          operationId:
+            blocker === 'wrong operation' ? SECOND_OPERATION_ID : OPERATION_ID,
+        }),
+        actions: {
+          cancellable: blocker !== 'not cancellable',
+          resumable: true,
+        },
+      });
       if (blocker === 'uncertain cancel') {
         funding.cancelDeposit.mockRejectedValueOnce(new Error('offline'));
       } else if (blocker === 'other approval' || blocker === 'dispatch') {
@@ -563,15 +558,12 @@ describe('preparePayDepositTransfer', () => {
     funding.prepareDeposit.mockResolvedValueOnce(deposit);
     await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
     deps.now = () => NOW + 3 * 60 * 1000;
-    if (deposit.next?.kind !== 'wallet_transfer') {
-      throw new Error('Expected a wallet transfer fixture');
-    }
-    const depositAddress = '0x0000000000000000000000000000000000000000';
-    funding.getDeposit.mockResolvedValueOnce(deposit).mockResolvedValueOnce({
-      ...deposit,
-      depositAddress,
-      next: { ...deposit.next, depositAddress },
-    });
+    funding.getDeposit.mockResolvedValueOnce(deposit).mockResolvedValueOnce(
+      awaitingTransfer({
+        planExpiresAt: '2026-11-30T12:05:00.000Z',
+        depositAddress: '0x0000000000000000000000000000000000000000',
+      }),
+    );
 
     await expectFailure(
       preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),

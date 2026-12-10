@@ -59,7 +59,7 @@ import {
 } from './internal/depositAmount';
 import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 import { formatUsd } from '../../utils/formatUsd';
-import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../../funding/deposit/depositAmountPolicy';
+import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../../funding/deposit/checkDepositPlan';
 import { useDepositFlow } from './internal/useDepositFlow';
 import {
   findNetworkClientId,
@@ -177,17 +177,15 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
   const environmentResolution = useDepositEnvironment(venueId);
-  const catalogPolicy =
-    environmentResolution.status === 'ready'
-      ? environmentResolution.amountPolicy
-      : undefined;
+  const isEnvironmentReady = environmentResolution.status === 'ready';
+  const catalogPolicy = isEnvironmentReady
+    ? environmentResolution.amountPolicy
+    : undefined;
   const amountPolicy = catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY;
   const { amountDecimals } = amountPolicy;
-  const environment =
-    environmentResolution.status === 'ready'
-      ? environmentResolution.environment
-      : undefined;
-  const isEnvironmentReady = environmentResolution.status === 'ready';
+  const environment = isEnvironmentReady
+    ? environmentResolution.environment
+    : undefined;
   const isSimulated = environment?.transferMode === 'simulated';
   const setupMessage = !fundingWallet
     ? 'predict_next.deposit.wallet_required'

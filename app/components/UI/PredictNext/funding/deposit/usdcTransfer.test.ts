@@ -16,6 +16,7 @@ describe('toUsdcBaseUnits', () => {
     ['25.5', BigInt(25_500_000)],
     ['25.50', BigInt(25_500_000)],
     ['0.01', BigInt(10_000)],
+    ['2.125001', BigInt(2_125_001)],
     ['1', BigInt(1_000_000)],
     ['123456789.99', BigInt('123456789990000')],
   ])('converts %s USD to %s base units', (usd, baseUnits) => {

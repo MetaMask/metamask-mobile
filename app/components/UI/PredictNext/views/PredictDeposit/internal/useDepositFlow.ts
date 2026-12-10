@@ -34,10 +34,10 @@ import {
   type ExistingDepositTransfer,
 } from '../../../funding';
 import { cancelQuietly } from '../../../funding/deposit/runDeposit';
+import { getDepositPlan } from '../../../funding/deposit/depositLifecycle';
 import type {
   PredictAmount,
   PredictDepositOperation,
-  PredictFundingPlan,
   PredictHex,
   PredictVenueId,
 } from '../../../types';
@@ -63,19 +63,6 @@ interface UseDepositFlowOptions {
 const logError = (error: unknown, message: string): void => {
   Logger.error(ensureError(error, 'PredictNext.deposit'), message);
 };
-
-const extractPlanFromDeposit = (
-  deposit: PredictDepositOperation,
-): PredictFundingPlan | undefined =>
-  deposit.next?.kind === 'wallet_transfer'
-    ? {
-        chainId: deposit.next.chainId,
-        tokenContract: deposit.next.tokenContract,
-        amount: deposit.next.amount,
-        depositAddress: deposit.next.depositAddress,
-        planExpiresAt: deposit.next.planExpiresAt,
-      }
-    : undefined;
 
 const rejectUnapprovedTransaction = (txId: string): void => {
   const { ApprovalController } = Engine.context;
@@ -176,9 +163,7 @@ export const useDepositFlow = ({
             'PredictFundingService:prepareDeposit',
             venueId,
             params,
-            {
-              kind: 'user-approved',
-            },
+            { kind: 'user-approved' },
           ),
         getDeposit: (operationId) =>
           Engine.controllerMessenger.call(
@@ -313,7 +298,7 @@ export const useDepositFlow = ({
       ) {
         return false;
       }
-      const plan = extractPlanFromDeposit(deposit);
+      const plan = getDepositPlan(deposit);
       if (!plan) {
         return false;
       }
@@ -439,7 +424,7 @@ export const useDepositFlow = ({
         from: fundingWallet,
         operationId: deposit.operationId,
         createdAt: deposit.createdAt,
-        plan: extractPlanFromDeposit(deposit),
+        plan: getDepositPlan(deposit),
       })) {
         rejectUnapprovedTransaction(tx.id);
       }
