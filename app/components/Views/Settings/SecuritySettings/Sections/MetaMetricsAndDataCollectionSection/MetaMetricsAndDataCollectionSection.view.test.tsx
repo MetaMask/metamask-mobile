@@ -18,7 +18,6 @@ import { findTrackedEvent } from '../../../../../../../tests/component-view/help
 import { renderSecuritySettingsMarketingSection } from '../../../../../../../tests/component-view/renderers/seedlessOnboarding';
 import { describeForPlatforms } from '../../../../../../../tests/component-view/platform';
 import { SecurityPrivacyViewSelectorsIDs } from '../../SecurityPrivacyView.testIds';
-import Routes from '../../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { analytics } from '../../../../../../util/analytics/analytics';
 import { UserProfileProperty } from '../../../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
@@ -64,8 +63,6 @@ describeForPlatforms(
           screen.store.getState().security.dataCollectionForMarketing,
         ).toBe(false);
       });
-
-      await screen.findByTestId(`route-${Routes.MODAL.ROOT_MODAL_FLOW}`);
 
       // Relaunch: the section remounts on the restored local state.
       const persistedState = screen.store.getState();

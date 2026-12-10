@@ -466,7 +466,7 @@
     "@metamask/network-connection-banner-controller": "^1.1.0",
     "@metamask/network-controller": "^38.0.0",
     "@metamask/network-enablement-controller": "^7.1.5",
-    "@metamask/notification-services-controller": "^30.0.1",
+    "@metamask/notification-services-controller": "^30.1.1",
     "@metamask/permission-controller": "^16.0.0",
     "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch",
     "@metamask/phishing-controller": "^18.3.1",

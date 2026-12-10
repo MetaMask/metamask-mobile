@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 import {
   IconAlert,
   IconAlertSeverity,
@@ -16,7 +15,6 @@ import NotificationService, {
   canOsPromptForPushPermission,
   isPushPermissionPromptable,
 } from '../../../../util/notifications/services/NotificationService';
-import { selectDataCollectionForMarketingEnabled } from '../../../../selectors/engagement';
 import { requestPushPermissionWithAnalytics } from '../../../../util/notifications/utils/request-push-permission-with-analytics';
 import Logger from '../../../../util/Logger';
 import ExistingUserSheet from './ExistingUserSheet';
@@ -43,10 +41,6 @@ const PushNotificationOnboarding = ({
   onUserAnswered,
   prePromptVariant,
 }: PushNotificationOnboardingProps) => {
-  const hasMarketingConsent = useSelector(
-    selectDataCollectionForMarketingEnabled,
-  );
-
   // Helpers to request OS push permission and finish wiring up notifications once granted.
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup();
@@ -223,15 +217,11 @@ const PushNotificationOnboarding = ({
     } finally {
       dismissPrePrompt();
       onComplete('engage');
-      void enableNotificationsInBackground(
-        nativePermissionEnabled,
-        hasMarketingConsent,
-      );
+      void enableNotificationsInBackground(nativePermissionEnabled);
     }
   }, [
     dismissPrePrompt,
     enableNotificationsInBackground,
-    hasMarketingConsent,
     identifyPushNotificationsEnabled,
     nativeOsPermissionEnabled,
     onComplete,
@@ -258,16 +248,19 @@ const PushNotificationOnboarding = ({
     dismissPrePrompt();
     onComplete('engage');
     trackPrePromptButtonClicked('marketing_consent', 'confirm');
-    enableMarketingConsent().catch(() => undefined);
     showMarketingConsentToast(true);
     // This variant is shown only when OS permission is already granted, so no
     // OS prompt runs. Still initialize AUS notification preferences here —
     // otherwise later settings toggles no-op and Braze never gets notifications_*
     // attributes. Android < 13 with notifications on only ever sees this sheet.
-    void enableNotificationsInBackground(
-      nativeOsPermissionEnabled === true,
-      true,
-    );
+    // Consent is recorded first, since marketing notifications follow it.
+    void enableMarketingConsent()
+      .catch(() => undefined)
+      .then(async () => {
+        await enableNotificationsInBackground(
+          nativeOsPermissionEnabled === true,
+        );
+      });
   }, [
     dismissPrePrompt,
     enableMarketingConsent,

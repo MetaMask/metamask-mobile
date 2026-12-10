@@ -19,9 +19,9 @@ import {
 } from '@testing-library/react-native';
 import type { FollowingResponse } from '@metamask/social-controllers';
 import { strings } from '../../../../../locales/i18n';
+import Engine from '../../../../core/Engine';
 import {
   clearLeaderboardApiMock,
-  getLeaderboardMessengerSpy,
   setupLeaderboardApiMock,
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import { renderSocialAINotificationSettingsSection } from '../../../../../tests/component-view/renderers/socialLeaderboard';
@@ -31,8 +31,10 @@ import { describeForPlatforms } from '../../../../../tests/component-view/platfo
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 
-const PUT_NOTIFICATION_PREFERENCES =
-  'AuthenticatedUserStorageService:putNotificationPreferences';
+const getUpdateNotificationPreferencesSpy = () =>
+  jest.mocked(
+    Engine.context.NotificationServicesController.updateNotificationPreferences,
+  );
 
 const FOLLOWED: FollowingResponse['following'] = [
   {
@@ -77,6 +79,11 @@ const renderSection = () => {
 };
 
 describeForPlatforms('Social AI notification settings', () => {
+  beforeEach(() => {
+    // The Engine mock shares this jest.fn across tests, so drop earlier calls.
+    getUpdateNotificationPreferencesSpy().mockClear();
+  });
+
   afterEach(() => {
     clearLeaderboardApiMock();
   });
@@ -132,12 +139,10 @@ describeForPlatforms('Social AI notification settings', () => {
     fireEvent.press(screen.getByTestId(threshold(100)));
 
     await waitFor(() => {
-      expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-        PUT_NOTIFICATION_PREFERENCES,
+      expect(getUpdateNotificationPreferencesSpy()).toHaveBeenCalledWith(
         expect.objectContaining({
           socialAI: expect.objectContaining({ txAmountLimit: 100 }),
         }),
-        'mobile',
       );
     });
     expect(isThresholdChecked(100)).toBe(true);
@@ -161,14 +166,12 @@ describeForPlatforms('Social AI notification settings', () => {
       expect(isSwitchOn(traderToggle('trader-1'))).toBe(false);
     });
     expect(isSwitchOn(traderToggle('trader-2'))).toBe(true);
-    expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-      PUT_NOTIFICATION_PREFERENCES,
+    expect(getUpdateNotificationPreferencesSpy()).toHaveBeenCalledWith(
       expect.objectContaining({
         socialAI: expect.objectContaining({
           mutedTraderProfileIds: ['trader-1'],
         }),
       }),
-      'mobile',
     );
   });
 
@@ -217,17 +220,13 @@ describeForPlatforms('Social AI notification settings', () => {
       ),
     ).toBe(false);
 
-    getLeaderboardMessengerSpy().mockClear();
+    getUpdateNotificationPreferencesSpy().mockClear();
 
     fireEvent.press(screen.getByTestId(threshold(100)));
 
     expect(isThresholdChecked(500)).toBe(true);
     expect(isThresholdChecked(100)).toBe(false);
-    expect(
-      getLeaderboardMessengerSpy().mock.calls.filter(
-        (call) => call[0] === PUT_NOTIFICATION_PREFERENCES,
-      ),
-    ).toHaveLength(0);
+    expect(getUpdateNotificationPreferencesSpy()).not.toHaveBeenCalled();
   });
 
   it('loads followed traders after the list error is retried', async () => {

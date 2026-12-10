@@ -16498,11 +16498,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Settings/NotificationsSettings/hooks/useNotificationStoragePreferences.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/Views/Settings/NotificationsSettings/hooks/useOptimisticToggleValue.ts": {
     "typescript/promise-function-async": {
       "count": 2
@@ -23555,11 +23550,6 @@
   "app/util/notifications/hooks/useNotifications.test.tsx": {
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/util/notifications/hooks/usePushPermissionNotificationSetup.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 3
     }
   },
   "app/util/notifications/hooks/usePushPermissionNotificationSetup.ts": {

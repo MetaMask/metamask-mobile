@@ -11293,7 +11293,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/notification-services-controller@npm:^30.0.1":
+"@metamask/notification-services-controller@npm:^30.1.1":
   version: 30.1.2
   resolution: "@metamask/notification-services-controller@npm:30.1.2"
   dependencies:
@@ -38111,7 +38111,7 @@ __metadata:
     "@metamask/network-connection-banner-controller": "npm:^1.1.0"
     "@metamask/network-controller": "npm:^38.0.0"
     "@metamask/network-enablement-controller": "npm:^7.1.5"
-    "@metamask/notification-services-controller": "npm:^30.0.1"
+    "@metamask/notification-services-controller": "npm:^30.1.1"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
     "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch"
