@@ -741,14 +741,9 @@
       "count": 1
     }
   },
-  "app/components/UI/AssetOverview/Price/Price.advanced.test.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 10
+      "count": 7
     }
   },
   "app/components/UI/AssetOverview/Price/Price.test.tsx": {

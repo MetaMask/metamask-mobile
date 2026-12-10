@@ -1,18 +1,10 @@
 import { renderHook, act } from '@testing-library/react-hooks';
-import { useSelector } from 'react-redux';
 import { useStickyFooterTracking } from './useStickyFooterTracking';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
-
-jest.mock('react-redux', () => ({
-  useSelector: jest.fn(),
-}));
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
-
-const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
 describe('useStickyFooterTracking', () => {
   let mockTrackEvent: jest.Mock;
@@ -24,15 +16,9 @@ describe('useStickyFooterTracking', () => {
     });
     mockTrackEvent = analyticsHook.trackEvent as jest.Mock;
     jest.mocked(useAnalytics).mockReturnValue(analyticsHook);
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return false;
-      }
-      return undefined;
-    });
   });
 
-  it('tracks token details CTA without indicators_active when flag is OFF', () => {
+  it('tracks token details CTA with the active indicators', () => {
     const { result } = renderHook(() => useStickyFooterTracking());
 
     act(() => {
@@ -52,11 +38,9 @@ describe('useStickyFooterTracking', () => {
           cta_type: 'buy',
           token_address: '0xabc',
           chain_id: '0x1',
+          indicators_active: ['RSI'],
         }),
       }),
-    );
-    expect(mockTrackEvent.mock.calls[0][0].properties).not.toHaveProperty(
-      'indicators_active',
     );
   });
 
@@ -123,14 +107,7 @@ describe('useStickyFooterTracking', () => {
     );
   });
 
-  it('includes indicators_active when technical indicators flag is ON', () => {
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return true;
-      }
-      return undefined;
-    });
-
+  it('includes multiple indicators_active values', () => {
     const { result } = renderHook(() => useStickyFooterTracking());
 
     act(() => {
@@ -154,14 +131,7 @@ describe('useStickyFooterTracking', () => {
     );
   });
 
-  it('defaults indicators_active to an empty array when flag is ON and value is omitted', () => {
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return true;
-      }
-      return undefined;
-    });
-
+  it('defaults indicators_active to an empty array when value is omitted', () => {
     const { result } = renderHook(() => useStickyFooterTracking());
 
     act(() => {
