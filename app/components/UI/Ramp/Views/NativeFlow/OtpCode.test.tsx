@@ -850,6 +850,13 @@ describe('V2OtpCode', () => {
       assetId: 'eip155:1/erc20:0x123',
       headlessSessionId: 'headless-buy-abc',
     });
+    mockGetSession.mockReturnValue({
+      status: 'continued',
+      params: {
+        paymentMethodId: '/payments/debit-credit-card',
+        quote: { quote: { paymentMethod: '/payments/debit-credit-card' } },
+      },
+    });
 
     const mockToken = { accessToken: 'otp-token', ttl: 3600 };
     mockVerifyUserOtp.mockResolvedValue(mockToken);
