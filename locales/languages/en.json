@@ -1451,6 +1451,12 @@
       "cancel": "Cancel",
       "try_again": "Try again"
     },
+    "kalshi_session_start_failed": {
+      "title": "Couldn't start verification",
+      "description": "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
+    },
     "kyc_email": {
       "error_title": "Couldn't start verification",
       "error_description": "Something went wrong opening email verification. Please try again."
