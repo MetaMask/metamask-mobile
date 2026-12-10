@@ -6,6 +6,7 @@ on:
     types: [created]
 
 env:
+  VERSION_BUMP_HEAD_BRANCH_PATTERN: '^version-bump/[0-9]+\.[0-9]+\.[0-9]+$'
   STABLE_MAIN_HEAD_BRANCH_PATTERN: '^stable-main-[0-9]+\.[0-9]+\.[0-9]+$'
   STABLE_SYNC_HEAD_BRANCH_PATTERN: '^stable-sync-'
   RELEASE_BASE_BRANCH_PATTERN: '^release/[0-9]+\.[0-9]+\.[0-9]+$'
@@ -50,7 +51,10 @@ jobs:
       - name: Check the branch name against patterns
         id: check-branch
         run: |
-          if [[ "${PR_HEAD_REF}" =~ ${STABLE_MAIN_HEAD_BRANCH_PATTERN} ]]; then
+          if [[ "${PR_HEAD_REF}" =~ ${VERSION_BUMP_HEAD_BRANCH_PATTERN} ]]; then
+            echo "Branch name matches version bump pattern"
+            echo "version-bump=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${PR_HEAD_REF}" =~ ${STABLE_MAIN_HEAD_BRANCH_PATTERN} ]]; then
             echo "Branch name matches stable main pattern"
             echo "stable-main=true" >> "$GITHUB_OUTPUT"
           elif [[ "${PR_HEAD_REF}" =~ ${STABLE_SYNC_HEAD_BRANCH_PATTERN} ]] && [[ "${PR_BASE_REF}" =~ ${RELEASE_BASE_BRANCH_PATTERN} ]]; then
@@ -62,7 +66,7 @@ jobs:
 
       - name: Get token
         id: token
-        if: ${{ steps.check-branch.outputs.stable-main == 'true' || steps.check-branch.outputs.stable-sync-release == 'true' }}
+        if: ${{ steps.check-branch.outputs.version-bump == 'true' || steps.check-branch.outputs.stable-main == 'true' || steps.check-branch.outputs.stable-sync-release == 'true' }}
         uses: MetaMask/github-tools/.github/actions/get-token@v1
         with:
           token-exchange-url: ${{ vars.TOKEN_EXCHANGE_URL }}
@@ -70,6 +74,18 @@ jobs:
             pull_requests: write
             contents: write
             members: read
+
+      - name: Merge approved version bump PR
+        if: ${{ steps.check-branch.outputs.version-bump == 'true' }}
+        uses: MetaMask/github-tools/.github/actions/merge-approved-pr@v1
+        with:
+          pr-number: ${{ github.event.issue.number }}
+          # Merge PRs from version-bump/X.Y.Z into main
+          required-base-branch: 'main'
+          head-branch-pattern: '^version-bump/[0-9]+\.[0-9]+\.[0-9]+$'
+          merge-method: 'squash'
+          verify-version-bump: true
+          github-token: ${{ steps.token.outputs.token }}
 
       - name: Merge approved stable main PR
         if: ${{ steps.check-branch.outputs.stable-main == 'true' }}
