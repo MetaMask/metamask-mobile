@@ -60,7 +60,10 @@ function runHook(
   } as ReturnType<typeof useConfirmationContext>);
   return renderHookWithProvider(() => [
     ...usePredictDepositAccountAlert(deposit),
-    ...usePredictDepositMinimumAlert(deposit, typedAmount),
+    ...usePredictDepositMinimumAlert(
+      deposit.isPredictDeposit ? deposit.minimumAmountUsd : undefined,
+      typedAmount,
+    ),
     ...usePredictDepositPlanAlert(deposit),
   ]).result.current;
 }
@@ -93,6 +96,17 @@ describe('Predict deposit alerts', () => {
   });
 
   describe('plan expiry', () => {
+    it('shows recovery instructions after Add funds rejects the plan', () => {
+      expect(runHook({ ...DEPOSIT, submit: 'invalidated' }, '10')).toEqual([
+        {
+          ...PLAN_EXPIRING_ALERT,
+          message: strings(
+            'alert_system.predict_deposit_plan_expiring.invalidated_message',
+          ),
+        },
+      ]);
+    });
+
     it('blocks the review while the Funding Plan is about to expire', () => {
       expect(runHook({ ...DEPOSIT, submit: 'expiring' }, '10')).toEqual([
         PLAN_EXPIRING_ALERT,

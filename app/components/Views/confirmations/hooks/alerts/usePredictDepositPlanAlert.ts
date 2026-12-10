@@ -8,19 +8,23 @@ import { Alert, NO_ALERTS, Severity } from '../../types/alerts';
 export function usePredictDepositPlanAlert(
   deposit: PredictDepositConfirmation,
 ): Alert[] {
-  const expiring = deposit.isPredictDeposit && deposit.submit === 'expiring';
+  const submit = deposit.isPredictDeposit ? deposit.submit : undefined;
   return useMemo(() => {
-    if (!expiring) {
+    if (submit !== 'expiring' && submit !== 'invalidated') {
       return NO_ALERTS;
     }
     return [
       {
         key: AlertKeys.PredictDepositPlanExpiring,
         field: RowAlertKey.Amount,
-        message: strings('alert_system.predict_deposit_plan_expiring.message'),
+        message: strings(
+          submit === 'invalidated'
+            ? 'alert_system.predict_deposit_plan_expiring.invalidated_message'
+            : 'alert_system.predict_deposit_plan_expiring.message',
+        ),
         severity: Severity.Danger,
         isBlocking: true,
       },
     ];
-  }, [expiring]);
+  }, [submit]);
 }

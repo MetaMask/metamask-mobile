@@ -1,25 +1,23 @@
 import { useMemo } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import { useFormatters } from '../../../../hooks/useFormatters';
-import type { PredictDepositConfirmation } from '../../../../UI/PredictNext';
 import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';
 import { AlertKeys } from '../../constants/alerts';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { Alert, NO_ALERTS, Severity } from '../../types/alerts';
 
 export function usePredictDepositMinimumAlert(
-  deposit: PredictDepositConfirmation,
+  minimum: number | undefined,
   pendingAmount?: string,
 ): Alert[] {
   const { pendingFiatAmount } = useConfirmationContext();
   const { formatCurrency } = useFormatters();
   const amount = Number(pendingAmount ?? pendingFiatAmount);
-  const minimum = deposit.isPredictDeposit
-    ? deposit.minimumAmountUsd
-    : undefined;
+  const isBelowMinimum =
+    minimum !== undefined && amount > 0 && amount < minimum;
 
   return useMemo(() => {
-    if (minimum === undefined || !(amount > 0 && amount < minimum)) {
+    if (!isBelowMinimum) {
       return NO_ALERTS;
     }
     return [
@@ -36,5 +34,5 @@ export function usePredictDepositMinimumAlert(
         isBlocking: true,
       },
     ];
-  }, [amount, minimum, formatCurrency]);
+  }, [isBelowMinimum, minimum, formatCurrency]);
 }

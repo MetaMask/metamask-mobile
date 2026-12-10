@@ -9,7 +9,7 @@ jest.mock('../transactions/useTransactionMetadataRequest', () => ({
   useTransactionMetadataRequest: jest.fn(),
 }));
 jest.mock('../../../../UI/PredictNext', () => ({
-  usePredictDepositConfirmation: () => ({ isPredictDeposit: false }),
+  usePredictDepositMinimumUsd: (): number => 1,
 }));
 jest.mock('./usePredictDepositMinimumAlert', () => ({
   usePredictDepositMinimumAlert: jest.fn(() => []),
@@ -86,10 +86,7 @@ describe('usePendingAmountAlerts', () => {
     expect(useInsufficientPayTokenBalanceAlertMock).toHaveBeenCalledWith({
       pendingAmountUsd: '0.34',
     });
-    expect(usePredictDepositMinimumAlert).toHaveBeenCalledWith(
-      expect.anything(),
-      '0.34',
-    );
+    expect(usePredictDepositMinimumAlert).toHaveBeenCalledWith(1, '0.34');
     expect(result.current).toContain(minimumAlert);
   });
 

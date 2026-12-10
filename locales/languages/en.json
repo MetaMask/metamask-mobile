@@ -164,7 +164,8 @@
       "message": "You can't add funds from this account yet. Switch to another account to continue."
     },
     "predict_deposit_plan_expiring": {
-      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one."
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one.",
+      "invalidated_message": "This deposit offer is no longer available. Tap the amount, then Continue to get a new one."
     },
     "address_poisoning": {
       "title": "Address poisoning detected",

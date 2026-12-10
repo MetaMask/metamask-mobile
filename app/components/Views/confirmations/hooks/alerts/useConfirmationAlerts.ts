@@ -74,7 +74,9 @@ function useTransactionAlerts(): Alert[] {
   const transactionMeta = useTransactionMetadataRequest();
   const deposit = usePredictDepositConfirmation(transactionMeta);
   const predictAccountAlert = usePredictDepositAccountAlert(deposit);
-  const predictMinimumAlert = usePredictDepositMinimumAlert(deposit);
+  const predictMinimumAlert = usePredictDepositMinimumAlert(
+    deposit.isPredictDeposit ? deposit.minimumAmountUsd : undefined,
+  );
   const predictPlanAlert = usePredictDepositPlanAlert(deposit);
 
   return useMemo(
