@@ -7,6 +7,10 @@ import { getInternalAccountsFromWallet } from '../utils/getInternalAccountsFromW
 import { KeyringTypes } from '@metamask/keyring-controller';
 import { EthAccountType } from '@metamask/keyring-api';
 import { AccountWalletObject } from '@metamask/account-tree-controller';
+import {
+  selectSeedphraseBackedUp,
+  selectSrpBackupState,
+} from '../../../../../reducers/user/selectors';
 
 // Mock dependencies
 jest.mock('../../../../hooks/useHdKeyringsWithSnapAccounts');
@@ -276,6 +280,54 @@ describe('useWalletInfo', () => {
       keyringId: 'keyring:1',
       srpIndex: 1,
       isSRPBackedUp: true,
+    });
+  });
+
+  describe('per-SRP backup tracking for additional (generated) SRPs', () => {
+    const walletWithKeyring2 = {
+      ...mockWallet,
+      id: 'keyring:2',
+    } as unknown as AccountWalletObject;
+
+    const setupSelectors = (srpBackupState: Record<string, boolean>) => {
+      mockUseSelector.mockImplementation((selector) => {
+        if (selector === selectSeedphraseBackedUp) {
+          return false;
+        }
+        if (selector === selectSrpBackupState) {
+          return srpBackupState;
+        }
+        return undefined;
+      });
+      mockGetInternalAccountsFromWallet.mockReturnValue([mockAccount3]);
+      mockUseHdKeyringsWithSnapAccounts.mockReturnValue([
+        mockKeyring1,
+        mockKeyring2,
+      ]);
+    };
+
+    it('returns true for a generated SRP marked as backed up', () => {
+      setupSelectors({ 'keyring:2': true });
+
+      const { result } = renderHook(() => useWalletInfo(walletWithKeyring2));
+
+      expect(result.current.isSRPBackedUp).toBe(true);
+    });
+
+    it('returns false for a generated SRP that is not backed up yet', () => {
+      setupSelectors({ 'keyring:2': false });
+
+      const { result } = renderHook(() => useWalletInfo(walletWithKeyring2));
+
+      expect(result.current.isSRPBackedUp).toBe(false);
+    });
+
+    it('returns undefined for an imported SRP with no tracked entry', () => {
+      setupSelectors({});
+
+      const { result } = renderHook(() => useWalletInfo(walletWithKeyring2));
+
+      expect(result.current.isSRPBackedUp).toBeUndefined();
     });
   });
 });

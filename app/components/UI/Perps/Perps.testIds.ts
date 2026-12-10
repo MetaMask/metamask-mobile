@@ -231,6 +231,8 @@ export const getPerpsMarketRowItemSelector = {
     `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-badge`,
   addButton: (symbol: string) =>
     `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-add-button`,
+  removeButton: (symbol: string) =>
+    `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-remove-button`,
 };
 
 // ========================================
@@ -1574,7 +1576,6 @@ export const PerpsFlipPositionConfirmSheetSelectorsIDs = {
 // ========================================
 
 export const PerpsModeToggleSelectorsIDs = {
-  CONTAINER: 'perps-mode-toggle',
   LITE_SEGMENT: 'perps-mode-toggle-lite',
   PRO_SEGMENT: 'perps-mode-toggle-pro',
 } as const;

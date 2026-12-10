@@ -149,6 +149,9 @@ export interface StateFixtureBuilder {
   withMinimalGasFee(): StateFixtureBuilder;
   withMinimalEarnController(): StateFixtureBuilder;
   withMinimalTransactionController(): StateFixtureBuilder;
+  withMinimalApprovalController(
+    pendingApprovals?: Record<string, unknown>,
+  ): StateFixtureBuilder;
   withMinimalKeyringController(): StateFixtureBuilder;
   withMinimalMultichainNetwork(isEvmSelected?: boolean): StateFixtureBuilder;
   withMinimalBridgeController(): StateFixtureBuilder;
@@ -856,6 +859,26 @@ export function createStateFixture(): StateFixtureBuilder {
           },
         } as unknown as DeepPartial<RootState> as PlainObject,
       );
+      return api;
+    },
+    withMinimalApprovalController(pendingApprovals = {}) {
+      const bg = (current.engine?.backgroundState ?? {}) as unknown as Record<
+        string,
+        unknown
+      >;
+      const approvalOverride: PlainObject = {
+        engine: {
+          backgroundState: {
+            ...bg,
+            ApprovalController: {
+              pendingApprovals,
+              pendingApprovalCount: Object.keys(pendingApprovals).length,
+              approvalFlows: [],
+            },
+          },
+        },
+      };
+      current = deepMerge(current as PlainObject, approvalOverride);
       return api;
     },
     withOverrides(overrides) {

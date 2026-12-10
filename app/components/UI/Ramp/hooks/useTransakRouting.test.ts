@@ -1560,9 +1560,22 @@ describe('useTransakRouting', () => {
       expect(mockRequestOtt).toHaveBeenCalled();
     });
 
-    it('routes getUserLimits infrastructure errors through failSession when headlessSessionId is set', async () => {
+    it('rethrows getUserLimits infrastructure errors without calling failSession or emitting RAMPS_ORDER_FAILED when headlessSessionId is set', async () => {
       const mockFailSession = jest.requireMock('../headless/sessionRegistry')
         .failSession as jest.Mock;
+      const mockGetSession = jest.requireMock('../headless/sessionRegistry')
+        .getSession as jest.Mock;
+      mockFailSession.mockReset();
+      mockGetSession.mockReturnValue({
+        id: 'headless-buy-fixa',
+        status: 'continued',
+        params: { rampSurface: 'money_account', amount: 100 },
+        callbacks: {
+          onOrderCreated: jest.fn(),
+          onError: jest.fn(),
+          onClose: jest.fn(),
+        },
+      });
       mockGetUserDetails.mockResolvedValue({
         firstName: 'John',
         address: {},
@@ -1598,66 +1611,12 @@ describe('useTransakRouting', () => {
       });
       expect(caught).toBeInstanceOf(Error);
 
-      expect(mockFailSession).toHaveBeenCalledWith(
-        'headless-buy-fixa',
-        networkError,
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
       );
+      expect(mockFailSession).not.toHaveBeenCalled();
       expect(mockRequestOtt).not.toHaveBeenCalled();
-    });
-
-    describe('headless overlay dismissal on a limits infrastructure error', () => {
-      const runHeadlessLimitsFailure = async () => {
-        mockGetUserDetails.mockResolvedValue({
-          firstName: 'John',
-          address: {},
-        });
-        mockGetKycRequirement.mockResolvedValue({
-          status: 'APPROVED',
-          kycType: 'SIMPLE',
-        });
-        mockGetUserLimits.mockRejectedValue(new Error('Network failure'));
-
-        const { result } = renderHook(() =>
-          useTransakRouting({
-            baseRoute: 'RampHeadlessHost',
-            baseRouteParams: { headlessSessionId: 'headless-buy-limits' },
-          }),
-        );
-
-        await act(async () => {
-          await expect(
-            result.current.routeAfterAuthentication(
-              mockQuote as never,
-              mockQuote.fiatAmount,
-            ),
-          ).rejects.toThrow();
-        });
-      };
-
-      it('dismisses HEADLESS_ENTRY once when failSession terminated the session', async () => {
-        const mockFailSession = jest.requireMock('../headless/sessionRegistry')
-          .failSession as jest.Mock;
-        mockFailSession.mockReturnValueOnce({
-          code: 'UNKNOWN',
-          message: 'Network failure',
-        });
-
-        await runHeadlessLimitsFailure();
-
-        expect(mockFailSession).toHaveBeenCalledTimes(1);
-        expect(mockParentPop).toHaveBeenCalledTimes(1);
-      });
-
-      it('does not dismiss when the session was already gone', async () => {
-        const mockFailSession = jest.requireMock('../headless/sessionRegistry')
-          .failSession as jest.Mock;
-        mockFailSession.mockReturnValueOnce(undefined);
-
-        await runHeadlessLimitsFailure();
-
-        expect(mockFailSession).toHaveBeenCalledTimes(1);
-        expect(mockParentPop).not.toHaveBeenCalled();
-      });
     });
 
     it('does not call failSession when LimitExceededError fires in headless mode (early rethrow wins)', async () => {

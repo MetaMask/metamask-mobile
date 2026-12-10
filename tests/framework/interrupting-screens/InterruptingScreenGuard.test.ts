@@ -628,6 +628,90 @@ describe('InterruptingScreenGuard', () => {
       expect(adapter.tapped).toEqual([]);
     });
 
+    it('never invokes the AI fallback while a performance timer is active', async () => {
+      const adapter = createAdapter([UNKNOWN_SURVEY]);
+      adapter.descriptions['survey-dismiss'] = ['Not now'];
+      const aiProvider = createAiProvider(
+        surveyDecision(
+          { strategy: 'testID', value: 'survey-dismiss' },
+          'Not now',
+        ),
+      );
+      const guard = new InterruptingScreenGuard(adapter);
+      guard.configure({ aiProvider, maxAiAttemptsPerTest: 1 });
+      TimerStore.createTimer('measured');
+      TimerStore.startTimer('measured');
+
+      await expect(
+        guard.retryAfterInterruption(
+          async () => {
+            throw new Error('blocked');
+          },
+          { intent: 'wait for wallet', trigger: 'wait-failure' },
+        ),
+      ).rejects.toThrow('blocked');
+
+      expect(aiProvider.identifyInterruption).not.toHaveBeenCalled();
+      expect(adapter.tapped).toEqual([]);
+
+      // Stopping the timer leaves the AI budget intact for untimed steps.
+      TimerStore.stopTimer('measured');
+      await guard.retryAfterInterruption(failingThenPassing(), {
+        intent: 'tap send',
+        trigger: 'tap-failure',
+      });
+      expect(aiProvider.identifyInterruption).toHaveBeenCalledTimes(1);
+    });
+
+    it('still excludes registry dismissal time on a restarted timer', async () => {
+      const adapter = createAdapter([EXPERIENCE_ENHANCER]);
+      const guard = new InterruptingScreenGuard(adapter);
+      guard.configure({});
+      TimerStore.createTimer('measured');
+      TimerStore.startTimer('measured');
+      TimerStore.stopTimer('measured');
+      // Re-start the same timer (e.g. post-skip re-measurement).
+      TimerStore.startTimer('measured');
+      const startBefore = TimerStore.getTimer('measured').start as number;
+
+      await guard.retryAfterInterruption(failingThenPassing(), {
+        intent: 'wait for wallet',
+        trigger: 'wait-failure',
+      });
+
+      expect(TimerStore.getTimer('measured').start).toBe(startBefore + 300);
+    });
+
+    it('refuses AI dismiss actions targeting via XPath or large container ViewGroups', async () => {
+      const fullScreenXPath =
+        '//android.view.ViewGroup[@bounds="[0,0][1344,2992]"]';
+      const adapter = createAdapter([UNKNOWN_SURVEY]);
+      adapter.tappable.add(fullScreenXPath);
+      adapter.descriptions[fullScreenXPath] = ['Close'];
+      const aiProvider = createAiProvider(
+        surveyDecision(
+          { strategy: 'nativeXPath', value: fullScreenXPath },
+          'Close',
+        ),
+      );
+      const guard = new InterruptingScreenGuard(adapter);
+      guard.configure({ aiProvider });
+      const error = new Error('blocked');
+
+      await expect(
+        guard.retryAfterInterruption(
+          async () => {
+            throw error;
+          },
+          {
+            intent: 'tap send',
+            trigger: 'tap-failure',
+          },
+        ),
+      ).rejects.toBe(error);
+      expect(adapter.tapped).toEqual([]);
+    });
+
     it('does not tap when the model reports no blocking overlay', async () => {
       const adapter = createAdapter([UNKNOWN_SURVEY]);
       const aiProvider = createAiProvider({
