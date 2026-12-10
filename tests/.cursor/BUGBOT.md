@@ -19,6 +19,8 @@ own rules. Unit tests under `tests/` follow the unit test rules in the root
 
 - Test names state what the test verifies (`adds Bob to the address book`). Flag names
   that start with "should", combine behaviors with "and", or are vague.
+- A new smoke spec needs a device or native boundary. Flag one that only checks screen
+  UI, navigation, or Redux-driven state, which a component view or integration test covers.
 - Smoke specs live at `tests/smoke-appium/<feature>/<name>.spec.ts`, and the describe
   title uses the matching smoke tag helper from `tests/tags.js` (for example
   `SmokeAccounts('My feature')`). Two specs are deliberately not smoke-tagged: the
@@ -54,6 +56,8 @@ reliability rules.
   `getElementByLabel`; actions use `Gestures` and checks use `Assertions`.
 - Page objects, flows, and smoke specs use `Matchers`, `Gestures`, and `Assertions`,
   never `AppiumMatchers`, `AppiumGestures`, `AppiumAssertions`, or `AppiumWebMatchers`.
+- Page object methods do not use `try`/`catch`. Let `Assertions` and `Gestures` fail,
+  or use `Utilities.executeWithRetry` for taps that sometimes do not register.
 - UI step sequences belong in a page object (one screen) or a flow in `tests/flows/`
   (several screens), not in helpers inside a spec. Flag a sequence the PR repeats
   across specs or that an existing flow already provides.
