@@ -3568,14 +3568,14 @@ export const usePerpsProOrderForm = ({
           return;
         }
 
+        const tpslProviderId = orderParams.providerId ?? market.providerId;
         // Same venue as the order, or Core falls back to the default one.
         const tpslResult = await updatePositionTPSL({
           symbol: orderForm.asset,
-          providerId: market.providerId,
           takeProfitPrice: orderForm.takeProfitPrice,
           stopLossPrice: orderForm.stopLossPrice,
-          ...(orderParams.providerId !== undefined
-            ? { providerId: orderParams.providerId }
+          ...(tpslProviderId !== undefined
+            ? { providerId: tpslProviderId }
             : {}),
         });
 
