@@ -20,6 +20,16 @@ inputs:
   android-keystore-path:
     description: 'Target path in android/keystores/ (e.g. internalRelease.keystore). Required for Android.'
     required: false
+  ios-signing-profile-from-environment:
+    description: >-
+      'true' to replace the signer secret's IOS_SIGNING_PROFILE with ios-signing-profile
+      (builds.yml signing.ios_signing_profile_from_environment).
+    required: false
+    default: 'false'
+  ios-signing-profile:
+    description: 'Base64 provisioning profile from the GitHub Environment. Required when ios-signing-profile-from-environment is true on iOS.'
+    required: false
+    default: ''
 
 outputs:
   env-file:
@@ -79,6 +89,21 @@ runs:
           echo "✅ Stored secret for key: $key"
         done
         echo "env-file=$env_file" >> "$GITHUB_OUTPUT"
+
+    - name: Override iOS provisioning profile from the GitHub Environment
+      if: inputs.platform == 'ios' && inputs.ios-signing-profile-from-environment == 'true'
+      shell: bash
+      env:
+        IOS_SIGNING_PROFILE_OVERRIDE: ${{ inputs.ios-signing-profile }}
+        SIGNING_ENV_FILE: ${{ steps.fetch.outputs.env-file }}
+      run: |
+        if [[ -z "$IOS_SIGNING_PROFILE_OVERRIDE" ]]; then
+          echo "::error::This build takes its iOS profile from the GitHub Environment, but the environment has no IOS_SIGNING_PROFILE_INTERNAL secret."
+          exit 1
+        fi
+        # Sourced after the secret's own line, so this value wins.
+        printf 'export IOS_SIGNING_PROFILE=%q\n' "$IOS_SIGNING_PROFILE_OVERRIDE" >> "$SIGNING_ENV_FILE"
+        echo "✅ Using the iOS provisioning profile from the GitHub Environment"
 
     - name: Configure Android Signing Certificates
       if: inputs.platform == 'android'

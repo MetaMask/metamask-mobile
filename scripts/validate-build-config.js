@@ -50,6 +50,20 @@ function validateAppVariant(name, build, errors) {
   }
 }
 
+// The GitHub Environment profile only replaces the iOS profile of the MetaMask Internal app.
+function validateIosProfileFromEnvironment(name, build, errors) {
+  const value = build.signing?.ios_signing_profile_from_environment;
+  if (value === undefined) {
+    return;
+  }
+  if (value !== true) {
+    errors.push(`${name}: signing.ios_signing_profile_from_environment must be true or omitted`);
+  }
+  if (!name.endsWith(INTERNAL_BUILD_SUFFIX)) {
+    errors.push(`${name}: signing.ios_signing_profile_from_environment is only allowed on *${INTERNAL_BUILD_SUFFIX} builds`);
+  }
+}
+
 function validate() {
   if (!fs.existsSync(BUILDS_PATH)) {
     console.error('❌ builds.yml not found');
@@ -103,6 +117,7 @@ function validate() {
     }
 
     validateAppVariant(name, build, errors);
+    validateIosProfileFromEnvironment(name, build, errors);
   });
 
   if (errors.length > 0) {
