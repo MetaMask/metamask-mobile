@@ -31,11 +31,3 @@ export const mockHomePacks: HomePack[] = [
     priceUsd: 50,
   },
 ];
-
-const mockLatencyMs = 400;
-
-export function fetchMockHomePacks() {
-  return new Promise<HomePack[]>((resolve) =>
-    setTimeout(() => resolve(mockHomePacks), mockLatencyMs),
-  );
-}

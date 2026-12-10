@@ -6,7 +6,7 @@ import { useCollectiblesApiQuery } from './useCollectiblesApiQuery';
 /**
  * Read the pack's catalogue details independently of its activity.
  */
-export function useCollectiblesPackType(
+export function usePackType(
   packType: string,
   options?: CollectiblesQueryOptions,
 ): UseQueryResult<CataloguePack> {

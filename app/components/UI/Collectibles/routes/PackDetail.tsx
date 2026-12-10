@@ -41,7 +41,11 @@ import {
 } from '../components/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useHomePacks } from '../hooks/useHomePacks';
-import { useCollectiblesPackTypes } from '../hooks/collectibles-api/useCollectiblesPackTypes';
+import { usePackTypes } from '../hooks/collectibles-api/usePackTypes';
+import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
+import { featuredPackTypesRequest } from '../Collectibles.constants';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import type { HomePack } from '../types/packs';
 import {
@@ -67,6 +71,12 @@ function PackDetailSkeleton() {
 
 function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
   const { formatCurrency, formatNumber } = useFormatters();
+  const { data: topOpenings } = useOpenedPacks(
+    topOpeningRequest(cataloguePack?.packType ?? ''),
+    { enabled: Boolean(cataloguePack) },
+  );
+
+  const topCardValue = openingsFrom(topOpenings)[0]?.card.insuredValue;
 
   return (
     <CardStats
@@ -86,13 +96,16 @@ function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
             cataloguePack?.expectedValue == null
               ? undefined
               : formatCurrency(
-                  Number(cataloguePack.expectedValue) / 1e6,
+                  usdFromBaseUnits(cataloguePack.expectedValue),
                   'USD',
                 ),
         },
         {
           label: strings('collectibles.pack_detail.top_card'),
-          value: undefined,
+          value:
+            topCardValue == null
+              ? undefined
+              : formatCurrency(usdFromBaseUnits(topCardValue), 'USD'),
         },
       ]}
     />
@@ -114,7 +127,7 @@ function PackDetailContent({
 
   const [selectedIndex, setSelectedIndex] = useState(initialIndex);
 
-  const { data: catalogue } = useCollectiblesPackTypes();
+  const { data: catalogue } = usePackTypes(featuredPackTypesRequest);
 
   const pack = packs[selectedIndex] ?? packs[0];
   const cataloguePack = catalogue?.items.find(

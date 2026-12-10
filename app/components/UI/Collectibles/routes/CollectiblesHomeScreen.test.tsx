@@ -5,8 +5,8 @@ import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
-  usePopularPacks: () => ({ data: undefined }),
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: undefined }),
 }));
 
 const mockGoBack = jest.fn();

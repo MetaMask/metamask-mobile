@@ -10,20 +10,6 @@ export interface HomePack {
   priceUsd: number;
 }
 
-export interface PopularPack {
-  code: string;
-  name: string;
-  category: string;
-  tier: number;
-  imageUrl?: string;
-  priceUsd?: number;
-  isMachineOpen: boolean;
-}
-
-export interface AvailablePopularPack extends PopularPack {
-  priceUsd: number;
-}
-
 export interface CatalogPack {
   code: string;
   name: string;
@@ -47,19 +33,6 @@ export interface PackCategory {
 export interface PackCategoryMapping {
   categories: PackCategory[];
   packCategories: Record<string, string>;
-}
-
-export interface EpicHuntMachine extends CatalogPack {
-  isApproved: boolean;
-  epicOdds?: number;
-  pullsSinceEpic: number;
-}
-
-export interface RankedEpicHuntPack extends EpicHuntMachine {
-  priceUsd: number;
-  epicOdds: number;
-  averagePulls: number;
-  ratio: number;
 }
 
 export interface EpicHuntPack extends HomePack {

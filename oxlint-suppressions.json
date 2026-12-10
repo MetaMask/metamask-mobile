@@ -3884,11 +3884,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Collectibles/mocks/homePacks.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Compliance/AccessRestrictedModal/AccessRestrictedModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1

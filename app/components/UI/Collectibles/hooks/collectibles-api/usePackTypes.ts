@@ -11,7 +11,7 @@ import { collectiblesQueryScope } from '../../services/data-services/collectible
 import type { CollectiblesQueryOptions } from './collectiblesApiQuery.types';
 
 /** Raw catalogue response. Screens choose ranking, filters and time window. */
-export function useCollectiblesPackTypes(
+export function usePackTypes(
   request: PackCatalogueRequest = {},
   { enabled = true }: CollectiblesQueryOptions = {},
 ): UseQueryResult<PackCatalogue> {
