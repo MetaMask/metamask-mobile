@@ -144,21 +144,21 @@ export function BuySheetView({
         text: strings('collectibles.buy_sheet.add_funds_shortfall', {
           amount: formatCurrency(funds.shortfallUsd, 'USD'),
         }),
-        color: TextColor.TextAlternative,
+        isAlert: false,
       };
     }
 
     if (isShort && !isUsdcSolana) {
       return {
         text: strings('collectibles.buy_sheet.switch_to_usdc_solana'),
-        color: TextColor.ErrorDefault,
+        isAlert: true,
       };
     }
 
     if (isBuyFailed) {
       return {
         text: strings('collectibles.buy_sheet.purchase_failed'),
-        color: TextColor.ErrorDefault,
+        isAlert: true,
       };
     }
 
@@ -380,13 +380,13 @@ export function BuySheetView({
 
           <Text
             variant={TextVariant.BodySm}
-            color={statusMessage?.color ?? TextColor.TextAlternative}
-            className="text-center"
-            accessibilityRole={
-              statusMessage?.color === TextColor.ErrorDefault
-                ? 'alert'
-                : undefined
+            color={
+              statusMessage?.isAlert
+                ? TextColor.ErrorDefault
+                : TextColor.TextAlternative
             }
+            className="text-center"
+            accessibilityRole={statusMessage?.isAlert ? 'alert' : undefined}
             accessibilityElementsHidden={!statusMessage}
             importantForAccessibility={statusMessage ? 'auto' : 'no'}
           >
