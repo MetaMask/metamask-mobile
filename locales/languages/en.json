@@ -1570,7 +1570,6 @@
       "done": "Done"
     },
     "post_page": {
-      "title": "Post",
       "more_from": "More from {{author}}",
       "view_profile": "View profile",
       "view_author": "View {{author}}’s profile",

@@ -121,6 +121,7 @@ const LoadedPost: React.FC<{
         <Box className="flex-row items-center justify-between gap-3 border-t border-muted p-4">
           <Text
             variant={TextVariant.HeadingSm}
+            accessibilityRole="header"
             className="flex-1"
             numberOfLines={1}
           >
@@ -245,7 +246,6 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
         isGlass={false}
         isFloating={false}
         includesTopInset
-        title={strings('social_leaderboard.post_page.title')}
         onBack={goBack}
       />
       {visiblePost ? (
