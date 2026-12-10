@@ -9,6 +9,7 @@ import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { useSelector } from 'react-redux';
 import { selectMoneyEntryContext } from '../../selectors/entry';
 import { getMoneyEntryDecision } from '../../navigation/moneyEntryDecision';
+import { startMoneyHomeNavigationTrace } from '../../navigation/moneyHomeNavigationTrace';
 
 /**
  * Renders nothing — exists purely to host the Money analytics hook chain so it
@@ -31,8 +32,13 @@ const MoneyTabPressTracker = ({ onRegister }: MoneyTabPressTrackerProps) => {
 
   useEffect(() => {
     onRegister(() => {
+      const decision = getMoneyEntryDecision('home', entryContext);
       const { redirect_target: redirectTarget, button_intent: buttonIntent } =
-        getMoneyEntryDecision('home', entryContext);
+        decision;
+
+      if (decision.destination === 'home') {
+        startMoneyHomeNavigationTrace('tab');
+      }
 
       const labelKey = LABEL_BY_TAB_BAR_ICON_KEY[TabBarIconKey.Money];
       trackButtonClicked({

@@ -42,6 +42,13 @@ jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
 }));
 
+jest.mock('../../navigation/moneyHomeNavigationTrace', () => ({
+  startMoneyHomeNavigationTrace: jest.fn(),
+}));
+
+const { startMoneyHomeNavigationTrace: mockStartMoneyHomeNavigationTrace } =
+  jest.requireMock('../../navigation/moneyHomeNavigationTrace');
+
 describe('MoneyTabPressTracker', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -103,6 +110,7 @@ describe('MoneyTabPressTracker', () => {
         label_key: 'bottom_nav.money',
         redirect_target: SCREEN_NAMES.MONEY_HOME,
       });
+      expect(mockStartMoneyHomeNavigationTrace).toHaveBeenCalledWith('tab');
     });
   });
 
@@ -134,6 +142,7 @@ describe('MoneyTabPressTracker', () => {
         label_key: 'bottom_nav.money',
         redirect_target: SCREEN_NAMES.MONEY_SPLASH,
       });
+      expect(mockStartMoneyHomeNavigationTrace).not.toHaveBeenCalled();
     });
   });
 });

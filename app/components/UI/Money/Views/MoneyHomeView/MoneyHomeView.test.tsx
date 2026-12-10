@@ -1924,6 +1924,30 @@ describe('MoneyHomeView', () => {
         getLastMoneyHomeSegment(TraceName.MoneyHomeApyTimeToContent),
       ).toEqual(expect.objectContaining({ enabled: false }));
     });
+
+    it('marks the action row ready on layout and reports eligibility telemetry', () => {
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent(getByTestId(MoneyActionButtonRowTestIds.CONTAINER), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 100 } },
+      });
+
+      expect(
+        getLastMoneyHomeSegment(TraceName.MoneyHomeActionRowReady),
+      ).toEqual(
+        expect.objectContaining({
+          ready: true,
+          data: expect.objectContaining({
+            button_count: 3,
+            details_pending: false,
+            details_present: false,
+          }),
+        }),
+      );
+      expect(
+        getLastMoneyHomeSegment(TraceName.MoneyVbaEligibilityResolve),
+      ).toEqual(expect.objectContaining({ enabled: false, ready: true }));
+    });
   });
 
   describe('pull to refresh', () => {
