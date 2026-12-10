@@ -420,6 +420,8 @@ export const usePerpsClosePosition = (
         const isLimitOrder = orderType === 'limit';
         const result = await closePosition({
           symbol: position.symbol,
+          // Aggregated mode refuses writes with no venue route.
+          providerId: position.providerId,
           size, // If undefined, will close full position
           orderType,
           price: limitPrice,

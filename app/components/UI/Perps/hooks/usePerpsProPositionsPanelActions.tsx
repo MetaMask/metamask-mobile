@@ -402,6 +402,7 @@ export const usePerpsProPositionsPanelActions =
           const result = await cancelOrder({
             orderId: order.orderId,
             symbol: order.symbol,
+            providerId: order.providerId,
             trackingData: {
               totalFee: 0,
               marketPrice: effectivePrice ?? 0,
