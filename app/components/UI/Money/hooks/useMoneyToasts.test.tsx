@@ -239,6 +239,50 @@ describe('useMoneyToasts', () => {
       expect(toastOptions.description).toBe('Unable to add funds. Try again.');
     });
 
+    it('swap inProgress uses the generic in-progress copy', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.deposit.inProgress({
+        intent: 'swap',
+      });
+
+      expect(toastOptions.title).toBe('Transaction in progress');
+      expect(toastOptions.description).toBe('This may take a few minutes.');
+    });
+
+    it('swap success uses the MetaMask Money body when the amount is present', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.deposit.success({
+        amountFiat: '$50.00',
+        intent: 'swap',
+      });
+
+      expect(toastOptions.title).toBe('Funds added');
+      expect(toastOptions.description).toBe('$50.00 added to MetaMask Money.');
+    });
+
+    it('swap success uses the no-amount body when the amount is missing', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.deposit.success({
+        intent: 'swap',
+      });
+
+      expect(toastOptions.description).toBe('Added to Money account.');
+    });
+
+    it('swap failed uses the add-funds failure copy', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.deposit.failed({
+        intent: 'swap',
+      });
+
+      expect(toastOptions.title).toBe('Failed to add funds');
+      expect(toastOptions.description).toBe('Unable to add funds. Try again.');
+    });
+
     it('declined uses the card decline copy and Danger severity', () => {
       const { result } = renderHook(() => useMoneyToasts());
 
@@ -296,6 +340,57 @@ describe('useMoneyToasts', () => {
 
       expect(toastOptions.severity).toBe(ToastSeverity.Danger);
       expect(toastOptions.title).toBe('Transfer failed');
+      expect(toastOptions.description).toBe(
+        'Unable to transfer funds. Try again.',
+      );
+    });
+
+    it('swap inProgress title is "Withdrawal in progress"', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.withdraw.inProgress(
+        { intent: 'swap' },
+      );
+
+      expect(toastOptions.title).toBe('Withdrawal in progress');
+      expect(toastOptions.description).toBe('This may take a few minutes.');
+    });
+
+    it('swap success interpolates the amount and account name', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.withdraw.success({
+        amountFiat: '$50.00',
+        destination: '0xdest',
+        accountName: 'Trading',
+        intent: 'swap',
+      });
+
+      expect(toastOptions.title).toBe('Withdrawal complete');
+      expect(toastOptions.description).toBe('$50.00 moved to Trading.');
+    });
+
+    it('swap success falls back to the destination body when the amount is missing', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.withdraw.success({
+        destination: 'Account 1',
+        accountName: 'Trading',
+        intent: 'swap',
+      });
+
+      expect(toastOptions.title).toBe('Withdrawal complete');
+      expect(toastOptions.description).toBe('Added to Account 1.');
+    });
+
+    it('swap failed title is "Withdrawal failed"', () => {
+      const { result } = renderHook(() => useMoneyToasts());
+
+      const toastOptions = result.current.MoneyToastOptions.withdraw.failed({
+        intent: 'swap',
+      });
+
+      expect(toastOptions.title).toBe('Withdrawal failed');
       expect(toastOptions.description).toBe(
         'Unable to transfer funds. Try again.',
       );

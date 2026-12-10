@@ -19,12 +19,15 @@ export type MoneyToastOptions = ToastOptions & {
   onPress?: () => void;
 };
 
+export type WithdrawIntent = 'swap';
+
 export type DepositIntent = MoneyAccountDepositIntent;
 
 interface DepositToastKeys {
   inProgressTitle: string;
   inProgressBody: string;
   successTitle: string;
+  successBody?: string;
   failedTitle: string;
   failedBody: string;
 }
@@ -55,6 +58,14 @@ const DEPOSIT_TOAST_KEYS: Record<DepositIntent, DepositToastKeys> = {
     failedTitle: 'money.toasts.deposit_failed_title_card',
     failedBody: 'money.toasts.deposit_failed_body_add_musd',
   },
+  swap: {
+    inProgressTitle: 'money.toasts.in_progress_title',
+    inProgressBody: 'money.toasts.in_progress_body',
+    successBody: 'money.toasts.deposit_success_body_swap',
+    successTitle: 'money.toasts.deposit_success_title_swap',
+    failedTitle: 'money.toasts.deposit_failed_title_swap',
+    failedBody: 'money.toasts.deposit_failed_body_swap',
+  },
 };
 
 const getDepositToastKeys = (intent?: DepositIntent): DepositToastKeys =>
@@ -79,9 +90,19 @@ export interface DepositFailedParams extends ToastPressParams {
 
 export type DepositDeclinedParams = ToastPressParams;
 
+export interface WithdrawInProgressParams {
+  intent?: WithdrawIntent;
+}
+
 export interface WithdrawSuccessParams {
   amountFiat?: string;
   destination: string;
+  accountName?: string;
+  intent?: WithdrawIntent;
+}
+
+export interface WithdrawFailedParams {
+  intent?: WithdrawIntent;
 }
 
 export interface SendSuccessParams extends ToastPressParams {
@@ -106,9 +127,9 @@ export interface MoneyToastOptionsConfig {
     declined: (params?: DepositDeclinedParams) => MoneyToastOptions;
   };
   withdraw: {
-    inProgress: () => MoneyToastOptions;
+    inProgress: (params?: WithdrawInProgressParams) => MoneyToastOptions;
     success: (params: WithdrawSuccessParams) => MoneyToastOptions;
-    failed: () => MoneyToastOptions;
+    failed: (params?: WithdrawFailedParams) => MoneyToastOptions;
   };
   send: {
     inProgress: (params?: SendInProgressParams) => MoneyToastOptions;
@@ -208,16 +229,22 @@ const useMoneyToasts = (): {
             onPress: buildToastPress(params?.onPress),
           };
         },
-        success: ({ amountFiat, intent, onPress }: DepositSuccessParams) => ({
-          ...moneyBaseToastOptions.success,
-          title: strings(getDepositToastKeys(intent).successTitle),
-          description: amountFiat
-            ? strings('money.toasts.deposit_success_body', {
-                amount: amountFiat,
-              })
-            : strings('money.toasts.deposit_success_body_no_amount'),
-          onPress: buildToastPress(onPress),
-        }),
+        success: ({ amountFiat, intent, onPress }: DepositSuccessParams) => {
+          const keys = getDepositToastKeys(intent);
+          return {
+            ...moneyBaseToastOptions.success,
+            title: strings(keys.successTitle),
+            description: amountFiat
+              ? strings(
+                  keys.successBody ?? 'money.toasts.deposit_success_body',
+                  {
+                    amount: amountFiat,
+                  },
+                )
+              : strings('money.toasts.deposit_success_body_no_amount'),
+            onPress: buildToastPress(onPress),
+          };
+        },
         failed: (params?: DepositFailedParams) => {
           const keys = getDepositToastKeys(params?.intent);
           return {
@@ -235,28 +262,61 @@ const useMoneyToasts = (): {
         }),
       },
       withdraw: {
-        inProgress: () => ({
-          ...moneyBaseToastOptions.inProgress,
-          title: strings('money.toasts.withdraw_in_progress_title'),
-          description: strings('money.toasts.in_progress_body'),
-        }),
-        success: ({ amountFiat, destination }: WithdrawSuccessParams) => ({
-          ...moneyBaseToastOptions.success,
-          title: strings('money.toasts.withdraw_success_title'),
-          description: amountFiat
-            ? strings('money.toasts.withdraw_success_body', {
-                amount: amountFiat,
-                destination,
-              })
-            : strings('money.toasts.withdraw_success_body_no_amount', {
-                destination,
-              }),
-        }),
-        failed: () => ({
-          ...moneyBaseToastOptions.error,
-          title: strings('money.toasts.withdraw_failed_title'),
-          description: strings('money.toasts.withdraw_failed_body'),
-        }),
+        inProgress: (params: WithdrawInProgressParams = {}) => {
+          const { intent } = params;
+          const title =
+            intent === 'swap'
+              ? strings('money.toasts.withdraw_in_progress_title_swap')
+              : strings('money.toasts.withdraw_in_progress_title');
+
+          return {
+            ...moneyBaseToastOptions.inProgress,
+            title,
+            description: strings('money.toasts.in_progress_body'),
+          };
+        },
+        success: ({
+          amountFiat,
+          destination,
+          intent,
+          accountName,
+        }: WithdrawSuccessParams) => {
+          const title =
+            intent === 'swap'
+              ? strings('money.toasts.withdraw_success_title_swap')
+              : strings('money.toasts.withdraw_success_title');
+          const description =
+            intent === 'swap'
+              ? strings('money.toasts.withdraw_success_body_swap', {
+                  amount: amountFiat,
+                  accountName,
+                })
+              : strings('money.toasts.withdraw_success_body', {
+                  amount: amountFiat,
+                  destination,
+                });
+
+          return {
+            ...moneyBaseToastOptions.success,
+            title,
+            description: amountFiat
+              ? description
+              : strings('money.toasts.withdraw_success_body_no_amount', {
+                  destination,
+                }),
+          };
+        },
+        failed: ({ intent }: WithdrawFailedParams = {}) => {
+          const title =
+            intent === 'swap'
+              ? strings('money.toasts.withdraw_failed_title_swap')
+              : strings('money.toasts.withdraw_failed_title');
+          return {
+            ...moneyBaseToastOptions.error,
+            title,
+            description: strings('money.toasts.withdraw_failed_body'),
+          };
+        },
       },
       send: {
         inProgress: (params?: SendInProgressParams) =>

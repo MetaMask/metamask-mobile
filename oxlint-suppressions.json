@@ -1785,11 +1785,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Bridge/hooks/useBridgeConfirm/index.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Bridge/hooks/useBridgeConfirm/useBridgeConfirm.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -5369,11 +5364,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Money/hooks/useMoneyTransactionStatus.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Money/hooks/useMoneyVaultState.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
@@ -5507,16 +5497,6 @@
   "app/components/UI/Money/utils/moneyFormatFiat.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/UI/Money/utils/moneyTransactionGuards.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 11
-    }
-  },
-  "app/components/UI/Money/utils/moneyTransactionGuards.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 4
     }
   },
   "app/components/UI/Money/utils/moneyVaultShareValuationCache.test.ts": {
