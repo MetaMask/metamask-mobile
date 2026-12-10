@@ -119,6 +119,14 @@ jest.mock('../../../Transactions/AssetDetailsActivityListItem.utils', () => ({
   }),
 }));
 
+jest.mock('./EvmActivityFooter', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: () => <View testID="mock-evm-activity-footer" />,
+  };
+});
+
 jest.mock('../../../Transactions/utils', () => ({
   filterDuplicateOutgoingTransactions: (list: unknown[]) => list,
 }));
@@ -856,7 +864,167 @@ describe('ActivitySection', () => {
     expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID)).toBeNull();
     expect(getByTestId('mock-api-activity-item-0xOnlyOne')).toBeOnTheScreen();
   });
+
+  it('shows the API receive instead of a same-wallet ERC-20 transfer', () => {
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: [apiReceive('0xTokenSelfSend')] }] },
+    });
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({
+        transactions: [sameWalletTokenTransfer('0xTokenSelfSend')],
+      }),
+    );
+
+    const { getByTestId, queryByTestId } = render(
+      <ActivitySection token={token} />,
+    );
+
+    expect(queryByTestId('mock-activity-item-0xTokenSelfSend')).toBeNull();
+    expect(
+      getByTestId('mock-api-activity-item-0xTokenSelfSend'),
+    ).toBeOnTheScreen();
+  });
+
+  it('keeps a same-wallet ERC-20 transfer when API history has no receive for it', () => {
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({
+        transactions: [sameWalletTokenTransfer('0xTokenSelfSend')],
+      }),
+    );
+
+    const { getByTestId } = render(<ActivitySection token={token} />);
+
+    expect(getByTestId('mock-activity-item-0xTokenSelfSend')).toBeOnTheScreen();
+  });
+
+  it('hides the section once loaded API pages have no rows for this token', () => {
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: [] }] },
+      hasNextPage: true,
+    });
+
+    const { queryByTestId } = render(<ActivitySection token={token} />);
+
+    expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID)).toBeNull();
+    expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID)).toBeNull();
+  });
+
+  it('hides the explorer footer while the section has no rows', () => {
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: undefined,
+      isLoading: true,
+    });
+
+    const { getByTestId, queryByTestId } = render(
+      <ActivitySection token={token} showEvmFooter />,
+    );
+
+    expect(
+      getByTestId(TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID),
+    ).toBeOnTheScreen();
+    expect(queryByTestId('mock-evm-activity-footer')).toBeNull();
+  });
+
+  it('shows the explorer footer once the section has rows', () => {
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({ transactions: [makeTransaction('tx-1', 60)] }),
+    );
+
+    const { getByTestId } = render(
+      <ActivitySection token={token} showEvmFooter />,
+    );
+
+    expect(getByTestId('mock-evm-activity-footer')).toBeOnTheScreen();
+  });
+
+  it('falls back to ETH for local rows when the token has no symbol', () => {
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({ transactions: [makeTransaction('tx-1', 60)] }),
+    );
+
+    const mapperSpy = jest.spyOn(
+      jest.requireMock(
+        '../../../Transactions/AssetDetailsActivityListItem.utils',
+      ),
+      'mapTransactionToActivityItem',
+    );
+
+    render(<ActivitySection token={{ ...token, symbol: '' }} />);
+
+    expect(mapperSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ assetSymbol: 'ETH' }),
+    );
+    mapperSpy.mockRestore();
+  });
+
+  it('fills the first screen again after an account switch', () => {
+    const mockFetchNextVisiblePage = jest.fn();
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: [] }] },
+      hasNextPage: true,
+      fetchNextVisiblePage: mockFetchNextVisiblePage,
+    });
+
+    const { rerender } = render(<ActivitySection token={token} />);
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({ selectedAddress: '0x456' }),
+    );
+    // New props object: the component is memoized.
+    rerender(<ActivitySection token={{ ...token }} />);
+
+    expect(mockFetchNextVisiblePage).toHaveBeenCalledTimes(2);
+  });
+
+  it('sizes the first-screen fill from rows left after dedupe', () => {
+    const mockFetchNextVisiblePage = jest.fn();
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: {
+        pages: [
+          {
+            data: [
+              { ...apiReceive('tx-a'), type: 'transaction' },
+              { ...apiReceive('tx-b'), type: 'transaction' },
+            ],
+          },
+        ],
+      },
+      hasNextPage: true,
+      fetchNextVisiblePage: mockFetchNextVisiblePage,
+    });
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({
+        transactions: [
+          makeTransaction('tx-a', 60),
+          makeTransaction('tx-b', 120),
+        ],
+      }),
+    );
+
+    render(<ActivitySection token={token} />);
+
+    // 2 API items are already loaded; the merged list needs 1 more row.
+    expect(mockFetchNextVisiblePage).toHaveBeenCalledWith({
+      minVisibleItems: 3,
+    });
+  });
 });
+
+function sameWalletTokenTransfer(id: string) {
+  return {
+    ...makeTransaction(id, 60),
+    type: 'tokenMethodTransfer',
+    hash: id,
+    txParams: {
+      from: '0x1111111111111111111111111111111111111111',
+      to: '0xabc',
+    },
+  };
+}
 
 function sameWalletNativeSend(id: string) {
   return {

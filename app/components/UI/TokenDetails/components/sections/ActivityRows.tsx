@@ -13,10 +13,7 @@ import {
   ButtonVariant,
 } from '@metamask/design-system-react-native';
 import { type CaipAssetType, type Hex } from '@metamask/utils';
-import {
-  TransactionType,
-  type TransactionMeta,
-} from '@metamask/transaction-controller';
+import type { TransactionMeta } from '@metamask/transaction-controller';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getGroupedActivityListItemKey,
@@ -94,7 +91,8 @@ function useGroupedTokenActivity({
   } = useTransactionsQuery(
     caipAssetId ? { assetId: caipAssetId } : { enabled: false },
   );
-  const autoFilledAssetIdRef = useRef<CaipAssetType | undefined>(undefined);
+  const autoFillKey = caipAssetId ? `${selectedAddress}:${caipAssetId}` : '';
+  const autoFilledKeyRef = useRef('');
 
   const tokenApiItems = useMemo(
     () =>
@@ -103,52 +101,6 @@ function useGroupedTokenActivity({
         : [],
     [apiEvmTransactions, caipAssetId],
   );
-  const localTransactionCount =
-    submittedTxs.length > 0
-      ? submittedTxs.length + confirmedTxs.length
-      : transactions.length;
-  const initialApiRowsNeeded = Math.max(
-    DEFAULT_INITIAL_VISIBLE_ROWS - localTransactionCount,
-    0,
-  );
-
-  useEffect(() => {
-    if (!caipAssetId || isLoading || !apiEvmTransactions) {
-      return;
-    }
-    if (autoFilledAssetIdRef.current === caipAssetId) {
-      return;
-    }
-    if (isError || isFetchNextPageError || isFetchingNextPage) {
-      return;
-    }
-
-    // One pass fills the first screen. View more loads anything older, so a
-    // short or failed scan cannot chain requests by itself.
-    autoFilledAssetIdRef.current = caipAssetId;
-    if (
-      !hasNextPage ||
-      initialApiRowsNeeded === 0 ||
-      tokenApiItems.length >= initialApiRowsNeeded
-    ) {
-      return;
-    }
-
-    Promise.resolve(
-      fetchNextVisiblePage({ minVisibleItems: initialApiRowsNeeded }),
-    ).catch(() => undefined);
-  }, [
-    caipAssetId,
-    apiEvmTransactions,
-    tokenApiItems.length,
-    initialApiRowsNeeded,
-    hasNextPage,
-    isLoading,
-    isFetchingNextPage,
-    isError,
-    isFetchNextPageError,
-    fetchNextVisiblePage,
-  ]);
 
   const apiHistoryEnabled = Boolean(caipAssetId);
   const groupedActivity = useMemo(() => {
@@ -161,7 +113,7 @@ function useGroupedTokenActivity({
     const mappedLocalItems = dedupedTransactions.map((transaction) =>
       mapTransactionToActivityItem({
         transaction,
-        assetSymbol: assetSymbol ?? 'ETH',
+        assetSymbol: assetSymbol || 'ETH',
         currentChainId: chainId ?? '0x1',
         tokenChainId: chainId ?? '0x1',
       }),
@@ -176,7 +128,6 @@ function useGroupedTokenActivity({
         const activityItem = mappedLocalItems[index];
         const from = transaction.txParams?.from;
         const sameWalletSendHasReceive =
-          transaction.type === TransactionType.simpleSend &&
           Boolean(from && selectedAddress) &&
           !areAddressesEqual(from ?? '', selectedAddress ?? '') &&
           Boolean(
@@ -244,6 +195,46 @@ function useGroupedTokenActivity({
     chainId,
     tokenApiItems,
     selectedAddress,
+  ]);
+
+  const mergedRowCount = countActivityRows(groupedActivity.groupedItems);
+
+  useEffect(() => {
+    if (!autoFillKey || isLoading || !apiEvmTransactions) {
+      return;
+    }
+    if (autoFilledKeyRef.current === autoFillKey) {
+      return;
+    }
+    if (isError || isFetchNextPageError || isFetchingNextPage) {
+      return;
+    }
+
+    // One pass fills the first screen. View more loads anything older, so a
+    // short or failed scan cannot chain requests by itself.
+    autoFilledKeyRef.current = autoFillKey;
+    const rowsNeeded = DEFAULT_INITIAL_VISIBLE_ROWS - mergedRowCount;
+    if (!hasNextPage || rowsNeeded <= 0) {
+      return;
+    }
+
+    // Counted in API items, which is what fetchNextVisiblePage tracks.
+    Promise.resolve(
+      fetchNextVisiblePage({
+        minVisibleItems: tokenApiItems.length + rowsNeeded,
+      }),
+    ).catch(() => undefined);
+  }, [
+    autoFillKey,
+    apiEvmTransactions,
+    tokenApiItems.length,
+    mergedRowCount,
+    hasNextPage,
+    isLoading,
+    isFetchingNextPage,
+    isError,
+    isFetchNextPageError,
+    fetchNextVisiblePage,
   ]);
 
   return {
@@ -398,13 +389,10 @@ const ActivityRows = ({
 
   const hasActivity = finalGroupedItems.length > 0;
 
-  // Simple mode: show if has activity
-  // API mode: keep section up while loading or if has/may have activity
+  // API mode stays up while loading; once loaded, no rows means no section.
   const showActivitySection = isSimpleMode
     ? hasActivity
-    : [isActivityLoading, isApiLoading, hasActivity, hasNextApiPage].some(
-        Boolean,
-      );
+    : [isActivityLoading, isApiLoading, hasActivity].some(Boolean);
 
   const isInitialApiLoad =
     !isSimpleMode && isApiLoading && !isFetchingNextApiPage;
@@ -478,7 +466,7 @@ const ActivityRows = ({
         </React.Fragment>
       ))}
       {paginationFooter}
-      {footer}
+      {hasActivity ? footer : null}
     </Box>
   );
 };
