@@ -46,6 +46,11 @@ export function* watchMarketingAttributionOnConsentChange() {
   );
 }
 
+const isAnalyticsControllerBgStateAction = (action: AnyAction): boolean =>
+  action.type === INIT_BG_STATE_KEY ||
+  (action.type === UPDATE_BG_STATE_KEY &&
+    action.payload?.key === 'AnalyticsController');
+
 /**
  * Clear persisted acquisition data on app start unless marketing consent was
  * granted, and later whenever consent is turned off, including when it was
@@ -54,7 +59,7 @@ export function* watchMarketingAttributionOnConsentChange() {
  */
 export function* watchMarketingAttributionOnControllerConsent() {
   yield takeEvery(
-    [INIT_BG_STATE_KEY, UPDATE_BG_STATE_KEY],
+    isAnalyticsControllerBgStateAction,
     function* clearAttributionWithoutConsent({ type }: AnyAction) {
       const consent: boolean | null = yield select(selectMarketingConsent);
       const attribution: AttributionRecord | null = yield select(
