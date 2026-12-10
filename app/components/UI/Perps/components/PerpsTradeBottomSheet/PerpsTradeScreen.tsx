@@ -27,13 +27,7 @@ import type {
   PerpsProviderType,
 } from '@metamask/perps-controller';
 import React from 'react';
-import {
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
@@ -58,6 +52,7 @@ import {
   MAX_PERPS_INPUT_DIGITS,
 } from '../../constants/perpsConfig';
 import { useAssetAmountDraft } from '../../hooks/useAssetAmountDraft';
+import { useScrollSectionIntoView } from '../../hooks/useScrollSectionIntoView';
 import {
   convertAssetAmountToUsd,
   limitAssetAmountDecimals,
@@ -471,51 +466,15 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
       : formatPerpsFiat(limitPrice, { ranges: PRICE_RANGES_UNIVERSAL })
     : strings('perps.order.set_price');
 
-  const scrollViewRef = React.useRef<ScrollView>(null);
-  const scrollOffsetRef = React.useRef(0);
+  const { scrollViewRef, onScroll, scrollToSection } =
+    useScrollSectionIntoView();
   const limitPriceSectionRef = React.useRef<View>(null);
-
-  const handleScroll = React.useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-    },
-    [],
-  );
 
   // The keypad shrinks the scroll viewport, so keep the row being edited —
   // and the warning underneath it — inside what is left.
   const scrollLimitPriceIntoView = React.useCallback(() => {
-    const section = limitPriceSectionRef.current;
-    const scrollView = scrollViewRef.current;
-    if (!section || !scrollView) {
-      return;
-    }
-
-    section.measureInWindow((_x, sectionY, _width, sectionHeight) => {
-      (scrollView as unknown as View).measureInWindow(
-        (_viewX, viewY, _viewWidth, viewHeight) => {
-          const scrollMargin = 16;
-          const sectionBottom = sectionY + sectionHeight;
-          const visibleBottom = viewY + viewHeight - scrollMargin;
-          const visibleTop = viewY + scrollMargin;
-
-          let delta = 0;
-          if (sectionBottom > visibleBottom) {
-            delta = sectionBottom - visibleBottom;
-          } else if (sectionY < visibleTop) {
-            delta = sectionY - visibleTop;
-          }
-
-          if (Math.abs(delta) > 1) {
-            scrollView.scrollTo({
-              y: Math.max(0, scrollOffsetRef.current + delta),
-              animated: true,
-            });
-          }
-        },
-      );
-    });
-  }, []);
+    scrollToSection(limitPriceSectionRef.current);
+  }, [scrollToSection]);
 
   // Runs after the keypad mounts and after a warning changes the section
   // height.
@@ -613,7 +572,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
         testID={PerpsTradeSheetSelectorsIDs.CONTENT_SCROLL}
         ref={scrollViewRef}
         style={styles.scrollView}
-        onScroll={handleScroll}
+        onScroll={onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

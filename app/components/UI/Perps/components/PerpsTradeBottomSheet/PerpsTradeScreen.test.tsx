@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import {
+  act,
   fireEvent,
   render as renderRoot,
   screen,
@@ -128,6 +129,15 @@ jest.mock('../PerpsSlider', () => ({
     mockPerpsSliderProps = props;
     return null;
   },
+}));
+
+const mockScrollToSection = jest.fn();
+jest.mock('../../hooks/useScrollSectionIntoView', () => ({
+  useScrollSectionIntoView: () => ({
+    scrollViewRef: { current: null },
+    onScroll: jest.fn(),
+    scrollToSection: mockScrollToSection,
+  }),
 }));
 
 jest.mock('../PerpsOICapWarning', () => ({
@@ -1134,6 +1144,142 @@ describe('PerpsTradeScreen errors', () => {
       within(scrollContent).getByTestId(
         PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL,
       ),
+    ).toBeOnTheScreen();
+  });
+
+  it('scrolls the limit price section into view after the keypad settles', () => {
+    jest.useFakeTimers();
+    try {
+      render(
+        <PerpsTradeScreen
+          {...defaultProps}
+          orderType="limit"
+          isLimitPriceFocused
+        />,
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+
+      expect(mockScrollToSection).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('scrolls the limit price section again when the warning changes its height', () => {
+    jest.useFakeTimers();
+    try {
+      const { rerender } = render(
+        <PerpsTradeScreen
+          {...defaultProps}
+          orderType="limit"
+          isLimitPriceFocused
+        />,
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+      rerender(
+        <PerpsTradeScreen
+          {...defaultProps}
+          orderType="limit"
+          isLimitPriceFocused
+          limitPriceWarning="Limit price is below current price. Your order may execute as a market order."
+        />,
+      );
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+
+      expect(mockScrollToSection).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('scrolls the limit price section into view when the keypad footer lays out', () => {
+    render(
+      <PerpsTradeScreen
+        {...defaultProps}
+        orderType="limit"
+        isLimitPriceFocused
+      />,
+    );
+
+    fireEvent(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON),
+      'layout',
+      { nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 40 } } },
+    );
+
+    expect(mockScrollToSection).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not scroll anything while the limit keypad is closed', () => {
+    render(<PerpsTradeScreen {...defaultProps} />);
+
+    expect(mockScrollToSection).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['25%', PerpsTradeSheetSelectorsIDs.KEYPAD_25_PERCENT_BUTTON, 0.25],
+    ['50%', PerpsTradeSheetSelectorsIDs.KEYPAD_50_PERCENT_BUTTON, 0.5],
+  ] as const)(
+    'applies the %s quick percentage while editing the amount',
+    (_label, selector, percentage) => {
+      const onPercentagePress = jest.fn();
+      render(
+        <PerpsTradeScreen
+          {...defaultProps}
+          isInputFocused
+          onPercentagePress={onPercentagePress}
+        />,
+      );
+
+      fireEvent.press(screen.getByTestId(selector));
+
+      expect(onPercentagePress).toHaveBeenCalledWith(percentage);
+    },
+  );
+
+  it('opens the limit keypad without a crossing warning when none applies', () => {
+    render(
+      <PerpsTradeScreen
+        {...defaultProps}
+        orderType="limit"
+        isLimitPriceFocused
+      />,
+    );
+
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+  });
+
+  it('keeps the amount keypad available while the zero-balance warning dims the amount section', () => {
+    render(
+      <PerpsTradeScreen {...defaultProps} showAmountWarning isInputFocused />,
+    );
+
+    // Hidden from the accessibility tree on purpose, so query past it.
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.AMOUNT_SECTION_DISABLED, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.KEYPAD_25_PERCENT_BUTTON, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.KEYPAD_MAX_BUTTON, {
+        includeHiddenElements: true,
+      }),
     ).toBeOnTheScreen();
   });
 
