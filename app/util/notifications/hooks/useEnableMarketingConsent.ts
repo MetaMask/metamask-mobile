@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { setDataCollectionForMarketing } from '../../../actions/security';
+import { useSelector } from 'react-redux';
+import Engine from '../../../core/Engine';
 import { selectOnboardingAccountType } from '../../../selectors/onboarding';
 import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -15,7 +15,6 @@ interface UseEnableMarketingConsentOptions {
 export function useEnableMarketingConsent({
   metricsOptInLocation,
 }: UseEnableMarketingConsentOptions) {
-  const dispatch = useDispatch();
   const hasMarketingConsent = useSelector(
     selectDataCollectionForMarketingEnabled,
   );
@@ -30,7 +29,10 @@ export function useEnableMarketingConsent({
       return;
     }
 
-    dispatch(setDataCollectionForMarketing(true));
+    await Engine.controllerMessenger.call(
+      'MarketingConsentSyncService:setMarketingConsent',
+      true,
+    );
 
     // Marketing consent signals only go out while MetaMetrics is on, the same
     // way the settings screen gates them.
@@ -49,7 +51,7 @@ export function useEnableMarketingConsent({
           .build(),
       );
     }
-  }, [accountType, dispatch, hasMarketingConsent, metricsOptInLocation]);
+  }, [accountType, hasMarketingConsent, metricsOptInLocation]);
 
   return { enableMarketingConsent };
 }
