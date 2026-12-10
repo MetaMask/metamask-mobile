@@ -69,7 +69,6 @@ export const collectiblesTestIds = {
   collectionFilterSortLine: 'collectibles-collection-filter-sort-line',
   collectionFilterButton: 'collectibles-collection-filter-button',
   collectionSortButton: 'collectibles-collection-sort-button',
-  collectionGrid: 'collectibles-collection-grid',
   collectionSkeleton: 'collectibles-collection-skeleton',
   collectionEmpty: 'collectibles-collection-empty',
   collectionNoResults: 'collectibles-collection-no-results',

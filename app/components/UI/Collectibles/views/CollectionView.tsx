@@ -188,18 +188,16 @@ export function CollectionView({ jumpTo }: Props) {
   );
 
   return (
-    <View className="flex-1" testID={collectiblesTestIds.collectionView}>
-      <FlashList
-        data={visibleCards}
-        numColumns={2}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        extraData={now}
-        maintainVisibleContentPosition={{ disabled: true }}
-        ListHeaderComponent={header}
-        ListEmptyComponent={renderEmpty()}
-        testID={collectiblesTestIds.collectionGrid}
-      />
-    </View>
+    <FlashList
+      data={visibleCards}
+      numColumns={2}
+      renderItem={renderItem}
+      keyExtractor={keyExtractor}
+      extraData={now}
+      maintainVisibleContentPosition={{ disabled: true }}
+      ListHeaderComponent={header}
+      ListEmptyComponent={renderEmpty()}
+      testID={collectiblesTestIds.collectionView}
+    />
   );
 }
