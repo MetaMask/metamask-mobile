@@ -18,7 +18,7 @@ import { strings } from '../../../../../../locales/i18n';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { KalshiOnboardingTestIds } from '../KalshiOnboarding.testIds';
-import type { KalshiStatusScreenContent } from '../kalshiRetryScreen';
+import type { KalshiStatusScreenContent } from '../kalshiStatusScreenContent';
 import KalshiStatusHero from './KalshiStatusHero';
 
 interface KalshiStatusScreenProps {

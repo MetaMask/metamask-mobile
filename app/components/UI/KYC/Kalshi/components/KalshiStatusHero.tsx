@@ -5,7 +5,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import MoneyVbaHomeCardHeroAnimation from '../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
 import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardConfig';
 import cantVerifyArt from '../assets/cant-verify-x.png';
-import type { KalshiStatusHeroArt } from '../kalshiRetryScreen';
+import type { KalshiStatusHeroArt } from '../kalshiStatusScreenContent';
 
 /**
  * Matches KycPendingV2's scanner hero height (104pt) so retry and rejected

@@ -2,7 +2,7 @@ import { strings } from '../../../../../locales/i18n';
 import {
   getKalshiRejectedScreenContent,
   getKalshiRetryScreenContent,
-} from './kalshiRetryScreen';
+} from './kalshiStatusScreenContent';
 
 describe('getKalshiRejectedScreenContent', () => {
   it('returns the final rejected screen content without a secondary action', () => {

@@ -1,11 +1,12 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
+import { strings } from '../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { KalshiOnboardingTestIds } from '../KalshiOnboarding.testIds';
 import {
   getKalshiRejectedScreenContent,
   getKalshiRetryScreenContent,
-} from '../kalshiRetryScreen';
+} from '../kalshiStatusScreenContent';
 import KalshiStatusScreen from './KalshiStatusScreen';
 
 jest.mock(
@@ -20,19 +21,20 @@ describe('KalshiStatusScreen', () => {
   it('renders the final rejected screen with Got it and no secondary button', () => {
     const onPrimary = jest.fn();
     const onBack = jest.fn();
+    const content = getKalshiRejectedScreenContent();
     const screen = renderWithProvider(
       <KalshiStatusScreen
-        content={getKalshiRejectedScreenContent()}
+        content={content}
         onPrimary={onPrimary}
         onBack={onBack}
       />,
     );
 
-    expect(screen.getByText('We can’t verify your identity')).toBeOnTheScreen();
+    expect(screen.getByText(strings(content.titleKey))).toBeOnTheScreen();
+    expect(screen.getByText(strings(content.bodyKey))).toBeOnTheScreen();
     expect(
-      screen.getByText('You can’t use this feature right now.'),
+      screen.getByText(strings(content.primaryLabelKey)),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Got it')).toBeOnTheScreen();
     expect(screen.queryByTestId(KalshiOnboardingTestIds.SECONDARY)).toBeNull();
     expect(screen.getByTestId(KalshiOnboardingTestIds.HERO)).toBeOnTheScreen();
 
@@ -47,21 +49,24 @@ describe('KalshiStatusScreen', () => {
     const onPrimary = jest.fn();
     const onSecondary = jest.fn();
     const onBack = jest.fn();
+    const content = getKalshiRetryScreenContent(['poa_required']);
     const screen = renderWithProvider(
       <KalshiStatusScreen
-        content={getKalshiRetryScreenContent(['poa_required'])}
+        content={content}
         onPrimary={onPrimary}
         onSecondary={onSecondary}
         onBack={onBack}
       />,
     );
 
-    expect(screen.getByText('One more step to verify')).toBeOnTheScreen();
+    expect(screen.getByText(strings(content.titleKey))).toBeOnTheScreen();
+    expect(screen.getByText(strings(content.bodyKey))).toBeOnTheScreen();
     expect(
-      screen.getByText('Upload proof of address to finish verifying.'),
+      screen.getByText(strings(content.primaryLabelKey)),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Upload document')).toBeOnTheScreen();
-    expect(screen.getByText('Not now')).toBeOnTheScreen();
+    expect(
+      screen.getByText(strings(content.secondaryLabelKey ?? '')),
+    ).toBeOnTheScreen();
 
     fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
     expect(onPrimary).toHaveBeenCalledTimes(1);
@@ -71,23 +76,26 @@ describe('KalshiStatusScreen', () => {
   });
 
   it('renders the generic retry message for multi-reason retry screens', () => {
+    const content = getKalshiRetryScreenContent([
+      'document_resubmit',
+      'invalid_phone',
+    ]);
     const screen = renderWithProvider(
       <KalshiStatusScreen
-        content={getKalshiRetryScreenContent([
-          'document_resubmit',
-          'invalid_phone',
-        ])}
+        content={content}
         onPrimary={jest.fn()}
         onSecondary={jest.fn()}
         onBack={jest.fn()}
       />,
     );
 
-    expect(screen.getByText('Let’s fix a few details')).toBeOnTheScreen();
+    expect(screen.getByText(strings(content.titleKey))).toBeOnTheScreen();
+    expect(screen.getByText(strings(content.bodyKey))).toBeOnTheScreen();
     expect(
-      screen.getByText('Something didn’t go through. Start verification again.'),
+      screen.getByText(strings(content.primaryLabelKey)),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Try again')).toBeOnTheScreen();
-    expect(screen.getByText('Not now')).toBeOnTheScreen();
+    expect(
+      screen.getByText(strings(content.secondaryLabelKey ?? '')),
+    ).toBeOnTheScreen();
   });
 });

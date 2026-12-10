@@ -7,7 +7,7 @@ import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
-import { getKalshiRejectedScreenContent } from './kalshiRetryScreen';
+import { getKalshiRejectedScreenContent } from './kalshiStatusScreenContent';
 import { deriveKalshiScreen } from './kalshiScreen';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';

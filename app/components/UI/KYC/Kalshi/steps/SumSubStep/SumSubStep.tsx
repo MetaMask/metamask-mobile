@@ -17,7 +17,7 @@ import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStatusScreen from '../../components/KalshiStatusScreen';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
-import { getKalshiRetryScreenContent } from '../../kalshiRetryScreen';
+import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
 
 interface SumSubStepProps {
   onBack: () => void;
