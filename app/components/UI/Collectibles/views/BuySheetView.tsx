@@ -148,6 +148,7 @@ export function BuySheetView({
         isAlert: false,
       };
     }
+
     if (isShort && !isUsdcSolana) {
       return {
         text: strings('collectibles.buy_sheet.switch_to_usdc_solana'),
@@ -155,6 +156,7 @@ export function BuySheetView({
         isAlert: true,
       };
     }
+
     if (isBuyFailed) {
       return {
         text: strings('collectibles.buy_sheet.purchase_failed'),
@@ -162,6 +164,7 @@ export function BuySheetView({
         isAlert: true,
       };
     }
+
     return null;
   }
 
