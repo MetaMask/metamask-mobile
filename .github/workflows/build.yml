@@ -168,7 +168,7 @@ jobs:
       is_sim_build: ${{ steps.config.outputs.is_sim_build }}
       is_device_build: ${{ steps.config.outputs.is_device_build }}
       build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
-      checkout_ref_for_setup: ${{ inputs.source_branch }}
+      checkout_ref_for_setup: ${{ steps.resolve-source.outputs.sha }}
       should_cache: ${{ (startsWith(github.ref_name, 'release/') || github.event_name == 'workflow_dispatch') && steps.cache-mode.outputs.mode == 'write' }}
       cache_mode: ${{ steps.cache-mode.outputs.mode }}
     steps:
@@ -248,6 +248,31 @@ jobs:
             ] | .[]
           ' >> "$GITHUB_OUTPUT"
 
+      # Resolve source_branch once to an immutable commit SHA so downstream jobs
+      # and the signing allowlist gate all evaluate the exact same commit.
+      - name: Resolve source_branch to commit SHA
+        id: resolve-source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ inputs.source_branch }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$SOURCE_REF" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$SOURCE_REF" == *..* ]]; then
+            echo "::error::source_branch '${SOURCE_REF}' is not a plain branch, tag, or SHA."
+            exit 1
+          fi
+          SHA="$(curl --fail --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/commits/${SOURCE_REF}" | jq -r '.sha' || true)"
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not resolve source_branch '${SOURCE_REF}' to a commit SHA."
+            exit 1
+          fi
+          echo "Resolved ${SOURCE_REF} to ${SHA}"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+
       # Only unsigned, dev-signed and UAT-signed builds honour the runner_provider input. Any other
       # signer (production, RC, or one added later) takes its runner provider from the repo
       # NAMESPACE_RUNNER_* variables only, so the dispatcher cannot move it to another provider.
@@ -268,6 +293,99 @@ jobs:
               echo "runner_provider=" >> "$GITHUB_OUTPUT"
               ;;
           esac
+
+  # Signing allowlist gate: runs no branch code and verifies that non-dev/uat
+  # signers (RC, beta, production, flask-prod, main-dev-testflight, or any new
+  # signer) only sign commits that sit on an allowed branch (main or release/*).
+  verify-signing-allowlist:
+    name: Verify Signing Allowlist
+    needs: [prepare]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check source commit against signing allowlist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NAME: ${{ inputs.build_name }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
+          SIGNING_AWS_SECRET: ${{ needs.prepare.outputs.signing_aws_secret }}
+          SIGNING_AWS_ROLE: ${{ needs.prepare.outputs.signing_aws_role }}
+        run: |
+          set -euo pipefail
+          # Unsigned, dev-signed, and UAT-signed builds may come from any branch.
+          if [ -z "$SIGNING_AWS_ROLE" ]; then
+            echo "Unsigned build (${BUILD_NAME}): allowlist check not required."
+            exit 0
+          fi
+          case "$SIGNING_AWS_SECRET" in
+            *-dev-signer*|*-uat-signer*)
+              echo "Dev/UAT signer (${SIGNING_AWS_SECRET}) for ${BUILD_NAME}: allowlist check not required."
+              exit 0
+              ;;
+          esac
+
+          if ! [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid resolved commit SHA '${SOURCE_SHA}'."
+            exit 1
+          fi
+
+          api() {
+            curl --fail --silent --show-error --retry 3 \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$1"
+          }
+
+          # Allowed branches: main and release/*.
+          main_tip="$(api "git/matching-refs/heads/main" | jq -r '.[] | select(.ref == "refs/heads/main") | .object.sha' | head -1)"
+          release_tips="$(api "git/matching-refs/heads/release" | jq -r '.[] | select(.ref | startswith("refs/heads/release/")) | "\(.ref | ltrimstr("refs/heads/")) \(.object.sha)"')"
+
+          # Fast path: commit is the tip of main or any release/* branch.
+          if [ -n "$main_tip" ] && [ "$main_tip" = "$SOURCE_SHA" ]; then
+            echo "✅ ${SOURCE_SHA} is the tip of main (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+            exit 0
+          fi
+          while IFS=' ' read -r branch tip; do
+            [ -n "${branch:-}" ] || continue
+            if [ "$tip" = "$SOURCE_SHA" ]; then
+              echo "✅ ${SOURCE_SHA} is the tip of ${branch} (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+              exit 0
+            fi
+          done <<< "$release_tips"
+
+          # Ancestor path: commit is an ancestor of main or the 10 newest release/* branches.
+          is_ancestor_of() {
+            local target="$1"
+            local encoded="${target//\//%2F}"
+            local status
+            status="$(api "compare/${SOURCE_SHA}...${encoded}" | jq -r '.status' 2>/dev/null || true)"
+            [ "$status" = "ahead" ] || [ "$status" = "identical" ]
+          }
+
+          if [ -n "$main_tip" ] && is_ancestor_of "main"; then
+            echo "✅ ${SOURCE_SHA} is an ancestor of main (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+            exit 0
+          fi
+
+          newest_releases="$(printf '%s\n' "$release_tips" | awk '{print $1}' | sort -V -r | head -10)"
+          while IFS= read -r branch; do
+            [ -n "${branch:-}" ] || continue
+            if is_ancestor_of "$branch"; then
+              echo "✅ ${SOURCE_SHA} is an ancestor of ${branch} (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+              exit 0
+            fi
+          done <<< "$newest_releases"
+
+          echo "::error::Refusing to sign ${BUILD_NAME} (${SIGNING_AWS_SECRET}): commit ${SOURCE_SHA} is not on main or release/*."
+          exit 1
 
   # Validate source_branch builds.yml in isolation from the trusted prepare job.
   validate-config:
@@ -291,12 +409,12 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         with:
           fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
       - name: Configure Namespace cache
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && needs.prepare.outputs.cache_mode == 'write' }}
         uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
@@ -398,12 +516,12 @@ jobs:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
           submodules: recursive
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
           submodules: recursive
 
       - name: Apply version override locally
@@ -916,8 +1034,8 @@ jobs:
   # never checks out source_branch, so the branch's scripts cannot see the key.
   sign:
     name: Sign ${{ matrix.platform }}
-    needs: [prepare, build]
-    if: ${{ !cancelled() && needs.prepare.outputs.signing_aws_role != '' && needs.build.result == 'success' }}
+    needs: [prepare, verify-signing-allowlist, build]
+    if: ${{ !cancelled() && needs.prepare.outputs.signing_aws_role != '' && needs.verify-signing-allowlist.result == 'success' && needs.build.result == 'success' }}
     timeout-minutes: 30
     strategy:
       matrix:
@@ -1098,8 +1216,8 @@ jobs:
   # Single fan-in job so workflow_call outputs work with matrix `build` (matrix jobs cannot feed workflow outputs directly).
   emit-build-metadata:
     name: Emit build metadata
-    needs: [prepare, build, sign]
-    if: ${{ !failure() && !cancelled() && needs.prepare.result == 'success' && needs.build.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
+    needs: [prepare, verify-signing-allowlist, build, sign]
+    if: ${{ !failure() && !cancelled() && needs.prepare.result == 'success' && needs.verify-signing-allowlist.result == 'success' && needs.build.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
