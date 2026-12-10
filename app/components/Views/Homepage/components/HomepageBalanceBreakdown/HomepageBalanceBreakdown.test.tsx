@@ -35,6 +35,14 @@ import { createActiveABTestAssignment } from '../../../../../util/analytics/acti
 import { getHomepageBalanceColor } from './HomepageBalanceBreakdownHero';
 import { getSliceLabel } from './homepageBalanceBreakdown.constants';
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
+import { useMoneyHomePerformance } from '../../../../UI/Money/hooks/useMoneyHomePerformance';
+import { TraceName, TraceOperation } from '../../../../../util/trace';
+
+jest.mock('../../../../UI/Money/hooks/useMoneyHomePerformance', () => ({
+  useMoneyHomePerformance: jest.fn(),
+}));
+
+const mockUseMoneyHomePerformance = jest.mocked(useMoneyHomePerformance);
 
 const mockNavigate = jest.fn();
 const mockNavigateToMoneyHome = jest.fn();
@@ -360,6 +368,53 @@ describe('HomepageBalanceBreakdown', () => {
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('perps')).props
         .accessibilityLabel,
     ).toBe('Perps, USD 10.00, 20%');
+  });
+
+  it('reports the Money row spans and gates the other rows', () => {
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    const configs = mockUseMoneyHomePerformance.mock.calls.map(
+      ([config]) => config,
+    );
+    const moneyConfig = configs.find((config) =>
+      config.segments.some((segment) => segment.enabled),
+    );
+
+    expect(moneyConfig).toEqual(
+      expect.objectContaining({
+        op: TraceOperation.HomepageMoneyRowPerformance,
+      }),
+    );
+    expect(moneyConfig?.segments.map(({ name }) => name)).toEqual([
+      TraceName.HomepageMoneyRowTimeToContent,
+      TraceName.HomepageMoneyRowBalanceTimeToContent,
+      TraceName.HomepageMoneyRowApyTimeToContent,
+    ]);
+    expect(moneyConfig?.segments.every(({ enabled }) => enabled)).toBe(true);
+    expect(moneyConfig?.segments[0].data).toEqual({
+      balance_source: 'none',
+      apy_source: 'none',
+    });
+    expect(
+      configs.some((config) =>
+        config.segments.every((segment) => !segment.enabled),
+      ),
+    ).toBe(true);
+
+    fireEvent(
+      getByTestId(HomepageBalanceBreakdownTestIds.ROW('money')),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 40 } },
+      },
+    );
+
+    const lastConfig = mockUseMoneyHomePerformance.mock.calls.at(-1)?.[0];
+    expect(
+      lastConfig?.segments.find(
+        ({ name }) => name === TraceName.HomepageMoneyRowTimeToContent,
+      )?.ready,
+    ).toBe(true);
   });
 
   it('localizes balance percentages and APY numbers', () => {
