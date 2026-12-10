@@ -469,6 +469,7 @@ import { CONSENSYS_PRIVACY_POLICY } from '../../../constants/urls';
 import type { ReactTestInstance } from 'react-test-renderer';
 import Routes from '../../../constants/navigation/Routes';
 import { backgroundState } from '../../../util/test/initial-root-state';
+import { analyticsControllerWithMarketingConsent } from '../../../util/test/marketingConsentState';
 import {
   MOCK_ACCOUNTS_CONTROLLER_STATE,
   createMockInternalAccount,
@@ -736,6 +737,7 @@ const mockInitialState = {
   engine: {
     backgroundState: {
       ...backgroundState,
+      AnalyticsController: analyticsControllerWithMarketingConsent(true),
       AccountsController: {
         ...MOCK_ACCOUNTS_CONTROLLER_STATE,
       },
@@ -1042,8 +1044,14 @@ describe('Wallet', () => {
   it('opens the marketing consent modal while marketing consent is undecided, even with MetaMetrics off', () => {
     const undecidedState = {
       ...mockInitialState,
-      security: { dataCollectionForMarketing: null },
-    } as unknown as typeof mockInitialState;
+      engine: {
+        ...mockInitialState.engine,
+        backgroundState: {
+          ...mockInitialState.engine.backgroundState,
+          AnalyticsController: analyticsControllerWithMarketingConsent(null),
+        },
+      },
+    };
     jest
       .mocked(useSelector)
       .mockImplementation((callback: (state: unknown) => unknown) =>
