@@ -30,7 +30,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Pressable, View } from 'react-native';
+import {
+  Animated as NativeAnimated,
+  Easing,
+  Pressable,
+  View,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -169,19 +174,21 @@ const OrderBookRow = ({
 
   // Ladder rows are reused positionally across live ticks (see key comment
   // below), so this same instance's width target changes as new data
-  // arrives — animate that change instead of snapping the bar.
-  const depthWidthSv = useSharedValue(depthWidth);
+  // arrives — animate that change instead of snapping the bar. The native
+  // driver scales the bar on the UI thread; a JS-driven animation committed
+  // the whole shadow tree on every frame, and a live book keeps several bars
+  // animating at once.
+  const depthScale = useRef(new NativeAnimated.Value(depthWidth / 100)).current;
   useEffect(() => {
-    depthWidthSv.value = withTiming(depthWidth, {
+    const animation = NativeAnimated.timing(depthScale, {
+      toValue: depthWidth / 100,
       duration: AnimationDuration.Fast,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
     });
-  }, [depthWidth, depthWidthSv]);
-  // Scale a full-width bar instead of animating `width`: a transform skips
-  // layout, while a width frame re-lays out the whole screen. A live book
-  // retargets these bars several times per second.
-  const depthBarAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: depthWidthSv.value / 100 }],
-  }));
+    animation.start();
+    return () => animation.stop();
+  }, [depthWidth, depthScale]);
 
   const priceLabel = formatOrderBookPrice(level.price, priceFormat);
 
@@ -215,16 +222,16 @@ const OrderBookRow = ({
 
   const content = (
     <>
-      <Animated.View
+      <NativeAnimated.View
         pointerEvents="none"
         testID={`${testID}-depth-bar`}
         style={[
           styles.depthBar,
           isMirrored ? styles.depthBarFromLeft : styles.depthBarFromRight,
-          depthBarAnimatedStyle,
           {
             backgroundColor: depthBarColor,
             opacity: DEPTH_BAR_OPACITY,
+            transform: [{ scaleX: depthScale }],
           },
         ]}
       />
