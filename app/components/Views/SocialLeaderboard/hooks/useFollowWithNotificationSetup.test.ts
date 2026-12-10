@@ -2,9 +2,10 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 import { useFollowWithNotificationSetup } from './useFollowWithNotificationSetup';
 import { useOpenTradingSignalsSetup } from './useOpenTradingSignalsSetup';
 
-const mockEnsureSocialTermsAccepted = jest.fn<boolean, [(() => void)?]>(
-  () => true,
-);
+const mockEnsureSocialTermsAccepted = jest.fn<
+  boolean,
+  [unknown, (() => void)?]
+>(() => true);
 const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
 const mockTermsGateOptions = jest.fn();
 const mockProfileGateOptions = jest.fn();
@@ -25,6 +26,10 @@ jest.mock('./useRequireSocialProfileOnboarding', () => ({
     mockProfileGateOptions(options);
     return { ensureSocialProfileOnboarding: mockEnsureSocialProfileOnboarding };
   },
+}));
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: () => undefined,
 }));
 jest.mock('./useOpenTradingSignalsSetup');
 
@@ -86,7 +91,7 @@ describe('useFollowWithNotificationSetup', () => {
     );
     await result.current.followWithSetup(false, performFollow);
 
-    mockEnsureSocialTermsAccepted.mock.calls[0][0]?.();
+    mockEnsureSocialTermsAccepted.mock.calls[0][1]?.();
 
     await waitFor(() => expect(openSetupIfNeeded).toHaveBeenCalledTimes(1));
     expect(performFollow).toHaveBeenCalledTimes(1);
@@ -103,6 +108,49 @@ describe('useFollowWithNotificationSetup', () => {
     await result.current.followWithSetup(false, performFollow);
 
     expect(performFollow).not.toHaveBeenCalled();
+    expect(openSetupIfNeeded).not.toHaveBeenCalled();
+  });
+
+  it('follows once the profile is created after onboarding intercepted the tap', async () => {
+    mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+    const openSetupIfNeeded = setGate(true);
+    const performFollow = jest.fn();
+    const { result } = renderHook(() =>
+      useFollowWithNotificationSetup({ requireSocialProfile: true }),
+    );
+    await result.current.followWithSetup(false, performFollow);
+    expect(performFollow).not.toHaveBeenCalled();
+
+    const resume = (
+      mockEnsureSocialProfileOnboarding.mock.calls as unknown as [
+        unknown,
+        () => void,
+      ][]
+    )[0][1];
+    resume();
+
+    await waitFor(() => expect(openSetupIfNeeded).toHaveBeenCalledTimes(1));
+    expect(performFollow).toHaveBeenCalledTimes(1);
+  });
+
+  it('replays an intercepted unfollow once without opening notification setup', async () => {
+    mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+    const openSetupIfNeeded = setGate(true);
+    const performFollow = jest.fn();
+    const { result } = renderHook(() =>
+      useFollowWithNotificationSetup({ requireSocialProfile: true }),
+    );
+    await result.current.followWithSetup(true, performFollow);
+
+    const resume = (
+      mockEnsureSocialProfileOnboarding.mock.calls as unknown as [
+        unknown,
+        () => void,
+      ][]
+    )[0][1];
+    resume();
+
+    await waitFor(() => expect(performFollow).toHaveBeenCalledTimes(1));
     expect(openSetupIfNeeded).not.toHaveBeenCalled();
   });
 

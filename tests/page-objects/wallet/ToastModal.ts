@@ -1,9 +1,5 @@
-import {
-  ToastSelectorsIDs,
-  ToastSelectorsText,
-} from '../../../app/component-library/components/Toast/ToastModal.testIds';
+import { TOASTER_TOAST_TEST_ID } from '../../../app/components/Nav/App/ToasterOverlay/ToasterOverlay.constants';
 import Assertions from '../../framework/Assertions';
-import Gestures from '../../framework/Gestures';
 import Matchers from '../../framework/Matchers';
 import { sleep } from '../../framework/Utilities';
 import type { AppiumElement } from '../../framework/AppiumElement';
@@ -13,22 +9,9 @@ const DEFAULT_TOAST_APPEAR_TIMEOUT_MS = 5_000;
 const TOAST_POLL_INTERVAL_MS = 250;
 
 class ToastModal {
-  get container(): Promise<AppiumElement> {
-    return Matchers.getElementByID(ToastSelectorsIDs.CONTAINER);
-  }
-
-  get notificationTitle(): Promise<AppiumElement> {
-    return Matchers.getElementByID(ToastSelectorsIDs.NOTIFICATION_TITLE);
-  }
-
-  get toastCloseButton(): Promise<AppiumElement> {
-    return Matchers.getElementByText(ToastSelectorsText.CLOSE_BUTTON);
-  }
-
-  async tapToastCloseButton(): Promise<void> {
-    await Gestures.waitAndTap(this.toastCloseButton, {
-      elemDescription: 'Toast Modal Close Button',
-    });
+  /** Design-system Toaster (ToasterOverlay). */
+  get designSystemContainer(): Promise<AppiumElement> {
+    return Matchers.getElementByID(TOASTER_TOAST_TEST_ID);
   }
 
   /**
@@ -46,12 +29,12 @@ class ToastModal {
     const appearTimeout =
       options.appearTimeout ?? DEFAULT_TOAST_APPEAR_TIMEOUT_MS;
 
-    const visible = await this.pollToastVisible(appearTimeout);
-    if (!visible) {
+    const isVisible = await this.pollToastVisible(appearTimeout);
+    if (!isVisible) {
       return;
     }
     try {
-      await Assertions.expectElementToNotBeVisible(this.container, {
+      await Assertions.expectElementToNotBeVisible(this.designSystemContainer, {
         description: 'Toast dismissed',
         timeout: dismissTimeout,
       });
@@ -60,17 +43,24 @@ class ToastModal {
     }
   }
 
+  private async isToastVisible(timeout: number): Promise<boolean> {
+    try {
+      await Assertions.expectElementToBeVisible(this.designSystemContainer, {
+        timeout,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private async pollToastVisible(appearTimeout: number): Promise<boolean> {
     const deadline = Date.now() + appearTimeout;
     while (Date.now() < deadline) {
-      try {
-        await Assertions.expectElementToBeVisible(this.container, {
-          timeout: TOAST_POLL_INTERVAL_MS,
-        });
+      if (await this.isToastVisible(TOAST_POLL_INTERVAL_MS)) {
         return true;
-      } catch {
-        await sleep(TOAST_POLL_INTERVAL_MS);
       }
+      await sleep(TOAST_POLL_INTERVAL_MS);
     }
     return false;
   }

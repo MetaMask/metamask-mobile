@@ -117,6 +117,52 @@ describe('useRedeemableWallet', () => {
     expect(result.current.wallet).toBeNull();
   });
 
+  it('reports a retry after a failed refetch as fetching, not loading', async () => {
+    // A wallet that loaded once keeps its data when a later refetch fails, so
+    // the query stays in error (not pending) while the retry is in flight.
+    const { CardProviderError, CardProviderErrorCode } = jest.requireActual(
+      '../../../../core/Engine/controllers/card-controller/provider-types',
+    );
+    mockGetCashbackWallet.mockResolvedValue({
+      id: 'w1',
+      balance: '5.00',
+      currency: 'musd',
+      isWithdrawable: true,
+      type: 'reward',
+    });
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useRedeemableWallet('cashback'), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.wallet).not.toBeNull();
+    });
+
+    mockGetCashbackWallet.mockRejectedValue(
+      new CardProviderError(CardProviderErrorCode.Forbidden, 'Forbidden', 403),
+    );
+    act(() => {
+      result.current.fetchWallet().catch(() => undefined);
+    });
+    await waitFor(() => {
+      expect(result.current.error).not.toBeNull();
+      expect(result.current.isFetchingWallet).toBe(false);
+    });
+
+    mockGetCashbackWallet.mockReturnValue(new Promise(() => undefined));
+    act(() => {
+      result.current.fetchWallet().catch(() => undefined);
+    });
+
+    await waitFor(() => {
+      expect(result.current.isFetchingWallet).toBe(true);
+    });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.error).not.toBeNull();
+  });
+
   it('fetchEstimation loads estimation data', async () => {
     mockGetCashbackWallet.mockResolvedValue({
       id: 'w1',
@@ -172,6 +218,42 @@ describe('useRedeemableWallet', () => {
       expect(mockWithdrawRedeemable).toHaveBeenCalledWith({
         mode: 'cashback',
         amount: '5.00',
+        moneyAccountAddress: undefined,
+      });
+    });
+  });
+
+  it('forwards the Money account address on withdraw', async () => {
+    mockGetCashbackWallet.mockResolvedValue({
+      id: 'w1',
+      balance: '5.00',
+      currency: 'musd',
+      isWithdrawable: true,
+      type: 'reward',
+    });
+    mockWithdrawRedeemable.mockResolvedValue({ txHash: '0xabc123' });
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => useRedeemableWallet('cashback'), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      result.current.withdraw({
+        amount: '5.00',
+        moneyAccountAddress: '0xMoneyAccount',
+      });
+    });
+
+    await waitFor(() => {
+      expect(mockWithdrawRedeemable).toHaveBeenCalledWith({
+        mode: 'cashback',
+        amount: '5.00',
+        moneyAccountAddress: '0xMoneyAccount',
       });
     });
   });

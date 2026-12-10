@@ -4,7 +4,7 @@ import baseRenderWithProvider, {
 } from '../../../util/test/renderWithProvider';
 import ReduxService from '../../../core/redux';
 import type { ReduxStore } from '../../../core/redux/types';
-import ImportFromSecretRecoveryPhrase from '.';
+import ImportFromSecretRecoveryPhrase, { isForwardStepTransition } from '.';
 import Routes from '../../../constants/navigation/Routes';
 import { PREVIOUS_SCREEN, ONBOARDING } from '../../../constants/navigation';
 import {
@@ -23,7 +23,10 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { MIN_PASSWORD_LENGTH } from '../../../util/password';
 import { BIOMETRY_TYPE } from 'react-native-keychain';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
-import { Alert, InteractionManager } from 'react-native';
+import { Alert, InteractionManager, StyleSheet } from 'react-native';
+import { SRP_LENGTHS } from './constant';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { FeatureFlagNames } from '../../../constants/featureFlags';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { QRTabSwitcherScreens } from '../QRTabSwitcher';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -39,9 +42,11 @@ import {
 } from '../../../util/trace';
 import type { Span } from '@sentry/core';
 import { defaultQrSyncControllerState } from '../../../core/QrSync/QrSyncController';
-import { toast, ToastSeverity } from '@metamask/design-system-react-native';
-import { SRP_LENGTHS } from './constant';
 import { createMockRouteMessenger } from '../../../util/test/mock-route-messenger';
+import {
+  AccountType,
+  ONBOARDING_SUCCESS_FLOW,
+} from '../../../constants/onboarding';
 
 const mockQrSyncResetState = jest.fn();
 
@@ -215,6 +220,17 @@ function renderScreen(...args: Parameters<typeof baseRenderScreen>) {
   ReduxService.store = result.store as unknown as ReduxStore;
   return result;
 }
+
+describe('isForwardStepTransition', () => {
+  it('treats the QR sync summary to password transition as forward', () => {
+    expect(isForwardStepTransition(2, 1, 'forward')).toBe(true);
+  });
+
+  it('uses step order for automatic transitions', () => {
+    expect(isForwardStepTransition(0, 1)).toBe(true);
+    expect(isForwardStepTransition(1, 0)).toBe(false);
+  });
+});
 
 describe('ImportFromSecretRecoveryPhrase', () => {
   afterEach(() => {
@@ -1422,9 +1438,6 @@ describe('ImportFromSecretRecoveryPhrase', () => {
   });
 
   describe('QR sync import flow', () => {
-    const qrSyncMnemonic =
-      'say devote wasp video cool lunch brief add fever uncover novel offer';
-
     const qrSyncImportState = {
       ...initialState,
       engine: {
@@ -1461,14 +1474,14 @@ describe('ImportFromSecretRecoveryPhrase', () => {
     it('opens the QR scanner when the scan button is pressed and add-device sync is enabled', () => {
       const mockNavigate = jest.fn();
       const Stack = createNativeStackNavigator();
-      const stateWithAddDeviceSync = {
+      const stateWithQrSync = {
         ...initialState,
         engine: {
           backgroundState: {
             ...initialState.engine.backgroundState,
             RemoteFeatureFlagController: {
               remoteFeatureFlags: {
-                addDeviceSyncEnabled: true,
+                [FeatureFlagNames.qrSyncEnabled]: true,
               },
             },
           },
@@ -1488,7 +1501,7 @@ describe('ImportFromSecretRecoveryPhrase', () => {
             </Stack.Screen>
           </Stack.Navigator>
         </NavigationContainer>,
-        { state: stateWithAddDeviceSync },
+        { state: stateWithQrSync },
         false,
       );
 
@@ -1510,12 +1523,85 @@ describe('ImportFromSecretRecoveryPhrase', () => {
       ).toBeNull();
     });
 
-    it('prefills the seed phrase and opens the password step for QR sync imports', async () => {
-      const { getByText, queryByPlaceholderText } = renderScreen(
-        ImportFromSecretRecoveryPhrase,
-        { name: Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE },
-        { state: qrSyncImportState },
-        { qrSyncImport: true },
+    it('shows the imported account summary before the password step', async () => {
+      const { getByText, getByTestId, queryByPlaceholderText, queryByTestId } =
+        renderScreen(
+          ImportFromSecretRecoveryPhrase,
+          { name: Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE },
+          { state: qrSyncImportState },
+          { qrSyncImport: true },
+        );
+
+      // First paint must be summary — not the SRP form (Bugbot: flash).
+      expect(
+        queryByPlaceholderText(strings('import_from_seed.srp_placeholder')),
+      ).toBeNull();
+      expect(
+        getByText(
+          strings('app_settings.add_device.import_summary.one_account_title'),
+        ),
+      ).toBeOnTheScreen();
+
+      await waitFor(() => {
+        expect(
+          getByText(
+            strings('app_settings.add_device.import_summary.one_account_title'),
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      expect(getByText('Extension Wallet (1 account)')).toBeOnTheScreen();
+      expect(getByText('Account 1')).toBeOnTheScreen();
+      const walletHeader = getByTestId(
+        `${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_WALLET_ID}-0`,
+      );
+      expect(walletHeader).toHaveProp('accessibilityState', {
+        expanded: true,
+      });
+      fireEvent.press(walletHeader);
+      expect(
+        queryByTestId(
+          `${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ACCOUNT_ID}-0-0`,
+        ),
+      ).toBeNull();
+      expect(walletHeader).toHaveProp('accessibilityState', {
+        expanded: false,
+      });
+      fireEvent.press(walletHeader);
+      expect(
+        getByTestId(
+          `${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ACCOUNT_ID}-0-0`,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_LIST_ID),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_LIST_ID),
+      ).toHaveProp('nestedScrollEnabled', true);
+      expect(
+        StyleSheet.flatten(
+          getByTestId(ImportFromSeedSelectorsIDs.CONTAINER_ID).props
+            .contentContainerStyle,
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          flexBasis: '0%',
+          flexGrow: 1,
+          flexShrink: 1,
+        }),
+      );
+      expect(
+        queryByPlaceholderText(strings('import_from_seed.srp_placeholder')),
+      ).toBeNull();
+      expect(
+        queryByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+      ).toBeNull();
+
+      fireEvent.press(
+        getByTestId(
+          ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+        ),
       );
 
       await waitFor(() => {
@@ -1523,13 +1609,91 @@ describe('ImportFromSecretRecoveryPhrase', () => {
           getByText(strings('import_from_seed.metamask_password')),
         ).toBeOnTheScreen();
       });
-
-      expect(
-        queryByPlaceholderText(strings('import_from_seed.srp_placeholder')),
-      ).toBeNull();
     });
 
-    it('calls navigation.goBack when back is pressed on the password step', async () => {
+    it('separates multiple wallets and collapses them independently', async () => {
+      const primaryWallet =
+        qrSyncImportState.engine.backgroundState.QrSyncController
+          .pendingSecretImports.wallets[0];
+      const multiWalletState = {
+        ...qrSyncImportState,
+        engine: {
+          backgroundState: {
+            QrSyncController: {
+              ...qrSyncImportState.engine.backgroundState.QrSyncController,
+              pendingSecretImports: {
+                ...qrSyncImportState.engine.backgroundState.QrSyncController
+                  .pendingSecretImports,
+                wallets: [
+                  primaryWallet,
+                  {
+                    ...primaryWallet,
+                    id: 'wallet:test-secondary' as `wallet:${string}`,
+                    metadata: { name: 'Second Wallet' },
+                    groups: [
+                      {
+                        ...primaryWallet.groups[0],
+                        id: 'wallet:test-secondary/0' as `wallet:${string}/${string}`,
+                        metadata: {
+                          ...primaryWallet.groups[0].metadata,
+                          name: 'Second Account',
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      };
+
+      const { getAllByTestId, getByTestId, queryByTestId } = renderScreen(
+        ImportFromSecretRecoveryPhrase,
+        { name: Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE },
+        { state: multiWalletState },
+        { qrSyncImport: true },
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(
+            `${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_WALLET_ID}-1`,
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      const [walletDivider] = getAllByTestId(
+        ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_DIVIDER_ID,
+      );
+      expect(walletDivider).toBeDefined();
+      expect(StyleSheet.flatten(walletDivider.props.style)).toEqual(
+        expect.objectContaining({
+          paddingBottom: 8,
+          paddingTop: 8,
+        }),
+      );
+      expect(
+        StyleSheet.flatten(walletDivider.props.style).paddingHorizontal,
+      ).toBeUndefined();
+      fireEvent.press(
+        getByTestId(
+          `${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_WALLET_ID}-0`,
+        ),
+      );
+      expect(
+        queryByTestId(
+          `${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ACCOUNT_ID}-0-0`,
+        ),
+      ).toBeNull();
+      expect(
+        getByTestId(
+          `${ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ACCOUNT_ID}-1-0`,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('returns to the imported account summary from the password step', async () => {
       const mockGoBack = jest.fn();
       const Stack = createNativeStackNavigator();
 
@@ -1553,6 +1717,17 @@ describe('ImportFromSecretRecoveryPhrase', () => {
 
       await waitFor(() => {
         expect(
+          getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.press(
+        getByTestId(
+          ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+        ),
+      );
+      await waitFor(() => {
+        expect(
           getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
         ).toBeOnTheScreen();
       });
@@ -1560,9 +1735,30 @@ describe('ImportFromSecretRecoveryPhrase', () => {
       fireEvent.press(getByTestId(ImportFromSeedSelectorsIDs.BACK_BUTTON_ID));
 
       await waitFor(() => {
-        expect(mockGoBack).toHaveBeenCalledTimes(1);
-        expect(mockQrSyncResetState).toHaveBeenCalledTimes(1);
+        expect(
+          getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID),
+        ).toBeOnTheScreen();
       });
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(mockQrSyncResetState).not.toHaveBeenCalled();
+    });
+
+    it('hides the back button on the imported account summary', async () => {
+      const { getByTestId, queryByTestId } = renderScreen(
+        ImportFromSecretRecoveryPhrase,
+        { name: Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE },
+        { state: qrSyncImportState },
+        { qrSyncImport: true },
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        queryByTestId(ImportFromSeedSelectorsIDs.BACK_BUTTON_ID),
+      ).toBeNull();
     });
 
     it('does not prefill the seed phrase when qrSyncImport is false', async () => {
@@ -1600,6 +1796,17 @@ describe('ImportFromSecretRecoveryPhrase', () => {
 
       await waitFor(() => {
         expect(
+          getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.press(
+        getByTestId(
+          ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+        ),
+      );
+      await waitFor(() => {
+        expect(
           getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
         ).toBeOnTheScreen();
       });
@@ -1619,6 +1826,128 @@ describe('ImportFromSecretRecoveryPhrase', () => {
       });
 
       expect(mockQrSyncResetState).not.toHaveBeenCalled();
+    });
+
+    const renderQrSyncPasswordStep = (mockReset: jest.Mock) => {
+      const Stack = createNativeStackNavigator();
+      return renderWithProvider(
+        <NavigationContainer>
+          <Stack.Navigator>
+            <Stack.Screen
+              name={Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE}
+              initialParams={{ qrSyncImport: true }}
+            >
+              {({ navigation }) => {
+                jest.spyOn(navigation, 'reset').mockImplementation(mockReset);
+                return <ImportFromSecretRecoveryPhrase />;
+              }}
+            </Stack.Screen>
+          </Stack.Navigator>
+        </NavigationContainer>,
+        { state: qrSyncImportState },
+        false,
+      );
+    };
+
+    const completeQrSyncPasswordImport = async (
+      getByTestId: RenderAPI['getByTestId'],
+    ) => {
+      await waitFor(() => {
+        expect(
+          getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.press(
+        getByTestId(
+          ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+        ),
+      );
+      await waitFor(() => {
+        expect(
+          getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.changeText(
+        getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        'StrongPass123!',
+      );
+      fireEvent.changeText(
+        getByTestId(ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_INPUT_ID),
+        'StrongPass123!',
+      );
+
+      jest
+        .spyOn(Authentication, 'componentAuthenticationType')
+        .mockResolvedValueOnce({
+          currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
+          availableBiometryType: BIOMETRY_TYPE.FACE_ID,
+        });
+      jest.spyOn(Authentication, 'newWalletAndRestore').mockResolvedValueOnce();
+      await submitPasswordAndConfirmWarning(getByTestId);
+    };
+
+    it('resets AppFlow to OptinMetrics after QR sync password when metrics are disabled', async () => {
+      mockIsEnabled.mockReturnValue(false);
+      const mockReset = jest.fn();
+      const { getByTestId } = renderQrSyncPasswordStep(mockReset);
+
+      await completeQrSyncPasswordImport(getByTestId);
+
+      await waitFor(() => {
+        expect(mockReset).toHaveBeenCalledWith({
+          index: 0,
+          routes: [
+            {
+              name: Routes.ONBOARDING.ROOT_NAV,
+              params: {
+                screen: Routes.ONBOARDING.NAV,
+                params: {
+                  screen: Routes.ONBOARDING.OPTIN_METRICS,
+                  params: {
+                    accountType: AccountType.Imported,
+                    successFlow:
+                      ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                  },
+                },
+              },
+            },
+          ],
+        });
+      });
+    });
+
+    it('resets AppFlow to SuccessFlow after QR sync password when metrics are enabled', async () => {
+      mockIsEnabled.mockReturnValue(true);
+      const mockReset = jest.fn();
+      const { getByTestId } = renderQrSyncPasswordStep(mockReset);
+
+      await completeQrSyncPasswordImport(getByTestId);
+
+      await waitFor(() => {
+        expect(mockReset).toHaveBeenCalledWith({
+          index: 0,
+          routes: [
+            {
+              name: Routes.ONBOARDING.ROOT_NAV,
+              params: {
+                screen: Routes.ONBOARDING.NAV,
+                params: {
+                  screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                  params: {
+                    screen: Routes.ONBOARDING.SUCCESS,
+                    params: {
+                      successFlow:
+                        ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        });
+      });
     });
   });
 
@@ -1649,6 +1978,12 @@ describe('ImportFromSecretRecoveryPhrase', () => {
 
     const continueButton = getByRole('button', { name: 'Continue' });
     fireEvent.press(continueButton);
+
+    await waitFor(() => {
+      expect(
+        getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+      ).toBeOnTheScreen();
+    });
 
     return {
       getByText,
@@ -2743,6 +3078,12 @@ describe('ImportFromSecretRecoveryPhrase', () => {
 
       const continueButton = getByRole('button', { name: 'Continue' });
       fireEvent.press(continueButton);
+
+      await waitFor(() => {
+        expect(
+          getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        ).toBeOnTheScreen();
+      });
 
       return { getByText, getByPlaceholderText, getByRole, getByTestId };
     };

@@ -279,6 +279,29 @@ describe('useCardDelegation', () => {
   });
 
   describe('submitDelegation', () => {
+    it('refuses a Money Account token before any wallet signature', async () => {
+      const mockToken = createMockToken({
+        isMoneyAccountEntry: true,
+        symbol: 'veda',
+        caipChainId: 'eip155:143',
+      });
+
+      const { result } = renderHook(() => useCardDelegation(mockToken));
+
+      await expect(
+        result.current.submitDelegation(createMockDelegationParams()),
+      ).rejects.toThrow(/Money Account/);
+
+      expect(mockFetchDelegationChallenge).not.toHaveBeenCalled();
+      expect(
+        Engine.context.KeyringController.signPersonalMessage,
+      ).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+      expect(result.current.isLoading).toBe(false);
+    });
+
     it('completes delegation flow for limited allowance', async () => {
       const mockToken = createMockToken();
       const params = createMockDelegationParams();

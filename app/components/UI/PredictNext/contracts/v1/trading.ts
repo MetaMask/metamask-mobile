@@ -13,6 +13,7 @@ import {
   string,
   unknown,
 } from '@metamask/superstruct';
+import BigNumber from 'bignumber.js';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictBuyOrderPreview,
@@ -34,10 +35,16 @@ const entityId = refine(
 );
 const side = enums(['yes', 'no'] as const);
 
-const positiveInteger = refine(
+/** A positive contract count in hundredths. BigNumber reads the number's
+ * shortest decimal form, so values such as 0.29 are not misjudged by
+ * floating-point multiplication. */
+const positiveContracts = refine(
   number(),
-  'PredictPositiveInteger',
-  (value) => Number.isInteger(value) && value > 0,
+  'PredictPositiveContracts',
+  (value) =>
+    Number.isFinite(value) &&
+    value > 0 &&
+    (new BigNumber(value).decimalPlaces() ?? Infinity) <= 2,
 );
 
 const feeSource = enums(['venue', 'metamask'] as const);
@@ -57,7 +64,6 @@ const previewHeader = {
   venueId,
   marketId: entityId,
   side,
-  estimatedContracts: positiveInteger,
   averagePrice: decimal,
   limitPrice: decimal,
   fee: amount,
@@ -65,8 +71,11 @@ const previewHeader = {
   expiresAt: timestamp,
 };
 
+/** A buy on a fractional Market quotes hundredths of a contract; a sell
+ * offers and quotes the held count, in hundredths too (PRED-1664). */
 const buyPreviewSchema = object({
   ...previewHeader,
+  estimatedContracts: positiveContracts,
   action: literal('buy'),
   requestedAmount: amount,
   orderAmount: amount,
@@ -77,8 +86,9 @@ const buyPreviewSchema = object({
 
 const sellPreviewSchema = object({
   ...previewHeader,
+  estimatedContracts: positiveContracts,
   action: literal('sell'),
-  requestedContracts: positiveInteger,
+  requestedContracts: positiveContracts,
   estimatedProceeds: amount,
   estimatedNetProceeds: amount,
 });
@@ -99,7 +109,9 @@ const receiptStatus = enums([
   'needs_manual_review',
 ] as const);
 
-/** Shared Receipt header reported for either action. */
+/** Shared Receipt header reported for either action. `quotedContracts`
+ * accepts hundredths for both: a receipt reports an Order already
+ * committed, so it must parse whatever count the backend reports. */
 const receiptHeader = {
   operationId: entityId,
   previewId: entityId,
@@ -107,7 +119,7 @@ const receiptHeader = {
   marketId: entityId,
   side,
   status: receiptStatus,
-  quotedContracts: positiveInteger,
+  quotedContracts: positiveContracts,
   venueOrderId: nullable(entityId),
   averageFillPrice: nullable(decimal),
   fee: nullable(amount),
@@ -119,6 +131,8 @@ const buyReceiptSchema = object({
   filledContracts: nullable(amount),
   requestedMaxSpend: amount,
   actualSpend: nullable(amount),
+  actualDebit: optional(amount),
+  chargedFee: optional(amount),
   // Full resolution value of the filled contracts; each binary contract
   // pays one settlement unit. Present only for non-zero fills.
   payoutExposure: nullable(amount),
@@ -138,8 +152,8 @@ const sellReceiptSchema = object({
  * a variant carrying the other action's fields fails validation instead of
  * being masked away. `limitPrice` is deliberately absent from both lists:
  * it is a shared Preview field — the worst ask on a buy, the worst bid on a
- * sell — and the deployed backend has reported it on buy Previews since
- * PRED-1194, so the buy schema masks it rather than rejecting it. */
+ * sell — and the deployed backend reports it on buy Previews, so the buy
+ * schema masks it rather than rejecting it. */
 const BUY_ONLY_PREVIEW_FIELDS = [
   'requestedAmount',
   'orderAmount',
@@ -155,6 +169,8 @@ const SELL_ONLY_PREVIEW_FIELDS = [
 const BUY_ONLY_RECEIPT_FIELDS = [
   'requestedMaxSpend',
   'actualSpend',
+  'actualDebit',
+  'chargedFee',
   'payoutExposure',
 ] as const;
 const SELL_ONLY_RECEIPT_FIELDS = ['actualProceeds', 'netProceeds'] as const;

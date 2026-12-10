@@ -20,6 +20,7 @@ import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
 import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
 import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
 import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
+import { useLighterReceiveMinimumAlert } from './useLighterReceiveMinimumAlert';
 import { useBurnAddressAlert } from './useBurnAddressAlert';
 import { useTokenTrustSignalAlerts } from './useTokenTrustSignalAlerts';
 import { useAddressTrustSignalAlerts } from './useAddressTrustSignalAlerts';
@@ -34,6 +35,7 @@ import { useAddressPoisoningAlert } from './useAddressPoisoningAlert';
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
+import { useWatchOnlyAccountAlert } from './useWatchOnlyAccountAlert';
 
 jest.mock('./useBlockaidAlerts');
 jest.mock('./useGasEstimateFailedAlert');
@@ -51,6 +53,7 @@ jest.mock('./useFiatBuyLimitAlert');
 jest.mock('./useTransactionDepositLimitAlert');
 jest.mock('./useLighterDepositMinimumAlert');
 jest.mock('./useLighterWithdrawMinimumAlert');
+jest.mock('./useLighterReceiveMinimumAlert');
 jest.mock('./useBurnAddressAlert');
 jest.mock('./useTokenTrustSignalAlerts');
 jest.mock('./useAddressTrustSignalAlerts');
@@ -62,6 +65,7 @@ jest.mock('./useAddressPoisoningAlert');
 jest.mock('./useAccountNoFundsAlert');
 jest.mock('./useMMPayHardwareAccountAlert');
 jest.mock('./useSuggestedGasFeeHighAlert');
+jest.mock('./useWatchOnlyAccountAlert');
 
 describe('useConfirmationAlerts', () => {
   const ALERT_MESSAGE_MOCK = 'This is a test alert message.';
@@ -227,6 +231,7 @@ describe('useConfirmationAlerts', () => {
     (useTransactionDepositLimitAlert as jest.Mock).mockReturnValue([]);
     (useLighterDepositMinimumAlert as jest.Mock).mockReturnValue([]);
     (useLighterWithdrawMinimumAlert as jest.Mock).mockReturnValue([]);
+    (useLighterReceiveMinimumAlert as jest.Mock).mockReturnValue([]);
     (useBurnAddressAlert as jest.Mock).mockReturnValue([]);
     (useTokenTrustSignalAlerts as jest.Mock).mockReturnValue([]);
     (useAddressTrustSignalAlerts as jest.Mock).mockReturnValue([]);
@@ -238,6 +243,7 @@ describe('useConfirmationAlerts', () => {
     (useAccountNoFundsAlert as jest.Mock).mockReturnValue([]);
     (useMMPayHardwareAccountAlert as jest.Mock).mockReturnValue([]);
     (useSuggestedGasFeeHighAlert as jest.Mock).mockReturnValue([]);
+    (useWatchOnlyAccountAlert as jest.Mock).mockReturnValue([]);
   });
 
   it('returns empty array if no alerts', () => {
@@ -418,5 +424,36 @@ describe('useConfirmationAlerts', () => {
     const { result } = renderHookWithProvider(() => useConfirmationAlerts());
 
     expect(result.current).toEqual(mockLighterWithdrawMinimumAlert);
+  });
+
+  it('returns the Lighter receive minimum alert', () => {
+    const mockLighterReceiveMinimumAlert: Alert[] = [
+      {
+        key: AlertKeys.FiatBuyAmountLimit,
+        title: 'Amount out of range',
+        message:
+          'This amount is below the minimum for this route. Enter a higher amount to continue.',
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ];
+    (useLighterReceiveMinimumAlert as jest.Mock).mockReturnValue(
+      mockLighterReceiveMinimumAlert,
+    );
+
+    const { result } = renderHookWithProvider(() => useConfirmationAlerts());
+
+    expect(result.current).toEqual(mockLighterReceiveMinimumAlert);
+  });
+
+  it('includes the watch-only account alert for signatures', () => {
+    const watchOnlyAlert = { key: AlertKeys.WatchOnlyAccount } as Alert;
+    (useWatchOnlyAccountAlert as jest.Mock).mockReturnValue([watchOnlyAlert]);
+
+    const { result } = renderHookWithProvider(() => useConfirmationAlerts(), {
+      state: siweSignatureConfirmationState,
+    });
+
+    expect(result.current).toContain(watchOnlyAlert);
   });
 });

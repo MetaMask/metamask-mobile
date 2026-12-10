@@ -1500,8 +1500,14 @@ describe('ImmersveProvider', () => {
       cardDetail?: unknown;
       fundingSource?: unknown;
       fundingSources?: unknown;
+      kycProfile?: unknown | Error;
     }) =>
     (path: string) => {
+      if (path.endsWith('/kyc-profile')) {
+        return responses.kycProfile instanceof Error
+          ? Promise.reject(responses.kycProfile)
+          : Promise.resolve(responses.kycProfile ?? {});
+      }
       if (path.includes('/cards?')) return Promise.resolve(responses.cards);
       if (path.includes('/funding-source/'))
         return Promise.resolve(responses.fundingSource);
@@ -1536,6 +1542,85 @@ describe('ImmersveProvider', () => {
       expect(data.alerts).toStrictEqual([
         { type: 'card_provisioning', dismissable: false },
       ]);
+    });
+
+    it('maps the KYC profile region to supportRegion without setting account', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: activeCardDetail,
+          fundingSource: fundingSourceDetail,
+          kycProfile: { id: 'kyc-1', accountId: 'cardholder-1', region: 'gb' },
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(service.get).toHaveBeenCalledWith(
+        '/api/accounts/cardholder-1/kyc-profile',
+        TOKENS,
+      );
+      expect(data.supportRegion).toBe('GB');
+      expect(data.account).toBeNull();
+    });
+
+    it('returns the region for users still onboarding without a card', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [] },
+          kycProfile: { region: 'NZ' },
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.supportRegion).toBe('NZ');
+      expect(data.account).toBeNull();
+      expect(data.alerts).toStrictEqual([
+        { type: 'card_provisioning', dismissable: false },
+      ]);
+    });
+
+    it('falls back to the card regionCode when the KYC profile call fails', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [{ ...activeCard, regionCode: 'gb' }] },
+          cardDetail: activeCardDetail,
+          fundingSource: fundingSourceDetail,
+          kycProfile: new CardApiError(
+            403,
+            '/api/accounts/cardholder-1/kyc-profile',
+            'forbidden',
+          ),
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card).not.toBeNull();
+      expect(data.supportRegion).toBe('GB');
+      expect(data.account).toBeNull();
+    });
+
+    it('leaves supportRegion null when neither the KYC profile nor the card has a region', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: activeCardDetail,
+          fundingSource: fundingSourceDetail,
+          kycProfile: new Error('network down'),
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card).not.toBeNull();
+      expect(data.supportRegion).toBeNull();
+      expect(data.account).toBeNull();
     });
 
     it('shares one card list request between concurrent callers', async () => {
@@ -1621,6 +1706,48 @@ describe('ImmersveProvider', () => {
       expect(typeof data.walletProvisioning?.primaryAccountIdentifier).toBe(
         'string',
       );
+    });
+
+    it('keeps the add_funds action for a frozen card', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: {
+            ...activeCardDetail,
+            isBlocked: true,
+            unfreezeAllowed: true,
+          },
+          fundingSource: fundingSourceDetail,
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card?.status).toBe(CardStatus.FROZEN);
+      expect(data.actions).toStrictEqual([
+        { type: 'add_funds', enabled: true },
+      ]);
+    });
+
+    it('omits the add_funds action for a blocked card', async () => {
+      const { provider, service } = createProvider();
+      service.get.mockImplementation(
+        routeGet({
+          cards: { items: [activeCard] },
+          cardDetail: {
+            ...activeCardDetail,
+            isBlocked: true,
+            unfreezeAllowed: false,
+          },
+          fundingSource: fundingSourceDetail,
+        }),
+      );
+
+      const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+      expect(data.card?.status).toBe(CardStatus.BLOCKED);
+      expect(data.actions).toStrictEqual([]);
     });
 
     it('maps a Money account funding source to vmUSD on Monad', async () => {
@@ -2561,6 +2688,175 @@ describe('ImmersveProvider', () => {
         spendableBalance: '0',
       });
       expect(data.fundingAssets).toHaveLength(1);
+    });
+
+    describe('kyc_action_required', () => {
+      const kycPrereqs = {
+        prerequisites: [
+          {
+            stage: 'kyc',
+            status: 'action-required',
+            actionType: 'follow_kyc_url',
+            ctaHint: 'KYC_INFORMATION_NEEDED',
+            params: { kycUrl: 'https://kyc' },
+          },
+        ],
+      };
+      const prerequisitesCalls = (service: { post: jest.Mock }) =>
+        service.post.mock.calls.filter(
+          ([path]: [string]) => path === '/api/spending-prerequisites',
+        );
+
+      it('adds the alert when Immersve asks a cardholder with a card to verify again', async () => {
+        const { provider, service } = createProvider();
+        service.get.mockImplementation(
+          routeGet({
+            cards: { items: [activeCard] },
+            cardDetail: activeCardDetail,
+            fundingSource: fundingSourceDetail,
+            kycProfile: { region: 'gb' },
+          }),
+        );
+        service.post.mockResolvedValue(kycPrereqs);
+
+        const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+        expect(service.post).toHaveBeenCalledWith(
+          '/api/spending-prerequisites',
+          expect.objectContaining({ fundingSourceId: 'fs-1', kycRegion: 'GB' }),
+          TOKENS,
+        );
+        expect(data.card).toMatchObject({ id: 'card-1' });
+        expect(data.alerts).toStrictEqual([
+          { type: 'kyc_action_required', dismissable: false },
+        ]);
+      });
+
+      it('adds the alert next to allowance_revoked', async () => {
+        const fundingAddress = '0x1111111111111111111111111111111111111111';
+        const { provider, service } = createProvider(
+          PROGRAM_CONFIG_WITH_SPENDER,
+        );
+        service.get.mockImplementation(
+          routeGet({
+            cards: { items: [activeCard] },
+            cardDetail: activeCardDetail,
+            fundingSource: {
+              ...fundingSourceDetail,
+              externalId: fundingAddress,
+            },
+            kycProfile: { region: 'GB' },
+          }),
+        );
+        service.post.mockResolvedValue(kycPrereqs);
+        mockReadErc20AllowanceAndBalance.mockResolvedValue({
+          balance: '30.0',
+          allowance: '0.0',
+          spendableBalance: '0',
+        });
+
+        const data = await provider.getCardHomeData(fundingAddress, {
+          ...TOKENS,
+          accountAddress: fundingAddress,
+        });
+
+        expect(data.alerts).toStrictEqual([
+          { type: 'allowance_revoked', dismissable: false },
+          { type: 'kyc_action_required', dismissable: false },
+        ]);
+      });
+
+      it('adds no alert when every prerequisite is ok', async () => {
+        const { provider, service } = createProvider();
+        service.get.mockImplementation(
+          routeGet({
+            cards: { items: [activeCard] },
+            cardDetail: activeCardDetail,
+            fundingSource: fundingSourceDetail,
+            kycProfile: { region: 'GB' },
+          }),
+        );
+        service.post.mockResolvedValue({
+          prerequisites: [{ stage: 'kyc', status: 'ok' }],
+        });
+
+        const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+        expect(data.alerts).toStrictEqual([]);
+      });
+
+      it('still returns the card when the prerequisites check fails', async () => {
+        const { provider, service } = createProvider();
+        service.get.mockImplementation(
+          routeGet({
+            cards: { items: [activeCard] },
+            cardDetail: activeCardDetail,
+            fundingSource: fundingSourceDetail,
+            kycProfile: { region: 'GB' },
+          }),
+        );
+        service.post.mockRejectedValue(new Error('network down'));
+
+        const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+        expect(data.card).toMatchObject({ id: 'card-1' });
+        expect(data.alerts).toStrictEqual([]);
+      });
+
+      it('falls back to the selected country when the KYC profile has no region', async () => {
+        const { provider, service } = createProvider(PROGRAM_CONFIG, {
+          getSelectedCountry: () => 'NZ',
+        });
+        service.get.mockImplementation(
+          routeGet({
+            cards: { items: [activeCard] },
+            cardDetail: activeCardDetail,
+            fundingSource: fundingSourceDetail,
+          }),
+        );
+        service.post.mockResolvedValue(kycPrereqs);
+
+        await provider.getCardHomeData('0xabc', TOKENS);
+
+        expect(service.post).toHaveBeenCalledWith(
+          '/api/spending-prerequisites',
+          expect.objectContaining({ kycRegion: 'NZ' }),
+          TOKENS,
+        );
+      });
+
+      it('skips the check without a region', async () => {
+        const { provider, service } = createProvider();
+        service.get.mockImplementation(
+          routeGet({
+            cards: { items: [activeCard] },
+            cardDetail: activeCardDetail,
+            fundingSource: fundingSourceDetail,
+          }),
+        );
+
+        const data = await provider.getCardHomeData('0xabc', TOKENS);
+
+        expect(prerequisitesCalls(service)).toHaveLength(0);
+        expect(data.alerts).toStrictEqual([]);
+      });
+
+      it.each([
+        ['no card', { items: [] }],
+        [
+          'a card still being created',
+          { items: [{ ...activeCard, status: 'created' }] },
+        ],
+      ])('skips the check for %s', async (_label, cards) => {
+        const { provider, service } = createProvider();
+        service.get.mockImplementation(
+          routeGet({ cards, kycProfile: { region: 'GB' } }),
+        );
+
+        await provider.getCardHomeData('0xabc', TOKENS);
+
+        expect(prerequisitesCalls(service)).toHaveLength(0);
+      });
     });
 
     it('does not treat an empty spendingCap as revoked', async () => {

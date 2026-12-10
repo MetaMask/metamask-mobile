@@ -58,10 +58,14 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
   iconSize = HOME_SCREEN_CONFIG.DefaultIconSize,
   sortBy = 'volume',
   showBadge = true,
+  venueBadgeProviderId,
+  enableLivePrices = true,
   contentContainerStyle,
   filterKey,
   scrollResetKey,
   refreshControl,
+  scrollProps,
+  renderScrollComponent,
   testID = 'perps-market-list',
 }) => {
   const { styles } = useStyles(styleSheet, {});
@@ -129,10 +133,20 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
           iconSize={iconSize}
           displayMetric={sortBy}
           showBadge={showBadge}
+          venueProviderId={venueBadgeProviderId}
+          enableLivePrices={enableLivePrices}
         />
       );
     },
-    [stickyHeader, onMarketPress, iconSize, sortBy, showBadge],
+    [
+      stickyHeader,
+      onMarketPress,
+      iconSize,
+      sortBy,
+      showBadge,
+      venueBadgeProviderId,
+      enableLivePrices,
+    ],
   );
 
   const keyExtractor = useCallback(
@@ -146,6 +160,11 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
   );
 
   const getItemType = useCallback((item: MarketListRow) => item.type, []);
+
+  const listExtraData = useMemo(
+    () => ({ filterKey, enableLivePrices, venueBadgeProviderId }),
+    [filterKey, enableLivePrices, venueBadgeProviderId],
+  );
 
   const emptyState = emptyComponent ?? (
     <View style={styles.emptyContainer} testID={`${testID}-empty`}>
@@ -163,7 +182,7 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
     <FlashList
       ref={listRef}
       data={listData}
-      extraData={filterKey}
+      extraData={listExtraData}
       renderItem={renderItem}
       keyExtractor={keyExtractor}
       getItemType={getItemType}
@@ -184,6 +203,8 @@ const PerpsMarketList: React.FC<PerpsMarketListProps> = ({
       // snapshot with per-row live-price updates, so there are no above-viewport
       // insertions for it to protect against.
       maintainVisibleContentPosition={{ disabled: true }}
+      {...scrollProps}
+      renderScrollComponent={renderScrollComponent}
       refreshControl={refreshControl}
       removeClippedSubviews
       showsVerticalScrollIndicator={false}

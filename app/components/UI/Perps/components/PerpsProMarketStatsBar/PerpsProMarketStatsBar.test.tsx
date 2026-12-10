@@ -5,19 +5,20 @@ import type { PerpsProMarketStatsBarProps } from './PerpsProMarketStatsBar.types
 import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
-import { Text, TextColor } from '@metamask/design-system-react-native';
+import {
+  FontWeight,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import type { UsePerpsMarketStatsReturn } from '../../hooks/usePerpsMarketStats';
+import {
+  formatPerpsFiat,
+  PRICE_RANGES_UNIVERSAL,
+} from '../../utils/formatUtils';
 
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn((key: string) => key),
-}));
-
-jest.mock('../../../../../component-library/hooks', () => ({
-  useStyles: jest.fn(() => ({
-    styles: {
-      scrollContent: { alignItems: 'center' },
-    },
-  })),
 }));
 
 jest.mock('@metamask/perps-controller', () => ({
@@ -38,9 +39,12 @@ const mockMarketStats: UsePerpsMarketStatsReturn = {
   hasError: false,
   refresh: jest.fn(),
 };
-const mockUsePerpsMarketStats = jest.fn((_symbol?: string) => mockMarketStats);
+const mockUsePerpsMarketStats = jest.fn(
+  (_symbol?: string, _providerId?: string) => mockMarketStats,
+);
 jest.mock('../../hooks/usePerpsMarketStats', () => ({
-  usePerpsMarketStats: (symbol: string) => mockUsePerpsMarketStats(symbol),
+  usePerpsMarketStats: (symbol: string, providerId?: string) =>
+    mockUsePerpsMarketStats(symbol, providerId),
 }));
 
 const mockUsePerpsLivePrices = jest.fn(() => ({}));
@@ -98,6 +102,42 @@ describe('PerpsProMarketStatsBar', () => {
     expect(getByText('$4.52B')).toBeOnTheScreen();
   });
 
+  it('renders every stat value with the same BodyMd Regular typography', () => {
+    mockUsePerpsLivePrices.mockReturnValue({
+      BTC: {
+        markPrice: '64620.00',
+        oraclePrice: '64639.00',
+      },
+    });
+
+    const { UNSAFE_getAllByType } = renderComponent();
+
+    const valueContents = [
+      '0.0100% / 39:24', // funding rate + countdown
+      mockMarketStats.volume24h, // 24h volume
+      mockMarketStats.openInterest, // open interest
+      formatPerpsFiat(64620, { ranges: PRICE_RANGES_UNIVERSAL }), // mark price
+      formatPerpsFiat(64639, { ranges: PRICE_RANGES_UNIVERSAL }), // oracle price
+    ];
+
+    const allTexts = UNSAFE_getAllByType(Text);
+    const valueTexts = valueContents.map((value) => {
+      const textElement = allTexts.find(
+        (candidate) => candidate.props.children === value,
+      );
+      if (!textElement) {
+        throw new Error(`Expected a stat value text for "${value}"`);
+      }
+      return textElement;
+    });
+
+    expect(valueTexts).toHaveLength(5);
+    valueTexts.forEach((valueText) => {
+      expect(valueText.props.variant).toBe(TextVariant.BodyMd);
+      expect(valueText.props.fontWeight).toBe(FontWeight.Regular);
+    });
+  });
+
   it('keeps each label and value on the same row (not stacked)', () => {
     const { getByTestId, getByText } = renderComponent();
 
@@ -116,7 +156,13 @@ describe('PerpsProMarketStatsBar', () => {
   it('subscribes to live stats using the provided symbol', () => {
     renderComponent({ symbol: 'ETH' });
 
-    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH');
+    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH', undefined);
+  });
+
+  it('scopes live stats to the market exchange', () => {
+    renderComponent({ symbol: 'ETH', providerId: 'lighter' });
+
+    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH', 'lighter');
   });
 
   it('keeps readiness loading until live volume or open interest arrives', () => {

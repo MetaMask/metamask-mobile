@@ -7,6 +7,7 @@ import { useParams } from '../../../../../util/navigation/navUtils';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
 import { BOTTOM_SHEET_NAMES } from '../../constants/moneyEvents';
+import type { BottomSheetRef } from '@metamask/design-system-react-native';
 
 const mockTrackBottomSheetViewed = jest.fn();
 
@@ -22,7 +23,9 @@ jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
   return {
     ...actualReactNavigation,
-    useNavigation: () => ({
+    useNavigation: (): {
+      goBack: typeof mockGoBack;
+    } => ({
       goBack: mockGoBack,
     }),
   };
@@ -34,15 +37,22 @@ jest.mock('../../../../../util/navigation/navUtils', () => ({
 
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
+  const actualReact = jest.requireActual<typeof React>('react');
   const { View } = jest.requireActual('react-native');
 
-  const MockBottomSheet = ({
-    children,
-    testID,
-  }: {
-    children: React.ReactNode;
-    testID?: string;
-  }) => <View testID={testID}>{children}</View>;
+  const MockBottomSheet = actualReact.forwardRef<
+    BottomSheetRef,
+    { children: React.ReactNode; testID?: string }
+  >(({ children, testID }, ref) => {
+    actualReact.useImperativeHandle(ref, () => ({
+      onCloseBottomSheet: (callback?: () => void): void => {
+        callback?.();
+      },
+      onOpenBottomSheet: jest.fn(),
+    }));
+
+    return <View testID={testID}>{children}</View>;
+  });
 
   return {
     ...actual,
@@ -55,7 +65,7 @@ const mockUseMoneyVaultApy = jest.mocked(useMoneyVaultApy);
 
 const DEFAULT_APY = 6.2;
 
-function mockVaultApy(apyPercent?: number) {
+function mockVaultApy(apyPercent?: number): void {
   mockUseMoneyVaultApy.mockReturnValue({
     apyDecimal: apyPercent === undefined ? undefined : apyPercent / 100,
     apyPercent,
@@ -70,6 +80,7 @@ describe('MoneyApyInfoSheet', () => {
     mockVaultApy(DEFAULT_APY);
     (useMoneyAnalytics as jest.Mock).mockReturnValue({
       trackBottomSheetViewed: mockTrackBottomSheetViewed,
+      trackButtonClicked: jest.fn(),
     });
   });
 
