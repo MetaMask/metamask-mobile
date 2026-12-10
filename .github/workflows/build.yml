@@ -417,7 +417,7 @@ jobs:
           ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
       - name: Configure Namespace cache
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && needs.prepare.outputs.cache_mode == 'write' }}
-        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
+        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1.4.3
         with:
           path: |
             ~/.cache/yarn
