@@ -22,7 +22,7 @@ describe('MoneyUpsellMessage', () => {
     );
 
     expect(getByTestId(TEST_ID)).toHaveTextContent(
-      'Your membership could pay for itself if you add +$885 to your Money account',
+      'Your membership could pay for itself if you add +$885 to MetaMask Money',
     );
     expect(getByTestId(`${TEST_ID}-amount`)).toHaveTextContent('+$885');
   });
@@ -51,7 +51,7 @@ describe('MoneyUpsellMessage', () => {
     );
 
     expect(getByTestId(TEST_ID)).toHaveTextContent(
-      'Add funds to your Money account to start earning',
+      'Add funds to MetaMask Money to start earning',
     );
     expect(queryByTestId(`${TEST_ID}-amount`)).toBeNull();
   });

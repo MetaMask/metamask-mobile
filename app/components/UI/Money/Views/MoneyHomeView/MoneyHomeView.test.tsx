@@ -1656,6 +1656,24 @@ describe('MoneyHomeView', () => {
       expect(loadMore).not.toHaveBeenCalled();
     });
 
+    it('keeps auto-filling while the preview is empty with historical valuations enabled', () => {
+      const loadMore = jest.fn();
+      mockSelectHistoricalValuationsEnabled.mockReturnValue(true);
+      mockUseMoneyAccountApiActivity.mockReturnValue(
+        apiActivityResult({
+          activity: [],
+          hasMore: true,
+          isComplete: false,
+          pageCount: 1,
+          loadMore,
+        }),
+      );
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(loadMore).toHaveBeenCalled();
+    });
+
     it('keeps the existing auto-fill when historical valuations are disabled', () => {
       const loadMore = jest.fn();
       mockSelectHistoricalValuationsEnabled.mockReturnValue(false);
