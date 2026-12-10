@@ -153,8 +153,6 @@ jest.mock('../../utils/perpsModeSwitch', () => ({
   dropPerpsHomeFromStackHistory: jest.requireActual(
     '../../utils/perpsModeSwitch',
   ).dropPerpsHomeFromStackHistory,
-  withHomeDroppedFromHistory: jest.requireActual('../../utils/perpsModeSwitch')
-    .withHomeDroppedFromHistory,
   useIsPerpsProModeActive: jest.requireActual('../../utils/perpsModeSwitch')
     .useIsPerpsProModeActive,
   PERPS_DEFAULT_PRO_MARKET_SYMBOL: 'BTC',
@@ -203,8 +201,8 @@ describe('PerpsModeSelectionView', () => {
 
   it('emits a chooser impression on mount with source and entry', () => {
     mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      entry: 'market',
+      source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
     };
 
     render(<PerpsModeSelectionView />);
@@ -213,8 +211,9 @@ describe('PerpsModeSelectionView', () => {
       MetaMetricsEvents.PERPS_SCREEN_VIEWED,
       {
         [PERPS_EVENT_PROPERTY.SCREEN_TYPE]: PERPS_MODE_SELECTION_SCREEN_TYPE,
-        [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-        entry: 'home',
+        [PERPS_EVENT_PROPERTY.SOURCE]:
+          PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+        entry: 'market',
       },
     );
   });
@@ -341,8 +340,8 @@ describe('PerpsModeSelectionView', () => {
   it('emits mode_selection_dismissed on beforeRemove without a selection', () => {
     jest.spyOn(Date, 'now').mockReturnValue(5_000);
     mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      entry: 'market',
+      source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
     };
 
     render(<PerpsModeSelectionView />);
@@ -356,9 +355,10 @@ describe('PerpsModeSelectionView', () => {
       MetaMetricsEvents.PERPS_UI_INTERACTION,
       {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]: PERPS_MODE_SELECTION_DISMISSED,
-        [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        [PERPS_EVENT_PROPERTY.SOURCE]:
+          PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
         [PERPS_EVENT_PROPERTY.TIME_ON_SCREEN_MS]: 250,
-        entry: 'home',
+        entry: 'market',
       },
     );
   });
@@ -485,21 +485,6 @@ describe('PerpsModeSelectionView', () => {
 
     expect(mockMarkPerpsModeSelectionCompleted).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('stays put when the chooser is dismissed from the Perps home header', () => {
-    mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-    };
-
-    render(<PerpsModeSelectionView />);
-
-    fireNavigationEvent('beforeRemove');
-
-    expect(mockMarkPerpsModeSelectionCompleted).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(mockGetParentReset).not.toHaveBeenCalled();
   });
 
   it('stays put when the chooser is dismissed from a market header', () => {
