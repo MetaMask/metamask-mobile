@@ -1,3 +1,10 @@
+import type {
+  SocialFilterMinPositionSize,
+  SocialFilterMinWinRate,
+  SocialFilterPositionStatus,
+  SocialFilterType,
+} from '../shell/filters/types';
+
 export const SocialEvent = {
   Interaction: {
     TAP: 'tap',
@@ -20,6 +27,12 @@ export const SocialEvent = {
      */
     ACTION_BLOCKED: 'action_blocked',
     COPY_TRADE_SUBMITTED: 'copy_trade_submitted',
+    /**
+     * Modify or Close on a perp the viewer already holds. `direction` is the
+     * viewer's position, not the trader's.
+     */
+    POSITION_MODIFY_TAPPED: 'position_modify_tapped',
+    POSITION_CLOSE_TAPPED: 'position_close_tapped',
     POST_SUBMITTED: 'post_submitted',
     POST_FAILED: 'post_failed',
     SUBMIT_BLOCKED: 'submit_blocked',
@@ -71,6 +84,11 @@ export const SocialEvent = {
     POSITION_DETAILS_SHEET: 'position_details_sheet',
     MANAGE_PROFILE: 'manage_profile',
     PROFILE_ONBOARDING: 'profile_onboarding',
+    /**
+     * Bottom sheet that names the tapped action (Follow, React, Copy trade)
+     * before profile onboarding opens. Contextual-sheet variant of TSA-1925.
+     */
+    PROFILE_GATE_SHEET: 'profile_gate_sheet',
     POST_COMPOSER: 'post_composer',
     /**
      * Surfaces with no Social screen view that can still send a gated tap to
@@ -269,6 +287,12 @@ export type SocialTabName = EventValue<'Tab'>;
 export type SocialTradeType = EventValue<'Trade'>;
 export type SocialOnboardingStep = EventValue<'Step'>;
 export type SocialOnboardingPath = EventValue<'Path'>;
+/** Feed filter sheet fields named in `changed_filters`. */
+export type SocialFeedFilterField =
+  | 'asset_type'
+  | 'position_status'
+  | 'min_win_rate'
+  | 'min_position_size';
 export type SocialFilterValue =
   | EventValue<'StreamState'>
   | EventValue<'FeedSort'>
@@ -306,6 +330,11 @@ export interface SocialGate {
   trigger: SocialOnboardingTrigger;
   /** Perps or spot, when the action is a trade. */
   tradeType?: SocialTradeType;
+  /**
+   * Handle of the trader the action targets, without the `@`. Used only to
+   * word the contextual gate sheet. Never sent to analytics.
+   */
+  targetUsername?: string;
 }
 
 /** What `action_blocked` reports for one redirected tap. */
@@ -417,6 +446,15 @@ export interface SocialUIInteractionProperties
   filter_name?: EventValue<'Filter'>;
   filter_value?: SocialFilterValue;
   previous_filter_value?: SocialFilterValue;
+  /**
+   * Only sent with `filter_applied` from the Trending, Following, and Live
+   * filter sheet: the full applied selection, and which fields changed.
+   */
+  filter_asset_type?: SocialFilterType;
+  filter_position_status?: SocialFilterPositionStatus;
+  filter_min_win_rate?: SocialFilterMinWinRate;
+  filter_min_position_size?: SocialFilterMinPositionSize;
+  changed_filters?: SocialFeedFilterField[];
   reaction_type?: SocialReactionType;
   step?: SocialOnboardingStep;
   item_position?: number;

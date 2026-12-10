@@ -32,12 +32,9 @@ export const InviteTermsLink = ({
       return;
     }
     navigation.navigate(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: link.url,
-        timestamp: Date.now(),
-        fromRewards: true,
-      },
+      newTabUrl: link.url,
+      timestamp: Date.now(),
+      fromRewards: true,
     });
   }, [disabled, link, navigation]);
 

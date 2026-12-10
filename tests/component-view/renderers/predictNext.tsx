@@ -1,10 +1,11 @@
 import '../mocks';
-import React, { useEffect } from 'react';
+import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { Pressable, Text } from 'react-native';
 import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
-  getRouteParamsProbeTestId,
+  createRouteNameAndParamsProbe,
+  createRouteParamsProbe,
   getRouteProbeTestId,
   renderComponentViewScreen,
   renderScreenWithRoutes,
@@ -18,8 +19,11 @@ import {
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Engine from '../../../app/core/Engine';
-import ToastService from '../../../app/core/ToastService';
-import type { ToastOptions } from '../../../app/component-library/components/Toast/Toast.types';
+import type { TransactionMeta } from '@metamask/transaction-controller';
+import {
+  clearPayDepositSessions,
+  listPayDepositSessions,
+} from '../../../app/components/UI/PredictNext/funding/payDeposit/payDepositSessions';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
 import { toast } from '@metamask/design-system-react-native';
 import {
@@ -27,8 +31,11 @@ import {
   type ToastRegistration,
 } from '../../../app/components/Nav/App/ControllerEventToastBridge';
 import Routes from '../../../app/constants/navigation/Routes';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
+import {
+  createNativeStackNavigator,
+  type NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
 import type { PredictConfig } from '../../../app/components/UI/PredictNext/config/predictConfig';
@@ -62,6 +69,37 @@ import type {
 
 /** The Venue a Kalshi-only rollout resolves, which the fixtures describe. */
 const DEFAULT_VENUE_ID = 'kalshi' as PredictVenueId;
+
+/** Keep each placeholder open so the caller can assert the number of live deposits. */
+export const mockPayDepositLaunch = (prefix: string) => {
+  const network = jest
+    .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+    .mockReturnValue('base-mainnet');
+  const controller = jest.mocked(Engine.context.TransactionController);
+  const previous = controller.addTransaction.getMockImplementation();
+  let nextId = 0;
+  clearPayDepositSessions();
+  controller.addTransaction.mockClear().mockImplementation(async () => ({
+    transactionMeta: { id: `${prefix}-${++nextId}` } as TransactionMeta,
+    result: new Promise<string>(() => undefined),
+  }));
+  return {
+    expectSingleLaunch: () => {
+      expect(controller.addTransaction.mock.calls).toHaveLength(1);
+      expect(
+        listPayDepositSessions().map(({ transactionId }) => transactionId),
+      ).toEqual([`${prefix}-1`]);
+    },
+    restore: () => {
+      clearPayDepositSessions();
+      network.mockRestore();
+      controller.addTransaction.mockReset();
+      if (previous) {
+        controller.addTransaction.mockImplementation(previous);
+      }
+    },
+  };
+};
 
 /** Mirrors production wiring: `PredictImplementationSwitch` provides the
  * Active Venue above the stack, and the Order flow provider wraps it. The
@@ -160,19 +198,33 @@ const withGeolocation = (
       })
     : fixture;
 
-/** Shows the params the Predict root route was opened with. */
-const PredictRootParamsProbe = () => {
-  const route = useRoute();
-  return (
-    <Text testID={getRouteParamsProbeTestId(Routes.PREDICT.ROOT)}>
-      {JSON.stringify(route.params)}
-    </Text>
-  );
-};
+const PredictRootParamsProbe = createRouteParamsProbe(Routes.PREDICT.ROOT);
+const PayConfirmationProbe = createRouteNameAndParamsProbe(
+  Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+);
+const OrderDepositProbe = createRouteParamsProbe(PredictNextRoutes.DEPOSIT);
+const OrderFlowDestination = createNativeStackNavigator();
+
+/** Registers the nested confirmation so opening Predict alone is not a Pay launch. */
+const PredictRootOrderFlowDestination = (): React.JSX.Element => (
+  <>
+    <PredictRootParamsProbe />
+    <OrderFlowDestination.Navigator screenOptions={{ headerShown: false }}>
+      <OrderFlowDestination.Screen
+        name={PredictNextRoutes.DEPOSIT}
+        component={OrderDepositProbe}
+      />
+      <OrderFlowDestination.Screen
+        name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
+        component={PayConfirmationProbe}
+      />
+    </OrderFlowDestination.Navigator>
+  </>
+);
 
 /**
  * The Order Flow over a probe screen, with the Predict root route registered
- * as a params probe for the sheet's ways out of the PredictNext stack.
+ * as a nested navigator for the sheet's ways out of the PredictNext stack.
  */
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
@@ -190,7 +242,7 @@ export const renderPredictOrderFlow = (
   renderScreenWithRoutes(
     withOrderFlow(Component),
     { name: PredictNextRoutes.HOME },
-    [{ name: Routes.PREDICT.ROOT, Component: PredictRootParamsProbe }],
+    [{ name: Routes.PREDICT.ROOT, Component: PredictRootOrderFlowDestination }],
     {
       state: withGeolocation(
         remoteFeatureFlags
@@ -236,6 +288,8 @@ export const renderPredictNext = (
         name: PredictNextRoutes.KALSHI_STEP_UP,
         Component: KalshiStepUpProbe,
       },
+      // The MetaMask Pay deposit screen, a probe here.
+      { name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS },
       // A probe: Home never leaves Predict for the app's Explore tab.
       { name: Routes.TRENDING_VIEW },
     ],
@@ -270,9 +324,11 @@ export const renderPredictEventScreen = (
   {
     remoteFeatureFlags = {},
     privacyMode = false,
+    queryClient,
   }: {
     remoteFeatureFlags?: Record<string, unknown>;
     privacyMode?: boolean;
+    queryClient?: QueryClient;
   } = {},
 ) => {
   const showToast = jest.mocked(toast);
@@ -288,6 +344,7 @@ export const renderPredictEventScreen = (
         .build(),
     },
     { ...initialParams },
+    queryClient,
   );
 
   return { ...view, showToast };
@@ -413,8 +470,10 @@ export const renderPredictDepositScreen = (
   params: PredictNextDepositParams,
   {
     queryClient,
+    withoutWallet,
   }: {
     queryClient?: QueryClient;
+    withoutWallet?: boolean;
   } = {},
 ) => {
   const HomeProbe = () => {
@@ -425,6 +484,7 @@ export const renderPredictDepositScreen = (
     }, [navigation]);
     return <Text testID={getRouteProbeTestId(PredictNextRoutes.HOME)} />;
   };
+  const state = initialStatePredictNext().build();
   return renderScreenWithRoutes(
     HomeProbe,
     { name: PredictNextRoutes.HOME },
@@ -444,7 +504,20 @@ export const renderPredictDepositScreen = (
       },
     ],
     {
-      state: initialStatePredictNext().build(),
+      state: withoutWallet
+        ? {
+            ...state,
+            engine: {
+              ...state.engine,
+              backgroundState: {
+                ...state.engine?.backgroundState,
+                AccountsController: {
+                  internalAccounts: { accounts: {}, selectedAccount: '' },
+                },
+              },
+            },
+          }
+        : state,
     },
     undefined,
     queryClient,
@@ -535,7 +608,7 @@ export interface RenderPredictToastShellOptions {
 /**
  * Mounts `ControllerEventToastBridge` alongside a screen with both Predict
  * venues enabled, returning helpers to switch Active Venue and inspect emitted
- * toasts from both the design-system `toast()` stub and the ToastService host.
+ * toasts from the design-system `toast()` stub.
  */
 export const renderPredictToastShell = ({
   useRegistrations,
@@ -545,32 +618,18 @@ export const renderPredictToastShell = ({
 }: RenderPredictToastShellOptions) => {
   const showToast = jest.mocked(toast);
   showToast.mockClear();
-  const toastServiceHost = {
-    showToast: jest.fn<void, [ToastOptions]>(),
-    closeToast: jest.fn(),
-  };
 
   const PredictToasts = () => {
     const registrations = useRegistrations();
     return <ControllerEventToastBridge registrations={registrations} />;
   };
 
-  const AppShell = (): React.JSX.Element => {
-    useEffect(() => {
-      const previousToastRef = ToastService.toastRef;
-      ToastService.toastRef = { current: toastServiceHost };
-      return (): void => {
-        ToastService.toastRef = previousToastRef;
-      };
-    }, []);
-
-    return (
-      <>
-        <PredictToasts />
-        {screenContent}
-      </>
-    );
-  };
+  const AppShell = (): React.JSX.Element => (
+    <>
+      <PredictToasts />
+      {screenContent}
+    </>
+  );
 
   const engine = Engine as unknown as { state: Record<string, unknown> };
   const originalEngineState = engine.state;
@@ -612,16 +671,9 @@ export const renderPredictToastShell = ({
 
   const toastTitles = (): string[] => toastLabels().map((labels) => labels[0]);
 
-  const toastServiceLabels = (): string[][] =>
-    toastServiceHost.showToast.mock.calls.map(([{ labelOptions }]) =>
-      labelOptions.map(({ label }) => label).filter((label) => label.trim()),
-    );
-
   return {
     ...view,
     showToast,
-    toastServiceHost,
-    toastServiceLabels,
     selectVenue,
     toastLabels,
     toastTitles,

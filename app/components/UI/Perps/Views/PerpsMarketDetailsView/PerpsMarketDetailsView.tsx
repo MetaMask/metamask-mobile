@@ -894,6 +894,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     isInitialLoading: isLoadingAvailableToTrade,
   } = usePerpsLiveAvailableToTrade({
     symbol: market?.symbol ?? '',
+    providerId: market?.providerId,
     enabled: Boolean(market?.symbol),
   });
   const venueMaxAvailableToTrade = readMaxAvailableToTradeUsd(
@@ -2288,11 +2289,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             selectedPeriod={selectedCandlePeriod}
             onPeriodChange={handleCandlePeriodChange}
             onMorePress={handleMorePress}
-            twClassName="flex-1 py-0"
-            groupTwClassName="gap-2"
+            className="flex-1 py-0"
+            groupClassName="gap-2"
             filterVariant={FilterButtonVariant.Secondary}
-            periodButtonTwClassName="h-8 rounded-lg px-1"
-            moreButtonTwClassName="h-8 rounded-lg px-1"
+            periodButtonClassName="h-8 rounded-lg px-1"
+            moreButtonClassName="h-8 rounded-lg px-1"
             textVariant={TextVariant.BodySm}
             fillWidth
             testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector`}

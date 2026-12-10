@@ -592,6 +592,7 @@ describe('PerpsOrderView', () => {
       expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
       expect(updatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'ETH',
+        providerId: 'hyperliquid',
         takeProfitPrice: '3500',
         stopLossPrice: undefined,
       });
@@ -679,6 +680,7 @@ describe('PerpsOrderView', () => {
     expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
     expect(updatePositionTPSL).toHaveBeenCalledWith({
       symbol: 'ETH',
+      providerId: 'hyperliquid',
       takeProfitPrice: '3500',
       stopLossPrice: undefined,
     });

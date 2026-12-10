@@ -11,6 +11,8 @@ export interface PerpsModifyActionSheetProps {
   onClose: () => void;
   position: Position | null;
   onActionSelect: (action: ModifyAction) => void;
+  /** Action whose next screen is still being prepared. Disables all actions. */
+  pendingAction?: ModifyAction;
   sheetRef?: React.RefObject<BottomSheetRef | null>;
   testID?: string;
 }

@@ -38,6 +38,7 @@ import {
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
+import { usePredictDepositLauncher } from '../PredictDeposit';
 import type {
   PredictEvent,
   PredictHomeSection,
@@ -649,15 +650,24 @@ const PredictHomeView = ({
   const canDeposit = usePredictNextDepositAvailable(venueId);
   const venueGuard = useVenueActionGuard(venueId);
   const { guard } = venueGuard;
+  const openDepositScreen = useCallback(
+    () =>
+      navigation.navigate(PredictNextRoutes.DEPOSIT, {
+        venueId,
+        payFallback: true,
+      }),
+    [navigation, venueId],
+  );
+  const launchDeposit = usePredictDepositLauncher(venueId, {
+    openDepositScreen,
+  });
   // The tap is reported whether or not the Venue guard lets the sheet open.
   const openDeposit = useCallback(() => {
     trackFeedInteraction('action_row_clicked', {
       action_row_target: 'add_funds',
     });
-    guard('deposit', () =>
-      navigation.navigate(PredictNextRoutes.DEPOSIT, { venueId }),
-    );
-  }, [guard, navigation, trackFeedInteraction, venueId]);
+    guard('deposit', launchDeposit);
+  }, [guard, launchDeposit, trackFeedInteraction]);
   const openWithdraw = useCallback(() => {
     trackFeedInteraction('action_row_clicked', {
       action_row_target: 'withdraw',

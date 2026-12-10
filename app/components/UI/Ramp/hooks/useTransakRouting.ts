@@ -365,8 +365,9 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       } catch (error) {
         if (error instanceof LimitExceededError || isHttpUnauthorized(error)) {
           // Surfaced to the caller unchanged: LimitExceededError is
-          // recoverable limit data, and 401 triggers re-authentication in
-          // routeAfterAuthentication rather than failing the order.
+          // recoverable limit data for the Headless Host, and 401 triggers
+          // re-authentication in routeAfterAuthentication. Neither is a
+          // terminal failure, so intentionally no RAMPS_ORDER_FAILED here.
           throw error;
         }
         if (headlessSessionId) {
@@ -1068,7 +1069,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 headlessSessionId: hid,
                 amount: resolvedAmount,
                 currency: quote.fiatCurrency || fiatCurrency || undefined,
-                assetId: selectedToken?.assetId,
+                assetId: headlessAssetId ?? selectedToken?.assetId,
               }),
             );
           } else {
@@ -1083,6 +1084,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       navigation,
       baseRouteParams,
       fiatCurrency,
+      headlessAssetId,
       selectedToken?.assetId,
       getKycRequirement,
       getAdditionalRequirements,

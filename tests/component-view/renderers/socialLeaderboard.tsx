@@ -45,6 +45,7 @@ import {
   type SocialLeaderboardPresetOptions,
 } from '../presets/socialLeaderboard';
 import SocialProfileOnboardingView from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding';
+import ProfileGateSheet from '../../../app/components/Views/SocialLeaderboard/ProfileGateSheet';
 import MyProfileView from '../../../app/components/Views/SocialLeaderboard/MyProfileView/MyProfileView';
 import SocialV1View from '../../../app/components/Views/SocialLeaderboard/SocialV1View';
 import TraderProfileView from '../../../app/components/Views/SocialLeaderboard/TraderProfileView';
@@ -478,6 +479,8 @@ export function renderSocialProfileOnboarding(
     initialParams?: Record<string, unknown>;
     /** Puts the user in the TSA-1925 treatment, which skips the intro. */
     skipIntro?: boolean;
+    /** Puts the user in a specific TSA-1925 variant. Wins over `skipIntro`. */
+    variant?: SocialOnboardingVariant;
     /** Turns Social V1 on, so the screen reports its Social analytics events. */
     trackSocialAnalytics?: boolean;
     /** Whether PNA25 is acknowledged. Defaults to `true`; `false` shows the sentence. */
@@ -491,9 +494,12 @@ export function renderSocialProfileOnboarding(
     .withOverrides({
       legalNotices: { isPna25Acknowledged: options.pna25Acknowledged ?? true },
     });
-  if (options.skipIntro) {
+  const onboardingVariant =
+    options.variant ??
+    (options.skipIntro ? SocialOnboardingVariant.Treatment : undefined);
+  if (onboardingVariant) {
     builder = builder.withRemoteFeatureFlags({
-      [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.Treatment,
+      [SOCIAL_ONBOARDING_AB_KEY]: onboardingVariant,
     });
   }
   if (options.trackSocialAnalytics) {
@@ -593,6 +599,41 @@ export function renderSocialProfileOnboarding(
     extraRoutes,
     { state },
     options.initialParams,
+  );
+}
+
+/**
+ * Renders the TSA-1925 Variant B gate sheet as a screen, with the tapped
+ * action in `initialParams`. Registers `extraRoutes` for navigation assertions.
+ * Social V1 is on, so the sheet reports its Social analytics events.
+ */
+export function renderProfileGateSheet(
+  initialParams: { trigger: string; targetUsername?: string },
+  extraRoutes: { name: string; Component?: React.ComponentType<object> }[] = [],
+  options: { pna25Acknowledged?: boolean } = {},
+) {
+  const state = createStateFixture()
+    .withMinimalAccounts()
+    .withMinimalKeyringController()
+    .withMinimalMainnetNetwork()
+    .withRemoteFeatureFlags({
+      [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
+      aiSocialLeaderboardEnabled: makeVersionFlag(true),
+      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    })
+    .withOverrides({
+      legalNotices: {
+        isPna25Acknowledged: options.pna25Acknowledged ?? true,
+      },
+    })
+    .build();
+
+  return renderScreenWithRoutes(
+    ProfileGateSheet,
+    { name: Routes.SOCIAL.PROFILE_GATE_SHEET },
+    extraRoutes,
+    { state },
+    initialParams,
   );
 }
 

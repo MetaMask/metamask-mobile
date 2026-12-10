@@ -143,6 +143,15 @@ export const TRENDING_NETWORKS_LIST: ProcessedNetwork[] = [
     }),
   },
   {
+    id: NetworkToCaipChainId.ARC,
+    name: 'Arc',
+    caipChainId: NetworkToCaipChainId.ARC,
+    isSelected: false,
+    imageSource: getNetworkImageSource({
+      chainId: NetworkToCaipChainId.ARC,
+    }),
+  },
+  {
     id: BtcScope.Mainnet,
     name: 'Bitcoin',
     caipChainId: BtcScope.Mainnet,

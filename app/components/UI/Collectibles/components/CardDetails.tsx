@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -14,6 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
+  FontFamily,
   FontWeight,
   Skeleton,
   Text,
@@ -29,6 +30,12 @@ import { View } from '../../primitives/View';
 import { rarityColors } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+
+const styles = StyleSheet.create({
+  grayscale: { filter: [{ grayscale: 1 }] },
+  saturationBlend: { mixBlendMode: 'saturation' },
+});
 
 type CardDetailsData = Pick<
   ApiCard,
@@ -71,11 +78,13 @@ function CardRarityGlow({ rarity }: { rarity: keyof typeof rarityColors }) {
 function SlabFace({
   uri,
   isBack,
+  isSold,
   onLoad,
   onError,
 }: {
   uri?: string;
   isBack?: boolean;
+  isSold?: boolean;
   onLoad?: () => void;
   onError?: () => void;
 }) {
@@ -85,6 +94,7 @@ function SlabFace({
   return (
     <View
       className="flex-1"
+      style={isSold ? styles.grayscale : undefined}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -118,6 +128,35 @@ function SlabFace({
           }
         />
       )}
+      {/* iOS ignores the grayscale filter, so a neutral saturation blend drops the color instead. */}
+      {isSold && Platform.OS === 'ios' && (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 bg-background-default"
+          style={styles.saturationBlend}
+          testID={collectiblesTestIds.slabGrayscale}
+        />
+      )}
+    </View>
+  );
+}
+
+function SoldRibbon() {
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute inset-0 overflow-hidden rounded-xl"
+      testID={collectiblesTestIds.soldRibbon}
+    >
+      <View className="absolute -left-16 top-8 h-12 w-56 -rotate-45 items-center justify-center bg-accent01-normal">
+        <Text
+          variant={TextVariant.DisplayLg}
+          fontFamily={FontFamily.Hero}
+          className="uppercase text-accent01-dark"
+        >
+          {strings('collectibles.sold_card.sold')}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -127,11 +166,13 @@ function Slab({
   backUri,
   name,
   allowMotion,
+  isSold,
 }: {
   uri?: string;
   backUri?: string;
   name: string;
   allowMotion?: boolean;
+  isSold?: boolean;
 }) {
   const tw = useTailwind();
   const [isFrontLoaded, setIsFrontLoaded] = useState(false);
@@ -262,13 +303,20 @@ function Slab({
         <Animated.View style={[faceStyle, frontStyle]}>
           <SlabFace
             uri={uri}
+            isSold={isSold}
             onLoad={() => setIsFrontLoaded(true)}
             onError={() => setIsFrontLoaded(false)}
           />
+          {isSold && <SoldRibbon />}
         </Animated.View>
         {backUri && (
           <Animated.View style={[faceStyle, backStyle]}>
-            <SlabFace uri={hasRequestedBack ? backUri : undefined} isBack />
+            <SlabFace
+              uri={hasRequestedBack ? backUri : undefined}
+              isBack
+              isSold={isSold}
+            />
+            {isSold && <SoldRibbon />}
           </Animated.View>
         )}
       </Animated.View>
@@ -276,24 +324,16 @@ function Slab({
   );
 }
 
-function CardStats({
-  year,
-  marketValue,
-  grade,
-}: {
-  year?: string | null;
-  marketValue?: string;
-  grade: string;
-}) {
-  const stats = [
-    { label: strings('collectibles.revealed_card.year'), value: year },
-    {
-      label: strings('collectibles.revealed_card.market_value'),
-      value: marketValue,
-    },
-    { label: strings('collectibles.revealed_card.grade'), value: grade },
-  ];
+interface CardStat {
+  label: string;
+  value?: string | null;
+}
 
+interface Props {
+  stats: CardStat[];
+}
+
+export function CardStats({ stats }: Props) {
   return (
     <View className="mt-6 w-full flex-row">
       {stats.map(({ label, value }, index) => (
@@ -321,7 +361,13 @@ function CardStats({
   );
 }
 
-export function CardDetails({ card }: { card: CardDetailsData }) {
+export function CardDetails({
+  card,
+  isSold,
+}: {
+  card: CardDetailsData;
+  isSold?: boolean;
+}) {
   const { formatCurrency } = useFormatters();
   const hardware = getHardwareTier();
   const network = useNetworkTier();
@@ -351,7 +397,7 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
   const marketValue =
     card.insuredValue == null
       ? undefined
-      : formatCurrency(Number(card.insuredValue) / 1e6, 'USD');
+      : formatCurrency(usdFromBaseUnits(card.insuredValue), 'USD');
 
   return (
     <View className="items-center">
@@ -363,6 +409,7 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
           backUri={backUri}
           name={name}
           allowMotion={hardware !== 'LOW'}
+          isSold={isSold}
         />
       </View>
       <View className="items-center gap-1.5">
@@ -392,7 +439,22 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
           </Text>
         ) : null}
       </View>
-      <CardStats year={card.year} marketValue={marketValue} grade={grading} />
+      <CardStats
+        stats={[
+          {
+            label: strings('collectibles.revealed_card.year'),
+            value: card.year,
+          },
+          {
+            label: strings('collectibles.revealed_card.market_value'),
+            value: marketValue,
+          },
+          {
+            label: strings('collectibles.revealed_card.grade'),
+            value: grading,
+          },
+        ]}
+      />
     </View>
   );
 }
