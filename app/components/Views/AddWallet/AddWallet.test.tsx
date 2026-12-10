@@ -19,9 +19,17 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const mockTrackEvent = jest.fn();
-const mockCreateEventBuilder = jest.fn((event) => ({
-  build: jest.fn(() => event),
-}));
+const mockAddProperties = jest.fn();
+const mockCreateEventBuilder = jest.fn((event) => {
+  const builder = {
+    addProperties: (...args: unknown[]) => {
+      mockAddProperties(...args);
+      return builder;
+    },
+    build: jest.fn(() => event),
+  };
+  return builder;
+});
 
 jest.mock('../../../components/hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: () => ({
@@ -200,11 +208,14 @@ describe('AddWallet', () => {
     fireEvent.press(screen.getByTestId(AddWalletTestIds.CREATE_WALLET_BUTTON));
 
     expect(mockCreateEventBuilder).toHaveBeenCalledWith(
-      MetaMetricsEvents.WALLET_CREATED,
+      MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_CLICKED,
     );
 
     await waitFor(() => {
       expect(mockCreateNewSecretRecoveryPhrase).toHaveBeenCalledTimes(1);
+      expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+        MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_COMPLETED,
+      );
       // AddWallet is replaced by the backup flow so the backup screens don't
       // stack on top of this entry screen.
       expect(mockedDispatch).toHaveBeenCalledWith(
@@ -216,6 +227,27 @@ describe('AddWallet', () => {
       );
     });
     expect(mockedNavigate).not.toHaveBeenCalled();
+  });
+
+  it('tracks failure event when creating a new wallet throws', async () => {
+    mockCreateNewSecretRecoveryPhrase.mockRejectedValue(
+      new Error('vault locked'),
+    );
+
+    renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.CREATE_WALLET_BUTTON));
+
+    await waitFor(() => {
+      expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+        MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_FAILED,
+      );
+      expect(mockAddProperties).toHaveBeenCalledWith({
+        error_message: 'vault locked',
+      });
+    });
   });
 
   it('opens the import wallet options', () => {

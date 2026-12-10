@@ -69,6 +69,11 @@ const AddWallet = () => {
     setIsCreatingWallet(true);
     try {
       const { words, entropySource } = await createNewSecretRecoveryPhrase();
+      trackEvent(
+        createEventBuilder(
+          MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_COMPLETED,
+        ).build(),
+      );
       // Replace AddWallet with the backup flow (mirrors the hardware-wallet row
       // below) so the backup screens don't stack on top of this entry screen.
       // Swiping back or completing the flow then returns to the wallet instead
@@ -82,13 +87,23 @@ const AddWallet = () => {
       );
     } catch (error) {
       Logger.error(error as Error, 'AddWallet: failed to create a new wallet');
+      trackEvent(
+        createEventBuilder(
+          MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_FAILED,
+        )
+          .addProperties({
+            error_message:
+              error instanceof Error ? error.message : String(error),
+          })
+          .build(),
+      );
       setIsCreatingWallet(false);
       Alert.alert(
         strings('multichain_accounts.create_wallet_error_title'),
         strings('multichain_accounts.create_wallet_error_message'),
       );
     }
-  }, [navigation]);
+  }, [createEventBuilder, navigation, trackEvent]);
 
   const hasMultipleImportMethods = isQrSyncEnabled;
 
@@ -126,7 +141,7 @@ const AddWallet = () => {
         title: strings('accounts.import_account'),
       },
       {
-        analyticsEvent: MetaMetricsEvents.WALLET_CREATED,
+        analyticsEvent: MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_CLICKED,
         description: strings(
           'multichain_accounts.add_wallet_create_description',
         ),

@@ -235,6 +235,7 @@ const ManualBackupStep1 = () => {
     if (isNewWallet) {
       track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
         wallet_setup_type: 'new',
+        source: 'create_wallet',
       });
       navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
       if (!backupFlow && !settingsBackup) {
@@ -278,14 +279,20 @@ const ManualBackupStep1 = () => {
     if (hasFunds && !isNewWallet) return;
 
     // Track skip initiation
-    track(MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED);
+    track(
+      MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED,
+      isNewWallet ? { source: 'create_wallet' } : undefined,
+    );
 
     await skip();
   }, [hasFunds, isNewWallet, skip, track]);
 
   const revealSeedPhrase = () => {
     setSeedPhraseHidden(false);
-    track(MetaMetricsEvents.WALLET_SECURITY_PHRASE_REVEALED, {});
+    track(
+      MetaMetricsEvents.WALLET_SECURITY_PHRASE_REVEALED,
+      isNewWallet ? { source: 'create_wallet' } : {},
+    );
   };
 
   const tryUnlockWithPassword = useCallback(

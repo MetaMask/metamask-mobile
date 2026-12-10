@@ -121,7 +121,9 @@ const ManualBackupStep2 = ({
         trackOnboarding(
           AnalyticsEventBuilder.createEventBuilder(
             MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
-          ).build(),
+          )
+            .addProperties({ source: 'create_wallet' })
+            .build(),
           saveOnboardingEvent,
         );
         navigation.dispatch(
@@ -428,18 +430,19 @@ const ManualBackupStep2 = ({
   const validateSeedPhrase = useCallback(() => {
     const isSuccess = validateWords();
     if (isSuccess) {
-      trackOnboarding(
-        AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.WALLET_SECURITY_COMPLETED,
-        ).build(),
-        saveOnboardingEvent,
+      const completedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
+        MetaMetricsEvents.WALLET_SECURITY_COMPLETED,
       );
+      if (isNewWallet) {
+        completedEventBuilder.addProperties({ source: 'create_wallet' });
+      }
+      trackOnboarding(completedEventBuilder.build(), saveOnboardingEvent);
       goNext();
       return;
     }
 
     setIsErrorSheetVisible(true);
-  }, [goNext, saveOnboardingEvent, validateWords]);
+  }, [goNext, isNewWallet, saveOnboardingEvent, validateWords]);
 
   useEffect(() => {
     if (!areAllWordsPlaced || hasTriggeredValidationRef.current) {
