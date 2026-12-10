@@ -8,7 +8,13 @@ import {
   NavigationContext,
   useNavigation,
 } from '@react-navigation/native';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -39,6 +45,9 @@ interface PerpsTradeLeverageScreenProps {
   providerId?: PerpsProviderType;
   limitPrice?: string;
   orderType: OrderType;
+  exchangePrompt?: ComponentProps<
+    typeof PerpsLeverageBottomSheet
+  >['exchangePrompt'];
 }
 
 export const PerpsTradeLeverageScreen: React.FC<

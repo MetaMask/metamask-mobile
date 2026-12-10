@@ -140,6 +140,9 @@ import {
   PerpsOrderProvider,
   usePerpsOrderContext,
 } from '../../contexts/PerpsOrderContext';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
+import { usePerpsOtherVenueMarket } from '../../hooks/usePerpsOtherVenueMarket';
+import { useLeverageExchangePromptDismissal } from '../../hooks/useLeverageExchangePromptDismissal';
 import {
   useHasExistingPosition,
   useMinimumOrderAmount,
@@ -742,6 +745,55 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   const szDecimals = marketData?.szDecimals ?? defaultSzDecimals ?? null;
   const maxLeverage = marketData?.maxLeverage ?? defaultMaxLeverage ?? null;
+
+  const { isMultiProviderEnabled } = usePerpsProvider();
+  const { marketKey: exchangePromptMarketKey, otherVenueMarket } =
+    usePerpsOtherVenueMarket({
+      market:
+        isMultiProviderEnabled && orderVenueId
+          ? { symbol: orderForm.asset, providerId: orderVenueId }
+          : undefined,
+    });
+  const otherVenueProviderId = otherVenueMarket?.providerId;
+  const { marketData: otherVenueMarketData } = usePerpsMarketData({
+    asset:
+      otherVenueProviderId && otherVenueMarket ? otherVenueMarket.symbol : '',
+    providerId: otherVenueProviderId,
+  });
+  const otherVenueMaxLeverage = otherVenueMarketData?.maxLeverage;
+  const {
+    isDismissed: isExchangePromptDismissed,
+    dismiss: dismissExchangePrompt,
+  } = useLeverageExchangePromptDismissal(exchangePromptMarketKey);
+  const handleExchangePromptSwitch = useCallback(() => {
+    if (!otherVenueProviderId) return;
+    navigation.setParams({
+      providerId: otherVenueProviderId,
+      defaultMaxLeverage: otherVenueMaxLeverage,
+    });
+  }, [navigation, otherVenueMaxLeverage, otherVenueProviderId]);
+  const exchangePrompt = useMemo(
+    () =>
+      isMultiProviderEnabled &&
+      otherVenueProviderId &&
+      otherVenueMaxLeverage &&
+      !isExchangePromptDismissed
+        ? {
+            otherProviderId: otherVenueProviderId,
+            otherMaxLeverage: otherVenueMaxLeverage,
+            onSwitch: handleExchangePromptSwitch,
+            onDismiss: dismissExchangePrompt,
+          }
+        : undefined,
+    [
+      dismissExchangePrompt,
+      handleExchangePromptSwitch,
+      isExchangePromptDismissed,
+      isMultiProviderEnabled,
+      otherVenueMaxLeverage,
+      otherVenueProviderId,
+    ],
+  );
   // The first frame requests no asset (`isDataReady` is still false). Treat
   // that as loading, not a failed market, so entries without route defaults
   // (Social copy trade) do not flash the error.
@@ -3227,6 +3279,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             leverage: (
               <PerpsTradeLeverageScreen
                 providerId={orderVenueId}
+                exchangePrompt={exchangePrompt}
                 onConfirm={handleLeverageConfirm}
                 leverage={orderForm.leverage}
                 minLeverage={1}
@@ -3735,6 +3788,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       {isLeverageVisible && (
         <PerpsLeverageBottomSheet
           providerId={orderVenueId}
+          exchangePrompt={exchangePrompt}
           isVisible={isLeverageVisible}
           onClose={() => setIsLeverageVisible(false)}
           onConfirm={(leverage, inputMethod) => {
