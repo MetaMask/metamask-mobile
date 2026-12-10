@@ -58,7 +58,11 @@ import {
 } from './internal/depositAmount';
 import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 import { useDepositFlow } from './internal/useDepositFlow';
-import { useUsdcBalance, type UsdcBalance } from './internal/useUsdcBalance';
+import {
+  findNetworkClientId,
+  useUsdcBalance,
+  type UsdcBalance,
+} from './internal/useUsdcBalance';
 import { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
 import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
@@ -157,7 +161,11 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const route =
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextDeposit'>>();
-  const { venueId, sourceSurface = 'home_add_funds' } = route.params;
+  const {
+    venueId,
+    sourceSurface = 'home_add_funds',
+    payFallback,
+  } = route.params;
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
@@ -168,6 +176,14 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       : undefined;
   const isEnvironmentReady = environmentResolution.status === 'ready';
   const isSimulated = environment?.transferMode === 'simulated';
+  const setupMessage = !fundingWallet
+    ? 'predict_next.deposit.wallet_required'
+    : environment?.transferMode === 'wallet' &&
+        !findNetworkClientId(environment.network.chainId)
+      ? 'predict_next.deposit.base_required'
+      : payFallback && environment?.transferMode === 'wallet'
+        ? 'predict_next.deposit.reopen_pay'
+        : undefined;
   const isOffline = useNetworkTier() === 'NONE';
   const balance = useUsdcBalance({
     network: environment?.network,
@@ -175,6 +191,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     enabled:
       environmentResolution.status !== 'unavailable' &&
       !isSimulated &&
+      !setupMessage &&
       !isOffline,
   });
 
@@ -261,7 +278,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     isEnvironmentReady && !isSimulated && exceedsBalance(input, balance);
   const canContinue =
     isEnvironmentReady &&
-    Boolean(fundingWallet) &&
+    !setupMessage &&
     meetsDepositMinimum(input) &&
     !isShort;
 
@@ -323,6 +340,13 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   );
 
   const addFunds = useCallback(async () => {
+    if (
+      !canContinue ||
+      (environment?.transferMode === 'wallet' &&
+        !findNetworkClientId(environment.network.chainId))
+    ) {
+      return;
+    }
     setNotice(undefined);
     const amount = toDepositAmount(input);
     const tracker = analytics.capture();
@@ -343,7 +367,16 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       trackDepositSteps(depositOutcomeSteps(outcome), amount, tracker);
     }
     await handleOutcome(outcome);
-  }, [analytics, flow, handleOutcome, input, reportBlocked, trackDepositSteps]);
+  }, [
+    analytics,
+    canContinue,
+    environment,
+    flow,
+    handleOutcome,
+    input,
+    reportBlocked,
+    trackDepositSteps,
+  ]);
 
   const continueOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation) => {
@@ -410,6 +443,8 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       environmentResolution.reason === 'error'
         ? strings('predict_next.deposit.unavailable_error')
         : strings('predict_next.deposit.unavailable');
+  } else if (isEnvironmentReady && setupMessage) {
+    alertText = strings(setupMessage);
   } else if (isShort && environment) {
     alertText = strings('predict_next.deposit.not_enough_usdc', {
       network: environment.network.networkName,
@@ -484,7 +519,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     : false;
   const canContinueSheet =
     !isCheckingStepUp &&
-    (isEnvironmentReady ||
+    ((isEnvironmentReady && !setupMessage) ||
       (Boolean(fundingWallet) && sheetHasSubmittedTransfer));
 
   return (

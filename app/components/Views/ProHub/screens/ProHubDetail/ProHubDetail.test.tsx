@@ -621,9 +621,9 @@ describe('ProHubDetail screens', () => {
         screen.getByTestId(ProHubDetailTestIds.HERO_HINT(id)),
       ).toHaveTextContent(strings('pro_hub.details.swaps_empty_hint'));
       expect(rowValue(id, 'left')).toHaveTextContent('$500.00');
-      expect(rowValue(id, 'resets')).toHaveTextContent(
-        strings('pro_hub.details.reset_next_period'),
-      );
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'resets')),
+      ).toBeNull();
       expect(rowValue(id, 'used')).toHaveTextContent('$0.00 / $500.00');
       expect(progressOf(id).props.accessibilityValue.now).toBe(0);
     });

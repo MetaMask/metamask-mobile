@@ -382,7 +382,6 @@ const PerpsMarketHeader = ({
         {onModeChange && mode ? (
           <PerpsModeToggle
             mode={mode}
-            variant="active"
             onChange={onModeChange}
             enableHaptics={shouldEnableModeHaptics}
             isCapsule={isBrandRefresh}

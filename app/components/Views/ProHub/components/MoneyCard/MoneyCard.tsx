@@ -54,22 +54,35 @@ const STATUS_TONE_TO_TEXT_COLOR: Record<MoneyCardStatusTone, TextColor> = {
 const CORNER_RADIUS = 12;
 
 /**
- * Outline of the card. The bottom right corner has a diagonal cut, as drawn
- * in the Pro Hub design. The curve values come from the Figma shape.
+ * Outline of the card. When `isChamfered` is true, the bottom right corner has
+ * a diagonal cut as drawn in the Pro Hub design. Otherwise all four corners use
+ * the standard radius.
  */
-const getCardPath = (width: number, height: number): string => {
+const getCardPath = (
+  width: number,
+  height: number,
+  isChamfered: boolean,
+): string => {
   const right = width;
   const bottom = height;
   const r = CORNER_RADIUS;
+  const bottomRightCorner = isChamfered
+    ? [
+        `V${bottom - 64.441}`,
+        `C${right} ${bottom - 61.276} ${right - 1.25} ${bottom - 58.239} ${right - 3.479} ${bottom - 55.992}`,
+        `L${right - 55.479} ${bottom - 3.551}`,
+        `C${right - 57.733} ${bottom - 1.278} ${right - 60.8} ${bottom} ${right - 64} ${bottom}`,
+      ]
+    : [
+        `V${bottom - r}`,
+        `C${right} ${bottom - 5.373} ${right - 5.373} ${bottom} ${right - r} ${bottom}`,
+      ];
 
   return [
     `M${r} 0`,
     `H${right - r}`,
     `C${right - 5.373} 0 ${right} 5.373 ${right} ${r}`,
-    `V${bottom - 64.441}`,
-    `C${right} ${bottom - 61.276} ${right - 1.25} ${bottom - 58.239} ${right - 3.479} ${bottom - 55.992}`,
-    `L${right - 55.479} ${bottom - 3.551}`,
-    `C${right - 57.733} ${bottom - 1.278} ${right - 60.8} ${bottom} ${right - 64} ${bottom}`,
+    ...bottomRightCorner,
     `H${r}`,
     `C5.373 ${bottom} 0 ${bottom - 5.373} 0 ${bottom - r}`,
     `V${r}`,
@@ -79,27 +92,43 @@ const getCardPath = (width: number, height: number): string => {
 };
 
 /**
- * Bottom edge and chamfered bottom-right corner of the card, used to draw a
- * bottom-only drop shadow without bleeding onto the top or sides.
+ * Bottom edge and bottom-right corner of the card, used to draw a bottom-only
+ * drop shadow without bleeding onto the top or sides.
  */
-const getBottomShadowPath = (width: number, height: number): string => {
+const getBottomShadowPath = (
+  width: number,
+  height: number,
+  isChamfered: boolean,
+): string => {
   const right = width;
   const bottom = height;
   const r = CORNER_RADIUS;
+  const bottomRightEdge = isChamfered
+    ? [
+        `H${right - 64}`,
+        `C${right - 60.8} ${bottom} ${right - 57.733} ${bottom - 1.278} ${right - 55.479} ${bottom - 3.551}`,
+        `L${right - 3.479} ${bottom - 55.992}`,
+        `C${right - 1.25} ${bottom - 58.239} ${right} ${bottom - 61.276} ${right} ${bottom - 64.441}`,
+      ]
+    : [
+        `H${right - r}`,
+        `C${right - 5.373} ${bottom} ${right} ${bottom - 5.373} ${right} ${bottom - r}`,
+      ];
 
   return [
     `M0 ${bottom - r}`,
     `C0 ${bottom - 5.373} 5.373 ${bottom} ${r} ${bottom}`,
-    `H${right - 64}`,
-    `C${right - 60.8} ${bottom} ${right - 57.733} ${bottom - 1.278} ${right - 55.479} ${bottom - 3.551}`,
-    `L${right - 3.479} ${bottom - 55.992}`,
-    `C${right - 1.25} ${bottom - 58.239} ${right} ${bottom - 61.276} ${right} ${bottom - 64.441}`,
+    ...bottomRightEdge,
   ].join(' ');
 };
 
 interface CardSize {
   width: number;
   height: number;
+}
+
+interface CardBackgroundProps extends CardSize {
+  isChamfered: boolean;
 }
 
 const SHADOW_PAD_X = 12;
@@ -136,7 +165,11 @@ const DARK_SHADOW_LAYERS = [
  * sheen in dark mode, and a border that is visible along the top and bottom
  * edges and fades out along the sides (matching the Figma angular border).
  */
-const CardBackground = ({ width, height }: CardSize) => {
+const CardBackground = ({
+  width,
+  height,
+  isChamfered,
+}: CardBackgroundProps) => {
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
   const isLight = themeAppearance === AppThemeKey.light;
@@ -150,8 +183,8 @@ const CardBackground = ({ width, height }: CardSize) => {
   const borderPeakOpacity = isLight ? '0.13' : '0.22';
   const borderMidOpacity = isLight ? '0.045' : '0.08';
   const shadowLayers = isLight ? LIGHT_SHADOW_LAYERS : DARK_SHADOW_LAYERS;
-  const path = getCardPath(width, height);
-  const bottomShadowPath = getBottomShadowPath(width, height);
+  const path = getCardPath(width, height, isChamfered);
+  const bottomShadowPath = getBottomShadowPath(width, height, isChamfered);
   const svgWidth = width + SHADOW_PAD_X * 2;
   const svgHeight = height + SHADOW_PAD_TOP + SHADOW_PAD_BOTTOM;
 
@@ -348,10 +381,16 @@ const MoneyCard = ({
     );
   }
 
+  const hasMessage = Boolean(message);
+
   return (
     <Box className="p-5" onLayout={handleLayout} testID={testID}>
       {size.width > 0 && size.height > 0 ? (
-        <CardBackground width={size.width} height={size.height} />
+        <CardBackground
+          width={size.width}
+          height={size.height}
+          isChamfered={hasMessage}
+        />
       ) : null}
 
       <BenefitHeader
@@ -380,22 +419,26 @@ const MoneyCard = ({
         {statusNode}
       </Box>
 
-      <Box className="mt-5">
-        <EngravedLine />
-      </Box>
+      {hasMessage ? (
+        <>
+          <Box className="mt-5">
+            <EngravedLine />
+          </Box>
 
-      {availableLabel ? (
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.TextAlternative}
-          className="mt-5"
-          testID={`${testID}-available`}
-        >
-          {availableLabel}
-        </Text>
+          {availableLabel ? (
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              className="mt-5"
+              testID={`${testID}-available`}
+            >
+              {availableLabel}
+            </Text>
+          ) : null}
+
+          <Box className="mt-2">{message}</Box>
+        </>
       ) : null}
-
-      {message ? <Box className="mt-2">{message}</Box> : null}
     </Box>
   );
 };

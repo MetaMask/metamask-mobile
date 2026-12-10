@@ -279,6 +279,23 @@ describe('Benefits', () => {
       expect(mockOnClose).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores the close button while the plan sheet is open', () => {
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CLOSE_BUTTON));
+
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('ignores the close button while checkout is submitting', () => {
+      mockStartSubscriptionState({ isSubmitting: true });
+      const { getByTestId } = renderBenefits();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CLOSE_BUTTON));
+
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
     it('does not show the plan sheet until Join Orange is pressed', () => {
       const { queryByTestId } = renderBenefits();
 

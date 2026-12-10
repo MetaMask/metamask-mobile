@@ -17,8 +17,8 @@ import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { BuySheetView } from '../views/BuySheetView';
-import { usePackType } from '../hooks/usePackType';
-import { USDC_DECIMALS } from '../providers/pack-partner/constants/packPartner';
+import { usePackType } from '../hooks/collectibles-api/usePackType';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { collectiblesRoutes, type BuySheetParams } from '../routeNames';
 
 interface Props {
@@ -71,7 +71,7 @@ export function BuySheet() {
   return pack ? (
     <BuySheetView
       name={pack.name}
-      priceUsd={Number(pack.price) / 10 ** USDC_DECIMALS}
+      priceUsd={usdFromBaseUnits(pack.price)}
       buybackPercent={pack.instantBuybackPercent}
       onDismiss={handleDismiss}
     />

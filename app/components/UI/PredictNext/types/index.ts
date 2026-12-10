@@ -935,6 +935,9 @@ export type PredictDepositStatus =
 /** A `0x`-prefixed EVM address or transaction hash. */
 export type PredictHex = `0x${string}`;
 
+/** An unknown wire value is kept distinct from a missing signature type. */
+export type PredictDepositSignatureType = 'JWT' | 'unsupported';
+
 /**
  * The Funding Plan: send exactly `amount` of the token at `tokenContract` on
  * `chainId` to `depositAddress` before `planExpiresAt`. Typed fields only,
@@ -948,6 +951,11 @@ export interface PredictFundingPlan {
   amount: PredictAmount;
   depositAddress: PredictHex;
   planExpiresAt: PredictTimestamp;
+  /** The venue's deposit ID, not Predict's operation ID. */
+  venueDepositId?: string | null;
+  /** The compact JWS for this destination, unchanged from the venue. */
+  signature?: string | null;
+  signatureType?: PredictDepositSignatureType | null;
 }
 
 /**

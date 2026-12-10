@@ -133,6 +133,7 @@ describe('perps controller init', () => {
       hasExplicitDefaultProviderSelection: false,
       hasExplicitProviderSelection: false,
       hasMigratedToMultiProvider: false,
+      perpsAccess: null,
       isTestnet: true,
       accountState: null,
       perpsBalances: {},

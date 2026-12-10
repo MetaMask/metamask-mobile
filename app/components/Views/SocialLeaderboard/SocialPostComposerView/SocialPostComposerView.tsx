@@ -75,7 +75,10 @@ import { useMyProfile } from '../MyProfileView/hooks';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import { PositionCardBody } from '../../../UI/SocialFeed/components/SocialFeedPositionCard';
 import SocialLivePricesProvider from '../../../UI/SocialFeed/live/SocialLivePricesProvider';
-import { isPerpPosition } from '../../../UI/SocialFeed/utils/perp';
+import {
+  getSupportedXyzPerpMarketSymbol,
+  isPerpPosition,
+} from '../../../UI/SocialFeed/utils/perp';
 import { SocialFeedSurfaceProvider } from '../../../UI/SocialFeed/SocialFeedSurface';
 import SocialFeedGif from '../../../UI/SocialFeed/components/SocialFeedGif';
 import { invalidateModerationStatus } from '../../../UI/SocialFeed/moderationApi';
@@ -541,6 +544,17 @@ const SocialPostComposerEditor: React.FC = () => {
         : Trade.SPOT
       : undefined;
 
+  const analyticsAsset = tradeInFlightPreview
+    ? 'product' in tradeInFlightPreview
+      ? tradeInFlightPreview.tradeSymbol
+      : tradeInFlightPreview.tokenSymbol
+    : selectedPosition
+      ? isPerpPosition(selectedPosition.position)
+        ? getSupportedXyzPerpMarketSymbol(selectedPosition.position.tokenSymbol)
+            .targetSymbol
+        : selectedPosition.position.tokenSymbol
+      : undefined;
+
   const isTradeInFlightLocked = tradeInFlightParams != null;
 
   const handleClose = useCallback(() => {
@@ -761,6 +775,7 @@ const SocialPostComposerEditor: React.FC = () => {
       trackInteraction(Interaction.POST_SUBMITTED, {
         outcome: Outcome.SUCCESS,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
+        ...(analyticsAsset ? { asset: analyticsAsset } : {}),
         ...postContent,
         post_id: comment.uid,
         ...(comment.author.id ? { author_trader_id: comment.author.id } : {}),
@@ -783,6 +798,7 @@ const SocialPostComposerEditor: React.FC = () => {
       trackInteraction(Interaction.POST_FAILED, {
         outcome: Outcome.FAILED,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
+        ...(analyticsAsset ? { asset: analyticsAsset } : {}),
         ...postContent,
         failure_reason: resolvePostFailureReason(error),
         ...tradeCorrelation,
@@ -812,6 +828,7 @@ const SocialPostComposerEditor: React.FC = () => {
     }
   }, [
     authorName,
+    analyticsAsset,
     analyticsTradeType,
     gifUri,
     isSubmitting,

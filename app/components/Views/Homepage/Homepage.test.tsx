@@ -5,6 +5,7 @@ import { strings } from '../../../../locales/i18n';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import Homepage from './Homepage';
+import { TabSelectionContext } from '../../../contexts/TabSelectionContext';
 import { createPerpsCrossMarginSummaryMock } from '../../UI/Perps/__mocks__/perpsHooksMocks';
 import { SectionRefreshHandle } from './types';
 import {
@@ -228,7 +229,7 @@ jest.mock('../../UI/Predict/selectors/featureFlags', () => ({
 }));
 
 jest.mock('../../UI/Collectibles/hooks/useHomePacks', () => ({
-  useHomePacks: () => ({ isPending: true, refetch: jest.fn() }),
+  useHomePacks: () => ({ isLoading: true, refetch: jest.fn() }),
 }));
 
 jest.mock('../../UI/Collectibles/selectors/featureFlags', () => ({
@@ -534,6 +535,19 @@ describe('Homepage', () => {
     expect(mockPerpsConnectionProvider).toHaveBeenCalledTimes(1);
     expect(mockPerpsConnectionProvider).toHaveBeenCalledWith({
       isEnabled: true,
+    });
+  });
+
+  it('pauses the Perps connection provider while another tab is selected', () => {
+    renderWithProvider(
+      <TabSelectionContext.Provider value={false}>
+        <Homepage />
+      </TabSelectionContext.Provider>,
+      { state: stateWithPreferences },
+    );
+
+    expect(mockPerpsConnectionProvider).toHaveBeenCalledWith({
+      isEnabled: false,
     });
   });
 

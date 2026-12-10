@@ -193,6 +193,17 @@ const EarningsScreen = ({
   </ProHubDetailLayout>
 );
 
+const buildResetsRow = (resetDate: string | undefined): EarningsRow[] =>
+  resetDate
+    ? [
+        {
+          id: 'resets',
+          label: strings('pro_hub.details.allowance_resets'),
+          value: resetDate,
+        },
+      ]
+    : [];
+
 /**
  * Rows and bar for a dollar allowance. Swaps and Perps show the same rows, so
  * only the label of the used row changes.
@@ -207,7 +218,7 @@ const buildCurrencyAllowanceView = ({
   used: number;
   allowance: number;
   left: number;
-  resetDate: string;
+  resetDate: string | undefined;
   usedLabel: string;
 }): { rows: EarningsRow[]; progress: EarningsProgress } => ({
   rows: [
@@ -216,11 +227,7 @@ const buildCurrencyAllowanceView = ({
       label: strings('pro_hub.details.left_before_fees'),
       value: formatUsd(left),
     },
-    {
-      id: 'resets',
-      label: strings('pro_hub.details.allowance_resets'),
-      value: resetDate,
-    },
+    ...buildResetsRow(resetDate),
     {
       id: 'used',
       label: usedLabel,
@@ -380,11 +387,7 @@ export const CardEarnings = () => {
                 label: strings('pro_hub.details.left_on_eligible_spend'),
                 value: formatUsd(left),
               },
-              {
-                id: 'resets',
-                label: strings('pro_hub.details.allowance_resets'),
-                value: resetDate,
-              },
+              ...buildResetsRow(resetDate),
               {
                 id: 'purchases',
                 label: strings('pro_hub.details.purchases_this_month'),
@@ -542,11 +545,7 @@ export const PredictEarnings = () => {
             count: allowance,
           }),
         },
-        {
-          id: 'resets',
-          label: strings('pro_hub.details.allowance_resets'),
-          value: resetDate,
-        },
+        ...buildResetsRow(resetDate),
         {
           id: 'left',
           label: strings('pro_hub.details.left_this_month'),

@@ -28,6 +28,7 @@ import { RootState } from '../../../../reducers';
 import { usePerpsWithdrawConfirmation } from './usePerpsWithdrawConfirmation';
 import { isUserRejectedError } from '../utils/isUserRejectedError';
 import { useComplianceGate } from '../../Compliance';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
 import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
 import {
   createDepositConfirmationGuard,
@@ -113,6 +114,8 @@ export const usePerpsHomeActions = (
   );
   const { withdrawWithConfirmation } = usePerpsWithdrawConfirmation();
   const { gate } = useComplianceGate(selectedAddress);
+  // Withdraw skips the compliance gate, so it checks watch-only on its own.
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
 
   const [isEligibilityModalVisible, setIsEligibilityModalVisible] =
     useState(false);
@@ -309,6 +312,10 @@ export const usePerpsHomeActions = (
 
   const startWithdraw = useCallback(
     async (providerId?: PerpsProviderType) => {
+      if (guardWatchOnly()) {
+        return;
+      }
+
       // Track withdrawal button click with geo-block status for monitoring (TAT-2337)
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
@@ -375,6 +382,7 @@ export const usePerpsHomeActions = (
       }
     },
     [
+      guardWatchOnly,
       isEligible,
       navigation,
       perpsWithdrawConfig.enabled,

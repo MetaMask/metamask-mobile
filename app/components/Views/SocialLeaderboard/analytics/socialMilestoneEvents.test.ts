@@ -315,6 +315,7 @@ describe('getSocialInteractionMilestones', () => {
         outcome: Outcome.SUCCESS,
         composer_entry: 'social_feed',
         trade_type: Trade.PERPS,
+        asset: 'BTC',
         has_gif: false,
       }),
     ).toEqual([
@@ -323,6 +324,7 @@ describe('getSocialInteractionMilestones', () => {
         properties: {
           composer_entry: 'social_feed',
           trade_type: Trade.PERPS,
+          asset: 'BTC',
           has_gif: false,
         },
       },

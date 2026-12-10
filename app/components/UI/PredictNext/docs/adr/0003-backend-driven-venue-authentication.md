@@ -227,26 +227,26 @@ L1 applies to every request and L2 applies to every mutation. L0 is rejected.
 
 ## Security
 
-| Threat from a compromised Predict API                                                                                   | Mitigation                                                                        |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| It changes an order's side, count or price                                                                              | L2 binding on order routes                                                        |
-| It returns an order to sign when the user only opened their portfolio                                                   | L1 signature class check                                                          |
-| It swaps the payout wallet at activation, which redirects every later withdrawal                                        | L2 binding of `/isv/wallet/register` to the selected account                      |
-| It sends the phone to a fake issuer, collects the bearer token and exchanges it for an A2T pinned to its own device key | The issuer URL is pinned (https, from the build or `MM_API_ENV`)                  |
-| It relays the token exchange and substitutes its own device key                                                         | The phone calls MetaMask Auth directly                                            |
-| It reassigns a Venue to a wallet-key profile so the wallet key signs                                                    | The Venue-to-profile mapping is pinned, and each key signs under one profile only |
-| It replays a signed request                                                                                             | A 60 s expiry, and an idempotency key set by the phone                            |
-| The confirmation shows one order and the signature covers another                                                       | The confirmation renders from the intent and the bound fields                     |
-| It maps a market to the wrong ticker in the catalog                                                                     | Not covered. L2 compares against a catalog the Predict API serves                 |
-| It returns its own address from deposit-address creation                                                                | Not covered. Kalshi responses are unsigned. See open questions                    |
+| Threat from a compromised Predict API                                                                                   | Mitigation                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| It changes an order's side, count or price                                                                              | L2 binding on order routes                                                                              |
+| It returns an order to sign when the user only opened their portfolio                                                   | L1 signature class check                                                                                |
+| It swaps the payout wallet at activation, which redirects every later withdrawal                                        | L2 binding of `/isv/wallet/register` to the selected account                                            |
+| It sends the phone to a fake issuer, collects the bearer token and exchanges it for an A2T pinned to its own device key | The issuer URL is pinned (https, from the build or `MM_API_ENV`)                                        |
+| It relays the token exchange and substitutes its own device key                                                         | The phone calls MetaMask Auth directly                                                                  |
+| It reassigns a Venue to a wallet-key profile so the wallet key signs                                                    | The Venue-to-profile mapping is pinned, and each key signs under one profile only                       |
+| It replays a signed request                                                                                             | A 60 s expiry, and an idempotency key set by the phone                                                  |
+| The confirmation shows one order and the signature covers another                                                       | The confirmation renders from the intent and the bound fields                                           |
+| It maps a market to the wrong ticker in the catalog                                                                     | Not covered. L2 compares against a catalog the Predict API serves                                       |
+| It returns its own address from deposit-address creation                                                                | Kalshi now signs these responses. See [ADR-0006](./0006-kalshi-deposit-response-keys.md) and PRED-1669. |
 
 ## Open questions
 
-1. **Deposit addresses.** The relay can replace the address in Kalshi's response. Kalshi's spec allows device-signed requests to go "directly to Kalshi or through MetaMask's backend". Does this one route call Kalshi directly, or does AppSec accept trusting the Predict API for it?
+1. ~~**Deposit addresses.**~~ Superseded for signed deposit responses by [ADR-0006](./0006-kalshi-deposit-response-keys.md). PRED-1669 adds mobile verification.
 2. ~~**ES256 or RS256.**~~ Settled: Kalshi accepts the RS256 A2T that MetaMask Auth issues. The RSA keys and their `kid`s are published at `https://oidc.<env>.cx.metamask.io/.well-known/jwks.json`, and Kalshi pins `iss` and that JWKS.
 3. ~~**SRP message binding.**~~ Superseded: MM Auth's single-call token exchange removed the SRP signature from A2T issuance, so the login-replay concern no longer applies to this flow.
 4. **Token renewal.** Renewal is the same call as the first issuance: the wallet's bearer token plus the device public key and salt, for the A2T lifetime MetaMask Auth configures on its Hydra client. The session caches the token and refreshes 60 s before `expires_in`. Nothing is signed on the phone, so renewal survives a locked message-signing Snap.
-5. **Where the pins live.** The app bundle is the strongest option. Remote feature flags are a separate trust domain from the Predict API, so they could carry settings that only make the checks stricter, like a shorter lifetime or a disabled route. The authority, issuer and binding map stay in the bundle.
+5. **Where the request-signing pins live.** The app bundle is the strongest option. Remote feature flags are a separate trust domain from the Predict API, so they could carry settings that only make the checks stricter, like a shorter lifetime or a disabled route. The authority, issuer and binding map stay in the bundle. Kalshi deposit-response verification keys are a separate decision in [ADR-0006](./0006-kalshi-deposit-response-keys.md).
 6. **Reads.** Each signed read costs a round trip to get the request built. The phone could build reads from the pinned route template, or the Predict API could return several signing requests in one response.
 
 ## Consequences

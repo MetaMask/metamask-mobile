@@ -7,3 +7,8 @@ export {
   type DepositEnvironmentUnavailableReason,
 } from './internal/DepositEnvironment';
 export { useDepositFlow } from './internal/useDepositFlow';
+export {
+  usePredictDepositLauncher,
+  type PredictDepositLauncherOptions,
+} from './usePredictDepositLauncher';
+export { useCancelDepositOnPredictExit } from './internal/presentDepositConfirmation';

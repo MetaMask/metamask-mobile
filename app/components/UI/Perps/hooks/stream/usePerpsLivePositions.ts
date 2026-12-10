@@ -210,7 +210,15 @@ export function usePerpsLivePositions(
 
   // Subscribe to price updates for real-time PnL recalculation (only if useLivePnl is true)
   useEffect(() => {
-    if (!useLivePnl || symbols.length === 0) {
+    if (!useLivePnl) {
+      // A paused listener can miss cache clears. Don't reuse its prices once
+      // the next subscription begins.
+      setPriceData((previous) =>
+        Object.keys(previous).length === 0 ? previous : {},
+      );
+      return undefined;
+    }
+    if (symbols.length === 0) {
       return undefined;
     }
 

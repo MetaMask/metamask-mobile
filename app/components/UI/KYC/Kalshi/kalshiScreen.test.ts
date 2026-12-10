@@ -11,6 +11,7 @@ describe('deriveKalshiScreen', () => {
     ['mfa', 'confirm'],
     ['terms', 'terms'],
     ['kalshi_email_link', 'email'],
+    ['kalshi_mfa_challenge', 'vendorMfa'],
     ['kalshi_phone_link', 'phone'],
     ['sumsub', 'sumsub'],
     ['error', 'error'],
