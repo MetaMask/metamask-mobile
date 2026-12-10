@@ -42,11 +42,17 @@ const createSubscription = (
   ...overrides,
 });
 
-const renderBanner = (subscription: Subscription, onAction = jest.fn()) => {
+const renderBanner = (
+  subscription: Subscription,
+  onAction = jest.fn(),
+  { rate }: { rate?: string } = { rate: '7.1%' },
+) => {
   const model = getMembershipBannerModel(subscription);
 
   return {
-    ...render(<MembershipBanner model={model} onAction={onAction} />),
+    ...render(
+      <MembershipBanner model={model} onAction={onAction} rate={rate} />,
+    ),
     onAction,
   };
 };
@@ -62,16 +68,34 @@ describe('MembershipBanner', () => {
     I18n.locale = originalLocale;
   });
 
-  it('renders Active with no alert and no status icon', () => {
-    const { getByTestId, queryByTestId } = renderBanner(createSubscription());
+  it('renders nothing for Active with no alert', () => {
+    const { queryByTestId } = renderBanner(createSubscription());
 
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.active'));
-    expect(queryByTestId(ProHubTestIds.MEMBERSHIP_STATUS_ICON)).toBeNull();
+    expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
     expect(
       queryByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Overdue),
+      ),
+    ).toBeNull();
+  });
+
+  it('renders only the resume failure when there is no alert', () => {
+    const model = getMembershipBannerModel(createSubscription());
+
+    const { getByTestId, queryByTestId } = render(
+      <MembershipBanner
+        model={model}
+        onAction={jest.fn()}
+        actionErrorMessage={strings('pro_hub.membership.resume_failed')}
+      />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_RESUME_ERROR),
+    ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));
+    expect(
+      queryByTestId(
+        ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Active),
       ),
     ).toBeNull();
   });
@@ -87,15 +111,13 @@ describe('MembershipBanner', () => {
     );
 
     expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.active'));
-    expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Active),
       ),
     ).toHaveTextContent(
       strings('pro_hub.membership_alert.pending_cancel.description', {
         date: 'Jan 15, 2099',
+        rate: '7.1%',
       }),
       { exact: false },
     );
@@ -104,7 +126,9 @@ describe('MembershipBanner', () => {
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_ACTION(MembershipStatusKind.Active),
       ),
-    ).toHaveTextContent(strings('pro_hub.membership.resume_membership'));
+    ).toHaveTextContent(
+      strings('pro_hub.membership_alert.pending_cancel.action'),
+    );
 
     fireEvent.press(
       getByTestId(
@@ -151,6 +175,23 @@ describe('MembershipBanner', () => {
     );
   });
 
+  it('shows only the spinner on the resume button while uncancel is in flight', () => {
+    const model = getMembershipBannerModel(
+      createSubscription({
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+      }),
+    );
+
+    const { queryByText } = render(
+      <MembershipBanner model={model} onAction={jest.fn()} isActionBusy />,
+    );
+
+    expect(
+      queryByText(strings('pro_hub.membership.resume_in_progress')),
+    ).toBeNull();
+  });
+
   it('disables Add funds and shows it as busy while checking the balance', () => {
     const model = getMembershipBannerModel(
       createSubscription({ status: SUBSCRIPTION_STATUSES.pastDue }),
@@ -173,10 +214,6 @@ describe('MembershipBanner', () => {
       onAction,
     );
 
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.overdue'));
-    expect(getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_ICON)).toBeOnTheScreen();
     expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Overdue),
@@ -210,9 +247,6 @@ describe('MembershipBanner', () => {
     );
 
     expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.deactivated'));
-    expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Deactivated),
       ),
@@ -244,15 +278,13 @@ describe('MembershipBanner', () => {
     );
 
     expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.cancelled'));
-    expect(
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Cancelled),
       ),
     ).toHaveTextContent(
       strings('pro_hub.membership_alert.cancelled.description', {
         date: 'Oct 12, 2026',
+        rate: '7.1%',
       }),
       { exact: false },
     );
@@ -261,5 +293,46 @@ describe('MembershipBanner', () => {
         ProHubTestIds.MEMBERSHIP_ALERT_ACTION(MembershipStatusKind.Cancelled),
       ),
     ).toHaveTextContent(strings('pro_hub.membership_alert.cancelled.action'));
+  });
+
+  it('names no rate in the renew text when the rate is not loaded', () => {
+    const { getByTestId } = renderBanner(
+      createSubscription({ status: SUBSCRIPTION_STATUSES.canceled }),
+      jest.fn(),
+      {},
+    );
+
+    expect(
+      getByTestId(
+        ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Cancelled),
+      ),
+    ).toHaveTextContent(
+      strings('pro_hub.membership_alert.cancelled.description_no_rate', {
+        date: 'Oct 12, 2026',
+      }),
+      { exact: false },
+    );
+  });
+
+  it('names no rate in the resume text when the rate is not loaded', () => {
+    const { getByTestId } = renderBanner(
+      createSubscription({
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+      }),
+      jest.fn(),
+      {},
+    );
+
+    expect(
+      getByTestId(
+        ProHubTestIds.MEMBERSHIP_ALERT_BANNER(MembershipStatusKind.Active),
+      ),
+    ).toHaveTextContent(
+      strings('pro_hub.membership_alert.pending_cancel.description_no_rate', {
+        date: 'Jan 15, 2099',
+      }),
+      { exact: false },
+    );
   });
 });

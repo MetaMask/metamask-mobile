@@ -1,5 +1,6 @@
 // Third party dependencies.
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 
 // External dependencies.
@@ -360,6 +361,18 @@ describe('HeaderBase', () => {
       expect(getByTestId(END_ACCESSORY_TEST_ID)).toBeOnTheScreen();
       expect(getByTestId(START_CONTENT_TEST_ID)).toBeOnTheScreen();
       expect(getByTestId(END_CONTENT_TEST_ID)).toBeOnTheScreen();
+    });
+  });
+
+  describe('className', () => {
+    it('applies className to the container', () => {
+      const { getByTestId } = render(
+        <HeaderBase testID="header-base-test-id" className="mt-4" />,
+      );
+
+      expect(
+        StyleSheet.flatten(getByTestId('header-base-test-id').props.style),
+      ).toEqual(expect.objectContaining({ marginTop: 16 }));
     });
   });
 });

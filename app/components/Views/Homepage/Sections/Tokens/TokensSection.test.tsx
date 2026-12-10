@@ -20,6 +20,11 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+// The section's unlock-readiness wiring is covered by useHomepageReady.test.ts.
+jest.mock('../../hooks/useHomepageReady', () => ({
+  useHomepageReady: jest.fn(),
+}));
+
 // Mock useRampNavigation to avoid deep import chain
 jest.mock('../../../../UI/Ramp/hooks/useRampNavigation', () => ({
   useRampNavigation: () => ({
@@ -872,6 +877,21 @@ describe('TokensSection', () => {
     mockSortedTokenKeys.mockReturnValue([
       { chainId: '0x1', address: '0xtoken1', isStaked: false },
     ]);
+
+    const ref = React.createRef<{ refresh: () => Promise<void> }>();
+    renderWithProvider(
+      <TokensSection ref={ref} sectionIndex={0} totalSectionsLoaded={1} />,
+    );
+
+    await act(async () => {
+      await ref.current?.refresh();
+    });
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('invokes the refresh hook for zero-balance pull-to-refresh', async () => {
+    mockUseIsZeroBalanceAccount.mockReturnValue(true);
 
     const ref = React.createRef<{ refresh: () => Promise<void> }>();
     renderWithProvider(

@@ -19,6 +19,7 @@ import { PerpsConnectionProvider } from '../providers/PerpsConnectionProvider';
 import { PerpsGlobalErrorGate } from '../components/PerpsGlobalErrorGate';
 import { PerpsStreamProvider } from '../providers/PerpsStreamManager';
 import PerpsHomeView from '../Views/PerpsHomeView/PerpsHomeView';
+import PerpsSettingsView from '../Views/PerpsSettingsView';
 import PerpsMarketDetailsRouter from '../Views/PerpsMarketDetailsRouter';
 import PerpsBalanceOrderView from '../Views/PerpsBalanceOrderView';
 import PerpsMarketListView from '../Views/PerpsMarketListView';
@@ -48,7 +49,6 @@ import ActivityScreen from '../../../Views/ActivityScreen';
 import PerpsStreamBridge from '../components/PerpsStreamBridge';
 import { HIP3DebugView } from '../Debug';
 import PerpsCrossMarginWarningBottomSheet from '../components/PerpsCrossMarginWarningBottomSheet';
-import PerpsSelectProviderView from '../Views/PerpsSelectProviderView';
 import PerpsModeSelectionView from '../Views/PerpsModeSelectionView';
 import PerpsOutreachDetailsView from '../Views/PerpsOutreachDetailsView';
 import PerpsSharePositionView from '../Views/PerpsSharePositionView';
@@ -310,6 +310,8 @@ const PerpsModalStack = () => {
     selectBasicFunctionalityEnabled,
   );
   const { colors } = useTheme();
+  const { useBottomSheet: isPerpsBottomSheet } =
+    usePerpsScreenVsBottomSheetAbTest({ trackExposure: false });
 
   if (!isBasicFunctionalityEnabled) {
     return (
@@ -361,13 +363,6 @@ const PerpsModalStack = () => {
             }}
           />
           <ModalStack.Screen
-            name={Routes.PERPS.MODALS.SELECT_PROVIDER}
-            component={PerpsSelectProviderView}
-            options={{
-              title: strings('perps.provider_selector.title'),
-            }}
-          />
-          <ModalStack.Screen
             name={Routes.PERPS.MODALS.MODE_SELECTION}
             component={PerpsModeSelectionView}
             options={{
@@ -389,6 +384,20 @@ const PerpsModalStack = () => {
           <ModalStack.Screen
             name={Routes.PERPS.SELECT_MODIFY_ACTION}
             component={PerpsSelectModifyActionView}
+          />
+          {/* Close from outside the Perps stack (Social position sheet, and
+              Reduce in the modify sheet opened there). */}
+          <ModalStack.Screen
+            name={Routes.PERPS.CLOSE_POSITION}
+            component={PerpsClosePositionRouter}
+            options={getPerpsConversionScreenOptions(isPerpsBottomSheet, {
+              // The full screen undoes this stack's transparent, unanimated
+              // defaults to match the Perps stack. As the first screen (direct
+              // Close), the parent modal's entrance applies instead.
+              presentation: 'card',
+              animation: 'default',
+              contentStyle: { backgroundColor: colors.background.default },
+            })}
           />
           <ModalStack.Screen
             name={Routes.PERPS.SELECT_ADJUST_MARGIN_ACTION}
@@ -505,6 +514,15 @@ const PerpsScreenStack = () => {
                 name={Routes.PERPS.PERPS_HOME}
                 component={PerpsHomeView}
                 options={getPerpsHomeScreenOptions}
+              />
+
+              <Stack.Screen
+                name={Routes.PERPS.SETTINGS}
+                component={PerpsSettingsView}
+                options={{
+                  title: strings('perps.settings.title'),
+                  headerShown: false,
+                }}
               />
 
               <Stack.Screen

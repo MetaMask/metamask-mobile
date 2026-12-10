@@ -69,7 +69,7 @@ describe('HeaderStandardGlass', () => {
       <HeaderStandardGlass
         title="Accounts"
         testID="header"
-        twClassName="min-h-14 h-auto"
+        className="h-auto min-h-14"
       />,
     );
 
@@ -316,6 +316,26 @@ describe('HeaderStandardGlass', () => {
       );
 
       expect(getByTestId('back')).toBeOnTheScreen();
+    });
+  });
+
+  describe('className', () => {
+    it('applies className', () => {
+      const { getByTestId } = render(
+        <HeaderStandardGlass
+          title="Accounts"
+          testID="header"
+          className="h-auto min-h-14"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({
+          paddingLeft: 16,
+          paddingRight: 16,
+          minHeight: 56,
+        }),
+      );
     });
   });
 });

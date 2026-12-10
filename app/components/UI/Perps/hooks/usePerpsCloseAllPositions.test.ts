@@ -1,6 +1,9 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
-import { usePerpsCloseAllPositions } from './usePerpsCloseAllPositions';
+import {
+  buildClosePositionsParams,
+  usePerpsCloseAllPositions,
+} from './usePerpsCloseAllPositions';
 import Engine from '../../../../core/Engine';
 import { type Position } from '@metamask/perps-controller';
 
@@ -54,6 +57,11 @@ const createMockPosition = (overrides: Partial<Position> = {}): Position => ({
   ...overrides,
 });
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 describe('usePerpsCloseAllPositions', () => {
   const mockNavigation = {
     goBack: jest.fn(),
@@ -65,6 +73,21 @@ describe('usePerpsCloseAllPositions', () => {
     jest.clearAllMocks();
     mockNavigation.canGoBack.mockReturnValue(true);
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
+  });
+
+  it('refuses a watch-only account without closing anything', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() =>
+      usePerpsCloseAllPositions([createMockPosition()]),
+    );
+
+    await act(async () => {
+      await result.current.handleCloseAll();
+    });
+
+    expect(
+      Engine.context.PerpsController.closePositions,
+    ).not.toHaveBeenCalled();
   });
 
   it('initializes with correct default state', () => {
@@ -451,5 +474,87 @@ describe('usePerpsCloseAllPositions', () => {
       expect(result.current.isClosing).toBe(false);
     });
     expect(mockNavigation.goBack).toHaveBeenCalled();
+  });
+
+  it('closes positions spanning venues one by one with their own venue', async () => {
+    // Arrange
+    const positions = [
+      createMockPosition({ symbol: 'BTC', providerId: 'hyperliquid' }),
+      createMockPosition({ symbol: 'BTC', providerId: 'lighter' }),
+    ];
+    (
+      Engine.context.PerpsController.closePositions as jest.Mock
+    ).mockResolvedValue({
+      success: true,
+      successCount: 2,
+      failureCount: 0,
+      results: [],
+    });
+    const { result } = renderHook(() => usePerpsCloseAllPositions(positions));
+
+    // Act
+    await act(async () => {
+      await result.current.handleCloseAll();
+    });
+
+    // Assert
+    expect(Engine.context.PerpsController.closePositions).toHaveBeenCalledWith({
+      targets: [
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'BTC', providerId: 'lighter' },
+      ],
+    });
+  });
+});
+
+describe('buildClosePositionsParams', () => {
+  it('keeps the unrouted request when a position carries no venue', () => {
+    // Arrange
+    const positions = [
+      createMockPosition({ symbol: 'BTC', providerId: 'hyperliquid' }),
+      createMockPosition({ symbol: 'ETH' }),
+    ];
+
+    // Act
+    const params = buildClosePositionsParams(positions);
+
+    // Assert
+    expect(params).toStrictEqual({ symbols: ['BTC', 'ETH'] });
+  });
+
+  it('names the venue when every position is on the same one', () => {
+    // Arrange
+    const positions = [
+      createMockPosition({ symbol: 'BTC', providerId: 'lighter' }),
+      createMockPosition({ symbol: 'ETH', providerId: 'lighter' }),
+    ];
+
+    // Act
+    const params = buildClosePositionsParams(positions);
+
+    // Assert
+    expect(params).toStrictEqual({
+      providerId: 'lighter',
+      symbols: ['BTC', 'ETH'],
+    });
+  });
+
+  it('lists each position with its venue when positions span venues', () => {
+    // Arrange
+    const positions = [
+      createMockPosition({ symbol: 'BTC', providerId: 'hyperliquid' }),
+      createMockPosition({ symbol: 'ETH', providerId: 'lighter' }),
+    ];
+
+    // Act
+    const params = buildClosePositionsParams(positions);
+
+    // Assert
+    expect(params).toStrictEqual({
+      targets: [
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'ETH', providerId: 'lighter' },
+      ],
+    });
   });
 });

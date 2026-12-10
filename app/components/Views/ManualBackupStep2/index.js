@@ -28,6 +28,7 @@ import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import SecureContentView from '../../UI/SecureContentView';
 import { strings } from '../../../../locales/i18n';
 import { seedphraseBackedUp, srpBackedUp } from '../../../actions/user';
+import Logger from '../../../util/Logger';
 import { saveOnboardingEvent as saveEvent } from '../../../actions/onboarding';
 import {
   compareMnemonics,
@@ -40,7 +41,7 @@ import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboardi
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import Routes from '../../../constants/navigation/Routes';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
@@ -107,6 +108,12 @@ const ManualBackupStep2 = ({
       if (isNewWallet) {
         if (keyringId) {
           srpBackedUp(keyringId);
+        } else {
+          Logger.error(
+            new Error(
+              'ManualBackupStep2: missing keyringId when completing new-wallet backup',
+            ),
+          );
         }
         trackOnboarding(
           AnalyticsEventBuilder.createEventBuilder(
@@ -114,7 +121,7 @@ const ManualBackupStep2 = ({
           ).build(),
           saveOnboardingEvent,
         );
-        navigation.navigate('WalletView');
+        navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
         return;
       }
 
@@ -232,7 +239,7 @@ const ManualBackupStep2 = ({
         targetIndex = emptySlotsUpdated[0];
       }
 
-      if (targetIndex === undefined) return;
+      if (targetIndex == null) return;
 
       const newGrid = [...updatedGrid];
       newGrid[targetIndex] = word;
@@ -321,7 +328,7 @@ const ManualBackupStep2 = ({
             isDisabled={!isEmpty}
             value={displayValue}
             pointerEvents="none"
-            twClassName={isSelected ? 'border-icon-default' : undefined}
+            className={isSelected ? 'border-icon-default' : undefined}
             startAccessory={
               <Text
                 variant={TextVariant.BodySm}
@@ -349,7 +356,7 @@ const ManualBackupStep2 = ({
       <SecureContentView>
         <Box
           flexDirection={BoxFlexDirection.Row}
-          twClassName="flex-wrap justify-between"
+          className="flex-wrap justify-between"
         >
           {gridWords.map((item, index) => renderGridItem(item, index))}
         </Box>
@@ -364,7 +371,7 @@ const ManualBackupStep2 = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {missingWords.map((word, i) => {
             const isUsed = usedWordIndices.has(i);
@@ -376,7 +383,7 @@ const ManualBackupStep2 = ({
                 isDisabled={isUsed}
                 testID={`${ManualBackUpStepsSelectorsIDs.MISSING_WORDS}-${i}`}
                 onPress={() => handleWordSelect(word, i)}
-                twClassName="flex-1 rounded-[12px]"
+                className="flex-1 rounded-[12px]"
                 textProps={{
                   testID: `${ManualBackUpStepsSelectorsIDs.WORD_ITEM_MISSING}-${i}`,
                 }}
@@ -435,14 +442,14 @@ const ManualBackupStep2 = ({
         }}
       />
       <Box
-        twClassName="flex-1 px-4 gap-6"
+        className="flex-1 gap-6 px-4"
         testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
       >
         <TitleStandard
           title={strings('manual_backup_step_2.action')}
           bottomLabel={strings('manual_backup_step_2.info')}
         />
-        <Box twClassName="flex-1 gap-4">
+        <Box className="flex-1 gap-4">
           {renderGrid()}
           {renderMissingWords()}
         </Box>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo, Linking } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import {
@@ -26,7 +26,12 @@ let mockNavigate: jest.Mock;
 const mockUnCancelSubscription = jest.fn();
 const mockGetBillingPortalUrl = jest.fn();
 const mockLoggerError = jest.fn();
+const mockUseProHubTotalEarnings = jest.fn();
 const BILLING_PORTAL_URL = 'https://billing.stripe.com/p/session/test';
+
+jest.mock('../../hooks/useProHubTotalEarnings', () => ({
+  useProHubTotalEarnings: () => mockUseProHubTotalEarnings(),
+}));
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -163,7 +168,10 @@ describe('Membership', () => {
     mockNavigate = jest.fn();
     mockUnCancelSubscription.mockResolvedValue(undefined);
     mockGetBillingPortalUrl.mockResolvedValue({ url: BILLING_PORTAL_URL });
-    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    mockUseProHubTotalEarnings.mockReturnValue({
+      amount: '$0.00',
+      isLoading: false,
+    });
   });
 
   // ── Rendering ──────────────────────────────────────────────────────────────
@@ -179,6 +187,26 @@ describe('Membership', () => {
       const { getByTestId } = renderMembership();
 
       expect(getByTestId(MembershipTestIds.BACK_BUTTON)).toBeOnTheScreen();
+    });
+
+    it('renders the header title from i18n', () => {
+      const { getByTestId } = renderMembership();
+
+      expect(getByTestId(MembershipTestIds.HEADER_TITLE)).toHaveTextContent(
+        strings('pro_hub.membership.header_title'),
+      );
+    });
+
+    it('marks every section heading as a header for screen readers', () => {
+      const { getByText } = renderMembership();
+
+      [
+        'pro_hub.membership.title',
+        'pro_hub.membership.payment_details',
+        'pro_hub.membership.manage',
+      ].forEach((key) => {
+        expect(getByText(strings(key)).props.accessibilityRole).toBe('header');
+      });
     });
 
     it('renders the title from i18n', () => {
@@ -207,16 +235,53 @@ describe('Membership', () => {
       );
     });
 
-    it('renders the lifetime earnings row with an unavailable value absent from controller state', () => {
+    it('hides the trial tag when the plan is not in a trial', () => {
+      const { queryByTestId } = renderMembership();
+
+      expect(queryByTestId(MembershipTestIds.TRIAL_TAG)).toBeNull();
+    });
+
+    it('renders the trial tag while the plan is in a trial', () => {
+      const { getByTestId } = renderMembership({
+        ...subscription,
+        status: SUBSCRIPTION_STATUSES.trialing,
+        trialPeriodDays: 14,
+      });
+
+      expect(getByTestId(MembershipTestIds.TRIAL_TAG)).toHaveTextContent(
+        strings('pro_subscription.plans.trial', { days: 14 }),
+      );
+    });
+
+    it('renders the membership value from Pro Hub total earnings', () => {
+      mockUseProHubTotalEarnings.mockReturnValue({
+        amount: '$20.00',
+        isLoading: false,
+      });
+
       const { getByTestId } = renderMembership();
-      const lifetimeEarningsRow = getByTestId(
+      const membershipValueRow = getByTestId(
         MembershipTestIds.LIFETIME_EARNINGS_ROW,
       );
 
-      expect(lifetimeEarningsRow).toHaveTextContent(
-        toRegex(strings('pro_hub.membership.lifetime_earnings')),
+      expect(membershipValueRow).toHaveTextContent(
+        toRegex(strings('pro_hub.membership.membership_value')),
       );
-      expect(lifetimeEarningsRow).toHaveTextContent(toRegex('--'));
+      expect(membershipValueRow).toHaveTextContent(toRegex('$20.00'));
+    });
+
+    it('renders the membership value placeholder when earnings are unavailable', () => {
+      mockUseProHubTotalEarnings.mockReturnValue({
+        amount: '—',
+        isLoading: false,
+      });
+
+      const { getByTestId } = renderMembership();
+      const membershipValueRow = getByTestId(
+        MembershipTestIds.LIFETIME_EARNINGS_ROW,
+      );
+
+      expect(membershipValueRow).toHaveTextContent(toRegex('—'));
     });
   });
 
@@ -247,6 +312,29 @@ describe('Membership', () => {
       );
       expect(totalRow).toHaveTextContent(
         toRegex(formatSubscriptionFiat(99, 'usd')),
+      );
+    });
+
+    it('labels the total for screen readers with the original and current price', () => {
+      const { getByLabelText } = renderMembership();
+
+      expect(
+        getByLabelText(
+          strings('pro_hub.membership.total_with_original_a11y', {
+            original: formatSubscriptionFiat(119.88, 'usd'),
+            total: formatSubscriptionFiat(99, 'usd'),
+          }),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('renders the savings tag on an annual plan', () => {
+      const { getByTestId } = renderMembership();
+
+      expect(getByTestId(MembershipTestIds.SAVINGS_TAG)).toHaveTextContent(
+        strings('pro_hub.membership.saved_per_year', {
+          amount: formatSubscriptionFiat(20.88, 'usd'),
+        }),
       );
     });
 
@@ -423,7 +511,7 @@ describe('Membership', () => {
       );
     });
 
-    it('opens the Stripe billing portal when invoices is pressed', async () => {
+    it('opens the Stripe billing portal in the in-app webview when invoices is pressed', async () => {
       const { getByTestId, queryByTestId } = renderMembership();
 
       fireEvent.press(getByTestId(MembershipTestIds.INVOICES_ROW));
@@ -431,9 +519,16 @@ describe('Membership', () => {
       await waitFor(() =>
         expect(mockGetBillingPortalUrl).toHaveBeenCalledTimes(1),
       );
-      expect(Linking.openURL).toHaveBeenCalledWith(BILLING_PORTAL_URL);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
+        screen: Routes.WEBVIEW.SIMPLE,
+        params: {
+          url: BILLING_PORTAL_URL,
+          title: strings('pro_hub.membership.invoices'),
+          hideShareButton: true,
+          useGlassHeader: true,
+        },
+      });
       expect(queryByTestId(MembershipTestIds.INVOICES_ERROR)).toBeNull();
-      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it('shows an error and does not open a URL when the portal request fails', async () => {
@@ -449,7 +544,7 @@ describe('Membership', () => {
           strings('pro_hub.membership.invoices_failed'),
         ),
       );
-      expect(Linking.openURL).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockLoggerError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
@@ -474,13 +569,13 @@ describe('Membership', () => {
           strings('pro_hub.membership.invoices_failed'),
         ),
       );
-      expect(Linking.openURL).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it('logs open failures under the open_billing_portal tag, not the request tag', async () => {
-      jest
-        .spyOn(Linking, 'openURL')
-        .mockRejectedValueOnce(new Error('no handler'));
+      mockNavigate.mockImplementationOnce(() => {
+        throw new Error('no handler');
+      });
       const { getByTestId } = renderMembership();
 
       fireEvent.press(getByTestId(MembershipTestIds.INVOICES_ROW));
@@ -528,7 +623,12 @@ describe('Membership', () => {
       resolvePortal({ url: BILLING_PORTAL_URL });
 
       await waitFor(() =>
-        expect(Linking.openURL).toHaveBeenCalledWith(BILLING_PORTAL_URL),
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.WEBVIEW.MAIN,
+          expect.objectContaining({
+            params: expect.objectContaining({ url: BILLING_PORTAL_URL }),
+          }),
+        ),
       );
     });
 
@@ -663,6 +763,31 @@ describe('Membership', () => {
         });
       });
     });
+
+    it.each([
+      SUBSCRIPTION_STATUSES.pastDue,
+      SUBSCRIPTION_STATUSES.paused,
+      SUBSCRIPTION_STATUSES.unpaid,
+    ])(
+      'says Ends on with the last day of access for a %s plan whose period end is ahead',
+      (status) => {
+        const { getByTestId } = renderMembership({
+          ...subscription,
+          status,
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: '2099-07-20T00:00:00.000Z',
+        });
+
+        const endsOnRow = getByTestId(MembershipTestIds.RENEWS_ON_ROW);
+        expect(endsOnRow).toHaveTextContent(
+          toRegex(strings('pro_hub.membership.ends_on')),
+        );
+        expect(endsOnRow).toHaveTextContent(toRegex('Jul 19, 2099'));
+        expect(endsOnRow).not.toHaveTextContent(
+          strings('pro_hub.membership.renews_on'),
+        );
+      },
+    );
 
     it('says Ends on for a past-due plan that is still scheduled to cancel', () => {
       const { getByTestId, queryByTestId } = renderMembership({

@@ -1,5 +1,9 @@
-import { getVenueFeedId, type PredictVenueCapabilities } from '../capabilities';
-import type { PredictFeedId } from '../types';
+import {
+  getVenueFeedId,
+  getVenueLiveCompanionFeedId,
+  type PredictVenueCapabilities,
+} from '../capabilities';
+import type { PredictFeedId, PredictFeedKey } from '../types';
 import { strings } from '../../../../../locales/i18n';
 
 /**
@@ -20,7 +24,16 @@ export type FeedScreenId = string;
 export interface FeedScreenTab {
   id: string;
   label: string;
+  /** The tab's venue-neutral Feed key, for example `nfl-games`. */
+  feedKey: PredictFeedKey;
+  /** The Venue's own Feed ID for {@link feedKey}. */
   feedId: PredictFeedId;
+  /**
+   * The live Up/Down Feed shown as cards above the tab's list: the companion
+   * (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`) of the tab's Feed, when the
+   * Venue serves its key.
+   */
+  liveFeedId?: PredictFeedId;
 }
 
 /** A Feed Screen from the Venue catalog, labelled for display. */
@@ -67,12 +80,15 @@ export const getFeedScreen = (
   }
   const tabs = screen.tabs.flatMap((tab) => {
     const feedId = getVenueFeedId(capabilities, tab.feed);
+    const liveFeedId = getVenueLiveCompanionFeedId(capabilities, tab.feed);
     return feedId
       ? [
           {
             id: tab.id,
             label: localized(`tabs.${screen.id}.${tab.id}`, tab.title),
+            feedKey: tab.feed,
             feedId,
+            ...(liveFeedId ? { liveFeedId } : {}),
           },
         ]
       : [];

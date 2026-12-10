@@ -47,6 +47,7 @@ import {
   type SubscribePositionsParams,
   type UpdateMarginParams,
   type UpdatePositionTPSLParams,
+  type PerpsProviderType,
   type WithdrawParams,
   type WithdrawResult,
 } from '@metamask/perps-controller';
@@ -339,23 +340,41 @@ export function usePerpsTrading() {
   const depositWithConfirmation = useCallback(
     async (
       amount?: string,
+      options?: { providerId?: PerpsProviderType },
     ): Promise<{
       result: Promise<string>;
     }> => {
       await ensureArbitrumNetworkExists();
       const controller = Engine.context.PerpsController;
-      return controller.depositWithConfirmation({ amount, placeOrder: false });
+      return controller.depositWithConfirmation({
+        amount,
+        placeOrder: false,
+        ...(options?.providerId ? { providerId: options.providerId } : {}),
+      });
     },
     [ensureArbitrumNetworkExists],
   );
 
-  const depositWithOrder = useCallback(async (): Promise<{
-    result: Promise<string>;
-  }> => {
-    await ensureArbitrumNetworkExists();
-    const controller = Engine.context.PerpsController;
-    return controller.depositWithOrder();
-  }, [ensureArbitrumNetworkExists]);
+  const depositWithOrder = useCallback(
+    async (options?: {
+      providerId?: PerpsProviderType;
+    }): Promise<{
+      result: Promise<string>;
+    }> => {
+      await ensureArbitrumNetworkExists();
+      const controller = Engine.context.PerpsController;
+      // An explicit venue goes through depositWithConfirmation; otherwise keep
+      // the controller's default-routed depositWithOrder.
+      if (options?.providerId) {
+        return controller.depositWithConfirmation({
+          placeOrder: true,
+          providerId: options.providerId,
+        });
+      }
+      return controller.depositWithOrder();
+    },
+    [ensureArbitrumNetworkExists],
+  );
 
   const clearDepositResult = useCallback((): void => {
     const controller = Engine.context.PerpsController;

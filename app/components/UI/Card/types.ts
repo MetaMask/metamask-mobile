@@ -49,6 +49,7 @@ export enum CardMessageBoxType {
   UkMigrationRequired = 'uk_migration_required',
   WalletVerificationPending = 'wallet_verification_pending',
   SetupIncomplete = 'setup_incomplete',
+  KycReverify = 'kyc_reverify',
 }
 
 export type CardSetupStep =

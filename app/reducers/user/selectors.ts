@@ -72,6 +72,9 @@ export const selectMusdConversionAssetDetailCtasSeen = (state: RootState) =>
 export const selectMoneySplashSeen = (state: RootState) =>
   state.user?.moneySplashSeen ?? false;
 
+export const selectVbaSplashSeen = (state: RootState) =>
+  state.user?.vbaSplashSeen ?? false;
+
 /**
  * Selects the moneyEarnBannerDismissedTokens state
  */

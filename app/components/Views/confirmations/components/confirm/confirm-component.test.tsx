@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cloneDeep } from 'lodash';
 import { act, fireEvent } from '@testing-library/react-native';
 import { BackHandler, ScrollView, StyleSheet } from 'react-native';
@@ -32,7 +33,11 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ConfirmationUIType } from '../../ConfirmationView.testIds';
 import { TraceName, endTrace, trace } from '../../../../../util/trace';
 import { Confirm, ConfirmationLoader } from './confirm-component';
-import { TransactionType } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { useTokensWithBalance } from '../../../../UI/Bridge/hooks/useTokensWithBalance';
 import { useConfirmActions } from '../../hooks/useConfirmActions';
 import { useConfirmReject } from '../../hooks/useConfirmReject';
@@ -269,6 +274,40 @@ describe('Confirm', () => {
     expect(getByTestId('security-alert-banner-0')).toBeOnTheScreen();
   });
 
+  it('hides the generic alert banner for a predictKalshiDeposit confirmation', () => {
+    jest.mocked(useConfirmationAlerts).mockReturnValue(mockGeneralAlert);
+    const kalshiDepositConfirmation: TransactionMeta = {
+      chainId: '0x2105',
+      id: 'predict-kalshi-deposit-alert-banner-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      status: TransactionStatus.unapproved,
+      time: 1733143817088,
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.predictKalshiDeposit,
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: 0, retry: false } },
+    });
+    const { queryByTestId, unmount } = renderWithProvider(
+      <QueryClientProvider client={queryClient}>
+        <Confirm />
+      </QueryClientProvider>,
+      {
+        state: getAppStateForConfirmation(kalshiDepositConfirmation),
+      },
+    );
+
+    expect(queryByTestId('security-alert-banner-0')).toBeNull();
+    unmount();
+    queryClient.clear();
+  });
+
   describe('first-frame deferral', () => {
     let frames: FrameRequestCallback[];
 
@@ -287,7 +326,9 @@ describe('Confirm', () => {
       jest.restoreAllMocks();
     });
 
-    function renderMoneyDepositConfirm() {
+    function renderMoneyDepositConfirm(
+      type: TransactionType = TransactionType.moneyAccountDeposit,
+    ) {
       const moneyDepositConfirmation = {
         chainId: '0x1',
         id: 'money-deposit-confirmation',
@@ -298,7 +339,7 @@ describe('Confirm', () => {
         txParams: {
           from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
         },
-        type: TransactionType.moneyAccountDeposit,
+        type,
       } as never;
 
       return renderWithProvider(<Confirm />, {
@@ -308,6 +349,18 @@ describe('Confirm', () => {
 
     it('defers useConfirmationAlerts until after the first two frames for money deposits', () => {
       renderMoneyDepositConfirm();
+
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[0](16));
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[1](32));
+      expect(useConfirmationAlerts).toHaveBeenCalled();
+    });
+
+    it('defers useConfirmationAlerts until after the first two frames for membership subscription deposits', () => {
+      renderMoneyDepositConfirm(TransactionType.membershipSubscription);
 
       expect(useConfirmationAlerts).not.toHaveBeenCalled();
 
@@ -411,7 +464,7 @@ describe('Confirm', () => {
           state: typedSignV1ConfirmationState,
         });
 
-        expect(UNSAFE_getByType(BottomSheet).props.twClassName).toBe(
+        expect(UNSAFE_getByType(BottomSheet).props.className).toBe(
           `min-h-[${height}px]`,
         );
       },

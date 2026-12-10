@@ -61,28 +61,14 @@ import {
 import HeaderRoot from '../../../../component-library/components-temp/HeaderRoot';
 import Routes from '../../../../constants/navigation/Routes';
 import { SocialV0ViewSelectorsIDs } from './SocialV0View.testIds';
-import { useABTest } from '../../../../hooks/useABTest';
 import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
-import {
-  LEADERBOARD_LANDING_FEED_AB_KEY,
-  LEADERBOARD_LANDING_FEED_EXPOSURE_METADATA,
-  LEADERBOARD_LANDING_FEED_VARIANTS,
-} from './abTestConfig';
 import { useSocialV1Exposure } from '../../../../hooks/useSocialV1Exposure';
 
 type SocialTradersTab = 'leaderboard' | 'feed';
 
-/**
- * Left-to-right tab order. The landing tab comes first so the preselected tab
- * is always the leftmost one (TSA-1042): the default keeps Leaderboard first,
- * and a feed landing swaps them.
- */
-const DEFAULT_TAB_ORDER: readonly SocialTradersTab[] = ['leaderboard', 'feed'];
-const FEED_FIRST_TAB_ORDER: readonly SocialTradersTab[] = [
-  'feed',
-  'leaderboard',
-];
+const TAB_ORDER: readonly SocialTradersTab[] = ['leaderboard', 'feed'];
 const LANDING_INDEX = 0;
+const FEED_INDEX = TAB_ORDER.indexOf('feed');
 
 // How long the post-onboarding "turn on notifications" nudge stays up before it
 // auto-dismisses (ms). Long enough to notice and act on after landing here, but
@@ -98,10 +84,7 @@ const getTabAnalyticsValue = (tab: SocialTradersTab) =>
  * Follow Trading surface: Leaderboard | Feed tabs, collapsing title, and
  * notification bell. The leaderboard page and activity feed sit in swipeable
  * pages under a shared header.
- *
- * Tab order follows the entry point's requested landing tab, so the tab the
- * surface opens on is always the leftmost one. Indices are therefore derived
- * from `tabOrder` rather than hardcoded.
+ * The surface always opens on Leaderboard.
  */
 const SocialV0View: React.FC = () => {
   const tw = useTailwind();
@@ -130,30 +113,7 @@ const SocialV0View: React.FC = () => {
   const pagerRef = useRef<PagerView>(null);
   const programmaticTabChangeRef = useRef(false);
 
-  // TSA-1042 landing A/B test. The variant is resolved by the entry point and
-  // arrives as route params, so the landing itself is driven by `landingTab`;
-  // this read exists to emit `Experiment Viewed` at the moment the surface
-  // actually opens from that entry point. Entry points that don't send
-  // `landingTab` (nav tab, deeplink, notification, onboarding hand-off) never
-  // count as exposed and keep the leaderboard landing.
-  const landingTab = route.params?.landingTab;
   useSocialV1Exposure();
-  useABTest(
-    LEADERBOARD_LANDING_FEED_AB_KEY,
-    LEADERBOARD_LANDING_FEED_VARIANTS,
-    {
-      ...LEADERBOARD_LANDING_FEED_EXPOSURE_METADATA,
-      trackExposure: Boolean(landingTab),
-    },
-  );
-  // Read once: a param change mid-mount must not reshuffle the tabs or yank the
-  // user across pages.
-  const tabOrderRef = useRef(
-    landingTab === 'feed' ? FEED_FIRST_TAB_ORDER : DEFAULT_TAB_ORDER,
-  );
-  const tabOrder = tabOrderRef.current;
-  const feedIndex = tabOrder.indexOf('feed');
-  // The landing tab is the first one, so the surface always opens on index 0.
   const [activeIndex, setActiveIndex] = useState(LANDING_INDEX);
 
   // Each page scrolls independently, so keep a scroll offset per tab and let a
@@ -166,9 +126,8 @@ const SocialV0View: React.FC = () => {
   const leaderboardPageRef = useRef<SocialTabPageHandle>(null);
   const feedPageRef = useRef<SocialTabPageHandle>(null);
   const activeIndexSv = useSharedValue(LANDING_INDEX);
-  const feedIndexSv = useSharedValue(feedIndex);
   const scrollY = useDerivedValue(() =>
-    activeIndexSv.value === feedIndexSv.value
+    activeIndexSv.value === FEED_INDEX
       ? feedScrollY.value
       : leaderboardScrollY.value,
   );
@@ -216,7 +175,7 @@ const SocialV0View: React.FC = () => {
         return;
       }
 
-      const isFeedIncoming = nextIndex === feedIndex;
+      const isFeedIncoming = nextIndex === FEED_INDEX;
       const outgoingOffset = isFeedIncoming
         ? leaderboardScrollY.value
         : feedScrollY.value;
@@ -246,7 +205,7 @@ const SocialV0View: React.FC = () => {
       const incomingPage = isFeedIncoming ? feedPageRef : leaderboardPageRef;
       incomingPage.current?.scrollToOffset(target);
     },
-    [titleHeight, feedIndex, leaderboardScrollY, feedScrollY],
+    [titleHeight, leaderboardScrollY, feedScrollY],
   );
 
   // The title, tabs, and pager form one normal-flow column that slides up as
@@ -368,7 +327,7 @@ const SocialV0View: React.FC = () => {
   // swipeable, and TabsBar renders the bar only.
   const tabs: TabItem[] = useMemo(
     () =>
-      tabOrder.map((tab) => ({
+      TAB_ORDER.map((tab) => ({
         key: tab,
         label:
           tab === 'feed'
@@ -376,7 +335,7 @@ const SocialV0View: React.FC = () => {
             : strings('social_leaderboard.feed.tabs.leaderboard'),
         content: null,
       })),
-    [tabOrder],
+    [],
   );
 
   const changeTab = useCallback(
@@ -395,7 +354,7 @@ const SocialV0View: React.FC = () => {
           SocialLeaderboardEventValues.FOLLOW_TRADING_INTERACTION_TYPE
             .TAB_CHANGED,
         [SocialLeaderboardEventProperties.TAB]: getTabAnalyticsValue(
-          tabOrder[index],
+          TAB_ORDER[index],
         ),
         [SocialLeaderboardEventProperties.TAB_CHANGE_METHOD]: tabChangeMethod,
       });
@@ -405,7 +364,7 @@ const SocialV0View: React.FC = () => {
       activeIndexSv.value = index;
       setActiveIndex(index);
     },
-    [activeIndex, activeIndexSv, tabOrder, syncIncomingPageScroll, track],
+    [activeIndex, activeIndexSv, syncIncomingPageScroll, track],
   );
 
   const handleTabPress = useCallback(
@@ -446,10 +405,7 @@ const SocialV0View: React.FC = () => {
   const titleTabsAndPager = (
     <>
       {isPushedScreen ? (
-        <Box
-          twClassName="px-4 pt-2 pb-3 bg-default"
-          onLayout={handleTitleLayout}
-        >
+        <Box className="bg-default px-4 pb-3 pt-2" onLayout={handleTitleLayout}>
           <Text
             variant={TextVariant.HeadingLg}
             color={TextColor.TextDefault}
@@ -460,7 +416,7 @@ const SocialV0View: React.FC = () => {
         </Box>
       ) : null}
 
-      <Box twClassName="bg-default">
+      <Box className="bg-default">
         <TabsBar
           tabs={tabs}
           activeIndex={activeIndex}
@@ -469,7 +425,7 @@ const SocialV0View: React.FC = () => {
         />
       </Box>
 
-      {/* Pages are rendered in `tabOrder` so the pager positions stay
+      {/* Pages are rendered in `TAB_ORDER` so the pager positions stay
           aligned with the tabs bar. */}
       <PagerView
         ref={pagerRef}
@@ -479,7 +435,7 @@ const SocialV0View: React.FC = () => {
         testID={SocialV0ViewSelectorsIDs.PAGER}
       >
         {isDeferredReady
-          ? tabOrder.map((tab) =>
+          ? TAB_ORDER.map((tab) =>
               tab === 'leaderboard' ? (
                 <View
                   key="leaderboard"
@@ -503,8 +459,7 @@ const SocialV0View: React.FC = () => {
                   testID={SocialV0ViewSelectorsIDs.FEED_PAGE}
                 >
                   <FeedView
-                    isActive={activeIndex === feedIndex}
-                    initialAudience={route.params?.landingFeedAudience}
+                    isActive={activeIndex === FEED_INDEX}
                     onQuickBuy={handleQuickBuy}
                     onSpotAvailabilityChange={handleFeedSpotAvailabilityChange}
                     onScroll={feedScrollHandler}
@@ -559,7 +514,7 @@ const SocialV0View: React.FC = () => {
       )}
 
       {showNotificationsBanner && (
-        <Box twClassName="px-4 pt-2">
+        <Box className="px-4 pt-2">
           <BannerAlert
             severity={BannerAlertSeverity.Info}
             description={strings(
@@ -580,7 +535,7 @@ const SocialV0View: React.FC = () => {
           instead of scrolling over the back button / notification bell.
           As a tab the header is static, so the block stays in normal flow. */}
       {isPushedScreen ? (
-        <Box twClassName="flex-1 overflow-hidden">
+        <Box className="flex-1 overflow-hidden">
           <Animated.View
             style={[
               tw.style('absolute top-0 left-0 right-0'),
@@ -591,13 +546,13 @@ const SocialV0View: React.FC = () => {
           </Animated.View>
         </Box>
       ) : (
-        <Box twClassName="flex-1">{titleTabsAndPager}</Box>
+        <Box className="flex-1">{titleTabsAndPager}</Box>
       )}
 
       {feedHasSpotItem && (
         <FeedSpotBuyAction
           ref={setBuyActionRef}
-          isActive={activeIndex === feedIndex}
+          isActive={activeIndex === FEED_INDEX}
         />
       )}
     </SafeAreaView>

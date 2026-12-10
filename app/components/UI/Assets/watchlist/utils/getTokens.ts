@@ -1,3 +1,7 @@
+import type {
+  TokenRwaData,
+  TokenSecurityData,
+} from '@metamask/assets-controllers';
 import { handleFetch } from '@metamask/controller-utils';
 import type { CaipAssetType } from '@metamask/utils';
 
@@ -20,6 +24,8 @@ export interface WatchlistTokenMetadata {
   decimals: number;
   iconUrl?: string;
   marketData?: WatchlistTokenMarketData;
+  rwaData?: TokenRwaData;
+  securityData?: TokenSecurityData;
 }
 
 interface RawMarketData {
@@ -39,6 +45,8 @@ interface RawTokenAsset {
   decimals: number;
   iconUrl?: string;
   marketData?: RawMarketData;
+  rwaData?: TokenRwaData;
+  securityData?: TokenSecurityData;
 }
 
 /**
@@ -74,6 +82,8 @@ const normaliseTokenAsset = (raw: RawTokenAsset): WatchlistTokenMetadata => {
           volume24h: md.volume24h,
         }
       : undefined,
+    rwaData: raw.rwaData,
+    securityData: raw.securityData,
   };
 };
 
@@ -82,6 +92,7 @@ const buildAssetsUrl = (assetIds: readonly string[]): string => {
     assetIds: assetIds.join(','),
     includeMarketData: 'true',
     includeRwaData: 'true',
+    includeTokenSecurityData: 'true',
   });
   return `${TOKEN_API_BASE_URL}/assets?${params.toString()}`;
 };

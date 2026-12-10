@@ -9,7 +9,7 @@ import { OnboardingSheetSelectorIDs } from './OnboardingSheet.testIds';
 describeForPlatforms('OnboardingSheet', () => {
   it('hides import from extension when add-device sync is off', async () => {
     const { findByTestId, queryByTestId } = renderOnboardingSheet({
-      addDeviceSyncEnabled: false,
+      qrSyncEnabled: false,
     });
 
     expect(
@@ -23,7 +23,7 @@ describeForPlatforms('OnboardingSheet', () => {
 
   it('hides import from extension on the create-wallet sheet', async () => {
     const { findByText, queryByTestId } = renderOnboardingSheet({
-      addDeviceSyncEnabled: true,
+      qrSyncEnabled: true,
       createWallet: true,
     });
 
@@ -38,7 +38,7 @@ describeForPlatforms('OnboardingSheet', () => {
 
   it('hides import from extension when no handler is passed', async () => {
     const { findByTestId, queryByTestId } = renderOnboardingSheet({
-      addDeviceSyncEnabled: true,
+      qrSyncEnabled: true,
     });
 
     expect(
@@ -50,14 +50,17 @@ describeForPlatforms('OnboardingSheet', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('calls import from extension when the add-device button is pressed', async () => {
+  it('calls import from extension when the QR sync button is pressed', async () => {
     const onPressImportFromExtension = jest.fn();
 
     const { findByTestId } = renderOnboardingSheet({
-      addDeviceSyncEnabled: true,
+      qrSyncEnabled: true,
       onPressImportFromExtension,
     });
 
+    fireEvent.press(
+      await findByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+    );
     fireEvent.press(
       await findByTestId(
         OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON,
@@ -67,23 +70,23 @@ describeForPlatforms('OnboardingSheet', () => {
     expect(onPressImportFromExtension).toHaveBeenCalledTimes(1);
   });
 
-  it('disables import from extension while social login is loading', async () => {
+  it('disables import options while social login is loading', async () => {
     const onPressImportFromExtension = jest.fn();
 
     const { findByTestId } = renderOnboardingSheet({
-      addDeviceSyncEnabled: true,
+      qrSyncEnabled: true,
       loadingProvider: AuthConnection.Google,
       onPressImportFromExtension,
       onPressContinueWithTelegram: jest.fn(),
     });
 
-    const importFromExtensionButton = await findByTestId(
-      OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON,
+    const importOptionsButton = await findByTestId(
+      OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON,
     );
 
-    expect(importFromExtensionButton).toBeDisabled();
+    expect(importOptionsButton).toBeDisabled();
 
-    fireEvent.press(importFromExtensionButton);
+    fireEvent.press(importOptionsButton);
 
     expect(onPressImportFromExtension).not.toHaveBeenCalled();
   });

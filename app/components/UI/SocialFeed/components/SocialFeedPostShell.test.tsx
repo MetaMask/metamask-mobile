@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { TRADER_STAT_ROTATION_MS } from '../utils/traderStats';
 import { SOCIAL_FEED_COPY_TRADE_GEO_BLOCK_TEST_ID } from '../hooks/useCopyTradeToPerps';
 import { reactToComment, removeCommentReaction } from '../commentReactionApi';
 import { translateComment } from '../translateComment';
@@ -14,6 +15,12 @@ import {
 } from '../mocks/socialV1Feed.mock';
 import type { SocialV1FeedPost } from '../types';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
+import {
+  clearPendingReactionResume,
+  resumePendingReaction,
+  setPendingReactionResume,
+  takePendingReactionResume,
+} from '../reactionResume';
 import SocialFeedPostShell from './SocialFeedPostShell';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 import { SocialFeedWindowOffsetContext } from './SocialFeedWindowOffsetContext';
@@ -59,16 +66,20 @@ jest.mock(
 
 const mockEnsureSocialTermsAccepted = jest.fn<
   boolean,
-  [unknown, (() => void)?]
+  [unknown, { onAccepted?: () => void }?]
 >(() => true);
+const mockHasPendingSocialEntry = jest.fn<boolean, []>(() => false);
 jest.mock(
   '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance',
   () => ({
     ...jest.requireActual(
       '../../../Views/SocialLeaderboard/terms/__mocks__/socialTermsAcceptance',
     ),
-    ensureSocialTermsAccepted: (navigate: unknown, onAccepted?: () => void) =>
-      mockEnsureSocialTermsAccepted(navigate, onAccepted),
+    ensureSocialTermsAccepted: (
+      navigate: unknown,
+      options?: { onAccepted?: () => void },
+    ) => mockEnsureSocialTermsAccepted(navigate, options),
+    hasPendingSocialEntry: () => mockHasPendingSocialEntry(),
   }),
 );
 
@@ -318,6 +329,8 @@ describe('SocialFeedPostShell', () => {
     mockGetHardwareTier.mockReturnValue('HIGH');
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
+    mockHasPendingSocialEntry.mockReturnValue(false);
+    clearPendingReactionResume();
     jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((cb) => {
       cb(20, 100, 40, 24);
     });
@@ -449,6 +462,61 @@ describe('SocialFeedPostShell', () => {
     expect(playImpact).not.toHaveBeenCalled();
   });
 
+  describe('resuming the picker after onboarding', () => {
+    const pressAddReaction = () =>
+      fireEvent.press(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.REACTIONS}-post-1`,
+        ),
+      );
+
+    it('opens the picker only once for one tap', () => {
+      mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+      renderShell(basePost({ reactions: [] }));
+      pressAddReaction();
+
+      act(() => {
+        resumePendingReaction();
+      });
+      const resumedAgain = resumePendingReaction();
+
+      expect(resumedAgain).toBe(false);
+      expect(playImpact).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the picker on mount when onboarding already finished', () => {
+      setPendingReactionResume('post-1');
+
+      renderShell(basePost({ reactions: [] }));
+
+      expect(
+        screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).toBeOnTheScreen();
+    });
+
+    it('leaves the tap for onboarding to resume while onboarding is still open', () => {
+      setPendingReactionResume('post-1');
+      mockHasPendingSocialEntry.mockReturnValue(true);
+
+      renderShell(basePost({ reactions: [] }));
+
+      expect(
+        screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).not.toBeOnTheScreen();
+      expect(takePendingReactionResume('post-1')).toBe(true);
+    });
+
+    it('does not open the picker for a tap on another post', () => {
+      setPendingReactionResume('another-post');
+
+      renderShell(basePost({ reactions: [] }));
+
+      expect(
+        screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
   it('does not change an existing reaction without a linked wallet', async () => {
     mockEnsureSocialProfileOnboarding.mockImplementation(() => {
       mockNavigate(Routes.SOCIAL.PROFILE_ONBOARDING);
@@ -557,6 +625,40 @@ describe('SocialFeedPostShell', () => {
     expect(
       screen.queryByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
     ).toBeNull();
+  });
+
+  describe('trader stat line by surface', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('shows every stat inline and static on the live tab', () => {
+      renderShell(basePost(), { location: 'social_live' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS * 3);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('92% win rate·$50K P&L (30d)', { exact: true });
+    });
+
+    it('keeps rotating the stat on the trending tab', () => {
+      renderShell(basePost(), { location: 'social_trending' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('17.2K followers');
+    });
   });
 
   it('omits optional chrome when comment or gif are absent', () => {
@@ -1112,7 +1214,7 @@ describe('SocialFeedPostShell', () => {
         screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.();
+      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.onAccepted?.();
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
