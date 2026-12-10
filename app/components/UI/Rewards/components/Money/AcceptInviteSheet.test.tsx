@@ -466,6 +466,7 @@ describe('AcceptInviteSheet', () => {
       params: {
         newTabUrl: 'https://link.metamask.io/rewards/terms',
         timestamp: expect.any(Number),
+        fromRewards: true,
       },
     });
   });

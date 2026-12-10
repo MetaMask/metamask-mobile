@@ -14,6 +14,11 @@ import {
   __resetPredictGameCacheForTest,
   usePredictGame,
 } from './usePredictGame';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -129,6 +134,7 @@ describe('usePredictGame', () => {
   });
 
   afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
     jest.restoreAllMocks();
   });
 
@@ -376,9 +382,8 @@ describe('usePredictGame', () => {
 
     // Simulate the sports socket dying: no further updates arrive while the
     // REST market refetches with a newer snapshot.
-    const nowSpy = jest
-      .spyOn(Date, 'now')
-      .mockReturnValue(Date.now() + 120_000);
+    const originalNow = Date.now;
+    Date.now = jest.fn(() => originalNow() + 120_000);
     try {
       rerender({
         market: createMarket({
@@ -402,7 +407,7 @@ describe('usePredictGame', () => {
         );
       });
     } finally {
-      nowSpy.mockRestore();
+      Date.now = originalNow;
     }
   });
 
@@ -508,5 +513,22 @@ describe('usePredictGame', () => {
 
     expect(mockUnsubscribe).toHaveBeenCalled();
     expect(mockUnsubscribeStatus).toHaveBeenCalled();
+  });
+
+  it('skips game socket subscription while edge blocked and connects once cleared', () => {
+    markPolymarketEdgeBlocked();
+    const { Wrapper } = createWrapper();
+
+    renderHook(() => usePredictGame(createMarket(), { live: true }), {
+      wrapper: Wrapper,
+    });
+
+    expect(mockSubscribeToGameUpdates).not.toHaveBeenCalled();
+
+    act(() => {
+      clearPolymarketEdgeBlocked();
+    });
+
+    expect(mockSubscribeToGameUpdates).toHaveBeenCalledTimes(1);
   });
 });

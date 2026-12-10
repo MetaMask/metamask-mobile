@@ -472,6 +472,7 @@ module.exports = {
     {
       files: [
         'scripts/**/*.{js,ts}',
+        '.yarn/plugins/**/*.test.ts',
         'tests/tools/**/*.{js,ts}',
         'app.config.js',
       ],
@@ -548,7 +549,7 @@ module.exports = {
       },
       settings: {
         tailwindcss: {
-          callees: ['twClassName', 'tw'],
+          callees: ['tw'],
           config: './tailwind.config.js',
           // React Native has no CSS files. Without this, no-custom-classname
           // searches the whole repo for *.css every 5 seconds.
@@ -1136,5 +1137,13 @@ module.exports = {
     'no-loss-of-precision': 'off',
   },
 
-  ignorePatterns: ['app/util/termsOfUse/termsOfUseContent.ts'],
+  ignorePatterns: [
+    'app/util/termsOfUse/termsOfUseContent.ts',
+    // ESLint's eslintrc default ignores `.*`. The plugin tests live under
+    // .yarn/plugins, and the lint globs name that path on purpose.
+    '!.yarn',
+    '!.yarn/plugins',
+    '!.yarn/plugins/**',
+    '!.yarn/plugins/**/*.test.ts',
+  ],
 };

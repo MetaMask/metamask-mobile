@@ -14,7 +14,7 @@ import {
 } from '@metamask/design-system-react-native';
 
 export interface ExplorePillProps
-  extends Pick<ButtonProps, 'accessibilityState' | 'twClassName'> {
+  extends Pick<ButtonProps, 'accessibilityState' | 'className'> {
   onPress: () => void;
   testID: string;
   /** Icon or logo on the left (e.g. token logo, with or without a network badge wrapper). */

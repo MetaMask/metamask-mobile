@@ -88,6 +88,8 @@ export interface UseTraderPositionsResult {
   openError: string | null;
   closedError: string | null;
   refetch: () => Promise<void>;
+  /** Reloads open positions only. */
+  refetchOpen: () => Promise<void>;
   /*
    * Paginated mode only. Single-page mode omits them, and callers treat that
    * as no more pages, nothing loading, and a no-op load.
@@ -254,6 +256,14 @@ export const useTraderPositions = (
     return () => clearInterval(intervalId);
   }, [paginated, enabled, refetchInterval, queryClient, addressOrId]);
 
+  const refetchOpen = useCallback(async () => {
+    if (paginated) {
+      await refetchOpenPaged();
+      return;
+    }
+    await refetchLegacyOpen();
+  }, [paginated, refetchOpenPaged, refetchLegacyOpen]);
+
   const refetch = useCallback(async () => {
     if (paginated) {
       // Pull-to-refresh starts over at page 1. Later pages reload on scroll.
@@ -310,6 +320,7 @@ export const useTraderPositions = (
     openError: formattedOpenError,
     closedError: formattedClosedError,
     refetch,
+    refetchOpen,
     hasMoreOpen: paginated && Boolean(hasNextOpenPage),
     hasMoreClosed: paginated && Boolean(hasNextClosedPage),
     isFetchingMoreOpen: paginated && isFetchingNextOpenPage,

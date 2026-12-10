@@ -17,6 +17,9 @@ import {
   type RenderAPI,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, InteractionManager, Platform } from 'react-native';
+import { Button as DesignSystemButton } from '@metamask/design-system-react-native';
+import type { DeepPartial } from '../../../util/test/renderWithProvider';
+import type { RootState } from '../../../reducers';
 import {
   describeForPlatforms,
   itEach,
@@ -449,7 +452,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
     }
   });
 
-  it('navigates to interest questionnaire after social login wallet creation', async () => {
+  it('navigates to notification permission after social login wallet creation', async () => {
     setupSeedlessAuthServerMocks();
     mockAuthenticationForSocialWalletCreation();
 
@@ -464,7 +467,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
     await submitChoosePassword(screen);
 
     await screen.findByTestId(
-      `route-${Routes.ONBOARDING.INTEREST_QUESTIONNAIRE}`,
+      `route-${Routes.ONBOARDING.NOTIFICATION_PERMISSION}`,
     );
   });
 });

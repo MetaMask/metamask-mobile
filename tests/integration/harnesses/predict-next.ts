@@ -54,6 +54,7 @@ import {
 import { KALSHI_AUTHENTICATION_PROFILE } from '../../../app/components/UI/PredictNext/auth/venueAuthProfiles';
 import {
   loadVenueProfile,
+  setVenueProfileResolverForTesting,
   VENUE_AUTHORIZATION_HEADER,
 } from '../../../app/components/UI/PredictNext/auth/venueSigningProfiles';
 import { renderRequest } from '../../../app/components/UI/PredictNext/auth/signing/profileTemplates';
@@ -71,6 +72,7 @@ import {
 import { fetchInitialGeolocation } from '../../../app/core/Engine/wallet-init/listeners/geolocation-controller';
 import { getPredictDeviceAuthServiceMessenger } from '../../../app/core/Engine/messengers/predict-device-auth-service-messenger';
 import { getPredictVenueControllerMessenger } from '../../../app/core/Engine/messengers/predict-venue-controller-messenger';
+import { installVenueProfileFixture } from '../../helpers/predict/venueProfile';
 
 /**
  * PredictNext integration-test harnesses. `buildPredictDeviceAuthIntegrationHarness`
@@ -148,25 +150,53 @@ export interface PredictLiveDataSentFrame {
   markets?: string[];
 }
 
+/** The first frame of a connection: the bearer token, never in the URL. */
+export interface PredictLiveDataAuthFrame {
+  type: 'auth';
+  token: string;
+}
+
 /**
- * The gateway side of one live-data connection. Frames sent by the client are
- * parsed into `sent`; `open()` and `welcome()` drive the handshake and
- * `message()` delivers a server frame.
+ * The gateway side of one live-data connection. `open()` fires `onopen`, and
+ * the client's `auth` frame lands in `auth`; later frames are parsed into
+ * `sent`. `welcome()` completes the handshake and `message()` delivers a
+ * server frame.
  */
 export class PredictLiveDataFakeSocket {
   readonly url: string;
   readyState = 0;
+  onopen: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: ((event?: { code?: number }) => void) | null = null;
   onerror: (() => void) | null = null;
+  readonly auth: PredictLiveDataAuthFrame[] = [];
   readonly sent: PredictLiveDataSentFrame[] = [];
+  /**
+   * Frames the gateway closes a socket for: anything sent before `welcome`
+   * other than one leading `auth` frame.
+   */
+  readonly violations: unknown[] = [];
+  welcomed = false;
 
   constructor(url: string) {
     this.url = url;
   }
 
   send = (data: string): void => {
-    this.sent.push(JSON.parse(data) as PredictLiveDataSentFrame);
+    const frame = JSON.parse(data) as
+      | PredictLiveDataAuthFrame
+      | PredictLiveDataSentFrame;
+    if (
+      !this.welcomed &&
+      (frame.type !== 'auth' || this.auth.length > 0 || this.sent.length > 0)
+    ) {
+      this.violations.push(frame);
+    }
+    if (frame.type === 'auth') {
+      this.auth.push(frame);
+      return;
+    }
+    this.sent.push(frame);
   };
 
   close = (): void => {
@@ -176,9 +206,13 @@ export class PredictLiveDataFakeSocket {
 
   open(): void {
     this.readyState = 1;
+    this.onopen?.();
   }
 
   message(value: unknown): void {
+    if ((value as { type?: unknown } | null)?.type === 'welcome') {
+      this.welcomed = true;
+    }
     this.onmessage?.({ data: JSON.stringify(value) });
   }
 
@@ -231,6 +265,7 @@ const jsonResponse = ({ status = 200, body }: PredictFetchResult): Response =>
 export const buildPredictNextIntegrationHarness = (
   responder: PredictFetchResponder,
 ): PredictNextIntegrationHarness => {
+  installVenueProfileFixture();
   const messenger: PredictNextRootMessenger = new Messenger({
     namespace: 'Root',
   });
@@ -267,6 +302,7 @@ export const buildPredictNextIntegrationHarness = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example/',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       fetch: fetchMock,
       getBearerToken: getBearerTokenMock,
       signRead: async ({ method, path, query }) => ({
@@ -302,6 +338,7 @@ export const buildPredictNextIntegrationHarness = (
           header: { name: VENUE_AUTHORIZATION_HEADER, value: operation },
           body: rendered.body,
           idempotencyKey: rendered.idempotencyKey,
+          profile: { version: profile?.version ?? 1, sha256: 'test-profile' },
         };
       },
       invalidateSigningSession: () => undefined,
@@ -316,7 +353,7 @@ export const buildPredictNextIntegrationHarness = (
         if (!payloadName || !payload || payload.kind !== 'http-rfc9421') {
           throw new Error(`Missing harness review payload for ${operation}`);
         }
-        return renderRequest(
+        const display = renderRequest(
           payloadName,
           {
             class: 'mutation',
@@ -332,6 +369,12 @@ export const buildPredictNextIntegrationHarness = (
             nowMs: Date.now(),
           },
         ).display;
+        return display
+          ? {
+              display,
+              profile: { version: profile.version, sha256: 'test-profile' },
+            }
+          : undefined;
       },
     },
   );
@@ -404,6 +447,7 @@ export const buildPredictNextIntegrationHarness = (
       liveDataService.destroy();
       marketDataService.destroy();
       portfolioService.destroy();
+      setVenueProfileResolverForTesting(undefined);
     },
   };
 };
@@ -461,6 +505,7 @@ interface PredictDeviceAuthIntegrationHarnessOptions {
 export const buildPredictDeviceAuthIntegrationHarness = (
   options: PredictDeviceAuthIntegrationHarnessOptions = {},
 ): PredictDeviceAuthIntegrationHarness => {
+  installVenueProfileFixture();
   const messenger: PredictDeviceAuthRootMessenger = new Messenger({
     namespace: MOCK_ANY_NAMESPACE,
   });

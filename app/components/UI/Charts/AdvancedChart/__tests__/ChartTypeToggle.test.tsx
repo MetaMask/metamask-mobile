@@ -41,8 +41,8 @@ describe('ChartTypeToggle', () => {
     const candleIcon = getByLabelText('Candlestick chart')
       .children[0] as ReactTestInstance;
 
-    expect(lineIcon.props.twClassName).toBe('text-icon-default');
-    expect(candleIcon.props.twClassName).toBe('text-icon-alternative');
+    expect(lineIcon.props.className).toBe('text-icon-default');
+    expect(candleIcon.props.className).toBe('text-icon-alternative');
   });
 
   it('highlights the candlestick icon when candlestick chart is active', () => {
@@ -58,8 +58,8 @@ describe('ChartTypeToggle', () => {
     const lineIcon = getByLabelText('Line chart')
       .children[0] as ReactTestInstance;
 
-    expect(candleIcon.props.twClassName).toBe('text-icon-default');
-    expect(lineIcon.props.twClassName).toBe('text-icon-alternative');
+    expect(candleIcon.props.className).toBe('text-icon-default');
+    expect(lineIcon.props.className).toBe('text-icon-alternative');
   });
 
   it('marks the active chart type button as selected for accessibility', () => {
@@ -108,18 +108,18 @@ describe('ChartTypeToggle', () => {
     expect(onChartTypeSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('applies custom container classes when containerTwClassName is provided', () => {
+  it('applies custom container classes when containerClassName is provided', () => {
     const customClass = 'shrink-0 rounded-lg border border-border-muted p-0.5';
     const { UNSAFE_getByType } = render(
       <ChartTypeToggle
         chartType={ChartType.Line}
         onChartTypeSelect={jest.fn()}
-        containerTwClassName={customClass}
+        containerClassName={customClass}
       />,
     );
 
     const container = UNSAFE_getByType(Box);
 
-    expect(container.props.twClassName).toBe(customClass);
+    expect(container.props.className).toBe(customClass);
   });
 });

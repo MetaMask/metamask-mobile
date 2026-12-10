@@ -1,17 +1,13 @@
-import React, { useCallback, useContext } from 'react';
+import React, { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  Icon,
-  IconColor,
-  IconName,
+  IconAlert,
+  IconAlertSeverity,
   IconSize,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import type { ToastContextParams } from '../../../../component-library/components/Toast/Toast.types';
 import Engine from '../../../../core/Engine';
 import { selectCardActiveProviderId } from '../../../../selectors/cardController';
 import {
@@ -23,7 +19,7 @@ import Logger from '../../../../util/Logger';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { cardQueries } from '../queries';
-import { describeImmersveKycRejection } from '../util/immersveKycReasons';
+import { describeImmersveKycFinal } from '../util/immersveKycReasons';
 import { CardActions, withCardProvider } from '../util/metrics';
 import type { ImmersveNextAction } from '../util/immersvePrerequisites';
 
@@ -42,7 +38,7 @@ type RejectedAction = Extract<ImmersveNextAction, { type: 'rejected' }>;
  */
 let permanentRejectionLogout: Promise<void> | null = null;
 
-const runPermanentRejectionLogout = (
+const runPermanentRejectionLogout = async (
   run: () => Promise<void>,
 ): Promise<void> => {
   if (permanentRejectionLogout) {
@@ -55,35 +51,11 @@ const runPermanentRejectionLogout = (
   return logout;
 };
 
-const showOutcomeToast = (
-  toastRef: ToastContextParams['toastRef'],
-  {
-    title,
-    description,
-    iconName,
-  }: {
-    title: string;
-    description: string;
-    iconName: IconName;
-  },
-) => {
-  toastRef?.current?.showToast({
-    variant: ToastVariants.Plain,
-    labelOptions: [{ label: title }],
-    descriptionOptions: { description },
-    hasNoTimeout: false,
-    startAccessory: (
-      <Icon name={iconName} color={IconColor.IconDefault} size={IconSize.Lg} />
-    ),
-  });
-};
-
 /**
- * Shared KYC result messaging. A permanent rejection also ends the Immersve
+ * Shared final KYC result messaging. A rejection also ends the Immersve
  * session, so Link card cannot continue against a failed identity check.
  */
 export function useImmersveKycOutcome() {
-  const { toastRef } = useContext(ToastContext);
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -106,10 +78,24 @@ export function useImmersveKycOutcome() {
     dispatch(setPendingMoneyAccountCardLink(null));
   }, [dispatch, queryClient]);
 
+  const signOutOnce = useCallback(
+    async () => runPermanentRejectionLogout(signOutOfRejectedKyc),
+    [signOutOfRejectedKyc],
+  );
+
+  /**
+   * `signOut: false` only tracks (and toasts). The caller then owns the
+   * sign-out, e.g. once the user leaves a screen with a support link that
+   * needs the session's provider user id.
+   */
   const notifyKycRejected = useCallback(
-    (
+    async (
       action: RejectedAction,
-      options: { source: ImmersveKycRejectionSource; toast?: boolean },
+      options: {
+        source: ImmersveKycRejectionSource;
+        toast?: boolean;
+        signOut?: boolean;
+      },
     ): Promise<void> => {
       const run = async () => {
         trackEvent(
@@ -117,7 +103,7 @@ export function useImmersveKycOutcome() {
             .addProperties(
               withCardProvider(activeProviderId, {
                 action: CardActions.KYC_REJECTED,
-                can_retry: action.canRetry,
+                can_retry: false,
                 reason_codes: (action.reasons ?? []).join(','),
                 source: options.source,
               }),
@@ -126,44 +112,39 @@ export function useImmersveKycOutcome() {
         );
 
         if (options.toast !== false) {
-          showOutcomeToast(toastRef, {
-            title: action.canRetry
-              ? strings('card.card_onboarding.kyc_rejected.retry_title')
-              : strings('card.card_onboarding.kyc_failed.title'),
-            description: describeImmersveKycRejection(
-              action.reasons,
-              action.canRetry,
-            ),
-            iconName: IconName.Error,
+          toast({
+            ...describeImmersveKycFinal(action.reasons),
+            severity: ToastSeverity.Danger,
+            showCloseButton: false,
           });
         }
 
-        if (!action.canRetry) {
+        if (options.signOut !== false) {
           await signOutOfRejectedKyc();
         }
       };
 
-      if (!action.canRetry) {
-        return runPermanentRejectionLogout(run);
-      }
-      return run();
+      return options.signOut === false
+        ? run()
+        : runPermanentRejectionLogout(run);
     },
-    [
-      activeProviderId,
-      createEventBuilder,
-      signOutOfRejectedKyc,
-      toastRef,
-      trackEvent,
-    ],
+    [activeProviderId, createEventBuilder, signOutOfRejectedKyc, trackEvent],
   );
 
   const notifyKycInReview = useCallback(() => {
-    showOutcomeToast(toastRef, {
+    toast({
       title: strings('money.metamask_card.setup.reviewing_title'),
       description: strings('money.metamask_card.setup.reviewing_description'),
-      iconName: IconName.Info,
+      startAccessory: (
+        <IconAlert severity={IconAlertSeverity.Info} size={IconSize.Lg} />
+      ),
+      showCloseButton: false,
     });
-  }, [toastRef]);
+  }, []);
 
-  return { notifyKycRejected, notifyKycInReview };
+  return {
+    notifyKycRejected,
+    notifyKycInReview,
+    signOutOfRejectedKyc: signOutOnce,
+  };
 }

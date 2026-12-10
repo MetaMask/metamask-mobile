@@ -5,19 +5,35 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { Order, Position } from '@metamask/perps-controller';
+import {
+  PERPS_CONSTANTS,
+  PERPS_EVENT_VALUE,
+  type Order,
+  type Position,
+} from '@metamask/perps-controller';
 import React from 'react';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { ImpactMoment, playImpact } from '../../../../../../util/haptics';
+import Logger from '../../../../../../util/Logger';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
 import { usePerpsProPositionsPanelActions } from '../../../hooks/usePerpsProPositionsPanelActions';
+import {
+  selectPerpsEligibility,
+  selectPerpsNetwork,
+  selectPerpsProvider,
+} from '../../../selectors/perpsController';
+import { PERPS_SHARE_POSITION_SOURCE } from '../../PerpsSharePositionView/PerpsSharePositionView.constants';
 import PerpsProPositionCard from './PerpsProPositionCard';
 import PerpsProOrderCard from './PerpsProOrderCard';
 import PerpsProUnrealizedPnl from './PerpsProUnrealizedPnl';
 
 jest.mock('../../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 jest.mock('../../../../../../util/haptics');
+jest.mock('../../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn(), log: jest.fn() },
+}));
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -382,6 +398,58 @@ describe('usePerpsProPositionsPanelActions', () => {
     expect(playImpact).not.toHaveBeenCalled();
   });
 
+  it('logs error with source, active provider, and Perps network when a gated action throws', async () => {
+    (useSelector as jest.Mock).mockImplementation((selector: unknown) => {
+      if (selector === selectPerpsEligibility) {
+        return true;
+      }
+      if (selector === selectPerpsProvider) {
+        return 'hyperliquid';
+      }
+      if (selector === selectPerpsNetwork) {
+        return 'testnet';
+      }
+      return '0x123';
+    });
+    const error = new Error('navigation failed');
+    mockNavigateToClosePosition.mockImplementationOnce(() => {
+      throw error;
+    });
+
+    let actions:
+      | ReturnType<typeof usePerpsProPositionsPanelActions>
+      | undefined;
+    render(
+      <ActionHarness
+        onReady={(readyActions) => {
+          actions = readyActions;
+        }}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleClosePosition(position);
+    });
+
+    await waitFor(() => {
+      expect(Logger.error).toHaveBeenCalledWith(error, {
+        tags: {
+          feature: PERPS_CONSTANTS.FeatureName,
+          provider: 'hyperliquid',
+          network: 'testnet',
+        },
+        context: {
+          name: 'usePerpsProPositionsPanelActions.runGatedEligibleAction',
+          data: {
+            source: PERPS_EVENT_VALUE.SOURCE.CLOSE_POSITION_ACTION,
+            provider: 'hyperliquid',
+            network: 'testnet',
+          },
+        },
+      });
+    });
+  });
+
   it('opens reverse confirmation sheet for the selected position', async () => {
     let actions:
       | ReturnType<typeof usePerpsProPositionsPanelActions>
@@ -424,7 +492,11 @@ describe('usePerpsProPositionsPanelActions', () => {
       actions?.handleSharePosition(position);
     });
 
-    expect(mockSharePosition).toHaveBeenCalledWith(position, '2900');
+    expect(mockSharePosition).toHaveBeenCalledWith(
+      position,
+      '2900',
+      PERPS_SHARE_POSITION_SOURCE.PRO_POSITIONS_PANEL,
+    );
     expect(playImpact).toHaveBeenCalledWith(ImpactMoment.PageNavigation);
   });
 

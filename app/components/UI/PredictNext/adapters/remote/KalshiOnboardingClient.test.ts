@@ -8,7 +8,6 @@ import {
 import {
   onboardingSigningBase,
   onboardingSignatureParams,
-  VENUE_AUTHORIZATION_HEADER,
 } from './kalshiOnboardingSigner';
 
 const KEY = 'a1b2c3d4-1111-4222-8333-444455556666';
@@ -47,6 +46,7 @@ const clientWith = (
   const client = new KalshiOnboardingClient({
     baseUrl: 'https://predict.example',
     clientVersion: 'test',
+    clientPlatform: 'ios',
     fetch: fetchImpl,
     getBearerToken: async () => 'mm-token',
     getA2t: overrides.getA2t ?? (async () => CONTEXT.a2t),
@@ -109,6 +109,7 @@ describe('KalshiOnboardingClient', () => {
       '/v1/venues/kalshi/onboarding/onboarded',
     );
     expect(sent(fetchImpl, 0).headers.Authorization).toBe('Bearer mm-token');
+    expect(sent(fetchImpl, 0).headers['x-metamask-clientplatform']).toBe('ios');
     const decoded = envelope(fetchImpl, 0);
     expect(decoded.v).toBe(2);
     expect(decoded.signingProfileId).toBe('kalshi-demo-signing-v2');
@@ -160,33 +161,6 @@ describe('KalshiOnboardingClient', () => {
       { path: string; body: string; dto: Record<string, string> },
     ]
   >([
-    [
-      'link',
-      (client) => client.submitEmail('user@example.com', KEY),
-      {
-        path: '/trade-api/v2/isv/users/link',
-        body: '{"email":"user@example.com"}',
-        dto: { email: 'user@example.com', idempotencyKey: KEY },
-      },
-    ],
-    [
-      'link verify',
-      (client) => client.verifyCode('888888', KEY),
-      {
-        path: '/trade-api/v2/isv/users/link/verify',
-        body: '{"code":"888888"}',
-        dto: { code: '888888', idempotencyKey: KEY },
-      },
-    ],
-    [
-      'intent',
-      (client) => client.createIntent(KEY),
-      {
-        path: '/trade-api/v2/isv/enrollment/intents',
-        body: '',
-        dto: { idempotencyKey: KEY },
-      },
-    ],
     [
       'activate',
       (client) => client.activate('0xabc', 'base', KEY),
@@ -264,9 +238,9 @@ describe('KalshiOnboardingClient', () => {
     const fetchImpl = jest.fn();
     const { client } = clientWith(fetchImpl, { getA2t: async () => undefined });
 
-    await expect(
-      client.submitEmail('user@example.com', KEY),
-    ).rejects.toMatchObject({ rule: 'signing_unavailable' });
+    await expect(client.activate('0xabc', 'base', KEY)).rejects.toMatchObject({
+      rule: 'signing_unavailable',
+    });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -276,9 +250,9 @@ describe('KalshiOnboardingClient', () => {
       getDeviceKey: async () => null,
     });
 
-    await expect(
-      client.submitEmail('user@example.com', KEY),
-    ).rejects.toBeInstanceOf(KalshiOnboardingPolicyError);
+    await expect(client.activate('0xabc', 'base', KEY)).rejects.toBeInstanceOf(
+      KalshiOnboardingPolicyError,
+    );
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -286,10 +260,10 @@ describe('KalshiOnboardingClient', () => {
     const fetchImpl = jest
       .fn()
       .mockResolvedValueOnce(json(403, {}, 'venue_authorization_invalid'))
-      .mockResolvedValueOnce(response(204, ''));
+      .mockResolvedValueOnce(json(200, { intentStatus: 'ACTIVATED' }));
     const { client, signDeviceProof, invalidateA2t } = clientWith(fetchImpl);
 
-    await client.submitEmail('user@example.com', KEY);
+    await client.activate('0xabc', 'base', KEY);
 
     expect(invalidateA2t).toHaveBeenCalledTimes(1);
     expect(signDeviceProof).toHaveBeenCalledTimes(2);
@@ -300,10 +274,10 @@ describe('KalshiOnboardingClient', () => {
     const fetchImpl = jest
       .fn()
       .mockResolvedValueOnce(json(409, {}, 'venue_signature_expired'))
-      .mockResolvedValueOnce(response(204, ''));
+      .mockResolvedValueOnce(json(200, { intentStatus: 'ACTIVATED' }));
     const { client, signDeviceProof, invalidateA2t } = clientWith(fetchImpl);
 
-    await client.submitEmail('user@example.com', KEY);
+    await client.activate('0xabc', 'base', KEY);
 
     expect(invalidateA2t).not.toHaveBeenCalled();
     expect(signDeviceProof).toHaveBeenCalledTimes(2);
@@ -315,36 +289,11 @@ describe('KalshiOnboardingClient', () => {
       .mockResolvedValue(json(403, {}, 'venue_authorization_invalid'));
     const { client, signDeviceProof } = clientWith(fetchImpl);
 
-    await expect(
-      client.submitEmail('user@example.com', KEY),
-    ).rejects.toMatchObject({ code: 'venue_authorization_invalid' });
+    await expect(client.activate('0xabc', 'base', KEY)).rejects.toMatchObject({
+      code: 'venue_authorization_invalid',
+    });
     expect(signDeviceProof).toHaveBeenCalledTimes(2);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
-  it('calls demo KYC with the bearer and no device header', async () => {
-    const fetchImpl = jest
-      .fn()
-      .mockResolvedValueOnce(json(200, { state: 'approved' }));
-    const { client, signDeviceProof } = clientWith(fetchImpl);
-
-    await expect(client.runDemoKyc()).resolves.toEqual({ state: 'approved' });
-
-    expect(signDeviceProof).not.toHaveBeenCalled();
-    expect(sent(fetchImpl, 0).method).toBe('POST');
-    expect(sent(fetchImpl, 0).url).toContain('/demo-kyc');
-    expect(sent(fetchImpl, 0).headers[AUTH_HEADER]).toBeUndefined();
-  });
-
-  it('throws the body code for a rejected link', async () => {
-    const fetchImpl = jest
-      .fn()
-      .mockResolvedValueOnce(json(400, {}, 'onboarding_code_incorrect'));
-    const { client } = clientWith(fetchImpl);
-
-    await expect(client.verifyCode('000000', KEY)).rejects.toBeInstanceOf(
-      KalshiOnboardingHttpError,
-    );
   });
 
   it('builds the signing base with the branch component order', () => {

@@ -17,6 +17,8 @@ import {
   getRouteProbeTestId,
 } from '../../../../../../tests/component-view/render';
 import { CardHomeSelectors } from './CardHome.testIds';
+import { CardHomeStatusViewSelectors } from './components/CardHomeStatusView';
+import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import Cashback from '../Cashback/Cashback';
 import ChooseYourCard from '../ChooseYourCard/ChooseYourCard';
@@ -25,6 +27,7 @@ import { CashbackSelectors } from '../Cashback/Cashback.testIds';
 import { ChooseYourCardSelectors } from '../ChooseYourCard/ChooseYourCard.testIds';
 import { CardAuthenticationSelectors } from '../CardAuthentication/CardAuthentication.testIds';
 import { MoneyMetaMaskCardTestIds } from '../../../Money/components/MoneyMetaMaskCard/MoneyMetaMaskCard.testIds';
+import { deepMerge } from '../../../../../../tests/component-view/stateFixture';
 
 const mockGetCapabilities = jest.mocked(
   Engine.context.CardController.getCapabilities,
@@ -667,6 +670,67 @@ describe('CardHome', () => {
       ).toBeNull();
     });
 
+    const moneyAccountFunding = {
+      symbol: 'mUSD',
+      name: 'Money account',
+      address: LINKABLE_VEDA_ADDRESS,
+      walletAddress: LINKABLE_MONEY_ACCOUNT_ADDRESS,
+      decimals: 6,
+      chainId: 'eip155:143',
+      spendableBalance: '100.000000',
+      spendingCap: '100.000000',
+      priority: 1,
+      status: 'active',
+      fundingSourceType: 'moneyAccount',
+    } as const;
+
+    const moneyOnlyImmersveOverrides = (
+      cardHomeData: Record<string, unknown> = {},
+    ) =>
+      deepMerge(deepMerge(linkableCardHomeOverrides, historyOverrides), {
+        engine: {
+          backgroundState: {
+            CardController: {
+              activeProviderId: 'immersve' as const,
+              cardHomeData: {
+                primaryFundingAsset: moneyAccountFunding,
+                fundingAssets: [moneyAccountFunding],
+                ...cardHomeData,
+              },
+            },
+          },
+        },
+      });
+
+    it('hides transaction history for an Immersve card funded only by the Money Account', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides(),
+      });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.CARD_ART),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).toBeNull();
+      expect(view.queryByTestId(CardHomeSelectors.HOME_SEGMENTS)).toBeNull();
+    });
+
+    it('hides transaction history while a Money-only Immersve card is still being set up', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides({
+          actions: [{ type: 'enable_card' }],
+        }),
+      });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).toBeNull();
+    });
+
     it('opens Transaction history from See all', async () => {
       listTransactions.mockResolvedValue({ items: [recentTransaction] });
       const view = renderCardHomeView({
@@ -893,6 +957,120 @@ describe('CardHome', () => {
         await view.findByTestId(CardHomeSelectors.CARD_ART),
       ).toBeOnTheScreen();
       expect(view.queryByTestId(CardHomeSelectors.HOME_SEGMENTS)).toBeNull();
+    });
+  });
+
+  describe('Waiting view', () => {
+    const identityReviewOverrides: DeepPartial<RootState> = {
+      engine: {
+        backgroundState: {
+          CardController: {
+            // Nothing actionable, so identity review owns the screen.
+            cardHomeData: {
+              actions: [],
+              alerts: [{ type: 'kyc_pending', dismissable: false }],
+            },
+          },
+        },
+      },
+    };
+    const signedOutPendingOverrides: DeepPartial<RootState> = {
+      engine: {
+        backgroundState: {
+          CardController: { isAuthenticated: false },
+        },
+      },
+    };
+
+    it('shows the identity review copy while identity is in review', async () => {
+      const view = renderCardHomeView({ overrides: identityReviewOverrides });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.SETUP_PENDING_STATUS_VIEW),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByTestId(CardHomeStatusViewSelectors.TITLE),
+      ).toHaveTextContent(
+        strings('card.card_home.setup_pending.reviewing.title'),
+      );
+    });
+
+    it('refetches card data when the waiting view is pulled to refresh', async () => {
+      const fetchMock = Engine.context.CardController
+        .fetchCardHomeData as jest.Mock;
+      const view = renderCardHomeView({ overrides: identityReviewOverrides });
+      const scrollView = await view.findByTestId(
+        CardHomeStatusViewSelectors.SCROLL_VIEW,
+      );
+      const callsBeforeRefresh = fetchMock.mock.calls.length;
+
+      await act(async () => {
+        await scrollView.props.refreshControl.props.onRefresh();
+      });
+      await waitFor(() =>
+        expect(
+          view.getByTestId(CardHomeStatusViewSelectors.SCROLL_VIEW).props
+            .refreshControl.props.refreshing,
+        ).toBe(false),
+      );
+
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBeforeRefresh),
+      );
+    });
+
+    it('shows the signed-out pending copy without card actions', async () => {
+      const view = renderCardHomeView({
+        initialParams: { fromKycPending: true },
+        overrides: signedOutPendingOverrides,
+      });
+
+      expect(
+        await view.findByTestId(CardHomeStatusViewSelectors.TITLE),
+      ).toHaveTextContent(
+        strings('card.card_home.setup_pending.signed_out_pending.title'),
+      );
+      expect(
+        view.queryByTestId(CardHomeSelectors.ADD_FUNDS_BUTTON),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('dims the card art while signed out during identity review', async () => {
+      const view = renderCardHomeView({
+        initialParams: { fromKycPending: true },
+        overrides: signedOutPendingOverrides,
+      });
+
+      expect(await view.findByTestId(CardHomeSelectors.CARD_ART)).toHaveStyle({
+        opacity: 0.5,
+      });
+    });
+
+    it('opens Card login from the signed-out waiting view', async () => {
+      const view = renderCardHomeView({
+        initialParams: { fromKycPending: true },
+        overrides: signedOutPendingOverrides,
+        extraRoutes: [
+          {
+            name: Routes.CARD.AUTHENTICATION,
+            Component: CardAuthentication,
+          },
+        ],
+      });
+
+      const logIn = await view.findByTestId(
+        CardHomeSelectors.SETUP_PENDING_LOG_IN_BUTTON,
+      );
+      // The button takes presses once its entrance step has played.
+      await waitFor(() => expect(logIn).toBeEnabled());
+      fireEvent.press(logIn);
+
+      expect(
+        await view.findByTestId(CardAuthenticationSelectors.COUNTRY_SELECT),
+      ).toBeOnTheScreen();
     });
   });
 
