@@ -12,9 +12,8 @@ import {
 /**
  * Whether a period-end cancellation is still inside its end date.
  *
- * This is the date-row check. It does not ask whether Resume is offered, so
- * a past-due, paused, unpaid, or awaiting-funds plan that is still scheduled
- * to end keeps "Ends on".
+ * This is the date-row check and does not filter by subscription status, so
+ * any plan scheduled to end keeps "Ends on" while `currentPeriodEnd` is ahead.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -116,9 +115,9 @@ export type MembershipManageAction =
  * Which manage row the Membership screen should show.
  *
  * Resume while a period-end cancellation can still be reversed. Hide the row
- * once that window has closed, and while a payment problem blocks resume.
- * When the server refuses cancellation, show the Cancel row disabled.
- * Otherwise offer cancel.
+ * when `cancelAtPeriodEnd` is set but the window has closed or the plan is
+ * already `canceled`. When the server refuses cancellation, show the Cancel
+ * row disabled. Otherwise offer cancel.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
