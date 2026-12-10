@@ -26,9 +26,12 @@ import {
   refreshKalshiStep,
 } from '../../kalshiFlow';
 import {
+  getKalshiLinkOutcome,
   isAal2TokenRequiredError,
-  shouldRefreshAfter,
+  isStepStale,
+  type KalshiLinkOutcome,
 } from '../../kalshiErrors';
+import KalshiLinkOutcomePage from '../../components/KalshiLinkOutcomePage';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 
 interface EmailLinkStepProps {
@@ -44,6 +47,11 @@ interface SendOptions {
 /**
  * The Kalshi email step. The first code goes to the verified MetaMask email
  * when the page opens. Later codes need "Resend code", even after reopening.
+ *
+ * A code Kalshi accepts for an account it won't link stops here with a
+ * message. An account that never finished signing up goes to Continue on
+ * Kalshi. When Kalshi's binding changed during the link, the link starts
+ * again with a new code, to this email or another one.
  */
 const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   const { verify } = useKalshiMfa(mfaSession);
@@ -66,6 +74,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       : sentAt + KALSHI_RESEND_COOLDOWN_MS;
   });
   const autoSendTried = useRef(false);
+  const [outcome, setOutcome] = useState<KalshiLinkOutcome>();
 
   // Read the verified email from MetaMask Auth when the session lacks one.
   useEffect(() => {
@@ -111,7 +120,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
         return false;
       }
       logKalshiError(caught);
-      if (shouldRefreshAfter(caught)) {
+      if (isStepStale(caught)) {
         await refreshKalshiStep();
         return false;
       }
@@ -228,6 +237,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
         setEmailSent(true);
         setEditingEmail(false);
         setCodeEmail(email);
+        setOutcome(undefined);
         mfaSession.setEmail(email);
       });
       return completed && sent;
@@ -298,9 +308,29 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       );
       return undefined;
     } catch (caught) {
+      const linkOutcome = getKalshiLinkOutcome(caught);
+      if (linkOutcome) {
+        setOutcome(linkOutcome);
+        return undefined;
+      }
       return errorMessage(caught);
     }
   };
+
+  // A new code on the session starts a new users/link, so either send leaves.
+  if (outcome && !editingEmail) {
+    return (
+      <KalshiLinkOutcomePage
+        outcome={outcome}
+        onBack={onBack}
+        busy={isSendingCode}
+        onStartAgain={() => {
+          void sendCodeToCodeEmail();
+        }}
+        onUseDifferentEmail={() => setEditingEmail(true)}
+      />
+    );
+  }
 
   if (editingEmail && codeEmail !== undefined) {
     return (

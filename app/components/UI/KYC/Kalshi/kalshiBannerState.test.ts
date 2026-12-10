@@ -29,6 +29,7 @@ describe('getKalshiBannerState', () => {
   it.each([
     [undefined, undefined, 'getStarted'],
     [null, null, 'getStarted'],
+    ['kalshi_mfa_challenge', 'none', 'needMoreInfo'],
     ['sumsub', 'none', 'needMoreInfo'],
     ['sumsub', 'retry', 'stepUp'],
     ['decision', 'retry', 'needMoreInfo'],

@@ -18,4 +18,6 @@ export type KycStepMetadata<Id extends KycStep> = Extract<
 export const getStepMetadata = <Id extends KycStep>(
   step: KycStepObject | null | undefined,
   id: Id,
-): KycStepMetadata<Id> => (step?.id === id ? step.metadata : undefined);
+): KycStepMetadata<Id> =>
+  // `step.id === id` does not narrow `step` while `Id` is generic.
+  (step?.id === id ? step.metadata : undefined) as KycStepMetadata<Id>;
