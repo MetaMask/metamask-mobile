@@ -273,7 +273,7 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
     () => (
       <Fragment>
         {selectedAccountGroup ? (
-          <Box className="flex-1">
+          <Box className="shrink">
             <AccountListBalanceProviders>
               <MultichainAccountSelectorList
                 onSelectAccount={_onSelectMultichainAccount}
@@ -285,6 +285,7 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
                 hideSearch
                 hideBalance
                 hideSectionHeaders
+                contentSized
                 onAccountMenuPress={handleAccountMenuPress}
                 isLinkedAccount
               />
