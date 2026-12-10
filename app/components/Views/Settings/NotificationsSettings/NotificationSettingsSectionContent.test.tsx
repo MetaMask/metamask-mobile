@@ -21,7 +21,6 @@ import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEvent
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
-import Engine from '../../../../core/Engine';
 import { updateBgState } from '../../../../core/redux/slices/engine';
 import type {
   NotificationPreferences,
@@ -34,11 +33,18 @@ import {
 } from '../../../../util/test/marketingConsentState';
 
 const mockMessengerCall = jest.fn();
+const mockEngineState: {
+  AnalyticsController?: ReturnType<
+    typeof analyticsControllerWithMarketingConsent
+  >;
+} = {};
 jest.mock('../../../../core/Engine', () => ({
   controllerMessenger: {
     call: (...args: unknown[]) => mockMessengerCall(...args),
   },
-  state: {},
+  get state() {
+    return mockEngineState;
+  },
 }));
 
 jest.mock('./hooks/useNotificationStoragePreferences');
@@ -157,7 +163,7 @@ const renderContent = (
 describe('NotificationSettingsSectionContent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    Engine.state = {};
+    delete mockEngineState.AnalyticsController;
     mockUpdateSectionChannel.mockResolvedValue(undefined);
     mockMessengerCall.mockResolvedValue(undefined);
     mockIsAnalyticsEnabled.mockReturnValue(true);
@@ -562,7 +568,7 @@ describe('NotificationSettingsSectionContent', () => {
       const { store } = renderContent({ type: 'marketing' });
       mockMessengerCall.mockImplementation(async (action: string) => {
         if (action === SET_MARKETING_CONSENT_ACTION) {
-          Engine.state.AnalyticsController =
+          mockEngineState.AnalyticsController =
             analyticsControllerWithMarketingConsent(true);
           store.dispatch(updateBgState({ key: 'AnalyticsController' }));
         }
@@ -613,7 +619,7 @@ describe('NotificationSettingsSectionContent', () => {
       });
 
       await act(async () => {
-        Engine.state.AnalyticsController =
+        mockEngineState.AnalyticsController =
           analyticsControllerWithMarketingConsent(true);
         store.dispatch(updateBgState({ key: 'AnalyticsController' }));
       });
