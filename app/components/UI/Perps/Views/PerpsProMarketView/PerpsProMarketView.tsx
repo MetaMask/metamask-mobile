@@ -52,6 +52,9 @@ import { useMinimumOrderAmount, usePerpsMarketData } from '../../hooks';
 import { usePerpsLiveAccount } from '../../hooks/stream';
 import { usePerpsChartInteractions } from '../../hooks/usePerpsChartInteractions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
+import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
+import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
+import { getCrossMarginSummaryProperties } from '../../utils/crossMarginAnalytics';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import {
   type PerpsMarketDetailSectionState,
@@ -496,14 +499,43 @@ const PerpsProMarketView = ({
     isInitialLoading: isLoadingAccount,
     deliveryRevision: accountDeliveryRevision = 0,
   } = usePerpsLiveAccount();
-  const { tone: crossMarginTone } = usePerpsCrossMarginSummary();
-
-  const handleWalletPress = useCallback(() => {
-    setIsBalanceSheetVisible(true);
-  }, []);
+  const {
+    tone: crossMarginTone,
+    accountRatio: crossMarginRatio,
+    accountLeverage: crossAccountLeverage,
+  } = usePerpsCrossMarginSummary();
+  // The header badges the wallet button only for an alert tier.
+  const healthChipTier = getCrossMarginRatioAlert(crossMarginTone);
+  const healthChipProperties = useMemo(
+    () => ({
+      [PERPS_EVENT_PROPERTY.RATIO_TIER]: healthChipTier,
+      ...getCrossMarginSummaryProperties({
+        accountRatio: crossMarginRatio,
+        accountLeverage: crossAccountLeverage,
+      }),
+    }),
+    [crossAccountLeverage, crossMarginRatio, healthChipTier],
+  );
+  usePerpsCrossMarginTierTracking({
+    interactionType:
+      PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_HEALTH_CHIP_SHOWN,
+    tier: healthChipTier,
+    properties: healthChipProperties,
+  });
 
   const appNavigation = useNavigation<AppNavigationProp>();
   const { track } = usePerpsEventTracking();
+
+  const handleWalletPress = useCallback(() => {
+    setIsBalanceSheetVisible(true);
+    if (healthChipTier) {
+      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_HEALTH_CHIP_TAPPED,
+        ...healthChipProperties,
+      });
+    }
+  }, [healthChipProperties, healthChipTier, track]);
 
   const handleHistoryPress = useCallback(() => {
     appNavigation.navigate(Routes.PERPS.ACTIVITY, {

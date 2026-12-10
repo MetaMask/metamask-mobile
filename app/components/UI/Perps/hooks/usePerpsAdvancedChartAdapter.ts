@@ -31,17 +31,6 @@ export const INTERVAL_MS: Partial<Record<string, number>> = {
   '1M': 30 * 24 * 60 * 60_000,
 };
 
-export const PREWARM_CANDLE_PERIODS = [
-  CandlePeriod.OneMinute,
-  CandlePeriod.ThreeMinutes,
-  CandlePeriod.FiveMinutes,
-  CandlePeriod.FifteenMinutes,
-  CandlePeriod.OneHour,
-  CandlePeriod.FourHours,
-  CandlePeriod.OneDay,
-  CandlePeriod.OneWeek,
-] as const;
-
 /**
  * Converts Perps CandleData candles (string-typed OHLCV) to OHLCVBar[].
  * Drops any bar whose numeric fields are non-finite after parsing.
@@ -152,18 +141,18 @@ export function usePerpsAdvancedChartAdapter({
       return;
     }
 
-    PREWARM_CANDLE_PERIODS.forEach((period) => {
-      stream.candles
-        .prewarmCandles(symbol, period, TimeDuration.OneWeek, false, providerId)
-        .catch((error: unknown) => {
-          DevLogger.log('usePerpsAdvancedChartAdapter: prewarm failed', {
-            symbol,
-            interval: period as string,
-            error: error instanceof Error ? error.message : String(error),
-          });
+    // Only the selected period: prewarming every period competes with it for
+    // network and JS time, and switching periods fetches on demand.
+    stream.candles
+      .prewarmCandles(symbol, interval, TimeDuration.OneWeek, false, providerId)
+      .catch((error: unknown) => {
+        DevLogger.log('usePerpsAdvancedChartAdapter: prewarm failed', {
+          symbol,
+          interval: interval as string,
+          error: error instanceof Error ? error.message : String(error),
         });
-    });
-  }, [symbol, stream, providerId]);
+      });
+  }, [symbol, interval, stream, providerId]);
 
   useEffect(() => {
     // Clear the prior series so an empty response cannot leave old bars in state.

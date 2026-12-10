@@ -9,6 +9,9 @@ import {
   ButtonSize,
   ButtonVariant,
   IconName,
+  Text,
+  TextColor,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -19,6 +22,8 @@ import { ProHubDetailTestIds } from './ProHubDetail.testIds';
 export interface ProHubDetailCta {
   label: string;
   onPress: () => void;
+  /** Optional caption shown centered above the button. */
+  hint?: string;
 }
 
 interface ProHubDetailLayoutProps {
@@ -81,7 +86,17 @@ const ProHubDetailLayout = ({
       </ScrollView>
 
       {cta ? (
-        <Box className="p-4">
+        <Box className="gap-y-3 p-4">
+          {cta.hint ? (
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              className="text-center"
+              testID={ProHubDetailTestIds.CTA_HINT(testID)}
+            >
+              {cta.hint}
+            </Text>
+          ) : null}
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

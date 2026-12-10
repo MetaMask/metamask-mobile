@@ -26,10 +26,19 @@ jest.mock('../../../../../../locales/i18n', () => ({
   I18nEvents: { addListener: jest.fn() },
 }));
 
-const mockUseParamsReturn = {
+const mockUseParamsReturn: {
+  quote: { quoteId: string; fiatAmount: number };
+  previousFormData: unknown;
+  headlessSessionId?: string;
+} = {
   quote: { quoteId: 'test-quote-id', fiatAmount: 100 },
-  previousFormData: undefined as unknown,
+  previousFormData: undefined,
 };
+
+const mockGetSession = jest.fn();
+jest.mock('../../headless/sessionRegistry', () => ({
+  getSession: (...args: unknown[]) => mockGetSession(...args),
+}));
 
 jest.mock('../../../../../util/navigation/navUtils', () => ({
   createNavigationDetails:
@@ -534,6 +543,46 @@ describe('V2BasicInfo', () => {
         assetId: 'eip155:1/erc20:0xmock',
       });
     });
+  });
+
+  it('prefers the headless session assetId over selectedToken on logout', async () => {
+    mockUseParamsReturn.previousFormData = validPreviousFormData;
+    mockUseParamsReturn.headlessSessionId = 'headless-buy-basic-info';
+    mockGetSession.mockReturnValue({
+      params: { assetId: 'eip155:143/erc20:0xheadless' },
+    });
+    mockPatchUser.mockRejectedValue(transakPhoneRegisteredError);
+    mockLogoutFromProvider.mockResolvedValue(undefined);
+
+    try {
+      const { getByTestId } = renderWithTheme(<V2BasicInfo />);
+
+      fireEvent.changeText(getByTestId('ssn-input'), '123-45-6789');
+
+      await act(async () => {
+        fireEvent.press(getByTestId('continue-button'));
+      });
+
+      await waitFor(() => {
+        expect(getByTestId('basic-info-logout-button')).toBeOnTheScreen();
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('basic-info-logout-button'));
+      });
+
+      await waitFor(() => {
+        expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
+        expect(mockNavigate).toHaveBeenCalledWith('MockRoute', {
+          headlessSessionId: 'headless-buy-basic-info',
+          amount: '100',
+          assetId: 'eip155:143/erc20:0xheadless',
+        });
+      });
+    } finally {
+      delete mockUseParamsReturn.headlessSessionId;
+      mockGetSession.mockReset();
+    }
   });
 
   it('does not render SSN field for non-US region (GB)', () => {

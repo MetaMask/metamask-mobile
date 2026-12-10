@@ -26,9 +26,7 @@ export interface PackDetailParams {
 }
 
 export interface BuySheetParams {
-  packCode: string;
-  name: string;
-  priceUsd: number;
+  packType: string;
 }
 
 export type RevealedCardParams = { cardId: string } | { mockPurchase: true };

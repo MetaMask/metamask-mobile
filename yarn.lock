@@ -9750,11 +9750,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/client-mcp-core@npm:^0.16.1":
-  version: 0.16.1
-  resolution: "@metamask/client-mcp-core@npm:0.16.1"
+"@metamask/client-mcp-core@npm:^0.17.0":
+  version: 0.17.0
+  resolution: "@metamask/client-mcp-core@npm:0.17.0"
   dependencies:
-    "@metamask/device-mcp": "npm:^0.10.0"
+    "@metamask/device-mcp": "npm:^0.11.0"
     cosmiconfig: "npm:^9.0.0"
     express: "npm:^5.2.1"
     zod: "npm:^4.4.3"
@@ -9763,7 +9763,7 @@ __metadata:
     playwright: ^1.49.0
   bin:
     mm: ./dist/cli/mm.cjs
-  checksum: 10/ad45b9a696350fc0ec384ac42e6605403291d626474d0d51232e7b7e60b9ff898f8376ec2fc884e566de45fbffbe03596c2b71d77052b6adaf58c83fa227f37e
+  checksum: 10/03f53203d0d9c78522b4c4d110d51be5b09757cbd3a490c35b1466cfe7d2bb772eb6afcce91e4f30b5b5c065e6e627671d8dde97ace77bb1fa871af94ace0fb8
   languageName: node
   linkType: hard
 
@@ -9991,15 +9991,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/device-mcp@npm:^0.10.0":
-  version: 0.10.0
-  resolution: "@metamask/device-mcp@npm:0.10.0"
+"@metamask/device-mcp@npm:^0.11.0":
+  version: 0.11.0
+  resolution: "@metamask/device-mcp@npm:0.11.0"
   dependencies:
     "@modelcontextprotocol/sdk": "npm:^1.32.0"
     zod: "npm:^4.6.6"
   bin:
     device-mcp: ./dist/cli/device-mcp.mjs
-  checksum: 10/6e028567cb1d63d0777be410cf6f31838d5a645bf1c53d738ef895b105bd47abf361350625d7a93dba374c8a27b62546838e571d2a890ad1eb27a749d0bc015e
+  checksum: 10/891d97afabef373b51f6745ad291d4b44842433cd30f22ecf1eafffa8f0245c2dcfd0520c333e3a46722a43301c60312c5007a9b206038f041292b6cba2cac8f
   languageName: node
   linkType: hard
 
@@ -10759,9 +10759,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/kyc-controller@npm:^4.0.0":
-  version: 4.0.0
-  resolution: "@metamask/kyc-controller@npm:4.0.0"
+"@metamask/kyc-controller@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "@metamask/kyc-controller@npm:5.0.0"
   dependencies:
     "@metamask/authenticated-user-storage": "npm:^4.3.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -10776,7 +10776,7 @@ __metadata:
     "@noble/ciphers": "npm:^1.3.0"
     "@scure/base": "npm:^2.4.0"
     "@tanstack/query-core": "npm:^5.108.4"
-  checksum: 10/43552b5580ab3608612e413051c8980103f115d2c1b33c0a9e0693607ce6248d88bb36b4c6509c2ae6be7cbb25166122c1b953d899681271dbfba1964beaa64a
+  checksum: 10/d2671f67d6ffc4fd20a38d1f0efe549d0422054fa010d3ec767fb91d420a17cf21c37297009e60543e074d6680d00d3b291ef1ac9f872f0e3b5aee0bce212f39
   languageName: node
   linkType: hard
 
@@ -11381,39 +11381,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@npm:26.2.0":
-  version: 26.2.0
-  resolution: "@metamask/perps-controller@npm:26.2.0"
+"@metamask/perps-controller@npm:^28.0.0":
+  version: 28.0.0
+  resolution: "@metamask/perps-controller@npm:28.0.0"
   dependencies:
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
+    "@metamask/utils": "npm:^12.1.0"
     "@nktkas/hyperliquid": "npm:^0.33.3"
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/9bfd88879961e5f972e5c48e3a36ae05b9a585c8f01cbc7c7732bdef0fd687fca85f8c601fcb51fc26b2c98ef8e50b0abb6f5f7d45449108226e3abc3e2187ea
-  languageName: node
-  linkType: hard
-
-"@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch":
-  version: 26.2.0
-  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch::version=26.2.0&hash=bbee30"
-  dependencies:
-    "@metamask/abi-utils": "npm:^3.0.0"
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
-    "@nktkas/hyperliquid": "npm:^0.33.3"
-    bignumber.js: "npm:^9.1.2"
-    reselect: "npm:^5.3.0"
-    uuid: "npm:^14.0.3"
-  checksum: 10/4b7d4a6708121e422c30f57efe82b1585350085f6d5a50eb404ae172d4e211b017f2010cb23e4e4b7e12cdd6f779ae16e5631d193dbc74d96d4a8cd603fa1784
+  checksum: 10/014f9817ec1af2a37c02483af73f4752b2ebc848dd60d92032bfa5382c789e5b5f5fb8c1bd0b17a283090661cee505068933a58f27504f16d00111500bee6507
   languageName: node
   linkType: hard
 
@@ -11643,7 +11625,7 @@ __metadata:
 
 "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch":
   version: 31.0.0
-  resolution: "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch::version=31.0.0&hash=2933c4"
+  resolution: "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch::version=31.0.0&hash=22e7b9"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
@@ -11655,7 +11637,7 @@ __metadata:
     "@metamask/utils": "npm:^12.0.2"
     bignumber.js: "npm:^9.1.2"
     fast-deep-equal: "npm:^3.1.3"
-  checksum: 10/2da305f0485d79663bc2f99fa9fef708736c52c5be1eb3024133992ba363d0cfd9f44a8f883fe8fd964d469549ce9ec9d0425e18e98ab0c04810912dedd25ba4
+  checksum: 10/8b2013af103b457ea5b24718f648f3bde839ed393b838caa9356961e15bcd6da2fd27456acca91d84d07d25aba1350ed12f87b67af4a409c6b44cc59c1e16bb0
   languageName: node
   linkType: hard
 
@@ -27115,27 +27097,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cross-spawn@npm:6.0.7":
-  version: 6.0.7
-  resolution: "cross-spawn@npm:6.0.7"
+"cross-spawn@npm:6.0.8":
+  version: 6.0.8
+  resolution: "cross-spawn@npm:6.0.8"
   dependencies:
     nice-try: "npm:^1.0.4"
     path-key: "npm:^2.0.1"
     semver: "npm:^5.5.0"
     shebang-command: "npm:^1.2.0"
     which: "npm:^1.2.9"
-  checksum: 10/3503a57bdc22ff371b685a4fef0760182fff3c39d548db6f556495de8b45200cfc70fd422505a14a79bc76c5a0c66b031dd14ee9205c1188f04202eb6b1bfc75
+  checksum: 10/31df9cd63a8f8e72a529ecc214dcf565abb6a87580297c1d1c518e1712366e6ff8bda860384ab9c4cb6bc0d41a246ae1f66e6577ec6cfc1866cc620b10962567
   languageName: node
   linkType: hard
 
-"cross-spawn@npm:7.1.0":
-  version: 7.1.0
-  resolution: "cross-spawn@npm:7.1.0"
+"cross-spawn@npm:7.1.1":
+  version: 7.1.1
+  resolution: "cross-spawn@npm:7.1.1"
   dependencies:
     path-key: "npm:^3.1.0"
     shebang-command: "npm:^2.0.0"
     which: "npm:^2.0.1"
-  checksum: 10/9a280f57b04820f42be1bc14092181e4e6395b2e5f980c97ca3ef45d149e35ddeaedc9ccca5febefc1730c51911ff231b03374852f9f022ed544448e240fc8c5
+  checksum: 10/99b45856209acd701278123356c748f42ff3e3d1ba6a55b1333a46b99a4d328c1658d8570e7de4c5d5e50e350ee42bd248da478645b1d1d020092d63ee53da96
   languageName: node
   linkType: hard
 
@@ -32667,7 +32649,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^7.1.3, glob@npm:^7.1.4, glob@npm:^7.1.6":
+"glob@npm:^7.1.3, glob@npm:^7.1.6":
   version: 7.2.3
   resolution: "glob@npm:7.2.3"
   dependencies:
@@ -37740,7 +37722,7 @@ __metadata:
     "@metamask/chomp-api-service": "npm:^7.1.0"
     "@metamask/claims-controller": "npm:^1.1.0"
     "@metamask/client-controller": "npm:^2.0.0"
-    "@metamask/client-mcp-core": "npm:^0.16.1"
+    "@metamask/client-mcp-core": "npm:^0.17.0"
     "@metamask/client-utils": "npm:^3.5.0"
     "@metamask/compliance-controller": "npm:3.0.0"
     "@metamask/config-registry-controller": "npm:^6.0.0"
@@ -37754,7 +37736,7 @@ __metadata:
     "@metamask/design-system-shared": "npm:@metamask-previews/design-system-shared@0.48.0-preview-ff45741"
     "@metamask/design-system-twrnc-preset": "patch:@metamask-previews/design-system-twrnc-preset@npm%3A0.14.0-preview-ff45741#~/.yarn/patches/@metamask-previews-design-system-twrnc-preset-npm-0.14.0-preview-ff45741-edb07d28bc.patch"
     "@metamask/design-tokens": "npm:@metamask-previews/design-tokens@13.0.0-preview-ff45741"
-    "@metamask/device-mcp": "npm:^0.10.0"
+    "@metamask/device-mcp": "npm:^0.11.0"
     "@metamask/earn-controller": "npm:^13.1.0"
     "@metamask/eip-5792-middleware": "npm:^4.1.1"
     "@metamask/eip1193-permission-middleware": "npm:^3.1.1"
@@ -37790,7 +37772,7 @@ __metadata:
     "@metamask/keyring-internal-api": "npm:^12.1.2"
     "@metamask/keyring-sdk": "npm:^4.3.0"
     "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/kyc-controller": "npm:^4.0.0"
+    "@metamask/kyc-controller": "npm:^5.0.0"
     "@metamask/logging-controller": "npm:^10.0.0"
     "@metamask/message-signing-snap": "npm:^1.1.2"
     "@metamask/messenger": "npm:^3.0.0"
@@ -37819,7 +37801,7 @@ __metadata:
     "@metamask/notification-services-controller": "npm:^29.0.3"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
-    "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch"
+    "@metamask/perps-controller": "npm:^28.0.0"
     "@metamask/phishing-controller": "npm:^18.3.1"
     "@metamask/platform-api-docs": "npm:^0.2.1"
     "@metamask/post-message-stream": "npm:^10.0.0"
@@ -48628,14 +48610,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"test-exclude@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "test-exclude@npm:6.0.0"
+"test-exclude@npm:8.0.0":
+  version: 8.0.0
+  resolution: "test-exclude@npm:8.0.0"
   dependencies:
     "@istanbuljs/schema": "npm:^0.1.2"
-    glob: "npm:^7.1.4"
-    minimatch: "npm:^3.0.4"
-  checksum: 10/8fccb2cb6c8fcb6bb4115394feb833f8b6cf4b9503ec2485c2c90febf435cac62abe882a0c5c51a37b9bbe70640cdd05acf5f45e486ac4583389f4b0855f69e5
+    glob: "npm:^13.0.6"
+    minimatch: "npm:^10.2.2"
+  checksum: 10/4f16902c4bc91f62678ba64f8a36f70661ae0009d7c480bee4a0befaf9a1118b2925293cec6dde13ceb892a7ab9d71cd5387874a8c91cc05904c45b46fe13831
   languageName: node
   linkType: hard
 
@@ -51003,14 +50985,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"websocket-driver@npm:0.8.2":
-  version: 0.8.2
-  resolution: "websocket-driver@npm:0.8.2"
+"websocket-driver@npm:0.8.3":
+  version: 0.8.3
+  resolution: "websocket-driver@npm:0.8.3"
   dependencies:
     http-parser-js: "npm:>=0.5.1"
     safe-buffer: "npm:>=5.1.0"
     websocket-extensions: "npm:>=0.2.0"
-  checksum: 10/84c02ec1eb143c5038268ffb476901eaf82675a2cc85f7e81f50ba54efcd4d688cd147c3f2f39d0b6f8807108b58dd1d971b4386f1141bf99543e06b7ff147a5
+  checksum: 10/af557768267425c4b89283cf4447bf6da44d4ca4a4210021c1e1373a50db53245e5e2599b82768d9a9a45f36ad0909693b3c39d7ad4b726d987bfc760f7ab597
   languageName: node
   linkType: hard
 

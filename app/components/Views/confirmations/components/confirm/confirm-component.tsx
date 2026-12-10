@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
@@ -73,6 +74,7 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
@@ -139,6 +141,11 @@ export interface ConfirmationParams {
   };
   /** Funding intent for this confirmation. Set by the Money add-funds sheet. */
   depositIntent?: MoneyAccountDepositIntent;
+  /**
+   * Exchange the Perps amount screen should open on. Set by a home balance
+   * row so deposit and withdraw are already that venue.
+   */
+  perpsProvider?: PerpsProviderType;
 }
 
 /**
