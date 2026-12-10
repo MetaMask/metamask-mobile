@@ -89,36 +89,17 @@ describe('OriginProvenance', () => {
       );
     });
 
-    it.each(['a.example.com', 'host.example/path#', 'user@host.example', '..'])(
-      'keeps the reserved domain as the only parent domain for id %s',
-      (id) => {
-        const { hostname } = new URL(getConnectionOrigin(id));
-
-        expect(hostname.endsWith('.connection.invalid')).toBe(true);
-        expect(hostname.split('.')).toHaveLength(3);
-      },
-    );
-
-    it('falls back to a valid host label for empty or punctuation-only ids', () => {
-      expect(getConnectionOrigin('')).toBe(
-        'https://unknown.connection.invalid',
-      );
-      expect(getConnectionOrigin('---')).toBe(
-        'https://unknown.connection.invalid',
-      );
-    });
-
-    it('trims leading/trailing hyphens and caps the host label at 63 characters', () => {
-      expect(getConnectionOrigin('-abc-')).toBe(
-        'https://abc.connection.invalid',
-      );
-
-      const { hostname } = new URL(getConnectionOrigin('a'.repeat(80)));
-      const [label] = hostname.split('.');
-
-      expect(label).toHaveLength(63);
-      expect(getConnectionOrigin(`${'a'.repeat(62)}-b`)).toBe(
-        `https://${'a'.repeat(62)}.connection.invalid`,
+    it.each([
+      'a.example.com',
+      'host.example/path#',
+      'user@host.example',
+      '..',
+      '',
+      '---',
+      'a'.repeat(80),
+    ])('rejects a non-UUID connection id %s', (id) => {
+      expect(() => getConnectionOrigin(id)).toThrow(
+        'getConnectionOrigin: connection id must be a UUID',
       );
     });
   });

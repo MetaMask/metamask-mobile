@@ -1,4 +1,5 @@
 import AppConstants from '../AppConstants';
+import { isUUID } from '../SDKConnect/utils/isUUID';
 
 /**
  * Remote transports over which a dapp can connect without the wallet being
@@ -137,20 +138,19 @@ export function getOriginProvenance(
  */
 const CONNECTION_ORIGIN_DOMAIN = 'connection.invalid';
 
+// TODO: Switch MetaMask Connect to the raw channel id once Solana and Tron
+// Snaps consume originMetadata and SnapController.handleRequest accepts
+// non-URL origins for protocol Snaps.
 /**
- * URL-shaped request origin derived from a connection id, for consumers that
- * require the origin to be a URL (for example Snaps). The connection id is the
- * only input and is reduced to a single host label, so the result identifies
- * the connection and never a site.
+ * URL-shaped request origin derived from a UUID connection id, for consumers
+ * that require the origin to be a URL (for example Snaps). Rejects non-UUID
+ * inputs so distinct connections always map to distinct origins.
  */
 export function getConnectionOrigin(connectionId: string): string {
-  const label = connectionId
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/gu, '-')
-    .replace(/^-+|-+$/gu, '')
-    .slice(0, 63)
-    .replace(/-+$/gu, '');
-  return `https://${label || 'unknown'}.${CONNECTION_ORIGIN_DOMAIN}`;
+  if (!isUUID(connectionId)) {
+    throw new Error('getConnectionOrigin: connection id must be a UUID');
+  }
+  return `https://${connectionId.toLowerCase()}.${CONNECTION_ORIGIN_DOMAIN}`;
 }
 
 /**
