@@ -202,6 +202,31 @@ describe('checkDepositPlan', () => {
   describe('expiry', () => {
     const expiringIn = (ms: number) => new Date(NOW + ms).toISOString();
 
+    it.each([-180_000, 180_000])(
+      'advances server time with device clock skew of %i ms',
+      (skew) => {
+        const operation = {
+          ...deposit({ planExpiresAt: expiringIn(180_000) }),
+          actions: { cancellable: true, resumable: true },
+          serverTime: expiringIn(0) as PredictTimestamp,
+          receivedAt: NOW + skew,
+        };
+
+        expect(
+          checkDepositPlan(operation, {
+            ...expected(),
+            now: NOW + skew + 59_999,
+          }).ok,
+        ).toBe(true);
+        expect(
+          checkDepositPlan(operation, {
+            ...expected(),
+            now: NOW + skew + 60_000,
+          }),
+        ).toEqual({ ok: false, reason: 'expiry' });
+      },
+    );
+
     it('accepts a plan with just over two minutes left', () => {
       expect(
         checkDepositPlan(

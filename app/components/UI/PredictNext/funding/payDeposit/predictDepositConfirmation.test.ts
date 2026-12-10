@@ -319,8 +319,13 @@ describe('confirmPredictDepositSubmit', () => {
     expect(session?.deposit?.next).toMatchObject({ planExpiresAt });
   });
 
-  it('forgets the client operation so the next Continue cancels the dead deposit', async () => {
-    messengerCall().mockResolvedValue({ ...PAY_DEPOSIT, status: 'processing' });
+  it('forgets the create key but only reads the same operation if its transfer is processing', async () => {
+    messengerCall().mockResolvedValue({
+      ...PAY_DEPOSIT,
+      status: 'processing',
+      next: { kind: 'wait', reason: 'processing_transfer' },
+      actions: { cancellable: false, resumable: false },
+    });
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
       expired(),
@@ -329,36 +334,23 @@ describe('confirmPredictDepositSubmit', () => {
       getPayDepositSession(PAY_TRANSACTION_ID)?.clientOperation,
     ).toBeUndefined();
 
-    messengerCall().mockReset();
-    messengerCall()
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(
-        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS),
-      );
+    messengerCall().mockClear();
 
     await expect(
       preparePredictDepositTransfer(transaction, '25.50'),
     ).rejects.toThrow(copy('pay_errors.in_progress'));
 
-    expect(messengerCall()).toHaveBeenNthCalledWith(
-      1,
-      'PredictFundingService:cancelDeposit',
+    expect(messengerCall()).toHaveBeenCalledTimes(1);
+    expect(messengerCall()).toHaveBeenCalledWith(
+      'PredictFundingService:getDeposit',
       'kalshi',
       PAY_DEPOSIT.operationId,
     );
-    const prepareCall = messengerCall().mock.calls[1] as [
-      string,
-      string,
-      { amount: string; clientOperationId: string },
-    ];
-    expect(prepareCall[0]).toBe('PredictFundingService:prepareDeposit');
-    expect(prepareCall[2].amount).toBe('25.50');
-    expect(prepareCall[2].clientOperationId).not.toBe(clientOperation.id);
   });
 
   it('blocks the submit, without writing, when the screen closes while reading the deposit', async () => {
     const read = deferred();
-    messengerCall().mockReturnValue(read.promise);
+    messengerCall().mockImplementation(async () => read.promise);
 
     const submitted = confirmPredictDepositSubmit(transaction);
     clearPayDepositSessions();
@@ -675,6 +667,29 @@ describe('usePredictDepositConfirmation', () => {
 
     expect(result.current).toMatchObject({ submit: 'expiring' });
   });
+
+  it.each([-180_000, 180_000])(
+    'expires an open confirmation at the server cutoff with %i ms of clock skew',
+    (skew) => {
+      jest.setSystemTime(PAY_DEPOSIT_NOW + skew);
+      addSession();
+      preparePayDepositTestPlan();
+      updatePayDepositSession(PAY_TRANSACTION_ID, {
+        deposit: {
+          ...PAY_DEPOSIT,
+          actions: { cancellable: true, resumable: true },
+          serverTime: PAY_DEPOSIT.createdAt,
+          receivedAt: Date.now(),
+        },
+      });
+      const { result } = renderConfirmation();
+
+      act(() => jest.advanceTimersByTime(13 * 60_000 - 1));
+      expect(result.current).toMatchObject({ submit: 'ready' });
+      act(() => jest.advanceTimersByTime(2));
+      expect(result.current).toMatchObject({ submit: 'expiring' });
+    },
+  );
 
   it('schedules the rest of the wait when the timer fires before the cutoff', () => {
     addSession();

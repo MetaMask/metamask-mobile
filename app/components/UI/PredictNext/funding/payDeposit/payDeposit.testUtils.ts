@@ -1,4 +1,5 @@
 import {
+  TransactionStatus,
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
@@ -52,5 +53,8 @@ export const makePayDepositTx = (
   makeDepositTransferTx(PAY_DEPOSIT, {
     id: PAY_TRANSACTION_ID,
     type: TransactionType.predictKalshiDeposit,
+    ...(overrides.status === TransactionStatus.unapproved
+      ? { hash: undefined }
+      : {}),
     ...overrides,
   });

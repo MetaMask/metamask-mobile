@@ -153,6 +153,40 @@ export const hasDispatchedPayRoute = (
   });
 };
 
+/** Evidence keyed by operation rather than call data: closed plans may no
+ * longer expose a recipient. An approved transfer may dispatch while we read. */
+export const hasDepositDispatch = (
+  transactions: readonly TransactionMeta[],
+  operationId: string,
+): boolean => {
+  const requestId = depositTransferRequestId(operationId);
+  return transactions.some(
+    (tx) =>
+      tx.requestId === requestId &&
+      tx.type !== TransactionType.tokenMethodApprove &&
+      (tx.status === TransactionStatus.approved ||
+        tx.status === TransactionStatus.signed ||
+        SUBMITTED_STATUSES.has(tx.status) ||
+        isValidTxHash(tx.hash) ||
+        Boolean(tx.rawTx) ||
+        isValidTxHash(tx.metamaskPay?.sourceHash) ||
+        hasDispatchedPayRoute(tx, transactions)),
+  );
+};
+
+/** An approval on a different wallet transaction can race a replacement. */
+export const hasOtherDepositApproval = (
+  transactions: readonly TransactionMeta[],
+  operationId: string,
+  exceptTransactionId?: string,
+): boolean =>
+  transactions.some(
+    (tx) =>
+      tx.requestId === depositTransferRequestId(operationId) &&
+      tx.id !== exceptTransactionId &&
+      tx.status === TransactionStatus.unapproved,
+  );
+
 export interface MatchDepositTransferForResumeParams {
   transactions: readonly TransactionMeta[];
   deposit: PredictDepositOperation;

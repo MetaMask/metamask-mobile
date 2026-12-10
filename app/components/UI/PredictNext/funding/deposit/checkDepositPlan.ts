@@ -6,10 +6,29 @@ import type {
   PredictFundingPlan,
 } from '../../types';
 import { isSameUsdAmount } from './usdcTransfer';
+import { isResumableDepositPlan } from './depositLifecycle';
 
 /** A plan must leave more than this before `planExpiresAt`: time to confirm
  * in the wallet and for the transfer to land. */
 export const DEPOSIT_PLAN_MIN_REMAINING_MS = 2 * 60 * 1000;
+
+/** The same cutoff expressed in the device clock, anchored on receipt. */
+export const depositPlanCutoff = (
+  deposit: PredictDepositOperation,
+  plan: PredictFundingPlan,
+): number => {
+  const serverTime =
+    deposit.serverTime === undefined
+      ? undefined
+      : Date.parse(deposit.serverTime);
+  const offset =
+    serverTime !== undefined && deposit.receivedAt !== undefined
+      ? deposit.receivedAt - serverTime
+      : 0;
+  return (
+    Date.parse(plan.planExpiresAt) + offset - DEPOSIT_PLAN_MIN_REMAINING_MS
+  );
+};
 
 /** The smallest deposit the Predict API takes: 1 USD. It sets no maximum;
  * the venue refuses an amount it will not take. */
@@ -76,7 +95,7 @@ export const checkDepositPlan = (
   expected: DepositPlanExpectation,
 ): DepositPlanCheck => {
   const { next } = deposit;
-  if (next?.kind !== 'wallet_transfer') {
+  if (next?.kind !== 'wallet_transfer' || !isResumableDepositPlan(deposit)) {
     return { ok: false, reason: 'no_plan' };
   }
   const plan: PredictFundingPlan = {
@@ -111,11 +130,8 @@ export const checkDepositPlan = (
   ) {
     return { ok: false, reason: 'recipient_own_account' };
   }
-  const expiresAt = Date.parse(plan.planExpiresAt);
-  if (
-    Number.isNaN(expiresAt) ||
-    expiresAt - expected.now <= DEPOSIT_PLAN_MIN_REMAINING_MS
-  ) {
+  const cutoff = depositPlanCutoff(deposit, plan);
+  if (!Number.isFinite(cutoff) || cutoff <= expected.now) {
     return { ok: false, reason: 'expiry' };
   }
   return { ok: true, plan };

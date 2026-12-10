@@ -109,9 +109,37 @@ type Handler = (...params: never[]) => unknown;
 
 /** Answers the funding routes; every other action resolves to nothing. */
 const mockFunding = (handlers: Record<string, Handler>): void => {
-  mockPredictNextMessenger((action, ...params) =>
-    handlers[action] ? handlers[action](...params) : Promise.resolve(undefined),
-  );
+  mockPredictNextMessenger(async (action, ...params) => {
+    if (action === 'PredictFundingService:prepareDeposit') {
+      try {
+        return await handlers[action]?.(...params);
+      } catch (error) {
+        if (
+          error instanceof PredictError &&
+          error.code === PredictErrorCode.DEPOSIT_IN_PROGRESS &&
+          !error.metadata?.depositOperationId
+        ) {
+          const [open] = (await handlers[
+            'PredictFundingService:listOpenDeposits'
+          ]?.()) as PredictDepositOperation[];
+          throw PredictError.from(error.code, {
+            metadata: { depositOperationId: open.operationId },
+          });
+        }
+        throw error;
+      }
+    }
+    if (action === 'PredictFundingService:getDeposit' && !handlers[action]) {
+      const open = (await handlers[
+        'PredictFundingService:listOpenDeposits'
+      ]?.()) as PredictDepositOperation[] | undefined;
+      return (
+        open?.find((deposit) => deposit.operationId === params[1]) ??
+        makeDeposit()
+      );
+    }
+    return await handlers[action]?.(...params);
+  });
 };
 
 const mockUsdcBalance = (baseUnits: string): void => {
@@ -866,6 +894,32 @@ describe('PredictDepositScreen', () => {
     expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
   });
 
+  it('uses the catalog minimum and request precision on the keypad', async () => {
+    configurePredictNextCatalog({
+      ...KALSHI_STATIC_VENUE_CATALOG,
+      environment: 'production',
+      funding: {
+        deposit: {
+          minimumAmount: '2.125',
+          amountCurrency: 'USD',
+          amountDecimals: 3,
+        },
+      },
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '2.12');
+    expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+    expect(view.getByTestId(TestIds.ALERT)).toHaveTextContent(
+      'The minimum deposit is $2.125.',
+    );
+
+    fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('5')));
+    expect(view.getByTestId(TestIds.CONTINUE)).toBeEnabled();
+    fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('9')));
+    expect(view.getByTestId(TestIds.AMOUNT)).toHaveTextContent('$2.125');
+  });
+
   it('shows the open deposit instead of starting another, and cancels it on request', async () => {
     const openDeposit = makeDeposit({ amount: '40.00' });
     const cancelDeposit = jest.fn(async () => ({
@@ -1214,7 +1268,7 @@ describe('PredictDepositScreen', () => {
       strings('predict_next.deposit.transfer_mismatch'),
     );
     expect(reportDepositTransfer).not.toHaveBeenCalled();
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
+    expect(cancelDeposit).not.toHaveBeenCalled();
   });
 
   it('cancels the deposit when the user rejects the confirmation, and lets them try again', async () => {

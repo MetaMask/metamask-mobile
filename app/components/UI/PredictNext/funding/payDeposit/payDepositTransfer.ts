@@ -2,29 +2,40 @@ import type { TransactionMeta } from '@metamask/transaction-controller';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictAmount,
+  PredictDepositAmountPolicy,
   PredictDepositOperation,
   PredictFundingPlan,
   PredictHex,
 } from '../../types';
 import {
   checkDepositPlan,
-  DEPOSIT_PLAN_MIN_REMAINING_MS,
-  MINIMUM_DEPOSIT_USD,
+  depositPlanCutoff,
   type DepositPlanExpectation,
 } from '../deposit/checkDepositPlan';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
+import {
+  DEFAULT_DEPOSIT_AMOUNT_POLICY,
+  depositInputUnits,
+  meetsDepositAmountMinimum,
+} from '../deposit/depositAmountPolicy';
+import {
+  isCancellableDeposit,
+  isPendingDepositAddress,
+  isResumableDepositPlan,
+} from '../deposit/depositLifecycle';
+import {
+  hasDepositDispatch,
+  hasOtherDepositApproval,
+} from '../deposit/reconcileDepositTransfer';
 import {
   awaitFundingPlan,
   canReuseClientOperationId,
   cancelQuietly,
   paysPlan,
+  readExactDeposit,
   type DepositFunding,
 } from '../deposit/runDeposit';
-import {
-  encodeUsdcTransfer,
-  isSameUsdAmount,
-  toUsdcBaseUnits,
-} from '../deposit/usdcTransfer';
+import { encodeUsdcTransfer, isSameUsdAmount } from '../deposit/usdcTransfer';
 import type {
   PayDepositSession,
   PayDepositSessionUpdate,
@@ -105,48 +116,44 @@ export interface PayDepositContinueDeps {
     transactionId: string;
     data: PredictHex;
     requestId: string;
+    canWrite: () => boolean;
   }) => Promise<void>;
   /** The request ID on the transfer, while the wallet still holds it. */
   getTransferRequestId: (transactionId: string) => string | undefined;
+  getTransactions?: () => readonly TransactionMeta[];
 }
 
 const USD_INPUT = /^\d+(?:\.\d+)?$/u;
 
 /**
  * The keypad's USD amount as the deposit routes carry it, `'10'` as
- * `'10.00'`. Answers nothing for more than two significant decimals: the
+ * `'10.00'`. Answers nothing for more significant decimals than allowed: the
  * transfer must pay exactly what the screen shows.
  */
 export const toPayDepositAmount = (
   amountHuman: string,
+  amountDecimals = 2,
 ): PredictAmount | undefined => {
   if (!USD_INPUT.test(amountHuman)) {
     return undefined;
   }
   const [whole, decimals = ''] = amountHuman.split('.');
+  const normalizedWhole = whole.replace(/^0+(?=\d)/u, '');
   const trimmed = decimals.replace(/0+$/u, '');
-  if (trimmed.length > 2) {
+  if (normalizedWhole.length > 9 || trimmed.length > amountDecimals) {
     return undefined;
   }
-  const amount = `${whole.replace(/^0+(?=\d)/u, '')}.${trimmed.padEnd(
+  const amount = `${normalizedWhole}.${trimmed.padEnd(
     2,
     '0',
   )}` as PredictAmount;
-  return toUsdcBaseUnits(amount) === undefined ? undefined : amount;
+  return depositInputUnits(amount) === undefined ? undefined : amount;
 };
 
-/** The smallest MetaMask Pay deposit, in USD. The Predict API refuses a
- * smaller amount but serves no minimum yet, so the phone keeps the same floor
- * until the backend serves Venue config (PRED-1662). */
-export const payDepositMinimumUsd = (): number => MINIMUM_DEPOSIT_USD;
-
-const meetsMinimum = (amount: PredictAmount): boolean => {
-  const baseUnits = toUsdcBaseUnits(amount);
-  return (
-    baseUnits !== undefined &&
-    baseUnits >= BigInt(payDepositMinimumUsd() * 1_000_000)
-  );
-};
+/** The catalog floor for display on the MetaMask Pay confirmation. */
+export const payDepositMinimumUsd = (
+  policy = DEFAULT_DEPOSIT_AMOUNT_POLICY,
+): number => Number(policy.minimumAmount);
 
 const failureForPrepareError = (error: unknown): PayDepositFailure => {
   if (!(error instanceof PredictError)) {
@@ -187,35 +194,15 @@ const canRetryClientOperation = (error: unknown): boolean => {
   );
 };
 
-/** Cancels an unpaid deposit. Answers whether the session may forget it:
- * cancelled, unknown to the venue, or past cancelling (a new deposit then
- * answers `in_progress`). */
-const cancelOrForget = async (
-  deps: PayDepositContinueDeps,
-  deposit: PredictDepositOperation,
-): Promise<boolean> => {
-  try {
-    await deps.funding.cancelDeposit(deposit.operationId);
-    return true;
-  } catch (error) {
-    if (
-      error instanceof PredictError &&
-      (error.code === PredictErrorCode.DEPOSIT_NOT_CANCELLABLE ||
-        error.code === PredictErrorCode.DEPOSIT_NOT_FOUND)
-    ) {
-      return true;
-    }
-    deps.logError(error, 'PredictNext: failed to cancel an unpaid deposit');
-    return false;
-  }
-};
-
 /** Reads the session's deposit again and answers it, with its Funding Plan,
  * only while the venue still awaits this transfer, so a deposit closed
  * elsewhere is never paid. Continue runs it before reusing a plan; Add funds,
  * before submit. The deposit carries the plan's latest expiry. */
 export const readPayableDeposit = async (
-  deps: Pick<PayDepositContinueDeps, 'funding' | 'walletAddresses' | 'now'>,
+  deps: Pick<
+    PayDepositContinueDeps,
+    'funding' | 'walletAddresses' | 'now' | 'getTransactions'
+  >,
   { deposit, plan, network }: PayDepositSession,
 ): Promise<
   { deposit: PredictDepositOperation; plan: PredictFundingPlan } | undefined
@@ -223,14 +210,15 @@ export const readPayableDeposit = async (
   if (!deposit || !plan) {
     return undefined;
   }
-  const latest = await deps.funding.getDeposit(deposit.operationId);
+  const latest = await readExactDeposit(deps.funding, deposit.operationId);
   const check = checkDepositPlan(latest, {
     amount: plan.amount,
     network,
     walletAddresses: deps.walletAddresses,
     now: deps.now(),
   });
-  return check.ok && latest.status === 'awaiting_transfer'
+  return check.ok &&
+    !hasDepositDispatch(deps.getTransactions?.() ?? [], latest.operationId)
     ? { deposit: latest, plan: check.plan }
     : undefined;
 };
@@ -243,11 +231,8 @@ const continues = new Map<string, Promise<void>>();
  * amount and the environment, and writes `transfer(depositAddress, amount)`
  * over the placeholder so MetaMask Pay quotes it.
  *
- * A plan already prepared for the same amount, with more than two minutes
- * left, is reused once {@link readPayableDeposit} confirms the venue still
- * awaits it. Any other earlier deposit is cancelled first, so it does not
- * block this one; when that cancel fails, Continue fails and the session
- * keeps the earlier deposit to cancel again. Throws
+ * A known operation is read by ID. Continue reuses a valid plan or replaces
+ * it only after confirming an unpaid cancellation. Throws
  * {@link PayDepositContinueError}; the transfer keeps no plan then, and the
  * check before submit blocks Add funds.
  *
@@ -288,7 +273,7 @@ async function prepareTransfer(
     throw new PayDepositContinueError('superseded');
   }
   const session = requireOpenSession(deps, transactionId);
-  const amount = requirePayableAmount(amountHuman);
+  const amount = requirePayableAmount(amountHuman, session.amountPolicy);
   const run = buildContinueRun(
     transactionId,
     deps,
@@ -296,10 +281,51 @@ async function prepareTransfer(
     amount,
     isSuperseded,
   );
-  if (await tryReusePlan(run)) {
+  const knownId = session.deposit?.operationId ?? session.knownOperationId;
+  const deposit = knownId
+    ? await readForContinue(run, knownId)
+    : await openDeposit(run);
+  const latest = await awaitFundingPlan(deps, deposit);
+  await run.ensureOpen(latest);
+  deps.updateSession(transactionId, {
+    deposit: latest,
+    knownOperationId: undefined,
+    plan: undefined,
+    clientOperation: undefined,
+  });
+  if (canReplacePlan(run, latest)) {
+    const cancelled = await cancelQuietly(
+      deps,
+      latest,
+      (fresh) =>
+        !isSuperseded() &&
+        deps.getSession(transactionId) !== undefined &&
+        !hasOtherDepositApproval(
+          deps.getTransactions?.() ?? [],
+          fresh.operationId,
+          transactionId,
+        ) &&
+        canReplacePlan(run, fresh),
+    );
+    if (!cancelled) {
+      if (!deps.getSession(transactionId)) {
+        throw new PayDepositContinueError('dismissed');
+      }
+      throw new PayDepositContinueError('in_progress');
+    }
+    await run.ensureOpen(latest);
+    if (
+      hasDepositDispatch(deps.getTransactions?.() ?? [], latest.operationId)
+    ) {
+      await readForContinue(run, latest.operationId).catch(() => undefined);
+      throw new PayDepositContinueError('in_progress');
+    }
+    deps.updateSession(transactionId, { deposit: undefined });
+    const replacement = await openDeposit(run, true);
+    await acceptPlan(run, await awaitFundingPlan(deps, replacement));
     return;
   }
-  await acceptPlan(run, await openDeposit(run));
+  await acceptPlan(run, latest);
 }
 
 function requireOpenSession(
@@ -316,12 +342,15 @@ function requireOpenSession(
   return session;
 }
 
-function requirePayableAmount(amountHuman: string): PredictAmount {
-  const amount = toPayDepositAmount(amountHuman);
+function requirePayableAmount(
+  amountHuman: string,
+  policy: PredictDepositAmountPolicy = DEFAULT_DEPOSIT_AMOUNT_POLICY,
+): PredictAmount {
+  const amount = toPayDepositAmount(amountHuman, policy.amountDecimals);
   if (!amount) {
     throw new PayDepositContinueError('precision');
   }
-  if (!meetsMinimum(amount)) {
+  if (!meetsDepositAmountMinimum(amount, policy)) {
     throw new PayDepositContinueError('minimum');
   }
   return amount;
@@ -397,6 +426,14 @@ function buildContinueRun(
         transactionId,
         data: encodeUsdcTransfer(plan.depositAddress, plan.amount),
         requestId: depositTransferRequestId(deposit.operationId),
+        canWrite: () =>
+          !isSuperseded() &&
+          deps.getSession(transactionId) !== undefined &&
+          depositPlanCutoff(deposit, plan) > deps.now() &&
+          !hasDepositDispatch(
+            deps.getTransactions?.() ?? [],
+            deposit.operationId,
+          ),
       });
     } catch (error) {
       await ensureOpen(deposit);
@@ -417,59 +454,59 @@ function buildContinueRun(
   };
 }
 
-/** Rewrites the transfer when the session already holds a payable plan. */
-async function tryReusePlan(run: ContinueRun): Promise<boolean> {
-  const { transactionId, deps, session, expectation, writePlan } = run;
-  if (
-    !session.deposit ||
-    !session.plan ||
-    !checkDepositPlan(session.deposit, expectation()).ok
-  ) {
+function canReplacePlan(
+  run: ContinueRun,
+  deposit: PredictDepositOperation,
+): boolean {
+  if (!isCancellableDeposit(deposit)) {
     return false;
   }
-  const payable = await readPayableDeposit(deps, session).catch((error) => {
-    deps.logError(error, 'PredictNext: failed to read the deposit again');
-    throw new PayDepositContinueError(failureForPrepareError(error));
-  });
-  if (!payable) {
+  if (deposit.next?.kind === 'wait') {
+    return (
+      (deposit.next.reason === 'plan_closed' ||
+        (deposit.next.reason === undefined &&
+          deposit.actions === undefined &&
+          deposit.serverTime === undefined &&
+          !isPendingDepositAddress(deposit))) &&
+      isSameUsdAmount(deposit.amount, run.amount)
+    );
+  }
+  if (deposit.next?.kind !== 'wallet_transfer') {
     return false;
   }
-  await writePlan(payable.deposit, payable.plan);
-  deps.updateSession(transactionId, payable);
-  return true;
+  const checked = checkDepositPlan(deposit, run.expectation());
+  return (
+    !checked.ok &&
+    ((checked.reason === 'expiry' &&
+      isSameUsdAmount(deposit.amount, run.amount)) ||
+      (checked.reason === 'amount' &&
+        deposit.actions === undefined &&
+        deposit.serverTime === undefined &&
+        run.session.deposit?.operationId === deposit.operationId &&
+        isSameUsdAmount(run.session.deposit.amount, deposit.amount) &&
+        !isSameUsdAmount(deposit.amount, run.amount)))
+  );
 }
 
-/** Cancels an earlier deposit Continue cannot resume, then creates or resumes
- * the deposit and waits for its Funding Plan. */
-async function openDeposit(run: ContinueRun): Promise<PredictDepositOperation> {
+async function readForContinue(
+  run: ContinueRun,
+  operationId: string,
+): Promise<PredictDepositOperation> {
+  return await readExactDeposit(run.deps.funding, operationId).catch(
+    (error: unknown) => {
+      run.deps.logError(error, 'PredictNext: failed to read the deposit again');
+      throw new PayDepositContinueError(failureForPrepareError(error));
+    },
+  );
+}
+
+/** Creates a deposit or replays a lost create response without a known ID. */
+async function openDeposit(
+  run: ContinueRun,
+  replacement = false,
+): Promise<PredictDepositOperation> {
   const { transactionId, deps, session, amount, ensureOpen } = run;
-  // A deposit still waiting for its address resumes at the same amount;
-  // the backend answers its Client Operation ID with the same deposit.
-  const isResumable =
-    session.deposit !== undefined &&
-    session.plan === undefined &&
-    session.clientOperation !== undefined &&
-    isSameUsdAmount(session.clientOperation.amount, amount);
-  let { clientOperation } = session;
-  if (session.deposit && !isResumable) {
-    const gone = await cancelOrForget(deps, session.deposit);
-    if (!deps.getSession(transactionId)) {
-      throw new PayDepositContinueError('dismissed');
-    }
-    if (!gone) {
-      deps.updateSession(transactionId, {
-        plan: undefined,
-        clientOperation: undefined,
-      });
-      throw new PayDepositContinueError('failed');
-    }
-    clientOperation = undefined;
-    deps.updateSession(transactionId, {
-      deposit: undefined,
-      plan: undefined,
-      clientOperation: undefined,
-    });
-  }
+  let clientOperation = replacement ? undefined : session.clientOperation;
   if (!clientOperation || !isSameUsdAmount(clientOperation.amount, amount)) {
     clientOperation = { amount, id: deps.newClientOperationId() };
   }
@@ -488,40 +525,65 @@ async function openDeposit(run: ContinueRun): Promise<PredictDepositOperation> {
     if (!(error instanceof PredictError)) {
       deps.logError(error, 'PredictNext: failed to prepare a deposit');
     }
+    const operationId =
+      error instanceof PredictError &&
+      error.code === PredictErrorCode.DEPOSIT_IN_PROGRESS
+        ? error.metadata?.depositOperationId
+        : undefined;
+    if (typeof operationId === 'string') {
+      deps.updateSession(transactionId, { knownOperationId: operationId });
+      if (replacement) {
+        throw new PayDepositContinueError('in_progress');
+      }
+      const existing = await readForContinue(run, operationId);
+      await ensureOpen(existing);
+      deps.updateSession(transactionId, { deposit: existing });
+      return existing;
+    }
     throw new PayDepositContinueError(failureForPrepareError(error));
   }
   await ensureOpen(deposit);
-  deps.updateSession(transactionId, { deposit });
+  deps.updateSession(transactionId, {
+    deposit,
+    knownOperationId: undefined,
+    clientOperation: undefined,
+  });
 
-  deposit = await awaitFundingPlan(deps, deposit);
-  await ensureOpen(deposit);
-  deps.updateSession(transactionId, { deposit });
   return deposit;
 }
-
-/** A deposit processing with its address has a transfer, so the session lets
- * it go: closing the screen must not cancel it. */
-const isTakingTransfer = (deposit: PredictDepositOperation): boolean =>
-  deposit.status === 'processing' && deposit.depositAddress !== null;
 
 async function acceptPlan(
   run: ContinueRun,
   deposit: PredictDepositOperation,
 ): Promise<void> {
-  const { transactionId, deps, expectation, writePlan } = run;
+  const { transactionId, deps, ensureOpen, expectation, writePlan } = run;
+  await ensureOpen(deposit);
+  deps.updateSession(transactionId, {
+    deposit,
+    plan: undefined,
+    clientOperation: undefined,
+  });
+  const transactions = deps.getTransactions?.() ?? [];
+  if (hasDepositDispatch(transactions, deposit.operationId)) {
+    throw new PayDepositContinueError('in_progress');
+  }
   if (deposit.next?.kind !== 'wallet_transfer') {
-    if (deposit.next?.kind !== 'wait' || isTakingTransfer(deposit)) {
+    if (deposit.next === null) {
       deps.updateSession(transactionId, {
         deposit: undefined,
         clientOperation: undefined,
       });
-      throw new PayDepositContinueError(
-        deposit.next === null ? 'failed' : 'in_progress',
-      );
+      throw new PayDepositContinueError('failed');
     }
     throw new PayDepositContinueError(
-      deposit.depositAddress ? 'in_progress' : 'address_pending',
+      isPendingDepositAddress(deposit) ? 'address_pending' : 'in_progress',
     );
+  }
+  if (
+    !isResumableDepositPlan(deposit) ||
+    hasOtherDepositApproval(transactions, deposit.operationId, transactionId)
+  ) {
+    throw new PayDepositContinueError('in_progress');
   }
 
   const check = checkDepositPlan(deposit, expectation());
@@ -530,7 +592,8 @@ async function acceptPlan(
       new Error(`Funding Plan refused: ${check.reason}`),
       'PredictNext: refused a deposit Funding Plan',
     );
-    const gone = await cancelOrForget(deps, deposit);
+    const gone =
+      check.reason !== 'amount' && (await cancelQuietly(deps, deposit));
     deps.updateSession(transactionId, {
       deposit: gone ? undefined : deposit,
       clientOperation: undefined,
@@ -565,6 +628,7 @@ export const checkPayDepositSubmit = (
   if (
     !deposit ||
     !plan ||
+    !isResumableDepositPlan(deposit) ||
     transactionMeta.requestId !==
       depositTransferRequestId(deposit.operationId) ||
     !paysPlan(
@@ -578,11 +642,8 @@ export const checkPayDepositSubmit = (
   ) {
     return 'not_ready';
   }
-  const expiresAt = Date.parse(plan.planExpiresAt);
-  if (
-    Number.isNaN(expiresAt) ||
-    expiresAt - now <= DEPOSIT_PLAN_MIN_REMAINING_MS
-  ) {
+  const cutoff = depositPlanCutoff(deposit, plan);
+  if (!Number.isFinite(cutoff) || cutoff <= now) {
     return 'expiring';
   }
   return 'ready';
@@ -592,6 +653,6 @@ export const checkPayDepositSubmit = (
 export const payDepositPlanCutoff = (
   session: PayDepositSession | undefined,
 ): number | undefined =>
-  session?.plan
-    ? Date.parse(session.plan.planExpiresAt) - DEPOSIT_PLAN_MIN_REMAINING_MS
+  session?.plan && session.deposit
+    ? depositPlanCutoff(session.deposit, session.plan)
     : undefined;

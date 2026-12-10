@@ -22,7 +22,7 @@ describe('toUsdcBaseUnits', () => {
     expect(toUsdcBaseUnits(usd)).toBe(baseUnits);
   });
 
-  it.each(['25.001', '-1', '1e3', ' 25', '25 ', '.5', '25.', '', 'abc'])(
+  it.each(['25.0000001', '-1', '1e3', ' 25', '25 ', '.5', '25.', '', 'abc'])(
     'refuses %p instead of rounding it',
     (usd) => {
       expect(toUsdcBaseUnits(usd)).toBeUndefined();
@@ -76,7 +76,7 @@ describe('encodeUsdcTransfer', () => {
   });
 
   it('throws on an amount it cannot encode exactly', () => {
-    expect(() => encodeUsdcTransfer(RECIPIENT, amount('1.001'))).toThrow(
+    expect(() => encodeUsdcTransfer(RECIPIENT, amount('1.0000001'))).toThrow(
       'Invalid USDC transfer amount',
     );
   });

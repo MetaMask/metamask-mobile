@@ -8,7 +8,10 @@ import {
   resolvePredictDepositEnvironment,
   type PredictDepositEnvironment,
 } from '../../../config/depositEnvironment';
-import type { PredictVenueId } from '../../../types';
+import type {
+  PredictDepositAmountPolicy,
+  PredictVenueId,
+} from '../../../types';
 
 export type DepositEnvironmentUnavailableReason =
   | Exclude<PredictVenueCapabilitiesUnavailableReason, 'error'>
@@ -16,7 +19,11 @@ export type DepositEnvironmentUnavailableReason =
 
 export type DepositEnvironmentResolution =
   | { status: 'loading' }
-  | { status: 'ready'; environment: PredictDepositEnvironment }
+  | {
+      status: 'ready';
+      environment: PredictDepositEnvironment;
+      amountPolicy?: PredictDepositAmountPolicy;
+    }
   | {
       status: 'unavailable';
       reason: DepositEnvironmentUnavailableReason;
@@ -30,6 +37,10 @@ export const useDepositEnvironment = (
   const capabilities = useVenueCapabilities(venueId);
   const venueEnvironment = getVenueEnvironment(capabilities);
   const capabilitiesStatus = capabilities.status;
+  const amountPolicy =
+    capabilities.status === 'ready'
+      ? capabilities.descriptor.funding?.deposit
+      : undefined;
   const unavailableReason =
     capabilities.status === 'unavailable' ? capabilities.reason : undefined;
   const retry =
@@ -40,7 +51,11 @@ export const useDepositEnvironment = (
   return useMemo(() => {
     const environment = resolvePredictDepositEnvironment(venueEnvironment);
     if (environment) {
-      return { status: 'ready', environment };
+      return {
+        status: 'ready',
+        environment,
+        ...(amountPolicy ? { amountPolicy } : {}),
+      };
     }
     if (capabilitiesStatus === 'loading') {
       return { status: 'loading' };
@@ -58,5 +73,11 @@ export const useDepositEnvironment = (
           ? unavailableReason
           : 'invalid_catalog',
     };
-  }, [venueEnvironment, capabilitiesStatus, unavailableReason, retry]);
+  }, [
+    venueEnvironment,
+    capabilitiesStatus,
+    unavailableReason,
+    retry,
+    amountPolicy,
+  ]);
 };

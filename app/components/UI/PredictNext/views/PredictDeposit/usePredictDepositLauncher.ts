@@ -113,6 +113,10 @@ export const usePredictDepositLauncher = (
         venueId,
         from: fundingWallet,
         network: environment.network,
+        ...(environmentResolution.status === 'ready' &&
+        environmentResolution.amountPolicy
+          ? { amountPolicy: environmentResolution.amountPolicy }
+          : {}),
       };
       const retry = (isFailedConfirmationOpen: () => boolean): void => {
         // The toast can outlive the caller. Use the app tree at tap time,

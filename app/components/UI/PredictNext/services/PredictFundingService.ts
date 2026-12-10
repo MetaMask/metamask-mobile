@@ -9,6 +9,8 @@ import { TraceName, TraceOperation } from '../../../../util/trace';
 import { PredictError, PredictErrorCode } from '../errors';
 import { isUnsentCommitFailure } from '../errors/commitOutcome';
 import type { VenueFundingAdapter } from '../adapters/types';
+import { isCancellableDeposit } from '../funding/deposit/depositLifecycle';
+import { cancelQuietly } from '../funding/deposit/runDeposit';
 import {
   clearAllSessionDepositTransfers,
   matchDepositTransferForResume,
@@ -1604,19 +1606,25 @@ export class PredictFundingService {
       }
       return;
     }
-    if (match.kind === 'cancel') {
-      try {
-        await this.cancelDeposit(this.#venueId, deposit.operationId, {
-          signal,
-        });
-      } catch (error) {
-        if (!isSignalAborted(signal) && generation === this.#generation) {
-          Logger.error(
-            ensureError(error, 'PredictFundingService.cancelFailedTransfer'),
-            'PredictNext: failed to cancel deposit after failed/rejected transfer',
-          );
-        }
-      }
+    if (match.kind === 'cancel' && isCancellableDeposit(deposit)) {
+      await cancelQuietly(
+        {
+          funding: {
+            getDeposit: async (id) =>
+              this.getDeposit(this.#venueId, id, { signal }),
+            cancelDeposit: async (id) =>
+              this.cancelDeposit(this.#venueId, id, { signal }),
+          },
+          getTransactions: this.#getTransactions,
+          logError: (error, message) => {
+            if (generation === this.#generation && !isSignalAborted(signal)) {
+              Logger.error(ensureError(error), message);
+            }
+          },
+        },
+        deposit,
+        () => generation === this.#generation && !isSignalAborted(signal),
+      );
     }
   }
 

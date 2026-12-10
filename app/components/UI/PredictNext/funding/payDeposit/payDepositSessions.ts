@@ -1,6 +1,7 @@
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type {
   PredictAmount,
+  PredictDepositAmountPolicy,
   PredictDepositOperation,
   PredictFundingPlan,
   PredictHex,
@@ -25,6 +26,9 @@ export interface PayDepositSession {
   /** The deposit chain and USDC of the Venue catalog's environment. */
   network: PredictDepositNetwork;
   networkClientId: string;
+  amountPolicy?: PredictDepositAmountPolicy;
+  /** A conflict names the operation even if its first detail read fails. */
+  knownOperationId?: string;
   /** The Client Operation ID and the amount it was made for. */
   clientOperation?: { amount: PredictAmount; id: string };
   /** The deposit the last Continue created. It may still wait for its
@@ -35,7 +39,10 @@ export interface PayDepositSession {
 }
 
 export type PayDepositSessionUpdate = Partial<
-  Pick<PayDepositSession, 'clientOperation' | 'deposit' | 'plan'>
+  Pick<
+    PayDepositSession,
+    'clientOperation' | 'deposit' | 'knownOperationId' | 'plan'
+  >
 >;
 
 const sessions = new Map<string, PayDepositSession>();

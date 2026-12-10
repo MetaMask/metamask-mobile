@@ -33,6 +33,7 @@ import {
   type DepositWorkflowDeps,
   type ExistingDepositTransfer,
 } from '../../../funding';
+import { cancelQuietly } from '../../../funding/deposit/runDeposit';
 import type {
   PredictAmount,
   PredictDepositOperation,
@@ -218,6 +219,13 @@ export const useDepositFlow = ({
       },
       isUserRejection: (error) => isUserRejectedError(error, ''),
       logError,
+      getTransactions: () =>
+        Engine.context.TransactionController.state.transactions ?? [],
+      newClientOperationId: (amount) => {
+        const id = uuidv4();
+        clientOperationRef.current = { amount, id };
+        return id;
+      },
       findExistingTransfer: ({
         operationId,
         from: sender,
@@ -410,37 +418,34 @@ export const useDepositFlow = ({
   /** Cancels an open deposit. Answers whether the backend cancelled it. */
   const cancelOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation): Promise<boolean> => {
-      try {
-        await Engine.controllerMessenger.call(
-          'PredictFundingService:cancelDeposit',
-          venueId,
-          deposit.operationId,
-        );
-        if (fundingWallet) {
-          clearSessionDepositTransfersForOperation({
-            venueId,
-            from: fundingWallet,
-            operationId: deposit.operationId,
-          });
-          const transactions =
-            Engine.context.TransactionController.state.transactions ?? [];
-          for (const tx of findMatchingUnapprovedDepositTransactions({
-            transactions,
-            from: fundingWallet,
-            operationId: deposit.operationId,
-            createdAt: deposit.createdAt,
-            plan: extractPlanFromDeposit(deposit),
-          })) {
-            rejectUnapprovedTransaction(tx.id);
-          }
-        }
-        return true;
-      } catch (error) {
-        logError(error, 'PredictNext: failed to cancel an open deposit');
+      if (
+        !fundingWallet ||
+        !(await cancelQuietly(
+          buildDeps(fundingWallet, undefined, undefined),
+          deposit,
+        ))
+      ) {
         return false;
       }
+      clearSessionDepositTransfersForOperation({
+        venueId,
+        from: fundingWallet,
+        operationId: deposit.operationId,
+      });
+      const transactions =
+        Engine.context.TransactionController.state.transactions ?? [];
+      for (const tx of findMatchingUnapprovedDepositTransactions({
+        transactions,
+        from: fundingWallet,
+        operationId: deposit.operationId,
+        createdAt: deposit.createdAt,
+        plan: extractPlanFromDeposit(deposit),
+      })) {
+        rejectUnapprovedTransaction(tx.id);
+      }
+      return true;
     },
-    [fundingWallet, venueId],
+    [buildDeps, fundingWallet, venueId],
   );
 
   return {

@@ -59,8 +59,9 @@ describe('writePayDepositTransfer', () => {
   const setTransactions = (transactions: unknown[]) =>
     Object.assign(TransactionController, { state: { transactions } });
 
-  const write = async () =>
+  const write = async (canWrite = () => true) =>
     writePayDepositTransfer({
+      canWrite,
       transactionId: ID,
       data: data as PredictHex,
       requestId: REQUEST_ID,
@@ -105,6 +106,21 @@ describe('writePayDepositTransfer', () => {
 
     expect(applyMetadataUpdate().gasLimitNoBuffer).toBe('0x5208');
     expect(editMock).toHaveBeenCalledWith(ID, edit);
+  });
+
+  it('does not update the transfer for a quote when the cutoff passes during estimation', async () => {
+    let payable = true;
+    estimateMock.mockImplementationOnce(async () => {
+      payable = false;
+      return estimate;
+    });
+
+    await expect(write(() => payable)).rejects.toThrow(
+      'can no longer be quoted',
+    );
+
+    expect(metadataMock).not.toHaveBeenCalled();
+    expect(editMock).not.toHaveBeenCalled();
   });
 
   it('puts the old request ID back when the call data cannot be written', async () => {

@@ -18,6 +18,7 @@ import {
 } from '../../notifications/payDepositToasts';
 import type {
   PredictAmount,
+  PredictDepositAmountPolicy,
   PredictDepositOperation,
   PredictFundingPlan,
   PredictHex,
@@ -29,14 +30,12 @@ import {
 } from '../deposit/depositTransferExecutor';
 import {
   clearSessionDepositTransfer,
-  hasDispatchedPayRoute,
   isValidTxHash,
   recordSessionDepositTransfer,
 } from '../deposit/reconcileDepositTransfer';
 import { cancelQuietly, payDeposit, paysPlan } from '../deposit/runDeposit';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
-  createEngineDepositFunding,
   createPayDepositSharedDeps,
   findPayDepositNetworkClientId,
   findPayDepositTransaction,
@@ -64,6 +63,7 @@ export interface StartPayDepositOptions {
   /** The Funding Wallet, which the placeholder transfer sends nothing. */
   from: PredictHex;
   network: PredictDepositNetwork;
+  amountPolicy?: PredictDepositAmountPolicy;
   /** Resolves with the open confirmation, or nothing if navigation was cancelled. */
   presentConfirmation: (
     earlierSessionIds: readonly string[],
@@ -87,7 +87,6 @@ let starting = false;
  * resume path and the Predict API. */
 const settleUnpaid = async (
   session: PayDepositSession | undefined,
-  transactionId: string,
   error: unknown,
 ): Promise<void> => {
   if (!isUserRejectedError(error, '')) {
@@ -96,16 +95,8 @@ const settleUnpaid = async (
   if (!session?.deposit) {
     return;
   }
-  const { transactions } = Engine.context.TransactionController.state;
-  const transaction = findPayDepositTransaction(transactionId);
-  if (transaction && hasDispatchedPayRoute(transaction, transactions)) {
-    return;
-  }
   await cancelQuietly(
-    {
-      funding: createEngineDepositFunding(session.venueId),
-      logError: logPayDepositError,
-    },
+    createPayDepositSharedDeps(session.venueId),
     session.deposit,
   );
 };
@@ -142,6 +133,7 @@ const reportTransfer = async (
   await payDeposit(
     {
       ...createPayDepositSharedDeps(venueId),
+      walletAddresses: [], // Reporting a submitted transfer does not re-authorize it.
       network: session.network,
       from: session.from,
       isUserRejection: (error) => isUserRejectedError(error, ''),
@@ -206,12 +198,7 @@ const reportPaid = async (
     data: submitted.txParams.data,
   };
   const plan = session.plan ?? planPaidBy(deposit, submitted, transfer);
-  if (!plan) {
-    await settleUnpaid(
-      session,
-      transactionId,
-      new Error('A submitted deposit transfer pays no Funding Plan'),
-    );
+  if (!plan || !paysPlan(transfer, plan)) {
     return;
   }
   await reportTransfer(session, deposit, plan, transfer, submission);
@@ -359,6 +346,7 @@ const openPayDeposit = async (
   }
   const { venueId, from, network } = options;
   addPayDepositSession({
+    ...(options.amountPolicy ? { amountPolicy: options.amountPolicy } : {}),
     transactionId: transactionMeta.id,
     venueId,
     from,
@@ -424,7 +412,7 @@ const runPayDeposit = async (
         }
         return;
       }
-      await settleUnpaid(session, transactionId, error);
+      await settleUnpaid(session, error);
       if (outcome === 'failed') {
         notifyPayDepositFailed(options.from, () =>
           options.retry(isConfirmationOpen),

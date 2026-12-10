@@ -1,24 +1,38 @@
-import { MINIMUM_DEPOSIT_USD, toUsdcBaseUnits } from '../../../funding';
+import {
+  DEFAULT_DEPOSIT_AMOUNT_POLICY,
+  depositInputUnits,
+  meetsDepositAmountMinimum,
+} from '../../../funding/deposit/depositAmountPolicy';
 import type { PredictAmount } from '../../../types';
 
 const USDC_BASE_UNITS_PER_CENT = BigInt(10_000);
 const CENTS_PER_DOLLAR = BigInt(100);
-const MINIMUM_DEPOSIT_BASE_UNITS = BigInt(MINIMUM_DEPOSIT_USD * 1_000_000);
 
 /** Whether keypad input is a complete amount: digits, then at most two
  * decimals. `'25.'` is still being typed. */
-export const isCompleteDepositAmount = (amount: string): boolean =>
-  /^\d{1,9}(\.\d{1,2})?$/u.test(amount);
+export const isCompleteDepositAmount = (
+  amount: string,
+  amountDecimals = 2,
+): boolean =>
+  /^\d{1,9}(\.\d+)?$/u.test(amount) &&
+  (amount.split('.')[1]?.length ?? 0) <= amountDecimals;
 
 /** Keypad input as USDC base units, or undefined while it is incomplete. */
-export const depositInputBaseUnits = (input: string): bigint | undefined =>
-  isCompleteDepositAmount(input) ? toUsdcBaseUnits(input) : undefined;
+export const depositInputBaseUnits = (
+  input: string,
+  amountDecimals = 2,
+): bigint | undefined =>
+  isCompleteDepositAmount(input, amountDecimals)
+    ? depositInputUnits(input)
+    : undefined;
 
 /** Whether complete keypad input reaches the 1 USD minimum. */
-export const meetsDepositMinimum = (input: string): boolean => {
-  const baseUnits = depositInputBaseUnits(input);
-  return baseUnits !== undefined && baseUnits >= MINIMUM_DEPOSIT_BASE_UNITS;
-};
+export const meetsDepositMinimum = (
+  input: string,
+  policy = DEFAULT_DEPOSIT_AMOUNT_POLICY,
+): boolean =>
+  isCompleteDepositAmount(input, policy.amountDecimals) &&
+  meetsDepositAmountMinimum(input, policy);
 
 /** Complete keypad input as the funding routes carry it: USD with two
  * decimals, `'25'` as `'25.00'`. */

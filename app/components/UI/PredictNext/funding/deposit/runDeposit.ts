@@ -1,4 +1,7 @@
-import { TransactionStatus } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
@@ -18,8 +21,21 @@ import type {
   DepositTransferExecutor,
   SubmittedDepositTransfer,
 } from './depositTransferExecutor';
-import type { ExistingDepositTransfer } from './reconcileDepositTransfer';
-import { decodeUsdcTransfer, toUsdcBaseUnits } from './usdcTransfer';
+import {
+  hasDepositDispatch,
+  hasOtherDepositApproval,
+  type ExistingDepositTransfer,
+} from './reconcileDepositTransfer';
+import {
+  isCancellableDeposit,
+  isPendingDepositAddress,
+  isResumableDepositPlan,
+} from './depositLifecycle';
+import {
+  decodeUsdcTransfer,
+  isSameUsdAmount,
+  toUsdcBaseUnits,
+} from './usdcTransfer';
 
 /**
  * The deposit routes, already bound to one Venue. `prepareDeposit` carries
@@ -56,6 +72,8 @@ export interface DepositWorkflowDeps {
   /** Whether the wallet's error means the user rejected the transfer. */
   isUserRejection: (error: unknown) => boolean;
   logError: (error: unknown, message: string) => void;
+  getTransactions?: () => readonly TransactionMeta[];
+  newClientOperationId?: (amount: PredictAmount) => string;
   /**
    * Looks up an already-created wallet transfer for this deposit and identity
    * (either already submitted/confirmed with a hash, or still pending
@@ -142,8 +160,16 @@ const toPredictError = (error: unknown): PredictError =>
 const hasPlan = (deposit: PredictDepositOperation): boolean =>
   deposit.next?.kind === 'wallet_transfer';
 
-const isRequestingAddress = (deposit: PredictDepositOperation): boolean =>
-  deposit.next?.kind === 'wait' && deposit.depositAddress === null;
+export const readExactDeposit = async (
+  funding: Pick<DepositFunding, 'getDeposit'>,
+  operationId: string,
+): Promise<PredictDepositOperation> => {
+  const deposit = await funding.getDeposit(operationId);
+  if (deposit.operationId !== operationId) {
+    throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
+  }
+  return deposit;
+};
 
 /** Whether a transfer pays exactly the plan: what the wallet submitted, or
  * what a confirmation is about to submit. */
@@ -169,18 +195,49 @@ export const paysPlan = (
  * answers false, so it can cancel it again. */
 export const cancelQuietly = async (
   deps: {
-    funding: Pick<DepositFunding, 'cancelDeposit'>;
+    funding: Pick<DepositFunding, 'getDeposit' | 'cancelDeposit'>;
     logError: DepositWorkflowDeps['logError'];
+    getTransactions?: DepositWorkflowDeps['getTransactions'];
   },
   deposit: PredictDepositOperation,
+  beforeCancel?: (latest: PredictDepositOperation) => boolean,
 ): Promise<boolean> => {
-  try {
-    await deps.funding.cancelDeposit(deposit.operationId);
-    return true;
-  } catch (error) {
-    deps.logError(error, 'PredictNext: failed to cancel an unpaid deposit');
+  if (!isCancellableDeposit(deposit)) {
     return false;
   }
+  const { operationId } = deposit;
+  try {
+    const latest = await readExactDeposit(deps.funding, operationId);
+    if (
+      !isCancellableDeposit(latest) ||
+      (latest.actions !== undefined && !deps.getTransactions) ||
+      beforeCancel?.(latest) === false ||
+      hasDepositDispatch(deps.getTransactions?.() ?? [], operationId)
+    ) {
+      return false;
+    }
+    const cancelled = await deps.funding.cancelDeposit(operationId);
+    if (
+      cancelled?.operationId === operationId &&
+      cancelled.status === 'cancelled' &&
+      cancelled.txHash === null &&
+      !hasDepositDispatch(deps.getTransactions?.() ?? [], operationId)
+    ) {
+      return true;
+    }
+  } catch (error) {
+    deps.logError(error, 'PredictNext: failed to cancel an unpaid deposit');
+  }
+  // A race, disappearance or a lost response is not authority to replace.
+  try {
+    await readExactDeposit(deps.funding, operationId);
+  } catch (error) {
+    deps.logError(
+      error,
+      'PredictNext: failed to read the deposit after cancellation',
+    );
+  }
+  return false;
 };
 
 /** Reads a deposit again while the venue prepares its address. */
@@ -193,12 +250,12 @@ export const awaitFundingPlan = async (
   let current = deposit;
   for (
     let attempt = 0;
-    attempt < deps.addressPoll.attempts && isRequestingAddress(current);
+    attempt < deps.addressPoll.attempts && isPendingDepositAddress(current);
     attempt += 1
   ) {
     await deps.wait(deps.addressPoll.intervalMs);
     try {
-      current = await deps.funding.getDeposit(current.operationId);
+      current = await readExactDeposit(deps.funding, current.operationId);
     } catch (error) {
       deps.logError(error, 'PredictNext: failed to read a new deposit');
       return current;
@@ -320,6 +377,12 @@ export const payDeposit = async (
     return { kind: 'in_progress', deposit };
   }
   if (!isCommittedExistingTransfer(existing)) {
+    if (
+      !isResumableDepositPlan(deposit) ||
+      hasDepositDispatch(deps.getTransactions?.() ?? [], deposit.operationId)
+    ) {
+      return { kind: 'in_progress', deposit };
+    }
     if (!deps.network || !deps.executor) {
       return {
         kind: 'failed',
@@ -400,7 +463,6 @@ export const payDeposit = async (
       new Error('Submitted transfer does not pay the Funding Plan'),
       'PredictNext: refused to report a deposit transfer',
     );
-    await cancelQuietly(deps, deposit);
     return {
       kind: 'failed',
       stage: 'transfer',
@@ -441,22 +503,15 @@ export const payDeposit = async (
   }
 };
 
-/** The open deposit to show: the one the refusal named, or the oldest. */
+/** Only the operation named by the refusal is safe to resume. */
 const readOpenDeposit = async (
   deps: DepositWorkflowDeps,
   operationId?: string,
 ): Promise<PredictDepositOperation | null> => {
   try {
-    const open = await deps.funding.listOpenDeposits();
-    if (operationId !== undefined) {
-      const blocked = open.find(
-        (deposit) => deposit.operationId === operationId,
-      );
-      if (blocked) {
-        return blocked;
-      }
-    }
-    return open[0] ?? null;
+    return operationId === undefined
+      ? null
+      : await readExactDeposit(deps.funding, operationId);
   } catch (error) {
     deps.logError(error, 'PredictNext: failed to read open deposits');
     return null;
@@ -465,8 +520,8 @@ const readOpenDeposit = async (
 
 /**
  * Starts a deposit for the amount the user approved and pays it. Another
- * open deposit answers `in_progress` with that deposit, read from the open
- * list, so the caller can show it instead.
+ * open deposit answers `in_progress` with that deposit when the server
+ * identifies it.
  */
 export const startDeposit = async (
   deps: DepositWorkflowDeps,
@@ -524,7 +579,7 @@ export const continueDeposit = async (
 ): Promise<DepositOutcome> => {
   let latest: PredictDepositOperation;
   try {
-    latest = await deps.funding.getDeposit(deposit.operationId);
+    latest = await readExactDeposit(deps.funding, deposit.operationId);
   } catch (error) {
     deps.logError(
       error,
@@ -536,13 +591,51 @@ export const continueDeposit = async (
       error: toPredictError(error),
     };
   }
-  if (latest.status !== 'awaiting_transfer') {
+  if (
+    latest.status !== 'awaiting_transfer' &&
+    !isPendingDepositAddress(latest)
+  ) {
     if (latest.status === 'processing' || latest.status === 'under_review') {
       return { kind: 'in_progress', deposit: latest };
     }
     return { kind: 'already_resolved', deposit: latest };
   }
   latest = await awaitFundingPlan(deps, latest);
+  if (!isSameUsdAmount(deposit.amount, latest.amount)) {
+    return { kind: 'in_progress', deposit: latest };
+  }
+  if (
+    latest.next?.kind === 'wait' &&
+    latest.next.reason === 'plan_closed' &&
+    deps.newClientOperationId &&
+    deps.getTransactions &&
+    deps.network &&
+    deps.executor &&
+    (await cancelQuietly(
+      deps,
+      latest,
+      (fresh) =>
+        fresh.next?.kind === 'wait' &&
+        fresh.next.reason === 'plan_closed' &&
+        !hasOtherDepositApproval(
+          deps.getTransactions?.() ?? [],
+          fresh.operationId,
+        ) &&
+        isSameUsdAmount(fresh.amount, deposit.amount),
+    ))
+  ) {
+    if (hasDepositDispatch(deps.getTransactions(), latest.operationId)) {
+      const observed = await readExactDeposit(
+        deps.funding,
+        latest.operationId,
+      ).catch(() => latest);
+      return { kind: 'in_progress', deposit: observed };
+    }
+    return startDeposit(deps, {
+      amount: deposit.amount,
+      clientOperationId: deps.newClientOperationId(deposit.amount),
+    });
+  }
   if (!hasPlan(latest)) {
     if (latest.next === null) {
       return {
@@ -553,5 +646,5 @@ export const continueDeposit = async (
     }
     return { kind: 'in_progress', deposit: latest };
   }
-  return payDeposit(deps, latest, latest.amount);
+  return payDeposit(deps, latest, deposit.amount);
 };

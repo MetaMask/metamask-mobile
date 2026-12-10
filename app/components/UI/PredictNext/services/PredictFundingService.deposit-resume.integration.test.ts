@@ -683,6 +683,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
               deposits: depositState === awaitingTransfer ? [depositState] : [],
             },
           }),
+          [DEPOSIT_PATH]: () => ({ body: depositState }),
           [CANCEL_PATH]: () => {
             depositState = cancelled;
             return { body: cancelled };
@@ -778,6 +779,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
               deposits: depositState === awaitingTransfer ? [depositState] : [],
             },
           }),
+          [DEPOSIT_PATH]: () => ({ body: depositState }),
           [CANCEL_PATH]: () => {
             depositState = cancelled;
             return { body: cancelled };
