@@ -340,6 +340,58 @@ describe('e2eCommandPolling', () => {
     expect(renderedPollingLogs()).not.toContain(SECRET_JWT);
   });
 
+  it('keeps processing the queue while the ramps handler is pending', async () => {
+    mockHasTestOverrides = true;
+    const { startE2ECommandPolling } = loadModule();
+
+    mockDispatchRampsCommand.mockReturnValueOnce(new Promise(() => undefined));
+    const seedCommand = {
+      type: 'seed-transak-access-token',
+      args: { accessToken: SECRET_JWT, ttl: 2592000, created: 0 },
+    };
+    const priceCommand = { type: 'push-price', args: { price: '100' } };
+    mockedAxios.get.mockResolvedValueOnce(probeResponse).mockResolvedValueOnce({
+      status: 200,
+      data: { queue: [seedCommand, priceCommand] },
+    });
+
+    await startE2ECommandPolling();
+
+    jest.advanceTimersByTime(0);
+    await flushMicrotasks();
+
+    expect(mockDispatchPerpsCommand).toHaveBeenCalledWith(priceCommand);
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
+  it('logs ramps handler failures without the token', async () => {
+    mockHasTestOverrides = true;
+    const { startE2ECommandPolling } = loadModule();
+
+    mockDispatchRampsCommand.mockRejectedValueOnce(
+      new Error(`store failed ${SECRET_JWT}`),
+    );
+    const command = {
+      type: 'seed-transak-access-token',
+      args: { accessToken: SECRET_JWT, ttl: 2592000, created: 0 },
+    };
+    mockedAxios.get.mockResolvedValueOnce(probeResponse).mockResolvedValueOnce({
+      status: 200,
+      data: { queue: [command] },
+    });
+
+    await startE2ECommandPolling();
+
+    jest.advanceTimersByTime(0);
+    await flushMicrotasks();
+
+    expect(DevLogger.log).toHaveBeenCalledWith(
+      '[E2E Command Server Polling] Error handling ramps command',
+    );
+    expect(renderedPollingLogs()).not.toContain(SECRET_JWT);
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
   it('dispatches force-liquidation command to perps handler', async () => {
     mockHasTestOverrides = true;
     const { startE2ECommandPolling } = loadModule();

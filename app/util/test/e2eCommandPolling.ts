@@ -131,8 +131,9 @@ async function pollOnce(): Promise<void> {
           break;
         }
         case E2ECommandTypes.seedTransakAccessToken: {
+          // Not awaited so a slow keychain write cannot stall later commands.
           // Log only the type: args carry the access token.
-          await dispatchRampsCommand(item).catch(() =>
+          dispatchRampsCommand(item).catch(() =>
             DevLogger.log(
               '[E2E Command Server Polling] Error handling ramps command',
             ),
