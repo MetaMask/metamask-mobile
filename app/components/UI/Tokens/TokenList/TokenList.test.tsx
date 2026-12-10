@@ -326,7 +326,7 @@ describe('TokenList', () => {
     const refreshControl = flashList.props.refreshControl;
 
     await act(async () => {
-      if (refreshControl) {
+      if (refreshControl?.props.enabled) {
         refreshControl.props.onRefresh();
       } else {
         flashList.props.onAccessibilityAction({
@@ -412,7 +412,11 @@ describe('TokenList', () => {
     const flashList = getByTestId(WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST);
     const refreshControl = flashList.props.refreshControl;
 
-    expect(refreshControl.props.refreshing).toBe(true);
+    if (refreshControl?.props.enabled) {
+      expect(refreshControl.props.refreshing).toBe(true);
+    } else {
+      expect(flashList.props.accessibilityState?.busy).toBe(true);
+    }
   });
 
   it('generates unique keys for token items', () => {

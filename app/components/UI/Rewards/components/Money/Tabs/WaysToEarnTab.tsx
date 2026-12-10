@@ -280,7 +280,7 @@ const HistorySection: React.FC<{
           actionButtonProps={{
             variant: ButtonVariant.Primary,
             size: ButtonSize.Lg,
-            twClassName: 'mt-3 self-stretch',
+            className: 'mt-3 self-stretch',
             testID: `${WAYS_TO_EARN_TAB_TEST_IDS.HISTORY_EMPTY}-action`,
           }}
           onAction={onEmptyAction}

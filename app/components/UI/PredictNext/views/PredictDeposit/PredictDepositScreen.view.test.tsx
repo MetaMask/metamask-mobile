@@ -32,7 +32,7 @@ import {
   BASE_SEPOLIA_DEPOSIT_NETWORK,
 } from '../../config/depositEnvironment';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { PredictError, PredictErrorCode } from '../../errors';
 import {
   clearAllSessionDepositTransfers,
@@ -166,7 +166,10 @@ const addFunds = async (
  * The screen reads that live answer, not the cached step the Home banner
  * published to Redux, so the test seeds the controller.
  */
-const answerKalshiStep = (answer: { step: KycStep; status: KycStepStatus }) => {
+const answerKalshiStep = (answer: {
+  step: KycStepObject;
+  status: KycStepStatus;
+}) => {
   const controller = Engine.context.VendorOnboardingController as unknown as {
     state: unknown;
     refreshStep: jest.Mock;
@@ -969,7 +972,7 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    answerKalshiStep({ step: 'mfa', status: 'retry' });
+    answerKalshiStep({ step: { id: 'mfa' }, status: 'retry' });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
@@ -991,7 +994,7 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    answerKalshiStep({ step: 'sumsub', status: 'pending' });
+    answerKalshiStep({ step: { id: 'sumsub' }, status: 'pending' });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
@@ -1011,7 +1014,7 @@ describe('PredictDepositScreen', () => {
         throw PredictError.from(PredictErrorCode.NETWORK_ERROR);
       },
     });
-    answerKalshiStep({ step: 'mfa', status: 'retry' });
+    answerKalshiStep({ step: { id: 'mfa' }, status: 'retry' });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
@@ -1038,8 +1041,8 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    let resolveStep: (step: KycStep) => void = () => undefined;
-    const pendingStep = new Promise<KycStep>((resolve) => {
+    let resolveStep: (step: KycStepObject) => void = () => undefined;
+    const pendingStep = new Promise<KycStepObject>((resolve) => {
       resolveStep = resolve;
     });
     const controller = Engine.context.VendorOnboardingController as unknown as {
@@ -1049,7 +1052,7 @@ describe('PredictDepositScreen', () => {
     controller.state = {
       vendors: {
         kalshi: {
-          step: 'mfa',
+          step: { id: 'mfa' },
           status: 'retry',
           reasons: [],
           mfaCompleted: true,
@@ -1069,7 +1072,7 @@ describe('PredictDepositScreen', () => {
     );
 
     await act(async () => {
-      resolveStep('mfa');
+      resolveStep({ id: 'mfa' });
     });
     await waitFor(() =>
       expect(
