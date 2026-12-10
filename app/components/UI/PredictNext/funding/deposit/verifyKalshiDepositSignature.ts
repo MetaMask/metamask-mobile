@@ -7,6 +7,7 @@ import {
 import { p256 } from '@noble/curves/nist';
 import { sha256 } from '@noble/hashes/sha2';
 import Logger from '../../../../../util/Logger';
+import type { KalshiDepositSigningKey } from '../../config/kalshiDepositSigningKeys';
 import {
   BASE_DEPOSIT_NETWORK,
   BASE_SEPOLIA_DEPOSIT_NETWORK,
@@ -183,6 +184,110 @@ function checkTimeClaims(
   return undefined;
 }
 
+interface CompactDepositJws {
+  kid: unknown;
+  signingInput: string;
+  payloadBytes: Uint8Array;
+  signatureBytes: Uint8Array;
+}
+
+/** Parse and validate compact-JWS framing and the protected header, without selecting a key. */
+function parseDepositJws(
+  signature: string,
+): CompactDepositJws | SignatureFailureReason {
+  const parts = signature.split('.');
+  const [header, payload, rawSignature] = parts;
+  if (
+    parts.length !== 3 ||
+    parts.some((part) => !part || NON_BASE64URL.test(part))
+  ) {
+    return 'malformed-signature';
+  }
+  let protectedHeader: Record<string, unknown> | null;
+  try {
+    protectedHeader = decodeJsonObject(decodeBase64Url(header));
+  } catch {
+    return 'malformed-signature';
+  }
+  if (!protectedHeader) {
+    return 'malformed-signature';
+  }
+  if (protectedHeader.alg !== 'ES256') {
+    return 'unsupported-algorithm';
+  }
+  // This verifier supports only ordinary compact JWTs, not JWS extensions.
+  if (
+    protectedHeader.crit !== undefined ||
+    protectedHeader.b64 !== undefined ||
+    (protectedHeader.typ !== undefined && protectedHeader.typ !== 'JWT')
+  ) {
+    return 'unsupported-header';
+  }
+  if (rawSignature.length !== 86) {
+    return 'malformed-signature';
+  }
+  try {
+    return {
+      kid: protectedHeader.kid,
+      signingInput: `${header}.${payload}`,
+      payloadBytes: decodeBase64Url(payload),
+      signatureBytes: decodeBase64Url(rawSignature),
+    };
+  } catch {
+    return 'malformed-signature';
+  }
+}
+
+/** Check the matching trusted key at the point of use and authenticate the payload bytes. */
+function authenticateDepositJws(
+  {
+    kid: headerKid,
+    signingInput,
+    payloadBytes,
+    signatureBytes,
+  }: CompactDepositJws,
+  keys: readonly KalshiDepositSigningKey[],
+  now: number,
+): Record<string, unknown> | SignatureFailureReason {
+  const key = keys.find(({ kid }) => kid === headerKid);
+  if (!key) {
+    return 'unknown-kid';
+  }
+  // A fresh selector filters unusable keys out. Check again so an older
+  // selection cannot outlive a key's expiry.
+  if (key.revoked) {
+    return 'key-revoked';
+  }
+  if (key.notBefore !== undefined && now < Date.parse(key.notBefore)) {
+    return 'key-not-yet-valid';
+  }
+  if (key.expiresAt !== undefined && now >= Date.parse(key.expiresAt)) {
+    return 'key-expired';
+  }
+
+  try {
+    const publicKey = concatBytes([
+      Uint8Array.of(4),
+      decodeBase64Url(key.x),
+      decodeBase64Url(key.y),
+    ]);
+    // JWS signs the original ASCII segments, and ES256 accepts both S forms.
+    const digest = sha256(stringToBytes(signingInput));
+    if (
+      !p256.verify(signatureBytes, digest, publicKey, {
+        format: 'compact',
+        prehash: false,
+        lowS: false,
+      })
+    ) {
+      return 'invalid-signature';
+    }
+  } catch {
+    return 'invalid-signature';
+  }
+  return decodeJsonObject(payloadBytes) ?? 'malformed-claims';
+}
+
 /** Verify the relayed JWS against the exact plan that would be paid. Select
  * keys at the point of use. Pass the parsed wallet-transfer step (`deposit.next`)
  * before projecting it to transfer fields only. This does not replace the
@@ -215,86 +320,13 @@ export function verifyKalshiDepositSignature(
     return unverified('missing-signature-type');
   }
 
-  const parts = signature.split('.');
-  const [header, payload, rawSignature] = parts;
-  if (
-    parts.length !== 3 ||
-    parts.some((part) => !part || NON_BASE64URL.test(part))
-  ) {
-    return unverified('malformed-signature');
+  const jws = parseDepositJws(signature);
+  if (typeof jws === 'string') {
+    return unverified(jws);
   }
-  let protectedHeader: Record<string, unknown> | null;
-  try {
-    protectedHeader = decodeJsonObject(decodeBase64Url(header));
-  } catch {
-    return unverified('malformed-signature');
-  }
-  if (!protectedHeader) {
-    return unverified('malformed-signature');
-  }
-  if (protectedHeader.alg !== 'ES256') {
-    return unverified('unsupported-algorithm');
-  }
-  // This verifier supports only ordinary compact JWTs, not JWS extensions.
-  if (
-    protectedHeader.crit !== undefined ||
-    protectedHeader.b64 !== undefined ||
-    (protectedHeader.typ !== undefined && protectedHeader.typ !== 'JWT')
-  ) {
-    return unverified('unsupported-header');
-  }
-  if (rawSignature.length !== 86) {
-    return unverified('malformed-signature');
-  }
-  let payloadBytes: Uint8Array;
-  let signatureBytes: Uint8Array;
-  try {
-    payloadBytes = decodeBase64Url(payload);
-    signatureBytes = decodeBase64Url(rawSignature);
-  } catch {
-    return unverified('malformed-signature');
-  }
-  const { kid: headerKid } = protectedHeader;
-  const key = keySet.keys.find(({ kid }) => kid === headerKid);
-  if (!key) {
-    return unverified('unknown-kid');
-  }
-  // A fresh selector filters unusable keys out. Check again so an older
-  // selection cannot outlive a key's expiry.
-  if (key.revoked) {
-    return unverified('key-revoked');
-  }
-  if (key.notBefore !== undefined && now < Date.parse(key.notBefore)) {
-    return unverified('key-not-yet-valid');
-  }
-  if (key.expiresAt !== undefined && now >= Date.parse(key.expiresAt)) {
-    return unverified('key-expired');
-  }
-
-  try {
-    const publicKey = concatBytes([
-      Uint8Array.of(4),
-      decodeBase64Url(key.x),
-      decodeBase64Url(key.y),
-    ]);
-    // JWS signs the original ASCII segments, and ES256 accepts both S forms.
-    const digest = sha256(stringToBytes(`${header}.${payload}`));
-    if (
-      !p256.verify(signatureBytes, digest, publicKey, {
-        format: 'compact',
-        prehash: false,
-        lowS: false,
-      })
-    ) {
-      return unverified('invalid-signature');
-    }
-  } catch {
-    return unverified('invalid-signature');
-  }
-
-  const claims = decodeJsonObject(payloadBytes);
-  if (!claims) {
-    return unverified('malformed-claims');
+  const claims = authenticateDepositJws(jws, keySet.keys, now);
+  if (typeof claims === 'string') {
+    return unverified(claims);
   }
   if (claims.aud !== keySet.aud) {
     return unverified('audience-mismatch');
