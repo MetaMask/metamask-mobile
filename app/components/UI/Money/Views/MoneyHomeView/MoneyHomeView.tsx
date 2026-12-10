@@ -47,6 +47,7 @@ import MoneyOnboardingCard, {
 import MoneyVbaHomeCard from '../../components/MoneyVbaHomeCard';
 import {
   getMoneyHomeCard,
+  type MoneyHomeCard,
   type MoneyHomeVbaVariant,
 } from '../../hooks/getMoneyHomeCard';
 import { useActiveGroupCryptoPresence } from '../../hooks/useActiveGroupCryptoPresence';
@@ -58,6 +59,7 @@ import {
 import { STEPPER_IDS } from '../../hooks/useOnboardingStep';
 import { selectOnboardingStepperProgress } from '../../../../../reducers/user/selectors';
 import {
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
@@ -68,6 +70,7 @@ import {
 import { useMoneyMfa } from '../../hooks/useMoneyMfa';
 import { selectIsMoneySplashRedirectNeeded } from '../../selectors/entry';
 import { useVbaEligibility } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
+import { useVbaMusdAvailability } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaMusdAvailability';
 import { selectUsableVbaAutoramp } from '../../../../../selectors/rampsController';
 import { openVbaEntry } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { startVbaCufJourney } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTrace';
@@ -250,6 +253,7 @@ const MoneyHomeView = () => {
   // session GET.
   const vbaHomeCard = useVbaHomeCard();
   useVbaHomeCardRefresh();
+  useVbaAccountDiscovery();
   const {
     isEligible: isVbaEligible,
     isLoading: isVbaEligibilityLoading,
@@ -264,6 +268,12 @@ const MoneyHomeView = () => {
   if (dismissedVbaVariant && dismissedVbaVariant !== vbaHomeCard.type) {
     setDismissedVbaVariant(null);
   }
+  // The VBA card whose CTA is still working out where to go. Resolving can
+  // change the KYC and abilities state that picks the card, so it stays on
+  // screen until the next screen opens.
+  const [routingVbaCard, setRoutingVbaCard] = useState<MoneyHomeCard | null>(
+    null,
+  );
   // One-shot autoramp transaction read per focus and app resume. The
   // controller owns the last-seen-status record, so repeated reads do not
   // emit duplicate Money VBA Transaction Updated events.
@@ -273,6 +283,12 @@ const MoneyHomeView = () => {
   // An approved account opens its details directly; otherwise the loading
   // screen hydrates and forwards to the first incomplete module.
   const usableVbaAutoramp = useSelector(selectUsableVbaAutoramp);
+  // Identity verified leads to account setup, which cannot finish when the
+  // customer is not offered mUSD, so check before showing the card.
+  const musdAvailability = useVbaMusdAvailability(
+    vbaHomeCard.type === 'identity_verified' && !usableVbaAutoramp,
+    vbaMarket?.currency,
+  );
   const hasPendingDetailsOpenRef = useRef(false);
   const { showNewDot: showDetailsNewDot, markSeen: markDetailsNewDotSeen } =
     useVbaDetailsNewDot();
@@ -351,8 +367,6 @@ const MoneyHomeView = () => {
   const {
     status: mfaStatus,
     retry: retryMfaSetup,
-    isSettingUpBannerDismissed: isMfaBannerDismissed,
-    dismissSettingUpBanner: dismissMfaBanner,
     refreshCredentials: refreshMfaCredentials,
     hasUnseenEnabledConfirmation,
     showEnabledConfirmation,
@@ -459,15 +473,6 @@ const MoneyHomeView = () => {
     void retryMfaSetup();
   }, [retryMfaSetup, trackButtonClicked]);
 
-  const handleMfaBannerDismiss = useCallback(() => {
-    trackButtonClicked({
-      button_type: MONEY_BUTTON_TYPES.ICON,
-      button_intent: MONEY_BUTTON_INTENTS.DISMISS,
-      component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
-    });
-    dismissMfaBanner();
-  }, [dismissMfaBanner, trackButtonClicked]);
-
   const handleMfaBadgePress = useCallback(() => {
     trackButtonClicked({
       button_type: MONEY_BUTTON_TYPES.ICON,
@@ -545,6 +550,8 @@ const MoneyHomeView = () => {
     isKycDecisionDismissed:
       dismissedVbaVariant === 'kyc_decision' &&
       vbaHomeCard.type === 'kyc_decision',
+    isMusdAvailabilityLoading: musdAvailability.isLoading,
+    isMusdUnavailable: musdAvailability.isUnavailable,
   });
 
   const metamaskCardMode = deriveMoneyMetaMaskCardMode({
@@ -593,13 +600,18 @@ const MoneyHomeView = () => {
     new BigNumber(totalFiatRaw).abs().gte(DUST_THRESHOLD);
   const isFunded = hasSpendableBalance || activityItems.length > 0;
 
+  // Providers without a verification status never resolve card state, so card
+  // home data settling is what makes the card mode final for them.
+  const isCardModeResolved = reportsVerificationStatus
+    ? isCardStateResolved
+    : isCardHomeDataResolved;
   // Keep the last settled sections while balances reload so the layout doesn't jump.
   const isLayoutLoading =
     isBalanceLoading ||
     isCryptoBalanceLoading ||
     isActivitySettling ||
     isVbaEligibilityLoading ||
-    !isCardStateResolved;
+    !isCardModeResolved;
   const homeCardVariant =
     'variant' in liveHomeCard ? liveHomeCard.variant : undefined;
   const stableLiveHomeCard = useMemo(
@@ -636,7 +648,7 @@ const MoneyHomeView = () => {
   }, [isLayoutLoading, liveLayout]);
   const layout = isLayoutLoading && settledLayout ? settledLayout : liveLayout;
   const isEmptyState = layout.isEmptyState;
-  const moneyHomeCard = devOverride?.card ?? layout.homeCard;
+  const moneyHomeCard = routingVbaCard ?? devOverride?.card ?? layout.homeCard;
 
   const balanceReady = !isBalanceLoading;
   // Only ready once the preview is no longer settling, so the time-to-content
@@ -1544,8 +1556,6 @@ const MoneyHomeView = () => {
         >
           <MoneyMfaStatusBanner
             status={mfaStatus}
-            isSettingUpDismissed={isMfaBannerDismissed}
-            onDismissSettingUp={handleMfaBannerDismiss}
             onRetry={handleMfaRetry}
             onRetrySignIn={handleMfaSignIn}
           />
@@ -1567,6 +1577,7 @@ const MoneyHomeView = () => {
             displayState={displayState}
             onApyInfoPress={handleApyInfoPress}
             privacyMode={privacyMode}
+            animateBalance
             onBalancePress={handleBalancePress}
             showTitle={isPushed && !isNativeHeader}
             isPremium={vaultStatus === MoneyVaultStatus.Premium}
@@ -1613,6 +1624,9 @@ const MoneyHomeView = () => {
             key={devOverride?.id ?? moneyHomeCard.variant}
             variant={moneyHomeCard.variant}
             sourceCurrency={vbaMarket?.currency}
+            onRoutingChange={(isRouting) =>
+              setRoutingVbaCard(isRouting ? moneyHomeCard : null)
+            }
             onDismiss={() => {
               if (devOverride?.card.type === 'vba') {
                 if (devOverride.card.variant === 'kyc_decision') {

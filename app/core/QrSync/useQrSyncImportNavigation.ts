@@ -14,6 +14,9 @@ import { showAlreadySyncedSheet } from '../../components/Views/AddDeviceToWallet
 import { showImportFailedSheet } from '../../components/Views/AddDeviceToWallet/showImportFailedSheet';
 import { startExistingUserQrMetadataProvisioning } from './startExistingUserQrMetadataProvisioning';
 import Logger from '../../util/Logger';
+import Engine from '../Engine';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { strings } from '../../../locales/i18n';
 import {
   QrSyncOperations,
   QrSyncSurfaces,
@@ -46,15 +49,56 @@ let inFlightImportNavigation: Promise<void> | null = null;
  * Account count before vs. after Phase B determines whether to show the
  * "already synced" sheet after navigation (Phase C always runs either way).
  */
+const leaveExistingUserAddDeviceFlow = (
+  navigation: AppNavigationProp,
+): void => {
+  // AppFlow still has Add Device + QRTabSwitcher on top of HomeNav. WalletTabHome
+  // is nested under HomeNav, so navigate(HOME) leaves the waiting screen mounted.
+  navigation.navigate(Routes.ONBOARDING.HOME_NAV, undefined, { pop: true });
+};
+
+const countPayloadAccounts = (
+  payload: { wallets: { groups?: unknown[] }[] } | null | undefined,
+): number =>
+  payload?.wallets.reduce(
+    (total, wallet) => total + (wallet.groups?.length ?? 0),
+    0,
+  ) ?? 0;
+
+const showAccountsImportedToast = (importedCount: number): void => {
+  try {
+    toast({
+      title:
+        importedCount === 1
+          ? strings('app_settings.add_device.import_summary.one_account_title')
+          : strings('app_settings.add_device.import_summary.accounts_title', {
+              count: importedCount,
+            }),
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  } catch {
+    // Homepage toast host may not be mounted yet.
+  }
+};
+
 const finishExistingUserSyncWithoutMnemonic = async (
   navigation: AppNavigationProp,
-  messenger: RouteMessengerInstance,
 ): Promise<void> => {
-  const accountsBefore = await messenger.call('KeyringController:getAccounts');
+  // Import through Engine, not the route messenger. Popping HomeNav unmounts
+  // Add Device / QRTabSwitcher and revokes that messenger.
+  const qrSyncController = Engine.context.QrSyncController;
+  const payloadAccountCount = countPayloadAccounts(
+    qrSyncController.state.provisioningMetadata ??
+      qrSyncController.state.pendingSecretImports,
+  );
+  const accountsBefore = await Engine.context.KeyringController.getAccounts();
+
   let importFailed = false;
 
   try {
-    await messenger.call('QrSyncController:importRemainingSecrets');
+    await qrSyncController.importRemainingSecrets();
   } catch (error) {
     importFailed = true;
     reportQrSyncFailure(error, {
@@ -65,13 +109,17 @@ const finishExistingUserSyncWithoutMnemonic = async (
     });
   }
 
-  const accountsAfter = await messenger.call('KeyringController:getAccounts');
+  const accountsAfter = await Engine.context.KeyringController.getAccounts();
   const addedNewAccounts = accountsAfter.length > accountsBefore.length;
 
+  // Keep waiting (and the fox animation) until secrets are imported, then pop
+  // Add Device + scanner so WalletTabHome is actually visible.
+  leaveExistingUserAddDeviceFlow(navigation);
+
   if (importFailed && !addedNewAccounts) {
-    await messenger.call('QrSyncController:resetState');
-    navigation.navigate(Routes.WALLET.HOME);
-    showImportFailedSheet(navigation);
+    qrSyncController.resetState();
+    // Root ref — screen navigation is gone after leaveExistingUserAddDeviceFlow.
+    showImportFailedSheet();
     return;
   }
 
@@ -82,12 +130,18 @@ const finishExistingUserSyncWithoutMnemonic = async (
   startExistingUserQrMetadataProvisioning(
     QrSyncTelemetrySources.FINISH_EXISTING_USER_WITHOUT_MNEMONIC,
   );
-  navigation.navigate(Routes.WALLET.HOME);
 
-  // Show "already synced" sheet after navigation when no new wallets were imported.
   if (!addedNewAccounts) {
-    showAlreadySyncedSheet(navigation);
+    // Root ref — screen navigation is gone after leaveExistingUserAddDeviceFlow.
+    showAlreadySyncedSheet();
+    return;
   }
+
+  showAccountsImportedToast(
+    payloadAccountCount > 0
+      ? payloadAccountCount
+      : accountsAfter.length - accountsBefore.length,
+  );
 };
 
 /**
@@ -155,16 +209,16 @@ export const useQrSyncImportNavigation = ({
         Logger.log(
           'QR sync existing-user import: no pending secrets in sync data',
         );
-        await messenger.call('QrSyncController:resetState');
-        navigation.navigate(Routes.WALLET.HOME);
+        Engine.context.QrSyncController.resetState();
+        leaveExistingUserAddDeviceFlow(navigation);
         return;
       }
 
       try {
-        await finishExistingUserSyncWithoutMnemonic(navigation, messenger);
+        await finishExistingUserSyncWithoutMnemonic(navigation);
       } catch (error: unknown) {
         hasHandledImportNavigationRef.current = false;
-        await messenger.call('QrSyncController:resetState');
+        Engine.context.QrSyncController.resetState();
         reportQrSyncFailure(error, {
           surface: QrSyncSurfaces.IMPORT,
           operation: QrSyncOperations.EXISTING_USER_IMPORT_NAVIGATION,

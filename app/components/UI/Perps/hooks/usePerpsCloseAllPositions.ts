@@ -7,7 +7,9 @@ import Engine from '../../../../core/Engine';
 import { recordPerpsAction } from '../utils/perpsActivityStorage';
 import {
   type Position,
+  type ClosePositionsParams,
   type ClosePositionsResult,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import { useNavigateToPerpsHome } from '../utils/perpsModeSwitch';
@@ -40,6 +42,36 @@ export interface UsePerpsCloseAllPositionsReturn {
   /** Last error that occurred */
   error: Error | null;
 }
+
+/**
+ * With several venues registered the controller refuses a batch that names no
+ * venue, so positions spanning venues are listed one by one with their own
+ * venue. An untagged position means a single-venue provider, which routes on
+ * its own.
+ *
+ * @param positions - The positions the sheet lists.
+ * @returns The `closePositions` request.
+ */
+export const buildClosePositionsParams = (
+  positions: Position[],
+): ClosePositionsParams => {
+  const symbols = positions.map((position) => position.symbol);
+  const providerIds = positions.map((position) => position.providerId);
+  if (!providerIds.every((id): id is PerpsProviderType => id !== undefined)) {
+    return { symbols };
+  }
+  const venues = new Set(providerIds);
+  if (venues.size > 1) {
+    return {
+      targets: positions.map((position, index) => ({
+        symbol: position.symbol,
+        providerId: providerIds[index],
+      })),
+    };
+  }
+  const [providerId] = venues;
+  return { providerId, symbols };
+};
 
 /**
  * Hook for managing close all positions business logic
@@ -93,9 +125,9 @@ export const usePerpsCloseAllPositions = (
     });
 
     try {
-      const result = await Engine.context.PerpsController.closePositions({
-        symbols: positions.map((p) => p.symbol),
-      });
+      const result = await Engine.context.PerpsController.closePositions(
+        buildClosePositionsParams(positions),
+      );
 
       const executionTime = Date.now() - startTime;
 

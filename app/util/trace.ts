@@ -42,6 +42,36 @@ export enum TraceName {
   AppStartBiometricAuthentication = 'App start Biometrics Authentication',
   EngineInitialization = 'Engine Initialization',
   UIStartup = 'UI Startup',
+  /** Process start to the later of splash gone and the app waiting on the user. */
+  StartupColdStartToUnlockReady = 'Cold Start To Unlock Ready',
+  // Stages of Cold Start To Unlock Ready, see docs/performance/startup-telemetry.md
+  StartupNativeLaunch = 'Startup - Native Launch',
+  StartupHostSetup = 'Startup - Host Setup',
+  StartupJsBundleLoad = 'Startup - JS Bundle Load',
+  StartupPostBundleGap = 'Startup - Post Bundle Gap',
+  StartupStoreInitialization = 'Startup - Store Initialization',
+  StartupReduxPersistRehydration = 'Startup - Redux Persist Rehydration',
+  StartupPostStoreGap = 'Startup - Post Store Gap',
+  StartupNavigationInitialization = 'Startup - Navigation Initialization',
+  StartupControllerStateRehydration = 'Startup - Controller State Rehydration',
+  StartupEngineInitialization = 'Startup - Engine Initialization',
+  StartupPostInitGap = 'Startup - Post Init Gap',
+  StartupRootNavigatorFirstRender = 'Startup - Root Navigator First Render',
+  StartupSplashRevealTax = 'Startup - Splash Reveal Tax',
+  StartupUnlockPromptDelay = 'Startup - Unlock Prompt Delay',
+  /** The unlock has its password, to the homepage showing usable content. */
+  UnlockToHomepageReady = 'Unlock To Homepage Ready',
+  // Stages of Unlock To Homepage Ready, see docs/performance/startup-telemetry.md
+  UnlockSubmitToUnlock = 'Unlock - Submit To Unlock',
+  UnlockCredentialDecrypt = 'Unlock - Credential Decrypt',
+  UnlockSeedlessRehydrate = 'Unlock - Seedless Rehydrate',
+  UnlockSeedlessPasswordCheck = 'Unlock - Seedless Password Check',
+  UnlockSeedlessPasswordSync = 'Unlock - Seedless Password Sync',
+  UnlockVaultUnlock = 'Unlock - Vault Unlock',
+  UnlockFinalize = 'Unlock - Unlock Finalize',
+  UnlockBeforeNavigate = 'Unlock - Before Navigate',
+  UnlockHomeVisible = 'Unlock - Home Visible',
+  UnlockHomepageContent = 'Unlock - Homepage Content',
   HomepageReady = 'Homepage Ready',
   UiSlotsLoad = 'UI Slots Load',
   DeeplinkProcessed = 'Deeplink Processed',
@@ -78,6 +108,7 @@ export enum TraceName {
   RampScreenLoad = 'Ramp Screen Load',
   VbaScreenLoad = 'VBA Screen Load',
   KycScreenLoad = 'KYC Screen Load',
+  KycProviderFlow = 'KYC Provider Flow',
   VbaToPixInstructions = 'VBA To Pix Instructions',
   VbaHydrate = 'VBA Hydrate',
   VbaAutorampSetup = 'VBA Autoramp Setup',
@@ -360,6 +391,10 @@ export enum TraceOperation {
   EngineInitialization = 'engine.initialization',
   StorageRehydration = 'storage.rehydration',
   UIStartup = 'ui.startup',
+  StartupColdStart = 'startup.cold_start',
+  StartupStage = 'startup.stage',
+  UnlockHomepageReady = 'unlock.homepage_ready',
+  UnlockStage = 'unlock.stage',
   HomepagePerformance = 'homepage.performance',
   DeeplinkPerformance = 'deeplink.performance',
   NavInit = 'navigation.initialization',
@@ -618,10 +653,9 @@ export interface TraceRequest {
   parentContext?: Span;
 
   /**
-   * Name of the parent trace, used to re-attach this trace when it is
-   * buffered before consent is known and replayed later.
-   * Needed when the parent was buffered too, because then there is no
-   * `parentContext` span to read the name from.
+   * Fallback parent trace name used to reconnect buffered child spans to their
+   * parent when {@link flushBufferedTraces} replays spans captured before
+   * metrics consent resolved (when `parentContext` was `undefined`).
    */
   parentTraceName?: TraceName;
 
@@ -1178,6 +1212,9 @@ export async function flushBufferedTraces() {
             break;
           }
         }
+        parentSpan ??= getTraceContext({
+          name: bufferedItem.parentTraceName as TraceName,
+        });
       }
 
       // Replays skip the timeline: it already has these traces at their real times.
@@ -1246,7 +1283,7 @@ export async function hasMetricsConsent(): Promise<boolean> {
  * Get cached consent state synchronously
  * Note: When null, traces are buffered to ensure we don't accidentally send data before consent is checked
  */
-function getCachedConsent(): boolean | null {
+export function getCachedConsent(): boolean | null {
   return cachedConsent;
 }
 
@@ -1329,23 +1366,24 @@ export function discardBufferedTraces() {
   localBufferedTraces.length = 0;
 }
 
+function getBufferedParentTraceName(request: TraceRequest): string | undefined {
+  if (request.parentTraceName) {
+    return request.parentTraceName;
+  }
+
+  if (request.parentContext && typeof request.parentContext === 'object') {
+    const parentSpan = request.parentContext as SentrySpanWithName;
+    return parentSpan._name;
+  }
+
+  return undefined;
+}
+
 function traceCallback<T>(request: TraceRequest, fn: TraceCallback<T>): T {
   const { name } = request;
 
   if (getCachedConsent() !== true) {
-    // An explicit parentTraceName wins: the parent itself may have been
-    // buffered, so parentContext is undefined and carries no name to read.
-    let parentTraceName: string | undefined = request.parentTraceName;
-    if (
-      !parentTraceName &&
-      request.parentContext &&
-      typeof request.parentContext === 'object'
-    ) {
-      const parentSpan = request.parentContext as SentrySpanWithName;
-      parentTraceName = parentSpan._name;
-    }
-
-    bufferTraceStartCallLocal(request, parentTraceName);
+    bufferTraceStartCallLocal(request, getBufferedParentTraceName(request));
     const result = fn(undefined);
     bufferTraceEndCallLocal({
       name: request.name,
@@ -1398,19 +1436,7 @@ function startTrace(request: TraceRequest): TraceContext {
   }
 
   if (getCachedConsent() !== true) {
-    // An explicit parentTraceName wins: the parent itself may have been
-    // buffered, so parentContext is undefined and carries no name to read.
-    let parentTraceName: string | undefined = request.parentTraceName;
-    if (
-      !parentTraceName &&
-      request.parentContext &&
-      typeof request.parentContext === 'object'
-    ) {
-      const parentSpan = request.parentContext as SentrySpanWithName;
-      parentTraceName = parentSpan._name;
-    }
-
-    bufferTraceStartCallLocal(request, parentTraceName);
+    bufferTraceStartCallLocal(request, getBufferedParentTraceName(request));
     return undefined;
   }
 
@@ -1551,6 +1577,18 @@ export function getPerformanceTimestamp(): number {
     return Date.now();
   }
   return performanceMs;
+}
+
+/**
+ * Offset that converts a raw `performance.now()` mark into the clock
+ * {@link getPerformanceTimestamp} returns: `mark + offset`.
+ *
+ * Read it when the span is created and reuse the converted values for its
+ * children. The monotonic clock stops while the device sleeps, so an offset
+ * read earlier can be off by the whole sleep.
+ */
+export function getPerformanceTimestampOffset(): number {
+  return getPerformanceTimestamp() - performance.now();
 }
 
 /**

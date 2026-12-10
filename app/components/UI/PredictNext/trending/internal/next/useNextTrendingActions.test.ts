@@ -62,6 +62,7 @@ describe('useOpenNextTrendingEvent', () => {
         eventId: 'kxnfl-1',
         titleSnapshot: 'Packers vs Steelers',
       },
+      predictEntry: { entryPoint: 'explore', attributionSource: 'organic' },
     });
   });
 
@@ -92,7 +93,12 @@ describe('useOrderNextTrendingOutcome', () => {
 
     expect(opened).toBe(true);
     expect(beforeOpen).toHaveBeenCalledTimes(1);
-    expect(mockOpenBuyOrder).toHaveBeenCalledWith(EVENT, MARKET, YES);
+    expect(mockOpenBuyOrder).toHaveBeenCalledWith(
+      EVENT,
+      MARKET,
+      YES,
+      'explore_trending_card',
+    );
   });
 
   it.each([

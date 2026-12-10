@@ -21,66 +21,103 @@ export function isNoOpQuote(
 }
 
 /**
- * A pay-type deposit or conversion may submit without quotes only when the
- * user pays with the required token itself and the controller recorded no
- * pending conversion. Anything else (payment token missing or different, or
- * a required conversion without a quote) means the transaction would land
- * without funds, so it must not submit.
+ * Whether the selected payment token matches the transaction's required token.
  *
  * @param data - Pay state for the transaction.
- * @returns Whether direct submission is safe.
+ * @returns Whether the payment token matches the required token.
  */
-function isValidatedDirectDeposit(data: TransactionData | undefined): boolean {
+export function isPayingWithRequiredToken(
+  data: TransactionData | undefined,
+): boolean {
   const paymentToken = decodePaymentTokenAssetId(data?.paymentToken);
 
   if (!paymentToken) {
     return false;
   }
 
-  const tokens = data?.tokens ?? [];
-  const requiredToken = tokens.find((token) => !token.skipIfBalance);
+  const requiredToken = data?.tokens?.find((token) => !token.skipIfBalance);
 
-  const isPayingWithRequiredToken =
+  return (
     Boolean(requiredToken) &&
-    requiredToken?.chainId === paymentToken.chainId &&
-    requiredToken?.address.toLowerCase() === paymentToken.address.toLowerCase();
-
-  if (!isPayingWithRequiredToken) {
-    return false;
-  }
-
-  const hasRequiredConversion = (data?.sourceAmounts ?? []).some(
-    (sourceAmount) =>
-      !tokens.find(
-        (token) =>
-          token.address.toLowerCase() ===
-          sourceAmount.targetTokenAddress.toLowerCase(),
-      )?.skipIfBalance,
+    requiredToken?.chainId.toLowerCase() ===
+      paymentToken.chainId.toLowerCase() &&
+    requiredToken?.address.toLowerCase() === paymentToken.address.toLowerCase()
   );
-
-  return !hasRequiredConversion;
 }
 
 /**
- * A fiat-funded deposit submits without a pay quote because the on-ramp
- * order itself is the funding source; the flow is validated at confirmation
- * time by the fiat no-quotes alert (see useNoPayTokenQuotesAlert), and the
- * auto-fiat-submission hook publishes as soon as the order is created,
- * before any pay token is ever selected on the controller.
+ * Whether pay state has an active conversion, override, fiat selection, or
+ * explicit quote requirement that `TransactionPayPublishHook` rejects when
+ * executable quotes are absent.
  *
  * @param data - Pay state for the transaction.
- * @returns Whether the fiat-funded submission is safe.
+ * @returns Whether an executable quote is required before publishing.
  */
-function isValidatedFiatDeposit(data: TransactionData | undefined): boolean {
-  return Boolean(data?.fiatPayment?.orderId);
+export function requiresExecutableQuote(
+  data: TransactionData | undefined,
+): boolean {
+  if (!data) {
+    return false;
+  }
+
+  return (
+    Boolean(data.fiatPayment?.selectedPaymentMethodId) ||
+    Boolean(data.isHyperliquidSource) ||
+    Boolean(data.isPolymarketDepositWallet) ||
+    Boolean(data.isQuoteRequired) ||
+    Boolean(data.paymentOverride) ||
+    Boolean(data.sourceAmounts?.length)
+  );
+}
+
+/**
+ * Whether `quotes` contains a `TransactionPayStrategy.None` no-op quote whose
+ * `request.sourceAssetId` matches the selected `paymentToken`.
+ *
+ * @param data - Pay state for the transaction.
+ * @returns Whether a matching no-op quote is present.
+ */
+export function hasMatchingNoOpQuote(
+  data: TransactionData | undefined,
+): boolean {
+  const paymentTokenAssetId = data?.paymentToken?.assetId?.toLowerCase();
+
+  if (!paymentTokenAssetId) {
+    return false;
+  }
+
+  return (data?.quotes ?? []).some(
+    (quote) =>
+      isNoOpQuote(quote) &&
+      quote.request?.sourceAssetId?.toLowerCase() === paymentTokenAssetId,
+  );
+}
+
+/**
+ * A pay-type deposit or conversion may submit without executable quotes only
+ * when no conversion, override, or fiat selection is active, the user pays
+ * with the required token itself, and the controller recorded a matching
+ * no-op quote. Anything else is rejected at publish with
+ * "MetaMask Pay: Missing quote".
+ *
+ * @param data - Pay state for the transaction.
+ * @returns Whether direct submission is safe.
+ */
+function isValidatedDirectDeposit(data: TransactionData | undefined): boolean {
+  return (
+    !requiresExecutableQuote(data) &&
+    isPayingWithRequiredToken(data) &&
+    hasMatchingNoOpQuote(data)
+  );
 }
 
 /**
  * Whether a pay-token-required transaction would pass the publish guard: an
- * executable quote is in state, or the route needs none (validated direct or
- * fiat-funded deposit). Anything else is rejected at publish with
- * "MetaMask Pay: Cannot submit without quote", so CTAs must stay blocked
- * while this is false.
+ * executable quote is in state, or the route needs none (validated direct
+ * deposit with a matching no-op quote). Anything else is rejected at publish
+ * with "MetaMask Pay: Missing quote" (or "Cannot submit without quote" when
+ * pay state or payment token is absent), so CTAs must stay blocked while this
+ * is false.
  *
  * @param data - Pay state for the transaction.
  * @returns Whether submission would pass the publish guard.
@@ -96,7 +133,7 @@ export function isPayTokenSubmitReady(
     return true;
   }
 
-  return isValidatedDirectDeposit(data) || isValidatedFiatDeposit(data);
+  return isValidatedDirectDeposit(data);
 }
 
 // Stable reference so the fallback does not invalidate downstream memoization
@@ -164,6 +201,12 @@ export const selectTransactionPayIsPostQuoteByTransactionId = createSelector(
   selectTransactionDataByTransactionId,
   (transactionData) => transactionData?.isPostQuote ?? false,
 );
+
+export const selectTransactionPayIsTrueExactOutputByTransactionId =
+  createSelector(
+    selectTransactionDataByTransactionId,
+    (transactionData) => transactionData?.isTrueExactOutput ?? false,
+  );
 
 export const selectTransactionPayFiatPaymentByTransactionId = createSelector(
   selectTransactionDataByTransactionId,

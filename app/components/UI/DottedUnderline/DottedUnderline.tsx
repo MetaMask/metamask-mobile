@@ -17,7 +17,7 @@ export interface DottedUnderlineProps {
   /** Test identifier applied to the wrapper and derived underline. */
   testID?: string;
   /** Additional Tailwind classes applied to the wrapper. */
-  twClassName?: string;
+  className?: string;
 }
 
 /**
@@ -29,9 +29,10 @@ const DottedUnderline = ({
   children,
   color,
   testID,
-  twClassName,
+  className,
 }: DottedUnderlineProps) => {
   const tw = useTailwind();
+  const wrapperClassName = ['relative', className].filter(Boolean).join(' ');
   const [contentWidth, setContentWidth] = useState(0);
 
   const handleContentLayout = useCallback((event: LayoutChangeEvent) => {
@@ -44,7 +45,7 @@ const DottedUnderline = ({
   return (
     <Box
       alignItems={BoxAlignItems.Start}
-      className={`relative${twClassName ? ` ${twClassName}` : ''}`}
+      className={wrapperClassName}
       onLayout={handleContentLayout}
       testID={testID}
     >

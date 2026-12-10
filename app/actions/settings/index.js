@@ -325,6 +325,13 @@ export function setPerpsChartIndicators(indicators) {
   };
 }
 
+export function setPerpsChartShowFills(showFills) {
+  return {
+    type: 'SET_PERPS_CHART_SHOW_FILLS',
+    showFills,
+  };
+}
+
 export function setPerpsMarketListPreferences(preferences) {
   return {
     type: 'SET_PERPS_MARKET_LIST_PREFERENCES',
@@ -336,12 +343,5 @@ export function setPerpsCrossMarginConfirmed(address) {
   return {
     type: 'SET_PERPS_CROSS_MARGIN_CONFIRMED',
     address,
-  };
-}
-
-export function setShowAccountOnLeaderboard(showAccountOnLeaderboard) {
-  return {
-    type: 'SET_SHOW_ACCOUNT_ON_LEADERBOARD',
-    showAccountOnLeaderboard,
   };
 }

@@ -230,10 +230,20 @@ interface AgenticBridge {
     error?: string;
     accounts?: { address: string; name: string }[];
   }>;
-  showStep: (step: AgenticHudStep) => void;
+  showStep: (step: AgenticHudStep) => {
+    ok: true;
+    placement: NonNullable<AgenticHudStep['placement']>;
+  };
   hideStep: () => void;
   refreshPerpsStreams: () => Promise<{ ok: boolean; positions: number }>;
   findFiberByTestId: (testId: string) => boolean;
+  /**
+   * Dev-only. Injects an ETH long and a social index that is empty on the
+   * first fetch and filled after that, so Post to feed can be captured
+   * without an exchange fill.
+   */
+  mockPostToFeedProof: () => { ok: boolean; error?: string; address?: string };
+  clearPostToFeedProof: () => { ok: boolean };
   queryUiTarget: (options: {
     testId?: string;
     textContains?: string;
@@ -1569,6 +1579,206 @@ function getRowValue(
   return rowTexts.find((text) => text !== label && matcher.test(text)) ?? null;
 }
 
+const POST_TO_FEED_PROOF_KEY = '__MM_POST_TO_FEED_PROOF__';
+
+interface PostToFeedProofRestore {
+  subscribeToPositions: (...args: unknown[]) => unknown;
+  messengerCall: (...args: unknown[]) => unknown;
+  previousProfile: unknown;
+}
+
+function readPostToFeedProofRestore(): PostToFeedProofRestore | undefined {
+  return (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY] as
+    | PostToFeedProofRestore
+    | undefined;
+}
+
+/**
+ * Dev-only stand-in for a filled ETH long whose social index is one fetch
+ * behind. The first open-position fetch is empty. Later fetches include the
+ * long, which is the gap the market page now reloads on its own.
+ */
+function installPostToFeedProofMock(): {
+  ok: boolean;
+  error?: string;
+  address?: string;
+} {
+  clearPostToFeedProofMock();
+  const {
+    AccountsController,
+    PerpsController,
+    ProfileController,
+    RemoteFeatureFlagController,
+  } = Engine.context;
+  const address = AccountsController.getSelectedAccount()?.address;
+  if (!address) {
+    return { ok: false, error: 'No selected account' };
+  }
+  if (typeof RemoteFeatureFlagController.setFlagOverride !== 'function') {
+    return { ok: false, error: 'Feature flag overrides are unavailable' };
+  }
+  const profileController = ProfileController as unknown as {
+    state?: { profile: unknown };
+    update: (recipe: (state: { profile: unknown }) => void) => void;
+  };
+  if (typeof profileController.update !== 'function') {
+    return { ok: false, error: 'ProfileController.update is unavailable' };
+  }
+
+  const messenger = Engine.controllerMessenger as unknown as {
+    call: (...args: unknown[]) => unknown;
+  };
+  const perpsController = PerpsController as {
+    subscribeToPositions: (...args: unknown[]) => unknown;
+  };
+  // Store the restore record before the first patch, so a failure part way
+  // through can always be rolled back by clearPostToFeedProofMock.
+  const messengerCall = messenger.call.bind(messenger);
+  const subscribeToPositions =
+    perpsController.subscribeToPositions.bind(perpsController);
+  (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY] = {
+    subscribeToPositions,
+    messengerCall,
+    previousProfile: profileController.state?.profile,
+  } satisfies PostToFeedProofRestore;
+
+  try {
+    RemoteFeatureFlagController.setFlagOverride('perpsSocialEnabled', {
+      enabled: true,
+      minimumVersion: '0.0.0',
+    });
+    RemoteFeatureFlagController.setFlagOverride(
+      'socialAiTSA1122AbtestSocialBundleV1',
+      'treatment',
+    );
+    RemoteFeatureFlagController.setFlagOverride('aiSocialLeaderboardEnabled', {
+      enabled: true,
+      minimumVersion: '0.0.0',
+    });
+    profileController.update((state: { profile: unknown }) => {
+      state.profile = {
+        profileId: 'proof-profile',
+        username: 'trader',
+        displayName: 'trader',
+        bio: '',
+        linkedAddresses: [`eip155:1:${address}`],
+        avatarUrl: '',
+        tradingPrivacy: 'public',
+        connectedToX: false,
+        createdAt: '',
+        updatedAt: '',
+      };
+    });
+
+    const socialPosition = {
+      positionId: 'proof-eth-long',
+      tokenSymbol: 'ETH',
+      tokenName: 'Ethereum',
+      tokenAddress: 'ETH',
+      chain: 'hyperliquid',
+      positionAmount: 1,
+      isOpen: true,
+      boughtUsd: 2500,
+      soldUsd: 0,
+      realizedPnl: 0,
+      costBasis: 2500,
+      trades: [],
+      lastTradeAt: 1_700_000_000,
+      currentValueUSD: 2600,
+      pnlValueUsd: 100,
+      pnlPercent: 4,
+      perpPositionType: 'long',
+      perpLeverage: 3,
+      positionAmountWithLeverage: 1,
+    };
+    let openFetches = 0;
+    messenger.call = (action: unknown, ...args: unknown[]) => {
+      if (action === 'SocialService:fetchOpenPositions') {
+        openFetches += 1;
+        return Promise.resolve({
+          positions: openFetches === 1 ? [] : [socialPosition],
+          pagination: { hasMore: false },
+        });
+      }
+      if (action === 'SocialService:fetchClosedPositions') {
+        return Promise.resolve({
+          positions: [],
+          pagination: { hasMore: false },
+        });
+      }
+      return messengerCall(action, ...args);
+    };
+
+    perpsController.subscribeToPositions = () => () => undefined;
+
+    const positions = getStreamManagerInstance().positions;
+    const mockedPositions = [
+      {
+        symbol: 'ETH',
+        size: '1',
+        marginUsed: '833.33',
+        entryPrice: '2500',
+        liquidationPrice: '1800',
+        unrealizedPnl: '100',
+        returnOnEquity: '0.10',
+        leverage: { value: 3, type: 'isolated' as const },
+        cumulativeFunding: { sinceOpen: '0', allTime: '0', sinceChange: '0' },
+        positionValue: '2500',
+        maxLeverage: 50,
+        takeProfitCount: 0,
+        stopLossCount: 0,
+      },
+    ];
+    positions.disconnect();
+    positions.setAccountContext(address.toLowerCase());
+    positions.seedCache('positions', mockedPositions);
+    positions.publish(mockedPositions);
+    return { ok: true, address };
+  } catch (error) {
+    clearPostToFeedProofMock();
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function clearPostToFeedProofMock(): { ok: boolean } {
+  const restore = readPostToFeedProofRestore();
+  if (!restore) {
+    return { ok: true };
+  }
+  const perpsController = Engine.context.PerpsController as {
+    subscribeToPositions: (...args: unknown[]) => unknown;
+  };
+  perpsController.subscribeToPositions = restore.subscribeToPositions;
+  const messenger = Engine.controllerMessenger as unknown as {
+    call: (...args: unknown[]) => unknown;
+  };
+  messenger.call = restore.messengerCall;
+  const profileController = Engine.context.ProfileController as unknown as {
+    update: (recipe: (state: { profile: unknown }) => void) => void;
+  };
+  if (typeof profileController.update === 'function') {
+    profileController.update((state) => {
+      state.profile = restore.previousProfile;
+    });
+  }
+  const flags = Engine.context.RemoteFeatureFlagController as {
+    removeFlagOverride?: (key: string) => void;
+  };
+  flags.removeFlagOverride?.('perpsSocialEnabled');
+  flags.removeFlagOverride?.('socialAiTSA1122AbtestSocialBundleV1');
+  flags.removeFlagOverride?.('aiSocialLeaderboardEnabled');
+  delete (globalThis as Record<string, unknown>)[POST_TO_FEED_PROOF_KEY];
+  // Drops the seeded cache and account context, then resubscribes to the
+  // real positions stream.
+  const positions = getStreamManagerInstance().positions;
+  positions.clearCache();
+  positions.reconnect();
+  return { ok: true };
+}
+
 // ─── AgenticService ─────────────────────────────────────────────────────────
 
 /**
@@ -1983,18 +2193,25 @@ const AgenticService = {
         return { switched: true, ...toAccountSummary(target) };
       },
       showStep: (step: AgenticHudStep) => {
+        const placement: NonNullable<AgenticHudStep['placement']> =
+          step?.placement === 'top' || step?.placement === 'bottom'
+            ? step.placement
+            : isBottomSheetShown(
+                  navRef.getRootState() as RouteTreeState | undefined,
+                )
+              ? 'top'
+              : 'bottom';
         emitStepHud({
           ...step,
-          placement: isBottomSheetShown(
-            navRef.getRootState() as RouteTreeState | undefined,
-          )
-            ? 'top'
-            : 'bottom',
+          placement,
         });
+        return { ok: true, placement };
       },
       hideStep: () => {
         emitStepHud(null);
       },
+      mockPostToFeedProof: () => installPostToFeedProofMock(),
+      clearPostToFeedProof: () => clearPostToFeedProofMock(),
       refreshPerpsStreams: async () => {
         await PerpsConnectionManager.ensureConnected({
           source: 'agentic_refresh_perps_streams',

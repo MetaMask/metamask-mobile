@@ -20,7 +20,9 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getPerpsDisplaySymbol,
+  PERPS_EVENT_VALUE,
   type PerpsMarketData,
+  type Position,
 } from '@metamask/perps-controller';
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import { parseCaipChainId } from '@metamask/utils';
@@ -86,6 +88,7 @@ import PositionSheetChart, {
 import PositionSheetChartControls, {
   type HeadlineValueMode,
 } from './components/PositionSheetChartControls';
+import PerpsHoldingFooter from './components/PerpsHoldingFooter';
 import PositionSheetFooter from './components/PositionSheetFooter';
 import PositionSheetHeader from './components/PositionSheetHeader';
 import PositionSheetPriceHeader from './components/PositionSheetPriceHeader';
@@ -138,8 +141,10 @@ const PositionDetailsSheet = () => {
     isClosed: isClosedParam,
     isSnapshotLive,
     orderSource,
+    quickBuySource,
     analyticsSource,
     shareSource,
+    showBackButton = false,
   } = useParams<PositionDetailsSheetParams>();
 
   const live = useLivePosition({
@@ -341,8 +346,9 @@ const PositionDetailsSheet = () => {
     () => ({
       trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
       tradeType,
+      targetUsername: author.username,
     }),
-    [tradeType],
+    [author.username, tradeType],
   );
 
   const handleOpenAsset = useCallback(() => {
@@ -516,7 +522,13 @@ const PositionDetailsSheet = () => {
     navigation.goBack();
   }, [navigation]);
 
-  const { openPerpsOrder, geoBlockSheet } = useOpenPerpsOrder({
+  // Animates the sheet out; its goBack pops this route, revealing the sheet
+  // it was stacked on.
+  const handleBack = useCallback(() => {
+    sheetRef.current?.onCloseBottomSheet();
+  }, []);
+
+  const { openPerpsOrder, openPerpsModal, geoBlockSheet } = useOpenPerpsOrder({
     runNavigation: closeThen,
     source: orderSource,
   });
@@ -561,11 +573,10 @@ const PositionDetailsSheet = () => {
 
   const handlePerpsOrder = useCallback(
     function perpsOrder(direction: PerpDirection, leverage?: number): void {
+      const resume = () => perpsOrder(direction, leverage);
       if (
-        !ensureSocialTermsAccepted(positionTradeGate, () =>
-          perpsOrder(direction, leverage),
-        ) ||
-        !ensureSocialProfileOnboarding(positionTradeGate)
+        !ensureSocialTermsAccepted(positionTradeGate, resume) ||
+        !ensureSocialProfileOnboarding(positionTradeGate, resume)
       ) {
         return;
       }
@@ -586,11 +597,87 @@ const PositionDetailsSheet = () => {
     ],
   );
 
+  // Modify and Close open the screens Perps already has, over this page. They
+  // carry no copy-trade intent: the viewer is managing their own position.
+  const perpsActionSource = orderSource ?? SocialEvent.Source.TRADER_FEED;
+  const trackHeldPositionTap = useCallback(
+    (
+      interaction:
+        | typeof Interaction.POSITION_MODIFY_TAPPED
+        | typeof Interaction.POSITION_CLOSE_TAPPED,
+      heldPosition: Position,
+    ) =>
+      trackInteraction(interaction, {
+        direction:
+          Number.parseFloat(heldPosition.size) >= 0
+            ? SocialEvent.Direction.LONG
+            : SocialEvent.Direction.SHORT,
+      }),
+    [trackInteraction],
+  );
+
+  const handleModifyPosition = useCallback(
+    function modifyPosition(heldPosition: Position): void {
+      if (
+        !ensureSocialTermsAccepted(positionTradeGate, () =>
+          modifyPosition(heldPosition),
+        ) ||
+        !ensureSocialProfileOnboarding(positionTradeGate)
+      ) {
+        return;
+      }
+      trackHeldPositionTap(Interaction.POSITION_MODIFY_TAPPED, heldPosition);
+      openPerpsModal(Routes.PERPS.SELECT_MODIFY_ACTION, {
+        position: heldPosition,
+        useBottomSheet: true,
+        source: perpsActionSource,
+        stayOnCurrentScreen: true,
+      });
+    },
+    [
+      ensureSocialProfileOnboarding,
+      ensureSocialTermsAccepted,
+      openPerpsModal,
+      perpsActionSource,
+      positionTradeGate,
+      trackHeldPositionTap,
+    ],
+  );
+
+  const handleClosePosition = useCallback(
+    function closePosition(heldPosition: Position): void {
+      if (
+        !ensureSocialTermsAccepted(positionTradeGate, () =>
+          closePosition(heldPosition),
+        ) ||
+        !ensureSocialProfileOnboarding(positionTradeGate)
+      ) {
+        return;
+      }
+      trackHeldPositionTap(Interaction.POSITION_CLOSE_TAPPED, heldPosition);
+      openPerpsModal(Routes.PERPS.CLOSE_POSITION, {
+        position: heldPosition,
+        source: perpsActionSource,
+        buttonClicked: PERPS_EVENT_VALUE.BUTTON_CLICKED.CLOSE,
+        buttonLocation: PERPS_EVENT_VALUE.BUTTON_LOCATION.SCREEN,
+      });
+    },
+    [
+      ensureSocialProfileOnboarding,
+      ensureSocialTermsAccepted,
+      openPerpsModal,
+      perpsActionSource,
+      positionTradeGate,
+      trackHeldPositionTap,
+    ],
+  );
+
   const handleSpotTrade = useCallback(
     function spotTrade(mode: QuickBuyTradeMode): void {
+      const resume = () => spotTrade(mode);
       if (
-        !ensureSocialTermsAccepted(positionTradeGate, () => spotTrade(mode)) ||
-        !ensureSocialProfileOnboarding(positionTradeGate)
+        !ensureSocialTermsAccepted(positionTradeGate, resume) ||
+        !ensureSocialProfileOnboarding(positionTradeGate, resume)
       ) {
         return;
       }
@@ -614,7 +701,7 @@ const PositionDetailsSheet = () => {
         });
         return;
       }
-      if (!ensureSocialProfileOnboarding(copyTradeGate)) {
+      if (!ensureSocialProfileOnboarding(copyTradeGate, copyTrade)) {
         trackInteraction(Interaction.COPY_TRADE_BLOCKED, {
           blocked_reason: BlockedReason.PROFILE_ONBOARDING,
         });
@@ -706,11 +793,25 @@ const PositionDetailsSheet = () => {
     ? formatChartTimestamp(Number(scrubPoint[0]))
     : strings('social_leaderboard.position_sheet.today');
 
-  // Copy trade is for another trader's open position. Every other position
-  // offers a fresh Long, Short, Buy, or Sell in the same market.
-  const footer = (
+  // A perp the viewer holds offers Modify and Close. Otherwise Copy trade is
+  // for another trader's open position, and every other position offers a
+  // fresh Long, Short, Buy, or Sell in the same market.
+  const footer = data.isPerp ? (
+    <PerpsHoldingFooter
+      perpTradeSymbol={data.perpTradeSymbol}
+      isClosed={data.isClosed}
+      isOwnPost={isOwnPost}
+      canSell={false}
+      showCopyTrade={copyTradeAllowed}
+      onCopyTrade={handleCopyTrade}
+      onPerpsOrder={handlePerpsOrder}
+      onSpotTrade={handleSpotTrade}
+      onModifyPosition={handleModifyPosition}
+      onClosePosition={handleClosePosition}
+    />
+  ) : (
     <PositionSheetFooter
-      isPerp={data.isPerp}
+      isPerp={false}
       isClosed={data.isClosed}
       isOwnPost={isOwnPost}
       canSell={Boolean(heldBalance)}
@@ -752,7 +853,8 @@ const PositionDetailsSheet = () => {
           ref={sheetRef}
           isInteractable
           goBack={handleSheetClosed}
-          twClassName={`h-[${sheetHeight}px]`}
+          // eslint-disable-next-line tailwindcss/no-custom-classname
+          className={`h-[${sheetHeight}px]`}
           testID={PositionDetailsSheetSelectorsIDs.CONTAINER}
         >
           <PositionSheetHeader
@@ -762,6 +864,7 @@ const PositionDetailsSheet = () => {
             onShare={shareSource ? handleSharePosition : undefined}
             isSharing={isSharing}
             runNavigation={closeThen}
+            onBack={showBackButton ? handleBack : undefined}
           />
           {/* Always bounces so content that fits still stretches at both ends. */}
           <ScrollView
@@ -828,7 +931,7 @@ const PositionDetailsSheet = () => {
           onClose={navigation.goBack}
           traderAddress={author.address}
           marketCap={data.marketCap}
-          source={orderSource ?? 'trader_feed'}
+          source={quickBuySource ?? orderSource ?? 'trader_feed'}
           originalEntryPoint={resolveQuickBuyOriginalEntryPointFromPositionSource(
             orderSource,
           )}

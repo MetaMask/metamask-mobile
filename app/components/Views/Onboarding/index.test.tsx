@@ -89,6 +89,7 @@ import { ONBOARDING, PREVIOUS_SCREEN } from '../../../constants/navigation';
 import { strings } from '../../../../locales/i18n';
 import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { AuthConnection } from '../../../core/OAuthService/OAuthInterface';
+import { markUnexpectedEmptySocialLoginResult } from '../../../core/OAuthService/socialLoginAnalytics';
 import {
   BottomSheet,
   toast,
@@ -723,7 +724,7 @@ describe('Onboarding', () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const { getByTestId, getByText } = renderScreen(
+      const { getByTestId, getByText, queryByTestId } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -763,8 +764,8 @@ describe('Onboarding', () => {
         }),
       );
       expect(
-        getByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
-      ).toBeOnTheScreen();
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to ChoosePassword when create wallet is pressed with seedless disabled', async () => {
@@ -867,7 +868,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -1075,7 +1076,7 @@ describe('Onboarding', () => {
         },
       };
 
-      const { getByTestId } = renderScreen(
+      const { getByTestId, queryByTestId } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -1105,6 +1106,9 @@ describe('Onboarding', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
       );
+      expect(
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to import flow when import wallet is pressed with seedless disabled', async () => {
@@ -1368,7 +1372,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -1426,7 +1430,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -1478,7 +1482,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -1547,7 +1551,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -1613,7 +1617,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -1677,7 +1681,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -1744,7 +1748,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -1794,7 +1798,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -1840,7 +1844,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -1881,7 +1885,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -1927,7 +1931,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -1969,7 +1973,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2051,7 +2055,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2142,7 +2146,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2225,7 +2229,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2285,7 +2289,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2353,7 +2357,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2391,7 +2395,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -2429,7 +2433,7 @@ describe('Onboarding', () => {
 
       mockNavigate.mockClear();
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2476,7 +2480,7 @@ describe('Onboarding', () => {
 
         mockNavigate.mockClear();
         await act(async () => {
-          await fireEvent.press(
+          fireEvent.press(
             getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
           );
         });
@@ -2541,7 +2545,7 @@ describe('Onboarding', () => {
 
       mockNavigate.mockClear();
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2580,7 +2584,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
         );
       });
@@ -2725,7 +2729,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.TELEGRAM_LOGIN_BUTTON),
         );
       });
@@ -3215,7 +3219,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -3251,7 +3255,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -3290,7 +3294,7 @@ describe('Onboarding', () => {
       });
 
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -3315,6 +3319,112 @@ describe('Onboarding', () => {
           }),
         );
       });
+    });
+
+    it('does not show the error sheet for an unexpected empty social login result', async () => {
+      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
+      const emptyResultError = markUnexpectedEmptySocialLoginResult(
+        new OAuthError(
+          'MFA recovery: apple login returned no result',
+          OAuthErrorType.LoginError,
+        ),
+      );
+      mockCreateLoginHandler.mockReturnValue('mockAppleHandler');
+      mockOAuthService.handleOAuthLogin.mockRejectedValue(emptyResultError);
+
+      mockNavigate.mockClear();
+      const { getByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      const importSeedButton = getByTestId(
+        OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+      );
+      await act(async () => {
+        fireEvent.press(importSeedButton);
+      });
+
+      mockNavigate.mockClear();
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.MODAL.ROOT_MODAL_FLOW,
+        expect.objectContaining({
+          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+        }),
+      );
+    });
+
+    it('does not trigger ErrorBoundary for unexpected empty social login result when analytics disabled', async () => {
+      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(false);
+      // Reset after sibling tests that stub this to `{ name: 'Error Screen Viewed' }`.
+      // Social login calls metrics.trackEvent(METRICS_OPT_IN) via this builder;
+      // ErrorBoundary uses AnalyticsEventBuilder directly, so a real boundary
+      // emission would still appear as Error Screen Viewed.
+      mockCreateEventBuilder.mockReturnValue({
+        addProperties: jest.fn().mockReturnThis(),
+        build: jest.fn().mockReturnValue({}),
+      });
+      const emptyResultError = markUnexpectedEmptySocialLoginResult(
+        new OAuthError(
+          'MFA recovery: apple login returned no result',
+          OAuthErrorType.LoginError,
+        ),
+      );
+      mockCreateLoginHandler.mockReturnValue('mockAppleHandler');
+      mockOAuthService.handleOAuthLogin.mockRejectedValue(emptyResultError);
+
+      mockNavigate.mockClear();
+      const { getByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      const importSeedButton = getByTestId(
+        OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+      );
+      await act(async () => {
+        fireEvent.press(importSeedButton);
+      });
+
+      mockNavigate.mockClear();
+      mockAnalytics.trackEvent.mockClear();
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockAnalytics.trackEvent).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Error Screen Viewed',
+        }),
+      );
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.MODAL.ROOT_MODAL_FLOW,
+        expect.objectContaining({
+          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+        }),
+      );
     });
 
     it('shows error sheet for LoginError (TOPRF/seedless failure) when analytics enabled', async () => {
@@ -3344,7 +3454,7 @@ describe('Onboarding', () => {
 
       mockNavigate.mockClear();
       await act(async () => {
-        await fireEvent.press(
+        fireEvent.press(
           getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
         );
       });
@@ -3455,7 +3565,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3485,7 +3595,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3514,7 +3624,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3561,7 +3671,7 @@ describe('Onboarding', () => {
       mockEndTrace.mockClear();
 
       await act(async () => {
-        await googleLogin(false);
+        googleLogin(false);
       });
 
       await waitFor(() => {
@@ -3599,7 +3709,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3630,7 +3740,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {

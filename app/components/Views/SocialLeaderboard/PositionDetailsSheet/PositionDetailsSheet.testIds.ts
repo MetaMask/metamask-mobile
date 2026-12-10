@@ -1,6 +1,7 @@
 export const PositionDetailsSheetSelectorsIDs = {
   CONTAINER: 'position-details-sheet',
   HEADER: 'position-details-sheet-header',
+  BACK_BUTTON: 'position-details-sheet-back-button',
   IDENTITY: 'position-details-sheet-identity',
   TITLE: 'position-details-sheet-title',
   VERIFIED_BADGE: 'position-details-sheet-verified-badge',
@@ -43,4 +44,6 @@ export const PositionDetailsSheetSelectorsIDs = {
   SHORT_BUTTON: 'position-details-sheet-short-button',
   BUY_BUTTON: 'position-details-sheet-buy-button',
   SELL_BUTTON: 'position-details-sheet-sell-button',
+  MODIFY_BUTTON: 'position-details-sheet-modify-button',
+  CLOSE_POSITION_BUTTON: 'position-details-sheet-close-position-button',
 } as const;

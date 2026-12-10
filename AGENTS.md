@@ -103,14 +103,15 @@ For any test work, start with the `mms-mobile-testing` skill. It picks the layer
 
 The `mms-*` skill set is installed by `yarn install` (base skills for Cursor / Codex / Claude harnesses), and `yarn skills` adds every domain. The guides below are references the skill opens after it picks a layer:
 
-| Guide                                                                                      | Scope                                                                        |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| [`docs/testing/unit-testing.md`](docs/testing/unit-testing.md)                             | `*.test.*` files — test patterns, mocking, AAA                               |
-| [`docs/testing/e2e-testing.md`](docs/testing/e2e-testing.md)                               | Appium smoke — Page Objects, gestures                                        |
-| [`tests/docs/appium-smoke-testing.md`](tests/docs/appium-smoke-testing.md)                 | Appium smoke — main-e2e builds, `yarn appium-smoke:*`                        |
-| [`docs/testing/component-view-tests.md`](docs/testing/component-view-tests.md)             | `*.view.test.tsx` — framework, presets, renderers                            |
-| [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md) | Version-gated remote flags — `validatedVersionGatedFeatureFlag` in selectors |
-| [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md)               | Hardware + network tiers — apply the UX matrix when touching a screen        |
+| Guide                                                                                                        | Scope                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [`docs/testing/unit-testing.md`](docs/testing/unit-testing.md)                                               | `*.test.*` files — test patterns, mocking, AAA                               |
+| [`docs/testing/e2e-testing.md`](docs/testing/e2e-testing.md)                                                 | Appium smoke — Page Objects, gestures                                        |
+| [`tests/docs/appium-smoke-testing.md`](tests/docs/appium-smoke-testing.md)                                   | Appium smoke — main-e2e builds, `yarn appium-smoke:*`                        |
+| [`docs/testing/component-view-tests.md`](docs/testing/component-view-tests.md)                               | `*.view.test.tsx` — framework, presets, renderers                            |
+| [`docs/readme/version-gated-feature-flags.md`](docs/readme/version-gated-feature-flags.md)                   | Version-gated remote flags — `validatedVersionGatedFeatureFlag` in selectors |
+| [`app/util/deviceCapability/README.md`](app/util/deviceCapability/README.md)                                 | Hardware + network tiers — apply the UX matrix when touching a screen        |
+| [Money MFA testing (Confluence)](https://consensyssoftware.atlassian.net/wiki/spaces/MFA/pages/402210652163) | Running or debugging the Money MFA flow                                      |
 
 General coding, UI, deeplink-handler, and PR-creation guidance now lives in the centralized `mms-*` skill set (see `.agents/skills/mms-*`). The base skills arrive with `yarn install`; `yarn skills` adds the rest.
 
@@ -218,7 +219,6 @@ Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in you
 | E2E Testing               | `/docs/readme/e2e-testing.md`                |
 | Debugging                 | `/docs/readme/debugging.md`                  |
 | Performance               | `/docs/performance/`                         |
-| Storybook                 | `/docs/readme/storybook.md`                  |
 | Troubleshooting           | `/docs/readme/troubleshooting.md`            |
 | MetaMask Contributor Docs | https://github.com/MetaMask/contributor-docs |
 | E2E CI Decision Tree      | `.github/guidelines/E2E_DECISION_TREE.md`    |

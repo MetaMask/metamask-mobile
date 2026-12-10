@@ -14,6 +14,7 @@ import { regex } from '../regex';
 import { hasTestOverrides, isE2EOrExpEnvironment } from '../test/utils';
 import { store } from '../../store';
 import { Performance } from '../../core/Performance';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import Device from '../device';
 import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
@@ -484,7 +485,7 @@ export function excludeEvents(event: SentryEvent | null): SentryEvent | null {
   if (event?.transaction === TraceName.UIStartup) {
     event.tags = getTraceTags((store as ReduxStore).getState());
 
-    if (Device.isAndroid()) {
+    if (Device.isAndroid() && typeof Performance.appLaunchTime === 'number') {
       const appLaunchTime = Performance.appLaunchTime;
       const formattedAppLaunchTime = (event.start_timestamp = Number(
         `${appLaunchTime.toString().slice(0, 10)}.${appLaunchTime
@@ -816,6 +817,7 @@ export async function setupSentry(
 
     // Set EAS update context after Sentry initialization
     setEASUpdateContext();
+    flushStartupStageSpans();
   };
   await init();
 }

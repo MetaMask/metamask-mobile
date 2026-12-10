@@ -55,6 +55,7 @@ import {
   useSocialLeaderboardAnalytics,
   useSocialInteraction,
   useTrackSocialActionBlocked,
+  buildFeedFilterAppliedProperties,
 } from '../analytics';
 import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -114,6 +115,7 @@ import {
 } from '../PostTradeShareBottomSheet';
 import { useQuoteTokensQuery } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialTraderSearchEnabled } from '../../../../selectors/featureFlagController/socialTraderSearch';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
@@ -243,6 +245,7 @@ const SocialV1ViewContent: React.FC = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
   const isSocialV1Treatment = useSelector(selectIsSocialV1Enabled);
+  const isTraderSearchEnabled = useSelector(selectSocialTraderSearchEnabled);
   useQuoteTokensQuery(isSocialV1Treatment);
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
@@ -333,10 +336,11 @@ const SocialV1ViewContent: React.FC = () => {
     if (openTab && hasDraftChanges) {
       trackFilter(Interaction.FILTER_APPLIED, {
         filter_name: Filter.SOCIAL_FILTERS,
+        ...buildFeedFilterAppliedProperties(openTab, draft, applied[openTab]),
       });
     }
     applyFilters();
-  }, [applyFilters, hasDraftChanges, openTab, trackFilter]);
+  }, [applied, applyFilters, draft, hasDraftChanges, openTab, trackFilter]);
 
   const handleOpenLiveFilters = useCallback(() => {
     openSheet('live');
@@ -476,6 +480,10 @@ const SocialV1ViewContent: React.FC = () => {
 
   const handleOpenRewards = useCallback(() => {
     navigation.navigate(Routes.REWARDS_VIEW);
+  }, [navigation]);
+
+  const handleOpenSearch = useCallback(() => {
+    navigation.navigate(Routes.SOCIAL.TRADER_SEARCH);
   }, [navigation]);
 
   // Rendered outside the tab view, where a page would clip the inline sheet; null inside the home tabs host.
@@ -954,7 +962,7 @@ const SocialV1ViewContent: React.FC = () => {
               // avatar needs the other 8px to share that left edge.
               style={tw.style('ml-2')}
             >
-              <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+              <SocialHeaderGlassSurface className="w-10 justify-center">
                 {myProfile ? (
                   <ProfileAvatar
                     imageUrl={myProfile.imageUrl}
@@ -975,7 +983,20 @@ const SocialV1ViewContent: React.FC = () => {
             </Pressable>
           }
           endAccessory={
-            <SocialHeaderGlassSurface twClassName="gap-2 px-2">
+            <SocialHeaderGlassSurface className="gap-2 px-2">
+              {isTraderSearchEnabled ? (
+                <ButtonIcon
+                  iconName={IconName.Search}
+                  iconProps={{ color: IconColor.IconDefault }}
+                  size={ButtonIconSize.Md}
+                  onPress={handleOpenSearch}
+                  accessibilityLabel={strings(
+                    'social_leaderboard.trader_search.open_search',
+                  )}
+                  testID={SocialV1ViewSelectorsIDs.SEARCH_BUTTON}
+                  className="bg-transparent"
+                />
+              ) : null}
               <ButtonIcon
                 iconName={IconName.Gift}
                 iconProps={{ color: IconColor.IconDefault }}

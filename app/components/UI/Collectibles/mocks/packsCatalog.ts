@@ -1,5 +1,6 @@
 import type { CatalogPack, PackCategoryMapping } from '../types/packs';
 import { mockArtworkBaseUrl } from './artwork';
+import { devnetPack } from './devnetPacks';
 
 export const mockCatalogPacks: CatalogPack[] = [
   {
@@ -35,10 +36,8 @@ export const mockCatalogPacks: CatalogPack[] = [
     isMachineOpen: true,
   },
   {
-    code: 'pack-5',
-    name: 'Veniam quis nostrud',
+    ...devnetPack('pack_partner:pokemon_25'),
     openedCount: 9870,
-    priceUsd: 100,
     imageUrl: `${mockArtworkBaseUrl}/watches-iconic.webp`,
     isMachineOpen: true,
   },
@@ -67,18 +66,14 @@ export const mockCatalogPacks: CatalogPack[] = [
     isMachineOpen: true,
   },
   {
-    code: 'pack-9',
-    name: 'Occaecat cupidatat',
+    ...devnetPack('pack_partner:pokemon_50'),
     openedCount: 1234,
-    priceUsd: 75,
     imageUrl: `${mockArtworkBaseUrl}/sports-iconic.webp`,
     isMachineOpen: true,
   },
   {
-    code: 'pack-10',
-    name: 'Non proident',
+    ...devnetPack('pack_partner:onepiece_50'),
     openedCount: 567,
-    priceUsd: 25,
     imageUrl: `${mockArtworkBaseUrl}/anime-amped.webp`,
     isMachineOpen: true,
   },
@@ -113,24 +108,12 @@ export const mockPackCategoryMapping: PackCategoryMapping = {
     'pack-2': 'one-piece',
     'pack-3': 'pokemon',
     'pack-4': 'sports',
-    'pack-5': 'watches',
+    'pack_partner:pokemon_25': 'watches',
     'pack-6': 'lorcana',
     'pack-7': 'one-piece',
     'pack-8': 'pokemon',
-    'pack-9': 'sports',
+    'pack_partner:pokemon_50': 'sports',
     'pack-11': 'riftbound',
     'pack-12': 'pokemon',
   },
 };
-
-const mockLatencyMs = 400;
-
-export async function fetchMockCatalogPacks() {
-  await new Promise((resolve) => setTimeout(resolve, mockLatencyMs));
-  return mockCatalogPacks;
-}
-
-export async function fetchMockPackCategoryMapping() {
-  await new Promise((resolve) => setTimeout(resolve, mockLatencyMs));
-  return mockPackCategoryMapping;
-}

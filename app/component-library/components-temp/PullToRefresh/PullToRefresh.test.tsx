@@ -13,6 +13,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import {
+  NavigationContext,
+  type NavigationProp,
+  type ParamListBase,
+} from '@react-navigation/native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { strings } from '../../../../locales/i18n';
 import PullToRefresh, {
@@ -29,6 +34,7 @@ import {
   __fireRiveViewError,
   __getRivePropertySetter,
   __resetRiveMocks,
+  __setRiveFileError,
   __setRivePropertyAvailability,
 } from '../../../__mocks__/rive-app-react-native';
 import { getHardwareTier } from '../../../util/deviceCapability';
@@ -223,7 +229,6 @@ describe('PullToRefresh', () => {
 
     const flatList = getByTestId('pull-refresh-flat-list');
     expect(capturedIsCustomActive).toBe(true);
-    expect(flatList.props.refreshControl).toBeUndefined();
     expect(flatList.props.bounces).toBe(false);
     expect(flatList.props.overScrollMode).toBe('never');
     expect(flatList.props.scrollEventThrottle).toBe(16);
@@ -398,9 +403,6 @@ describe('PullToRefresh', () => {
     });
 
     expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
-    expect(
-      getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
-    ).toBe(PullToRefreshTestIds.FALLBACK);
 
     act(() => {
       rerender(
@@ -444,9 +446,6 @@ describe('PullToRefresh', () => {
   it('adds an accessibility action for the custom gesture', () => {
     const { getByTestId } = renderPullToRefreshScrollView();
 
-    expect(
-      getByTestId('pull-refresh-scroll-view').props.refreshControl,
-    ).toBeUndefined();
     expect(getByTestId('pull-refresh-scroll-view').props.bounces).toBe(false);
     expect(getByTestId('pull-refresh-scroll-view').props.overScrollMode).toBe(
       'never',
@@ -455,6 +454,31 @@ describe('PullToRefresh', () => {
       getByTestId('pull-refresh-scroll-view').props.accessibilityActions,
     ).toEqual(expect.arrayContaining([{ name: 'activate' }]));
   });
+
+  it.each(['binding', 'inactive'] as const)(
+    'prevents iOS bounce while the native control is disabled and Rive is %s',
+    (phase) => {
+      const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+      try {
+        if (phase === 'binding') {
+          __setRiveFileError(new Error('No Rive file input provided.'));
+        }
+        const { getByTestId } = renderPullToRefreshScrollView({
+          isActive: phase !== 'inactive',
+          scrollViewProps: {
+            testID: 'pull-refresh-scroll-view',
+            bounces: true,
+          },
+        });
+
+        const scroll = getByTestId('pull-refresh-scroll-view');
+        expect(scroll.props.bounces).toBe(false);
+        expect(scroll.props.refreshControl.props.onRefresh).toBeUndefined();
+      } finally {
+        platform.restore();
+      }
+    },
+  );
 
   it('keeps the Rive animation in a bounded slot below the header inset', () => {
     const { getByTestId } = renderPullToRefreshScrollView({
@@ -515,6 +539,135 @@ describe('PullToRefresh', () => {
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(__getRivePropertySetter('isRefreshing')).toHaveBeenCalledWith(true);
+  });
+
+  it('allows another custom pull when a void handler never sets refreshing', () => {
+    jest.useFakeTimers();
+    const onRefresh = jest.fn();
+    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+    const pull = () => {
+      fireEvent(
+        getByTestId('pull-refresh-scroll-view'),
+        'accessibilityAction',
+        {
+          nativeEvent: { actionName: 'activate' },
+        },
+      );
+    };
+
+    pull();
+
+    expect(__getRivePropertySetter('isRefreshing')).toHaveBeenLastCalledWith(
+      false,
+    );
+
+    act(() => jest.runOnlyPendingTimers());
+    act(() => jest.runOnlyPendingTimers());
+    pull();
+
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends a committed refresh when its promise settles and the refreshing prop never turned true', async () => {
+    // A heavy screen can render over one time slice, so React commits the
+    // consumer's `refreshing` true->false updates together: the prop never
+    // exposes the transition the gesture lifecycle used to depend on.
+    // The app's ES2022 library target does not include Promise.withResolvers.
+    let settleRefresh: () => void = () => undefined;
+    const onRefresh = jest.fn(
+      async () =>
+        new Promise<void>((resolve) => {
+          settleRefresh = resolve;
+        }),
+    );
+    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+
+    await act(async () => {
+      getByTestId('pull-refresh-scroll-view').props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(__getRivePropertySetter('isRefreshing')).toHaveBeenLastCalledWith(
+      true,
+    );
+
+    await act(async () => {
+      settleRefresh();
+      await Promise.resolve();
+    });
+
+    expect(__getRivePropertySetter('isRefreshing')).toHaveBeenLastCalledWith(
+      false,
+    );
+    expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(0);
+  });
+
+  it('does not accept a second pull while the first handler is still pending after the prop falls', async () => {
+    jest.useFakeTimers();
+    let settleRefresh!: () => void;
+    const onRefresh = jest.fn(async () => {
+      await new Promise<void>((resolve) => {
+        settleRefresh = resolve;
+      });
+    });
+    const renderRefresh = (refreshing: boolean) => (
+      <PullToRefreshScrollView
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+      >
+        <View />
+      </PullToRefreshScrollView>
+    );
+    const { getByTestId, rerender } = render(renderRefresh(false));
+    const pull = () => {
+      getByTestId('pull-refresh-scroll-view').props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+    };
+
+    act(pull);
+    rerender(renderRefresh(true));
+    rerender(renderRefresh(false));
+    act(() => jest.runOnlyPendingTimers());
+    act(() => jest.runOnlyPendingTimers());
+    act(pull);
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    await act(async () => settleRefresh());
+    act(() => jest.runOnlyPendingTimers());
+    act(() => jest.runOnlyPendingTimers());
+    act(pull);
+
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+    await act(async () => settleRefresh());
+  });
+
+  it('does not announce completion when a pending refresh settles after unmount', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    let settleRefresh!: () => void;
+    const onRefresh = jest.fn(async () => {
+      await new Promise<void>((resolve) => {
+        settleRefresh = resolve;
+      });
+    });
+    const { unmount, getByTestId } = renderPullToRefreshScrollView({
+      onRefresh,
+    });
+
+    act(() => {
+      getByTestId('pull-refresh-scroll-view').props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+    });
+    unmount();
+    await act(async () => settleRefresh());
+
+    expect(announce).not.toHaveBeenCalledWith(strings('common.updated'));
   });
 
   it('writes pull progress during an active gesture', async () => {
@@ -693,6 +846,33 @@ describe('PullToRefresh', () => {
       await Promise.resolve();
     });
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('activates immediately once a drag from below reaches the top without an extra dead-zone', async () => {
+    const onRefresh = jest.fn().mockResolvedValue(undefined);
+    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
+    const scrollView = getByTestId('pull-refresh-scroll-view');
+    const stateManager = createStateManager();
+
+    fireEvent.scroll(scrollView, {
+      nativeEvent: { contentOffset: { y: 20 } },
+    });
+    await act(async () => {
+      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(18), stateManager);
+      await Promise.resolve();
+    });
+    expect(stateManager.activate).not.toHaveBeenCalled();
+
+    // Reaching top during the drag activates on the first downward frame (deltaY = 2 < PULL_MOVE_ACTIVATION)
+    fireEvent.scroll(scrollView, {
+      nativeEvent: { contentOffset: { y: 0 } },
+    });
+    await act(async () => {
+      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(20), stateManager);
+      await Promise.resolve();
+    });
+    expect(stateManager.activate).toHaveBeenCalledTimes(1);
   });
 
   it('does not commit refresh when released shortly after reaching the top', async () => {
@@ -948,9 +1128,57 @@ describe('PullToRefresh', () => {
     });
 
     expect(stateManager.fail).toHaveBeenCalled();
-    expect(
-      getByTestId('pull-refresh-scroll-view').props.refreshControl,
-    ).toBeUndefined();
+  });
+
+  it('invokes onRefresh synchronously from the native refresh fallback', () => {
+    mockGetHardwareTier.mockReturnValue('LOW');
+    mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
+    const onRefresh = jest.fn();
+    const { getByTestId } = renderPullToRefreshScrollView({
+      onRefresh,
+    });
+    const refreshControl = getByTestId('pull-refresh-scroll-view').props
+      .refreshControl;
+
+    act(() => {
+      refreshControl.props.onRefresh();
+    });
+
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(mockFireImpact).toHaveBeenCalledTimes(1);
+    expect(mockFireImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
+  });
+
+  it('announces one lifecycle for a native void handler that controls refreshing', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const onRefresh = jest.fn();
+    const content = (refreshing: boolean) => (
+      <PullToRefreshScrollView
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        scrollViewProps={{ testID: 'pull-refresh-scroll-view', bounces: true }}
+      >
+        <View />
+      </PullToRefreshScrollView>
+    );
+    const { getByTestId, rerender } = render(content(false));
+    onRefresh.mockImplementation(() => rerender(content(true)));
+    const scroll = getByTestId('pull-refresh-scroll-view');
+
+    act(() => {
+      scroll.props.refreshControl.props.onRefresh();
+    });
+
+    expect(scroll.props.bounces).toBe(true);
+    expect(announce.mock.calls).toEqual([[strings('common.refreshing')]]);
+
+    rerender(content(false));
+
+    expect(announce.mock.calls).toEqual([
+      [strings('common.refreshing')],
+      [strings('common.updated')],
+    ]);
   });
 
   it('catches synchronous errors from the native refresh fallback', async () => {
@@ -1122,6 +1350,120 @@ describe('PullToRefresh', () => {
         configurable: true,
         value: originalOS,
       });
+    }
+  });
+
+  it('unmounts Rive when the hosting navigation screen blurs and remounts on focus', () => {
+    const listeners: Record<string, () => void> = {};
+    const mockNavigation = {
+      isFocused: jest.fn(() => true),
+      addListener: jest.fn((event: string, callback: () => void) => {
+        listeners[event] = callback;
+        return () => {
+          delete listeners[event];
+        };
+      }),
+    } as unknown as NavigationProp<ParamListBase>;
+
+    const { queryByTestId } = render(
+      <NavigationContext.Provider value={mockNavigation}>
+        <PullToRefreshScrollView
+          refreshing={false}
+          onRefresh={jest.fn()}
+          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+        >
+          <View />
+        </PullToRefreshScrollView>
+      </NavigationContext.Provider>,
+    );
+
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+
+    act(() => {
+      listeners.blur?.();
+    });
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
+
+    act(() => {
+      listeners.focus?.();
+    });
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+  });
+
+  it('preserves mounted content when changing between Rive and the native fallback', () => {
+    const mounted = jest.fn();
+    const unmounted = jest.fn();
+    const Content = () => {
+      React.useEffect(() => {
+        mounted();
+        return () => unmounted();
+      }, []);
+      return <View />;
+    };
+    const onRefresh = jest.fn();
+    const tree = () => (
+      <PullToRefreshScrollView
+        refreshing={false}
+        onRefresh={onRefresh}
+        scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+      >
+        <Content />
+      </PullToRefreshScrollView>
+    );
+    const { getByTestId, rerender } = render(tree());
+
+    mockUseNetworkTier.mockReturnValue('NONE');
+    rerender(tree());
+    expect(
+      getByTestId('pull-refresh-scroll-view').props.refreshControl.props
+        .enabled,
+    ).toBe(true);
+    mockUseNetworkTier.mockReturnValue('WIFI');
+    rerender(tree());
+
+    expect(getByTestId(PullToRefreshTestIds.RIVE)).toBeOnTheScreen();
+    expect(mounted).toHaveBeenCalledTimes(1);
+    expect(unmounted).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Rive file loaded while the animation is inactive so focus does not await a re-parse', () => {
+    // Regression: gating the Rive file on `enabled` tore the parsed file down on
+    // blur, so returning to the screen had to await an async re-parse before the
+    // indicator could mount. That async gap surfaced as a ~1s jump on 8.24.0.
+    // Only the RiveView may be gated, never the file input.
+    const riveModule = jest.requireMock<{
+      useRiveFile: (input?: unknown) => unknown;
+    }>('@rive-app/react-native');
+    const originalUseRiveFile = riveModule.useRiveFile;
+    const riveFileInputs: unknown[] = [];
+    riveModule.useRiveFile = (input?: unknown) => {
+      riveFileInputs.push(input);
+      return originalUseRiveFile(input);
+    };
+
+    try {
+      const { rerender } = renderPullToRefreshScrollView({
+        onRefresh: jest.fn(),
+        isActive: false,
+      });
+
+      act(() => {
+        rerender(
+          <PullToRefreshScrollView
+            refreshing={false}
+            onRefresh={jest.fn()}
+            isActive
+            scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+          >
+            <View testID="pull-refresh-content" />
+          </PullToRefreshScrollView>,
+        );
+      });
+
+      expect(riveFileInputs.length).toBeGreaterThan(0);
+      expect(riveFileInputs.every((input) => input !== undefined)).toBe(true);
+    } finally {
+      riveModule.useRiveFile = originalUseRiveFile;
     }
   });
 });

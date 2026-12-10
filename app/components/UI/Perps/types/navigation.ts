@@ -11,6 +11,7 @@ import {
   type SortOptionId,
   type MarketTypeFilter,
   type PerpsProviderType,
+  type PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller';
 import type {
   PriceAlertRouteParams,
@@ -24,6 +25,21 @@ import type { PerpsSharePositionSource } from '../Views/PerpsSharePositionView/P
 import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
 import type { PerpsTooltipViewRouteParams } from '../Views/PerpsTooltipView/PerpsTooltipView';
 import type { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
+
+/**
+ * Social entries into Perps. Not in `PERPS_EVENT_VALUE.SOURCE` yet; drop this
+ * once the perps-controller version in use ships them.
+ */
+type PerpsSocialEventSource =
+  | 'social_trending'
+  | 'social_following'
+  | 'social_live_trades'
+  | 'trader_feed';
+
+/** `source` values accepted by the Perps interaction and close events. */
+export type PerpsEventSource =
+  | (typeof PERPS_EVENT_VALUE.SOURCE)[keyof typeof PERPS_EVENT_VALUE.SOURCE]
+  | PerpsSocialEventSource;
 
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
@@ -39,7 +55,6 @@ export type PerpsModalsNavigationParamList = {
   PerpsCloseAllPositions: undefined;
   PerpsCancelAllOrders: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   PerpsModeSelection: undefined;
   PerpsOutreachDetails: undefined;
   PerpsSharePosition: PerpsStackParamList['PerpsPnlHeroCard'] & {
@@ -48,10 +63,7 @@ export type PerpsModalsNavigationParamList = {
     /** Button that opened the share sheet. Sent as the share events' `source`. */
     source?: PerpsSharePositionSource;
   };
-  PerpsSelectModifyAction: {
-    position: Position;
-    useBottomSheet?: boolean;
-  };
+  PerpsSelectModifyAction: PerpsStackParamList['PerpsSelectModifyAction'];
   PerpsSelectAdjustMarginAction: {
     position: Position;
   };
@@ -60,6 +72,8 @@ export type PerpsModalsNavigationParamList = {
     asset: string;
     direction: 'long' | 'short';
   };
+  /** Close entry from outside the Perps stack (e.g. Social position sheet). */
+  PerpsClosePosition: PerpsStackParamList['PerpsClosePosition'];
 };
 
 // ParamListBase requires `type`; `interface` cannot satisfy it.
@@ -245,7 +259,7 @@ export type PerpsStackParamList = {
 
   PerpsClosePosition: {
     position: Position;
-    source?: string;
+    source?: PerpsEventSource;
     buttonClicked?: string;
     buttonLocation?: string;
     enableHaptics?: boolean;
@@ -263,6 +277,10 @@ export type PerpsStackParamList = {
   PerpsSelectModifyAction: {
     position: Position;
     useBottomSheet?: boolean;
+    /** Analytics `source` for the chosen action. Defaults to the position screen. */
+    source?: PerpsEventSource;
+    /** After an add or flip order is submitted, dismiss back to the presenting screen. */
+    stayOnCurrentScreen?: boolean;
   };
 
   PerpsSelectAdjustMarginAction: {
@@ -380,6 +398,9 @@ export type PerpsStackParamList = {
     marketData?: PerpsMarketData;
   };
 
+  // Settings shell for More links. Preferences are added above More.
+  PerpsSettings: undefined;
+
   // Activity view - Stack-based for proper back navigation
   // Uses the same redirect params as the tab-based TRANSACTIONS_VIEW
   PerpsActivity: {
@@ -474,7 +495,6 @@ export type PerpsStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: undefined;
   ConfirmationPayWithModal: undefined;
   ConfirmationPayWithBottomSheet: undefined;
 

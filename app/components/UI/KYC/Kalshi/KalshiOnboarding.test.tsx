@@ -42,7 +42,7 @@ function mockPage(name: string) {
         Text,
         { onPress: props.onBack ?? props.onAction ?? props.onExit },
         props.mfaCompleted === undefined
-          ? name
+          ? [name, props.status].filter(Boolean).join(':')
           : `${name}:${JSON.stringify(props.mfaCompleted)}`,
       ),
   };
@@ -71,7 +71,9 @@ const render = (
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: step ? { kalshi: { step, status, mfaCompleted } } : {},
+            vendors: step
+              ? { kalshi: { step: { id: step }, status, mfaCompleted } }
+              : {},
           },
         },
       },
@@ -81,7 +83,7 @@ const render = (
 describe('KalshiOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    refreshStep.mockResolvedValue('terms');
+    refreshStep.mockResolvedValue({ id: 'terms' });
   });
 
   it('asks kyc-api for the step when it opens and waits on a loader', async () => {
@@ -108,7 +110,8 @@ describe('KalshiOnboarding', () => {
     ['terms', 'none', 'terms'],
     ['kalshi_email_link', 'none', 'email'],
     ['kalshi_phone_link', 'none', 'phone'],
-    ['sumsub', 'retry', 'sumsub'],
+    ['sumsub', 'none', 'sumsub:none'],
+    ['sumsub', 'retry', 'sumsub:retry'],
     ['decision', 'pending', 'waiting'],
     ['decision', 'rejected', 'rejected'],
     ['decision', 'approved', 'verified'],

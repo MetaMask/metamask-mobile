@@ -27,20 +27,20 @@ export type HeaderSearchGlassProps = HeaderSearchProps &
 
 const BASE_CLASS = 'h-14 flex-row items-center';
 
-const withClass = (base: string, twClassName?: string) =>
-  twClassName ? `${base} ${twClassName}` : base;
+const withClass = (base: string, ...classNames: (string | undefined)[]) =>
+  [base, ...classNames].filter(Boolean).join(' ');
 
 const SearchFieldGlass = ({
   textFieldSearchProps,
 }: Pick<HeaderSearchProps, 'textFieldSearchProps'>) => (
   <Box className="flex-1">
-    <CapsuleGlass twClassName="h-12">
+    <CapsuleGlass className="h-12">
       <TextFieldSearch
         {...textFieldSearchProps}
         // The capsule draws the fill and the outline.
         className={withClass(
           'h-12 flex-1 border-0 bg-transparent',
-          textFieldSearchProps.twClassName,
+          textFieldSearchProps.className,
         )}
       />
     </CapsuleGlass>
@@ -50,14 +50,14 @@ const SearchFieldGlass = ({
 const ScreenRowGlass = ({
   variant: _variant,
   textFieldSearchProps,
-  twClassName,
+  className,
   onPressBackButton,
   backButtonProps,
   ...boxProps
 }: HeaderSearchScreenProps) => (
   <Box
     {...boxProps}
-    className={withClass(`${BASE_CLASS} ml-1 mr-4 gap-2`, twClassName)}
+    className={withClass(`${BASE_CLASS} ml-1 mr-4 gap-2`, className)}
   >
     <ButtonIconGlass
       isCapsule
@@ -73,17 +73,17 @@ const ScreenRowGlass = ({
 const InlineRowGlass = ({
   variant: _variant,
   textFieldSearchProps,
-  twClassName,
+  className,
   onPressCancelButton,
   cancelButtonProps,
   ...boxProps
 }: HeaderSearchInlineProps) => (
   <Box
     {...boxProps}
-    className={withClass(`${BASE_CLASS} mx-4 gap-2`, twClassName)}
+    className={withClass(`${BASE_CLASS} mx-4 gap-2`, className)}
   >
     <SearchFieldGlass textFieldSearchProps={textFieldSearchProps} />
-    <CapsuleGlass twClassName="h-12">
+    <CapsuleGlass className="h-12">
       <Button
         {...cancelButtonProps}
         variant={ButtonVariant.Tertiary}
@@ -92,7 +92,7 @@ const InlineRowGlass = ({
           ...cancelButtonProps?.textProps,
           className: withClass(
             'text-default',
-            cancelButtonProps?.textProps?.twClassName,
+            cancelButtonProps?.textProps?.className,
           ),
         }}
       >

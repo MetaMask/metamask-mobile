@@ -385,7 +385,7 @@ const OrderContent: React.FC<OrderContentProps> = ({
           // percentage insets, and Yoga resolves an inset against the stretched
           // parent when this shrink-wrapped row has no definite size on that
           // axis. In this column that sends BottomRight to the left.
-          twClassName="h-10 w-10 self-center"
+          className="size-10 self-center"
           position={BadgeWrapperPosition.BottomRight}
           testID="ramp-order-token-avatar"
           badgeContainerProps={{ testID: 'ramp-order-token-network-badge' }}
@@ -430,7 +430,7 @@ const OrderContent: React.FC<OrderContentProps> = ({
       </Box>
 
       <KeyValueRow
-        twClassName="h-auto px-0 py-3"
+        className="h-auto px-0 py-3"
         keyLabel={strings('ramps_order_details.status')}
         value={
           isLoading ? (
@@ -460,7 +460,7 @@ const OrderContent: React.FC<OrderContentProps> = ({
                   <Icon
                     name={IconName.ArrowSquareOut}
                     size={IconSize.Sm}
-                    twClassName="text-primary-default"
+                    className="text-primary-default"
                   />
                 </TouchableOpacity>
               ) : null}
@@ -470,7 +470,7 @@ const OrderContent: React.FC<OrderContentProps> = ({
       />
 
       <KeyValueRow
-        twClassName="h-auto px-0 py-3"
+        className="h-auto px-0 py-3"
         keyLabel={strings('ramps_order_details.order_id')}
         value={
           isLoading ? (
@@ -491,19 +491,19 @@ const OrderContent: React.FC<OrderContentProps> = ({
       />
 
       <KeyValueRow
-        twClassName="h-auto px-0 py-3"
+        className="h-auto px-0 py-3"
         keyLabel={strings('ramps_order_details.date_and_time')}
         value={dateAndTimeValue}
       />
 
       <KeyValueRow
-        twClassName="h-auto px-0 py-3"
+        className="h-auto px-0 py-3"
         keyLabel={strings('ramps_order_details.fees')}
         value={feesValue}
       />
 
       <KeyValueRow
-        twClassName="h-auto px-0 py-3"
+        className="h-auto px-0 py-3"
         keyLabel={strings('ramps_order_details.total')}
         value={totalValue}
       />
@@ -593,7 +593,7 @@ const OrderContent: React.FC<OrderContentProps> = ({
                 <Icon
                   name={IconName.Info}
                   size={IconSize.Sm}
-                  twClassName="text-alternative"
+                  className="text-alternative"
                   style={localStyles.inlineIcon}
                 />
               </Text>

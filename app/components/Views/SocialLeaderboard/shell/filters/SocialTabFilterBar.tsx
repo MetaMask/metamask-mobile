@@ -21,7 +21,7 @@ export interface SocialTabFilterBarProps {
   /** Test ID for the bar itself, separate from the filter button. */
   testID?: string;
   /** Overrides the default `px-4 pt-1 pb-4` padding. */
-  twClassName?: string;
+  className?: string;
 }
 
 /**
@@ -33,14 +33,14 @@ const SocialTabFilterBar: React.FC<SocialTabFilterBarProps> = ({
   isFilterActive = false,
   filterTestID,
   testID,
-  twClassName = 'px-4 pt-1 pb-4',
+  className = 'px-4 pt-1 pb-4',
 }) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
     testID={testID}
-    className={twClassName}
+    className={className}
   >
     <Box className="min-w-0 flex-1">{children}</Box>
     <ButtonIcon
@@ -62,7 +62,7 @@ const SocialTabFilterBar: React.FC<SocialTabFilterBarProps> = ({
       testID={filterTestID}
       accessibilityLabel={strings('social_leaderboard.shell.filters.title')}
       accessibilityState={{ selected: isFilterActive }}
-      twClassName={
+      className={
         isFilterActive
           ? 'rounded-full bg-icon-default'
           : 'rounded-full bg-muted'

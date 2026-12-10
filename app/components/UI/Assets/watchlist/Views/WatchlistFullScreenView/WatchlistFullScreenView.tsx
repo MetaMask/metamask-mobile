@@ -89,6 +89,23 @@ const ANIMATION_DURATION = 250;
 const SUGGESTED_ITEMS_LIMIT = 10;
 const MAX_WATCHED_ITEMS_FOR_SUGGESTIONS = 2;
 
+const WATCHLIST_FILTERS = [
+  [
+    'all',
+    'trending.search_tabs.all',
+    WatchlistFullScreenViewSelectorsIDs.FILTER_ALL,
+  ],
+  [
+    'tokens',
+    'token_watchlist.tokens_tab',
+    WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS,
+  ],
+  ['perps', 'perps.title', WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS],
+] as const;
+
+const getUnselectedFilterClassName = (pressed: boolean): string =>
+  pressed ? 'bg-muted-pressed' : 'bg-muted';
+
 /** Header controls sit on the glass capsule; the default press fill would cover it. */
 const HEADER_ICON_BUTTON_CLASS = 'bg-transparent';
 
@@ -185,7 +202,7 @@ const WatchlistFullScreenShell = ({
       );
 
       return isGlassHeader ? (
-        <CapsuleGlass twClassName="shrink-0">{doneButton}</CapsuleGlass>
+        <CapsuleGlass className="shrink-0">{doneButton}</CapsuleGlass>
       ) : (
         doneButton
       );
@@ -204,7 +221,7 @@ const WatchlistFullScreenShell = ({
           onPress={handleSearchPress}
           testID={WatchlistFullScreenViewSelectorsIDs.SEARCH_BUTTON}
           accessibilityLabel={strings('wallet.search_accessibility_label')}
-          twClassName={HEADER_ICON_BUTTON_CLASS}
+          className={HEADER_ICON_BUTTON_CLASS}
         />
         {hasItems && canEdit && onEditPress ? (
           <ButtonIcon
@@ -214,14 +231,14 @@ const WatchlistFullScreenShell = ({
             onPress={onEditPress}
             testID={WatchlistFullScreenViewSelectorsIDs.EDIT_BUTTON}
             accessibilityLabel={strings('token_watchlist.edit')}
-            twClassName={HEADER_ICON_BUTTON_CLASS}
+            className={HEADER_ICON_BUTTON_CLASS}
           />
         ) : null}
       </Box>
     );
 
     return isGlassHeader ? (
-      <CapsuleGlass twClassName="shrink-0 px-2">{headerActions}</CapsuleGlass>
+      <CapsuleGlass className="shrink-0 px-2">{headerActions}</CapsuleGlass>
     ) : (
       headerActions
     );
@@ -704,27 +721,25 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
         onChange={handleFilterChange}
         variant={FilterButtonVariant.Primary}
         style={tw.style('grow-0 shrink-0')}
-        twClassName="gap-2 px-4 py-2"
+        className="gap-2 px-4 py-2"
         testID={WatchlistFullScreenViewSelectorsIDs.FILTERS}
       >
-        <FilterButton
-          value="all"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_ALL}
-        >
-          {strings('trending.search_tabs.all')}
-        </FilterButton>
-        <FilterButton
-          value="tokens"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS}
-        >
-          {strings('token_watchlist.tokens_tab')}
-        </FilterButton>
-        <FilterButton
-          value="perps"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS}
-        >
-          {strings('perps.title')}
-        </FilterButton>
+        {WATCHLIST_FILTERS.map(([value, labelKey, testID]) => {
+          const selected = activeFilter === value;
+
+          return (
+            <FilterButton
+              key={value}
+              value={value}
+              className={selected ? undefined : getUnselectedFilterClassName}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              testID={testID}
+            >
+              {strings(labelKey)}
+            </FilterButton>
+          );
+        })}
       </FilterButtonGroup>
     ),
     [activeFilter, handleFilterChange, tw],
@@ -732,9 +747,7 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
 
   const renderContent = (): React.ReactNode => {
     if (!hasItems && hasActiveError && !hasSuggestions) {
-      return (
-        <WatchlistErrorRow onRetry={retryLoadHandler} twClassName="px-4" />
-      );
+      return <WatchlistErrorRow onRetry={retryLoadHandler} className="px-4" />;
     }
 
     if (
@@ -785,7 +798,7 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
     return (
       <Box className="flex-1">
         {hasActiveError ? (
-          <WatchlistErrorRow onRetry={retryLoadHandler} twClassName="px-4" />
+          <WatchlistErrorRow onRetry={retryLoadHandler} className="px-4" />
         ) : null}
         <ReorderableList
           data={visibleItems}

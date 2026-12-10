@@ -295,6 +295,8 @@ const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
     'confirm.tooltip.predict_withdraw.swap_to_token',
   [TransactionType.predictDeposit]:
     'confirm.tooltip.predict_deposit.transaction_fee',
+  [TransactionType.predictKalshiDeposit]:
+    'confirm.tooltip.predict_kalshi_deposit.transaction_fee',
   [TransactionType.moneyAccountWithdraw]:
     'confirm.tooltip.money_account_withdraw.transaction_fee',
   [TransactionType.moneyAccountDeposit]:
@@ -304,7 +306,9 @@ const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
   [TransactionType.perpsDeposit]:
     'confirm.tooltip.perps_deposit.transaction_fee',
   [TransactionType.perpsLighterDeposit]:
-    'confirm.tooltip.perps_deposit.transaction_fee',
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
+  [TransactionType.perpsLighterDepositAndOrder]:
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
   [TransactionType.perpsLighterWithdraw]:
     'confirm.tooltip.perps_withdraw.swap_to_token',
 };

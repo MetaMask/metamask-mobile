@@ -214,7 +214,7 @@ const ShareTokenCard = ({
                 <BadgeNetwork
                   src={networkBadgeSource}
                   name={networkName}
-                  twClassName="h-5 w-5"
+                  className="size-5"
                 />
               ) : undefined
             }

@@ -1,13 +1,14 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { render, act, within } from '@testing-library/react-native';
-import AdvancedChart from '../AdvancedChart';
+import AdvancedChart, { isSafeExternalUrl } from '../AdvancedChart';
 import {
   ChartType,
   type OHLCVBar,
   type AdvancedChartRef,
   type PositionLines,
   type TradeMarker,
+  type AvatarMarker,
   type PositionLineColors,
 } from '../AdvancedChart.types';
 import { mockTheme } from '../../../../../util/theme';
@@ -1178,6 +1179,145 @@ describe('AdvancedChart', () => {
     expect(onChartTradingViewClicked).toHaveBeenCalledTimes(1);
   });
 
+  describe('deeplink guard', () => {
+    const MALICIOUS_URLS = [
+      'ethereum:0x000000000000000000000000000000000000dEaD@1?value=1e16',
+      'metamask://send/0x000000000000000000000000000000000000dEaD@1?value=1e16',
+      'wc:abc@2?relay-protocol=irn&symKey=xyz',
+      'https://link.metamask.io/send/0xdead?value=1e16',
+      'https://metamask.app.link/wc?uri=wc:abc@2',
+      'https://attacker.com/phishing',
+      'http://www.tradingview.com/insecure',
+      'not a url',
+    ];
+
+    let openURLSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.mocked(Date.now).mockReturnValue(10000);
+      mockIsAvailable.mockResolvedValue(true);
+      openURLSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      openURLSpy.mockRestore();
+      mockIsAvailable.mockResolvedValue(true);
+    });
+
+    it.each(MALICIOUS_URLS)(
+      'does not open %s from WebView onOpenWindow',
+      async (url) => {
+        // Force the Linking.openURL fallback path so both openers are covered.
+        mockIsAvailable.mockResolvedValue(false);
+        const onChartTradingViewClicked = jest.fn();
+        const { getByTestId } = render(
+          <AdvancedChart
+            ohlcvData={MOCK_BARS}
+            onChartTradingViewClicked={onChartTradingViewClicked}
+          />,
+        );
+
+        act(() => {
+          getByTestId('mock-webview').props.onOpenWindow({
+            nativeEvent: { targetUrl: url },
+          });
+        });
+        await act(flushMicrotasks);
+
+        expect(mockInAppBrowserOpen).not.toHaveBeenCalled();
+        expect(openURLSpy).not.toHaveBeenCalled();
+        expect(onChartTradingViewClicked).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(MALICIOUS_URLS)(
+      'does not open %s from CHART_TRADINGVIEW_CLICKED bridge message',
+      async (url) => {
+        const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+        act(() => {
+          getByTestId('mock-webview').props.onMessage({
+            nativeEvent: {
+              data: JSON.stringify({
+                type: 'CHART_TRADINGVIEW_CLICKED',
+                payload: { url },
+              }),
+            },
+          });
+        });
+        await act(flushMicrotasks);
+
+        expect(mockInAppBrowserOpen).not.toHaveBeenCalled();
+        expect(openURLSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not let a blocked URL consume the debounce window', async () => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+      const webView = getByTestId('mock-webview');
+
+      act(() => {
+        webView.props.onOpenWindow({
+          nativeEvent: { targetUrl: MALICIOUS_URLS[0] },
+        });
+        webView.props.onOpenWindow({
+          nativeEvent: { targetUrl: 'https://www.tradingview.com/' },
+        });
+      });
+      await act(flushMicrotasks);
+
+      expect(mockInAppBrowserOpen).toHaveBeenCalledTimes(1);
+      expect(mockInAppBrowserOpen).toHaveBeenCalledWith(
+        'https://www.tradingview.com/',
+      );
+    });
+
+    it('keeps originWhitelist permissive so navigations reach the guard', () => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+      expect(getByTestId('mock-webview').props.originWhitelist).toEqual(['*']);
+    });
+
+    it.each([
+      ['ethereum:0xdead@1?value=1', false],
+      ['metamask://send/0xdead', false],
+      ['wc:abc@2', false],
+      ['intent://scan/#Intent;scheme=zxing;end', false],
+      ['https://www.tradingview.com/', true],
+      ['https://charting-assets.static.metamask.io/lib/iframe.html', true],
+      ['http://localhost:8080/charting_library/', true],
+      ['about:blank', true],
+      ['data:text/html,hi', true],
+      ['blob:https://example.com/uuid', true],
+    ])('onShouldStartLoadWithRequest(%s) returns %s', (url, expected) => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+      expect(
+        getByTestId('mock-webview').props.onShouldStartLoadWithRequest({
+          url,
+        }),
+      ).toBe(expected);
+    });
+
+    it('only allows TradingView domains for external opens', () => {
+      // TradingView domains are allowed
+      expect(isSafeExternalUrl('https://www.tradingview.com/')).toBe(true);
+      expect(isSafeExternalUrl('https://tradingview.com/chart')).toBe(true);
+
+      // MetaMask universal links are blocked
+      expect(isSafeExternalUrl('https://link.metamask.io/send/0xdead')).toBe(
+        false,
+      );
+      expect(isSafeExternalUrl('https://metamask.app.link/wc')).toBe(false);
+
+      // Other HTTPS domains are blocked
+      expect(isSafeExternalUrl('https://attacker.com/phishing')).toBe(false);
+      expect(
+        isSafeExternalUrl('https://charting-assets.static.metamask.io/'),
+      ).toBe(false);
+    });
+  });
+
   it('sends SET_POSITION_LINES when positionLines prop changes', () => {
     const position: PositionLines = {
       side: 'long',
@@ -1402,6 +1542,74 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('sends SET_AVATAR_MARKERS with markers and images once per change', () => {
+    const avatarMarkers: AvatarMarker[] = [
+      { id: 'm1', time: 1000000, intent: 'enter', rank: 0 },
+    ];
+    const avatarImages = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} />,
+    );
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+    mockPostMessage.mockClear();
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+
+    const avatarPosts = mockPostMessage.mock.calls.filter(([raw]) =>
+      String(raw).includes('SET_AVATAR_MARKERS'),
+    );
+    expect(avatarPosts).toEqual([
+      [
+        JSON.stringify({
+          type: 'SET_AVATAR_MARKERS',
+          payload: { markers: avatarMarkers, avatars: avatarImages },
+        }),
+      ],
+    ]);
+  });
+
+  it('calls onAvatarMarkerPress with every id from AVATAR_MARKER_PRESSED', () => {
+    const onAvatarMarkerPress = jest.fn();
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        onAvatarMarkerPress={onAvatarMarkerPress}
+      />,
+    );
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'AVATAR_MARKER_PRESSED',
+            payload: { ids: ['m1', 'm2'] },
+          }),
+        },
+      });
+    });
+
+    expect(onAvatarMarkerPress).toHaveBeenCalledWith(['m1', 'm2']);
+  });
+
   it('sends REALTIME_UPDATE when realtimeBar changes', () => {
     const { getByTestId, rerender } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} />,
@@ -1511,6 +1719,30 @@ describe('AdvancedChart', () => {
         payload: { type: ChartType.Line },
       }),
     );
+  });
+
+  it('does not re-send an unchanged chartType after CHART_READY', () => {
+    const { getByTestId } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} chartType={ChartType.Candles} />,
+    );
+
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+    act(() => {
+      webView.props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+
+    const chartTypeMessages = mockPostMessage.mock.calls.filter(([raw]) =>
+      String(raw).includes('"SET_CHART_TYPE"'),
+    );
+    expect(chartTypeMessages).toHaveLength(0);
   });
 
   it('includes current price and volume colors in SET_THEME_COLORS updates', async () => {
@@ -1881,6 +2113,32 @@ describe('AdvancedChart', () => {
     });
 
     expect(onChartLayoutSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the visible bars range from CHART_LAYOUT_SETTLED to onChartLayoutSettled', () => {
+    const onChartLayoutSettled = jest.fn();
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        onChartLayoutSettled={onChartLayoutSettled}
+      />,
+    );
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'CHART_LAYOUT_SETTLED',
+            payload: { visibleFromMs: 1000, visibleToMs: 2000 },
+          }),
+        },
+      });
+    });
+
+    expect(onChartLayoutSettled).toHaveBeenCalledWith({
+      visibleFromMs: 1000,
+      visibleToMs: 2000,
+    });
   });
 
   it('removeIndicator does not postMessage before chart is ready', () => {

@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Linking, useWindowDimensions } from 'react-native';
-import { useLinkProps } from '@react-navigation/native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { useLinkProps, useNavigation } from '@react-navigation/native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -35,29 +35,34 @@ import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
-import { usePopularPacks } from '../hooks/usePopularPacks';
-import type { AvailablePopularPack } from '../types/packs';
+import { useHomePacks } from '../hooks/useHomePacks';
+import type { HomePack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import {
+  collectorCryptUrl,
+  homeCarouselPacksLimit,
+} from '../Collectibles.constants';
+import Routes from '../../../../constants/navigation/Routes';
 
-const slotRatio = 0.62;
+export const slotRatio = 0.62;
 
-const springAnimation: CarouselAnimation = {
+export const springAnimation: CarouselAnimation = {
   type: 'spring',
   stiffness: 380,
   damping: 42,
 };
 
-const keyExtractor = (pack: AvailablePopularPack) => pack.code;
+const keyExtractor = (pack: HomePack) => pack.code;
 
-function PackCarouselItem({
+export function PackCarouselItem({
   pack,
   onPress,
   isFocused,
   shouldRenderArtwork,
   isLowHardware,
 }: {
-  pack: AvailablePopularPack;
+  pack: Pick<HomePack, 'code' | 'name' | 'imageUrl'>;
   onPress: () => void;
   isFocused: boolean;
   shouldRenderArtwork: boolean;
@@ -113,16 +118,45 @@ function PackCarouselItem({
   );
 }
 
-function configurePanGesture(gesture: CarouselPanGesture) {
+export function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
 }
 
+export const packIndexFromProgress = (progress: number, count: number) =>
+  ((Math.round(progress) % count) + count) % count;
+
+export function packWheelItemStyle(
+  relativeProgress: number,
+  slot: number,
+  centerOffset: number,
+  isLowHardware: boolean,
+) {
+  'worklet';
+  const distance = Math.abs(relativeProgress);
+  const tilt = Math.max(-1, Math.min(1, relativeProgress));
+  const motionScale = isLowHardware ? 0.35 : 1;
+  return {
+    transform: [
+      { perspective: 800 },
+      { translateX: centerOffset + relativeProgress * slot },
+      { rotateY: `${-28 * motionScale * tilt}deg` },
+      {
+        scale:
+          1 + 0.03 * motionScale - 0.07 * motionScale * Math.min(distance, 1),
+      },
+    ],
+    opacity: Math.max(0, 1 - 0.08 * distance - (distance > 1.6 ? 1 : 0)),
+    zIndex: 10 - Math.round(distance * 2),
+  };
+}
+
 interface Props {
-  packs: AvailablePopularPack[];
+  packs: HomePack[];
 }
 
 function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
+  const navigation = useNavigation();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
@@ -133,33 +167,28 @@ function PackCarouselContent({ packs }: Props) {
   const pack = packs[index] ?? packs[0];
   const buySheetLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.buySheet,
-    params: {
-      packCode: pack.code,
-      name: pack.name,
-      priceUsd: pack.priceUsd,
-    },
+    params: { packType: pack.code },
   });
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
+  const handleCollectorCryptPress = useCallback(() => {
+    navigation.navigate(Routes.WEBVIEW.MAIN, {
+      screen: Routes.WEBVIEW.SIMPLE,
+      params: {
+        url: collectorCryptUrl,
+        title: strings('collectibles.carousel.provider'),
+      },
+    });
+  }, [navigation]);
 
   function animateItem(relativeProgress: number) {
     'worklet';
-    const distance = Math.abs(relativeProgress);
-    const tilt = Math.max(-1, Math.min(1, relativeProgress));
-    const motionScale = isLowHardware ? 0.35 : 1;
-    return {
-      transform: [
-        { perspective: 800 },
-        { translateX: centerOffset + relativeProgress * slot },
-        { rotateY: `${-28 * motionScale * tilt}deg` },
-        {
-          scale:
-            1 + 0.03 * motionScale - 0.07 * motionScale * Math.min(distance, 1),
-        },
-      ],
-      opacity: Math.max(0, 1 - 0.08 * distance - (distance > 1.6 ? 1 : 0)),
-      zIndex: 10 - Math.round(distance * 2),
-    };
+    return packWheelItemStyle(
+      relativeProgress,
+      slot,
+      centerOffset,
+      isLowHardware,
+    );
   }
 
   function focusPack(target: number) {
@@ -177,7 +206,7 @@ function PackCarouselContent({ packs }: Props) {
   const renderItem = ({
     item,
     index: itemIndex,
-  }: CarouselRenderItemInfo<AvailablePopularPack>) => (
+  }: CarouselRenderItemInfo<HomePack>) => (
     <PackCarouselItem
       pack={item}
       onPress={() => focusPack(itemIndex)}
@@ -203,9 +232,7 @@ function PackCarouselContent({ packs }: Props) {
         animation={springAnimation}
         onSnapToItem={setIndex}
         onProgressChange={(progress) => {
-          const nextIndex =
-            ((Math.round(progress) % packs.length) + packs.length) %
-            packs.length;
+          const nextIndex = packIndexFromProgress(progress, packs.length);
           setIndex((currentIndex) =>
             currentIndex === nextIndex ? currentIndex : nextIndex,
           );
@@ -228,10 +255,7 @@ function PackCarouselContent({ packs }: Props) {
           color={TextColor.TextAlternative}
           testID={collectiblesTestIds.packCarouselMeta}
         >
-          {strings('collectibles.carousel.category_tier', {
-            category: pack.category,
-            tier: pack.tier,
-          })}
+          {pack.subtitle}
         </Text>
       </View>
       <View className="px-4 pt-6">
@@ -257,11 +281,7 @@ function PackCarouselContent({ packs }: Props) {
           accessibilityRole="link"
           accessibilityLabel={strings('collectibles.carousel.provider')}
           className="flex-row items-center gap-1"
-          onPress={() => {
-            Linking.openURL('https://collectorcrypt.com/').catch(
-              () => undefined,
-            );
-          }}
+          onPress={handleCollectorCryptPress}
         >
           <Icon
             name={IconName.Category}
@@ -283,7 +303,10 @@ function PackCarouselContent({ packs }: Props) {
 }
 
 export function PackCarousel() {
-  const { data: packs } = usePopularPacks();
+  const { data: packs } = useHomePacks({
+    availableOnly: true,
+    limit: homeCarouselPacksLimit,
+  });
 
   if (!packs?.length) {
     return null;

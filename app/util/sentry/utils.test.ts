@@ -40,6 +40,7 @@ import { Platform } from 'react-native';
 import { getTraceTags } from './tags';
 import { AvatarAccountType } from '../../component-library/components/Avatars/Avatar';
 import { OTA_VERSION } from '../../constants/ota';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import type { Json } from '@metamask/utils';
 import { getInvalidMockedFeatureFlag } from '../../selectors/featureFlagController/mocks';
 const mockedCaptureFeedback = jest.mocked(captureFeedback);
@@ -63,6 +64,10 @@ jest.mock('../../core/Performance', () => ({
   },
 }));
 
+jest.mock('../../core/Performance/startupStageSpans', () => ({
+  flushStartupStageSpans: jest.fn(),
+}));
+
 jest.mock('../device', () => ({
   __esModule: true,
   default: {
@@ -75,8 +80,8 @@ jest.mock('./tags', () => ({
 }));
 
 jest.mock('../trace', () => ({
-  hasMetricsConsent: jest.fn().mockResolvedValue(true),
   flushBufferedTraces: jest.fn().mockResolvedValue(undefined),
+  hasMetricsConsent: jest.fn().mockResolvedValue(true),
   TraceName: {
     UIStartup: 'UIStartup',
     SwapQuoteFetch: 'Swap Quote Fetch',
@@ -349,6 +354,23 @@ describe('excludeEvents', () => {
 
     expect(result).toBeTruthy();
     expect(result.start_timestamp).toBe(1234567890);
+  });
+
+  it('keeps UIStartup events on Android when appLaunchTime is not yet set', () => {
+    const previousAppLaunchTime = mockPerformance.appLaunchTime;
+    mockDevice.isAndroid.mockReturnValue(true);
+    mockPerformance.appLaunchTime = undefined as unknown as number;
+
+    const event = {
+      transaction: TraceName.UIStartup,
+      start_timestamp: 1234567890,
+    };
+
+    const result = excludeEvents(event) as unknown as Record<string, unknown>;
+
+    expect(result).toBeTruthy();
+    expect(result.start_timestamp).toBe(1234567890);
+    mockPerformance.appLaunchTime = previousAppLaunchTime;
   });
 
   it('drops event when trace.timed_out flag is true', () => {
@@ -1485,6 +1507,8 @@ describe('setupSentry', () => {
     mockedInit.mockClear();
     mockedSetTag.mockClear();
     jest.mocked(beginNavigationInitializationAppStart).mockClear();
+    jest.mocked(flushBufferedTraces).mockClear();
+    jest.mocked(hasMetricsConsent).mockResolvedValue(true);
     process.env.MM_SENTRY_DSN = 'https://test@sentry.io/1';
   });
 
@@ -1622,6 +1646,17 @@ describe('setupSentry', () => {
         'Spotlight',
       );
     });
+  });
+
+  it('sends a startup held for Sentry once Sentry is initialised', async () => {
+    jest.mocked(flushStartupStageSpans).mockClear();
+
+    await setupSentry();
+
+    expect(flushStartupStageSpans).toHaveBeenCalledTimes(1);
+    expect(
+      jest.mocked(flushStartupStageSpans).mock.invocationCallOrder[0],
+    ).toBeGreaterThan(mockedInit.mock.invocationCallOrder[0]);
   });
 
   it('stamps perf_fix tag on transactions via beforeSendTransaction, not as a global tag', async () => {

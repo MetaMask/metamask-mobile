@@ -57,14 +57,9 @@ import {
  * />
  */
 const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
-  const {
-    variant,
-    textFieldSearchProps,
-    twClassName = '',
-    ...boxProps
-  } = props;
+  const { variant, textFieldSearchProps, className, ...boxProps } = props;
 
-  const baseTwClassName = 'h-14 flex-row items-center';
+  const baseClassName = 'h-14 flex-row items-center';
 
   if (variant === HeaderSearchVariant.Screen) {
     const { onPressBackButton, backButtonProps } =
@@ -73,7 +68,7 @@ const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
       HeaderSearchScreenProps,
       | 'variant'
       | 'textFieldSearchProps'
-      | 'twClassName'
+      | 'className'
       | 'onPressBackButton'
       | 'backButtonProps'
       | 'onPressCancelButton'
@@ -83,7 +78,9 @@ const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
     return (
       <Box
         {...screenBoxProps}
-        className={`${baseTwClassName} ml-1 mr-4 gap-2 ${twClassName}`.trim()}
+        className={[baseClassName, 'ml-1 mr-4 gap-2', className]
+          .filter(Boolean)
+          .join(' ')}
       >
         <ButtonIcon
           iconName={IconName.ArrowLeft}
@@ -107,7 +104,7 @@ const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
     HeaderSearchInlineProps,
     | 'variant'
     | 'textFieldSearchProps'
-    | 'twClassName'
+    | 'className'
     | 'onPressCancelButton'
     | 'cancelButtonProps'
     | 'onPressBackButton'
@@ -117,7 +114,7 @@ const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
   return (
     <Box
       {...inlineBoxProps}
-      className={`${baseTwClassName} ml-4 ${twClassName}`.trim()}
+      className={[baseClassName, 'ml-4', className].filter(Boolean).join(' ')}
     >
       <Box className="flex-1">
         <TextFieldSearch {...(textFieldSearchProps as TextFieldSearchProps)} />
@@ -126,8 +123,9 @@ const HeaderSearch: React.FC<HeaderSearchProps> = (props) => {
         variant={ButtonVariant.Tertiary}
         onPress={onPressCancelButton}
         textProps={{
-          className:
-            `text-default ${cancelButtonProps?.textProps?.twClassName}`.trim(),
+          className: ['text-default', cancelButtonProps?.textProps?.className]
+            .filter(Boolean)
+            .join(' '),
         }}
         {...cancelButtonProps}
       >

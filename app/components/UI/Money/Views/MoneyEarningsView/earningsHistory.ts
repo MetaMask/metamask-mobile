@@ -1,12 +1,12 @@
 import type {
-  InterestHistoryAvailability,
+  InterestHistoryAvailabilityBlock,
   InterestHistoryBucket,
   InterestHistoryGranularity,
+  InterestHistoryPeriodStatus,
   InterestHistoryRange,
   InterestHistoryResponse,
-  PeriodStatus,
-  UnavailableReason,
-} from '../../types/moneyInterestHistory';
+  InterestHistoryUnavailableReason,
+} from '@metamask/money-account-api-data-service';
 import { parseIsoTimestamp } from '../../utils/parseIsoTimestamp';
 import { parseFiniteUsd } from './earningsHistoryValidation';
 
@@ -18,9 +18,9 @@ export interface EarningsPoint {
   timestamp: string;
   amountUsd: number | null;
   granularity: InterestHistoryGranularity;
-  periodStatus: PeriodStatus;
-  availability: InterestHistoryAvailability;
-  unavailableReasons: UnavailableReason[];
+  periodStatus: InterestHistoryPeriodStatus;
+  availability: InterestHistoryAvailabilityBlock;
+  unavailableReasons: InterestHistoryUnavailableReason[];
 }
 
 export const EARNINGS_RANGES = [

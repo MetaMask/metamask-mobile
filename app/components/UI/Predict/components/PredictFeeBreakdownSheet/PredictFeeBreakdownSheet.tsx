@@ -132,7 +132,7 @@ const PredictFeeBreakdownSheet = forwardRef<
                   textProps={{ testID: 'predict-fee-breakdown-header' }}
                   // The built-in header height clips the title against the sheet's
                   // top radius. Release it and keep a taller minimum instead.
-                  twClassName="h-auto min-h-16"
+                  className="h-auto min-h-16"
                   testID="predict-fee-breakdown-header-bar"
                 >
                   {strings('predict.fee_summary.price_details')}

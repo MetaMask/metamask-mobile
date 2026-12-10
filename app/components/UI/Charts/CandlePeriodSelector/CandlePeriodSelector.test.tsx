@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import {
   FilterButton,
@@ -142,7 +143,7 @@ describe('CandlePeriodSelector', () => {
     const { UNSAFE_getByType } = renderWithProvider(
       <CandlePeriodSelector
         selectedPeriod={CandlePeriod.OneMinute}
-        groupTwClassName="gap-1 grow justify-start"
+        groupClassName="gap-1 grow justify-start"
         testID={testID}
       />,
       { state: { engine: { backgroundState: {} } } },
@@ -158,8 +159,8 @@ describe('CandlePeriodSelector', () => {
       <CandlePeriodSelector
         selectedPeriod={CandlePeriod.OneMinute}
         filterVariant={FilterButtonVariant.Secondary}
-        periodButtonTwClassName="h-7 rounded px-1"
-        moreButtonTwClassName="h-7 rounded px-1"
+        periodButtonClassName="h-7 rounded px-1"
+        moreButtonClassName="h-7 rounded px-1"
         textVariant={TextVariant.BodyXs}
       />,
       { state: { engine: { backgroundState: {} } } },
@@ -199,8 +200,8 @@ describe('CandlePeriodSelector', () => {
         <CandlePeriodSelector
           selectedPeriod={CandlePeriod.OneMinute}
           visiblePeriods={CUSTOM_CANDLE_PERIODS}
-          periodButtonTwClassName="h-8 rounded-lg px-1"
-          moreButtonTwClassName="h-8 rounded-lg px-1"
+          periodButtonClassName="h-8 rounded-lg px-1"
+          moreButtonClassName="h-8 rounded-lg px-1"
           fillWidth
         />,
         { state: { engine: { backgroundState: {} } } },
@@ -321,5 +322,25 @@ describe('getCandlePeriodLabel', () => {
 
   it('falls back to the raw string for unknown periods', () => {
     expect(getCandlePeriodLabel('99z')).toBe('99z');
+  });
+
+  describe('className', () => {
+    const renderSelector = (props: Record<string, string>) =>
+      renderWithProvider(
+        <CandlePeriodSelector
+          selectedPeriod={CandlePeriod.OneMinute}
+          testID="selector"
+          {...props}
+        />,
+        { state: { engine: { backgroundState: {} } } },
+      );
+
+    it('replaces the default root classes with className', () => {
+      const { getByTestId } = renderSelector({ className: 'mb-3' });
+
+      const style = StyleSheet.flatten(getByTestId('selector').props.style);
+      expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
+      expect(style).not.toHaveProperty('paddingVertical');
+    });
   });
 });

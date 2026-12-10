@@ -12,9 +12,9 @@ import { strings } from '../../../../../locales/i18n';
  * code for support.
  */
 const getMessages = (): Partial<Record<KycKalshiErrorCode, string>> => ({
-  invalid_or_expired_code: strings(
-    'kyc.kalshi_onboarding.errors.invalid_or_expired_code',
-  ),
+  otp_incorrect: strings('kyc.kalshi_onboarding.errors.otp_incorrect'),
+  otp_expired: strings('kyc.kalshi_onboarding.errors.otp_expired'),
+  phone_invalid: strings('kyc.kalshi_onboarding.errors.phone_invalid'),
   kalshi_signed_request_rejected: strings(
     'kyc.kalshi_onboarding.errors.signed_request_rejected',
   ),
@@ -63,3 +63,15 @@ export const describeKalshiError = (error: unknown): string | undefined => {
  */
 export const shouldRefreshAfter = (error: unknown): boolean =>
   getKycKalshiErrorCode(error) === 'session_not_in_email_verification';
+
+/**
+ * Whether `startSession` needs a MetaMask MFA token. The controller throws a
+ * plain error, so the message is the only signal.
+ *
+ * @param error - The failure from `startSession`.
+ * @returns Whether MetaMask has to confirm the user again.
+ */
+// TODO: Have @metamask/kyc-controller throw a typed `aal2_token_required` error,
+// then match on its code like `getKycKalshiErrorCode`.
+export const isAal2TokenRequiredError = (error: unknown): boolean =>
+  error instanceof Error && /aal2Token is required/u.test(error.message);

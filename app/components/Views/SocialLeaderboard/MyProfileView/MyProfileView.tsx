@@ -139,6 +139,7 @@ import {
   useSocialAnalytics,
   useSocialScreenAnalytics,
 } from '../analytics';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 
 /** Same 12px slop the home header uses so each icon stays a comfortable tap. */
 const HEADER_ICON_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
@@ -591,7 +592,7 @@ const MyProfileView: React.FC = () => {
   }, [openComposer]);
 
   const handleCreateProfile = useCallback(() => {
-    navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+    navigateToSocialOnboarding(navigation.navigate, {
       trigger: SocialEvent.OnboardingTrigger.MY_PROFILE_AVATAR,
     });
   }, [navigation]);
@@ -699,14 +700,17 @@ const MyProfileView: React.FC = () => {
   ]);
 
   const handleFollowPress = useCallback(async () => {
-    await followWithSetup(isFollowing, () =>
-      toggleFollow({
-        source: 'trader_profile',
-        traderAddress:
-          traderAddress || liveProfile.profile?.profile.address || '',
-        traderUsername: displayProfile?.displayName,
-        traderAvatarUri: displayProfile?.imageUrl,
-      }),
+    await followWithSetup(
+      isFollowing,
+      () =>
+        toggleFollow({
+          source: 'trader_profile',
+          traderAddress:
+            traderAddress || liveProfile.profile?.profile.address || '',
+          traderUsername: displayProfile?.displayName,
+          traderAvatarUri: displayProfile?.imageUrl,
+        }),
+      displayProfile?.handle,
     );
   }, [
     displayProfile,
@@ -996,12 +1000,12 @@ const MyProfileView: React.FC = () => {
           backButtonProps={{
             testID: MyProfileViewSelectorsIDs.BACK_BUTTON,
             hitSlop: HEADER_ICON_HIT_SLOP,
-            twClassName: HEADER_ICON_BUTTON_CLASS,
+            className: HEADER_ICON_BUTTON_CLASS,
           }}
           endAccessory={
             !isOwner && traderId ? (
               <SocialHeaderGlassSurface
-                twClassName="gap-2 px-2"
+                className="gap-2 px-2"
                 testID={MyProfileViewSelectorsIDs.HEADER_ACTIONS_CAPSULE}
               >
                 {isSharing ? (
@@ -1057,7 +1061,7 @@ const MyProfileView: React.FC = () => {
                     ),
                     testID: MyProfileViewSelectorsIDs.SHARE_PROFILE_BUTTON,
                     hitSlop: HEADER_ICON_HIT_SLOP,
-                    twClassName: HEADER_ICON_BUTTON_CLASS,
+                    className: HEADER_ICON_BUTTON_CLASS,
                   },
                 ]
               : undefined
@@ -1326,7 +1330,7 @@ const MyProfileView: React.FC = () => {
                     }
                     onAction={isOwner ? handleOpenPrivacySettings : undefined}
                     actionButtonProps={{
-                      twClassName: 'self-center rounded-xl',
+                      className: 'self-center rounded-xl',
                       testID: MyProfileViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
                     }}
                     className="w-full max-w-none"
