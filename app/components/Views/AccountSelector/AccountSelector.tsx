@@ -352,7 +352,7 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
           <Box className="px-4 py-3">
             <Text
               variant={TextVariant.HeadingMd}
-              fontWeight={FontWeight.Medium}
+              fontWeight={FontWeight.Bold}
               color={TextColor.TextDefault}
             >
               Select account
