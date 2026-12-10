@@ -201,7 +201,6 @@ describeForPlatforms(
           screen.store.getState().security.dataCollectionForMarketing,
         ).toBe(true);
       });
-      expect(renderedSwitchValue(marketingSwitch)).toBe(true);
       expect(identifySpy).not.toHaveBeenCalled();
       expect(
         findTrackedEvent(

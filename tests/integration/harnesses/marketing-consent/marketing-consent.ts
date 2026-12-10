@@ -108,6 +108,8 @@ import type { AnalyticsHelper } from '../../../../app/util/analytics/analytics';
 
 type WatchMarketingAttributionOnConsentChange =
   (typeof import('../../../../app/store/sagas/marketingAttribution'))['watchMarketingAttributionOnConsentChange'];
+type WatchMarketingAttributionOnControllerConsent =
+  (typeof import('../../../../app/store/sagas/marketingAttribution'))['watchMarketingAttributionOnControllerConsent'];
 type BackfillSocialLoginMarketingConsentSaga =
   (typeof import('../../../../app/store/sagas/backfillSocialLoginMarketingConsent'))['backfillSocialLoginMarketingConsentSaga'];
 
@@ -398,6 +400,7 @@ export async function buildMarketingConsentHarness(
   // --- Fresh app analytics singleton + sagas for this build ---------------
   let freshAnalytics!: AnalyticsHelper;
   let consentWatcher!: WatchMarketingAttributionOnConsentChange;
+  let controllerConsentWatcher!: WatchMarketingAttributionOnControllerConsent;
   let backfillSaga!: BackfillSocialLoginMarketingConsentSaga;
 
   await jest.isolateModulesAsync(async () => {
@@ -409,14 +412,18 @@ export async function buildMarketingConsentHarness(
     const backfillSagaModule = require('../../../../app/store/sagas/backfillSocialLoginMarketingConsent');
     freshAnalytics = analyticsModule.analytics;
     consentWatcher = consentSagaModule.watchMarketingAttributionOnConsentChange;
+    controllerConsentWatcher =
+      consentSagaModule.watchMarketingAttributionOnControllerConsent;
     backfillSaga = backfillSagaModule.backfillSocialLoginMarketingConsentSaga;
   });
 
   mockStoreHolder.store = reduxStore as unknown as MarketingConsentStore;
 
-  // The production rootSaga mounts this watcher; the harness mounts the real
-  // one on this build's store so consent writes flow redux → controller.
+  // The production rootSaga mounts these watchers; the harness mounts the real
+  // ones on this build's store so consent writes flow redux → controller and
+  // opt-outs clear attribution when AnalyticsController updates.
   sagaMiddleware.run(consentWatcher);
+  sagaMiddleware.run(controllerConsentWatcher);
 
   const marketingOptInCalls = () =>
     (fetchMock.mock.calls as unknown as [string, RequestInit?][]).reduce(
