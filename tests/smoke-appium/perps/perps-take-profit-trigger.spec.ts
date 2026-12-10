@@ -1,3 +1,4 @@
+// CI timing experiment (no-op control arm). Not for merge.
 import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
 import { SmokePerps } from '../../tags.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
