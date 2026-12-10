@@ -194,7 +194,6 @@ export type ImportPrivateKeyStackParamList = {
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MoneyTabStackParamList = {
   MoneyHome: NavigationAnalyticsRouteParams | undefined;
-  MoneyActivity: undefined;
   MoneyHowItWorks: undefined;
 };
 
@@ -249,8 +248,6 @@ export type HomeTabsParamList = {
 export interface SocialLeaderboardTabParams {
   source?: string;
   showNotificationsBanner?: boolean;
-  landingTab?: 'leaderboard' | 'feed';
-  landingFeedAudience?: 'all' | 'following';
   initialTab?: SocialShellTab;
 }
 

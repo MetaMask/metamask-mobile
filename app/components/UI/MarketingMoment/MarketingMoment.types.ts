@@ -33,7 +33,7 @@ export interface MarketingMomentProps {
   title?: ReactNode;
   /**
    * Props spread onto `MarketingMomentTitle` when `title` is a string.
-   * The template sets `w-full text-center`. `twClassName` and `style` are
+   * The template sets `w-full text-center`. `className` and `style` are
    * applied after that.
    */
   titleProps?: Partial<TextProps>;
@@ -94,6 +94,8 @@ export interface MarketingMomentProps {
    * is transparent when provided.
    */
   background?: ReactNode;
+  /** Delay between each entering element. Defaults to `AnimationDuration.Quickly`. */
+  enterStepMs?: number;
   /**
    * Forces a color theme for the copy and actions. Use `Theme.Dark` on a dark
    * brand background.

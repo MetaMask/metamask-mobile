@@ -14,11 +14,13 @@ import { regex } from '../regex';
 import { hasTestOverrides, isE2EOrExpEnvironment } from '../test/utils';
 import { store } from '../../store';
 import { Performance } from '../../core/Performance';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import Device from '../device';
-import { TraceName, hasMetricsConsent } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
 import {
   installStandaloneOutgoingFetchSpan,
+  isNetInfoReachabilityUrl,
   registerOutgoingRequestAnnotation,
 } from './outgoingRequestContext';
 import { getTraceTags } from './tags';
@@ -483,7 +485,7 @@ export function excludeEvents(event: SentryEvent | null): SentryEvent | null {
   if (event?.transaction === TraceName.UIStartup) {
     event.tags = getTraceTags((store as ReduxStore).getState());
 
-    if (Device.isAndroid()) {
+    if (Device.isAndroid() && typeof Performance.appLaunchTime === 'number') {
       const appLaunchTime = Performance.appLaunchTime;
       const formattedAppLaunchTime = (event.start_timestamp = Number(
         `${appLaunchTime.toString().slice(0, 10)}.${appLaunchTime
@@ -724,7 +726,13 @@ export async function setupSentry(
     const integrations = [
       Sentry.dedupeIntegration(),
       Sentry.extraErrorDataIntegration(),
-      Sentry.reactNativeTracingIntegration({ traceFetch: true }),
+      Sentry.reactNativeTracingIntegration({
+        traceFetch: true,
+        // Skip the span for NetInfo's reachability ping request to clients3.google.com.
+        // NetInfo uses this URL to check if the device has an internet connection.
+        shouldCreateSpanForRequest: (url: string) =>
+          !isNetInfoReachabilityUrl(url),
+      }),
       getNavIntegration(),
       // Sentry Spotlight integration for observing Sentry span and perforance metrics locally.
       ...(isDev && process.env.SENTRY_SPOTLIGHT === 'true'
@@ -787,6 +795,14 @@ export async function setupSentry(
       },
     });
 
+    // Startup traces (UI Startup, Store Initialization) start before consent is
+    // loaded and sit in the buffer. For a user who has already opted in, nothing
+    // else flushes them: the opt-in screen only runs during onboarding. Flushing
+    // needs the client above, so it can't happen any earlier.
+    if (hasConsent) {
+      await flushBufferedTraces();
+    }
+
     // Route and connection type are captured here, at request start.
     // beforeSendSpan runs when the span is sent, after the parent has ended,
     // so it would record a later screen.
@@ -801,6 +817,7 @@ export async function setupSentry(
 
     // Set EAS update context after Sentry initialization
     setEASUpdateContext();
+    flushStartupStageSpans();
   };
   await init();
 }

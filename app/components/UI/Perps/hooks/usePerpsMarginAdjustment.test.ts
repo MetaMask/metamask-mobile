@@ -103,6 +103,11 @@ jest.mock('@metamask/perps-controller', () => {
   };
 });
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 describe('usePerpsMarginAdjustment', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -117,6 +122,17 @@ describe('usePerpsMarginAdjustment', () => {
         leverage: { type: 'isolated', value: 10 },
       })),
     );
+  });
+
+  it('refuses a watch-only account without updating margin', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsMarginAdjustment());
+
+    await act(async () => {
+      await result.current.handleAddMargin('ETH', 100);
+    });
+
+    expect(mockUpdateMargin).not.toHaveBeenCalled();
   });
 
   it('returns handleAddMargin, handleRemoveMargin functions and isAdjusting state', () => {
@@ -419,6 +435,23 @@ describe('usePerpsMarginAdjustment', () => {
       expect(mockOnError).not.toHaveBeenCalled();
       expect(mockTrack).not.toHaveBeenCalled();
       expect(result.current.isAdjusting).toBe(false);
+    });
+
+    it('checks a Lighter removal against the allocated margin, not the required margin', async () => {
+      mockGetPositions.mockResolvedValue([
+        { ...freshPosition, marginUsed: '30', allocatedMargin: '40' },
+      ]);
+      const mockOnAmountChanged = jest.fn();
+      const { result } = renderHook(() =>
+        usePerpsMarginAdjustment({ onAmountChanged: mockOnAmountChanged }),
+      );
+
+      await act(async () => {
+        await result.current.handleRemoveMargin('ETH', 12);
+      });
+
+      expect(mockUpdateMargin).not.toHaveBeenCalled();
+      expect(mockOnAmountChanged).toHaveBeenCalledWith(7);
     });
 
     it('re-checks the position on the venue being adjusted', async () => {

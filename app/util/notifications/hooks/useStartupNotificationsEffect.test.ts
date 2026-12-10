@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 // eslint-disable-next-line import-x/no-namespace
 import * as ReactRedux from 'react-redux';
 
@@ -399,6 +399,9 @@ describe('useEnableNotificationsByDefaultEffect', () => {
     const mockGetStorageItem = jest
       .spyOn(storageWrapper, 'getItem')
       .mockResolvedValue(undefined);
+    const mockGetStorageItemSync = jest
+      .spyOn(storageWrapper, 'getItemSync')
+      .mockReturnValue(null);
     const mockSetStorageItem = jest.spyOn(storageWrapper, 'setItem');
     const mockIsFlagEnabled = jest
       .spyOn(Constants, 'isNotificationsFeatureEnabled')
@@ -418,6 +421,7 @@ describe('useEnableNotificationsByDefaultEffect', () => {
       selectors: arrangeSelectors(),
       helpers: {
         mockGetStorageItem,
+        mockGetStorageItemSync,
         mockSetStorageItem,
         mockIsFlagEnabled,
         mockUseStorageValue,
@@ -432,6 +436,19 @@ describe('useEnableNotificationsByDefaultEffect', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('does not auto-enable after an onboarding answer', async () => {
+    const mocks = arrange();
+    mocks.helpers.mockGetStorageItemSync.mockReturnValue('true');
+
+    renderHookWithProvider(() => useEnableNotificationsByDefaultEffect(), {});
+    await act(async () => {
+      await jest.runAllTimersAsync();
+    });
+
+    expect(mocks.helpers.mockGetStorageItemSync).toHaveBeenCalled();
+    expect(mocks.hooks.enableNotifications).not.toHaveBeenCalled();
   });
 
   it('enables notifications by default when all conditions are met and user has not turned off notifications', async () => {

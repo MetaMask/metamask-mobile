@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+import { getDefaultProfileMetricsControllerState } from '@metamask/profile-metrics-controller';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
@@ -8,6 +9,7 @@ import Routes from '../../../app/constants/navigation/Routes';
 import GeneralSettings from '../../../app/components/Views/Settings/GeneralSettings';
 import AdvancedSettings from '../../../app/components/Views/Settings/AdvancedSettings';
 import TransactionsSettings from '../../../app/components/Views/Settings/TransactionsSettings';
+import DeveloperOptions from '../../../app/components/Views/Settings/DeveloperOptions';
 import { renderComponentViewScreen, renderScreenWithRoutes } from '../render';
 import { initialStateSettings } from '../presets/settings';
 
@@ -106,4 +108,23 @@ export const renderTransactionsSettingsWithBackRoute = (
     TransactionsSettings,
     Routes.SETTINGS.TRANSACTIONS_SETTINGS,
     options,
+  );
+
+export const renderDeveloperOptions = () =>
+  renderComponentViewScreen(
+    DeveloperOptions,
+    { name: Routes.SETTINGS.DEVELOPER_OPTIONS },
+    {
+      state: buildSettingsState({
+        overrides: {
+          engine: {
+            backgroundState: {
+              MoneyAccountController: { moneyAccounts: {} },
+              ProfileMetricsController:
+                getDefaultProfileMetricsControllerState(),
+            },
+          },
+        },
+      }),
+    },
   );

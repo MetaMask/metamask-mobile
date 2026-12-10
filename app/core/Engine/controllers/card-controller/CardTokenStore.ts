@@ -17,6 +17,8 @@ export interface CardTokenSet {
   cardholderAccountId?: string;
   accountAddress?: string;
   keyringId?: string;
+  /** MetaMask profile the session was signed in under (card-link bearer `sub`). */
+  profileId?: string;
 }
 
 function keychainKey(providerId: string): string {

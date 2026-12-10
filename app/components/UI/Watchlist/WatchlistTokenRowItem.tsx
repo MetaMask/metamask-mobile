@@ -39,7 +39,7 @@ interface WatchlistTokenRowItemProps {
   isWatchlisted?: boolean;
   showTypeTag?: boolean;
   tokenDetailsSource?: TokenDetailsSource;
-  twClassName?: string;
+  className?: string;
   accessibilityActions?: ComponentProps<
     typeof ListItem
   >['accessibilityActions'];
@@ -95,7 +95,7 @@ const WatchlistTokenRowItem = ({
   isWatchlisted = false,
   showTypeTag = false,
   tokenDetailsSource = TokenDetailsSource.WatchlistFullscreen,
-  twClassName,
+  className,
   accessibilityActions,
   onAccessibilityAction,
 }: WatchlistTokenRowItemProps): React.JSX.Element => {
@@ -141,7 +141,7 @@ const WatchlistTokenRowItem = ({
         <BadgeWrapper
           position={BadgeWrapperPosition.BottomRight}
           badge={
-            <BadgeNetwork src={networkBadgeImageSource} twClassName="h-5 w-5" />
+            <BadgeNetwork src={networkBadgeImageSource} className="size-5" />
           }
         >
           <TrendingTokenLogo
@@ -160,7 +160,7 @@ const WatchlistTokenRowItem = ({
       }}
       titleEndAccessory={
         showTypeTag ? (
-          <Tag severity={TagSeverity.Neutral} twClassName="self-center">
+          <Tag severity={TagSeverity.Neutral} className="self-center">
             {strings('token_watchlist.token_tag')}
           </Tag>
         ) : undefined
@@ -197,7 +197,7 @@ const WatchlistTokenRowItem = ({
         ) : undefined
       }
       accessoryGap={hasStarAction ? 3 : undefined}
-      twClassName={['py-2 min-h-0', twClassName].filter(Boolean).join(' ')}
+      className={['py-2 min-h-0', className].filter(Boolean).join(' ')}
     />
   );
 };

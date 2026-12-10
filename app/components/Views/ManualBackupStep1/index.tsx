@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { KeyboardAvoidingView, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch } from 'react-redux';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -38,6 +42,7 @@ import {
   WRONG_PASSWORD_ERROR,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
+import Routes from '../../../constants/navigation/Routes';
 import { useTheme } from '../../../util/theme';
 import { uint8ArrayToMnemonic } from '../../../util/mnemonic';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -87,8 +92,10 @@ const ManualBackupStep1 = () => {
   const { themeAppearance } = useTheme();
   const { isEnabled: isMetricsEnabled } = useAnalytics();
 
-  const backupFlow = route?.params?.backupFlow || false;
-  const settingsBackup = route?.params?.settingsBackup || false;
+  const backupFlow = route?.params?.backupFlow ?? false;
+  const settingsBackup = route?.params?.settingsBackup ?? false;
+  const isNewWallet = route?.params?.isNewWallet ?? false;
+  const keyringId = route?.params?.keyringId;
 
   useScreenPerformance({
     screenId: OnboardingScreenIds.MANUAL_BACKUP_STEP1,
@@ -108,13 +115,20 @@ const ManualBackupStep1 = () => {
 
   const tryExportSeedPhrase = useCallback(
     async (pwd: string): Promise<string[]> => {
+      if (isNewWallet && !keyringId) {
+        throw new Error(
+          'ManualBackupStep1: missing keyringId for new-wallet SRP export',
+        );
+      }
       const { KeyringController } = Engine.context;
-      const uint8ArrayMnemonic = await KeyringController.exportSeedPhrase({
-        password: pwd,
-      });
+      // Pass keyringId only when backing up a specific (non-primary) SRP so the
+      // default primary-keyring export path is preserved.
+      const uint8ArrayMnemonic = keyringId
+        ? await KeyringController.exportSeedPhrase({ password: pwd }, keyringId)
+        : await KeyringController.exportSeedPhrase({ password: pwd });
       return uint8ArrayToMnemonic(uint8ArrayMnemonic, wordlist).split(' ');
     },
-    [],
+    [isNewWallet, keyringId],
   );
 
   const showWhatIsSeedphrase = useCallback(() => {
@@ -207,10 +221,23 @@ const ManualBackupStep1 = () => {
       steps,
       backupFlow,
       settingsBackup,
+      isNewWallet,
+      keyringId,
     });
   };
 
   const skip = useCallback(async () => {
+    // Post-onboarding create flow: the keyring already exists and is tracked as
+    // not-backed-up, so just return to the wallet instead of running the
+    // onboarding success reset.
+    if (isNewWallet) {
+      track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
+        wallet_setup_type: 'new',
+      });
+      navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
+      return;
+    }
+
     await handleSkipBackup({
       navigation,
       routeParams: route.params,
@@ -218,16 +245,16 @@ const ManualBackupStep1 = () => {
       track,
       successFlow: ONBOARDING_SUCCESS_FLOW.NO_BACKED_UP_SRP,
     });
-  }, [navigation, route.params, isMetricsEnabled, track]);
+  }, [isNewWallet, navigation, route.params, isMetricsEnabled, track]);
 
   const showRemindLater = useCallback(async () => {
-    if (hasFunds) return;
+    if (hasFunds && !isNewWallet) return;
 
     // Track skip initiation
     track(MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED);
 
     await skip();
-  }, [hasFunds, skip, track]);
+  }, [hasFunds, isNewWallet, skip, track]);
 
   const revealSeedPhrase = () => {
     setSeedPhraseHidden(false);
@@ -283,18 +310,18 @@ const ManualBackupStep1 = () => {
       behavior={'padding'}
     >
       <KeyboardAwareScrollView style={tw.style('flex-grow')} enableOnAndroid>
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <Box
             alignItems={BoxAlignItems.Start}
             marginBottom={5}
-            twClassName="flex-1"
+            className="flex-1"
           >
             <Box marginBottom={2}>
               <Label color={TextColor.TextDefault}>
                 {strings('manual_backup_step_1.before_continiuing')}
               </Label>
             </Box>
-            <Box twClassName="relative flex-col gap-0.5 w-full">
+            <Box className="relative w-full flex-col gap-0.5">
               <TextField
                 placeholder={strings('manual_backup_step_1.password')}
                 value={password}
@@ -320,9 +347,9 @@ const ManualBackupStep1 = () => {
               )}
             </Box>
           </Box>
-          <Box justifyContent={BoxJustifyContent.End} twClassName="flex-1">
+          <Box justifyContent={BoxJustifyContent.End} className="flex-1">
             <FooterGlass
-              twClassName="px-0 py-2"
+              className="px-0 py-2"
               primaryButtonProps={{
                 children: strings('manual_backup_step_1.confirm'),
                 onPress: tryUnlock,
@@ -337,12 +364,13 @@ const ManualBackupStep1 = () => {
     </KeyboardAvoidingView>
   );
 
-  const showRemindLaterButton = !hasFunds && !backupFlow && !settingsBackup;
+  const showRemindLaterButton =
+    (isNewWallet || !hasFunds) && !backupFlow && !settingsBackup;
 
   const renderSeedphraseView = () => (
-    <Box twClassName="flex-1 justify-between">
+    <Box className="flex-1 justify-between">
       <Box
-        twClassName="flex-1 flex-col gap-6"
+        className="flex-1 flex-col gap-6"
         testID={ManualBackUpStepsSelectorsIDs.STEP_1_CONTAINER}
       >
         <TitleStandard
@@ -352,7 +380,7 @@ const ManualBackupStep1 = () => {
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
               color={TextColor.TextAlternative}
-              twClassName="flex-1"
+              className="flex-1"
             >
               {strings('manual_backup_step_1.description')}{' '}
               <TextButton
@@ -366,7 +394,7 @@ const ManualBackupStep1 = () => {
           }
         />
         {seedPhraseHidden ? (
-          <Box twClassName="bg-default rounded-xl flex-row border border-muted min-h-[230px]">
+          <Box className="min-h-[230px] flex-row rounded-xl border border-muted bg-default">
             {renderSeedPhraseConcealer()}
           </Box>
         ) : (
@@ -381,7 +409,7 @@ const ManualBackupStep1 = () => {
                 <TextField
                   value={item}
                   isReadOnly
-                  twClassName="flex-1"
+                  className="flex-1"
                   startAccessory={
                     <Text
                       variant={TextVariant.BodySm}
@@ -397,7 +425,7 @@ const ManualBackupStep1 = () => {
                       adjustsFontSizeToFit
                       minimumFontScale={0.7}
                       maxFontSizeMultiplier={1}
-                      twClassName="flex-1"
+                      className="flex-1"
                       testID={`${ManualBackUpStepsSelectorsIDs.WORD_ITEM}-${index}`}
                     >
                       {item}
@@ -410,7 +438,7 @@ const ManualBackupStep1 = () => {
         )}
       </Box>
       <FooterGlass
-        twClassName="px-0 py-2"
+        className="px-0 py-2"
         primaryButtonProps={{
           children: strings('manual_backup_step_1.continue'),
           onPress: goNext,
@@ -454,7 +482,7 @@ const ManualBackupStep1 = () => {
             : undefined
         }
       />
-      <Box twClassName="flex-1 px-4">
+      <Box className="flex-1 px-4">
         {view === SEED_PHRASE
           ? renderSeedphraseView()
           : renderConfirmPassword()}

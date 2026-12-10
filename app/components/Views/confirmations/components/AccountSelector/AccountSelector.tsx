@@ -54,7 +54,6 @@ export interface AccountSelectorProps {
   /** Title in the account selection bottom sheet (header). */
   selectorTitle?: string;
   style?: StyleProp<ViewStyle>;
-  isAccountAllowed?: (account: InternalAccount) => boolean;
 }
 
 const AccountSelector: React.FC<AccountSelectorProps> = ({
@@ -63,7 +62,6 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
   label = strings('confirm.label.to'),
   selectorTitle = strings('bridge.select_recipient'),
   style,
-  isAccountAllowed,
 }) => {
   const isGlassHeader = useIsGlassHeader();
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -76,14 +74,9 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
   const accountAvatarType = useSelector(selectAvatarAccountType);
 
   const getIsAccountSupported = useCallback(
-    (accountId: AccountId) => {
-      const account = internalAccountsById[accountId];
-      return Boolean(
-        account?.scopes.includes(EthScope.Eoa) &&
-          (isAccountAllowed?.(account) ?? true),
-      );
-    },
-    [internalAccountsById, isAccountAllowed],
+    (accountId: AccountId) =>
+      Boolean(internalAccountsById[accountId]?.scopes.includes(EthScope.Eoa)),
+    [internalAccountsById],
   );
 
   const openModal = useCallback(() => setIsModalVisible(true), []);
@@ -157,24 +150,6 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
 
   const accountName = selectedAccountGroup?.metadata?.name;
 
-  const displayLabel = useMemo(() => {
-    if (
-      !filteredAccountSections ||
-      filteredAccountSections.length <= 1 ||
-      !selectedAccountGroup
-    ) {
-      return label;
-    }
-
-    const walletName = filteredAccountSections
-      .find((section) =>
-        section.data.some((group) => group.id === selectedAccountGroup.id),
-      )
-      ?.title?.replace(/ accounts$/iu, '');
-
-    return walletName ? `${label} ${walletName}` : label;
-  }, [filteredAccountSections, selectedAccountGroup, label]);
-
   return (
     <View style={[styles.container, style]}>
       <TouchableOpacity
@@ -183,7 +158,7 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
         testID={ACCOUNT_SELECTOR_TEST_IDS.PILL}
       >
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {displayLabel}
+          {label}
         </Text>
         <View style={styles.valueContainer}>
           {selectedAddress && accountName ? (
@@ -198,7 +173,7 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
                 variant={TextVariant.BodyMd}
                 numberOfLines={1}
                 ellipsizeMode="middle"
-                twClassName="shrink"
+                className="shrink"
               >
                 {accountName}
               </Text>
@@ -266,7 +241,7 @@ export function AccountSelectorSkeleton() {
       <View style={styles.row}>
         <Skeleton height={18} width={60} />
         <View style={styles.valueContainer}>
-          <Skeleton height={32} width={32} twClassName="rounded-full" />
+          <Skeleton height={32} width={32} className="rounded-full" />
           <Skeleton height={18} width={120} />
         </View>
       </View>

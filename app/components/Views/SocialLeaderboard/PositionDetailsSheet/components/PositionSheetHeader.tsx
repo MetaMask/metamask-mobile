@@ -23,6 +23,7 @@ import ProfileVerifiedBadge from '../../../../UI/SocialFeed/components/ProfileVe
 import TraderAvatar from '../../../../UI/SocialFeed/components/TraderAvatar';
 import type { SocialV1FeedAuthor } from '../../../../UI/SocialFeed/types';
 import { useFollowToggle } from '../../../../hooks/useFollowToggle';
+import { SocialEvent } from '../../analytics';
 import { useFollowWithNotificationSetup } from '../../hooks/useFollowWithNotificationSetup';
 import ShareButtonSpinner from '../../components/ShareButtonSpinner';
 import { PositionDetailsSheetSelectorsIDs } from '../PositionDetailsSheet.testIds';
@@ -44,6 +45,8 @@ export interface PositionSheetHeaderProps {
    * onboarding opens full screen.
    */
   runNavigation?: (navigate: () => void) => void;
+  /** Shows a leading back button. No back button when absent. */
+  onBack?: () => void;
 }
 
 const PositionSheetHeader = ({
@@ -53,10 +56,12 @@ const PositionSheetHeader = ({
   onShare,
   isSharing = false,
   runNavigation,
-}: PositionSheetHeaderProps) => {
+  onBack,
+}: PositionSheetHeaderProps): React.JSX.Element => {
   const tw = useTailwind();
   const { isFollowing, toggleFollow } = useFollowToggle(author.id);
   const { followWithSetup } = useFollowWithNotificationSetup({
+    screenName: SocialEvent.Screen.POSITION_DETAILS_SHEET,
     requireSocialTerms: true,
     requireSocialProfile: true,
     runNavigation,
@@ -64,13 +69,16 @@ const PositionSheetHeader = ({
 
   const handleFollowPress = useCallback(
     () =>
-      followWithSetup(isFollowing, () =>
-        toggleFollow({
-          source: 'trader_feed',
-          traderAddress: author.address ?? '',
-          traderUsername: author.username,
-          traderAvatarUri: author.avatarUri,
-        }),
+      followWithSetup(
+        isFollowing,
+        () =>
+          toggleFollow({
+            source: 'trader_feed',
+            traderAddress: author.address ?? '',
+            traderUsername: author.username,
+            traderAvatarUri: author.avatarUri,
+          }),
+        author.username,
       ),
     [followWithSetup, isFollowing, toggleFollow, author],
   );
@@ -79,9 +87,20 @@ const PositionSheetHeader = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="justify-between px-4 py-2 border-b border-muted"
+      className="justify-between border-b border-muted px-4 py-2"
       testID={PositionDetailsSheetSelectorsIDs.HEADER}
     >
+      {onBack ? (
+        <ButtonIcon
+          iconName={IconName.ArrowLeft}
+          size={ButtonIconSize.Md}
+          iconProps={{ color: IconColor.IconDefault }}
+          onPress={onBack}
+          accessibilityLabel={strings('navigation.back')}
+          testID={PositionDetailsSheetSelectorsIDs.BACK_BUTTON}
+          className="-ml-1 mr-2"
+        />
+      ) : null}
       <Pressable
         onPress={onPressTrader}
         accessibilityRole="button"
@@ -100,12 +119,12 @@ const PositionSheetHeader = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={1}
-          twClassName="min-w-0 shrink"
+          className="min-w-0 shrink"
         >
           <Text
             variant={TextVariant.HeadingSm}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
             testID={PositionDetailsSheetSelectorsIDs.TITLE}
           >
             {author.username}
@@ -127,10 +146,10 @@ const PositionSheetHeader = ({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="shrink-0"
+        className="shrink-0"
       >
         {onShare && isSharing ? (
-          <Box twClassName="h-10 w-10 items-center justify-center">
+          <Box className="size-10 items-center justify-center">
             <ShareButtonSpinner
               testID={PositionDetailsSheetSelectorsIDs.SHARE_SPINNER}
             />

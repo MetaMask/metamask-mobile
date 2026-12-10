@@ -59,7 +59,7 @@ function setupState({
 type HookOptions = Parameters<typeof useCustomAmountStage>[0];
 
 const DEFAULT_OPTIONS: HookOptions = {
-  amountFiat: '10',
+  amountHuman: '10',
   disablePay: false,
   isFullBalanceMoneyDeposit: false,
   isDepositPrefillEnabled: false,
@@ -87,6 +87,43 @@ function runHook(options: Partial<HookOptions> = {}) {
   };
 
   return { ...view, setOptions };
+}
+
+type HookResult = ReturnType<typeof runHook>['result'];
+
+const failingCommit = async (): Promise<boolean> => {
+  throw new Error('commit failed');
+};
+
+// What `handleDone` does: enter Loading, then run the commit.
+async function commit(
+  result: HookResult,
+  amount: string,
+  commitFn: () => Promise<boolean> = async () => true,
+): Promise<void> {
+  await act(async () => {
+    result.current.setStage(CustomAmountStage.Loading);
+    await result.current.runCommit(amount, commitFn).catch(() => undefined);
+  });
+}
+
+// Starts a commit that runs until `resolve` is called.
+function startCommit(
+  result: HookResult,
+  amount: string,
+): { resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const commitFn = async (): Promise<boolean> => {
+    await new Promise<void>((done) => {
+      resolve = done;
+    });
+    return true;
+  };
+  act(() => {
+    result.current.setStage(CustomAmountStage.Loading);
+    result.current.runCommit(amount, commitFn).catch(() => undefined);
+  });
+  return { resolve: () => resolve() };
 }
 
 describe('useCustomAmountStage', () => {
@@ -278,27 +315,312 @@ describe('useCustomAmountStage', () => {
       expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
     });
 
-    it('clears a no-op Loading re-commit immediately (amount unchanged)', () => {
+    it('clears a no-op Loading re-commit immediately (amount unchanged)', async () => {
       // Fetch has settled with quotes present, so once the override clears the
       // derived stage is ShowTotals.
       setupState({ quotes: [{}], quotesLastUpdated: 1 });
 
       const { result } = runHook();
 
-      // First commit at '10' arms and records the amount.
-      act(() => {
-        result.current.setStage(CustomAmountStage.Loading);
-      });
+      // First commit at '10' succeeds and records the amount.
+      await commit(result, '10');
       act(() => {
         result.current.setStage(null);
       });
 
       // Re-commit the same amount: the override is dropped straight away.
+      await commit(result, '10');
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
+    it.each(['10.', '10.00', '10.0'])(
+      'treats %s as a no-op re-commit of 10',
+      async (amount) => {
+        setupState({ quotes: [{}], quotesLastUpdated: 1 });
+        const { result } = runHook();
+
+        await commit(result, '10');
+        act(() => {
+          result.current.setStage(null);
+        });
+        await commit(result, amount);
+
+        expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+      },
+    );
+
+    it('settles a no-op re-commit on the arm frame while the commit runs, without the hold', async () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+      const { result } = runHook();
+
+      await commit(result, '10');
       act(() => {
+        result.current.setStage(null);
+      });
+      const pending = startCommit(result, '10');
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+
+      await act(async () => {
+        pending.resolve();
+      });
+    });
+
+    it('returns to the last successful amount after a failed commit without waiting for a quote', async () => {
+      // $10 → $0.50 (fails the minimum, writes nothing) → $10: nothing is
+      // fetched again, so Loading must clear on its own.
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+      const { result } = runHook();
+
+      await commit(result, '10');
+      act(() => {
+        result.current.setStage(CustomAmountStage.AmountInput);
+      });
+      await commit(result, '0.5', failingCommit);
+      act(() => {
+        result.current.setStage(CustomAmountStage.AmountInput);
+      });
+      await commit(result, '10');
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
+    it.each([
+      ['a different amount', '30'],
+      ['the failed amount again', '20'],
+    ])(
+      'waits for a fresh quote when retrying %s after a failed commit',
+      async (_label, retryAmount) => {
+        setupState({ quotes: [{}], quotesLastUpdated: 1 });
+        const { result, setOptions } = runHook();
+
+        await commit(result, '10');
+        act(() => {
+          result.current.setStage(CustomAmountStage.AmountInput);
+        });
+        await commit(result, '20', failingCommit);
+        act(() => {
+          result.current.setStage(CustomAmountStage.AmountInput);
+        });
+        await commit(result, retryAmount);
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+        act(() => {
+          setupState({ quotes: [{}], quotesLastUpdated: 2 });
+          setOptions({});
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+      },
+    );
+
+    it('does not record a commit that reports it was superseded', async () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+      const { result } = runHook();
+
+      await commit(result, '10', async () => false);
+      act(() => {
+        result.current.setStage(CustomAmountStage.AmountInput);
+      });
+      await commit(result, '10');
+
+      expect(result.current.stage).toBe(CustomAmountStage.Loading);
+    });
+
+    it('records a commit that resolves true', async () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+      const { result } = runHook();
+
+      await commit(result, '10', async () => true);
+      act(() => {
+        result.current.setStage(CustomAmountStage.AmountInput);
+      });
+      await commit(result, '10');
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
+    it('rethrows a failed commit', async () => {
+      const { result } = runHook();
+
+      await expect(
+        act(async () => {
+          await result.current.runCommit('10', failingCommit);
+        }),
+      ).rejects.toThrow('commit failed');
+    });
+
+    it('treats Max as a no-op when Loading starts before its commit for the committed amount', async () => {
+      setupState({ quotes: [{}], quotesLastUpdated: 1 });
+      const { result, setOptions } = runHook();
+
+      await commit(result, '10');
+      act(() => {
+        result.current.setStage(CustomAmountStage.AmountInput);
+      });
+      // Max sets the amount and enters Loading; its commit starts later.
+      act(() => {
+        setOptions({ amountHuman: '10' });
         result.current.setStage(CustomAmountStage.Loading);
       });
 
       expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+    });
+
+    describe('with holdLoadingDuringCommit', () => {
+      it('holds a no-op Loading re-commit while the commit is pending', async () => {
+        setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+        const { result } = runHook({ holdLoadingDuringCommit: true });
+
+        await commit(result, '10');
+        act(() => {
+          result.current.setStage(null);
+        });
+
+        // Re-commit the same amount while the commit still runs.
+        const pending = startCommit(result, '10');
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+        await act(async () => {
+          pending.resolve();
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+      });
+
+      it('waits for a fresh quote after a changed commit, even once it is no longer pending', async () => {
+        setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+        const { result, setOptions } = runHook({
+          holdLoadingDuringCommit: true,
+        });
+
+        await commit(result, '10');
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+        act(() => {
+          setupState({ quotes: [{}], quotesLastUpdated: 2 });
+          setOptions({});
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+      });
+
+      it('stays in Loading when a held no-op re-commit ends as its quote fetch starts', async () => {
+        setupState();
+
+        const { result, setOptions } = runHook({
+          holdLoadingDuringCommit: true,
+        });
+
+        await commit(result, '10');
+        act(() => {
+          result.current.setStage(CustomAmountStage.AmountInput);
+        });
+
+        const pending = startCommit(result, '10');
+        await act(async () => {
+          setupState({ isQuotesLoading: true });
+          setOptions({});
+          pending.resolve();
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+      });
+
+      it('ignores a quote refresh for the previous amount while a changed commit is pending', async () => {
+        setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+        const { result, setOptions } = runHook({
+          holdLoadingDuringCommit: true,
+        });
+
+        const pending = startCommit(result, '10');
+        act(() => {
+          setupState({
+            isQuotesLoading: true,
+            quotes: [{}],
+            quotesLastUpdated: 1,
+          });
+          setOptions({});
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+        expect(result.current.isAmountUpdating).toBe(false);
+
+        act(() => {
+          setupState({ quotes: [{}], quotesLastUpdated: 2 });
+          setOptions({});
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+        await act(async () => {
+          setupState({
+            isQuotesLoading: true,
+            quotes: [{}],
+            quotesLastUpdated: 2,
+          });
+          setOptions({});
+          pending.resolve();
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+        act(() => {
+          setupState({ quotes: [{}], quotesLastUpdated: 3 });
+          setOptions({});
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+      });
+
+      it('ignores a quote error while a changed commit is pending', async () => {
+        setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+        const { result, setOptions } = runHook({
+          holdLoadingDuringCommit: true,
+        });
+
+        const pending = startCommit(result, '10');
+        act(() => {
+          setupState({ quoteError: { message: 'refresh failed' } });
+          setOptions({});
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+        await act(async () => {
+          pending.resolve();
+        });
+      });
+
+      it('settles a changed commit once it ends when a fresh quote landed while it ran', async () => {
+        setupState({ quotes: [{}], quotesLastUpdated: 1 });
+
+        const { result, setOptions } = runHook({
+          holdLoadingDuringCommit: true,
+        });
+
+        const pending = startCommit(result, '10');
+        act(() => {
+          setupState({ quotes: [{}], quotesLastUpdated: 2 });
+          setOptions({});
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.Loading);
+
+        await act(async () => {
+          pending.resolve();
+        });
+
+        expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
+      });
     });
 
     it('holds the Loading override until the required token has an amount', () => {
@@ -475,7 +797,7 @@ describe('useCustomAmountStage', () => {
       });
 
       const { result, setOptions } = runHook({
-        amountFiat: '5',
+        amountHuman: '5',
         disablePay: true,
       });
 
@@ -487,7 +809,7 @@ describe('useCustomAmountStage', () => {
 
       // Edit the amount and re-commit: re-arms and settles again immediately.
       act(() => {
-        setOptions({ amountFiat: '10' });
+        setOptions({ amountHuman: '10' });
         result.current.setStage(CustomAmountStage.Loading);
       });
 
@@ -497,7 +819,7 @@ describe('useCustomAmountStage', () => {
     it('settles an identical re-commit without any quote', () => {
       setupState({ isQuotesLoading: false, quotes: [], amountRaw: undefined });
 
-      const { result } = runHook({ amountFiat: '5', disablePay: true });
+      const { result } = runHook({ amountHuman: '5', disablePay: true });
 
       act(() => {
         result.current.setStage(CustomAmountStage.Loading);

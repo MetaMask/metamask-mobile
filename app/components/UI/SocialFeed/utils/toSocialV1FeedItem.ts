@@ -28,6 +28,16 @@ import { isProfileVerified } from './profileVerified';
 const isPresentNumber = (value: number | null | undefined): value is number =>
   value != null && Number.isFinite(value);
 
+/**
+ * USD the trader put into the position: cost on spot, margin on a perp. Backs
+ * the card's Cost / Margin row. `boughtUsd` is what the P&L percent is
+ * already measured against, so the row and the percent agree by construction.
+ */
+export const derivePositionCostUsd = (
+  core: Pick<Position, 'boughtUsd'>,
+): number | null =>
+  isPresentNumber(core.boughtUsd) ? Math.abs(core.boughtUsd) : null;
+
 export const toUnitPrice = (trade: Trade): number | null => {
   const tokenAmount = Math.abs(trade.tokenAmount);
   if (tokenAmount <= 0) {
@@ -298,6 +308,7 @@ export function toSocialV1FeedItem(
     displaySymbol,
   );
 
+  const costUsd = derivePositionCostUsd(core);
   const base = {
     id: item.id,
     author,
@@ -320,11 +331,7 @@ export function toSocialV1FeedItem(
     pnlValueLabel: isPresentNumber(core.pnlValueUsd)
       ? formatSignedAbbreviatedUsd(core.pnlValueUsd)
       : undefined,
-    // `boughtUsd` is what the P&L percent is already measured against, so a
-    // card's Cost and its percent agree by construction.
-    costLabel: isPresentNumber(core.boughtUsd)
-      ? formatUsd(Math.abs(core.boughtUsd))
-      : undefined,
+    costLabel: costUsd == null ? undefined : formatUsd(costUsd),
     isPnlPositive: item.isPnlPositive,
   };
 

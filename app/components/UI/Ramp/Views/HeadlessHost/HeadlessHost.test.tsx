@@ -3,6 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react-native';
 
 import HeadlessHost, {
   HEADLESS_HOST_CONTAINER_TEST_ID,
+  WALLET_ADDRESS_TIMEOUT_MS,
   createHeadlessHostNavDetails,
   type HeadlessHostParams,
 } from './HeadlessHost';
@@ -13,7 +14,9 @@ import {
   getSession,
 } from '../../headless/sessionRegistry';
 import type { Quote } from '../../types';
-import { renderScreen } from '../../../../../util/test/renderWithProvider';
+import renderWithProvider, {
+  renderScreen,
+} from '../../../../../util/test/renderWithProvider';
 import Routes from '../../../../../constants/navigation/Routes';
 
 // =============================================================================
@@ -32,6 +35,7 @@ const mockHeadlessEntrySetOptions = jest.fn();
 const mockContinueWithQuote = jest.fn();
 const mockUseContinueWithQuoteOptions = jest.fn();
 let mockIsFocused = true;
+let mockRouteParamsOverride: HeadlessHostParams | null = null;
 
 interface BeforeRemoveEvent {
   data: { action: { type: string } };
@@ -57,6 +61,10 @@ jest.mock('@react-navigation/native', () => {
       }),
     }),
     useIsFocused: () => mockIsFocused,
+    useRoute: () =>
+      mockRouteParamsOverride
+        ? { params: mockRouteParamsOverride }
+        : actual.useRoute(),
   };
 });
 
@@ -108,11 +116,21 @@ jest.mock('../../hooks/useRampsPaymentMethods', () => ({
   useRampsPaymentMethods: () => mockUseRampsPaymentMethods(),
 }));
 
+const mockTrackEvent = jest.fn();
+jest.mock('../../hooks/useAnalytics', () => ({
+  __esModule: true,
+  default: () => mockTrackEvent,
+}));
+
 // Logger is fire-and-forget; silence it here so failed-path assertions stay
 // readable.
+const mockLoggerError = jest.fn();
 jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
-  default: { error: jest.fn(), log: jest.fn() },
+  default: {
+    error: (...args: unknown[]) => mockLoggerError(...args),
+    log: jest.fn(),
+  },
 }));
 
 // =============================================================================
@@ -200,6 +218,7 @@ describe('HeadlessHost', () => {
     __resetSessionRegistryForTests();
     registeredBeforeRemoveListener = null;
     mockIsFocused = true;
+    mockRouteParamsOverride = null;
     mockAddListener.mockImplementation(
       (eventName: string, listener: (e?: BeforeRemoveEvent) => void) => {
         if (eventName === 'beforeRemove') {
@@ -210,7 +229,7 @@ describe('HeadlessHost', () => {
     );
     mockUseRampAccountAddress.mockReturnValue('0xWALLET');
     mockUseRampsUserRegion.mockReturnValue({
-      userRegion: { country: { currency: 'EUR' } },
+      userRegion: { country: { currency: 'EUR' }, regionCode: 'fr' },
     });
     mockUseRampsPaymentMethods.mockReturnValue({
       paymentMethods: [
@@ -417,6 +436,125 @@ describe('HeadlessHost', () => {
       expect(getSession(session.id)).toBeUndefined();
     });
 
+    describe('when no wallet address resolves', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+        mockUseRampAccountAddress.mockReturnValue(null);
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('fails the session with onError(UNKNOWN, ...) after the grace period', () => {
+        const quote = buildNativeQuote();
+        const session = seedSession(quote);
+        const callbacks = session.callbacks;
+        renderHost({ headlessSessionId: session.id });
+
+        act(() => {
+          jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
+        });
+        expect(callbacks.onError).not.toHaveBeenCalled();
+
+        act(() => {
+          jest.advanceTimersByTime(1);
+        });
+
+        expect(callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: expect.stringContaining('no wallet address'),
+        });
+        expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+        expect(getSession(session.id)).toBeUndefined();
+        expect(mockContinueWithQuote).not.toHaveBeenCalled();
+      });
+
+      it('does not fail the session after the host unmounts', () => {
+        const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+        const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+        try {
+          const quote = buildNativeQuote();
+          const session = seedSession(quote);
+          const callbacks = session.callbacks;
+          const { unmount } = renderHost({ headlessSessionId: session.id });
+
+          const walletTimerCallIndex = setTimeoutSpy.mock.calls.findIndex(
+            ([, delay]) => delay === WALLET_ADDRESS_TIMEOUT_MS,
+          );
+          expect(walletTimerCallIndex).toBeGreaterThanOrEqual(0);
+          const walletTimerId =
+            setTimeoutSpy.mock.results[walletTimerCallIndex]?.value;
+
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
+          });
+          expect(clearTimeoutSpy).not.toHaveBeenCalledWith(walletTimerId);
+          unmount();
+          expect(clearTimeoutSpy).toHaveBeenCalledWith(walletTimerId);
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS);
+          });
+
+          expect(callbacks.onError).not.toHaveBeenCalled();
+        } finally {
+          setTimeoutSpy.mockRestore();
+          clearTimeoutSpy.mockRestore();
+        }
+      });
+
+      it('cancels the timeout and continues when walletAddress resolves before the grace period', async () => {
+        const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+        const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+        try {
+          let setWalletAddress: ((address: string | null) => void) | undefined;
+          mockUseRampAccountAddress.mockImplementation(() => {
+            const [address, setState] = React.useState<string | null>(null);
+            setWalletAddress = setState;
+            return address;
+          });
+          const quote = buildNativeQuote();
+          const session = seedSession(quote);
+          const callbacks = session.callbacks;
+          renderHost({ headlessSessionId: session.id });
+
+          const walletTimerCallIndex = setTimeoutSpy.mock.calls.findIndex(
+            ([, delay]) => delay === WALLET_ADDRESS_TIMEOUT_MS,
+          );
+          expect(walletTimerCallIndex).toBeGreaterThanOrEqual(0);
+          const walletTimerId =
+            setTimeoutSpy.mock.results[walletTimerCallIndex]?.value;
+
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS - 1);
+          });
+          expect(mockContinueWithQuote).not.toHaveBeenCalled();
+          expect(callbacks.onError).not.toHaveBeenCalled();
+
+          expect(clearTimeoutSpy).not.toHaveBeenCalledWith(walletTimerId);
+          await act(async () => {
+            setWalletAddress?.('0xWALLET');
+          });
+
+          expect(clearTimeoutSpy).toHaveBeenCalledWith(walletTimerId);
+          expect(mockContinueWithQuote).toHaveBeenCalledTimes(1);
+          expect(mockContinueWithQuote).toHaveBeenCalledWith(
+            quote,
+            expect.objectContaining({ walletAddress: '0xWALLET' }),
+          );
+
+          act(() => {
+            jest.advanceTimersByTime(WALLET_ADDRESS_TIMEOUT_MS);
+          });
+
+          expect(callbacks.onError).not.toHaveBeenCalled();
+        } finally {
+          setTimeoutSpy.mockRestore();
+          clearTimeoutSpy.mockRestore();
+        }
+      });
+    });
+
     it('surfaces limit failures as onError(LIMIT_EXCEEDED, ...)', async () => {
       const limitError = new Error('Daily limit exceeded');
       limitError.name = 'LimitExceededError';
@@ -461,11 +599,56 @@ describe('HeadlessHost', () => {
       });
       expect(callbacks.onError).not.toHaveBeenCalled();
       expect(callbacks.onClose).toHaveBeenCalledTimes(1);
+      expect(mockLoggerError).not.toHaveBeenCalled();
+    });
+
+    it('surfaces a continueWithQuote rejection that arrives after a dependency changed mid-flight', async () => {
+      let rejectDeferred: ((error: Error) => void) | undefined;
+      mockContinueWithQuote.mockImplementation(
+        async () =>
+          new Promise((_resolve, reject) => {
+            rejectDeferred = reject;
+          }),
+      );
+      let setPaymentMethods:
+        | ((paymentMethods: { id: string; name: string }[]) => void)
+        | undefined;
+      mockUseRampsPaymentMethods.mockImplementation(() => {
+        const [paymentMethods, setState] = React.useState<
+          { id: string; name: string }[] | undefined
+        >(undefined);
+        setPaymentMethods = setState;
+        return { paymentMethods };
+      });
+      const quote = buildNativeQuote();
+      const session = seedSession(quote);
+      const callbacks = session.callbacks;
+      renderHost({ headlessSessionId: session.id });
+      await waitFor(() =>
+        expect(mockContinueWithQuote).toHaveBeenCalledTimes(1),
+      );
+
+      await act(async () => {
+        setPaymentMethods?.([
+          { id: '/payments/debit-credit-card', name: 'Debit / Credit Card' },
+        ]);
+      });
+      await act(async () => {
+        rejectDeferred?.(new Error('widget url failed'));
+      });
+
+      expect(mockContinueWithQuote).toHaveBeenCalledTimes(1);
+      expect(callbacks.onError).toHaveBeenCalledWith({
+        code: 'UNKNOWN',
+        message: 'widget url failed',
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(getSession(session.id)).toBeUndefined();
     });
 
     it('forwards a nativeFlowError param as onError(AUTH_FAILED, ...) and closes the session', () => {
       const quote = buildNativeQuote();
-      const session = seedSession(quote);
+      const session = seedSession(quote, { rampSurface: 'money_account' });
       const callbacks = session.callbacks;
       renderHost({
         headlessSessionId: session.id,
@@ -475,9 +658,121 @@ describe('HeadlessHost', () => {
         code: 'AUTH_FAILED',
         message: 'OTP rejected',
       });
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.objectContaining({
+          ramp_type: 'HEADLESS',
+          ramp_surface: 'money_account',
+          error_message: 'OTP rejected',
+          region: 'fr',
+        }),
+      );
       expect(callbacks.onClose).not.toHaveBeenCalled();
       expect(getSession(session.id)).toBeUndefined();
       expect(mockContinueWithQuote).not.toHaveBeenCalled();
+    });
+
+    it('forwards nativeFlowErrorCode and nativeFlowErrorDetails when provided (e.g. LIMIT_EXCEEDED after OTP)', () => {
+      const quote = buildNativeQuote();
+      const session = seedSession(quote, { rampSurface: 'money_account' });
+      const callbacks = session.callbacks;
+      renderHost({
+        headlessSessionId: session.id,
+        nativeFlowError: 'Daily limit exceeded',
+        nativeFlowErrorCode: 'LIMIT_EXCEEDED',
+        nativeFlowErrorDetails: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
+      expect(callbacks.onError).toHaveBeenCalledWith({
+        code: 'LIMIT_EXCEEDED',
+        message: 'Daily limit exceeded',
+        details: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
+      );
+      expect(callbacks.onClose).not.toHaveBeenCalled();
+      expect(getSession(session.id)).toBeUndefined();
+    });
+
+    it('emits HEADLESS RAMPS_ORDER_FAILED once when continueWithQuote rejects with a non-limit error', async () => {
+      mockContinueWithQuote.mockRejectedValueOnce(
+        new Error('limits check 500'),
+      );
+      const quote = buildNativeQuote();
+      const session = seedSession(quote, { rampSurface: 'money_account' });
+
+      renderHost({ headlessSessionId: session.id });
+
+      await waitFor(() => {
+        expect(session.callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: 'limits check 500',
+        });
+      });
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.objectContaining({
+          ramp_type: 'HEADLESS',
+          ramp_surface: 'money_account',
+          amount_source: SAMPLE_AMOUNT,
+          payment_method_id: '/payments/debit-credit-card',
+          region: 'fr',
+          chain_id: 'eip155:59144',
+          currency_destination: SAMPLE_ASSET_ID,
+          currency_destination_symbol: 'mUSD',
+          currency_source: 'EUR',
+          error_message: 'limits check 500',
+        }),
+      );
+    });
+
+    it('does not emit RAMPS_ORDER_FAILED for LIMIT_EXCEEDED or user_dismissed', async () => {
+      const limitError = new Error('Daily limit exceeded');
+      limitError.name = 'LimitExceededError';
+      mockContinueWithQuote.mockRejectedValueOnce(limitError);
+      const limitSession = seedSession(buildNativeQuote());
+
+      renderHost({ headlessSessionId: limitSession.id });
+
+      await waitFor(() => {
+        expect(limitSession.callbacks.onError).toHaveBeenCalledWith({
+          code: 'LIMIT_EXCEEDED',
+          message: 'Daily limit exceeded',
+        });
+      });
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
+      );
+
+      mockContinueWithQuote.mockImplementation(
+        async () => new Promise(() => undefined),
+      );
+      const dismissedSession = seedSession(buildAggregatorQuote());
+      const { unmount } = renderHost({
+        headlessSessionId: dismissedSession.id,
+      });
+      unmount();
+
+      expect(dismissedSession.callbacks.onClose).toHaveBeenCalledWith({
+        reason: 'user_dismissed',
+      });
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
+      );
     });
 
     it('does not crash when the consumer onError callback throws', async () => {
@@ -711,23 +1006,42 @@ describe('HeadlessHost', () => {
       });
       expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
     });
+
+    it('allows a second session on the same mounted host to fail and dismiss after the first failed', async () => {
+      const firstSession = seedSession(buildAggregatorQuote());
+      const secondSession = seedSession(buildAggregatorQuote());
+      mockRouteParamsOverride = { headlessSessionId: firstSession.id };
+
+      mockContinueWithQuote.mockRejectedValueOnce(new Error('first failed'));
+      const { rerender } = renderWithProvider(<HeadlessHost />, {
+        state: {},
+      });
+
+      await waitFor(() => {
+        expect(firstSession.callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: 'first failed',
+        });
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(getSession(firstSession.id)).toBeUndefined();
+
+      mockRouteParamsOverride = { headlessSessionId: secondSession.id };
+      mockContinueWithQuote.mockRejectedValueOnce(new Error('second failed'));
+      rerender(<HeadlessHost />);
+
+      await waitFor(() => {
+        expect(secondSession.callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: 'second failed',
+        });
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(2);
+      expect(getSession(secondSession.id)).toBeUndefined();
+    });
   });
 
   describe('Focus-dismissal suppression wiring', () => {
-    it('disables the focus-dismissal hook when suppressFocusDismissal param is set', () => {
-      const quote = buildNativeQuote();
-      const session = seedSession(quote);
-      renderHost({
-        headlessSessionId: session.id,
-        suppressFocusDismissal: true,
-      });
-      expect(mockUseHeadlessSessionFocusDismissal).toHaveBeenCalledWith(
-        session.id,
-        mockIsFocused,
-        { disabled: true },
-      );
-    });
-
     it('disables the focus-dismissal hook when nativeFlowError param is set', () => {
       const quote = buildNativeQuote();
       const session = seedSession(quote);
@@ -742,7 +1056,7 @@ describe('HeadlessHost', () => {
       );
     });
 
-    it('leaves the focus-dismissal hook enabled when neither suppress nor error params are set', () => {
+    it('leaves the focus-dismissal hook enabled when nativeFlowError is not set', () => {
       const quote = buildNativeQuote();
       const session = seedSession(quote);
       renderHost({ headlessSessionId: session.id });

@@ -34,7 +34,6 @@ const EXCLUDE_PATTERNS = [
   /^e2e\//,
   /^docs\//,
   /\.md$/,
-  /\.stories\.[jt]sx?$/,
   /^\.github\//,
   /^scripts\/.*\.sh$/,
 ];

@@ -121,7 +121,7 @@ const CashTokensFullView = () => {
         .build(),
     );
 
-    goToBuy(
+    void goToBuy(
       {
         assetId: MUSD_TOKEN_ASSET_ID_BY_CHAIN[MUSD_CONVERSION_DEFAULT_CHAIN_ID],
       },
@@ -131,7 +131,7 @@ const CashTokensFullView = () => {
 
   const balanceHeading = useMemo(
     () => (
-      <Box twClassName="px-4 pt-2 pb-3">
+      <Box className="px-4 pb-3 pt-2">
         <Text
           variant={TextVariant.HeadingLg}
           fontWeight={FontWeight.Bold}
@@ -156,7 +156,7 @@ const CashTokensFullView = () => {
           testID: CashTokensFullViewTestIds.BACK_BUTTON,
         }}
         style={tw`p-4`}
-        twClassName="h-auto"
+        className="h-auto"
       >
         {strings('money.title')}
       </HeaderBaseGlass>
@@ -203,8 +203,8 @@ const CashTokensFullView = () => {
         </ScrollView>
       )}
       {isMoneyHubEnabled && (
-        <Box flexDirection={BoxFlexDirection.Row} twClassName="px-4 pt-4 gap-2">
-          <Box twClassName="flex-1">
+        <Box flexDirection={BoxFlexDirection.Row} className="gap-2 px-4 pt-4">
+          <Box className="flex-1">
             <Button
               testID={CashTokensFullViewTestIds.SWAP_BUTTON}
               variant={ButtonVariant.Primary}
@@ -215,7 +215,7 @@ const CashTokensFullView = () => {
               {strings('money.convert_stablecoins.swap')}
             </Button>
           </Box>
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <Button
               testID={CashTokensFullViewTestIds.BUY_BUTTON}
               variant={ButtonVariant.Primary}

@@ -57,6 +57,11 @@ jest.mock('@metamask/perps-controller', () => ({
   getPerpsDisplaySymbol: jest.fn((symbol) => symbol),
 }));
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 describe('usePerpsFlipPosition', () => {
   const mockLongPosition: Position = {
     symbol: 'ETH',
@@ -81,6 +86,17 @@ describe('usePerpsFlipPosition', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('refuses a watch-only account without flipping', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsFlipPosition());
+
+    await act(async () => {
+      await result.current.handleFlipPosition(mockLongPosition);
+    });
+
+    expect(mockFlipPosition).not.toHaveBeenCalled();
   });
 
   it('returns handleFlipPosition function and isFlipping state', () => {

@@ -1,5 +1,7 @@
 import React from 'react';
 import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import Logger from '../../../../../util/Logger';
 import V2OtpCode, { type V2OtpCodeParams } from './OtpCode';
 import { ThemeContext, mockTheme } from '../../../../../util/theme';
 
@@ -61,7 +63,7 @@ jest.mock('../../hooks/useTransakRouting', () => ({
 jest.mock('../../hooks/useRampsController', () => ({
   useRampsController: () => ({
     selectedToken: { chainId: 'eip155:1' },
-    userRegion: { regionCode: 'us-ca' },
+    userRegion: { regionCode: 'us-ca', country: { currency: 'USD' } },
     selectedPaymentMethod: { id: 'pm-1' },
   }),
 }));
@@ -157,6 +159,19 @@ const renderWithTheme = (component: React.ReactElement) =>
       {component}
     </ThemeContext.Provider>,
   );
+
+const waitForCooldownAndResend = async (
+  getByText: ReturnType<typeof renderWithTheme>['getByText'],
+) => {
+  for (let i = 0; i < 60; i++) {
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+  }
+  await act(async () => {
+    fireEvent.press(getByText('deposit.otp_code.resend_code_button'));
+  });
+};
 
 describe('V2OtpCode', () => {
   beforeEach(() => {
@@ -457,7 +472,7 @@ describe('V2OtpCode', () => {
     });
   });
 
-  it('navigates to HEADLESS_HOST with suppressFocusDismissal when headless and no amount/currency/assetId params', async () => {
+  it('recovers missing amount/currency/assetId params from the headless session and userRegion before routing', async () => {
     jest.useRealTimers();
 
     mockUseParams.mockReturnValue({
@@ -468,10 +483,23 @@ describe('V2OtpCode', () => {
       assetId: undefined,
       headlessSessionId: 'headless-buy-abc',
     });
+    mockGetSession.mockReturnValue({
+      params: {
+        amount: 25,
+        assetId: 'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        paymentMethodId: '/payments/debit-credit-card',
+        quote: {
+          quote: {
+            paymentMethod: '/payments/debit-credit-card',
+          },
+        },
+      },
+    });
 
     const mockToken = { accessToken: 'otp-token', ttl: 3600 };
     mockVerifyUserOtp.mockResolvedValue(mockToken);
     mockSetAuthToken.mockResolvedValue(true);
+    mockGetBuyQuote.mockResolvedValue({ quoteId: 'q-recovered' });
 
     const { getByTestId } = renderWithTheme(<V2OtpCode />);
 
@@ -479,12 +507,16 @@ describe('V2OtpCode', () => {
       fireEvent.changeText(getByTestId('otp-code-input'), '123456');
     });
 
-    // Programmatic refocus of the still-mounted Host must flag itself so the
-    // host's focus-dismissal heuristic does not kill the live session.
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
-        headlessSessionId: 'headless-buy-abc',
-        suppressFocusDismissal: true,
+      expect(mockGetBuyQuote).toHaveBeenCalledWith(
+        'USD',
+        'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        'eip155:143',
+        '/payments/debit-credit-card',
+        '25',
+      );
+      expect(mockRouteAfterAuthentication).toHaveBeenCalledWith({
+        quoteId: 'q-recovered',
       });
     });
 
@@ -497,7 +529,49 @@ describe('V2OtpCode', () => {
     });
   });
 
-  it('navigates back to HEADLESS_HOST with nativeFlowError (not suppressFocusDismissal) when headless post-auth routing fails', async () => {
+  it('navigates to HEADLESS_HOST with unexpectedError nativeFlowError when headless and quote params remain missing', async () => {
+    jest.useRealTimers();
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: undefined,
+      currency: undefined,
+      assetId: undefined,
+      headlessSessionId: 'headless-buy-abc',
+    });
+    mockGetSession.mockReturnValue(undefined);
+
+    const mockToken = { accessToken: 'otp-token', ttl: 3600 };
+    mockVerifyUserOtp.mockResolvedValue(mockToken);
+    mockSetAuthToken.mockResolvedValue(true);
+
+    const { getByTestId } = renderWithTheme(<V2OtpCode />);
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('otp-code-input'), '123456');
+    });
+
+    // Missing quote params cannot continue on an already-`continued` Host, so
+    // OtpCode surfaces unexpectedError (OTP itself already succeeded) so
+    // HeadlessHost fails and dismisses.
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
+        headlessSessionId: 'headless-buy-abc',
+        nativeFlowError: 'deposit.buildQuote.unexpectedError',
+      });
+    });
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+  });
+
+  it('navigates back to HEADLESS_HOST with nativeFlowError when headless post-auth routing fails', async () => {
     jest.useRealTimers();
 
     mockUseParams.mockReturnValue({
@@ -512,7 +586,7 @@ describe('V2OtpCode', () => {
     const mockToken = { accessToken: 'otp-token', ttl: 3600 };
     mockVerifyUserOtp.mockResolvedValue(mockToken);
     mockSetAuthToken.mockResolvedValue(true);
-    mockGetBuyQuote.mockRejectedValue(new Error('Limit exceeded'));
+    mockGetBuyQuote.mockRejectedValue(new Error('Provider unavailable'));
 
     const { getByTestId } = renderWithTheme(<V2OtpCode />);
 
@@ -520,18 +594,70 @@ describe('V2OtpCode', () => {
       fireEvent.changeText(getByTestId('otp-code-input'), '123456');
     });
 
-    // Failure must keep routing through nativeFlowError (so failSession runs);
-    // the success-only suppress flag must NOT be set on this path.
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
-        nativeFlowError: 'Limit exceeded',
+        nativeFlowError: 'Provider unavailable',
+        nativeFlowErrorCode: 'UNKNOWN',
       });
     });
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      'RampHeadlessHost',
-      expect.objectContaining({ suppressFocusDismissal: true }),
-    );
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+  });
+
+  it('preserves LIMIT_EXCEEDED code and details when headless post-auth routing fails with LimitExceededError', async () => {
+    jest.useRealTimers();
+
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+      headlessSessionId: 'headless-buy-abc',
+    });
+
+    const mockToken = { accessToken: 'otp-token', ttl: 3600 };
+    mockVerifyUserOtp.mockResolvedValue(mockToken);
+    mockSetAuthToken.mockResolvedValue(true);
+    mockGetBuyQuote.mockResolvedValue({ quoteId: 'q-limit' });
+    const limitError = new Error('Daily limit exceeded') as Error & {
+      headlessBuyErrorCode: string;
+      details: Record<string, unknown>;
+    };
+    limitError.name = 'LimitExceededError';
+    limitError.headlessBuyErrorCode = 'LIMIT_EXCEEDED';
+    limitError.details = {
+      period: 'daily',
+      remaining: 50,
+      currency: 'USD',
+    };
+    mockRouteAfterAuthentication.mockRejectedValueOnce(limitError);
+
+    const { getByTestId } = renderWithTheme(<V2OtpCode />);
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('otp-code-input'), '123456');
+    });
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
+        headlessSessionId: 'headless-buy-abc',
+        nativeFlowError: 'Daily limit exceeded',
+        nativeFlowErrorCode: 'LIMIT_EXCEEDED',
+        nativeFlowErrorDetails: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
+    });
 
     mockUseParams.mockReturnValue({
       email: 'test@example.com',
@@ -547,15 +673,7 @@ describe('V2OtpCode', () => {
 
     const { getByText } = renderWithTheme(<V2OtpCode />);
 
-    for (let i = 0; i < 60; i++) {
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
-    }
-
-    await act(async () => {
-      fireEvent.press(getByText('deposit.otp_code.resend_code_button'));
-    });
+    await waitForCooldownAndResend(getByText);
 
     await waitFor(() => {
       expect(mockSendUserOtp).toHaveBeenCalledWith('test@example.com');
@@ -567,15 +685,7 @@ describe('V2OtpCode', () => {
 
     const { getByText } = renderWithTheme(<V2OtpCode />);
 
-    for (let i = 0; i < 60; i++) {
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
-    }
-
-    await act(async () => {
-      fireEvent.press(getByText('deposit.otp_code.resend_code_button'));
-    });
+    await waitForCooldownAndResend(getByText);
 
     await waitFor(() => {
       expect(getByText('deposit.otp_code.resend_cooldown')).toBeOnTheScreen();
@@ -634,15 +744,7 @@ describe('V2OtpCode', () => {
 
     const { getByText } = renderWithTheme(<V2OtpCode />);
 
-    for (let i = 0; i < 60; i++) {
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
-    }
-
-    await act(async () => {
-      fireEvent.press(getByText('deposit.otp_code.resend_code_button'));
-    });
+    await waitForCooldownAndResend(getByText);
 
     await waitFor(() => {
       expect(getByText('Network error')).toBeOnTheScreen();
@@ -718,18 +820,55 @@ describe('V2OtpCode', () => {
 
     const { getByText } = renderWithTheme(<V2OtpCode />);
 
-    for (let i = 0; i < 60; i++) {
-      act(() => {
-        jest.advanceTimersByTime(1000);
-      });
-    }
-
-    await act(async () => {
-      fireEvent.press(getByText('deposit.otp_code.resend_code_button'));
-    });
+    await waitForCooldownAndResend(getByText);
 
     await waitFor(() => {
       expect(getByText('deposit.otp_code.resend_code_error')).toBeOnTheScreen();
+    });
+  });
+  describe('contact support', () => {
+    const exhaustResendAttempts = async (
+      getByText: ReturnType<typeof renderWithTheme>['getByText'],
+    ) => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await waitForCooldownAndResend(getByText);
+      }
+    };
+
+    let openURL: jest.SpyInstance;
+
+    beforeEach(() => {
+      mockSendUserOtp.mockResolvedValue({ stateToken: 'new-state-token' });
+      openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      openURL.mockRestore();
+    });
+
+    it('opens Transak support once resend attempts are exhausted', async () => {
+      const { getByText } = renderWithTheme(<V2OtpCode />);
+
+      await exhaustResendAttempts(getByText);
+      fireEvent.press(getByText('deposit.otp_code.contact_support'));
+
+      expect(openURL).toHaveBeenCalledWith('https://support.transak.com');
+    });
+
+    it('logs when the support URL cannot be opened', async () => {
+      const openError = new Error('cannot open');
+      openURL.mockRejectedValue(openError);
+      const { getByText } = renderWithTheme(<V2OtpCode />);
+
+      await exhaustResendAttempts(getByText);
+      await act(async () => {
+        fireEvent.press(getByText('deposit.otp_code.contact_support'));
+      });
+
+      expect(Logger.error).toHaveBeenCalledWith(
+        openError,
+        'Failed to open Transak support URL',
+      );
     });
   });
 });

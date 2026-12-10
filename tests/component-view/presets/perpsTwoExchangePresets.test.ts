@@ -9,6 +9,7 @@ describe('perpsTwoExchangeState', () => {
     ['bothFunded', '150', ['hyperliquid', 'lighter']],
     ['oneFunded', '100', ['hyperliquid', 'lighter']],
     ['sameMarketOnBoth', '150', ['hyperliquid', 'lighter']],
+    ['hyperliquidOnly', '70', ['hyperliquid']],
     ['lighterDown', '100', ['hyperliquid']],
   ])('%s totals %s with data for %j', (scenario, total, providers) => {
     const { overrides, streamOverrides } = perpsTwoExchangeState(scenario);
@@ -45,6 +46,7 @@ describe('perpsTwoExchangeState', () => {
     ['bothFunded', 'complete'],
     ['oneFunded', 'complete'],
     ['sameMarketOnBoth', 'complete'],
+    ['hyperliquidOnly', 'complete'],
     ['lighterDown', 'partial'],
   ])('%s carries %s aggregate-completeness metadata', (scenario, status) => {
     const { streamOverrides } = perpsTwoExchangeState(scenario);

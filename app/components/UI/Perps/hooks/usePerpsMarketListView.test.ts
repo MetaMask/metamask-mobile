@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import { usePerpsMarketListView } from './usePerpsMarketListView';
 import {
   selectAvailableProviderIds,
-  selectEffectivePerpsVenueFilter,
   selectPerpsMarketListPreferences,
 } from '../selectors/marketListPreferences';
 
@@ -25,6 +24,8 @@ import {
   selectPerpsWatchlistMarkets,
   selectPerpsRecentlyViewedMarkets,
   selectPerpsMarketFilterPreferences,
+  selectPerpsDefaultProvider,
+  selectPerpsControllerState,
 } from '../selectors/perpsController';
 
 // Mock sortMarkets utility
@@ -83,6 +84,7 @@ const mockSelectorState = (overrides: {
     marketTypeFilter: MarketTypeFilter;
     showFavoritesOnly: boolean;
   };
+  availableProviderIds?: PerpsProviderType[];
 }) => {
   const {
     watchlist = [],
@@ -92,6 +94,7 @@ const mockSelectorState = (overrides: {
       marketTypeFilter: 'all' as MarketTypeFilter,
       showFavoritesOnly: false,
     },
+    availableProviderIds = DEFAULT_VENUE_FILTER,
   } = overrides;
 
   mockUseSelector.mockImplementation((selector) => {
@@ -103,11 +106,18 @@ const mockSelectorState = (overrides: {
     if (selector === selectPerpsMarketListPreferences) {
       return marketListPreference;
     }
-    if (selector === selectEffectivePerpsVenueFilter) {
-      return DEFAULT_VENUE_FILTER;
-    }
     if (selector === selectAvailableProviderIds) {
-      return DEFAULT_VENUE_FILTER;
+      return availableProviderIds;
+    }
+    if (selector === selectPerpsDefaultProvider) {
+      return 'hyperliquid';
+    }
+    if (selector === selectPerpsControllerState) {
+      return {
+        isTestnet: false,
+        activeProvider: 'hyperliquid',
+        watchlistMarkets: { mainnet: watchlist, testnet: [] },
+      };
     }
     return undefined;
   });
@@ -238,6 +248,7 @@ describe('usePerpsMarketListView', () => {
         enablePolling: true,
         showZeroVolume: false,
         showZeroOpenInterest: false,
+        selectedProviderIds: DEFAULT_VENUE_FILTER,
       });
     });
   });
@@ -1299,6 +1310,55 @@ describe('usePerpsMarketListView', () => {
 
       expect(result.current.marketTypeFilterState.marketTypeFilter).toBe(
         'commodity',
+      );
+    });
+
+    it('keeps the venue filter local: onSave updates the selection and does not dispatch', () => {
+      const { result } = renderHook(() => usePerpsMarketListView());
+
+      act(() => {
+        result.current.exchangeFilterState.onSave(['hyperliquid']);
+      });
+
+      expect(result.current.exchangeFilterState.selectedProviderIds).toEqual([
+        'hyperliquid',
+      ]);
+      expect(mockUsePerpsMarkets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedProviderIds: ['hyperliquid'] }),
+      );
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('falls back to all available venues when the selected venue becomes unavailable', () => {
+      const bothVenues: PerpsProviderType[] = ['hyperliquid', 'lighter'];
+      mockSelectorState({ availableProviderIds: bothVenues });
+      const { result, rerender } = renderHook(() => usePerpsMarketListView());
+
+      act(() => {
+        result.current.exchangeFilterState.onSave(['lighter']);
+      });
+      mockSelectorState({ availableProviderIds: ['hyperliquid'] });
+      rerender({});
+
+      expect(result.current.exchangeFilterState.selectedProviderIds).toEqual([
+        'hyperliquid',
+      ]);
+      expect(mockUsePerpsMarkets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedProviderIds: ['hyperliquid'] }),
+      );
+    });
+
+    it('treats an empty selection as every available venue', () => {
+      const bothVenues: PerpsProviderType[] = ['hyperliquid', 'lighter'];
+      mockSelectorState({ availableProviderIds: bothVenues });
+      const { result } = renderHook(() => usePerpsMarketListView());
+
+      act(() => {
+        result.current.exchangeFilterState.onSave([]);
+      });
+
+      expect(result.current.exchangeFilterState.selectedProviderIds).toEqual(
+        bothVenues,
       );
     });
 

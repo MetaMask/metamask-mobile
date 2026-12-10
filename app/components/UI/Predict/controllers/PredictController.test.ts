@@ -53,6 +53,8 @@ import {
 import type { PredictFeatureFlags } from '../types/flags';
 
 import { PREDICT_ERROR_CODES } from '../constants/errors';
+import { selectPredictBalanceByAddress } from '../selectors/predictController';
+import { formatPrice } from '../utils/format';
 import { PredictEventValues } from '../constants/eventNames';
 import {
   COLLATERAL_ONRAMP_ADDRESS,
@@ -61,6 +63,7 @@ import {
   POLYMARKET_PROVIDER_ID,
   USDC_E_ADDRESS,
 } from '../providers/polymarket/constants';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 // Mock the PolymarketProvider and its dependencies
 jest.mock('../providers/polymarket/PolymarketProvider');
 
@@ -119,10 +122,7 @@ const REMOTE_FEATURE_FLAG_STATE_WITH_SUBSCRIPTION_FEE_WAIVER = {
   ...DEFAULT_REMOTE_FEATURE_FLAG_STATE,
   remoteFeatureFlags: {
     ...DEFAULT_REMOTE_FEATURE_FLAG_STATE.remoteFeatureFlags,
-    predictSubscriptionFeeWaiverEnabled: {
-      enabled: true,
-      minimumVersion: '0.0.0',
-    },
+    predictSubscriptionFeeWaiverEnabled: true,
   },
 };
 
@@ -394,11 +394,13 @@ describe('PredictController', () => {
       getWithdrawSimulation: jest.fn(),
       createOptimisticPositionFromPreview: jest.fn(),
       clearOptimisticPosition: jest.fn(),
+      isPositionsSettling: jest.fn(),
       getCryptoTargetPrice: jest.fn(),
       invalidateAccountState: jest.fn(),
       beforePublishDepositWalletDeposit: jest.fn(),
       beforeSignClaim: jest.fn(),
       publishClaim: jest.fn(),
+      sweepClaimLosers: jest.fn().mockResolvedValue([]),
       syncDepositWalletBalanceAllowanceForDepositTransaction: jest.fn(),
       refreshCryptoPriceFeedCredentials: jest.fn(),
     } as unknown as jest.Mocked<PolymarketProvider>;
@@ -1079,6 +1081,128 @@ describe('PredictController', () => {
           expect(controller.state.lastError).toBeNull();
         });
       });
+    });
+  });
+
+  describe('invalidateBalanceCache', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2024-01-01T00:00:00.000Z'));
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('drops the cached optimistic balance case-insensitively so getBalance fetches fresh data', async () => {
+      const now = Date.now();
+      mockPolymarketProvider.getBalance.mockResolvedValue(420);
+
+      await withController(
+        async ({ controller }) => {
+          expect(await controller.getBalance({})).toBe(1500);
+          expect(mockPolymarketProvider.getBalance).not.toHaveBeenCalled();
+
+          controller.invalidateBalanceCache(MOCK_ADDRESS.toLowerCase());
+
+          expect(await controller.getBalance({})).toBe(420);
+          expect(mockPolymarketProvider.getBalance).toHaveBeenCalledTimes(1);
+        },
+        {
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 1500,
+                validUntil: now + 30_000,
+              }),
+            },
+          },
+        },
+      );
+    });
+
+    it('defaults to the selected EVM account and is a no-op when empty or uncached', () => {
+      withController(({ controller }) => {
+        controller.invalidateBalanceCache();
+        expect(controller.state.balances).toEqual({});
+      });
+
+      withController(
+        ({ controller }) => {
+          controller.invalidateBalanceCache();
+          expect(controller.state.balances).toEqual({});
+        },
+        {
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 900,
+                validUntil: Date.now() + 30_000,
+              }),
+            },
+          },
+        },
+      );
+
+      withController(
+        ({ controller }) => {
+          controller.invalidateBalanceCache();
+          expect(controller.state.balances[MOCK_ADDRESS]?.balance).toBe(900);
+        },
+        {
+          mocks: {
+            getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([]),
+          },
+          state: {
+            balances: {
+              [MOCK_ADDRESS]: createMockPredictBalance({
+                balance: 900,
+                validUntil: Date.now() + 30_000,
+              }),
+            },
+          },
+        },
+      );
+    });
+  });
+
+  describe('isPositionsSettling', () => {
+    it('asks the provider about the given address', () => {
+      withController(({ controller }) => {
+        mockPolymarketProvider.isPositionsSettling.mockReturnValue(true);
+
+        expect(controller.isPositionsSettling('0xabc')).toBe(true);
+        expect(mockPolymarketProvider.isPositionsSettling).toHaveBeenCalledWith(
+          '0xabc',
+        );
+      });
+    });
+
+    it('defaults to the selected EVM account', () => {
+      withController(({ controller }) => {
+        mockPolymarketProvider.isPositionsSettling.mockReturnValue(false);
+
+        expect(controller.isPositionsSettling()).toBe(false);
+        expect(mockPolymarketProvider.isPositionsSettling).toHaveBeenCalledWith(
+          MOCK_ADDRESS,
+        );
+      });
+    });
+
+    it('returns false without asking the provider when no EVM account is selected', () => {
+      withController(
+        ({ controller }) => {
+          expect(controller.isPositionsSettling()).toBe(false);
+          expect(
+            mockPolymarketProvider.isPositionsSettling,
+          ).not.toHaveBeenCalled();
+        },
+        {
+          mocks: {
+            getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([]),
+          },
+        },
+      );
     });
   });
 
@@ -3395,6 +3519,25 @@ describe('PredictController', () => {
           eligible: false,
         });
         expect(mockPolymarketProvider.isEligible).toHaveBeenCalled();
+      });
+    });
+
+    it('sets ineligible without reporting when Polymarket is edge blocked', async () => {
+      await withController(async ({ controller }) => {
+        await controller.refreshEligibility();
+        mockPolymarketProvider.isEligible.mockClear();
+        mockPolymarketProvider.isEligible.mockRejectedValue(
+          new PolymarketEdgeBlockedError(451),
+        );
+
+        const result = await controller.refreshEligibility();
+
+        expect(result).toEqual({
+          status: 'ineligible',
+          country: 'UNKNOWN',
+          eligible: false,
+        });
+        expect(controller.state.eligibility).toEqual(result);
       });
     });
 
@@ -6908,6 +7051,79 @@ describe('PredictController', () => {
       });
     });
 
+    it('sanitizes the submission failure_reason when addTransactionBatch fails', async () => {
+      mockPolymarketProvider.prepareDeposit.mockResolvedValue({
+        transactions: [
+          {
+            params: {
+              to: '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174',
+              data: '0x095ea7b3000000000000000000000000',
+            },
+          },
+        ],
+        chainId: '0x89',
+      });
+      (addTransactionBatch as jest.Mock).mockRejectedValue(
+        new Error(
+          'Submission failed for 0x1234567890abcdef1234567890abcdef12345678 via https://polygon-rpc.example.com/v1/secret',
+        ),
+      );
+
+      await withController(async ({ controller }) => {
+        await expect(controller.depositWithConfirmation({})).rejects.toThrow(
+          'Submission failed',
+        );
+
+        const submissionEvent = (analytics.trackEvent as jest.Mock).mock.calls
+          .map((call) => call[0])
+          .find(
+            (arg) =>
+              arg?.properties?.transaction_type ===
+                'mm_predict_transaction_submission' &&
+              arg?.properties?.status === 'failed',
+          );
+        expect(submissionEvent.properties.failure_reason).toBe(
+          'Submission failed for [redacted] via [redacted]',
+        );
+      });
+    });
+
+    it('sanitizes the mm_predict_deposit failure_reason when addTransactionBatch fails', async () => {
+      mockPolymarketProvider.prepareDeposit.mockResolvedValue({
+        transactions: [
+          {
+            params: {
+              to: '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174',
+              data: '0x095ea7b3000000000000000000000000',
+            },
+          },
+        ],
+        chainId: '0x89',
+      });
+      (addTransactionBatch as jest.Mock).mockRejectedValue(
+        new Error(
+          `Submission failed for tx 0x${'ab'.repeat(32)} via https://polygon-rpc.example.com/v1/secret`,
+        ),
+      );
+
+      await withController(async ({ controller }) => {
+        await expect(controller.depositWithConfirmation({})).rejects.toThrow(
+          'Submission failed',
+        );
+
+        const depositEvent = (analytics.trackEvent as jest.Mock).mock.calls
+          .map((call) => call[0])
+          .find(
+            (arg) =>
+              arg?.properties?.transaction_type === 'mm_predict_deposit' &&
+              arg?.properties?.status === 'failed',
+          );
+        expect(depositEvent.properties.failure_reason).toBe(
+          'Submission failed for tx [redacted] via [redacted]',
+        );
+      });
+    });
+
     it('use correct network client ID from chain ID', async () => {
       // Given a deposit on a specific chain
       const mockChainId = '0x1'; // Mainnet
@@ -7866,6 +8082,166 @@ describe('PredictController', () => {
           symbol: 'USDC.e',
         });
       });
+    });
+  });
+
+  describe('enterPayWithAnyToken', () => {
+    it('moves PREVIEW to PAY_WITH_ANY_TOKEN while keeping selectedPaymentToken null', () => {
+      withController(({ controller }) => {
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PREVIEW,
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+        expect(controller.state.selectedPaymentToken).toBeNull();
+      });
+    });
+
+    it('clears a stale ERC-20 selectedPaymentToken and keeps PAY_WITH_ANY_TOKEN', () => {
+      withController(({ controller }) => {
+        controller.setSelectedPaymentToken({
+          address: '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174',
+          chainId: '0x89',
+          symbol: 'USDC',
+        });
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.selectedPaymentToken).toBeNull();
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+      });
+    });
+
+    it('clears active order error by default and preserves it when clearError is false', () => {
+      withController(({ controller }) => {
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PREVIEW,
+          error: 'Order failed',
+          errorStage: 'order',
+        });
+
+        controller.enterPayWithAnyToken({ clearError: false });
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.error).toBe(
+          'Order failed',
+        );
+
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PREVIEW,
+          error: 'Order failed',
+          errorStage: 'order',
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+          ActiveOrderState.PAY_WITH_ANY_TOKEN,
+        );
+        expect(
+          controller.state.activeBuyOrders[MOCK_ADDRESS]?.error,
+        ).toBeUndefined();
+      });
+    });
+
+    it('does not overwrite in-flight DEPOSITING, PLACING_ORDER, or SUCCESS states', () => {
+      withController(({ controller }) => {
+        for (const state of [
+          ActiveOrderState.DEPOSITING,
+          ActiveOrderState.PLACING_ORDER,
+          ActiveOrderState.SUCCESS,
+        ]) {
+          setActiveOrderForTest(controller, { state });
+
+          controller.enterPayWithAnyToken();
+
+          expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+            state,
+          );
+        }
+      });
+    });
+
+    it('does not clear payment failure error when already in PAY_WITH_ANY_TOKEN with no ERC-20 token', () => {
+      withController(({ controller }) => {
+        setActiveOrderForTest(controller, {
+          state: ActiveOrderState.PAY_WITH_ANY_TOKEN,
+          error: 'Swap failed',
+          errorStage: 'payment',
+        });
+
+        controller.enterPayWithAnyToken();
+
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.error).toBe(
+          'Swap failed',
+        );
+        expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.errorStage).toBe(
+          'payment',
+        );
+      });
+    });
+
+    it('causes placeOrder to enter DEPOSITING instead of submitting an unfunded CLOB order', async () => {
+      await withController(
+        async ({ controller }) => {
+          setActiveOrderForTest(controller, {
+            state: ActiveOrderState.PREVIEW,
+          });
+
+          controller.enterPayWithAnyToken();
+
+          const preview = createMockOrderPreview({ side: Side.BUY });
+          const analyticsProperties = {
+            marketId: 'market-1',
+            transactionType: 'mm_predict_buy' as const,
+          };
+          const attempt = controller.startPredictBuyAttempt({
+            amountUsd: 3,
+            paymentMethod: 'money_account',
+            analyticsProperties,
+          });
+
+          const result = await controller.placeOrder({
+            preview,
+            analyticsProperties,
+            attempt,
+            transactionId: 'tx-money-account-1',
+          });
+
+          expect(result).toEqual({
+            success: false,
+            response: { status: 'deposit_in_progress' },
+          });
+          expect(controller.state.activeBuyOrders[MOCK_ADDRESS]?.state).toBe(
+            ActiveOrderState.DEPOSITING,
+          );
+          expect(
+            controller.state.activeBuyOrders[MOCK_ADDRESS]?.paymentTokenAddress,
+          ).toBeUndefined();
+          expect(
+            controller.state.activeBuyOrders[MOCK_ADDRESS]?.paymentTokenSymbol,
+          ).toBeUndefined();
+          expect(mockPolymarketProvider.placeOrder).not.toHaveBeenCalled();
+        },
+        {
+          mocks: {
+            getRemoteFeatureFlagState: jest
+              .fn()
+              .mockReturnValue(REMOTE_FEATURE_FLAG_STATE_WITH_PAY_ANY_TOKEN),
+          },
+        },
+      );
     });
   });
 
@@ -9382,6 +9758,73 @@ describe('PredictController', () => {
       });
     });
 
+    it('includes a sanitized error_message on a failed mm_predict_claim transaction', () => {
+      withController(({ controller, messenger }) => {
+        const transactionMeta = {
+          ...createPredictTransactionMeta({
+            nestedType: TransactionType.predictClaim,
+            status: TransactionStatus.failed,
+          }),
+          error: {
+            message:
+              'Gas fee token not found and insufficient native balance for 0x1234567890abcdef1234567890abcdef12345678',
+          },
+        };
+        controller.updateStateForTesting((state) => {
+          state.claimablePositions = {
+            [accountAddress]: [
+              createMockPosition({
+                status: PredictPositionStatus.WON,
+                currentValue: 10,
+              }),
+            ],
+          };
+        });
+        (analytics.trackEvent as jest.Mock).mockClear();
+
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          transactionMeta,
+        });
+
+        const event = findPredictTradeEvent('failed');
+        expect(event.properties.failure_reason).toBe(
+          'gas_fee_token_unavailable',
+        );
+        expect(event.properties.error_message).toBe(
+          'Gas fee token not found and insufficient native balance for [redacted]',
+        );
+        expect(event.sensitiveProperties.error_message).toBeUndefined();
+      });
+    });
+
+    it('omits error_message on a failed mm_predict_claim transaction without an error message', () => {
+      withController(({ controller, messenger }) => {
+        const transactionMeta = createPredictTransactionMeta({
+          nestedType: TransactionType.predictClaim,
+          status: TransactionStatus.failed,
+        });
+        controller.updateStateForTesting((state) => {
+          state.claimablePositions = {
+            [accountAddress]: [
+              createMockPosition({
+                status: PredictPositionStatus.WON,
+                currentValue: 10,
+              }),
+            ],
+          };
+        });
+        (analytics.trackEvent as jest.Mock).mockClear();
+
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          transactionMeta,
+        });
+
+        const event = findPredictTradeEvent('failed');
+        expect(event.properties.failure_reason).toBe('unknown');
+        expect(event.properties).not.toHaveProperty('error_message');
+      });
+    });
+
     it('tracks a cancelled mm_predict_claim transaction when rejected', () => {
       withController(({ controller, messenger }) => {
         const transactionMeta = createPredictTransactionMeta({
@@ -9604,6 +10047,36 @@ describe('PredictController', () => {
           );
         expect(event).toBeDefined();
         expect(event.properties.failure_reason).toBe('Withdraw reverted');
+      });
+    });
+
+    it('sanitizes the mm_predict_withdraw failure_reason from the transaction error', () => {
+      withController(({ messenger }) => {
+        const transactionMeta = {
+          ...createPredictTransactionMeta({
+            nestedType: TransactionType.predictWithdraw,
+            status: TransactionStatus.failed,
+          }),
+          error: {
+            message: `Withdraw reverted for 0x${'0'.repeat(24)}${'1'.repeat(40)} at https://rpc.example.com/key`,
+          },
+        };
+        (analytics.trackEvent as jest.Mock).mockClear();
+
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          transactionMeta,
+        });
+
+        const event = (analytics.trackEvent as jest.Mock).mock.calls
+          .map((call) => call[0])
+          .find(
+            (arg) =>
+              arg?.properties?.transaction_type === 'mm_predict_withdraw' &&
+              arg?.properties?.status === 'failed',
+          );
+        expect(event.properties.failure_reason).toBe(
+          'Withdraw reverted for [redacted] at [redacted]',
+        );
       });
     });
 
@@ -10021,6 +10494,42 @@ describe('PredictController', () => {
 
         // Assert
         expect(controller.state.pendingClaims[accountAddress]).toBeUndefined();
+      });
+    });
+
+    it('refetches claimable positions on the retry after a failed claim', async () => {
+      await withController(async ({ controller, messenger }) => {
+        // Arrange: the API still lists a position an earlier batch redeemed.
+        mockPolymarketProvider.getPositions = jest
+          .fn()
+          .mockResolvedValue([
+            createMockPosition({ status: PredictPositionStatus.WON }),
+          ]);
+        mockPolymarketProvider.prepareClaim = jest.fn().mockResolvedValue({
+          chainId: 1,
+          transactions: [
+            { params: { to: '0xclaim', data: '0xclaimdata', value: '0x0' } },
+          ],
+        });
+        (addTransactionBatch as jest.Mock).mockResolvedValue({
+          batchId: 'claim-batch-2',
+        });
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          transactionMeta: createPredictTransactionMeta({
+            nestedType: TransactionType.predictClaim,
+            status: TransactionStatus.failed,
+            batchId: 'claim-batch-1',
+          }),
+        });
+        // Any refetch right after the failure writes the cache back.
+        await controller.getPositions({ claimable: true });
+        mockPolymarketProvider.getPositions.mockClear();
+
+        // Act
+        await controller.claimWithConfirmation({});
+
+        // Assert: the retry reads positions itself instead of the snapshot.
+        expect(mockPolymarketProvider.getPositions).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -10717,6 +11226,35 @@ describe('PredictController', () => {
         ).rejects.toThrow('Preview failed synchronously');
       });
     });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockPolymarketProvider.previewOrder.mockRejectedValue(edgeError);
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await withController(async ({ controller }) => {
+          await controller.refreshEligibility();
+          loggerErrorSpy.mockClear();
+
+          await expect(
+            controller.previewOrder({
+              marketId: 'market-1',
+              outcomeId: 'outcome-1',
+              outcomeTokenId: 'token-1',
+              side: Side.BUY,
+              size: 100,
+            }),
+          ).rejects.toBe(edgeError);
+
+          expect(loggerErrorSpy).not.toHaveBeenCalled();
+        });
+      } finally {
+        loggerErrorSpy.mockRestore();
+      }
+    });
   });
 
   describe('previewMaxBuyOrder', () => {
@@ -10796,6 +11334,34 @@ describe('PredictController', () => {
           process.env.MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED =
             previousFeeWaiverOverride;
         }
+      }
+    });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockPolymarketProvider.previewMaxBuyOrder.mockRejectedValue(edgeError);
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await withController(async ({ controller }) => {
+          await controller.refreshEligibility();
+          loggerErrorSpy.mockClear();
+
+          await expect(
+            controller.previewMaxBuyOrder({
+              marketId: 'market-1',
+              outcomeId: 'outcome-1',
+              outcomeTokenId: 'token-1',
+              availableBalance: 100,
+            }),
+          ).rejects.toBe(edgeError);
+
+          expect(loggerErrorSpy).not.toHaveBeenCalled();
+        });
+      } finally {
+        loggerErrorSpy.mockRestore();
       }
     });
   });
@@ -11349,6 +11915,264 @@ describe('PredictController', () => {
         expect(result).toEqual({ transactionHash: undefined });
         expect(mockPolymarketProvider.publishClaim).not.toHaveBeenCalled();
       });
+    });
+
+    it('reports the claimed positions when the claim went out in several batches', async () => {
+      mockPolymarketProvider.publishClaim?.mockResolvedValue({
+        transactionHash:
+          '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        batchCount: 3,
+      });
+
+      await withController(async ({ controller, messenger }) => {
+        controller.updateStateForTesting((state) => {
+          state.pendingClaims[MOCK_ADDRESS.toUpperCase()] = 'batch-claim';
+          state.claimablePositions[MOCK_ADDRESS.toUpperCase()] = [
+            createMockPosition({
+              claimable: true,
+              currentValue: 75,
+              status: PredictPositionStatus.WON,
+            }),
+          ];
+        });
+
+        await controller.publish({ transactionMeta: claimTransactionMeta });
+
+        (analytics.trackEvent as jest.Mock).mockClear();
+        messenger.publish('TransactionController:transactionStatusUpdated', {
+          // The last payout receipt does not account for earlier batches.
+          transactionMeta: {
+            ...claimTransactionMeta,
+            status: TransactionStatus.confirmed,
+            txReceipt: { logs: [] },
+          },
+        });
+
+        const event = (analytics.trackEvent as jest.Mock).mock.calls
+          .map((call) => call[0])
+          .find((arg) => arg?.properties?.status === 'succeeded');
+
+        expect(event.sensitiveProperties.amount_usd).toBe(75);
+      });
+    });
+
+    describe('settled loser cleanup after confirmation', () => {
+      const winner = createMockPosition({
+        id: 'winner',
+        status: PredictPositionStatus.WON,
+        currentValue: 75,
+      });
+      const sweptLoser = createMockPosition({
+        id: 'swept',
+        status: PredictPositionStatus.LOST,
+        currentValue: 0,
+      });
+      const skippedLoser = { ...sweptLoser, id: 'skipped' };
+      const losers = [sweptLoser, skippedLoser];
+      const address = MOCK_ADDRESS.toUpperCase();
+      const nextClaimTransactionMeta: TransactionMeta = {
+        ...claimTransactionMeta,
+        id: 'tx-next-claim',
+        batchId: '0xbatchnextclaim',
+      };
+
+      async function prepareClaim(
+        controller: PredictController,
+        positions: PredictPosition[] = [winner, ...losers],
+        batchId = claimTransactionMeta.batchId,
+      ): Promise<void> {
+        mockPolymarketProvider.prepareClaim.mockResolvedValue({
+          chainId: 137,
+          transactions: [{ params: { to: '0x1', data: '0x' } }],
+          positions: [winner],
+        });
+        (addTransactionBatch as jest.Mock).mockResolvedValue({ batchId });
+        controller.updateStateForTesting((state) => {
+          state.claimablePositions[address] = positions;
+        });
+        await controller.claimWithConfirmation();
+      }
+
+      it('publishes and confirms the payout before the sweep resolves, then removes only swept IDs', async () => {
+        const transactionHash = `0x${'bb'.repeat(32)}` as const;
+        mockPolymarketProvider.publishClaim?.mockResolvedValue({
+          transactionHash,
+          batchCount: 2,
+        });
+        mockPolymarketProvider.confirmClaim = jest.fn();
+        mockPolymarketProvider.getPositions
+          .mockResolvedValueOnce(losers)
+          .mockResolvedValueOnce([skippedLoser]);
+        let finishSweep: (ids: string[]) => void = () => undefined;
+        mockPolymarketProvider.sweepClaimLosers.mockReturnValue(
+          new Promise((resolve) => {
+            finishSweep = resolve;
+          }),
+        );
+
+        await withController(async ({ controller, messenger }) => {
+          await prepareClaim(controller);
+          expect(controller.state.claimablePositions[address]).toEqual([
+            winner,
+          ]);
+          const result = await controller.publish({
+            transactionMeta: claimTransactionMeta,
+          });
+          expect(result).toEqual({ transactionHash });
+          expect(mockPolymarketProvider.publishClaim).toHaveBeenCalledWith(
+            expect.objectContaining({ positions: [winner] }),
+          );
+          expect(
+            mockPolymarketProvider.sweepClaimLosers,
+          ).not.toHaveBeenCalled();
+
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...claimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+
+          expect(mockPolymarketProvider.confirmClaim).toHaveBeenCalledWith(
+            expect.objectContaining({ positions: [winner] }),
+          );
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledWith({
+            positions: losers,
+            signer: expect.objectContaining({ address: MOCK_ADDRESS }),
+          });
+          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
+          expect(analytics.trackEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+              properties: expect.objectContaining({ status: 'succeeded' }),
+              sensitiveProperties: expect.objectContaining({ amount_usd: 75 }),
+            }),
+          );
+          await new Promise((resolve) => setImmediate(resolve));
+          expect(controller.state.claimablePositions[address]).toEqual(losers);
+
+          finishSweep([sweptLoser.id]);
+          await Promise.resolve();
+
+          expect(controller.state.claimablePositions[address]).toEqual([
+            skippedLoser,
+          ]);
+          expect(mockPolymarketProvider.getPositions).toHaveBeenCalledTimes(2);
+        });
+      });
+
+      it('leaves the confirmed claim and refreshed positions alone when the sweep rejects', async () => {
+        mockPolymarketProvider.getPositions.mockResolvedValue(losers);
+        mockPolymarketProvider.sweepClaimLosers.mockRejectedValue(
+          new Error('Sweep failed'),
+        );
+
+        await withController(async ({ controller, messenger }) => {
+          await prepareClaim(controller);
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...claimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+          await new Promise((resolve) => setImmediate(resolve));
+
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledTimes(
+            1,
+          );
+          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
+          expect(controller.state.claimablePositions[address]).toEqual(losers);
+          expect(mockPolymarketProvider.getPositions).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('queues losers from a claim that confirms during a sweep, deduped and minus swept IDs', async () => {
+        let finishSweep: (ids: string[]) => void = () => undefined;
+        mockPolymarketProvider.sweepClaimLosers.mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishSweep = resolve;
+          }),
+        );
+
+        await withController(async ({ controller, messenger }) => {
+          await prepareClaim(controller);
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...claimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+          await new Promise((resolve) => setImmediate(resolve));
+
+          await prepareClaim(
+            controller,
+            [winner, ...losers, sweptLoser, skippedLoser],
+            nextClaimTransactionMeta.batchId,
+          );
+          messenger.publish('TransactionController:transactionStatusUpdated', {
+            transactionMeta: {
+              ...nextClaimTransactionMeta,
+              status: TransactionStatus.confirmed,
+            },
+          });
+
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledTimes(
+            1,
+          );
+          expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBeUndefined();
+          finishSweep([sweptLoser.id]);
+          await new Promise((resolve) => setImmediate(resolve));
+
+          expect(mockPolymarketProvider.sweepClaimLosers).toHaveBeenCalledTimes(
+            2,
+          );
+          expect(
+            mockPolymarketProvider.sweepClaimLosers,
+          ).toHaveBeenLastCalledWith({
+            positions: [skippedLoser],
+            signer: expect.objectContaining({ address: MOCK_ADDRESS }),
+          });
+        });
+      });
+
+      it.each([TransactionStatus.failed, TransactionStatus.rejected])(
+        'does not sweep old losers after a claim is %s and the next claim has no losers',
+        async (status) => {
+          mockPolymarketProvider.getPositions.mockResolvedValue([winner]);
+
+          await withController(async ({ controller, messenger }) => {
+            await prepareClaim(controller);
+            messenger.publish(
+              'TransactionController:transactionStatusUpdated',
+              {
+                transactionMeta: { ...claimTransactionMeta, status },
+              },
+            );
+            await new Promise((resolve) => setImmediate(resolve));
+
+            await prepareClaim(
+              controller,
+              [winner],
+              nextClaimTransactionMeta.batchId,
+            );
+            expect(controller.state.pendingClaims[MOCK_ADDRESS]).toBe(
+              nextClaimTransactionMeta.batchId,
+            );
+            messenger.publish(
+              'TransactionController:transactionStatusUpdated',
+              {
+                transactionMeta: {
+                  ...nextClaimTransactionMeta,
+                  status: TransactionStatus.confirmed,
+                },
+              },
+            );
+
+            expect(
+              mockPolymarketProvider.sweepClaimLosers,
+            ).not.toHaveBeenCalled();
+          });
+        },
+      );
     });
 
     it('delegates pending claims to provider.publishClaim', async () => {
@@ -12004,10 +12828,15 @@ describe('PredictController', () => {
       jest.clearAllMocks();
     });
 
-    it('clears claimable positions from state after confirmation', async () => {
+    it('clears the whole claimable positions list after confirmation', async () => {
       // Arrange
       await withController(async ({ controller }) => {
         const testAddress = '0x1234567890123456789012345678901234567890';
+        const loser = createMockPosition({
+          id: 'loser',
+          status: PredictPositionStatus.LOST,
+          currentValue: 0,
+        });
         const mockPositions = [
           createMockPosition({
             id: 'position-1',
@@ -12021,6 +12850,7 @@ describe('PredictController', () => {
             currentValue: 200,
             cashPnl: 100,
           }),
+          loser,
         ];
 
         // Set up state with claimable positions
@@ -12716,42 +13546,67 @@ describe('PredictController', () => {
       );
     });
 
-    it('results in NaN balance when parsing invalid spentAmount', async () => {
-      const preview = createMockOrderPreview({ side: Side.BUY });
-      const mockResult = {
-        success: true as const,
-        response: {
-          id: 'order-123',
-          spentAmount: 'invalid',
-          receivedAmount: '100',
-        },
-      };
-      mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+    it.each(['', ' ', 'not-a-number', 'NaN', '0'])(
+      'keeps previous finite balance when BUY spentAmount is %j',
+      async (spentAmount) => {
+        const preview = createMockOrderPreview({ side: Side.BUY });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount,
+            receivedAmount: '100',
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
 
-      await withController(
-        async ({ controller }) => {
-          // Act
-          await controller.placeOrder({
-            preview,
-          });
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
 
-          // Assert - parseFloat('invalid') returns NaN
-          const updatedBalance =
-            controller.state.balances[
-              '0x1234567890123456789012345678901234567890'
-            ];
-          expect(updatedBalance.balance).toBeNaN();
-        },
-        {
-          state: {
-            balances: {
-              '0x1234567890123456789012345678901234567890':
-                createMockPredictBalance({ balance: 1000 }),
+            const address = '0x1234567890123456789012345678901234567890';
+            const updatedBalance = controller.state.balances[address];
+            expect(updatedBalance).toEqual({
+              balance: 1000,
+              validUntil: initialValidUntil,
+            });
+
+            const balanceAfterOrder = await controller.getBalance({});
+            expect(balanceAfterOrder).toBe(1000);
+            expect(mockPolymarketProvider.getBalance).not.toHaveBeenCalled();
+            expect(formatPrice(balanceAfterOrder)).toBe('$1,000');
+            expect(
+              formatPrice(
+                selectPredictBalanceByAddress(
+                  {
+                    engine: {
+                      backgroundState: { PredictController: controller.state },
+                    },
+                  } as any,
+                  address,
+                ),
+              ),
+            ).toBe('$1,000');
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: 1000,
+                    validUntil: initialValidUntil,
+                  }),
+              },
             },
           },
-        },
-      );
-    });
+        );
+      },
+    );
 
     it('does not update balance when provider.placeOrder fails', async () => {
       const preview = createMockOrderPreview({ side: Side.BUY });
@@ -12786,79 +13641,229 @@ describe('PredictController', () => {
       );
     });
 
-    it('results in NaN balance when spentAmount is empty for BUY orders', async () => {
-      const preview = createMockOrderPreview({ side: Side.BUY });
-      const mockResult = {
-        success: true as const,
-        response: {
-          id: 'order-123',
-          spentAmount: '',
-          receivedAmount: '100',
-        },
-      };
-      mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+    it.each(['', ' ', 'not-a-number', 'NaN', '0'])(
+      'keeps previous finite balance when SELL receivedAmount is %j',
+      async (receivedAmount) => {
+        const preview = createMockOrderPreview({ side: Side.SELL });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount: '100',
+            receivedAmount,
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
 
-      await withController(
-        async ({ controller }) => {
-          // Act
-          await controller.placeOrder({
-            preview,
-          });
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
 
-          // Assert - parseFloat('') returns NaN, so balance becomes NaN
-          const updatedBalance =
-            controller.state.balances[
-              '0x1234567890123456789012345678901234567890'
-            ];
-          expect(updatedBalance.balance).toBeNaN();
-        },
-        {
-          state: {
-            balances: {
-              '0x1234567890123456789012345678901234567890':
-                createMockPredictBalance({ balance: 1000 }),
+            const address = '0x1234567890123456789012345678901234567890';
+            const updatedBalance = controller.state.balances[address];
+            expect(updatedBalance).toEqual({
+              balance: 500,
+              validUntil: initialValidUntil,
+            });
+
+            const balanceAfterOrder = await controller.getBalance({});
+            expect(balanceAfterOrder).toBe(500);
+            expect(mockPolymarketProvider.getBalance).not.toHaveBeenCalled();
+            expect(formatPrice(balanceAfterOrder)).toBe('$500');
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: 500,
+                    validUntil: initialValidUntil,
+                  }),
+              },
             },
           },
-        },
-      );
-    });
+        );
+      },
+    );
 
-    it('results in NaN balance when receivedAmount is empty for SELL orders', async () => {
-      const preview = createMockOrderPreview({ side: Side.SELL });
-      const mockResult = {
-        success: true as const,
-        response: {
-          id: 'order-123',
-          spentAmount: '100',
-          receivedAmount: '',
+    it.each([
+      {
+        side: Side.BUY,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.NaN,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
         },
-      };
-      mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
-
-      await withController(
-        async ({ controller }) => {
-          // Act
-          await controller.placeOrder({
-            preview,
-          });
-
-          // Assert - parseFloat('') returns NaN, so balance becomes NaN
-          const updatedBalance =
-            controller.state.balances[
-              '0x1234567890123456789012345678901234567890'
-            ];
-          expect(updatedBalance.balance).toBeNaN();
+      },
+      {
+        side: Side.BUY,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.POSITIVE_INFINITY,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
         },
-        {
-          state: {
-            balances: {
-              '0x1234567890123456789012345678901234567890':
-                createMockPredictBalance({ balance: 500 }),
+      },
+      {
+        side: Side.BUY,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.NEGATIVE_INFINITY,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.NaN,
+          marketFee: 0,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: 0,
+          marketFee: Number.NaN,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: Number.POSITIVE_INFINITY,
+          marketFee: 0,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+      {
+        side: Side.SELL,
+        fees: {
+          metamaskFee: 0,
+          providerFee: 0,
+          totalFee: 0,
+          marketFee: Number.NEGATIVE_INFINITY,
+          totalFeePercentage: 0,
+          collector: '0x100c7b833bbd604a77890783439bbb9d65e31de7' as const,
+        },
+      },
+    ])(
+      'skips optimistic balance update when fee operands produce non-finite balance ($side, $fees)',
+      async ({ side, fees }) => {
+        const preview = createMockOrderPreview({ side, fees });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount: '50',
+            receivedAmount: '50',
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
+
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
+
+            const address = '0x1234567890123456789012345678901234567890';
+            expect(controller.state.balances[address]).toEqual({
+              balance: 1000,
+              validUntil: initialValidUntil,
+            });
+            const balanceAfterOrder = await controller.getBalance({});
+            expect(balanceAfterOrder).toBe(1000);
+            expect(formatPrice(balanceAfterOrder)).toBe('$1,000');
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: 1000,
+                    validUntil: initialValidUntil,
+                  }),
+              },
             },
           },
-        },
-      );
-    });
+        );
+      },
+    );
+
+    it.each([
+      { side: Side.BUY, poisonedBalance: Number.NaN },
+      { side: Side.BUY, poisonedBalance: Number.POSITIVE_INFINITY },
+      { side: Side.SELL, poisonedBalance: Number.NaN },
+      { side: Side.SELL, poisonedBalance: Number.POSITIVE_INFINITY },
+    ])(
+      'skips optimistic update when cached baseline balance is non-finite ($side, $poisonedBalance)',
+      async ({ side, poisonedBalance }) => {
+        const preview = createMockOrderPreview({ side });
+        const mockResult = {
+          success: true as const,
+          response: {
+            id: 'order-123',
+            spentAmount: '50',
+            receivedAmount: '100',
+          },
+        };
+        mockPolymarketProvider.placeOrder.mockResolvedValue(mockResult);
+        const now = Date.now();
+        jest.setSystemTime(now);
+        const initialValidUntil = now + 500;
+
+        await withController(
+          async ({ controller }) => {
+            await controller.placeOrder({
+              preview,
+            });
+
+            const updatedBalance =
+              controller.state.balances[
+                '0x1234567890123456789012345678901234567890'
+              ];
+            expect(updatedBalance.validUntil).toBe(initialValidUntil);
+            expect(Object.is(updatedBalance.balance, poisonedBalance)).toBe(
+              true,
+            );
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: poisonedBalance,
+                    validUntil: initialValidUntil,
+                  }),
+              },
+            },
+          },
+        );
+      },
+    );
   });
 
   describe('getBalance - caching behavior', () => {
@@ -12959,6 +13964,95 @@ describe('PredictController', () => {
         },
       );
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'ignores non-finite cached balance (%s) and fetches a fresh balance',
+      async (poisonedBalance) => {
+        const now = Date.now();
+        jest.setSystemTime(now);
+        mockPolymarketProvider.getBalance.mockResolvedValue(2000);
+
+        await withController(
+          async ({ controller }) => {
+            const result = await controller.getBalance({});
+
+            expect(result).toBe(2000);
+            expect(mockPolymarketProvider.getBalance).toHaveBeenCalledTimes(1);
+            expect(
+              controller.state.balances[
+                '0x1234567890123456789012345678901234567890'
+              ],
+            ).toEqual({
+              balance: 2000,
+              validUntil: now + 1000,
+            });
+          },
+          {
+            state: {
+              balances: {
+                '0x1234567890123456789012345678901234567890':
+                  createMockPredictBalance({
+                    balance: poisonedBalance,
+                    validUntil: now + 500,
+                  }),
+              },
+            },
+          },
+        );
+      },
+    );
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'rejects and does not cache when provider.getBalance resolves non-finite (%s)',
+      async (badBalance) => {
+        const now = Date.now();
+        jest.setSystemTime(now);
+        mockPolymarketProvider.getBalance.mockResolvedValue(badBalance);
+        const address = '0x1234567890123456789012345678901234567890';
+
+        await withController(
+          async ({ controller }) => {
+            await expect(controller.getBalance({})).rejects.toThrow(
+              `Invalid Predict balance returned by provider: ${badBalance}`,
+            );
+
+            expect(controller.state.balances[address]).toEqual({
+              balance: 1500,
+              validUntil: now - 100,
+            });
+            expect(
+              formatPrice(
+                selectPredictBalanceByAddress(
+                  {
+                    engine: {
+                      backgroundState: { PredictController: controller.state },
+                    },
+                  } as any,
+                  address,
+                ),
+              ),
+            ).toBe('$1,500');
+          },
+          {
+            state: {
+              balances: {
+                [address]: createMockPredictBalance({
+                  balance: 1500,
+                  validUntil: now - 100,
+                }),
+              },
+            },
+          },
+        );
+
+        await withController(async ({ controller }) => {
+          await expect(controller.getBalance({})).rejects.toThrow(
+            `Invalid Predict balance returned by provider: ${badBalance}`,
+          );
+          expect(controller.state.balances[address]).toBeUndefined();
+        });
+      },
+    );
 
     it('fetches explicit address balance when no selected EVM account exists', async () => {
       const explicitAddress = '0x2222222222222222222222222222222222222222';

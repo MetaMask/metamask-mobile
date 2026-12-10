@@ -36,6 +36,7 @@ import {
   getTriggerMarketSlippageCapPrice,
 } from '../utils/orderSizing';
 import { canonicalizeOrderPrice } from '../utils/triggerOrderValidation';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 import { resolvePerpsMaxSlippageBps } from '../constants/slippageConfig';
 
 /**
@@ -199,21 +200,19 @@ export function usePerpsOrderForm(
       positions.find(
         (p) =>
           p.symbol === initialAsset &&
-          (!p.providerId ||
-            !params.providerId ||
-            p.providerId === params.providerId),
+          matchesPerpsProvider(p.providerId, params.providerId),
       )?.leverage?.value,
     [positions, initialAsset, params.providerId],
   );
 
   // Get saved trade configuration for this asset (user preference for new positions)
   const savedConfig = usePerpsSelector((state) =>
-    selectTradeConfiguration(state, initialAsset),
+    selectTradeConfiguration(state, initialAsset, params.providerId),
   );
 
   // Get pending trade configuration for this asset (temporary, expires after 30 seconds)
   const pendingConfig = usePerpsSelector((state) =>
-    selectPendingTradeConfiguration(state, initialAsset),
+    selectPendingTradeConfiguration(state, initialAsset, params.providerId),
   );
 
   const persistedOrderType = usePerpsSelector(selectSelectedOrderType);
@@ -270,6 +269,7 @@ export function usePerpsOrderForm(
   const { availableToTrade, isUnavailable: isAvailableToTradeStreamFailed } =
     usePerpsLiveAvailableToTrade({
       symbol: orderForm.asset,
+      providerId: params.providerId,
     });
   // A wallet or Money Account payment caps size at that balance. Perps
   // balance is the venue's available to trade for this market and side. It
@@ -402,8 +402,17 @@ export function usePerpsOrderForm(
       return 0;
     }
     // Margin + fee <= balance, with fee = rate * notional = rate * margin * leverage.
+    // Pay-with-token market orders also deposit margin plus the max slippage
+    // (see `getPayWithTokenDepositAmount`), so that reserve must fit the
+    // balance too or 100% always reads as insufficient funds.
+    const isMarketOrder =
+      !isLimitExecutionOrderType(orderForm.type) &&
+      !isTriggerOrderType(orderForm.type);
+    const slippageReserveRate =
+      hasPaymentBalance && isMarketOrder ? effectiveMaxSlippageBps / 10_000 : 0;
     const feeAdjustedBalance =
-      balanceForMax / (1 + estimatedFeeRate * orderForm.leverage);
+      balanceForMax /
+      (1 + estimatedFeeRate * orderForm.leverage + slippageReserveRate);
     const marketPrice = Number.parseFloat(currentPrice?.price) || 0;
     const sizeDecimals = assetSzDecimals;
     const canonicalLimitPrice = canonicalizeOrderPrice(
@@ -443,6 +452,24 @@ export function usePerpsOrderForm(
       });
     }
 
+    // The pay-with-token deposit prices margin at the mark, so a mark above
+    // mid must cap the size too or 100% still exceeds the token balance.
+    const markPrice = Number.parseFloat(currentPrice?.markPrice ?? '') || 0;
+    if (
+      hasPaymentBalance &&
+      isMarketOrder &&
+      markPrice > effectiveAssetPrice &&
+      effectiveAssetPrice > 0
+    ) {
+      return getMaxAllowedAmountAtExecutionPrice({
+        spendableBalance: feeAdjustedBalance,
+        sizePrice: effectiveAssetPrice,
+        executionPrice: markPrice,
+        assetSzDecimals: sizeDecimals,
+        leverage: orderForm.leverage,
+      });
+    }
+
     return getMaxAllowedAmount({
       spendableBalance: feeAdjustedBalance,
       assetPrice: effectiveAssetPrice,
@@ -451,8 +478,10 @@ export function usePerpsOrderForm(
     });
   }, [
     balanceForMax,
+    hasPaymentBalance,
     estimatedFeeRate,
     currentPrice?.price,
+    currentPrice?.markPrice,
     orderForm.type,
     orderForm.direction,
     orderForm.limitPrice,
@@ -588,13 +617,14 @@ export function usePerpsOrderForm(
         Engine.context.PerpsController.saveTradeConfiguration(
           initialAsset,
           updates.leverage,
+          params.providerId,
         );
       }
       if (updates.type !== undefined) {
         Engine.context.PerpsController.setSelectedOrderType(updates.type);
       }
     },
-    [initialAsset],
+    [initialAsset, params.providerId],
   );
 
   // Individual setters for common operations
@@ -609,9 +639,10 @@ export function usePerpsOrderForm(
       Engine.context.PerpsController.saveTradeConfiguration(
         initialAsset,
         leverage,
+        params.providerId,
       );
     },
-    [initialAsset],
+    [initialAsset, params.providerId],
   );
 
   const setDirection = useCallback((direction: 'long' | 'short') => {

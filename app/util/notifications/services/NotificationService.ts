@@ -167,9 +167,9 @@ class NotificationsService {
   }
   openSystemSettings() {
     if (Platform.OS === 'ios') {
-      Linking.openSettings();
+      void Linking.openSettings();
     } else {
-      notifee.openNotificationSettings();
+      void notifee.openNotificationSettings();
     }
   }
 
@@ -203,15 +203,15 @@ class NotificationsService {
   ): (() => void) => notifee.onForegroundEvent(observer);
 
   incrementBadgeCount = async (incrementBy?: number) => {
-    notifee.incrementBadgeCount(incrementBy);
+    void notifee.incrementBadgeCount(incrementBy);
   };
 
   decrementBadgeCount = async (decrementBy?: number) => {
-    notifee.decrementBadgeCount(decrementBy);
+    void notifee.decrementBadgeCount(decrementBy);
   };
 
   setBadgeCount = async (count: number) => {
-    notifee.setBadgeCount(count);
+    void notifee.setBadgeCount(count);
   };
 
   getBadgeCount = async () => notifee.getBadgeCount();
@@ -350,6 +350,13 @@ const getPushPermissionStatusFromAuthorizationStatus = (
 
   return 'denied';
 };
+
+/** Ask for an explicit OS decision without the legacy/test-build permission shortcut. */
+export async function requestOnboardingPushPermission(): Promise<boolean> {
+  const permission = await NotificationService.requestPermission();
+  store.dispatch(markPushNotificationOsPromptRequested());
+  return permission === 'authorized';
+}
 
 export async function requestPushPermissions() {
   const result = await NotificationService.getAllPermissions(true);

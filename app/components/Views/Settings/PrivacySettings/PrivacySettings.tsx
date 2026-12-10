@@ -46,7 +46,6 @@ import {
   DeleteIdentityData,
 } from '../SecuritySettings/Sections';
 import MetaMetricsAndDataCollectionSection from '../SecuritySettings/Sections/MetaMetricsAndDataCollectionSection/MetaMetricsAndDataCollectionSection';
-import TopTradersSection from '../SecuritySettings/Sections/TopTradersSection';
 import NetworkDetailsCheckSettings from '../NetworkDetailsCheckSettings';
 import DisplayNFTMediaSettings from '../DisplayNFTMediaSettings';
 import AutoDetectNFTSettings from '../AutoDetectNFTSettings';
@@ -290,7 +289,6 @@ function PrivacySettings() {
           </Box>
           <DeleteWalletData />
           <DeleteIdentityData />
-          <TopTradersSection />
           {renderHistoryModal()}
         </Box>
       </ScrollView>

@@ -1,12 +1,12 @@
-/** One pack tile in the Home carousel. Placeholder shape until the APIs land. */
 export interface HomePack {
   code: string;
   name: string;
   subtitle: string;
+  imageUrl?: string;
+  imageContentFit?: 'contain' | 'cover';
   // Packs opened over the past 7 days, across all users.
   openedCount: number;
-  // Missing when the pack has no price; those tiles are hidden.
-  priceLabel?: string;
+  priceUsd: number;
 }
 
 export interface CatalogPack {
@@ -29,7 +29,7 @@ export interface PackCategory {
   iconUrl?: string;
 }
 
-export interface PackCategoryMapping {
-  categories: PackCategory[];
-  packCategories: Record<string, string>;
+export interface EpicHuntPack extends HomePack {
+  pullsOverAverage: number;
+  ratio: number;
 }

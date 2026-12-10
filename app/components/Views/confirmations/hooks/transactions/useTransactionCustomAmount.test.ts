@@ -25,11 +25,13 @@ import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayFiatPayment,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
 import { useMMPayFiatConfig } from '../pay/useMMPayFiatConfig';
 import { useRampsBuyLimits } from '../../../../UI/Ramp/hooks/useRampsBuyLimits';
+import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import { useTransactionPayHasSourceAmount } from '../pay/useTransactionPayHasSourceAmount';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { useConfirmationMetricEvents } from '../metrics/useConfirmationMetricEvents';
@@ -42,6 +44,7 @@ import {
 import { selectStablecoins } from '../../../../../selectors/featureFlagController/stableTokens';
 import { mockedEmptyFlagsState } from '../../../../../selectors/featureFlagController/mocks';
 import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
+import { isPremiumDepositCandidate } from '../../../../UI/Money/utils/moneyAccountPremiumDeposit';
 import { resolveABTestAssignment } from '../../../../../util/abTest';
 import { DepositPrefillStatus } from './useDepositPrefillAmount';
 import {
@@ -70,6 +73,7 @@ jest.mock('../../../../UI/Money/utils/moneyAccountDepositIntent', () => ({
 jest.mock('../../../../../util/abTest', () => ({
   resolveABTestAssignment: jest.fn(),
 }));
+jest.mock('../../../../UI/Money/utils/moneyAccountPremiumDeposit');
 
 jest.mock('./useTransactionMetadataRequest', () => {
   const actual = jest.requireActual('./useTransactionMetadataRequest');
@@ -86,6 +90,7 @@ jest.mock('../pay/useUpdateTransactionPayAmount');
 jest.mock('../pay/useTransactionPayToken');
 jest.mock('../pay/useTransactionPayData');
 jest.mock('../pay/useTransactionPayHasSourceAmount');
+jest.mock('../../temp-lighter/useLighterWithdrawableBalance');
 jest.mock('../pay/useMMPayFiatConfig');
 jest.mock('../../../../UI/Ramp/hooks/useRampsBuyLimits');
 jest.mock('../useTokenAmount');
@@ -98,10 +103,14 @@ jest.mock('../../../../UI/Money/hooks/useMoneyAccountBalance', () => ({
 jest.mock('../metrics/useConfirmationMetricEvents');
 jest.mock('../../../../../core/Engine', () => ({
   context: {
+    BridgeStatusController: { state: { txHistory: {} } },
     TransactionPayController: {
       setTransactionConfig: jest.fn(),
     },
   },
+}));
+jest.mock('../../../../../core/EngineService', () => ({
+  flushState: jest.fn(),
 }));
 
 jest.useFakeTimers();
@@ -161,11 +170,13 @@ function getMoneyAccountState(balanceRaw?: string) {
 function runHook({
   transactionMeta,
   stateOverrides,
+  hookOptions,
 }: {
   transactionMeta?: Partial<TransactionMeta>;
   stateOverrides?: Record<string, unknown>;
+  hookOptions?: Parameters<typeof useTransactionCustomAmount>[0];
 } = {}) {
-  return renderHookWithProvider(useTransactionCustomAmount, {
+  return renderHookWithProvider(() => useTransactionCustomAmount(hookOptions), {
     state: merge(
       {},
       simpleSendTransactionControllerMock,
@@ -218,6 +229,9 @@ describe('useTransactionCustomAmount', () => {
   );
   const useTransactionPayIsPostQuoteMock = jest.mocked(
     useTransactionPayIsPostQuote,
+  );
+  const useTransactionPayIsTrueExactOutputMock = jest.mocked(
+    useTransactionPayIsTrueExactOutput,
   );
   const useIsTransactionPayQuoteLoadingMock = jest.mocked(
     useIsTransactionPayQuoteLoading,
@@ -290,6 +304,7 @@ describe('useTransactionCustomAmount', () => {
     } as unknown as ReturnType<typeof useConfirmationMetricEvents>);
     useTransactionPayIsMaxAmountMock.mockReturnValue(false);
     useTransactionPayIsPostQuoteMock.mockReturnValue(false);
+    useTransactionPayIsTrueExactOutputMock.mockReturnValue(false);
     useIsTransactionPayQuoteLoadingMock.mockReturnValue(false);
     useTransactionPayQuotesLastUpdatedMock.mockReturnValue(undefined);
     useTransactionPayHasSourceAmountMock.mockReturnValue(true);
@@ -435,6 +450,14 @@ describe('useTransactionCustomAmount', () => {
     expect(result.current.amountFiat).toBe('1'.repeat(27));
   });
 
+  it('does not throw when there is no pending transaction', () => {
+    jest.mocked(useTransactionMetadataRequest).mockReturnValue(undefined);
+
+    const { result } = runHook();
+
+    expect(result.current.amountFiat).toBe('0');
+  });
+
   describe('fiat payment maximum purchase limit', () => {
     function mockFiatBuyLimit(maxAmount?: number) {
       useMMPayFiatConfigMock.mockReturnValue({
@@ -507,6 +530,74 @@ describe('useTransactionCustomAmount', () => {
     });
 
     expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('61.725');
+  });
+
+  it('updateTokenAmount answers true once updateTransactionPayAmount settles', async () => {
+    // `false` from the pay amount update means nothing new was written, for
+    // example an unchanged amount. The commit still counts as written.
+    updateTransactionPayAmountMock.mockResolvedValue(false);
+    const { result } = runHook();
+
+    await act(async () => {
+      result.current.updatePendingAmount('10');
+    });
+
+    let isWritten: boolean | undefined;
+    await act(async () => {
+      isWritten = await result.current.updateTokenAmount();
+    });
+
+    expect(isWritten).toBe(true);
+  });
+
+  describe('with commitAmount', () => {
+    const commitAmountMock = jest.fn<Promise<boolean>, [string]>();
+
+    beforeEach(() => {
+      commitAmountMock.mockResolvedValue(true);
+    });
+
+    it.each([true, false])(
+      'updateTokenAmount commits through commitAmount and answers %s from it',
+      async (isWritten) => {
+        commitAmountMock.mockResolvedValue(isWritten);
+        const { result } = runHook({
+          hookOptions: { commitAmount: commitAmountMock },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('123.45');
+        });
+
+        let answer: boolean | undefined;
+        await act(async () => {
+          answer = await result.current.updateTokenAmount();
+        });
+
+        expect(commitAmountMock).toHaveBeenCalledWith('61.725');
+        expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+        expect(answer).toBe(isWritten);
+      },
+    );
+
+    it('does not prefetch the amount while the user types', async () => {
+      useTransactionPayPrefetchMock.mockReturnValue({ enabled: true });
+      const { result } = runHook({
+        transactionMeta: { type: TransactionType.predictKalshiDeposit },
+        hookOptions: { commitAmount: commitAmountMock },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('123.45');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+      expect(commitAmountMock).not.toHaveBeenCalled();
+      expect(result.current.hasPrefetchedQuote).toBe(false);
+    });
   });
 
   it('prefetches an optimized amount update after the typing debounce', async () => {
@@ -1417,6 +1508,25 @@ describe('useTransactionCustomAmount', () => {
       expect(config.isMaxAmount).toBe(true);
     });
 
+    it('does not set isMaxAmount for Lighter withdraw when Max is pressed', async () => {
+      // Pay does not resolve the Lighter balance for Max, so the amount is
+      // committed net of the Lighter fee instead.
+      jest.mocked(useLighterWithdrawableBalance).mockReturnValue('500');
+
+      const { result } = runHook({
+        transactionMeta: {
+          type: TransactionType.perpsLighterWithdraw,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      expect(result.current.amountFiat).toBe('500');
+      expect(setTransactionConfigMock).not.toHaveBeenCalled();
+    });
+
     it('returns 0 for perps withdraw when no available balance', async () => {
       const { result } = runHook({
         transactionMeta: {
@@ -2019,15 +2129,21 @@ describe('useTransactionCustomAmount', () => {
           },
         },
       });
-      const config: Record<string, unknown> = {};
+      const config: { atomic?: boolean } = {};
       setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
       expect(config.atomic).toBe(false);
 
+      const initialState = store.getState();
       for (const enabled of [true, false]) {
         setTransactionConfigMock.mockClear();
-        const nextState = merge({}, store.getState(), {
+        const nextState = merge({}, initialState, {
           engine: {
             backgroundState: {
+              TransactionPayController: {
+                transactionData: {
+                  [transactionIdMock]: { atomic: config.atomic },
+                },
+              },
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
                   confirmations_pay_extended: {
@@ -2055,7 +2171,7 @@ describe('useTransactionCustomAmount', () => {
       useTransactionPayIsMaxAmountMock.mockReturnValue(true);
       const initialPayToken =
         useTransactionPayTokenMock.getMockImplementation()?.();
-      const { rerender } = runHook({
+      const { store, rerender } = runHook({
         transactionMeta: depositTransactionMeta,
         stateOverrides: {
           engine: {
@@ -2100,6 +2216,18 @@ describe('useTransactionCustomAmount', () => {
         expect(setTransactionConfigMock).toHaveBeenCalled();
         setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
         expect(config.atomic).toBe(matches ? undefined : false);
+        const nextState = merge({}, store.getState(), {
+          engine: {
+            backgroundState: {
+              TransactionPayController: {
+                transactionData: {
+                  [transactionIdMock]: { atomic: config.atomic },
+                },
+              },
+            },
+          },
+        });
+        act(() => store.replaceReducer(() => nextState));
       }
     });
 
@@ -2175,6 +2303,58 @@ describe('useTransactionCustomAmount', () => {
       });
       expect(atomicCall).toBeDefined();
       expect(isUndefined).toBe(true);
+    });
+
+    it('premium candidate keeps atomic: false', async () => {
+      jest.mocked(isPremiumDepositCandidate).mockReturnValue(true);
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: depositTransactionMeta,
+      });
+      setTransactionConfigMock.mockClear();
+
+      await act(async () => {
+        result.current.updatePendingAmount('5');
+      });
+
+      const config: Record<string, unknown> = {};
+      setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
+      expect(config.isMaxAmount).toBe(false);
+      expect(config.atomic).toBe(false);
+    });
+
+    it('premium candidate keeps the atomic hint for fixed-spread Max', async () => {
+      jest.mocked(isPremiumDepositCandidate).mockReturnValue(true);
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: depositTransactionMeta,
+        stateOverrides: {
+          engine: {
+            backgroundState: {
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: {
+                  ...fixedSpreadOverrides,
+                  confirmations_pay_extended: {
+                    payStrategies: {
+                      relay: { atomicMaxEnabled: { default: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+      setTransactionConfigMock.mockClear();
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const config: Record<string, unknown> = { atomic: false };
+      setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
+      expect(config.isMaxAmount).toBe(true);
+      expect(config.atomic).toBeUndefined();
     });
 
     it('does not flip atomic when Max is pressed on non-deposit types', async () => {
@@ -2946,6 +3126,55 @@ describe('useTransactionCustomAmount', () => {
       // The clamped amount should also be committed to the transaction
       // 900 USD / 2 (fiat rate) = 450 tokens
       expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('450');
+    });
+
+    it('does not write the first-deposit cap for a flow with commitAmount', async () => {
+      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+      const commitAmountMock = jest.fn().mockResolvedValue(true);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          type: TransactionType.perpsDeposit,
+          id: transactionIdMock,
+          chainId: '0x1' as Hex,
+          txParams: { from: '0xabc' as Hex },
+        } as unknown as Partial<TransactionMeta>,
+        hookOptions: { commitAmount: commitAmountMock },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(
+        () =>
+          ({
+            ...actualHook(),
+            id: 'replacement-lighter-deposit',
+            type: TransactionType.perpsLighterDeposit,
+            nestedTransactions: [
+              { data: '0x095ea7b3' },
+              { data: '0x8a857083' },
+            ],
+          }) as TransactionMeta,
+      );
+      mockPayToken(undefined);
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+      expect(commitAmountMock).not.toHaveBeenCalled();
+      expect(result.current.isClampCommitPending).toBe(false);
     });
 
     it('keeps a normal kept amount below the first-deposit cap unchanged', async () => {
@@ -3927,5 +4156,152 @@ describe('useTransactionCustomAmount', () => {
       // This was a user-initiated change, so prefill applies: 50% of 1200 = 600
       expect(result.current.amountFiat).toBe('600');
     });
+  });
+
+  describe('exact-output transfer', () => {
+    it('encodes the typed USD amount at par with exactOutputAtPar', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(0.998);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('10');
+    });
+
+    it('keeps the typed USD amount at par with exactOutputAtPar while the token fiat rate is unknown', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(undefined);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.52');
+      });
+
+      expect(result.current.amountHuman).toBe('0.52');
+    });
+
+    it.each([
+      ['10.', '10'],
+      ['10.00', '10'],
+      ['1000000000000000000000', '1000000000000000000000'],
+      ['1.000000000000000000001', '1.000000000000000000001'],
+      ['not an amount', '0'],
+      ['Infinity', '0'],
+    ])(
+      'normalizes the exactOutputAtPar amount %s to %s',
+      async (input, normalized) => {
+        useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+        const { result } = runHook({
+          transactionMeta: {
+            id: transactionIdMock,
+            chainId: '0x2105',
+            type: TransactionType.predictKalshiDeposit,
+          },
+          hookOptions: { exactOutputAtPar: true },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount(input);
+        });
+
+        expect(result.current.amountHuman).toBe(normalized);
+      },
+    );
+
+    it('keeps the typed USD amount of a Money Account deposit as typed', async () => {
+      const { result } = runHook({
+        transactionMeta: {
+          type: TransactionType.moneyAccountDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10.');
+      });
+
+      expect(result.current.amountHuman).toBe('10.');
+    });
+
+    it('has no input while the exactOutputAtPar amount is 0 with a trailing decimal point', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountHuman).toBe('0');
+      expect(result.current.hasInput).toBe(false);
+    });
+
+    it('converts through the token fiat rate with exactOutputAtPar when the transfer is not exact output', async () => {
+      useTokenFiatRateMock.mockReturnValue(2);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('5');
+    });
+
+    it.each([
+      TransactionType.contractInteraction,
+      TransactionType.predictDeposit,
+      TransactionType.predictKalshiDeposit,
+    ])(
+      'converts a %s exact-output transfer through the token fiat rate without exactOutputAtPar',
+      async (type) => {
+        useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+        useTokenFiatRateMock.mockReturnValue(2);
+        const { result } = runHook({
+          transactionMeta: {
+            id: transactionIdMock,
+            chainId: '0x2105',
+            type,
+          },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('10');
+        });
+
+        expect(result.current.amountHuman).toBe('5');
+      },
+    );
   });
 });

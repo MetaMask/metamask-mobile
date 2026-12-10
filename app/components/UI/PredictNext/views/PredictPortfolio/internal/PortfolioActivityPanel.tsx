@@ -15,14 +15,20 @@ import { PredictPortfolioScreenTestIds } from '../PredictPortfolioScreen.testIds
 import { PortfolioActivityRow } from './PortfolioActivityRow';
 import { PortfolioEmptyState } from './PortfolioEmptyState';
 import { PortfolioPanelError } from './PortfolioPanelError';
-import { PortfolioPanelSkeleton } from './PortfolioPanelSkeleton';
 import { formatActivityDate } from '../../../utils/portfolioFormatting';
 
 interface PortfolioActivityPanelProps {
   query: ReturnType<typeof useActivity>;
   isPrivacyMode: boolean;
-  onOpenEvent: (eventId: PredictEntityId, titleSnapshot: string) => void;
+  /** `itemPosition` is the row's index in the loaded list, from 0. */
+  onOpenEvent: (
+    eventId: PredictEntityId,
+    titleSnapshot: string,
+    itemPosition: number,
+  ) => void;
   onBrowseMarkets: () => void;
+  /** The user asked for one more page. Scroll-driven paging is not a tap. */
+  onLoadMore?: () => void;
 }
 
 /**
@@ -36,6 +42,7 @@ export const PortfolioActivityPanel = ({
   isPrivacyMode,
   onOpenEvent,
   onBrowseMarkets,
+  onLoadMore,
 }: PortfolioActivityPanelProps) => {
   const {
     data,
@@ -92,8 +99,9 @@ export const PortfolioActivityPanel = ({
 
   const handleLoadMore = useCallback(() => {
     if (!hasNextPage || isFetchingNextPage) return;
+    onLoadMore?.();
     fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, onLoadMore]);
 
   const handleRetry = useCallback(() => {
     refetch().catch(() => undefined);
@@ -104,32 +112,38 @@ export const PortfolioActivityPanel = ({
       // Trades and Settlements both navigate through the catalog context.
       const { context } = entry;
       if (context) {
-        onOpenEvent(context.eventId, context.eventTitle);
+        onOpenEvent(
+          context.eventId,
+          context.eventTitle,
+          entries.indexOf(entry),
+        );
       }
     },
-    [onOpenEvent],
+    [entries, onOpenEvent],
   );
 
   const renderItem = useCallback(
     ({ item }: { item: PredictActivityEntry }) => (
-      <PortfolioActivityRow
-        entry={item}
-        isPrivacyMode={isPrivacyMode}
-        onPress={item.context?.eventId ? handlePress : undefined}
-      />
+      <Box className="py-1">
+        <PortfolioActivityRow
+          entry={item}
+          isPrivacyMode={isPrivacyMode}
+          onPress={item.context?.eventId ? handlePress : undefined}
+        />
+      </Box>
     ),
     [handlePress, isPrivacyMode],
   );
 
   const continuation = needsExplicitContinuation ? (
     <Box
-      twClassName="items-center px-8 py-6"
+      className="items-center px-8 py-6"
       testID={PredictPortfolioScreenTestIds.ACTIVITY_CONTINUATION}
     >
       <Text
         variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
-        twClassName="mb-4 text-center"
+        className="mb-4 text-center"
       >
         {strings(
           isContinuationFailed
@@ -159,7 +173,7 @@ export const PortfolioActivityPanel = ({
         key="horizon"
         variant={TextVariant.BodyXs}
         color={TextColor.TextAlternative}
-        twClassName="py-2"
+        className="py-2"
         testID={PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_HORIZON}
       >
         {strings('predict_next.portfolio.settlements_complete_from', {
@@ -174,7 +188,7 @@ export const PortfolioActivityPanel = ({
         key="degraded"
         variant={TextVariant.BodyXs}
         color={TextColor.TextAlternative}
-        twClassName="py-2"
+        className="py-2"
         testID={PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_DEGRADED}
       >
         {strings('predict_next.portfolio.settlements_permission_denied')}
@@ -189,9 +203,9 @@ export const PortfolioActivityPanel = ({
     footer = (
       <Box
         testID={PredictPortfolioScreenTestIds.ACTIVITY_NEXT_PAGE_LOADING}
-        twClassName="items-center py-4"
+        className="items-center justify-center py-4"
       >
-        <ActivityIndicator />
+        <ActivityIndicator size="small" />
       </Box>
     );
   }
@@ -199,9 +213,12 @@ export const PortfolioActivityPanel = ({
   let content: React.ReactNode;
   if (isPending) {
     content = (
-      <PortfolioPanelSkeleton
-        testID={PredictPortfolioScreenTestIds.ACTIVITY_LOADING}
-      />
+      <Box className="flex-1 items-center justify-center">
+        <ActivityIndicator
+          size="small"
+          testID={PredictPortfolioScreenTestIds.ACTIVITY_LOADING}
+        />
+      </Box>
     );
   } else if (hasInitialError) {
     content = (
@@ -239,7 +256,7 @@ export const PortfolioActivityPanel = ({
   }
 
   return (
-    <Box twClassName="flex-1">
+    <Box className="flex-1">
       {notices}
       {content}
     </Box>

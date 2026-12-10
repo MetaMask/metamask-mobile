@@ -38,6 +38,11 @@ export interface PerpsMarketRowItemProps {
    * @default true
    */
   showBadge?: boolean;
+  /**
+   * Venue mark on the token. Set only for a single-venue row while more
+   * than one provider is selected.
+   */
+  venueProviderId?: PerpsMarketData['providerId'];
   /** Whether to show a "Perp" type tag next to the title. */
   showTypeTag?: boolean;
   /**
@@ -62,8 +67,8 @@ export interface PerpsMarketRowItemProps {
   onWatchlistPress?: (market: PerpsMarketData) => void;
   /** Whether the market is currently watchlisted (renders a filled star). */
   isWatchlisted?: boolean;
-  /** Optional utility classes when embedding the row in another list. */
-  twClassName?: string;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
   accessibilityActions?: ComponentProps<
     typeof ListItem
   >['accessibilityActions'];
