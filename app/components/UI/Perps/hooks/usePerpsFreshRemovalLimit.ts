@@ -33,9 +33,10 @@ export const usePerpsFreshRemovalLimit = ({
   isAddMode,
 }: UsePerpsFreshRemovalLimitParams) => {
   const collateral = position
-    ? (
-        Number.parseFloat(position.marginUsed) -
-        Number.parseFloat(position.unrealizedPnl)
+    ? (position.allocatedMargin === undefined
+        ? Number.parseFloat(position.marginUsed) -
+          Number.parseFloat(position.unrealizedPnl)
+        : Number.parseFloat(position.allocatedMargin)
       ).toFixed(2)
     : '';
   const positionShape = position
