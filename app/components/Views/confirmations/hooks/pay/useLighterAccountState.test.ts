@@ -415,18 +415,15 @@ describe('useLighterAccountState', () => {
         }),
     );
 
-    const state = createState();
     const { result } = renderHookWithProvider(
       () => ({
         first: useLighterAccountState({ address: SELECTED_ADDRESS }),
         second: useLighterAccountState(),
       }),
-      { state },
+      { state: createState() },
     );
 
-    await waitFor(() => {
-      expect(callMock).toHaveBeenCalledTimes(1);
-    });
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(1));
     expect(result.current.first.status).toBe('loading');
     expect(result.current.second.status).toBe('loading');
 
@@ -437,16 +434,9 @@ describe('useLighterAccountState', () => {
       await Promise.resolve();
     });
 
-    expect(result.current.first).toStrictEqual({
-      accountState,
-      error: undefined,
-      status: 'ready',
-    });
-    expect(result.current.second).toStrictEqual({
-      accountState,
-      error: undefined,
-      status: 'ready',
-    });
+    const ready = { accountState, error: undefined, status: 'ready' };
+    expect(result.current.first).toStrictEqual(ready);
+    expect(result.current.second).toStrictEqual(ready);
   });
 
   it('shares loaded account state while a subscriber remains mounted and refetches after all unmount', async () => {
@@ -462,15 +452,11 @@ describe('useLighterAccountState', () => {
     const firstHook = renderHookWithProvider(() => useLighterAccountState(), {
       state,
     });
-
-    await waitFor(() => {
-      expect(firstHook.result.current.status).toBe('ready');
-    });
+    await waitFor(() => expect(firstHook.result.current.status).toBe('ready'));
 
     const secondHook = renderHookWithProvider(() => useLighterAccountState(), {
       state,
     });
-
     expect(secondHook.result.current).toStrictEqual({
       accountState: firstState,
       error: undefined,
@@ -484,14 +470,13 @@ describe('useLighterAccountState', () => {
     const thirdHook = renderHookWithProvider(() => useLighterAccountState(), {
       state,
     });
-
-    await waitFor(() => {
+    await waitFor(() =>
       expect(thirdHook.result.current).toStrictEqual({
         accountState: refreshedState,
         error: undefined,
         status: 'ready',
-      });
-    });
+      }),
+    );
     expect(callMock).toHaveBeenCalledTimes(2);
   });
 });

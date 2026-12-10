@@ -63,6 +63,7 @@ function renderRow(
       lastUpdated: 1,
     },
   },
+  firstFrameEnabled = false,
 ) {
   mockUseTransactionMetadataRequest.mockReturnValue({
     id: 'tx-1',
@@ -81,7 +82,15 @@ function renderRow(
         }),
   };
 
-  return renderWithProvider(<ControlledRow />, {
+  const row = firstFrameEnabled ? (
+    <ConfirmationFirstFrameProvider enabled transactionId="tx-1">
+      <ControlledRow />
+    </ConfirmationFirstFrameProvider>
+  ) : (
+    <ControlledRow />
+  );
+
+  return renderWithProvider(row, {
     state: {
       engine: {
         backgroundState: {
@@ -272,49 +281,13 @@ describe('PerpsWithdrawFromRow', () => {
 
   it('defers Lighter fallback lookup until after the first frame when Hyperliquid is selected', () => {
     const frames: FrameRequestCallback[] = [];
-    const rafSpy = jest
+    jest
       .spyOn(global, 'requestAnimationFrame')
-      .mockImplementation((callback) => {
-        frames.push(callback);
-        return frames.length;
-      });
+      .mockImplementation((callback) => frames.push(callback));
     jest.spyOn(global, 'cancelAnimationFrame').mockImplementation(jest.fn());
 
     try {
-      mockUseTransactionMetadataRequest.mockReturnValue({
-        id: 'tx-1',
-        type: TransactionType.perpsWithdraw,
-      } as never);
-
-      renderWithProvider(
-        <ConfirmationFirstFrameProvider enabled transactionId="tx-1">
-          <ControlledRow />
-        </ConfirmationFirstFrameProvider>,
-        {
-          state: {
-            engine: {
-              backgroundState: {
-                ...backgroundState,
-                PerpsController: {
-                  ...backgroundState.PerpsController,
-                  perpsBalances: {},
-                },
-                RemoteFeatureFlagController: {
-                  ...backgroundState.RemoteFeatureFlagController,
-                  remoteFeatureFlags: {
-                    ...backgroundState.RemoteFeatureFlagController
-                      .remoteFeatureFlags,
-                    perpsLighterProviderEnabled: {
-                      enabled: true,
-                      minimumVersion: '0.0.0',
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      );
+      renderRow(true, TransactionType.perpsWithdraw, {}, true);
 
       expect(mockUseLighterAccountState).toHaveBeenLastCalledWith({
         enabled: false,
@@ -330,7 +303,6 @@ describe('PerpsWithdrawFromRow', () => {
         enabled: true,
       });
     } finally {
-      rafSpy.mockRestore();
       jest.restoreAllMocks();
     }
   });

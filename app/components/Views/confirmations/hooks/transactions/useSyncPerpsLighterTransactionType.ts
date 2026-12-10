@@ -645,19 +645,22 @@ export function useSyncPerpsLighterTransactionType({
     [],
   );
 
+  const nextType =
+    transactionId && currentType
+      ? perpsTransactionTypeForSelection({ currentType, destination, source })
+      : undefined;
+  const baseRequestKey =
+    transactionId && nextType ? `${transactionId}:${nextType}` : undefined;
+  const requestKey =
+    baseRequestKey && nextType && isLighterPerpsDeposit(nextType)
+      ? `${baseRequestKey}:${selectedAddress?.toLowerCase() ?? ''}:${initializationState === InitializationState.Failed ? initializationState : ''}`
+      : baseRequestKey;
+
   useLayoutEffect(() => {
-    if (!transactionId || !currentType || !transactionMeta) {
+    if (!transactionId || !transactionMeta || !nextType || !requestKey) {
       return;
     }
 
-    const nextType = perpsTransactionTypeForSelection({
-      currentType,
-      destination,
-      source,
-    });
-    if (!nextType) {
-      return;
-    }
     if (nextType === currentType) {
       // Drop a Lighter lookup still in flight so it cannot write after the user chose the current type.
       clearRetryTimer(retryTimerRef);
@@ -667,53 +670,32 @@ export function useSyncPerpsLighterTransactionType({
       return;
     }
 
-    const baseRequestKey = `${transactionId}:${nextType}`;
-    const requestKey = isLighterPerpsDeposit(nextType)
-      ? `${baseRequestKey}:${selectedAddress?.toLowerCase() ?? ''}:${initializationState === InitializationState.Failed ? initializationState : ''}`
-      : baseRequestKey;
-    if (appliedKeyRef.current === requestKey) {
-      return;
-    }
-
-    // Mark the lookup pending synchronously before paint while deferring the
-    // network read to useEffect so child useLighterAccountState hooks acquire
-    // the shared store first.
     if (
+      appliedKeyRef.current !== requestKey &&
       isLighterPerpsDeposit(nextType) &&
       !hasAddressMismatch(transactionMeta.txParams?.from, selectedAddress) &&
       initializationState !== InitializationState.Failed
     ) {
+      // Mark the lookup pending before paint while running the read in useEffect
+      // so child useLighterAccountState hooks acquire the shared store first.
       LighterLookupState.setPending(transactionId);
     }
   }, [
     currentType,
-    destination,
     initializationState,
+    nextType,
+    requestKey,
     selectedAddress,
-    source,
     transactionId,
     transactionMeta,
   ]);
 
   useEffect(() => {
-    if (!transactionId || !currentType || !transactionMeta) {
+    if (!transactionMeta || !nextType || !requestKey) {
       return;
     }
 
-    const nextType = perpsTransactionTypeForSelection({
-      currentType,
-      destination,
-      source,
-    });
-    if (!nextType || nextType === currentType) {
-      return;
-    }
-
-    const baseRequestKey = `${transactionId}:${nextType}`;
-    const requestKey = isLighterPerpsDeposit(nextType)
-      ? `${baseRequestKey}:${selectedAddress?.toLowerCase() ?? ''}:${initializationState === InitializationState.Failed ? initializationState : ''}`
-      : baseRequestKey;
-    if (appliedKeyRef.current === requestKey) {
+    if (nextType === currentType || appliedKeyRef.current === requestKey) {
       return;
     }
     appliedKeyRef.current = requestKey;
@@ -746,12 +728,11 @@ export function useSyncPerpsLighterTransactionType({
     }
   }, [
     currentType,
-    destination,
     initializationState,
     network,
+    nextType,
+    requestKey,
     selectedAddress,
-    source,
-    transactionId,
     transactionMeta,
   ]);
 

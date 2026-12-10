@@ -1267,16 +1267,53 @@ describe('useSyncPerpsLighterTransactionType', () => {
     expect(mockRejectRequest).not.toHaveBeenCalled();
   });
 
-  it('reuses cached Lighter exchangeAccountStatus from useLighterAccountState instead of calling getExchangeAccountStatus again', async () => {
-    mockControllerCall.mockResolvedValueOnce({
-      exchangeAccountStatus: { accountIndex: 7, registered: true },
-      marginUsed: '0',
-      returnOnEquity: '0',
-      spendableBalance: '10',
-      totalBalance: '10',
-      unrealizedPnl: '0',
-      withdrawableBalance: '10',
+  const createAccountState = (accountIndex: number) => ({
+    exchangeAccountStatus: { accountIndex, registered: true },
+    marginUsed: '0',
+    returnOnEquity: '0',
+    spendableBalance: '10',
+    totalBalance: '10',
+    unrealizedPnl: '0',
+    withdrawableBalance: '10',
+  });
+
+  function renderParentChildSyncHarness() {
+    function ChildLighterBalance() {
+      useLighterAccountState();
+      return null;
+    }
+
+    function ParentSyncHarness() {
+      useSyncPerpsLighterTransactionType({
+        destination: 'lighter',
+        source: 'hyperliquid',
+      });
+      return React.createElement(ChildLighterBalance);
+    }
+
+    return renderWithProvider(React.createElement(ParentSyncHarness), {
+      state: createState(),
     });
+  }
+
+  function mockDeferredAccountState() {
+    let resolve: (value: unknown) => void = () => undefined;
+    let reject: (error: unknown) => void = () => undefined;
+    mockControllerCall.mockImplementation(
+      async () =>
+        new Promise((res, rej) => {
+          resolve = res;
+          reject = rej;
+        }),
+    );
+    return {
+      reject: (error: unknown) => reject(error),
+      resolve: (value: unknown) => resolve(value),
+    };
+  }
+
+  it('reuses cached Lighter exchangeAccountStatus from useLighterAccountState instead of calling getExchangeAccountStatus again', async () => {
+    mockControllerCall.mockResolvedValueOnce(createAccountState(7));
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
@@ -1285,10 +1322,9 @@ describe('useSyncPerpsLighterTransactionType', () => {
     const lighterHook = renderHookWithProvider(() => useLighterAccountState(), {
       state,
     });
-
-    await waitFor(() => {
-      expect(lighterHook.result.current.status).toBe('ready');
-    });
+    await waitFor(() =>
+      expect(lighterHook.result.current.status).toBe('ready'),
+    );
 
     renderHookWithProvider(
       () =>
@@ -1299,73 +1335,35 @@ describe('useSyncPerpsLighterTransactionType', () => {
       { state },
     );
 
-    await waitFor(() => {
-      expect(mockAddTransaction).toHaveBeenCalledTimes(1);
-    });
+    await waitFor(() => expect(mockAddTransaction).toHaveBeenCalledTimes(1));
     expect(mockControllerCall).not.toHaveBeenCalledWith(
       'PerpsController:getExchangeAccountStatus',
       expect.anything(),
     );
-
     lighterHook.unmount();
   });
 
   it('reuses in-flight Lighter account state started by a child hook on the same mount', async () => {
-    let resolveAccountState: (value: unknown) => void = () => undefined;
-    mockControllerCall.mockImplementation(
-      async () =>
-        new Promise((resolve) => {
-          resolveAccountState = resolve;
-        }),
-    );
+    const { resolve } = mockDeferredAccountState();
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    function ChildLighterBalance() {
-      useLighterAccountState();
-      return null;
-    }
-
-    function ParentSyncHarness() {
-      useSyncPerpsLighterTransactionType({
-        destination: 'lighter',
-        source: 'hyperliquid',
-      });
-      return React.createElement(ChildLighterBalance);
-    }
-
-    renderWithProvider(React.createElement(ParentSyncHarness), {
-      state: createState(),
-    });
+    renderParentChildSyncHarness();
 
     expect(mockControllerCall).toHaveBeenCalledTimes(1);
     expect(mockControllerCall).toHaveBeenCalledWith(
       'PerpsController:getAccountState',
       { providerId: 'lighter' },
     );
-    expect(mockControllerCall).not.toHaveBeenCalledWith(
-      'PerpsController:getExchangeAccountStatus',
-      expect.anything(),
-    );
 
     await act(async () => {
-      resolveAccountState({
-        exchangeAccountStatus: { accountIndex: 9, registered: true },
-        marginUsed: '0',
-        returnOnEquity: '0',
-        spendableBalance: '10',
-        totalBalance: '10',
-        unrealizedPnl: '0',
-        withdrawableBalance: '10',
-      });
+      resolve(createAccountState(9));
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    await waitFor(() => {
-      expect(mockAddTransaction).toHaveBeenCalledTimes(1);
-    });
+    await waitFor(() => expect(mockAddTransaction).toHaveBeenCalledTimes(1));
     expect(mockControllerCall).not.toHaveBeenCalledWith(
       'PerpsController:getExchangeAccountStatus',
       expect.anything(),
@@ -1373,36 +1371,15 @@ describe('useSyncPerpsLighterTransactionType', () => {
   });
 
   it('propagates failure from an in-flight Lighter account state read without falling back to getExchangeAccountStatus', async () => {
-    let rejectAccountState: (error: unknown) => void = () => undefined;
-    mockControllerCall.mockImplementation(
-      async () =>
-        new Promise((_, reject) => {
-          rejectAccountState = reject;
-        }),
-    );
+    const { reject } = mockDeferredAccountState();
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    function ChildLighterBalance() {
-      useLighterAccountState();
-      return null;
-    }
-
-    function ParentSyncHarness() {
-      useSyncPerpsLighterTransactionType({
-        destination: 'lighter',
-        source: 'hyperliquid',
-      });
-      return React.createElement(ChildLighterBalance);
-    }
-
-    renderWithProvider(React.createElement(ParentSyncHarness), {
-      state: createState(),
-    });
+    renderParentChildSyncHarness();
 
     await act(async () => {
-      rejectAccountState(new Error(PERPS_ERROR_CODES.PROVIDER_NOT_FOUND));
+      reject(new Error(PERPS_ERROR_CODES.PROVIDER_NOT_FOUND));
       await Promise.resolve();
       await Promise.resolve();
     });
