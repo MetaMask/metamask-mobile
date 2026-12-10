@@ -23,7 +23,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import EmojiAddIcon from '../../../../images/emoji-add.svg';
 import AnimatedNumericText from '../../../../component-library/components-temp/AnimatedNumericText/AnimatedNumericText';
@@ -51,6 +51,7 @@ import {
   takePendingReactionResume,
 } from '../reactionResume';
 import type { SocialV1FeedPost } from '../types';
+import PressablePositionCard from './PressablePositionCard';
 import ReactionChip, {
   REACTION_PILL_TW_CLASS,
   type EmojiWindowFrame,
@@ -77,10 +78,6 @@ import {
   type SocialPositionAnalyticsProperties,
 } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
-
-const REACT_GATE: SocialGate = {
-  trigger: SocialEvent.OnboardingTrigger.REACT,
-};
 
 // Runs when onboarding hands the tapped reaction back. It opens the menu of the
 // row that is mounted now, through the registry, not a callback from the tap.
@@ -321,10 +318,18 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     onBlocked: tracked.onActionBlocked,
   });
   const postAnalytics = useMemo(() => socialFeedPostAnalytics(post), [post]);
+  const reactGate = useMemo<SocialGate>(
+    () => ({
+      trigger: SocialEvent.OnboardingTrigger.REACT,
+      targetUsername: post.authorHandle,
+    }),
+    [post.authorHandle],
+  );
   const getCopyTradeBlockedReason = useCallback(
     (onAccepted?: () => void): SocialBlockedReason | null => {
       const gate: SocialGate = {
         trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
+        targetUsername: post.authorHandle,
         ...(postAnalytics.trade_type
           ? { tradeType: postAnalytics.trade_type }
           : {}),
@@ -340,6 +345,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     [
       ensureSocialProfileOnboarding,
       ensureSocialTermsAccepted,
+      post.authorHandle,
       postAnalytics.trade_type,
     ],
   );
@@ -415,8 +421,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
 
   const openPicker = useCallback((): void => {
     if (
-      !ensureSocialTermsAccepted(REACT_GATE, resumeTappedReaction) ||
-      !ensureSocialProfileOnboarding(REACT_GATE, resumeTappedReaction)
+      !ensureSocialTermsAccepted(reactGate, resumeTappedReaction) ||
+      !ensureSocialProfileOnboarding(reactGate, resumeTappedReaction)
     ) {
       // Onboarding opened. Remember this post, so its menu opens when
       // onboarding hands the tapped reaction back.
@@ -436,6 +442,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     ensureSocialTermsAccepted,
     notifyPicker,
     post.id,
+    reactGate,
     windowOffsetY,
   ]);
 
@@ -467,8 +474,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     function toggle(emotion: string, withHaptic = true): void {
       const resume = () => toggle(emotion, withHaptic);
       if (
-        !ensureSocialTermsAccepted(REACT_GATE, resume) ||
-        !ensureSocialProfileOnboarding(REACT_GATE, resume) ||
+        !ensureSocialTermsAccepted(reactGate, resume) ||
+        !ensureSocialProfileOnboarding(reactGate, resume) ||
         isPending
       ) {
         return;
@@ -502,6 +509,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
       pickEmotion,
       post.commentId,
       post.item.author.id,
+      reactGate,
       userReaction,
     ],
   );
@@ -570,8 +578,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
             its letters, so the space above the card reads near 12px. */}
         <Box className="mt-2 gap-3">
           {onPositionPress ? (
-            <Pressable
-              accessibilityRole="button"
+            <PressablePositionCard
+              postId={post.id}
               onPress={handlePositionPress}
               testID={`${SocialFeedPostShellSelectorsIDs.POSITION_PRESS}-${post.id}`}
             >
@@ -580,7 +588,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
                 onCopyTrade={copyTradeHandler}
                 showCopyTrade={showCopyTrade}
               />
-            </Pressable>
+            </PressablePositionCard>
           ) : (
             <PositionCardBody
               item={post.item}

@@ -82,13 +82,6 @@ const findDepositSession = (
     : undefined;
 };
 
-/** Whether a confirmation is a PredictNext deposit paid through MetaMask
- * Pay: a transfer the PredictNext launcher created and still tracks, with
- * the type its Venue's deposit config names. */
-export const isPredictDepositTransaction = (
-  transactionMeta: TransactionMeta | undefined,
-): boolean => findDepositSession(transactionMeta) !== undefined;
-
 /** How many Continues run on each transfer. */
 const runningContinues = new Map<string, number>();
 
@@ -124,7 +117,8 @@ export interface PredictDepositTransferResult {
 }
 
 /**
- * Continue on the deposit screen, for `getTransactionPayAmountCalls`.
+ * Continue on the deposit screen, as the `commitAmount` that
+ * `PredictNextDepositInfo` passes to `CustomAmountInfo`.
  * Creates the deposit for `amountHuman` USD, checks its Funding Plan and
  * writes the transfer that pays it onto the transaction, with its gas and
  * request ID. Nothing is left for the caller to commit.

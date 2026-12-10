@@ -83,12 +83,16 @@ describeForPlatforms('MyProfileView verification', () => {
         return verifiedProfile;
       });
 
-      act(() => {
-        // Do not await the refresh spinner's minimum duration; verification
-        // becomes visible as soon as the controller update reaches Redux.
-        screen
-          .getByTestId(MyProfileViewSelectorsIDs.SCROLL)
-          .props.refreshControl.props.onRefresh();
+      const { refreshControl, onAccessibilityAction } = screen.getByTestId(
+        MyProfileViewSelectorsIDs.SCROLL,
+      ).props;
+      await act(async () => {
+        // Verification becomes visible before the minimum spinner duration.
+        if (refreshControl && refreshControl.props.enabled !== false) {
+          refreshControl.props.onRefresh();
+        } else {
+          onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+        }
       });
 
       await waitFor(() => {

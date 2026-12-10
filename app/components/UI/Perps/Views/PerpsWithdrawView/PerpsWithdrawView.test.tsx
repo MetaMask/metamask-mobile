@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -13,6 +14,22 @@ import Engine from '../../../../../core/Engine';
 import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
 import Logger from '../../../../../util/Logger';
 import PerpsWithdrawView from './PerpsWithdrawView';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { useWithdrawValidation } from '../../hooks/useWithdrawValidation';
+
+const mockTrack = jest.fn();
+jest.mock('../../hooks/usePerpsEventTracking', () => ({
+  usePerpsEventTracking: () => ({ track: mockTrack }),
+}));
+
+jest.mock('../../hooks/useWithdrawValidation', () => {
+  const actual = jest.requireActual('../../hooks/useWithdrawValidation');
+  return { useWithdrawValidation: jest.fn(actual.useWithdrawValidation) };
+});
 
 // Mock component-library Button to avoid IconSize import issues during tests
 jest.mock('../../utils/perpsAnalyticsAttribution', () => ({
@@ -221,20 +238,27 @@ describe('PerpsWithdrawView', () => {
   };
 
   // Helper function to render component with required providers
+  const withProviders = (component: React.ReactElement) => (
+    <SafeAreaProvider
+      initialMetrics={{
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        frame: { x: 0, y: 0, width: 0, height: 0 },
+      }}
+    >
+      <PerpsStreamProvider>{component}</PerpsStreamProvider>
+    </SafeAreaProvider>
+  );
   const renderWithProviders = (component: React.ReactElement) =>
-    render(
-      <SafeAreaProvider
-        initialMetrics={{
-          insets: { top: 0, left: 0, right: 0, bottom: 0 },
-          frame: { x: 0, y: 0, width: 0, height: 0 },
-        }}
-      >
-        <PerpsStreamProvider>{component}</PerpsStreamProvider>
-      </SafeAreaProvider>,
-    );
+    render(withProviders(component));
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .mocked(useWithdrawValidation)
+      .mockImplementation(
+        jest.requireActual('../../hooks/useWithdrawValidation')
+          .useWithdrawValidation,
+      );
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
     const mockUsePerpsLiveAccount =
       jest.requireMock('../../hooks/stream').usePerpsLiveAccount;
@@ -355,6 +379,111 @@ describe('PerpsWithdrawView', () => {
         jest.requireMock('../../hooks').useWithdrawValidation;
 
       expect(mockUseWithdrawValidation).toBeDefined();
+    });
+
+    it('tracks a withdrawal blocked by the withdrawable amount once', () => {
+      jest
+        .mocked(useWithdrawValidation)
+        .mockImplementation(({ withdrawAmount }) => ({
+          withdrawableBalance: '1000',
+          withdrawalRoute: undefined,
+          hasInsufficientBalance: Boolean(withdrawAmount),
+          isBelowMinimum: false,
+          hasAmount: Boolean(withdrawAmount),
+          getButtonLabel: () => '',
+          getMinimumAmount: () => 10,
+        }));
+
+      renderWithProviders(<PerpsWithdrawView />);
+      fireEvent.press(screen.getByText('10%'));
+      act(() => {
+        screen.UNSAFE_getByType('Keypad' as never).props.onChange({
+          value: '200',
+          valueAsNumber: 200,
+        });
+      });
+
+      const blockedEvents = mockTrack.mock.calls.filter(
+        ([, properties]) =>
+          properties?.[PERPS_EVENT_PROPERTY.INTERACTION_TYPE] ===
+          PERPS_EVENT_VALUE.INTERACTION_TYPE
+            .WITHDRAW_BLOCKED_INSUFFICIENT_WITHDRAWABLE,
+      );
+      expect(blockedEvents).toStrictEqual([
+        [
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          {
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE
+                .WITHDRAW_BLOCKED_INSUFFICIENT_WITHDRAWABLE,
+            [PERPS_EVENT_PROPERTY.REQUESTED]: 100,
+            [PERPS_EVENT_PROPERTY.WITHDRAWABLE]: 1000,
+          },
+        ],
+      ]);
+    });
+
+    it('waits for the live account before tracking a blocked withdrawal', () => {
+      const mockUsePerpsLiveAccount =
+        jest.requireMock('../../hooks/stream').usePerpsLiveAccount;
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: null,
+        isInitialLoading: true,
+      });
+      jest
+        .mocked(useWithdrawValidation)
+        .mockImplementation(({ withdrawAmount }) => ({
+          withdrawableBalance: '0',
+          withdrawalRoute: undefined,
+          hasInsufficientBalance: Boolean(withdrawAmount),
+          isBelowMinimum: false,
+          hasAmount: Boolean(withdrawAmount),
+          getButtonLabel: () => '',
+          getMinimumAmount: () => 10,
+        }));
+      const getBlockedEvents = () =>
+        mockTrack.mock.calls.filter(
+          ([, properties]) =>
+            properties?.[PERPS_EVENT_PROPERTY.INTERACTION_TYPE] ===
+            PERPS_EVENT_VALUE.INTERACTION_TYPE
+              .WITHDRAW_BLOCKED_INSUFFICIENT_WITHDRAWABLE,
+        );
+
+      const { rerender } = renderWithProviders(<PerpsWithdrawView />);
+      act(() => {
+        screen.UNSAFE_getByType('Keypad' as never).props.onChange({
+          value: '2000',
+          valueAsNumber: 2000,
+        });
+      });
+
+      expect(getBlockedEvents()).toStrictEqual([]);
+
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: {
+          spendableBalance: '1000.00',
+          withdrawableBalance: '1000.00',
+          marginUsed: '0.00',
+          unrealizedPnl: '0.00',
+          returnOnEquity: '0.00',
+          totalBalance: '1000.00',
+        },
+        isInitialLoading: false,
+      });
+      rerender(withProviders(<PerpsWithdrawView />));
+
+      expect(getBlockedEvents()).toStrictEqual([
+        [
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          {
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE
+                .WITHDRAW_BLOCKED_INSUFFICIENT_WITHDRAWABLE,
+            [PERPS_EVENT_PROPERTY.REQUESTED]: 2000,
+            [PERPS_EVENT_PROPERTY.WITHDRAWABLE]: 1000,
+          },
+        ],
+      ]);
     });
 
     it('validates minimum amount scenario', () => {

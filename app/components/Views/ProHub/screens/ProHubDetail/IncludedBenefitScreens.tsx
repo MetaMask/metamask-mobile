@@ -14,6 +14,7 @@ import {
   Text,
   TextColor,
   TextVariant,
+  FontWeight,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -134,8 +135,8 @@ export const TransactionProtection = () => {
   const { resetDate } = useProHubBenefitDetails();
   const screenTestId = ProHubDetailTestIds.TRANSACTION_PROTECTION;
 
-  // TODO: point to the transaction protection article and the terms once they
-  // exist.
+  // Points to the MetaMask help center until dedicated transaction protection
+  // article and terms URLs are available.
   const openHelpCenter = useCallback(
     (title: string) => {
       navigation.navigate(Routes.WEBVIEW.MAIN, {
@@ -182,7 +183,7 @@ export const TransactionProtection = () => {
         screenTestId={screenTestId}
       />
 
-      <Box className="mt-6">
+      <Box className="mt-5">
         <ProHubDetailKeyValueRow
           label={strings('pro_hub.details.transactions')}
           value={strings('pro_hub.details.transactions_up_to')}
@@ -192,18 +193,20 @@ export const TransactionProtection = () => {
             'transactions',
           )}
         />
-        <ProHubDetailKeyValueRow
-          label={strings('pro_hub.details.limit_resets')}
-          value={resetDate}
-          testID={ProHubDetailTestIds.DETAIL_ROW(screenTestId, 'resets')}
-          valueTestID={ProHubDetailTestIds.DETAIL_ROW_VALUE(
-            screenTestId,
-            'resets',
-          )}
-        />
+        {resetDate ? (
+          <ProHubDetailKeyValueRow
+            label={strings('pro_hub.details.limit_resets')}
+            value={resetDate}
+            testID={ProHubDetailTestIds.DETAIL_ROW(screenTestId, 'resets')}
+            valueTestID={ProHubDetailTestIds.DETAIL_ROW_VALUE(
+              screenTestId,
+              'resets',
+            )}
+          />
+        ) : null}
       </Box>
 
-      <Box className="mt-6 gap-y-3">
+      <Box className="mt-5 gap-y-3">
         <Text
           variant={TextVariant.HeadingSm}
           color={TextColor.TextDefault}
@@ -222,17 +225,18 @@ export const TransactionProtection = () => {
               key={item.id}
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              className="gap-x-1"
+              className="gap-x-2"
               testID={ProHubDetailTestIds.COVERED_ITEM(screenTestId, item.id)}
             >
               <Icon
                 name={IconName.Check}
                 size={IconSize.Sm}
-                color={IconColor.IconAlternative}
+                color={IconColor.IconDefault}
               />
               <Text
                 variant={TextVariant.BodySm}
                 color={TextColor.TextAlternative}
+                fontWeight={FontWeight.Medium}
               >
                 {strings(item.labelKey)}
               </Text>
@@ -243,11 +247,13 @@ export const TransactionProtection = () => {
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
           testID={ProHubDetailTestIds.COVERED_NOTE(screenTestId)}
+          fontWeight={FontWeight.Medium}
         >
           {`${strings('pro_hub.details.protection_note')} `}
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
+            fontWeight={FontWeight.Medium}
             className="underline"
             accessibilityRole="link"
             onPress={handleTerms}
@@ -259,9 +265,9 @@ export const TransactionProtection = () => {
         </Text>
       </Box>
 
-      <Box className="mt-3">
+      <Box className="mt-6">
         <BannerAlert
-          severity={BannerAlertSeverity.Info}
+          severity={BannerAlertSeverity.Neutral}
           title={strings('pro_hub.details.extension_only_title')}
           description={strings('pro_hub.details.extension_only_body')}
           actionButtonLabel={strings('pro_hub.details.get_extension')}
