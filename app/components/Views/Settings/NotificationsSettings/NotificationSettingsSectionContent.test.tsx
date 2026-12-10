@@ -1,6 +1,11 @@
 import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Text, TextColor } from '@metamask/design-system-react-native';
+import {
+  Text,
+  TextColor,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import {
@@ -16,18 +21,24 @@ import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEvent
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
+import Engine from '../../../../core/Engine';
+import { updateBgState } from '../../../../core/redux/slices/engine';
 import type {
   NotificationPreferences,
   PriceAlertPreference,
   WalletActivityPreference,
 } from '@metamask/authenticated-user-storage';
-import { engineWithMarketingConsent } from '../../../../util/test/marketingConsentState';
+import {
+  analyticsControllerWithMarketingConsent,
+  engineWithMarketingConsent,
+} from '../../../../util/test/marketingConsentState';
 
 const mockMessengerCall = jest.fn();
 jest.mock('../../../../core/Engine', () => ({
   controllerMessenger: {
     call: (...args: unknown[]) => mockMessengerCall(...args),
   },
+  state: {},
 }));
 
 jest.mock('./hooks/useNotificationStoragePreferences');
@@ -73,6 +84,7 @@ const IN_APP_TOGGLE =
 const mockUpdateSectionChannel = jest.fn();
 const mockTrackEvent = jest.fn();
 const mockIdentify = jest.fn();
+const mockIsAnalyticsEnabled = jest.fn();
 const mockOpenPushPermissionSettings = jest.fn();
 let mockIsPushPermissionMissing = false;
 
@@ -145,8 +157,10 @@ const renderContent = (
 describe('NotificationSettingsSectionContent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    Engine.state = {};
     mockUpdateSectionChannel.mockResolvedValue(undefined);
     mockMessengerCall.mockResolvedValue(undefined);
+    mockIsAnalyticsEnabled.mockReturnValue(true);
     mockHasEnabledAccount = true;
     mockIsPushPermissionMissing = false;
     jest.mocked(useOsPushPermissionMissing).mockImplementation(() => ({
@@ -158,6 +172,7 @@ describe('NotificationSettingsSectionContent', () => {
       createMockUseAnalyticsHook({
         trackEvent: mockTrackEvent,
         identify: mockIdentify,
+        isEnabled: mockIsAnalyticsEnabled,
         createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
       }),
     );
@@ -540,6 +555,115 @@ describe('NotificationSettingsSectionContent', () => {
       expect(mockUpdateSectionChannel).not.toHaveBeenCalled();
       expect(mockIdentify).not.toHaveBeenCalled();
       expect(mockTrackEvent).not.toHaveBeenCalled();
+    });
+
+    it('closes the sheet, shows an error toast, and emits analytics once when consent succeeds but saving the channel fails', async () => {
+      jest.spyOn(Logger, 'error').mockImplementation(jest.fn());
+      const { store } = renderContent({ type: 'marketing' });
+      mockMessengerCall.mockImplementation(async (action: string) => {
+        if (action === SET_MARKETING_CONSENT_ACTION) {
+          Engine.state.AnalyticsController =
+            analyticsControllerWithMarketingConsent(true);
+          store.dispatch(updateBgState({ key: 'AnalyticsController' }));
+        }
+      });
+      mockUpdateSectionChannel.mockRejectedValueOnce(new Error('network down'));
+
+      await act(async () => {
+        fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
+      });
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-confirm`),
+        );
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(MARKETING_CONSENT_SHEET_TEST_ID),
+        ).not.toBeOnTheScreen();
+      });
+      expect(toast).toHaveBeenCalledWith({
+        severity: ToastSeverity.Danger,
+        title: strings('notifications.feature_gate.error'),
+        showCloseButton: false,
+      });
+      expect(mockMessengerCall).toHaveBeenCalledTimes(1);
+      expect(mockIdentify).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
+      });
+
+      await waitFor(() => {
+        expect(mockUpdateSectionChannel).toHaveBeenCalledTimes(2);
+      });
+      expect(mockMessengerCall).toHaveBeenCalledTimes(1);
+      expect(mockIdentify).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledTimes(2);
+    });
+
+    it('skips consent write and analytics when confirming after marketing consent is already enabled', async () => {
+      const { store } = renderContent({ type: 'marketing' });
+
+      await act(async () => {
+        fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
+      });
+
+      await act(async () => {
+        Engine.state.AnalyticsController =
+          analyticsControllerWithMarketingConsent(true);
+        store.dispatch(updateBgState({ key: 'AnalyticsController' }));
+      });
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-confirm`),
+        );
+      });
+
+      await waitFor(() => {
+        expect(mockUpdateSectionChannel).toHaveBeenCalledTimes(1);
+      });
+      expect(
+        screen.queryByTestId(MARKETING_CONSENT_SHEET_TEST_ID),
+      ).not.toBeOnTheScreen();
+      expect(mockMessengerCall).not.toHaveBeenCalled();
+      expect(mockIdentify).not.toHaveBeenCalled();
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED.category,
+        }),
+      );
+    });
+
+    it('does not emit marketing consent analytics when MetaMetrics is disabled', async () => {
+      mockIsAnalyticsEnabled.mockReturnValue(false);
+      await turnMarketingChannelOn(PUSH_TOGGLE);
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-confirm`),
+        );
+      });
+
+      await waitFor(() => {
+        expect(mockUpdateSectionChannel).toHaveBeenCalledTimes(1);
+      });
+      expect(mockMessengerCall).toHaveBeenCalledWith(
+        SET_MARKETING_CONSENT_ACTION,
+        true,
+      );
+      expect(mockIdentify).not.toHaveBeenCalled();
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED.category,
+        }),
+      );
     });
 
     it('turns Push on directly without the opt-in sheet when the user consented to marketing', async () => {

@@ -9,6 +9,8 @@ import {
   TextColor,
   TextVariant,
   FontWeight,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import {
   useNotificationStoragePreferences,
@@ -371,32 +373,44 @@ export const NotificationSettingsSectionContent = ({
       setPendingMarketingChannel(NotificationChannel.IN_APP),
   });
 
-  // Saves consent to AUS first, then turns on only the channel the user tapped.
   const confirmMarketingConsent = useCallback(async () => {
-    await Engine.controllerMessenger.call(
-      'MarketingConsentSyncService:setMarketingConsent',
-      true,
-    );
-    await analytics.identify({
-      [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
-    });
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED)
-        .addProperties({
+    if (!hasMarketingConsent) {
+      await Engine.controllerMessenger.call(
+        'MarketingConsentSyncService:setMarketingConsent',
+        true,
+      );
+      if (analytics.isEnabled()) {
+        await analytics.identify({
           [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
-          updated_after_onboarding: true,
-          location: 'notification_settings',
-        })
-        .build(),
-    );
-    await (
-      pendingMarketingChannel === NotificationChannel.PUSH
-        ? persistPush
-        : persistInApp
-    )(true);
+        });
+        trackEvent(
+          createEventBuilder(MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED)
+            .addProperties({
+              [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
+              updated_after_onboarding: true,
+              location: 'notification_settings',
+            })
+            .build(),
+        );
+      }
+    }
+    try {
+      await (
+        pendingMarketingChannel === NotificationChannel.PUSH
+          ? persistPush
+          : persistInApp
+      )(true);
+    } catch {
+      toast({
+        severity: ToastSeverity.Danger,
+        title: strings('notifications.feature_gate.error'),
+        showCloseButton: false,
+      });
+    }
   }, [
     analytics,
     createEventBuilder,
+    hasMarketingConsent,
     pendingMarketingChannel,
     persistInApp,
     persistPush,
