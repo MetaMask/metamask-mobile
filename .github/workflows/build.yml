@@ -187,6 +187,106 @@ jobs:
           esac
           echo "Cache mode: ${mode}"
           echo "mode=${mode}" >> "$GITHUB_OUTPUT"
+      # Check out only the workflow commit (github.sha). Do not check out
+      # inputs.source_branch or run yarn install here: branch code must not
+      # execute before trusted security fields are loaded from builds.yml.
+      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v6
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+
+      # Security fields come from the workflow commit, not source_branch. A branch
+      # can change its own builds.yml; that file must not choose the GitHub
+      # environment or the signer.
+      - name: Load config
+        id: config
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
+          TRUSTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [ "$actual_sha" != "$TRUSTED_SHA" ]; then
+            echo "::error::Expected trusted checkout ${TRUSTED_SHA}, got ${actual_sha}"
+            exit 1
+          fi
+          if python3 -c "import yaml" 2>/dev/null; then
+            TRUSTED_JSON="$(python3 -c 'import json, yaml; print(json.dumps(yaml.safe_load(open("builds.yml"))))')"
+          elif command -v ruby >/dev/null 2>&1; then
+            TRUSTED_JSON="$(ruby -ryaml -rjson -e 'puts JSON.generate(YAML.safe_load(File.read("builds.yml"), aliases: true))')"
+          elif yq --version 2>&1 | grep -q 'mikefarah'; then
+            TRUSTED_JSON="$(yq -o=json 'explode(.)' builds.yml)"
+          else
+            echo "::error::No YAML parser (python3+PyYAML, ruby, or mikefarah yq) available"
+            exit 1
+          fi
+          printf '%s' "$TRUSTED_JSON" | jq -er --arg name "$BUILD_NAME" --arg sha "$TRUSTED_SHA" '
+            (.builds[$name] // error("No builds.yml entry for " + $name + " at " + $sha)) as $b |
+            ($b.env // {}) as $env |
+            ($b.signing // {}) as $signing |
+            (($env.IS_SIM_BUILD // "") == "true") as $sim |
+            ((($env.IS_DEVICE_BUILD // "") == "true") or ($sim | not)) as $device |
+            [
+              "github_environment=\($b.github_environment // "")",
+              "tap_and_pay_sdk_repo_ssh=\($env.TAP_AND_PAY_SDK_REPO_SSH // "")",
+              "signing_aws_role=\($signing.aws_role // "")",
+              "signing_aws_secret=\($signing.aws_secret // "")",
+              "signing_android_keystore_path=\($signing.android_keystore_path // "")",
+              "script_name=\($b.script_name // $name)",
+              "metamask_environment=\($env.METAMASK_ENVIRONMENT // "")",
+              "metamask_build_type=\($env.METAMASK_BUILD_TYPE // "")",
+              "profile=\($env.PROFILE // "release")",
+              "configuration=\($env.CONFIGURATION // "Release")",
+              "is_sim_build=\($sim)",
+              "is_device_build=\($device)"
+            ] | .[]
+          ' >> "$GITHUB_OUTPUT"
+
+      # Only unsigned, dev-signed and UAT-signed builds honour the runner_provider input. Any other
+      # signer (production, RC, or one added later) takes its runner provider from the repo
+      # NAMESPACE_RUNNER_* variables only, so the dispatcher cannot move it to another provider.
+      - name: Resolve build runner provider
+        id: build-runner-provider
+        env:
+          SIGNING_AWS_SECRET: ${{ steps.config.outputs.signing_aws_secret }}
+          RUNNER_PROVIDER_INPUT: ${{ inputs.runner_provider }}
+        run: |
+          case "$SIGNING_AWS_SECRET" in
+            ''|*-dev-signer*|*-uat-signer*)
+              echo "runner_provider=${RUNNER_PROVIDER_INPUT}" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              if [ -n "$RUNNER_PROVIDER_INPUT" ] && [ "$RUNNER_PROVIDER_INPUT" != 'inherit' ]; then
+                echo "::warning::Ignoring runner_provider '${RUNNER_PROVIDER_INPUT}': ${SIGNING_AWS_SECRET} builds use the repo NAMESPACE_RUNNER_* variables."
+              fi
+              echo "runner_provider=" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+  # Validate source_branch builds.yml in isolation from the trusted prepare job.
+  validate-config:
+    name: Validate Build Config
+    needs: [prepare]
+    if: ${{ always() && !failure() && !cancelled() }}
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    env:
+      RESOLVED_RUNNER_PROVIDER: >-
+        ${{
+          inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+          vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current'
+        }}
+    steps:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         with:
@@ -198,7 +298,7 @@ jobs:
           fetch-depth: 1
           ref: ${{ inputs.source_branch }}
       - name: Configure Namespace cache
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && steps.cache-mode.outputs.mode == 'write' }}
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && needs.prepare.outputs.cache_mode == 'write' }}
         uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
         with:
           path: |
@@ -222,68 +322,6 @@ jobs:
           echo "Version bumped locally to $VERSION (no commit)"
 
       - run: node scripts/validate-build-config.js
-
-      # Security fields come from the workflow commit, not source_branch. A branch
-      # can change its own builds.yml; that file must not choose the GitHub
-      # environment or the signer.
-      - name: Load config
-        id: config
-        env:
-          BUILD_NAME: ${{ inputs.build_name }}
-          TRUSTED_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if ! git cat-file -e "$TRUSTED_SHA^{commit}" 2>/dev/null; then
-            git fetch --depth=1 origin "$TRUSTED_SHA"
-          fi
-          git show "$TRUSTED_SHA:builds.yml" > "$RUNNER_TEMP/builds.trusted.yml"
-          node -e "
-          const yaml = require('js-yaml');
-          const fs = require('fs');
-          const config = yaml.load(fs.readFileSync(process.env.RUNNER_TEMP + '/builds.trusted.yml', 'utf8'));
-          const build = config.builds[process.env.BUILD_NAME];
-          if (!build) {
-            console.error('::error::No builds.yml entry for ' + process.env.BUILD_NAME + ' at ' + process.env.TRUSTED_SHA);
-            process.exit(1);
-          }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'github_environment=' + build.github_environment + '\n');
-          const env = build.env || {};
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'tap_and_pay_sdk_repo_ssh=' + (env.TAP_AND_PAY_SDK_REPO_SSH || '') + '\n');
-          const signing = build.signing;
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_role=' + (signing ? signing.aws_role || '' : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_secret=' + (signing ? signing.aws_secret || '' : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_android_keystore_path=' + (signing && signing.android_keystore_path ? signing.android_keystore_path : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'script_name=' + (build.script_name || process.env.BUILD_NAME) + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'metamask_environment=' + (env.METAMASK_ENVIRONMENT || '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'metamask_build_type=' + (env.METAMASK_BUILD_TYPE || '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'profile=' + (env.PROFILE || 'release') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'configuration=' + (env.CONFIGURATION || 'Release') + '\n');
-          const sim = env.IS_SIM_BUILD === 'true';
-          const device = env.IS_DEVICE_BUILD === 'true' || !sim;
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'is_sim_build=' + (sim ? 'true' : 'false') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'is_device_build=' + (device ? 'true' : 'false') + '\n');
-          "
-
-      # Only unsigned, dev-signed and UAT-signed builds honour the runner_provider input. Any other
-      # signer (production, RC, or one added later) takes its runner provider from the repo
-      # NAMESPACE_RUNNER_* variables only, so the dispatcher cannot move it to another provider.
-      - name: Resolve build runner provider
-        id: build-runner-provider
-        env:
-          SIGNING_AWS_SECRET: ${{ steps.config.outputs.signing_aws_secret }}
-          RUNNER_PROVIDER_INPUT: ${{ inputs.runner_provider }}
-        run: |
-          case "$SIGNING_AWS_SECRET" in
-            ''|*-dev-signer*|*-uat-signer*)
-              echo "runner_provider=${RUNNER_PROVIDER_INPUT}" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              if [ -n "$RUNNER_PROVIDER_INPUT" ] && [ "$RUNNER_PROVIDER_INPUT" != 'inherit' ]; then
-                echo "::warning::Ignoring runner_provider '${RUNNER_PROVIDER_INPUT}': ${SIGNING_AWS_SECRET} builds use the repo NAMESPACE_RUNNER_* variables."
-              fi
-              echo "runner_provider=" >> "$GITHUB_OUTPUT"
-              ;;
-          esac
 
   # Setup dependencies (no secrets) - uses reusable workflow on platform-specific runner
   setup-dependencies:
@@ -314,7 +352,7 @@ jobs:
 
   # Build
   build:
-    needs: [prepare, setup-dependencies]
+    needs: [prepare, validate-config, setup-dependencies]
     if: ${{ always() && !failure() && !cancelled() }}
     timeout-minutes: 120 # Must allow build step (115min) + setup; comment at Build step documents this
     strategy:
@@ -902,6 +940,62 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 1
+
+      # Backstop: re-read builds.yml from this job's own github.sha checkout
+      # and verify the signing parameters before assuming the AWS role.
+      - name: Verify signing config against trusted builds.yml
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
+          TRUSTED_SHA: ${{ github.sha }}
+          EXPECTED_GITHUB_ENVIRONMENT: ${{ needs.prepare.outputs.github_environment }}
+          EXPECTED_SIGNING_AWS_ROLE: ${{ needs.prepare.outputs.signing_aws_role }}
+          EXPECTED_SIGNING_AWS_SECRET: ${{ needs.prepare.outputs.signing_aws_secret }}
+          EXPECTED_SIGNING_ANDROID_KEYSTORE_PATH: ${{ needs.prepare.outputs.signing_android_keystore_path }}
+          EXPECTED_METAMASK_ENVIRONMENT: ${{ needs.prepare.outputs.metamask_environment }}
+          EXPECTED_METAMASK_BUILD_TYPE: ${{ needs.prepare.outputs.metamask_build_type }}
+          EXPECTED_PROFILE: ${{ needs.prepare.outputs.profile }}
+          EXPECTED_CONFIGURATION: ${{ needs.prepare.outputs.configuration }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [ "$actual_sha" != "$TRUSTED_SHA" ]; then
+            echo "::error::Expected trusted checkout ${TRUSTED_SHA}, got ${actual_sha}"
+            exit 1
+          fi
+          if python3 -c "import yaml" 2>/dev/null; then
+            TRUSTED_JSON="$(python3 -c 'import json, yaml; print(json.dumps(yaml.safe_load(open("builds.yml"))))')"
+          elif command -v ruby >/dev/null 2>&1; then
+            TRUSTED_JSON="$(ruby -ryaml -rjson -e 'puts JSON.generate(YAML.safe_load(File.read("builds.yml"), aliases: true))')"
+          elif yq --version 2>&1 | grep -q 'mikefarah'; then
+            TRUSTED_JSON="$(yq -o=json 'explode(.)' builds.yml)"
+          else
+            echo "::error::No YAML parser (python3+PyYAML, ruby, or mikefarah yq) available"
+            exit 1
+          fi
+          printf '%s' "$TRUSTED_JSON" | jq -e --arg name "$BUILD_NAME" \
+            --arg gh_env "$EXPECTED_GITHUB_ENVIRONMENT" \
+            --arg role "$EXPECTED_SIGNING_AWS_ROLE" \
+            --arg secret "$EXPECTED_SIGNING_AWS_SECRET" \
+            --arg ks "$EXPECTED_SIGNING_ANDROID_KEYSTORE_PATH" \
+            --arg mm_env "$EXPECTED_METAMASK_ENVIRONMENT" \
+            --arg mm_type "$EXPECTED_METAMASK_BUILD_TYPE" \
+            --arg profile "$EXPECTED_PROFILE" \
+            --arg cfg "$EXPECTED_CONFIGURATION" '
+            (.builds[$name] // error("No builds.yml entry for " + $name)) as $b |
+            ($b.env // {}) as $env |
+            ($b.signing // {}) as $signing |
+            (($b.github_environment // "") == $gh_env) and
+            (($signing.aws_role // "") == $role) and
+            (($signing.aws_secret // "") == $secret) and
+            (($signing.android_keystore_path // "") == $ks) and
+            (($env.METAMASK_ENVIRONMENT // "") == $mm_env) and
+            (($env.METAMASK_BUILD_TYPE // "") == $mm_type) and
+            (($env.PROFILE // "release") == $profile) and
+            (($env.CONFIGURATION // "Release") == $cfg)
+          ' >/dev/null || {
+            echo "::error::Signing config from prepare does not match trusted builds.yml at ${TRUSTED_SHA}"
+            exit 1
+          }
 
       - name: Download unsigned iOS archive
         if: matrix.platform == 'ios'
