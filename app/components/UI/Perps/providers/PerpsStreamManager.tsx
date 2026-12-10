@@ -2437,6 +2437,16 @@ class TopOfBookStreamChannel extends StreamChannel<
             this.firstDataTraceId = undefined;
           }
 
+          // The venue resends the book on every tick; most ticks leave the
+          // best bid/ask unchanged, so only real changes reach subscribers.
+          const cached = this.cachedTopOfBook;
+          if (
+            cached?.bestBid === update.bestBid &&
+            cached?.bestAsk === update.bestAsk &&
+            cached?.spread === update.spread
+          ) {
+            return;
+          }
           const topOfBook = {
             bestBid: update.bestBid,
             bestAsk: update.bestAsk,
@@ -2487,6 +2497,7 @@ class TopOfBookStreamChannel extends StreamChannel<
         | { bestBid?: string; bestAsk?: string; spread?: string }
         | undefined,
     ) => void;
+    throttleMs?: number;
   }): () => void {
     if (!params.symbol) {
       return () => undefined;
@@ -2515,6 +2526,7 @@ class TopOfBookStreamChannel extends StreamChannel<
       symbols: [params.symbol],
       providerId: params.providerId,
       callback: params.callback,
+      throttleMs: params.throttleMs,
     });
 
     return () => {

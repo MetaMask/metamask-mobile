@@ -42,6 +42,7 @@ import { WATCHLIST_LIMIT } from '../../utils/marketUtils';
 import { selectPerpsWatchlistMarkets } from '../../selectors/perpsController';
 import { selectPerpsWatchlistEnabledFlag } from '../../selectors/featureFlags';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 
 const ANIMATION_DURATION = 250;
 
@@ -192,14 +193,18 @@ const PerpsWatchlistMarketsV1: React.FC<PerpsWatchlistMarketsProps> = ({
           <FlatList
             data={markets}
             renderItem={renderMarket}
-            keyExtractor={(item) => item.symbol}
+            keyExtractor={(item) =>
+              buildVenueSymbolKey(item.symbol, item.providerId)
+            }
             showsVerticalScrollIndicator={false}
             scrollEnabled={false}
           />
         ) : (
           <View testID={PerpsWatchlistSelectorsIDs.INLINE_ROWS}>
             {markets.map((item) => (
-              <React.Fragment key={item.symbol}>
+              <React.Fragment
+                key={buildVenueSymbolKey(item.symbol, item.providerId)}
+              >
                 {renderMarket({ item })}
               </React.Fragment>
             ))}
@@ -338,7 +343,7 @@ const PerpsWatchlistMarketsV2: React.FC<PerpsWatchlistMarketsProps> = ({
 
   const renderMarket = ({ item }: { item: PerpsMarketData }) => (
     <Animated.View
-      key={item.symbol}
+      key={buildVenueSymbolKey(item.symbol, item.providerId)}
       entering={FadeIn.duration(ANIMATION_DURATION)}
       layout={LinearTransition.duration(ANIMATION_DURATION)}
     >
@@ -366,7 +371,9 @@ const PerpsWatchlistMarketsV2: React.FC<PerpsWatchlistMarketsProps> = ({
                 <FlatList
                   data={displayedMarkets}
                   renderItem={renderMarket}
-                  keyExtractor={(item) => item.symbol}
+                  keyExtractor={(item) =>
+                    buildVenueSymbolKey(item.symbol, item.providerId)
+                  }
                   showsVerticalScrollIndicator={false}
                   scrollEnabled={false}
                   contentContainerStyle={styles.listContent}
@@ -423,7 +430,7 @@ const PerpsWatchlistMarketsV2: React.FC<PerpsWatchlistMarketsProps> = ({
               ) : null}
               {suggestedMarkets?.map((market) => (
                 <Animated.View
-                  key={market.symbol}
+                  key={buildVenueSymbolKey(market.symbol, market.providerId)}
                   entering={FadeIn.duration(ANIMATION_DURATION)}
                   exiting={FadeOut.duration(ANIMATION_DURATION)}
                   layout={LinearTransition.duration(ANIMATION_DURATION)}

@@ -110,6 +110,8 @@ export const usePerpsMarketStats = (
 
     let unsubscribe: (() => void) | undefined;
     let isActive = true;
+    let hasResolvedSubscription = false;
+    let lastMarketData: MarketDataUpdate | undefined;
     // The aggregated stream merges exchanges, so a symbol listed on several
     // exchanges must be matched to the one this market belongs to.
     const findSymbol = (update: PriceUpdate) =>
@@ -127,26 +129,29 @@ export const usePerpsMarketStats = (
       }
       const update = updates.find(findSymbol);
       if (update) {
-        setMarketDataErrorContextKey(undefined);
-        setMarketDataContextKey(marketContextKey);
-        setMarketDataSymbol(symbol);
-        // Only extract market data, ignore price changes to prevent re-renders
-        setMarketData((prev) => {
-          // Check if market data actually changed
-          if (
-            prev.funding === update.funding &&
-            prev.openInterest === update.openInterest &&
-            prev.volume24h === update.volume24h
-          ) {
-            return prev; // Return same reference if no change
-          }
-
-          return {
+        // Price ticks arrive many times per second; mark this subscription
+        // as resolved once instead of scheduling the same state on each tick.
+        if (!hasResolvedSubscription) {
+          hasResolvedSubscription = true;
+          setMarketDataErrorContextKey(undefined);
+          setMarketDataContextKey(marketContextKey);
+          setMarketDataSymbol(symbol);
+        }
+        // Only extract market data, ignore price changes to prevent re-renders.
+        // Compare here rather than in a state updater: an updater that returns
+        // the previous state still schedules a render on every tick.
+        if (
+          lastMarketData?.funding !== update.funding ||
+          lastMarketData?.openInterest !== update.openInterest ||
+          lastMarketData?.volume24h !== update.volume24h
+        ) {
+          lastMarketData = {
             funding: update.funding,
             openInterest: update.openInterest,
             volume24h: update.volume24h,
           };
-        });
+          setMarketData(lastMarketData);
+        }
 
         // Store initial price only once for high/low calculation fallback
         if (

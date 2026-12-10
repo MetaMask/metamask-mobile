@@ -348,6 +348,33 @@ describe('usePerpsMarketStats', () => {
     expect(mockUnsubscribe).not.toHaveBeenCalled();
   });
 
+  it('does not re-render on price ticks that leave the stats unchanged', () => {
+    let priceCallback: ((updates: unknown[]) => void) | undefined;
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      priceCallback = callback;
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+    const { result } = renderHook(() => usePerpsMarketStats('BTC'));
+    act(() => priceCallback?.([mockPriceData.BTC]));
+    const rendersAfterFirstTick = result.all.length;
+
+    act(() => {
+      priceCallback?.([{ ...mockPriceData.BTC, price: '45001.00' }]);
+      priceCallback?.([{ ...mockPriceData.BTC, price: '45002.00' }]);
+    });
+
+    expect(result.all.length).toBe(rendersAfterFirstTick);
+    expect(result.current.volume24h).toBe('$1.23B');
+  });
+
   it('does not combine prior-symbol stats with the first tick after a switch', () => {
     const callbacks = new Map<
       string,

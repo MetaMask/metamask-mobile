@@ -6,6 +6,7 @@ import {
   type AccountState,
   type CrossLiquidationEstimate,
   type PerpsAccountSummary,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import type {
@@ -33,23 +34,56 @@ const EMPTY_ACCOUNT_SUMMARY: PerpsAccountSummary = {
 };
 
 /**
+ * The venue account that cross margin figures come from.
+ *
+ * Margin is per venue. An aggregated account carries summed totals and keeps
+ * each venue's `crossMarginSummary` and `spotCollateral` under
+ * `providerStates`, so its figures are read from the venue's own entry. A
+ * direct venue account is returned as is.
+ *
+ * @param account - Streamed account, aggregated or direct.
+ * @param providerId - Venue to read when the account is aggregated.
+ * @returns The venue account, or null when that venue has no data.
+ */
+export const getCrossMarginVenueAccount = (
+  account: AccountState | null | undefined,
+  providerId: PerpsProviderType | null | undefined,
+): AccountState | null => {
+  if (!account) {
+    return null;
+  }
+  if (!account.providerStates) {
+    return account;
+  }
+  const entry = providerId ? account.providerStates[providerId] : undefined;
+  return entry?.status === 'available' ? entry.state : null;
+};
+
+/**
  * Derives the cross margin metrics shown in the balance summary from the
  * streamed account, using Core's account summary.
  *
  * The ratio and usage stay undefined until the controller publishes
  * `account.spotCollateral`, which it does once the spot state and the
  * Hyperliquid abstraction mode are known. Standard accounts report `'0'`.
+ *
+ * @param account - Streamed account, aggregated or direct.
+ * @param providerId - Venue to summarize when the account is aggregated.
+ * @returns The account summary; empty when the venue has no data.
  */
 export const calculateCrossMarginAccountSummaryFromAccount = (
   account: AccountState | null | undefined,
-): PerpsAccountSummary =>
-  account
+  providerId?: PerpsProviderType | null,
+): PerpsAccountSummary => {
+  const venueAccount = getCrossMarginVenueAccount(account, providerId);
+  return venueAccount
     ? calculateAccountSummary({
-        totalEquity: account.totalBalance,
-        crossMarginSummary: account.crossMarginSummary,
-        spotCollateral: account.spotCollateral,
+        totalEquity: venueAccount.totalBalance,
+        crossMarginSummary: venueAccount.crossMarginSummary,
+        spotCollateral: venueAccount.spotCollateral,
       })
     : EMPTY_ACCOUNT_SUMMARY;
+};
 
 /**
  * Stream throttle for the cross margin summary from the UX matrix in
@@ -97,17 +131,22 @@ export interface PresentedCrossLiquidation {
 export const getCrossLiquidationRefreshKey = ({
   account,
   positionSize,
+  providerId,
 }: {
   account: AccountState | null | undefined;
   /** Signed size open on the market, if any. */
   positionSize: string | undefined;
-}): string =>
-  [
-    account?.crossMarginSummary?.accountValue,
-    account?.crossMarginSummary?.maintenanceMargin,
-    account?.spotCollateral,
+  /** Venue of the market, read when the account is aggregated. */
+  providerId?: PerpsProviderType | null;
+}): string => {
+  const venueAccount = getCrossMarginVenueAccount(account, providerId);
+  return [
+    venueAccount?.crossMarginSummary?.accountValue,
+    venueAccount?.crossMarginSummary?.maintenanceMargin,
+    venueAccount?.spotCollateral,
     positionSize,
   ].join('|');
+};
 
 /**
  * Liquidation price to compare with a stop loss.

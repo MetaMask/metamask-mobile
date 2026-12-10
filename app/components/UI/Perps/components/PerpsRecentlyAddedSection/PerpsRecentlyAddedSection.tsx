@@ -20,6 +20,7 @@ import { PerpsHomeViewSelectorsIDs } from '../../Perps.testIds';
 import { selectPerpsShowFullAssetNamesFlag } from '../../selectors/featureFlags';
 import styleSheet from './PerpsRecentlyAddedSection.styles';
 import type { PerpsRecentlyAddedSectionProps } from './PerpsRecentlyAddedSection.types';
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 
 /** `source_section` value for market-details navigation from this rail. */
 export const RECENTLY_ADDED_SOURCE_SECTION = 'recently_added';
@@ -142,7 +143,7 @@ const PerpsRecentlyAddedSection: React.FC<PerpsRecentlyAddedSectionProps> = ({
       >
         {markets.map((market) => (
           <PerpsRecentlyAddedTile
-            key={market.symbol}
+            key={buildVenueSymbolKey(market.symbol, market.providerId)}
             market={market}
             onPress={onMarketPress}
           />

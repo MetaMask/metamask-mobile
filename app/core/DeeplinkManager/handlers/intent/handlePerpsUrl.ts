@@ -6,6 +6,7 @@ import {
   getPerpsDisplaySymbol,
   PerpsMode,
   type PerpsMarketData,
+  type PerpsProviderType,
   type MarketTypeFilter,
 } from '@metamask/perps-controller';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
@@ -13,6 +14,7 @@ import Engine from '../../../Engine';
 import ReduxService from '../../../redux';
 import {
   selectIsFirstTimePerpsUser,
+  selectPerpsDefaultProvider,
   selectPerpsLastViewedMarketSymbol,
 } from '../../../../components/UI/Perps/selectors/perpsController';
 import {
@@ -237,35 +239,74 @@ const parseHip3Symbol = (
  */
 const MARKET_FETCH_TIMEOUT_MS = 2_000;
 
+interface ResolvedPerpsMarket {
+  symbol: string;
+  /** Venue to open, when the routing default venue does not list the market. */
+  providerId?: PerpsProviderType;
+}
+
 /**
- * Resolve a deeplink symbol to its canonical market symbol. Market symbols are
- * case-sensitive (e.g. 'kPEPE', 'kLUNC'), so match the market list
- * case-insensitively: the preloaded list first, otherwise a standalone fetch
- * that works before Perps is initialized (e.g. cold start). The fetch is
- * skipped when the input already matches the normalized symbol (e.g. 'BTC').
+ * Venue for a deeplinked market. With several venues the details screen opens
+ * the routing default; a market only another venue lists must name that venue,
+ * or the screen subscribes to a market the default venue does not have.
+ *
+ * @param matches - Market list entries whose symbol matches the link.
+ * @returns The listing venue, or undefined when the default venue lists it.
+ */
+const pickMarketVenue = (
+  matches: { providerId?: PerpsProviderType }[],
+): PerpsProviderType | undefined => {
+  const defaultProvider = selectPerpsDefaultProvider(
+    ReduxService.store.getState(),
+  );
+  if (
+    matches.some(
+      ({ providerId }) => !providerId || providerId === defaultProvider,
+    )
+  ) {
+    return undefined;
+  }
+  return matches[0]?.providerId;
+};
+
+/**
+ * Resolve a deeplink symbol to its canonical market symbol and, when needed,
+ * its venue. Market symbols are case-sensitive (e.g. 'kPEPE', 'kLUNC'), so
+ * match the market list case-insensitively: the preloaded list first,
+ * otherwise a standalone fetch that works before Perps is initialized (e.g.
+ * cold start). The fetch is skipped when the input already matches the
+ * normalized symbol (e.g. 'BTC').
  * Falls back to the normalized symbol (lowercase dex, uppercase asset) when
  * the fetch is skipped, fails, misses its deadline, or nothing matches;
  * PerpsMarketDetailsView matches case-insensitively once its markets load.
  * @param rawSymbol The asset symbol from the deeplink (may include a dex prefix for HIP-3)
  */
-const resolvePerpsSymbol = async (rawSymbol: string): Promise<string> => {
+const resolvePerpsSymbol = async (
+  rawSymbol: string,
+): Promise<ResolvedPerpsMarket> => {
   const { marketSource, symbol } = parseHip3Symbol(rawSymbol);
   const normalizedSymbol = marketSource ? `${marketSource}:${symbol}` : symbol;
   const lowerSymbol = rawSymbol.toLowerCase();
-  const findSymbol = (marketSymbols: string[]) =>
-    marketSymbols.find(
-      (marketSymbol) => marketSymbol.toLowerCase() === lowerSymbol,
+  const resolve = (
+    markets: { symbol: string; providerId?: PerpsProviderType }[],
+  ): ResolvedPerpsMarket | undefined => {
+    const matches = markets.filter(
+      (market) => market.symbol.toLowerCase() === lowerSymbol,
     );
+    if (matches.length === 0) {
+      return undefined;
+    }
+    const providerId = pickMarketVenue(matches);
+    return { symbol: matches[0].symbol, ...(providerId && { providerId }) };
+  };
 
   try {
     const controller = Engine.context.PerpsController;
-    const cachedSymbol = findSymbol(
-      controller
-        .getCachedMarketDataForActiveProvider({ skipTTL: true })
-        ?.map((market) => market.symbol) ?? [],
+    const cached = resolve(
+      controller.getCachedMarketDataForActiveProvider({ skipTTL: true }) ?? [],
     );
-    if (cachedSymbol || rawSymbol === normalizedSymbol) {
-      return cachedSymbol ?? normalizedSymbol;
+    if (cached || rawSymbol === normalizedSymbol) {
+      return cached ?? { symbol: normalizedSymbol };
     }
 
     const markets = await Promise.race([
@@ -282,12 +323,19 @@ const resolvePerpsSymbol = async (rawSymbol: string): Promise<string> => {
         ),
       ),
     ]);
-    return findSymbol(markets.map((market) => market.name)) ?? normalizedSymbol;
+    return (
+      resolve(
+        markets.map((market) => ({
+          symbol: market.name,
+          providerId: market.providerId,
+        })),
+      ) ?? { symbol: normalizedSymbol }
+    );
     // Market discovery is best-effort: on failure, log and keep the legacy
     // normalized symbol so the deeplink still opens the market page.
   } catch (error) {
     DevLogger.log('[handlePerpsUrl] Failed to resolve market symbol:', error);
-    return normalizedSymbol;
+    return { symbol: normalizedSymbol };
   }
 };
 
@@ -296,9 +344,14 @@ const resolvePerpsSymbol = async (rawSymbol: string): Promise<string> => {
  * Supports both standard crypto symbols (BTC, kPEPE) and HIP-3 format (xyz:TSLA).
  * The PerpsMarketDetailsView fetches the full data; we only need the symbol
  * (and optional marketSource for HIP-3) to route.
- * @param symbol The market symbol (dex:symbol for HIP-3, matching the API format)
+ * @param market The resolved market symbol (dex:symbol for HIP-3, matching the API format) and the venue to open, if not the default
+ * @param market.symbol The market symbol
+ * @param market.providerId The venue to open, when not the routing default
  */
-const buildPerpsMarket = (symbol: string): PerpsMarketData => {
+const buildPerpsMarket = ({
+  symbol,
+  providerId,
+}: ResolvedPerpsMarket): PerpsMarketData => {
   const marketSource = getPerpsDexFromSymbol(symbol);
 
   if (marketSource) {
@@ -323,6 +376,7 @@ const buildPerpsMarket = (symbol: string): PerpsMarketData => {
     nextFundingTime: 0,
     fundingIntervalHours: 8,
     ...(marketSource && { marketSource }),
+    ...(providerId && { providerId }),
   } as PerpsMarketData;
 };
 

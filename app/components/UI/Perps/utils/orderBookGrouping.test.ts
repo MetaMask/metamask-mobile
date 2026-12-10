@@ -12,6 +12,7 @@ import {
   formatOrderBookPrice,
   getOrderBookPriceFormat,
   getOrderBookPriceValue,
+  isSameOrderBookLevel,
 } from './orderBookGrouping';
 import type { OrderBookLevel } from '../hooks/stream/usePerpsLiveOrderBook';
 import type { OrderBookData } from '@metamask/perps-controller';
@@ -760,4 +761,27 @@ describe('orderBookGrouping', () => {
       ).toBe('not-a-number');
     });
   });
+});
+
+describe('isSameOrderBookLevel', () => {
+  const level = {
+    price: '100',
+    size: '2',
+    total: '5',
+    notional: '200',
+    totalNotional: '500',
+  };
+
+  it('matches a new object with the same figures', () => {
+    expect(isSameOrderBookLevel(level, { ...level })).toBe(true);
+  });
+
+  it.each(['price', 'size', 'total', 'notional', 'totalNotional'] as const)(
+    'differs when %s changes',
+    (field) => {
+      expect(isSameOrderBookLevel(level, { ...level, [field]: '9' })).toBe(
+        false,
+      );
+    },
+  );
 });
