@@ -117,18 +117,21 @@ export function isCopyTradingOnly(
 }
 
 /**
- * Copy-trading-only sharers and plain users (loaded with no roles) have no
- * trading rebates, so their empty Recent Activity uses the copy-trading copy
- * and action. Missing roles stay on the trading copy until the payload loads.
+ * Copy-trading-only sharers and plain users (loaded with no roles, while
+ * Social V1 is on) have no trading rebates, so their empty Recent Activity
+ * uses the copy-trading copy and action. Missing roles stay on the trading
+ * copy until the payload loads.
  */
 export function usesCopyTradingEmptyActivity(
   roles: readonly ReferralRole[] | null | undefined,
+  socialEnabled: boolean,
 ): boolean {
   if (!roles) {
     return false;
   }
   return (
-    isCopyTradingOnly(roles) || moneyDashboardPersona({ roles }) === 'plain'
+    isCopyTradingOnly(roles) ||
+    (socialEnabled && moneyDashboardPersona({ roles }) === 'plain')
   );
 }
 

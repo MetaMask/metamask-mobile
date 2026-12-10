@@ -370,12 +370,12 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     referralMe?.referral_code,
     referralMe?.referral_code_status,
   );
-  const copyTradingOnly = usesCopyTradingEmptyActivity(roles);
+  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const copyTradingOnly = usesCopyTradingEmptyActivity(roles, socialEnabled);
   const { openComposer } = useOpenSocialPostComposer();
   const openComposerPress = useCallback(() => {
     openComposer();
   }, [openComposer]);
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
   const {
     categorizedCampaigns: { active: activeCampaigns },
   } = useRewardCampaigns();
