@@ -17,6 +17,18 @@ The Snap remains responsible for transaction signing guards.
 HTTP responses. Mock responses are static, with signing disabled. Social remains
 a separate client and is implemented in the remainder branch.
 
+## Temporary mock artwork
+
+The three pack images in `fixtures/devnet.json` use public raw GitHub URLs pinned
+to Mobile commit `d07880b76c3d3c36f4f1950068c236656db409a3` on
+`0xEdouardEth/collectibles-assets-preview`. That branch copies the assets from
+[collectibles-assets PR #1](https://github.com/MetaMask/collectibles-assets/pull/1)
+and must remain unmerged; the assets are not included in the Mobile build.
+Keep the preview branch while fixtures reference it. Once CDN publication is
+ready, restore `https://static.cx.metamask.io/collectibles/packs/pack_partner/`
+in those fixture URLs. Production API responses retain their CDN `imageUrl`;
+Mobile displays the URL it receives without deriving a path.
+
 ## Validation
 
 Run `yarn jest -c jest.config.integration.js --runInBand --watchman=false

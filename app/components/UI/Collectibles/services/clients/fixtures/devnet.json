@@ -40,7 +40,7 @@
             }
           },
           "expectedValue": "27595468",
-          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_25.webp",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_25.webp",
           "availableCount": null,
           "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
@@ -91,7 +91,7 @@
             }
           },
           "expectedValue": "54799590",
-          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_50.webp",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_50.webp",
           "availableCount": null,
           "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
@@ -142,7 +142,7 @@
             }
           },
           "expectedValue": "62110739",
-          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/onepiece_50.webp",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/onepiece_50.webp",
           "availableCount": null,
           "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
