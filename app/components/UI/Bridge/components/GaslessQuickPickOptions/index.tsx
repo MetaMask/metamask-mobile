@@ -53,13 +53,14 @@ export const GaslessQuickPickOptions = ({
       const balance = new BigNumber(tokenBalance);
       const amount = balance
         .multipliedBy(percentage / 100)
-        .decimalPlaces(token?.decimals ?? 18, BigNumber.ROUND_DOWN);
+        .decimalPlaces(token?.decimals ?? 18, BigNumber.ROUND_DOWN)
+        .toFixed();
 
       playSelection().catch(() => undefined);
-      onAmountSelect(amount.toString());
+      onAmountSelect(amount);
 
       const preset = `${percentage}%`;
-      trackInputAmountChange({ inputValue: amount.toString(), preset });
+      trackInputAmountChange({ inputValue: amount, preset });
     },
     [tokenBalance, token?.decimals, onAmountSelect, trackInputAmountChange],
   );
