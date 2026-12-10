@@ -757,6 +757,8 @@ const SocialProfileOnboardingView: React.FC = () => {
   const usernameCheckId = useRef(0);
   const usernameCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const profileCreatedRef = useRef(false);
+  /** True once connectX resolves; cleared on disconnect or profile creation. */
+  const xLinkedRef = useRef(false);
   /** Fingerprint of the profile already stored on the server. */
   const serverProfileFingerprintRef = useRef<string | null>(null);
   /** Last ineligible draft fingerprint that already emitted a failed claim. */
@@ -912,7 +914,8 @@ const SocialProfileOnboardingView: React.FC = () => {
     });
     // If X was connected but the profile was never submitted, clean up the
     // orphaned x_profiles row so the user can re-link on a future onboarding.
-    if (draftRef.current.path === 'x' && !profileCreatedRef.current) {
+    if (xLinkedRef.current && !profileCreatedRef.current) {
+      xLinkedRef.current = false;
       disconnectXAccount().catch(() => undefined);
     }
     navigation.goBack();
@@ -940,7 +943,8 @@ const SocialProfileOnboardingView: React.FC = () => {
         });
         // If X was connected but the profile was never submitted, clean up the
         // orphaned x_profiles row so the user can re-link on a future onboarding.
-        if (draftRef.current.path === 'x' && !profileCreatedRef.current) {
+        if (xLinkedRef.current && !profileCreatedRef.current) {
+          xLinkedRef.current = false;
           disconnectXAccount().catch(() => undefined);
         }
       }),
@@ -954,6 +958,12 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     cancelConnectX();
     setIsConnectingX(false);
+    // If X was connected but the profile was never submitted, clean up before
+    // returning to the sheet so the user can re-link on a future attempt.
+    if (xLinkedRef.current && !profileCreatedRef.current) {
+      xLinkedRef.current = false;
+      disconnectXAccount().catch(() => undefined);
+    }
     // Not a dismissal, and the tapped action stays held for the sheet.
     exitTrackedRef.current = true;
     resumedTappedActionRef.current = true;
@@ -977,6 +987,12 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     if (skipIntro && stepRef.current === 'x-identity') {
       // Back from the X identity returns to the manual form, not an intro.
+      // Clean up the X link before switching paths: startManualOnboarding
+      // clears draft.path so the later close/swipe-back check would miss it.
+      if (xLinkedRef.current && !profileCreatedRef.current) {
+        xLinkedRef.current = false;
+        disconnectXAccount().catch(() => undefined);
+      }
       setUsernameClaimError(null);
       setDraft((current) => startManualOnboarding(current));
     }
@@ -1195,6 +1211,7 @@ const SocialProfileOnboardingView: React.FC = () => {
             avatarUrl: xProfile.avatarUrl || null,
           }),
         );
+        xLinkedRef.current = true;
         setStep('x-identity');
       } catch (error) {
         if (controller.signal.aborted) {

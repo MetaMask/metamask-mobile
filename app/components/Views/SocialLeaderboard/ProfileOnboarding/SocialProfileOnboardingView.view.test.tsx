@@ -4635,10 +4635,6 @@ describe('SocialProfileOnboardingView', () => {
 
     describe('disconnect X on onboarding exit', () => {
       it('calls disconnectX when X is connected and the user closes without creating a profile', async () => {
-        // requireProfileId() reads from ProfileController.state.profile.profileId;
-        // set it so disconnectXAccount() can reach the disconnectX mock.
-        Engine.context.ProfileController.state.profile.profileId =
-          'mock-profile-id';
         signIn();
         await renderFromSheet('x');
         await screen.findByTestId(
@@ -4654,16 +4650,9 @@ describe('SocialProfileOnboardingView', () => {
             Engine.context.ProfileController.disconnectX,
           ).toHaveBeenCalledTimes(1);
         });
-
-        Engine.context.ProfileController.state.profile.profileId = '';
       });
 
       it('does not call disconnectX when the profile was created before closing', async () => {
-        // Set a valid profileId so disconnectXAccount() can reach the mock if
-        // it is mistakenly called — without it requireProfileId() throws and
-        // the "not called" assertion would pass for the wrong reason.
-        Engine.context.ProfileController.state.profile.profileId =
-          'mock-profile-id';
         // The contextual-sheet beforeEach resets social terms; accept them so
         // the regular onboarding flow can reach X_IDENTITY_STEP.
         await acceptSocialTerms();
@@ -4707,8 +4696,6 @@ describe('SocialProfileOnboardingView', () => {
         expect(
           Engine.context.ProfileController.disconnectX,
         ).not.toHaveBeenCalled();
-
-        Engine.context.ProfileController.state.profile.profileId = '';
       });
 
       it('does not call disconnectX when the user closes without connecting X', async () => {
