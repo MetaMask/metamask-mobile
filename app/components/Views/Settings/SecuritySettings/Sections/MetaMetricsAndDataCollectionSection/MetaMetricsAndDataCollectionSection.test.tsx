@@ -805,6 +805,41 @@ describe('MetaMetricsAndDataCollectionSection', () => {
         loggerSpy.mockRestore();
       });
 
+      it('disables the switch for the full opt-in call and ignores rapid double toggles', async () => {
+        mockMetrics.isEnabled.mockReturnValue(true);
+        let resolveSetConsent: () => void = () => undefined;
+        mockMessengerCall.mockImplementation(async (action: string) =>
+          action === 'MarketingConsentSyncService:setMarketingConsent'
+            ? new Promise<void>((resolve) => {
+                resolveSetConsent = resolve;
+              })
+            : undefined,
+        );
+
+        const { findByTestId } = renderScreen(
+          MetaMetricsAndDataCollectionSection,
+          { name: 'MetaMetricsAndDataCollectionSection' },
+          { state: initialStateMarketingFalse },
+        );
+        const marketingSwitch = await findByTestId(
+          SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+        );
+
+        fireEvent(marketingSwitch, 'valueChange', true);
+        expect(marketingSwitch).toHaveProp('disabled', true);
+
+        fireEvent(marketingSwitch, 'valueChange', true);
+        expect(mockMessengerCall).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          resolveSetConsent();
+        });
+
+        expect(marketingSwitch).toHaveProp('disabled', false);
+        expect(mockAnalytics.identify).toHaveBeenCalledTimes(1);
+        expect(mockAnalytics.trackEvent).toHaveBeenCalledTimes(1);
+      });
+
       it('keeps MetaMetrics switch on and adds traits when turned off', async () => {
         mockMetrics.isEnabled.mockReturnValueOnce(true);
 
@@ -947,6 +982,47 @@ describe('MetaMetricsAndDataCollectionSection', () => {
 
         await act(async () => {
           resolvePreferences(null);
+        });
+
+        expect(marketingSwitch).toHaveProp('disabled', false);
+      });
+
+      it('keeps the switch disabled through setMarketingConsent on opt-out and ignores rapid double toggles', async () => {
+        let resolveSetConsent: () => void = () => undefined;
+        mockMessengerCall.mockImplementation(async (action: string) => {
+          if (action === GET_NOTIFICATION_PREFERENCES_ACTION) {
+            return null;
+          }
+          if (action === SET_MARKETING_CONSENT_ACTION) {
+            return new Promise<void>((resolve) => {
+              resolveSetConsent = resolve;
+            });
+          }
+          return undefined;
+        });
+
+        const { getByTestId } = await turnMarketingOff(true);
+        const marketingSwitch = getByTestId(
+          SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+        );
+
+        await waitFor(() => {
+          expect(mockMessengerCall).toHaveBeenCalledWith(
+            SET_MARKETING_CONSENT_ACTION,
+            false,
+          );
+        });
+        expect(marketingSwitch).toHaveProp('disabled', true);
+
+        fireEvent(marketingSwitch, 'valueChange', false);
+        expect(
+          mockMessengerCall.mock.calls.filter(
+            ([action]) => action === SET_MARKETING_CONSENT_ACTION,
+          ),
+        ).toHaveLength(1);
+
+        await act(async () => {
+          resolveSetConsent();
         });
 
         expect(marketingSwitch).toHaveProp('disabled', false);

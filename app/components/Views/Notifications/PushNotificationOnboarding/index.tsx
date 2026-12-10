@@ -245,22 +245,36 @@ const PushNotificationOnboarding = ({
   ]);
 
   const handleMarketingConsentConfirm = useCallback(() => {
-    dismissPrePrompt();
-    onComplete('engage');
     trackPrePromptButtonClicked('marketing_consent', 'confirm');
-    showMarketingConsentToast(true);
     // This variant is shown only when OS permission is already granted, so no
     // OS prompt runs. Still initialize AUS notification preferences here —
     // otherwise later settings toggles no-op and Braze never gets notifications_*
     // attributes. Android < 13 with notifications on only ever sees this sheet.
     // Consent is recorded first, since marketing notifications follow it.
-    void enableMarketingConsent()
-      .catch(() => undefined)
-      .then(async () => {
-        await enableNotificationsInBackground(
+    const confirmConsent = async () => {
+      try {
+        await enableMarketingConsent();
+        showMarketingConsentToast(true);
+      } catch (error) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          'Failed to enable marketing consent from push pre-prompt',
+        );
+        toast({
+          severity: ToastSeverity.Danger,
+          title: strings('marketing_consent_sheet.error'),
+          hasNoTimeout: false,
+          showCloseButton: false,
+        });
+      } finally {
+        dismissPrePrompt();
+        onComplete('engage');
+        void enableNotificationsInBackground(
           nativeOsPermissionEnabled === true,
         );
-      });
+      }
+    };
+    void confirmConsent();
   }, [
     dismissPrePrompt,
     enableMarketingConsent,
