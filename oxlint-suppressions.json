@@ -24192,6 +24192,11 @@
       "count": 1
     }
   },
+  "tests/component-view/helpers/perpsMarginModeTestHelpers.ts": {
+    "typescript/unbound-method": {
+      "count": 9
+    }
+  },
   "tests/component-view/helpers/perpsViewTestHelpers.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
