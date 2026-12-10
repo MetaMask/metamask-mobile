@@ -2,8 +2,6 @@ import React, { useEffect } from 'react';
 import { AccessibilityInfo, StyleSheet, TouchableOpacity } from 'react-native';
 import {
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -29,9 +27,8 @@ import {
 } from '../../../utils/depositSupportReference';
 import { PredictDepositScreenTestIds } from '../PredictDepositScreen.testIds';
 
-// A BodyMd line is 24pt tall and the copy icon 12pt wide: 10pt above and
-// below and 16pt on each side make a 44pt target.
-const COPY_ICON_HIT_SLOP = { top: 10, bottom: 10, left: 16, right: 16 };
+// The copy icon is 20pt: 12pt on every side makes a 44pt target.
+const COPY_ICON_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 const styles = StyleSheet.create({
   referenceText: {
@@ -80,7 +77,11 @@ const DepositStateBody = ({
             size={IconSize.Xl}
             color={IconColor.SuccessDefault}
           />
-          <Text variant={TextVariant.HeadingMd} accessibilityRole="header">
+          <Text
+            variant={TextVariant.HeadingMd}
+            accessibilityRole="header"
+            className="text-center"
+          >
             {strings('predict.deposit.ready_to_trade')}
           </Text>
           <Text
@@ -103,37 +104,35 @@ const DepositStateBody = ({
             size={IconSize.Xl}
             color={IconColor.WarningDefault}
           />
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            gap={1}
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.WarningDefault}
+            className="text-center"
           >
-            <Text variant={TextVariant.BodyMd} color={TextColor.WarningDefault}>
-              {strings('predict_next.deposit.status.under_review_label')}{' '}
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.WarningDefault}
-                style={styles.referenceText}
-              >
-                {reference}
-              </Text>
-            </Text>
-            <TouchableOpacity
-              onPress={() => copySupportReference(reference)}
-              hitSlop={COPY_ICON_HIT_SLOP}
-              accessibilityRole="button"
-              accessibilityLabel={strings(
-                'predict_next.deposit.status.copy_reference',
-              )}
-              testID={PredictDepositScreenTestIds.UNDER_REVIEW_COPY}
+            {strings('predict_next.deposit.status.under_review_label')}{' '}
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.WarningDefault}
+              style={styles.referenceText}
             >
-              <Icon
-                name={IconName.Copy}
-                size={IconSize.Xs}
-                color={IconColor.WarningDefault}
-              />
-            </TouchableOpacity>
-          </Box>
+              {reference}
+            </Text>
+          </Text>
+          <TouchableOpacity
+            onPress={() => copySupportReference(reference)}
+            hitSlop={COPY_ICON_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={strings(
+              'predict_next.deposit.status.copy_reference',
+            )}
+            testID={PredictDepositScreenTestIds.UNDER_REVIEW_COPY}
+          >
+            <Icon
+              name={IconName.Copy}
+              size={IconSize.Md}
+              color={IconColor.WarningDefault}
+            />
+          </TouchableOpacity>
         </>
       );
     }
@@ -162,7 +161,11 @@ const DepositStateBody = ({
             size={IconSize.Xl}
             color={IconColor.IconAlternative}
           />
-          <Text variant={TextVariant.HeadingMd} accessibilityRole="header">
+          <Text
+            variant={TextVariant.HeadingMd}
+            accessibilityRole="header"
+            className="text-center"
+          >
             {strings('predict_next.deposit.status.cancelled')}
           </Text>
         </>
@@ -175,7 +178,11 @@ const DepositStateBody = ({
             size={IconSize.Xl}
             color={IconColor.IconAlternative}
           />
-          <Text variant={TextVariant.HeadingMd} accessibilityRole="header">
+          <Text
+            variant={TextVariant.HeadingMd}
+            accessibilityRole="header"
+            className="text-center"
+          >
             {strings('predict_next.deposit.processing_title')}
           </Text>
           <Text
