@@ -2114,7 +2114,7 @@ describe('MainNavigator', () => {
     );
   });
 
-  it('omits Social V1 screens for the control variant', () => {
+  it('registers Social V1 screens for the control variant when the leaderboard flag is on', () => {
     const stateWithSocialV1Control = {
       ...initialRootState,
       engine: {
@@ -2150,23 +2150,21 @@ describe('MainNavigator', () => {
       )
       .map((child) => child.props.name);
 
-    expect(screenNames).not.toContain(Routes.SOCIAL.V1);
-    expect(screenNames).not.toContain(Routes.SOCIAL.POST_COMPOSER);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MY_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
-    expect(screenNames).not.toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
-    expect(screenNames).not.toContain(Routes.SOCIAL.TRADER_SEARCH);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
-    expect(screenNames).not.toContain(
+    expect(screenNames).toContain(Routes.SOCIAL.V1);
+    expect(screenNames).toContain(Routes.SOCIAL.POST_COMPOSER);
+    expect(screenNames).toContain(Routes.SOCIAL.MY_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.V1_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
+    expect(screenNames).toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
+    expect(screenNames).toContain(Routes.SOCIAL.TRADER_SEARCH);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
+    expect(screenNames).toContain(
       Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
     );
-    expect(screenNames).not.toContain(
-      Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT,
-    );
-    expect(screenNames).not.toContain(Routes.SOCIAL.EDIT_AVATAR);
-    expect(screenNames).not.toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT);
+    expect(screenNames).toContain(Routes.SOCIAL.EDIT_AVATAR);
+    expect(screenNames).toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
   });
 
   describe('Rewards route placement across the Header & NavBar arms', () => {
@@ -2329,7 +2327,7 @@ describe('MainNavigator', () => {
         Routes.MONEY.ROOT,
         Routes.SOCIAL.TAB,
       ]);
-      expect(rootStackScreenNames(container)).not.toContain(Routes.SOCIAL.V1);
+      expect(rootStackScreenNames(container)).toContain(Routes.SOCIAL.V1);
     });
 
     it.each([
