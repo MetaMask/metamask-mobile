@@ -533,7 +533,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { isInitialized } = usePerpsConnection();
   const { subscribeToPrices, updatePositionTPSL } = usePerpsTrading();
   const { account, isInitialLoading: isLoadingAccount } = usePerpsLiveAccount({
-    providerId: orderProvider ?? undefined,
+    providerId: orderVenueId,
   });
 
   // Get order form state from context; balanceForValidation respects custom token amount when set
@@ -1465,7 +1465,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { minimumOrderAmount, maxOraclePriceDeviation } = useMinimumOrderAmount(
     {
       asset: orderForm.asset,
-      providerId: orderProvider ?? undefined,
+      providerId: orderVenueId,
     },
   );
 
