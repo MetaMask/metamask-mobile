@@ -239,6 +239,29 @@ describe('watchlist storage', () => {
       expect(mockStore.has(NOT_FOUND_KEY)).toBe(false);
     });
 
+    it('does not record the marker when a write lands during an in-flight 404 read', async () => {
+      let resolveGet: (value: null) => void = () => undefined;
+      mockCall.mockImplementation(async (action: string) =>
+        action === GET_ACTION
+          ? new Promise<null>((resolve) => {
+              resolveGet = resolve;
+            })
+          : undefined,
+      );
+
+      const staleRead = readFromTokenWatchList();
+      // Let the read reach its GET before the write lands.
+      await new Promise((resolve) => setImmediate(resolve));
+      await writeToTokenWatchList({
+        assets: ['eip155:1/erc20:0xabc'],
+        version: 1,
+      });
+      resolveGet(null);
+      await staleRead;
+
+      expect(mockStore.has(NOT_FOUND_KEY)).toBe(false);
+    });
+
     it('does not cache when there is no session profile', async () => {
       mockGetSessionProfileId.mockResolvedValue(undefined);
       mockCall.mockResolvedValue(null);

@@ -71,6 +71,13 @@ const clearNotFound = async (profileId: string | undefined): Promise<void> => {
   }
 };
 
+/**
+ * Bumped after every successful write. A read captures it before its GET and
+ * only records the "not found" marker if no write landed while the GET was in
+ * flight, so a stale 404 can't re-mark a watchlist that now exists.
+ */
+let writeGeneration = 0;
+
 export interface ReadFromTokenWatchListOptions {
   /**
    * Skip the on-device "no watchlist" marker and always ask user storage.
@@ -94,14 +101,20 @@ export async function readFromTokenWatchList({
     return EMPTY_BLOB;
   }
 
+  const generationAtStart = writeGeneration;
   const value = (await (Engine.controllerMessenger.call as CallableFunction)(
     GET_ASSETS_WATCHLIST_ACTION,
   )) as unknown;
 
   if (value === null || value === undefined) {
     // Mutation reads are followed by a write that creates the key, so only
-    // normal reads record the marker.
-    if (profileId && !bypassNotFoundCache) {
+    // normal reads record the marker. Skip it too if a write finished while
+    // this GET was in flight: the 404 is already out of date.
+    if (
+      profileId &&
+      !bypassNotFoundCache &&
+      writeGeneration === generationAtStart
+    ) {
       await markNotFound(profileId);
     }
     return EMPTY_BLOB;
@@ -122,6 +135,7 @@ export async function writeToTokenWatchList(
     validated,
     CLIENT_TYPE,
   );
+  writeGeneration += 1;
   // The key now exists server-side, so future reads will be 200, not 404.
   await clearNotFound(await getSessionProfileId());
 }
