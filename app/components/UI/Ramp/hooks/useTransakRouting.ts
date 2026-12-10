@@ -363,9 +363,11 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
           );
         }
       } catch (error) {
-        if (error instanceof LimitExceededError) {
-          // Surfaced to the Headless Host as recoverable data, not a terminal
-          // failure - intentionally no RAMPS_ORDER_FAILED here.
+        if (error instanceof LimitExceededError || isHttpUnauthorized(error)) {
+          // Surfaced to the caller unchanged: LimitExceededError is
+          // recoverable limit data for the Headless Host, and 401 triggers
+          // re-authentication in routeAfterAuthentication. Neither is a
+          // terminal failure, so intentionally no RAMPS_ORDER_FAILED here.
           throw error;
         }
         if (headlessSessionId) {
@@ -606,10 +608,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
             );
           }
           closeSession(headlessSessionId, { reason: 'completed' });
-          // @ts-expect-error `pop` exists on the parent stack navigator at
-          // runtime but is not surfaced on the generic `NavigationProp`
-          // type returned by `getParent()`.
-          navigation.getParent()?.pop();
+          dismissActiveHeadlessFlow();
 
           // TRAM-3691: a widget payment that came back terminal-failed must NOT
           // report as confirmed/placed. Emit the terminal failure instead — the
@@ -657,10 +656,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
           // orderId (from the callback URL) is the provider order id (TRAM-3696).
           emitHeadlessOrderFailed(error, undefined, orderId);
           if (failSession(headlessSessionId, error)) {
-            // @ts-expect-error `pop` exists on the parent stack navigator at
-            // runtime but is not surfaced on the generic `NavigationProp`
-            // type returned by `getParent()`.
-            navigation.getParent()?.pop();
+            dismissActiveHeadlessFlow();
           }
         }
         return;
@@ -935,7 +931,10 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
               }
               return true;
             } catch (error) {
-              if (error instanceof LimitExceededError) {
+              if (
+                error instanceof LimitExceededError ||
+                isHttpUnauthorized(error)
+              ) {
                 throw error;
               }
               throw new Error(
