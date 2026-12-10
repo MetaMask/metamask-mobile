@@ -865,7 +865,7 @@ describe('PredictDepositScreen', () => {
     expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
   });
 
-  it('uses the catalog minimum and request precision on the keypad', async () => {
+  it('uses the catalog minimum but keeps the keypad to whole cents', async () => {
     mockFunding({});
     configurePredictNextCatalog({
       ...KALSHI_STATIC_VENUE_CATALOG,
@@ -886,10 +886,17 @@ describe('PredictDepositScreen', () => {
       'The minimum deposit is $2.125.',
     );
 
+    // The signing request takes integer cents, so a third decimal is ignored
+    // even though the catalog advertises three.
     fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('5')));
-    expect(view.getByTestId(TestIds.CONTINUE)).toBeEnabled();
-    fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('9')));
-    expect(view.getByTestId(TestIds.AMOUNT)).toHaveTextContent('$2.125');
+    expect(view.getByTestId(TestIds.AMOUNT)).toHaveTextContent('$2.12');
+    expect(view.getByTestId(TestIds.AMOUNT)).not.toHaveTextContent('$2.125');
+    expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+    view.unmount();
+
+    const next = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    await typeAmount(next, '2.13');
+    expect(next.getByTestId(TestIds.CONTINUE)).toBeEnabled();
   });
 
   it('shows the open deposit instead of starting another, and cancels it on request', async () => {

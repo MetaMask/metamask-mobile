@@ -192,30 +192,46 @@ export const paysPlan = (
   );
 };
 
-/** Cancels a deposit the app will not pay, and answers whether it did. Best
- * effort: an open deposit left behind blocks only the next one, which then
- * offers Cancel. A caller that still holds the deposit keeps it when this
- * answers false, so it can cancel it again. */
-export const cancelQuietly = async (
-  deps: Pick<DepositWorkflowDeps, 'logError' | 'getTransactions'> & {
-    funding: Pick<DepositFunding, 'getDeposit' | 'cancelDeposit'>;
-  },
+/** What a quiet cancel did, and the deposit as it last read it, if it read
+ * one: the cancelled deposit, or the live one when the cancel did not go
+ * through. */
+export interface QuietCancelResult {
+  cancelled: boolean;
+  latest?: PredictDepositOperation;
+}
+
+type QuietCancelDeps = Pick<
+  DepositWorkflowDeps,
+  'logError' | 'getTransactions'
+> & {
+  funding: Pick<DepositFunding, 'getDeposit' | 'cancelDeposit'>;
+};
+
+/** Cancels a deposit the app will not pay, and answers whether it did, with
+ * the deposit as last read. Best effort: an open deposit left behind blocks
+ * only the next one, which then offers Cancel. A caller that still holds the
+ * deposit should keep `latest` when this did not cancel, so it shows the live
+ * state and can cancel it again. */
+export const cancelDepositQuietly = async (
+  deps: QuietCancelDeps,
   deposit: PredictDepositOperation,
   beforeCancel?: (latest: PredictDepositOperation) => boolean,
-): Promise<boolean> => {
+): Promise<QuietCancelResult> => {
   if (!isCancellableDeposit(deposit)) {
-    return false;
+    return { cancelled: false };
   }
   const { operationId } = deposit;
+  let observed: PredictDepositOperation | undefined;
   try {
     const latest = await readExactDeposit(deps.funding, operationId);
+    observed = latest;
     if (
       !isCancellableDeposit(latest) ||
       (latest.actions !== undefined && !deps.getTransactions) ||
       beforeCancel?.(latest) === false ||
       hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
     ) {
-      return false;
+      return { cancelled: false, latest };
     }
     const cancelled = await deps.funding.cancelDeposit(operationId);
     if (
@@ -224,22 +240,31 @@ export const cancelQuietly = async (
       cancelled.txHash === null &&
       !hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
     ) {
-      return true;
+      return { cancelled: true, latest: cancelled };
     }
   } catch (error) {
     deps.logError(error, 'PredictNext: failed to cancel an unpaid deposit');
   }
   // A race, disappearance or a lost response is not authority to replace.
   try {
-    await readExactDeposit(deps.funding, operationId);
+    observed = await readExactDeposit(deps.funding, operationId);
   } catch (error) {
     deps.logError(
       error,
       'PredictNext: failed to read the deposit after cancellation',
     );
   }
-  return false;
+  return { cancelled: false, latest: observed };
 };
+
+/** {@link cancelDepositQuietly} for callers that only need to know whether
+ * the deposit was cancelled. */
+export const cancelQuietly = async (
+  deps: QuietCancelDeps,
+  deposit: PredictDepositOperation,
+  beforeCancel?: (latest: PredictDepositOperation) => boolean,
+): Promise<boolean> =>
+  (await cancelDepositQuietly(deps, deposit, beforeCancel)).cancelled;
 
 /** Reads a deposit again while the venue prepares its address. */
 export const awaitFundingPlan = async (
@@ -567,14 +592,9 @@ export const continueDeposit = async (
       error: toPredictError(error),
     };
   }
-  if (
-    latest.status !== 'awaiting_transfer' &&
-    !isPendingDepositAddress(latest)
-  ) {
-    if (latest.status === 'processing' || latest.status === 'under_review') {
-      return { kind: 'in_progress', deposit: latest };
-    }
-    return { kind: 'already_resolved', deposit: latest };
+  const settled = settledOutcome(latest);
+  if (settled) {
+    return settled;
   }
   latest = await awaitFundingPlan(deps, latest);
   if (!isSameUsdAmount(deposit.amount, latest.amount)) {
@@ -586,8 +606,9 @@ export const continueDeposit = async (
     deps.newClientOperationId &&
     deps.getTransactions &&
     deps.network &&
-    deps.executor &&
-    (await cancelQuietly(
+    deps.executor
+  ) {
+    const cancel = await cancelDepositQuietly(
       deps,
       latest,
       (fresh) =>
@@ -598,22 +619,50 @@ export const continueDeposit = async (
           fresh.operationId,
         ) &&
         isSameUsdAmount(fresh.amount, deposit.amount),
-    ))
-  ) {
-    if (hasDepositDispatch(deps.getTransactions(), latest)) {
-      const observed = await readExactDeposit(
-        deps.funding,
-        latest.operationId,
-      ).catch(() => latest);
-      return { kind: 'in_progress', deposit: observed };
+    );
+    if (cancel.cancelled) {
+      if (hasDepositDispatch(deps.getTransactions(), latest)) {
+        const current = latest;
+        const observed = await readExactDeposit(
+          deps.funding,
+          current.operationId,
+        ).catch(() => current);
+        return { kind: 'in_progress', deposit: observed };
+      }
+      return startDeposit(deps, {
+        amount: deposit.amount,
+        clientOperationId: deps.newClientOperationId(deposit.amount),
+      });
     }
-    return startDeposit(deps, {
-      amount: deposit.amount,
-      clientOperationId: deps.newClientOperationId(deposit.amount),
-    });
+    // The cancel did not go through: answer with the deposit as it reads
+    // now, not as it read before the attempt.
+    if (cancel.latest) {
+      latest = cancel.latest;
+      const resolved = settledOutcome(latest);
+      if (resolved) {
+        return resolved;
+      }
+    }
   }
   return payIfReady(deps, latest, deposit.amount);
 };
+
+/** The outcome for a deposit that no longer waits for its transfer, or
+ * undefined while it does. */
+function settledOutcome(
+  deposit: PredictDepositOperation,
+): DepositOutcome | undefined {
+  if (
+    deposit.status === 'awaiting_transfer' ||
+    isPendingDepositAddress(deposit)
+  ) {
+    return undefined;
+  }
+  if (deposit.status === 'processing' || deposit.status === 'under_review') {
+    return { kind: 'in_progress', deposit };
+  }
+  return { kind: 'already_resolved', deposit };
+}
 
 async function payIfReady(
   deps: DepositWorkflowDeps,

@@ -34,6 +34,10 @@ export interface PayDepositSession {
   /** The deposit the last Continue created. It may still wait for its
    * address. */
   deposit?: PredictDepositOperation;
+  /** Continue created `deposit` for this session. A deposit adopted from a
+   * `DEPOSIT_IN_PROGRESS` conflict is not the session's: an amount edit
+   * never cancels it. */
+  ownsDeposit?: boolean;
   /** The deposit's checked Funding Plan, set once the transfer pays it. */
   plan?: PredictFundingPlan;
   /** Add funds rejected the last plan. A successful Continue clears this. */
@@ -46,6 +50,7 @@ export type PayDepositSessionUpdate = Partial<
     | 'clientOperation'
     | 'deposit'
     | 'knownOperationId'
+    | 'ownsDeposit'
     | 'plan'
     | 'planInvalidated'
   >

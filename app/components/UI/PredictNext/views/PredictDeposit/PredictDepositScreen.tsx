@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AccessibilityInfo } from 'react-native';
 import {
   type RouteProp,
@@ -181,8 +187,19 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const catalogPolicy = isEnvironmentReady
     ? environmentResolution.amountPolicy
     : undefined;
-  const amountPolicy = catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY;
-  const { amountDecimals } = amountPolicy;
+  // The signing request always uses integer cents, even if the catalog
+  // advertises finer precision, so the keypad stops at two decimals.
+  const amountDecimals = Math.min(
+    (catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY).amountDecimals,
+    2,
+  );
+  const amountPolicy = useMemo(
+    () => ({
+      ...(catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY),
+      amountDecimals,
+    }),
+    [catalogPolicy, amountDecimals],
+  );
   const environment = isEnvironmentReady
     ? environmentResolution.environment
     : undefined;
@@ -473,7 +490,9 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       ? strings('predict_next.deposit.pay_errors.minimum', {
           amount: formatUsd(
             catalogPolicy.minimumAmount,
-            Math.max(2, amountDecimals),
+            // The catalog's own precision: rounding could show a minimum
+            // the keypad still refuses.
+            Math.max(2, catalogPolicy.amountDecimals),
           ),
         })
       : strings('predict_next.deposit.minimum');

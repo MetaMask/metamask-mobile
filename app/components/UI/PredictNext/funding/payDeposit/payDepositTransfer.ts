@@ -27,6 +27,7 @@ import {
 import {
   awaitFundingPlan,
   isAmbiguousDepositCreate,
+  cancelDepositQuietly,
   cancelQuietly,
   paysPlan,
   readExactDeposit,
@@ -276,7 +277,7 @@ async function prepareTransfer(
     clientOperation: undefined,
   });
   if (canReplacePlan(run, latest)) {
-    const cancelled = await cancelQuietly(
+    const cancel = await cancelDepositQuietly(
       deps,
       latest,
       (fresh) =>
@@ -289,9 +290,13 @@ async function prepareTransfer(
         ) &&
         canReplacePlan(run, fresh),
     );
-    if (!cancelled) {
+    if (!cancel.cancelled) {
       if (!deps.getSession(transactionId)) {
         throw new PayDepositContinueError('dismissed');
+      }
+      // Keep the deposit as it reads after the attempt, not before it.
+      if (cancel.latest) {
+        deps.updateSession(transactionId, { deposit: cancel.latest });
       }
       throw new PayDepositContinueError('in_progress');
     }
@@ -304,6 +309,14 @@ async function prepareTransfer(
     const replacement = await openDeposit(run, true);
     await acceptPlan(run, await awaitFundingPlan(deps, replacement));
     return;
+  }
+  // Another open deposit for a different amount is not this session's to
+  // replace or pay: it is a deposit in progress, not a plan mismatch.
+  if (
+    !isSameUsdAmount(latest.amount, amount) &&
+    deps.getSession(transactionId)?.ownsDeposit !== true
+  ) {
+    throw new PayDepositContinueError('in_progress');
   }
   await acceptPlan(run, latest);
 }
@@ -439,12 +452,17 @@ function canReplacePlan(
     return false;
   }
   if (deposit.next?.kind === 'wait') {
+    if (deposit.next.reason === 'plan_closed') {
+      return (
+        isSameUsdAmount(deposit.amount, run.amount) ||
+        isOwnAmountEdit(run, deposit)
+      );
+    }
     return (
-      (deposit.next.reason === 'plan_closed' ||
-        (deposit.next.reason === undefined &&
-          deposit.actions === undefined &&
-          deposit.serverTime === undefined &&
-          !isPendingDepositAddress(deposit))) &&
+      deposit.next.reason === undefined &&
+      deposit.actions === undefined &&
+      deposit.serverTime === undefined &&
+      !isPendingDepositAddress(deposit) &&
       isSameUsdAmount(deposit.amount, run.amount)
     );
   }
@@ -452,15 +470,27 @@ function canReplacePlan(
     return false;
   }
   if (!isSameUsdAmount(deposit.amount, run.amount)) {
-    const previous = run.session.deposit;
     return (
-      previous?.operationId === deposit.operationId &&
-      isSameUsdAmount(previous.amount, deposit.amount) &&
+      isOwnAmountEdit(run, deposit) &&
       isSameUsdAmount(deposit.next.amount, deposit.amount)
     );
   }
   const expected = run.expectation();
   return isDepositPlanPastCutoff(deposit, expected, expected.now);
+}
+
+/** The user changed the amount of a deposit this session created. A deposit
+ * adopted from a conflict is never replaced for a different amount. */
+function isOwnAmountEdit(
+  run: ContinueRun,
+  deposit: PredictDepositOperation,
+): boolean {
+  const previous = run.session.deposit;
+  return (
+    run.session.ownsDeposit === true &&
+    previous?.operationId === deposit.operationId &&
+    isSameUsdAmount(previous.amount, deposit.amount)
+  );
 }
 
 async function readForContinue(
@@ -511,12 +541,16 @@ async function openDeposit(
         throw new PayDepositContinueError('in_progress');
       }
       const existing = await readForContinue(run, operationId);
+      // Set before `ensureOpen`, which keeps the deposit when superseded.
+      deps.updateSession(transactionId, { ownsDeposit: false });
       await ensureOpen(existing);
       deps.updateSession(transactionId, { deposit: existing });
       return existing;
     }
     throw new PayDepositContinueError(failureForPrepareError(error));
   }
+  // Set before `ensureOpen`, which keeps the deposit when superseded.
+  deps.updateSession(transactionId, { ownsDeposit: true });
   await ensureOpen(deposit);
   deps.updateSession(transactionId, {
     deposit,

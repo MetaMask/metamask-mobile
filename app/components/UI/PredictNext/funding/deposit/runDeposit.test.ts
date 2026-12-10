@@ -750,6 +750,39 @@ describe('canReuseClientOperationId', () => {
 });
 
 describe('continueDeposit', () => {
+  it('answers with the deposit as read after a failed cancel of a closed plan', async () => {
+    const stale = awaitingTransfer();
+    const closed: PredictDepositOperation = {
+      ...stale,
+      depositAddress: null,
+      next: { kind: 'wait', reason: 'plan_closed' },
+      actions: { cancellable: true, resumable: false },
+    };
+    const observed = transferReported();
+    const { deps, funding, executor } = setup({
+      funding: {
+        getDeposit: jest
+          .fn()
+          .mockResolvedValueOnce(closed)
+          .mockResolvedValueOnce(closed)
+          .mockResolvedValueOnce(observed),
+        cancelDeposit: jest.fn(async () => {
+          throw new Error('offline');
+        }),
+      },
+    });
+    deps.newClientOperationId = jest.fn(() => CLIENT_OPERATION_ID);
+    deps.getTransactions = jest.fn(() => []);
+
+    await expect(continueDeposit(deps, stale)).resolves.toStrictEqual({
+      kind: 'in_progress',
+      deposit: observed,
+    });
+    expect(funding.getDeposit).toHaveBeenCalledTimes(3);
+    expect(funding.prepareDeposit).not.toHaveBeenCalled();
+    expect(executor.send).not.toHaveBeenCalled();
+  });
+
   it('does not pay the stale address on a closed plan', async () => {
     const stale = awaitingTransfer();
     const latest: PredictDepositOperation = {

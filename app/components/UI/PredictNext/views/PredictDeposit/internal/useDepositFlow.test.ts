@@ -127,6 +127,45 @@ describe('useDepositFlow', () => {
     Engine.context.TransactionController.state.transactions = [];
   });
 
+  describe('cancelOpenDeposit', () => {
+    it('cancels on the backend even without a Funding Wallet', async () => {
+      const deposit = makeDeposit();
+      jest.mocked(Engine.controllerMessenger.call).mockImplementation((async (
+        action: string,
+      ) => {
+        if (action === 'PredictFundingService:getDeposit') {
+          return deposit;
+        }
+        if (action === 'PredictFundingService:cancelDeposit') {
+          return { ...deposit, status: 'cancelled', next: null };
+        }
+        return undefined;
+      }) as unknown as typeof Engine.controllerMessenger.call);
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: undefined,
+            fundingWallet: undefined,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let cancelled: boolean | undefined;
+      await act(async () => {
+        cancelled = await result.current.cancelOpenDeposit(deposit);
+      });
+
+      expect(cancelled).toBe(true);
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'PredictFundingService:cancelDeposit',
+        VENUE_ID,
+        deposit.operationId,
+      );
+    });
+  });
+
   describe('hasSubmittedTransfer', () => {
     it('treats an uncertain direct failure as dispatched but not a proven direct revert', () => {
       const deposit = makeDeposit();
