@@ -177,7 +177,7 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
     blockedProfileIds,
     blockedCommentIds,
     isLoading: isCheckingBlocks,
-    hasProfileBlocks,
+    hasLoadedProfileBlocks,
   } = useSocialBlockLists();
   const authorIsBlocked = blockedProfileIds.has(
     post?.item.author.id ?? traderId ?? '',
@@ -188,7 +188,7 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
   // A loaded post that is hidden locally still names its author; the URL's
   // traderId is only a fallback for when no post loaded.
   const unavailableAuthorId =
-    unavailable && hasProfileBlocks && !authorIsBlocked && isOnline
+    unavailable && hasLoadedProfileBlocks && !authorIsBlocked && isOnline
       ? (post?.item.author.id ?? traderId)
       : undefined;
   const { profile } = useTraderProfile(unavailableAuthorId ?? '');

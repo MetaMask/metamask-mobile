@@ -103,6 +103,18 @@ describe('handleSocialPostPageUrl', () => {
     });
   });
 
+  it('holds the pending entry before opening Social onboarding', () => {
+    jest.mocked(selectProfileControllerLinkedEvmAddress).mockReturnValue(null);
+
+    handleSocialPostPageUrl({ actionPath });
+
+    const setPendingOrder = jest.mocked(setPendingSocialEntry).mock
+      .invocationCallOrder[0];
+    const onboardingOrder = jest.mocked(navigateToSocialOnboarding).mock
+      .invocationCallOrder[0];
+    expect(setPendingOrder).toBeLessThan(onboardingOrder);
+  });
+
   it('falls back to Social home without Social V1 access', () => {
     jest.mocked(selectHasSocialV1Access).mockReturnValue(false);
 

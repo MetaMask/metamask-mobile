@@ -366,7 +366,7 @@ const resolveUniversalLinkRoute = (
       case 'trader':
         return DeepLinkRoute.SOCIAL_TRADER;
       case 'post-page':
-        return DeepLinkRoute.SOCIAL_POST;
+        return DeepLinkRoute.SOCIAL_POST_PAGE;
       default:
         return DeepLinkRoute.TOP_TRADERS;
     }

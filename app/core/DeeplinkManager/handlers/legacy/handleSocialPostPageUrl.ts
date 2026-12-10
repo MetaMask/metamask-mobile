@@ -61,13 +61,14 @@ export const handleSocialPostPageUrl = ({
       ReduxService.store.getState(),
     );
     if (isSocialProfileOnboardingRequired(linkedAddress)) {
-      // Same pending entry used by useRequireSocialProfileOnboarding.
+      // Same order as useRequireSocialProfileOnboarding: hold the pending
+      // entry first, so it is set before onboarding reads it.
+      setPendingSocialEntry(openPost);
       navigateToSocialOnboarding(
         (name: string, onboardingParams?: object) =>
           navigation.navigate(name, onboardingParams),
         { trigger: SocialEvent.OnboardingTrigger.DEEPLINK },
       );
-      setPendingSocialEntry(openPost);
       return;
     }
 
