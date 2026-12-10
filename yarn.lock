@@ -10568,9 +10568,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/keyring-controller@npm:28.2.2":
-  version: 28.2.2
-  resolution: "@metamask/keyring-controller@npm:28.2.2"
+"@metamask/keyring-controller@npm:^28.0.0, @metamask/keyring-controller@npm:^28.1.0, @metamask/keyring-controller@npm:^28.2.0, @metamask/keyring-controller@npm:^28.2.2, @metamask/keyring-controller@npm:^28.3.0":
+  version: 28.3.0
+  resolution: "@metamask/keyring-controller@npm:28.3.0"
   dependencies:
     "@ethereumjs/util": "npm:^10.1.3"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -10589,7 +10589,7 @@ __metadata:
     immer: "npm:^11.2.14"
     lodash-es: "npm:^4.18.1"
     ulid: "npm:^2.4.0"
-  checksum: 10/70ce1479fec33ba7a15e8659cadb3d7128b416887632d54753cd747979f1d6e28ffd0b32fdb63399e83aa0729e1398ee48d8bf3370aa52a274ba473022fe238a
+  checksum: 10/802265fdf836e50316e3ac023a5e560f8837136a86e64e0631a8d7ae579c91fa8e850df1fbc58588c6578aa2507ee19d2b782f47fe521cf60e2a146553326c4f
   languageName: node
   linkType: hard
 

@@ -5,6 +5,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
+import { StatusTypes } from '@metamask/bridge-controller';
 import {
   MUSD_TOKEN_ADDRESS,
   MUSD_TOKEN_ADDRESS_BY_CHAIN,
@@ -27,6 +28,7 @@ import {
   getMMPayChainIds,
   resolveMoneyDepositIntent,
 } from './moneyTransactionGuards';
+import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 
 jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectPrimaryMoneyAccount: jest.fn(() => ({
@@ -650,8 +652,11 @@ describe('isBridgeActivity', () => {
     Engine.context.BridgeStatusController.state.txHistory = {
       'bridge-1': {
         depositTxMeta: { batchId },
-        status: { srcChain: { chainId: 1, txHash: '0xabc' } },
-      },
+        status: {
+          srcChain: { chainId: 1, txHash: '0xabc' },
+          status: StatusTypes.COMPLETE,
+        },
+      } as unknown as BridgeHistoryItem,
     };
 
     expect(isBridgeActivity({ ...baseTx, batchId })).toBe(true);

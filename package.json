@@ -203,7 +203,6 @@
     "cacache@npm:19.0.1/tar": "^8.0.2",
     "@tanstack/query-core": "5.103.2",
     "@tanstack/react-query": "5.103.2",
-    "@metamask/keyring-controller": "28.2.2",
     "@metamask/network-controller": "^38.0.0",
     "@metamask/analytics-controller": "^4.3.0",
     "@metamask/transaction-controller": "^74.9.0",

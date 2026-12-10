@@ -161,7 +161,7 @@ describe('useBridgeToastRegistrations', () => {
           success: jest.fn(),
           failed: jest.fn(),
         },
-      } as MoneyToastOptionsConfig,
+      } as unknown as MoneyToastOptionsConfig,
     });
   });
 
