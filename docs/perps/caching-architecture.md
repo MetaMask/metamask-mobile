@@ -35,6 +35,7 @@ Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `PerpsStreamMan
 - `clearCache()` drops the cache, unsubscribes, and sends each subscriber its empty value so it shows loading.
 - `clearAllChannels()` reconnects every channel, then requests a user snapshot. Caches are kept, except `topOfBook` and `focusedPrice`, which clear and send their empty value.
 - `retryOrderStreams()` clears and reconnects `orders` and `fills` after a trading-key failure.
+- `topOfBook` drops ticks that repeat the cached best bid, ask and spread; the venue resends the book far more often than its top changes. `subscribeToSymbol` takes an optional `throttleMs` (the Pro order form uses `PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS`).
 
 Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `StreamChannel.pause`, `resume`, `clearCache`, `TopOfBookStreamChannel.reconnect`, `FocusedPriceStreamChannel.reconnect`, `PerpsStreamManager.clearAllChannels`, `retryOrderStreams`; `app/components/UI/Perps/providers/channels/CandleStreamChannel.ts` `pause`, `resume`; `app/components/UI/Perps/adapters/mobileInfrastructure.ts` `createStreamManagerAdapter`.
 

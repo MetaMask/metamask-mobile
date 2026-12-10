@@ -35,7 +35,6 @@ export const FAST_ORDER_BOOK_LEVELS = 5;
  */
 export const ORDER_BOOK_AGGREGATED_LEVELS = 20;
 
-/** Currency the metric column is denominated in. */
 /**
  * Whether two ladder levels show the same figures. Live books arrive as new
  * objects on every tick, so rows compare by value to skip unchanged levels.
@@ -58,6 +57,7 @@ export function isSameOrderBookLevel(
   );
 }
 
+/** Currency the metric column is denominated in. */
 export type OrderBookListCurrency = 'base' | 'usd';
 
 /** Metric shown in the value column: per-level size or cumulative total. */

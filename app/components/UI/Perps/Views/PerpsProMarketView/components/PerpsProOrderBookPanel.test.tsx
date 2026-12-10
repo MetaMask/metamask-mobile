@@ -785,11 +785,12 @@ describe('PerpsProOrderBookPanel', () => {
     view: ReturnType<typeof renderWithProvider>,
     rowTestID: string,
   ) => {
-    const { left, right } = StyleSheet.flatten(
+    // Bars span the row and scale from the pinned edge.
+    const { transformOrigin } = StyleSheet.flatten(
       view.getByTestId(`${rowTestID}-depth-bar`).props.style,
     );
 
-    return { left, right };
+    return transformOrigin;
   };
 
   const renderLadder = (position: 'left' | 'right') => {
@@ -833,35 +834,33 @@ describe('PerpsProOrderBookPanel', () => {
   it('grows the depth bars from the left edge when the book is pinned left', () => {
     const view = renderLadder('left');
 
-    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toEqual({
-      left: 0,
-      right: undefined,
-    });
-    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toEqual({
-      left: 0,
-      right: undefined,
-    });
+    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toBe('left');
+    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toBe('left');
   });
 
   it('grows the depth bars from the right edge when the book is pinned right', () => {
     const view = renderLadder('right');
 
-    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toEqual({
-      left: undefined,
-      right: 0,
-    });
-    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toEqual({
-      left: undefined,
-      right: 0,
-    });
+    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toBe('right');
+    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toBe('right');
   });
 
+  // The bar's share of the row: its horizontal scale.
   const getDepthBarWidth = (
     view: ReturnType<typeof renderWithProvider>,
     rowTestID: string,
-  ) =>
-    StyleSheet.flatten(view.getByTestId(`${rowTestID}-depth-bar`).props.style)
-      .width;
+  ): number | undefined => {
+    const { transform } = StyleSheet.flatten(
+      view.getByTestId(`${rowTestID}-depth-bar`).props.style,
+    );
+    const scale = Array.isArray(transform)
+      ? transform.find(
+          (entry): entry is { scaleX: number } =>
+            typeof entry === 'object' && entry !== null && 'scaleX' in entry,
+        )
+      : undefined;
+    return scale?.scaleX;
+  };
 
   // TAT-3966: the bar has to measure whatever the value column is showing.
   // The ask rows are the ones that can tell the two apart. Asks render
@@ -875,11 +874,11 @@ describe('PerpsProOrderBookPanel', () => {
     const view = renderLadder('right');
 
     // Cumulative totals 3.0 and 1.2 against the ladder's 3.5 maximum total.
-    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBe(
-      `${(3.0 / 3.5) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBeCloseTo(
+      3.0 / 3.5,
     );
-    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBe(
-      `${(1.2 / 3.5) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBeCloseTo(
+      1.2 / 3.5,
     );
   });
 
@@ -889,11 +888,11 @@ describe('PerpsProOrderBookPanel', () => {
 
     // Own sizes 1.8 and 1.2 against the largest single size, 2.0 — not the
     // 3.0/3.5 and 1.2/3.5 their cumulative totals would give.
-    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBe(
-      `${(1.8 / 2.0) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBeCloseTo(
+      1.8 / 2.0,
     );
-    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBe(
-      `${(1.2 / 2.0) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBeCloseTo(
+      1.2 / 2.0,
     );
   });
 

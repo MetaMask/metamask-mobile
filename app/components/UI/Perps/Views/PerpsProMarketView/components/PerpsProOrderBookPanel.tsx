@@ -584,9 +584,28 @@ const PerpsProOrderBookPanel = ({
   // One shared price format for the whole ladder, derived from the grouping
   // step — see `getOrderBookPriceFormat` for why per-row magnitude formatting
   // is not usable here.
-  const priceFormat = useMemo(
+  const computedPriceFormat = useMemo(
     () => getOrderBookPriceFormat(currentGrouping, midPriceValue, szDecimals),
     [currentGrouping, midPriceValue, szDecimals],
+  );
+  // Ladder rows compare props by identity. The mid price moves on most ticks
+  // while the format's figures stay the same, so keep one object until they
+  // change; a new object every tick re-rendered every row.
+  const priceDivisor = computedPriceFormat?.divisor;
+  const priceSuffix = computedPriceFormat?.suffix;
+  const priceDecimals = computedPriceFormat?.decimals;
+  const priceFormat = useMemo<OrderBookPriceFormat | null>(
+    () =>
+      priceDivisor === undefined ||
+      priceSuffix === undefined ||
+      priceDecimals === undefined
+        ? null
+        : {
+            divisor: priceDivisor,
+            suffix: priceSuffix,
+            decimals: priceDecimals,
+          },
+    [priceDivisor, priceSuffix, priceDecimals],
   );
 
   const handleSelectPrice = useCallback(
