@@ -29,6 +29,11 @@ import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
+import { usePredictDepositConfirmation } from '../../../../UI/PredictNext';
+import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { usePredictDepositAccountAlert } from './usePredictDepositAccountAlert';
+import { usePredictDepositMinimumAlert } from './usePredictDepositMinimumAlert';
+import { usePredictDepositPlanAlert } from './usePredictDepositPlanAlert';
 import { useWatchOnlyAccountAlert } from './useWatchOnlyAccountAlert';
 
 function useSignatureAlerts(): Alert[] {
@@ -66,6 +71,13 @@ function useTransactionAlerts(): Alert[] {
   const mmPayHardwareAccountAlert = useMMPayHardwareAccountAlert();
   const suggestedGasFeeHighAlert = useSuggestedGasFeeHighAlert();
   const lighterAccountLookupAlert = useLighterAccountLookupAlert();
+  const transactionMeta = useTransactionMetadataRequest();
+  const deposit = usePredictDepositConfirmation(transactionMeta);
+  const predictAccountAlert = usePredictDepositAccountAlert(deposit);
+  const predictMinimumAlert = usePredictDepositMinimumAlert(
+    deposit.isPredictDeposit ? deposit.minimumAmountUsd : undefined,
+  );
+  const predictPlanAlert = usePredictDepositPlanAlert(deposit);
 
   return useMemo(
     () => [
@@ -92,6 +104,9 @@ function useTransactionAlerts(): Alert[] {
       ...tokenContractAlert,
       ...accountNoFundsAlert,
       ...mmPayHardwareAccountAlert,
+      ...predictAccountAlert,
+      ...predictMinimumAlert,
+      ...predictPlanAlert,
       ...lighterAccountLookupAlert,
     ],
     [
@@ -118,6 +133,9 @@ function useTransactionAlerts(): Alert[] {
       tokenContractAlert,
       accountNoFundsAlert,
       mmPayHardwareAccountAlert,
+      predictAccountAlert,
+      predictMinimumAlert,
+      predictPlanAlert,
       lighterAccountLookupAlert,
     ],
   );
