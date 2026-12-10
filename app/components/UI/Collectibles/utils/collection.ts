@@ -1,17 +1,23 @@
 import { strings } from '../../../../../locales/i18n';
+import { buybackWindowMs, hourMs, minuteMs } from '../Collectibles.constants';
+import {
+  parseBaseUnits,
+  usdFromBaseUnits,
+} from '../providers/pack-partner/utils/format';
 import type { CollectiblesCard } from '../types/collectibles';
-
-const minuteMs = 60 * 1000;
-const hourMs = 60 * minuteMs;
-const buybackWindowMs = 72 * hourMs;
-const usdcBaseUnits = 1e6;
 
 const getAcquiredAtMs = (card: CollectiblesCard) =>
   card.acquiredAt ? Date.parse(card.acquiredAt) || 0 : 0;
 
 export const getCollectionValue = (cards: CollectiblesCard[]) =>
-  cards.reduce((total, card) => total + Number(card.insuredValue ?? 0), 0) /
-  usdcBaseUnits;
+  usdFromBaseUnits(
+    cards
+      .reduce(
+        (total, card) => total + parseBaseUnits(card.insuredValue ?? ''),
+        0n,
+      )
+      .toString(),
+  );
 
 export const sortNewestFirst = (cards: CollectiblesCard[]) =>
   [...cards].sort((a, b) => getAcquiredAtMs(b) - getAcquiredAtMs(a));

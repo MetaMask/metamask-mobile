@@ -1,6 +1,7 @@
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
@@ -47,17 +48,49 @@ describe('CollectionView', () => {
     ).toHaveTextContent('$687.00');
   });
 
-  it('reads "All prices · Newest" by default', () => {
+  it('shows the item count and the sort', () => {
     render(<CollectionView />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
     ).toHaveTextContent(
       strings('collectibles.packs.filter_sort', {
-        filter: strings('collectibles.packs.all_prices'),
+        filter: strings('collectibles.collection.item_count', {
+          count: 5,
+          formattedCount: '5',
+        }),
         sort: strings('collectibles.collection.newest'),
       }),
     );
+  });
+
+  it('counts only the cards matching the search', () => {
+    render(<CollectionView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      'magna',
+    );
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
+    ).toHaveTextContent(
+      strings('collectibles.packs.filter_sort', {
+        filter: strings('collectibles.collection.item_count', {
+          count: 1,
+          formattedCount: '1',
+        }),
+        sort: strings('collectibles.collection.newest'),
+      }),
+    );
+  });
+
+  it('shows the search placeholder', () => {
+    render(<CollectionView />);
+
+    expect(
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
+    ).toBeOnTheScreen();
   });
 
   it('filters the cards by name as the user types', () => {

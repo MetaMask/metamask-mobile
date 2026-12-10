@@ -67,6 +67,11 @@ describe('searchCardsByName', () => {
     ).toEqual(['a']);
   });
 
+  it('matches only the exact text typed', () => {
+    expect(searchCardsByName(cards, 'lorem dolor')).toHaveLength(0);
+    expect(searchCardsByName(cards, 'lorm')).toHaveLength(0);
+  });
+
   it('keeps every card for a blank query', () => {
     expect(searchCardsByName(cards, '  ')).toHaveLength(2);
   });

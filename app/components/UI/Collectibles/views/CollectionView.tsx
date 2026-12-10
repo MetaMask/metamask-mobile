@@ -13,6 +13,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
+import { minuteMs } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { CollectiblesTab } from '../routeNames';
 import type { CollectiblesCard } from '../types/collectibles';
@@ -33,14 +34,30 @@ interface Props {
   jumpTo?: (tab: CollectiblesTab) => void;
 }
 
-const minuteMs = 60 * 1000;
-
 const keyExtractor = (card: CollectiblesCard) => card.cardId;
+
+function getEmptyMessage(
+  cards: CollectiblesCard[] | undefined,
+  isError: boolean,
+) {
+  if (isError) {
+    return strings('collectibles.collection.error');
+  }
+
+  if (!cards?.length) {
+    return strings('collectibles.collection.empty');
+  }
+
+  return strings('collectibles.collection.no_results');
+}
 
 export function CollectionView({ jumpTo }: Props) {
   const tw = useTailwind();
-  const { formatCurrency } = useFormatters();
+
+  const { formatCurrency, formatNumber } = useFormatters();
+
   const { data: cards, isPending, isError } = useCollectionCards();
+
   const now = useNow(minuteMs);
 
   const [query, setQuery] = useState('');
@@ -49,15 +66,9 @@ export function CollectionView({ jumpTo }: Props) {
   const value = isError
     ? strings('collectibles.collection.no_value')
     : formatCurrency(getCollectionValue(cards ?? []), 'USD');
-  const emptyMessage = isError
-    ? strings('collectibles.collection.error')
-    : !cards?.length
-      ? strings('collectibles.collection.empty')
-      : visibleCards.length
-        ? ''
-        : strings('collectibles.collection.no_results');
+  const emptyMessage = getEmptyMessage(cards, isError);
 
-  useAnnounce(!isPending && Boolean(emptyMessage), emptyMessage);
+  useAnnounce(!isPending && !visibleCards.length, emptyMessage);
 
   const renderItem = ({ item }: { item: CollectiblesCard }) => (
     <View className="flex-1 px-2 pb-6">
@@ -67,6 +78,52 @@ export function CollectionView({ jumpTo }: Props) {
       />
     </View>
   );
+
+  function renderCards() {
+    if (visibleCards.length) {
+      return (
+        <FlashList
+          data={visibleCards}
+          numColumns={2}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          extraData={now}
+          contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
+          testID={collectiblesTestIds.collectionGrid}
+        />
+      );
+    }
+
+    if (cards?.length) {
+      return (
+        <TabEmptyState
+          description={emptyMessage}
+          className="px-6 py-10"
+          testID={collectiblesTestIds.collectionNoResults}
+        />
+      );
+    }
+
+    if (isError) {
+      return (
+        <TabEmptyState
+          description={emptyMessage}
+          className="px-6 py-10"
+          testID={collectiblesTestIds.collectionError}
+        />
+      );
+    }
+
+    return (
+      <TabEmptyState
+        description={emptyMessage}
+        actionButtonText={strings('collectibles.collection.browse_packs')}
+        onAction={() => jumpTo?.('packs')}
+        className="px-6 py-10"
+        testID={collectiblesTestIds.collectionEmpty}
+      />
+    );
+  }
 
   if (isPending) {
     return <CollectionSkeleton />;
@@ -105,7 +162,10 @@ export function CollectionView({ jumpTo }: Props) {
           testID={collectiblesTestIds.collectionFilterSortLine}
         >
           {strings('collectibles.packs.filter_sort', {
-            filter: strings('collectibles.packs.all_prices'),
+            filter: strings('collectibles.collection.item_count', {
+              count: visibleCards.length,
+              formattedCount: formatNumber(visibleCards.length),
+            }),
             sort: strings('collectibles.collection.newest'),
           })}
         </Text>
@@ -123,37 +183,7 @@ export function CollectionView({ jumpTo }: Props) {
         </View>
       </View>
 
-      {isError ? (
-        <TabEmptyState
-          description={emptyMessage}
-          twClassName="px-6 py-10"
-          testID={collectiblesTestIds.collectionError}
-        />
-      ) : !cards?.length ? (
-        <TabEmptyState
-          description={emptyMessage}
-          actionButtonText={strings('collectibles.collection.browse_packs')}
-          onAction={() => jumpTo?.('packs')}
-          twClassName="px-6 py-10"
-          testID={collectiblesTestIds.collectionEmpty}
-        />
-      ) : visibleCards.length ? (
-        <FlashList
-          data={visibleCards}
-          numColumns={2}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          extraData={now}
-          contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
-          testID={collectiblesTestIds.collectionGrid}
-        />
-      ) : (
-        <TabEmptyState
-          description={emptyMessage}
-          twClassName="px-6 py-10"
-          testID={collectiblesTestIds.collectionNoResults}
-        />
-      )}
+      {renderCards()}
     </View>
   );
 }

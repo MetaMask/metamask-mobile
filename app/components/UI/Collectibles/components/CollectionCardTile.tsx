@@ -13,15 +13,15 @@ import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { Image } from '../../primitives/Image';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { ArtworkFallback } from './ArtworkFallback';
 
 interface Props {
   card: CollectiblesCard;
   buybackLabel?: string;
-  onPress?: (card: CollectiblesCard) => void;
 }
 
-export function CollectionCardTile({ card, buybackLabel, onPress }: Props) {
+export function CollectionCardTile({ card, buybackLabel }: Props) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
@@ -31,10 +31,7 @@ export function CollectionCardTile({ card, buybackLabel, onPress }: Props) {
   const value =
     card.insuredValue == null
       ? strings('collectibles.collection.no_value')
-      : formatCurrency(Number(card.insuredValue) / 1e6, 'USD', {
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 0,
-        });
+      : formatCurrency(usdFromBaseUnits(card.insuredValue), 'USD');
 
   return (
     <Pressable
@@ -45,7 +42,6 @@ export function CollectionCardTile({ card, buybackLabel, onPress }: Props) {
       })}
       className="gap-2"
       pressedClassName="opacity-70"
-      onPress={() => onPress?.(card)}
       testID={collectiblesTestIds.collectionTile(card.cardId)}
     >
       <View className="overflow-hidden rounded-xl bg-muted p-2">

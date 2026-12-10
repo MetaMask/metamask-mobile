@@ -6055,7 +6055,11 @@
     "collection": {
       "value_label": "Collection value",
       "no_value": "-",
-      "search": "Search cards",
+      "search": "Search collection",
+      "item_count": {
+        "one": "{{formattedCount}} item",
+        "other": "{{formattedCount}} items"
+      },
       "newest": "Newest",
       "filter": "Filter cards",
       "sort": "Sort cards",
