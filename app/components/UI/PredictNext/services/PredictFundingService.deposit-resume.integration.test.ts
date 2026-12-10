@@ -777,12 +777,12 @@ describe('PredictFundingService deposit resume across service restart', () => {
     },
   } satisfies Partial<TransactionMeta>;
 
-  it.each<{
+  const restartCases: {
     reason: string;
     tx: Partial<TransactionMeta>;
     cancels: boolean;
     other?: Partial<TransactionMeta>;
-  }>([
+  }[] = [
     {
       reason: 'rejected before signing',
       tx: { status: TransactionStatus.rejected, hash: undefined },
@@ -828,11 +828,13 @@ describe('PredictFundingService deposit resume across service restart', () => {
       other: {
         ...revertedDirectTx,
         error: { name: 'Error', message: 'offline' },
-        txParams: { to: '0x1234' },
+        txParams: { from: DEFAULT_DEPOSIT_SENDER, to: '0x1234' },
       },
       cancels: false,
     },
-  ])(
+  ];
+
+  it.each(restartCases)(
     'reconciles $reason on restart without reporting a transfer',
     async ({ tx, cancels, other }) => {
       let depositState: unknown = awaitingTransfer;

@@ -490,7 +490,10 @@ describe('preparePayDepositTransfer', () => {
       await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
       funding.getDeposit.mockResolvedValue(
         blocker === 'wrong operation'
-          ? { ...deposit, operationId: SECOND_OPERATION_ID }
+          ? {
+              ...awaitingTransfer({ operationId: SECOND_OPERATION_ID }),
+              actions: deposit.actions,
+            }
           : {
               ...deposit,
               actions: {
