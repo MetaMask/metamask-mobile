@@ -1,11 +1,9 @@
 import { KYC_KALSHI_ERROR_CODES, KycApiError } from '@metamask/kyc-controller';
 import {
   describeKalshiError,
+  getKalshiLinkOutcome,
   getRetryAfterSeconds,
-  getVendorAccountStopMessage,
   isAal2TokenRequiredError,
-  isKalshiAccountUnfinished,
-  isKalshiLinkConflict,
   isStepStale,
   isVendorRateLimited,
 } from './kalshiErrors';
@@ -47,10 +45,10 @@ describe('describeKalshiError', () => {
         "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
         "vendor_account_deactivated": "Kalshi can’t link this account. Contact Kalshi support to continue.",
         "vendor_account_unfinished": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_account_unfinished)",
-        "vendor_mfa_not_supported": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_mfa_not_supported)",
+        "vendor_mfa_not_supported": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
         "vendor_rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
-        "vendor_refused": "MetaMask couldn’t send this request to Kalshi. Try again. (vendor_refused)",
-        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
+        "vendor_refused": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
       }
     `);
   });
@@ -112,43 +110,64 @@ describe('isStepStale', () => {
   });
 });
 
-describe('getVendorAccountStopMessage', () => {
-  it('stops only for accounts Kalshi will not link', () => {
+describe('getKalshiLinkOutcome', () => {
+  it('routes each vendor MFA code to its page', () => {
     expect(
       Object.fromEntries(
         VENDOR_MFA_CODES.map((code) => [
           code,
-          getVendorAccountStopMessage(new KycApiError(409, 'failed', code)),
+          getKalshiLinkOutcome(new KycApiError(409, 'failed', code)),
         ]),
       ),
     ).toMatchInlineSnapshot(`
       {
         "session_not_in_vendor_mfa": undefined,
-        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
-        "vendor_account_conflict": undefined,
-        "vendor_account_deactivated": "Kalshi can’t link this account. Contact Kalshi support to continue.",
-        "vendor_account_unfinished": undefined,
-        "vendor_mfa_not_supported": undefined,
+        "vendor_account_blocked": {
+          "code": "vendor_account_blocked",
+          "kind": "stop",
+          "message": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        },
+        "vendor_account_conflict": {
+          "kind": "restart",
+        },
+        "vendor_account_deactivated": {
+          "code": "vendor_account_deactivated",
+          "kind": "stop",
+          "message": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        },
+        "vendor_account_unfinished": {
+          "kind": "unfinished",
+        },
+        "vendor_mfa_not_supported": {
+          "code": "vendor_mfa_not_supported",
+          "kind": "stop",
+          "message": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
+        },
         "vendor_rate_limited": undefined,
-        "vendor_refused": undefined,
-        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
+        "vendor_refused": {
+          "code": "vendor_refused",
+          "kind": "stop",
+          "message": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
+        },
+        "vendor_user_id_bound_to_other_user": {
+          "code": "vendor_user_id_bound_to_other_user",
+          "kind": "stop",
+          "message": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+        },
       }
     `);
   });
 
-  it('has no stop message for a plain error', () => {
-    expect(getVendorAccountStopMessage(new Error('down'))).toBeUndefined();
-  });
-});
-
-describe('isKalshiLinkConflict', () => {
-  it('starts the link again only for a binding that changed during the link', () => {
+  it('reads a code left in the message', () => {
     expect(
-      VENDOR_MFA_CODES.filter((code) =>
-        isKalshiLinkConflict(new KycApiError(409, 'failed', code)),
+      getKalshiLinkOutcome(
+        new KycApiError(409, 'vendor_account_unfinished', 'conflict'),
       ),
-    ).toStrictEqual(['vendor_account_conflict']);
-    expect(isKalshiLinkConflict(new Error('down'))).toBeFalsy();
+    ).toStrictEqual({ kind: 'unfinished' });
+  });
+
+  it('leaves a plain error to the caller', () => {
+    expect(getKalshiLinkOutcome(new Error('down'))).toBeUndefined();
   });
 });
 
@@ -166,33 +185,6 @@ describe('isVendorRateLimited', () => {
     ['nothing', undefined],
   ])('ignores %s', (_name, error) => {
     expect(isVendorRateLimited(error)).toBe(false);
-  });
-});
-
-describe('isKalshiAccountUnfinished', () => {
-  it.each([
-    [
-      'the relay code',
-      new KycApiError(409, 'failed', 'vendor_account_unfinished'),
-    ],
-    [
-      'a code left in the message',
-      new KycApiError(409, 'vendor_account_unfinished', 'conflict'),
-    ],
-  ])('recognizes %s', (_name, error) => {
-    expect(isKalshiAccountUnfinished(error)).toBe(true);
-  });
-
-  it.each(
-    VENDOR_MFA_CODES.filter((code) => code !== 'vendor_account_unfinished'),
-  )('ignores %s', (code) => {
-    expect(
-      isKalshiAccountUnfinished(new KycApiError(409, 'failed', code)),
-    ).toBe(false);
-  });
-
-  it('ignores a plain error', () => {
-    expect(isKalshiAccountUnfinished(new Error('down'))).toBe(false);
   });
 });
 

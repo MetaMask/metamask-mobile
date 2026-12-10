@@ -232,15 +232,17 @@ describe('VendorMfaStep', () => {
     `);
   });
 
-  it('stops without a retry for each account Kalshi will not link', async () => {
+  it('stops without a retry for each refusal Kalshi will not change', async () => {
     const pages: Record<string, string[]> = {};
     for (const code of [
       'vendor_account_blocked',
       'vendor_account_deactivated',
       'vendor_user_id_bound_to_other_user',
+      'vendor_mfa_not_supported',
+      'vendor_refused',
     ]) {
       flow.sendVendorMfaOtp.mockRejectedValue(
-        new KycApiError(409, 'refused', code),
+        new KycApiError(400, 'refused', code),
       );
       const screen = render();
       await settle();
@@ -262,14 +264,44 @@ describe('VendorMfaStep', () => {
           "Kalshi can’t link this account. Contact Kalshi support to continue.",
           "Back",
         ],
+        "vendor_mfa_not_supported": [
+          "Can’t link this Kalshi account",
+          "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
+          "Back",
+        ],
+        "vendor_refused": [
+          "Can’t link this Kalshi account",
+          "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
+          "Back",
+        ],
         "vendor_user_id_bound_to_other_user": [
           "Can’t link this Kalshi account",
-          "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
+          "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
           "Back",
         ],
       }
     `);
   });
+
+  it.each(['vendor_mfa_not_supported', 'vendor_refused'])(
+    'stops without a retry when the code check gets %s',
+    async (code) => {
+      flow.verifyVendorMfaOtp.mockRejectedValue(
+        new KycApiError(400, 'refused', code),
+      );
+      const screen = render(SMS);
+      await settle();
+
+      typeCode(screen, '123456');
+
+      expect(
+        await screen.findByText('Can’t link this Kalshi account'),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+    },
+  );
 
   it('offers to start the link again when Kalshi’s binding changed, and sends a new code', async () => {
     flow.sendVendorMfaOtp.mockRejectedValueOnce(

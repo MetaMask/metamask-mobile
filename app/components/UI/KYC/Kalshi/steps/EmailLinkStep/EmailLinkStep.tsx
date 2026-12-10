@@ -5,9 +5,7 @@ import {
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
-import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
-import KalshiStepLayout from '../../components/KalshiStepLayout';
 import KalshiEmailCode, {
   KALSHI_RESEND_COOLDOWN_MS,
 } from '../../KalshiEmailCode';
@@ -28,13 +26,12 @@ import {
   refreshKalshiStep,
 } from '../../kalshiFlow';
 import {
-  getVendorAccountStopMessage,
+  getKalshiLinkOutcome,
   isAal2TokenRequiredError,
-  isKalshiAccountUnfinished,
-  isKalshiLinkConflict,
   isStepStale,
+  type KalshiLinkOutcome,
 } from '../../kalshiErrors';
-import ContinueOnKalshi from '../../components/ContinueOnKalshi';
+import KalshiLinkOutcomePage from '../../components/KalshiLinkOutcomePage';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 
 interface EmailLinkStepProps {
@@ -77,9 +74,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       : sentAt + KALSHI_RESEND_COOLDOWN_MS;
   });
   const autoSendTried = useRef(false);
-  const [accountUnfinished, setAccountUnfinished] = useState(false);
-  const [stopMessage, setStopMessage] = useState<string>();
-  const [linkConflict, setLinkConflict] = useState(false);
+  const [outcome, setOutcome] = useState<KalshiLinkOutcome>();
 
   // Read the verified email from MetaMask Auth when the session lacks one.
   useEffect(() => {
@@ -242,7 +237,7 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
         setEmailSent(true);
         setEditingEmail(false);
         setCodeEmail(email);
-        setLinkConflict(false);
+        setOutcome(undefined);
         mfaSession.setEmail(email);
       });
       return completed && sent;
@@ -313,59 +308,26 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       );
       return undefined;
     } catch (caught) {
-      if (isKalshiAccountUnfinished(caught)) {
-        setAccountUnfinished(true);
-        return undefined;
-      }
-      if (isKalshiLinkConflict(caught)) {
-        setLinkConflict(true);
-        return undefined;
-      }
-      const stop = getVendorAccountStopMessage(caught);
-      if (stop) {
-        setStopMessage(stop);
+      const linkOutcome = getKalshiLinkOutcome(caught);
+      if (linkOutcome) {
+        setOutcome(linkOutcome);
         return undefined;
       }
       return errorMessage(caught);
     }
   };
 
-  if (accountUnfinished) {
-    return <ContinueOnKalshi onBack={onBack} />;
-  }
-
-  if (stopMessage) {
-    return (
-      <KalshiStepLayout
-        onBack={onBack}
-        title={strings('kyc.kalshi_vendor_mfa_stop.title')}
-        body={stopMessage}
-        primary={{
-          label: strings('kyc.kalshi_onboarding.back'),
-          onPress: onBack,
-        }}
-      />
-    );
-  }
-
   // A new code on the session starts a new users/link, so either send leaves.
-  if (linkConflict && !editingEmail) {
+  if (outcome && !editingEmail) {
     return (
-      <KalshiStepLayout
+      <KalshiLinkOutcomePage
+        outcome={outcome}
         onBack={onBack}
-        title={strings('kyc.kalshi_link_restart.title')}
-        body={strings('kyc.kalshi_onboarding.errors.vendor_account_conflict')}
         busy={isSendingCode}
-        primary={{
-          label: strings('kyc.kalshi_link_restart.start_again'),
-          onPress: () => {
-            void sendCodeToCodeEmail();
-          },
+        onStartAgain={() => {
+          void sendCodeToCodeEmail();
         }}
-        secondary={{
-          label: strings('kyc.kalshi_email_code.use_kalshi_email'),
-          onPress: () => setEditingEmail(true),
-        }}
+        onUseDifferentEmail={() => setEditingEmail(true)}
       />
     );
   }

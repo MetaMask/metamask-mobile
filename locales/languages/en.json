@@ -1521,7 +1521,8 @@
         "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
         "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
         "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
-        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+        "vendor_refused": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
         "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
         "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
         "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"

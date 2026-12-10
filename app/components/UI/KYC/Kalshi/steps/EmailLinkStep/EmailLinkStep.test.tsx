@@ -394,39 +394,67 @@ describe('EmailLinkStep', () => {
       expect(screen.getByText(/a•••@example\.com/u)).toBeOnTheScreen();
     });
 
-    it.each([
-      [
+    it('stops with a message for each Kalshi account it will not link', async () => {
+      const pages: Record<string, string[]> = {};
+      for (const code of [
         'vendor_account_blocked',
-        'Kalshi can’t link this account. Contact Kalshi support to continue.',
-      ],
-      [
         'vendor_account_deactivated',
-        'Kalshi can’t link this account. Contact Kalshi support to continue.',
-      ],
-      [
         'vendor_user_id_bound_to_other_user',
-        'This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there, or use a different Kalshi account.',
-      ],
-    ] as const)(
-      'stops with a message for a Kalshi account it will not link (%s)',
-      async (code, message) => {
+      ]) {
         flow.verifyEmailOtp.mockRejectedValue(
           new KycApiError(409, 'Refused', code),
         );
         const screen = await reachEmailCode();
-
         typeCode(screen, '123456');
-
         await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY);
         expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
-        expect(visibleText(screen)).toStrictEqual([
-          'Can’t link this Kalshi account',
-          message,
-          'Back',
-        ]);
-        expect(flow.refreshStep).not.toHaveBeenCalled();
-      },
-    );
+        pages[code] = visibleText(screen);
+        screen.unmount();
+      }
+
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+      expect(pages).toMatchInlineSnapshot(`
+        {
+          "vendor_account_blocked": [
+            "Can’t link this Kalshi account",
+            "Kalshi can’t link this account. Contact Kalshi support to continue.",
+            "Back",
+          ],
+          "vendor_account_deactivated": [
+            "Can’t link this Kalshi account",
+            "Kalshi can’t link this account. Contact Kalshi support to continue.",
+            "Back",
+          ],
+          "vendor_user_id_bound_to_other_user": [
+            "Can’t link this Kalshi account",
+            "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+            "Back",
+            "Use a different email",
+          ],
+        }
+      `);
+    });
+
+    it('opens the email field from the stop page of a Kalshi account linked from another sign-up', async () => {
+      flow.verifyEmailOtp.mockRejectedValueOnce(
+        new KycApiError(409, 'Refused', 'vendor_user_id_bound_to_other_user'),
+      );
+      const screen = await reachEmailCode();
+      typeCode(screen, '123456');
+      await screen.findByText('Use a different email');
+
+      fireEvent.press(screen.getByText('Use a different email'));
+      typeEmail(screen, 'other@b.co');
+      fireEvent.press(
+        screen.getByTestId(KalshiEmailEntrySelectorsIDs.SEND_BUTTON),
+      );
+
+      expect(await screen.findByText(/o•••@b\.co/u)).toBeOnTheScreen();
+      expect(flow.sendEmailOtp).toHaveBeenLastCalledWith({
+        vendor: 'kalshi',
+        email: 'other@b.co',
+      });
+    });
 
     it('offers to start the link again when Kalshi’s binding changed during the link', async () => {
       flow.verifyEmailOtp.mockRejectedValue(

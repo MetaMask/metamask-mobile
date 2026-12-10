@@ -8,7 +8,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import KalshiStepLayout from '../../components/KalshiStepLayout';
 import KalshiPhoneCode from '../../KalshiPhoneCode';
-import ContinueOnKalshi from '../../components/ContinueOnKalshi';
+import KalshiLinkOutcomePage from '../../components/KalshiLinkOutcomePage';
 import { KALSHI_RESEND_COOLDOWN_MS } from '../../KalshiEmailCode';
 import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
 import { errorMessage } from '../../hooks/useKalshiAction';
@@ -18,12 +18,11 @@ import {
   refreshKalshiStep,
 } from '../../kalshiFlow';
 import {
+  getKalshiLinkOutcome,
   getRetryAfterSeconds,
-  getVendorAccountStopMessage,
-  isKalshiAccountUnfinished,
-  isKalshiLinkConflict,
   isStepStale,
   isVendorRateLimited,
+  type KalshiLinkOutcome,
 } from '../../kalshiErrors';
 import { runKalshiSignedAction } from '../../kalshiVendorRequestSigner';
 import {
@@ -62,23 +61,6 @@ const describeChallenge = ({ method, hint }: KycMfaChallengeStepMetadata) => {
 };
 
 /**
- * Reads the step from kyc-api. The read saves the step, so a step that moved
- * on routes away on its own.
- *
- * @returns The step, or `undefined` when the read failed.
- */
-const readStep = async (): Promise<KycStepObject | undefined> => {
-  try {
-    return await Engine.context.VendorOnboardingController.refreshStep({
-      vendor: KALSHI_VENDOR,
-    });
-  } catch (caught) {
-    logKalshiError(caught);
-    return undefined;
-  }
-};
-
-/**
  * The second code for an email that already has a Kalshi account. Kalshi
  * picks where the code goes, so there is no number to enter.
  *
@@ -103,9 +85,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   // True while a code is being sent, Try again included, or the step is read
   // before the first send, so nothing is sent twice.
   const [isSending, setIsSending] = useState(false);
-  const [stopMessage, setStopMessage] = useState<string>();
-  const [accountUnfinished, setAccountUnfinished] = useState(false);
-  const [linkConflict, setLinkConflict] = useState(false);
+  const [outcome, setOutcome] = useState<KalshiLinkOutcome>();
   /** The code goes out on its own once per visit. */
   const autoSentRef = useRef(false);
 
@@ -154,21 +134,13 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
               getKycKalshiErrorCode(caught) === 'vendor_rate_limited'
             ) {
               setCodesSent((count) => Math.max(count, 1));
-              void readStep();
+              void refreshKalshiStep();
             }
             return false;
           }
-          if (isKalshiAccountUnfinished(caught)) {
-            setAccountUnfinished(true);
-            return false;
-          }
-          if (isKalshiLinkConflict(caught)) {
-            setLinkConflict(true);
-            return false;
-          }
-          const stop = getVendorAccountStopMessage(caught);
-          if (stop) {
-            setStopMessage(stop);
+          const linkOutcome = getKalshiLinkOutcome(caught);
+          if (linkOutcome) {
+            setOutcome(linkOutcome);
             return false;
           }
           throw caught;
@@ -178,7 +150,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
         setResendAvailableAt(Date.now() + KALSHI_RESEND_COOLDOWN_MS);
         setCodesSent((count) => count + 1);
         if (!hasChallenge && !getStepMetadata(step, 'kalshi_mfa_challenge')) {
-          void readStep();
+          void refreshKalshiStep();
         }
         return true;
       }, 'vendor_mfa'),
@@ -203,21 +175,30 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
     resendAvailableAt !== undefined && cooldownPassedAt !== resendAvailableAt;
 
   /**
-   * Reads the step, then sends a code only if kyc-api has no challenge. The
-   * saved step loses its metadata on restart, so a code already sent only
-   * shows up in a fresh read, and sending without one would replace it.
+   * Reads the step while the page shows it is busy, so nothing is sent
+   * twice.
    *
-   * @param sendIfUnreadable - Whether to send when the read fails. Opening
-   * the page doesn't, so a failed read leaves Send code. Send code does.
+   * @returns The step, or `undefined` when the read failed.
+   */
+  const readStepWhileBusy = useCallback(async () => {
+    setIsSending(true);
+    try {
+      return await refreshKalshiStep();
+    } finally {
+      setIsSending(false);
+    }
+  }, []);
+
+  /**
+   * Sends a code unless the step read says one already went out or the
+   * session moved on. The saved step loses its metadata on restart, so a code
+   * already sent only shows up in a fresh read, and sending without one would
+   * replace it.
+   *
+   * @param step - The step just read, or `undefined` when the read failed.
    */
   const sendUnlessSent = useCallback(
-    async (sendIfUnreadable: boolean) => {
-      setIsSending(true);
-      const step = await readStep();
-      setIsSending(false);
-      if (!step && !sendIfUnreadable) {
-        return;
-      }
+    async (step: KycStepObject | undefined) => {
       if (step && step.id !== 'kalshi_mfa_challenge') {
         return;
       }
@@ -230,24 +211,35 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
     [sendCode],
   );
 
+  // The first code goes out on its own once per visit. A failed read sends
+  // nothing and leaves Send code.
   useEffect(() => {
     if (hasChallenge || autoSentRef.current) {
       return;
     }
     autoSentRef.current = true;
-    void sendUnlessSent(false);
-  }, [hasChallenge, sendUnlessSent]);
+    const sendOnOpen = async () => {
+      const step = await readStepWhileBusy();
+      if (step) {
+        await sendUnlessSent(step);
+      }
+    };
+    void sendOnOpen();
+  }, [hasChallenge, readStepWhileBusy, sendUnlessSent]);
+
+  /** Send code reads the step first, and still sends when the read fails. */
+  const sendFromButton = async () => {
+    await sendUnlessSent(await readStepWhileBusy());
+  };
 
   /**
    * Starts the link again after Kalshi's binding changed: a new code, unless
    * kyc-api has moved the session to another step.
    */
   const startLinkAgain = async () => {
-    setLinkConflict(false);
+    setOutcome(undefined);
     setResendAvailableAt(undefined);
-    setIsSending(true);
-    const step = await readStep();
-    setIsSending(false);
+    const step = await readStepWhileBusy();
     if (step && step.id !== 'kalshi_mfa_challenge') {
       return;
     }
@@ -281,57 +273,28 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
         return undefined;
       }
       if (getKycKalshiErrorCode(caught) === undefined) {
-        const step = await readStep();
+        const step = await refreshKalshiStep();
         return step && step.id !== 'kalshi_mfa_challenge'
           ? undefined
           : errorMessage(caught);
       }
-      if (isKalshiAccountUnfinished(caught)) {
-        setAccountUnfinished(true);
-        return undefined;
-      }
-      if (isKalshiLinkConflict(caught)) {
-        setLinkConflict(true);
-        return undefined;
-      }
-      const stop = getVendorAccountStopMessage(caught);
-      if (stop) {
-        setStopMessage(stop);
+      const linkOutcome = getKalshiLinkOutcome(caught);
+      if (linkOutcome) {
+        setOutcome(linkOutcome);
         return undefined;
       }
       return errorMessage(caught);
     }
   };
 
-  if (accountUnfinished) {
-    return <ContinueOnKalshi onBack={onBack} />;
-  }
-
-  if (stopMessage) {
+  if (outcome) {
     return (
-      <KalshiStepLayout
+      <KalshiLinkOutcomePage
+        outcome={outcome}
         onBack={onBack}
-        title={strings('kyc.kalshi_vendor_mfa_stop.title')}
-        body={stopMessage}
-        primary={{
-          label: strings('kyc.kalshi_onboarding.back'),
-          onPress: onBack,
-        }}
-      />
-    );
-  }
-
-  if (linkConflict) {
-    return (
-      <KalshiStepLayout
-        onBack={onBack}
-        title={strings('kyc.kalshi_link_restart.title')}
-        body={strings('kyc.kalshi_onboarding.errors.vendor_account_conflict')}
-        primary={{
-          label: strings('kyc.kalshi_link_restart.start_again'),
-          onPress: () => {
-            void startLinkAgain();
-          },
+        busy={isSending}
+        onStartAgain={() => {
+          void startLinkAgain();
         }}
       />
     );
@@ -349,7 +312,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
           label: strings('kyc.kalshi_vendor_mfa_send.send_code'),
           isDisabled: isCoolingDown,
           onPress: () => {
-            void sendUnlessSent(true);
+            void sendFromButton();
           },
         }}
       />

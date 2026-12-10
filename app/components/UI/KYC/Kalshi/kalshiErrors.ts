@@ -8,7 +8,8 @@ import { strings } from '../../../../../locales/i18n';
 /**
  * Codes that mean this Kalshi account can't be linked from this sign-up, so
  * the screen stops instead of offering another try. Another sign-up of the
- * user's may already hold the account. An account that never finished
+ * user's may already hold the account, and Kalshi answers the same 400 to
+ * every retry of a request it refused. An account that never finished
  * signing up, and a link that has to start again, are not among them: each
  * has its own page.
  */
@@ -16,6 +17,8 @@ const VENDOR_ACCOUNT_STOP_CODES = new Set<KycKalshiErrorCode>([
   'vendor_account_blocked',
   'vendor_account_deactivated',
   'vendor_user_id_bound_to_other_user',
+  'vendor_mfa_not_supported',
+  'vendor_refused',
 ]);
 
 /**
@@ -42,6 +45,10 @@ const getMessages = (): Partial<Record<KycKalshiErrorCode, string>> => ({
   vendor_user_id_bound_to_other_user: strings(
     'kyc.kalshi_onboarding.errors.vendor_user_id_bound_to_other_user',
   ),
+  vendor_mfa_not_supported: strings(
+    'kyc.kalshi_onboarding.errors.vendor_refused',
+  ),
+  vendor_refused: strings('kyc.kalshi_onboarding.errors.vendor_refused'),
   kalshi_signed_request_rejected: strings(
     'kyc.kalshi_onboarding.errors.signed_request_rejected',
   ),
@@ -98,44 +105,43 @@ export const isStepStale = (error: unknown): boolean => {
 };
 
 /**
- * The stop message for a Kalshi account the app can't link: blocked,
- * deactivated, or held by another sign-up of the user's.
+ * Where a Kalshi failure sends the linking pages instead of an inline error.
  *
- * @param error - The failure from the email code or a vendor MFA call.
- * @returns The message, or `undefined` when another try could work.
+ * - `unfinished`: the account exists, but its sign-up or KYC with Kalshi was
+ * never finished (409 `vendor_account_unfinished`). The user goes to Kalshi.
+ * - `restart`: Kalshi's binding changed during the link (409
+ * `vendor_account_conflict`: bound elsewhere now, or the email got an account
+ * meanwhile). The link has to start again with a new code.
+ * - `stop`: Kalshi won't link this account from this sign-up. `code` is the
+ * relay code, and `message` says why.
  */
-export const getVendorAccountStopMessage = (
-  error: unknown,
-): string | undefined => {
-  const code = getKycKalshiErrorCode(error);
-  return code && VENDOR_ACCOUNT_STOP_CODES.has(code)
-    ? describeKalshiError(error)
-    : undefined;
-};
+export type KalshiLinkOutcome =
+  | { kind: 'unfinished' }
+  | { kind: 'restart' }
+  | { kind: 'stop'; code: KycKalshiErrorCode; message: string };
 
 /**
- * Whether the Kalshi account exists but its sign-up or KYC with Kalshi was
- * never finished. kyc-api answers 409 `vendor_account_unfinished` from the
- * email code and both vendor MFA calls, and the app sends the user to Kalshi
- * instead of showing an error.
+ * The page a failure from the email code or a vendor MFA call leads to.
  *
  * @param error - The failure from a controller call.
- * @returns Whether to show the Continue on Kalshi page.
+ * @returns The outcome, or `undefined` when the failure belongs under the
+ * boxes or in the retry dialog.
  */
-export const isKalshiAccountUnfinished = (error: unknown): boolean =>
-  getKycKalshiErrorCode(error) === 'vendor_account_unfinished';
-
-/**
- * Whether Kalshi's binding for the account changed during the link (it is
- * bound elsewhere now, or the email got an account meanwhile). The relay
- * answers 409 `vendor_account_conflict` and the link has to start again, so
- * the screen offers that instead of an error.
- *
- * @param error - The failure from the email code or a vendor MFA call.
- * @returns Whether to offer to start the link again.
- */
-export const isKalshiLinkConflict = (error: unknown): boolean =>
-  getKycKalshiErrorCode(error) === 'vendor_account_conflict';
+export const getKalshiLinkOutcome = (
+  error: unknown,
+): KalshiLinkOutcome | undefined => {
+  const code = getKycKalshiErrorCode(error);
+  if (code === 'vendor_account_unfinished') {
+    return { kind: 'unfinished' };
+  }
+  if (code === 'vendor_account_conflict') {
+    return { kind: 'restart' };
+  }
+  const message = describeKalshiError(error);
+  return code && message && VENDOR_ACCOUNT_STOP_CODES.has(code)
+    ? { kind: 'stop', code, message }
+    : undefined;
+};
 
 /**
  * How long to wait before sending another code, from the `Retry-After` kyc-api
