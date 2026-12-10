@@ -42,6 +42,9 @@ export const parsePositionRoePercentage = (
 /**
  * Margin amount to show for a position.
  *
+ * Lighter isolated `marginUsed` is required margin, not collateral; its
+ * collateral is `allocatedMargin`.
+ *
  * Hyperliquid reports raw initial margin on `marginUsed`. When cross equity
  * is below that initial margin, the venue shows a smaller figure, which the
  * controller puts on `displayMarginUsed`. Isolated positions and a healthy
@@ -51,8 +54,14 @@ export const parsePositionRoePercentage = (
  * @returns The margin string the position card should format.
  */
 export const getDisplayedPositionMargin = (
-  position: Pick<Position, 'marginUsed' | 'displayMarginUsed'>,
+  position: Pick<
+    Position,
+    'marginUsed' | 'displayMarginUsed' | 'allocatedMargin'
+  >,
 ): string => {
+  if (position.allocatedMargin !== undefined) {
+    return position.allocatedMargin;
+  }
   const displayed = position.displayMarginUsed?.trim();
   if (!displayed) {
     return position.marginUsed;
