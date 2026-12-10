@@ -29,6 +29,7 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import React, {
+  forwardRef,
   useCallback,
   useEffect,
   useMemo,
@@ -42,6 +43,8 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollView,
+  type ScrollViewProps,
   type View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -62,7 +65,10 @@ import {
   ImpactMoment,
   playSelection,
 } from '../../../../util/haptics';
-import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
+import {
+  PullToRefresh,
+  type PullToRefreshRenderProps,
+} from '../../../../component-library/components-temp/PullToRefresh';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
@@ -155,6 +161,18 @@ const UNCOUNTED_FOCUS_FALLBACK_MS = 400;
 const END_REACHED_THRESHOLD_PX = 600;
 const REFRESH_MIN_DURATION_MS = 1000;
 const NO_POSITIONS: Position[] = [];
+
+// Reanimated attaches the header's scroll worklet to the ref forwarded by
+// the shared renderer, which also links the native scroll and pull gestures.
+const ProfileScrollView = forwardRef<
+  ScrollView,
+  ScrollViewProps & Pick<PullToRefreshRenderProps, 'renderScrollComponent'>
+>(({ renderScrollComponent, ...props }, ref) =>
+  renderScrollComponent({ ...props, ref }),
+);
+ProfileScrollView.displayName = 'ProfileScrollView';
+const AnimatedProfileScrollView =
+  Animated.createAnimatedComponent(ProfileScrollView);
 
 const linkedAddressesMatch = (
   traderAddress: string | null | undefined,
@@ -395,7 +413,7 @@ const MyProfileView: React.FC = () => {
     },
     [activeTab, cancelPendingUncountedHeaderFocus],
   );
-  const scrollRef = useRef<Animated.ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const scrollContentRef = useRef<View>(null);
   const uncountedSectionRef = useRef<View>(null);
   const uncountedHeaderRef = useRef<View>(null);
@@ -1424,8 +1442,9 @@ const MyProfileView: React.FC = () => {
             isActive={isFocused}
             scrollY={scrollYShared}
           >
-            {({ scrollProps, refreshControl }) => (
-              <Animated.ScrollView
+            {({ scrollProps, refreshControl, renderScrollComponent }) => (
+              <AnimatedProfileScrollView
+                renderScrollComponent={renderScrollComponent}
                 ref={scrollRef}
                 innerViewRef={scrollContentRef as React.RefObject<View>}
                 testID={MyProfileViewSelectorsIDs.SCROLL}
@@ -1460,7 +1479,7 @@ const MyProfileView: React.FC = () => {
                 {renderActionsSection(overlayedStats)}
 
                 {renderProfileState(displayProfile, overlayedStats)}
-              </Animated.ScrollView>
+              </AnimatedProfileScrollView>
             )}
           </PullToRefresh>
         ) : (
