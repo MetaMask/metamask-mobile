@@ -10,7 +10,6 @@ import {
   TextFieldSearch,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { minuteMs } from '../Collectibles.constants';
@@ -53,8 +52,6 @@ function getEmptyMessage(
 }
 
 export function CollectionView({ jumpTo }: Props) {
-  const tw = useTailwind();
-
   const { formatCurrency, formatNumber } = useFormatters();
 
   const {
@@ -141,7 +138,7 @@ export function CollectionView({ jumpTo }: Props) {
   }
 
   const header = (
-    <View className="gap-3 px-2 pb-3 pt-2">
+    <View className="gap-3 px-4 pb-3 pt-2">
       <Text
         variant={TextVariant.DisplayXl}
         fontFamily={FontFamily.Hero}
@@ -204,7 +201,6 @@ export function CollectionView({ jumpTo }: Props) {
         maintainVisibleContentPosition={{ disabled: true }}
         ListHeaderComponent={header}
         ListEmptyComponent={renderEmpty()}
-        contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
         testID={collectiblesTestIds.collectionGrid}
       />
     </View>

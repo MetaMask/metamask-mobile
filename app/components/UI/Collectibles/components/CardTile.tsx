@@ -35,7 +35,7 @@ export function CardTile({ card, buybackLabel }: Props) {
     card.insuredValue == null
       ? strings('collectibles.collection.no_value')
       : formatCurrency(usdFromBaseUnits(card.insuredValue), 'USD');
-  const valueLine = [value, grading].filter(Boolean).join(' · ');
+  const valueLine = grading ? `${value} · ${grading}` : value;
 
   return (
     <Pressable
