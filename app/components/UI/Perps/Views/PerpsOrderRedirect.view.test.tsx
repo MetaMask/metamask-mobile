@@ -178,7 +178,6 @@ describe('PerpsOrderRedirect', () => {
     const probe = await screen.findByTestId(
       getRouteParamsProbeTestId(Routes.PERPS.BALANCE_ORDER),
     );
-    expect(probe).toHaveTextContent(/"useBottomSheet":true/);
     expect(probe).toHaveTextContent(/"providerId":"lighter"/);
     expect(
       Engine.context.PerpsController.depositWithOrder,

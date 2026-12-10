@@ -34,7 +34,11 @@ jest.mock('../../app/core/Engine', () => {
     rejectPendingApproval: jest.fn().mockResolvedValue(undefined),
     context: {
       ApprovalController: {
-        hasRequest: jest.fn().mockReturnValue(false),
+        // View tests seed pending approvals through `seedEngineTransactions`
+        // and the Perps prewarm, so a request is always considered pending.
+        // `rejectRequest` stays a no-op unless a renderer seeds its own stub.
+        hasRequest: jest.fn().mockReturnValue(true),
+        rejectRequest: jest.fn(),
       },
       KeyringController: {
         state: {
