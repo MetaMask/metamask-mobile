@@ -194,10 +194,10 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   aiSocialPostAppealEnabled: {
     name: 'aiSocialPostAppealEnabled',
     type: FeatureFlagType.Remote,
-    inProd: false,
+    inProd: true,
     productionDefault: {
       enabled: false,
-      minimumVersion: '8.25.0',
+      minimumVersion: '8.23.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -4332,8 +4332,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: true,
-      minimumVersion: '8.21.0',
+      enabled: false,
+      minimumVersion: '0.0.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -5138,8 +5138,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '0.0.0',
+      enabled: true,
+      minimumVersion: '8.21.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -5438,8 +5438,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.17.0',
+      enabled: true,
+      minimumVersion: '8.21.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -6434,18 +6434,18 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
           {
             scope: {
               type: 'threshold',
-              value: 1,
+              value: 0,
             },
-            thresholdName: 'control — 100%',
+            thresholdName: 'control — 0%',
             thresholdVersion: 2,
             value: 'control',
           },
           {
             scope: {
               type: 'threshold',
-              value: 0,
+              value: 1,
             },
-            thresholdName: 'treatment — 0%',
+            thresholdName: 'treatment — 100%',
             thresholdVersion: 2,
             value: 'treatment',
           },
@@ -6569,10 +6569,10 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   chartsServerMigration: {
     name: 'chartsServerMigration',
     type: FeatureFlagType.Remote,
-    inProd: false,
+    inProd: true,
     productionDefault: {
       enabled: false,
-      minimumVersion: '8.22.0',
+      minimumVersion: '8.23.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -8281,10 +8281,28 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   assetsUnifiedWatchlistV1: {
     name: 'assetsUnifiedWatchlistV1',
     type: FeatureFlagType.Remote,
-    inProd: false,
+    inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.10.0',
+      versions: {
+        '8.22.0': [
+          {
+            name: 'control',
+            scope: {
+              type: 'percentage_rollout',
+              value: 1,
+            },
+            thresholdVersion: 1,
+          },
+          {
+            name: 'treatment',
+            scope: {
+              type: 'percentage_rollout',
+              value: 0,
+            },
+            thresholdVersion: 1,
+          },
+        ],
+      },
     },
     status: FeatureFlagStatus.Active,
   },

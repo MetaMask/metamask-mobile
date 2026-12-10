@@ -228,6 +228,41 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
     ],
     layout: 'Sepa',
   },
+  // CI timing experiment (DO NOT MERGE): pre-#40951 values of the flags that
+  // sync changed (moneyEnableSplash is already pinned above), set here so this
+  // PR stays test-only and reuses the main APK.
+  earnMoneyEarningHistoryEnabled: {
+    enabled: true,
+    minimumVersion: '8.21.0',
+  },
+  perpsSocialEnabled: {
+    enabled: false,
+    minimumVersion: '8.17.0',
+  },
+  socialAiTSA1122AbtestSocialBundleV1: {
+    versions: {
+      '8.21.0': [
+        {
+          scope: {
+            type: 'threshold',
+            value: 1,
+          },
+          thresholdName: 'control — 100%',
+          thresholdVersion: 2,
+          value: 'control',
+        },
+        {
+          scope: {
+            type: 'threshold',
+            value: 0,
+          },
+          thresholdName: 'treatment — 0%',
+          thresholdVersion: 2,
+          value: 'treatment',
+        },
+      ],
+    },
+  },
 };
 
 /**
