@@ -174,10 +174,16 @@ export const depositOutcomeSteps = (
     case 'already_resolved':
       return [];
     case 'plan_mismatch':
+    case 'signature_unverified':
       return [
         {
           status: 'client_failed',
-          failure_reason: planMismatchReason(outcome.reason),
+          failure_reason:
+            outcome.kind === 'plan_mismatch'
+              ? planMismatchReason(outcome.reason)
+              : outcome.reason === 'expired'
+                ? 'plan_expired'
+                : 'plan_mismatch',
           failure_stage: 'prepare',
         },
       ];

@@ -15,6 +15,10 @@ import type {
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
+import {
+  depositTestVerification,
+  signTestDeposit,
+} from '../deposit/depositSignature.testUtils';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
 import type { DepositFunding } from '../deposit/runDeposit';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
@@ -60,25 +64,26 @@ const awaitingTransfer = ({
   amount?: string;
   operationId?: string;
   planExpiresAt?: string;
-} = {}): PredictDepositOperation => ({
-  operationId: operationId as PredictEntityId,
-  status: 'awaiting_transfer',
-  amount: amount as PredictAmount,
-  chainId: 8453,
-  tokenContract: USDC,
-  depositAddress: DEPOSIT_ADDRESS,
-  planExpiresAt: planExpiresAt as PredictTimestamp,
-  txHash: null,
-  createdAt: '2026-11-30T12:00:00.000Z' as PredictTimestamp,
-  next: {
-    kind: 'wallet_transfer',
+} = {}): PredictDepositOperation =>
+  signTestDeposit({
+    operationId: operationId as PredictEntityId,
+    status: 'awaiting_transfer',
+    amount: amount as PredictAmount,
     chainId: 8453,
     tokenContract: USDC,
-    amount: amount as PredictAmount,
     depositAddress: DEPOSIT_ADDRESS,
     planExpiresAt: planExpiresAt as PredictTimestamp,
-  },
-});
+    txHash: null,
+    createdAt: '2026-11-30T12:00:00.000Z' as PredictTimestamp,
+    next: {
+      kind: 'wallet_transfer',
+      chainId: 8453,
+      tokenContract: USDC,
+      amount: amount as PredictAmount,
+      depositAddress: DEPOSIT_ADDRESS,
+      planExpiresAt: planExpiresAt as PredictTimestamp,
+    },
+  });
 
 const requestingAddress = (): PredictDepositOperation => ({
   ...awaitingTransfer(),
@@ -116,6 +121,7 @@ const setup = () => {
     funding,
     walletAddresses: [FROM],
     requiresMfa: jest.fn(() => false),
+    ...depositTestVerification,
     now: () => NOW,
     wait: jest.fn(async () => undefined),
     addressPoll: { intervalMs: 2000, attempts: 3 },
@@ -159,6 +165,27 @@ const makeTransaction = (
   requestId: depositTransferRequestId(OPERATION_ID),
   txParams: transferTo(DEPOSIT_ADDRESS),
   ...overrides,
+});
+
+describe('Pay deposit signature enforcement', () => {
+  it('does not write a transfer for a deposit addressed to another user', async () => {
+    clearPayDepositSessions();
+    addSession();
+    const { deps, funding } = setup();
+    funding.prepareDeposit.mockResolvedValue(
+      signTestDeposit(awaitingTransfer(), 'another-user'),
+    );
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'signature_unverified',
+    );
+
+    expect(deps.writeTransfer).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.plan).toBeUndefined();
+    clearPayDepositSessions();
+  });
 });
 
 describe('toPayDepositAmount', () => {

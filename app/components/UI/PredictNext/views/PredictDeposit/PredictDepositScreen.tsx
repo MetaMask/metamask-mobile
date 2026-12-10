@@ -79,7 +79,13 @@ type DepositStage =
   | { kind: 'review' }
   | { kind: 'processing'; amount: PredictAmount };
 
-type DepositNotice = 'plan_mismatch' | 'rejected' | 'failed' | 'mismatch';
+type DepositNotice =
+  | 'plan_mismatch'
+  | 'signature_unverified'
+  | 'address_expired'
+  | 'rejected'
+  | 'failed'
+  | 'mismatch';
 
 interface InProgressSheetState {
   deposit: PredictDepositOperation | null;
@@ -89,6 +95,8 @@ interface InProgressSheetState {
 
 const NOTICE_COPY: Record<DepositNotice, string> = {
   plan_mismatch: 'predict_next.deposit.plan_mismatch',
+  signature_unverified: 'predict_next.deposit.signature_unverified',
+  address_expired: 'predict_next.deposit.address_expired',
   rejected: 'predict_next.deposit.rejected',
   failed: 'predict_next.deposit.failed',
   mismatch: 'predict_next.deposit.transfer_mismatch',
@@ -97,7 +105,11 @@ const NOTICE_COPY: Record<DepositNotice, string> = {
 const noticeFor = (outcome: DepositOutcome): DepositNotice | undefined => {
   switch (outcome.kind) {
     case 'plan_mismatch':
-      return 'plan_mismatch';
+      return outcome.reason === 'expiry' ? 'address_expired' : 'plan_mismatch';
+    case 'signature_unverified':
+      return outcome.reason === 'expired'
+        ? 'address_expired'
+        : 'signature_unverified';
     case 'rejected':
       return 'rejected';
     case 'failed':

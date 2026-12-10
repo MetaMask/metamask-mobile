@@ -30,6 +30,7 @@ import {
   PayDepositContinueError,
   preparePayDepositTransfer,
   readPayableDeposit,
+  refusePayDepositPlan,
   type PayDepositFailure,
   type PayDepositSubmitState,
 } from './payDepositTransfer';
@@ -49,6 +50,8 @@ const FAILURE_COPY: Record<ShownFailure, string> = {
   amount_rejected: 'predict_next.deposit.pay_errors.amount_rejected',
   address_pending: 'predict_next.deposit.pay_errors.address_pending',
   plan_mismatch: 'predict_next.deposit.plan_mismatch',
+  signature_unverified: 'predict_next.deposit.signature_unverified',
+  address_expired: 'predict_next.deposit.address_expired',
   signing_refused: 'predict_next.deposit.pay_errors.signing_refused',
   unavailable: 'predict_next.deposit.unavailable_error',
   dismissed: 'predict_next.deposit.failed',
@@ -227,13 +230,16 @@ async function checkSubmit(
   check: { continued: boolean },
 ): Promise<Exclude<PredictDepositSubmitCheck, 'not_predict_deposit'>> {
   const { id } = transactionMeta;
-  const payable = await readPayableDeposit(
-    createPayDepositContinueDeps(session.venueId),
-    session,
-  ).catch((error: unknown) => {
-    logPayDepositError(error, 'PredictNext: failed to read the deposit again');
-    throw new Error(strings('predict_next.deposit.unavailable_error'));
-  });
+  const deps = createPayDepositContinueDeps(session.venueId);
+  const payable = await readPayableDeposit(deps, session).catch(
+    (error: unknown) => {
+      logPayDepositError(
+        error,
+        'PredictNext: failed to read the deposit again',
+      );
+      throw new Error(strings('predict_next.deposit.unavailable_error'));
+    },
+  );
 
   // The read takes time: the screen may have closed, or Continue may have
   // replaced the plan or the transfer. Never write over that.
@@ -252,6 +258,15 @@ async function checkSubmit(
     transfer.requestId !== transactionMeta.requestId
   ) {
     throw offerExpired();
+  }
+
+  if (payable && 'signatureReason' in payable) {
+    const failure =
+      payable.signatureReason === 'expired'
+        ? 'address_expired'
+        : 'signature_unverified';
+    await refusePayDepositPlan(deps, id, payable.deposit);
+    throw new Error(failureMessage(failure));
   }
 
   if (

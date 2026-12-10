@@ -14,7 +14,7 @@ import {
   createComponentViewQueryClient,
   getRouteProbeTestId,
 } from '../../../../../../tests/component-view/render';
-import { renderPredictDepositScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import { renderPredictDepositScreen as renderDeposit } from '../../../../../../tests/component-view/renderers/predictNext';
 import { KalshiOnboardingTestIds } from '../../../KYC/Kalshi/KalshiOnboarding.testIds';
 import {
   configurePredictNextCatalog,
@@ -38,6 +38,11 @@ import {
   clearAllSessionDepositTransfers,
   depositTransferRequestId,
 } from '../../funding';
+import {
+  DEPOSIT_TEST_SUBJECT,
+  depositTestFeatureFlags,
+  signTestDeposit,
+} from '../../funding/deposit/depositSignature.testUtils';
 import { makeDepositTransferTx } from '../../funding/deposit/testUtils';
 import { PredictNextRoutes } from '../../navigation/routes';
 import { marketDataQueries } from '../../queries/marketDataQueries';
@@ -74,6 +79,7 @@ const makeDeposit = ({
   status = 'awaiting_transfer',
   withPlan = true,
   network = BASE_DEPOSIT_NETWORK,
+  signed = true,
 }: {
   operationId?: string;
   amount?: string;
@@ -83,35 +89,53 @@ const makeDeposit = ({
   status?: PredictDepositOperation['status'];
   withPlan?: boolean;
   network?: typeof BASE_DEPOSIT_NETWORK;
-} = {}): PredictDepositOperation => ({
-  operationId: operationId as PredictEntityId,
-  status,
-  amount: amount as PredictAmount,
-  chainId: network.chainId,
-  tokenContract: network.usdc.address,
-  depositAddress: DEPOSIT_ADDRESS,
-  planExpiresAt,
-  txHash: null,
-  createdAt,
-  next: withPlan
-    ? {
-        kind: 'wallet_transfer',
-        chainId: network.chainId,
-        tokenContract: network.usdc.address,
-        amount: planAmount as PredictAmount,
-        depositAddress: DEPOSIT_ADDRESS,
-        planExpiresAt,
-      }
-    : { kind: 'wait' },
-});
+  signed?: boolean;
+} = {}): PredictDepositOperation => {
+  const deposit: PredictDepositOperation = {
+    operationId: operationId as PredictEntityId,
+    status,
+    amount: amount as PredictAmount,
+    chainId: network.chainId,
+    tokenContract: network.usdc.address,
+    depositAddress: DEPOSIT_ADDRESS,
+    planExpiresAt,
+    txHash: null,
+    createdAt,
+    next: withPlan
+      ? {
+          kind: 'wallet_transfer',
+          chainId: network.chainId,
+          tokenContract: network.usdc.address,
+          amount: planAmount as PredictAmount,
+          depositAddress: DEPOSIT_ADDRESS,
+          planExpiresAt,
+        }
+      : { kind: 'wait' },
+  };
+  return signed ? signTestDeposit(deposit) : deposit;
+};
+
+const renderPredictDepositScreen = (
+  params: Parameters<typeof renderDeposit>[0],
+  options?: Parameters<typeof renderDeposit>[1],
+) =>
+  renderDeposit(params, {
+    remoteFeatureFlags: depositTestFeatureFlags,
+    ...options,
+  });
 
 type Handler = (...params: never[]) => unknown;
 
 /** Answers the funding routes; every other action resolves to nothing. */
 const mockFunding = (handlers: Record<string, Handler>): void => {
-  mockPredictNextMessenger((action, ...params) =>
-    handlers[action] ? handlers[action](...params) : Promise.resolve(undefined),
-  );
+  mockPredictNextMessenger((action, ...params) => {
+    if (action === 'AuthenticationController:getSessionProfile') {
+      return Promise.resolve({ canonicalProfileId: DEPOSIT_TEST_SUBJECT });
+    }
+    return handlers[action]
+      ? handlers[action](...params)
+      : Promise.resolve(undefined);
+  });
 };
 
 const mockUsdcBalance = (baseUnits: string): void => {
@@ -1158,8 +1182,10 @@ describe('PredictDepositScreen', () => {
     await typeAmount(view, '25');
     await addFunds(view);
 
-    expect(await view.findByTestId(TestIds.NOTICE)).toHaveTextContent(
-      strings('predict_next.deposit.plan_mismatch'),
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.NOTICE)).toHaveTextContent(
+        strings('predict_next.deposit.address_expired'),
+      ),
     );
     expect(
       Engine.context.TransactionController.addTransaction,
@@ -1286,6 +1312,49 @@ describe('PredictDepositScreen', () => {
       strings('predict_next.deposit.not_enough_usdc', { network: 'Base' }),
     );
   });
+
+  it.each([
+    ['unsigned', () => makeDeposit({ signed: false }), 'signature_unverified'],
+    [
+      'expired',
+      () => makeDeposit({ planExpiresAt: minutesFromNow(-1) }),
+      'address_expired',
+    ],
+  ] as const)(
+    'cancels an %s deposit without opening the wallet confirmation',
+    async (_, makeOperation, noticeKey) => {
+      const deposit = makeOperation();
+      const cancelDeposit = jest.fn(async () => ({
+        ...deposit,
+        status: 'cancelled',
+        next: null,
+      }));
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => deposit,
+        'PredictFundingService:cancelDeposit': cancelDeposit,
+      });
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+      await typeAmount(view, '25');
+
+      await addFunds(view);
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.NOTICE)).toHaveTextContent(
+          strings(`predict_next.deposit.${noticeKey}`),
+        ),
+      );
+      expect(cancelDeposit).toHaveBeenCalledWith(
+        KALSHI_VENUE_ID,
+        deposit.operationId,
+      );
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+      expect(calledActions()).not.toContain(
+        'PredictFundingService:reportDepositTransfer',
+      );
+    },
+  );
 
   it('announces a failing deposit notice as an alert', async () => {
     mockFunding({
@@ -1890,8 +1959,10 @@ describe('PredictDepositScreen', () => {
       fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CONTINUE));
     });
 
-    expect(await view.findByTestId(TestIds.NOTICE)).toHaveTextContent(
-      strings('predict_next.deposit.plan_mismatch'),
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.NOTICE)).toHaveTextContent(
+        strings('predict_next.deposit.address_expired'),
+      ),
     );
     expect(
       Engine.context.TransactionController.addTransaction,

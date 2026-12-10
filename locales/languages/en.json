@@ -4623,6 +4623,8 @@
       "continue": "Continue",
       "add_funds": "Add funds",
       "plan_mismatch": "This deposit couldn't be verified, so nothing was sent. Try again.",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent. Try again.",
+      "address_expired": "This deposit address is no longer available. Try again to get a new one.",
       "rejected": "Transfer cancelled. No funds were moved.",
       "failed": "Something went wrong. Your account wasn't funded.",
       "transfer_mismatch": "The transfer doesn't match this deposit. Contact support.",

@@ -471,9 +471,11 @@ export const renderPredictDepositScreen = (
   {
     queryClient,
     withoutWallet,
+    remoteFeatureFlags,
   }: {
     queryClient?: QueryClient;
     withoutWallet?: boolean;
+    remoteFeatureFlags?: Record<string, unknown>;
   } = {},
 ) => {
   const HomeProbe = () => {
@@ -484,7 +486,17 @@ export const renderPredictDepositScreen = (
     }, [navigation]);
     return <Text testID={getRouteProbeTestId(PredictNextRoutes.HOME)} />;
   };
-  const state = initialStatePredictNext().build();
+  const preset = initialStatePredictNext();
+  const state = remoteFeatureFlags
+    ? preset.withRemoteFeatureFlags(remoteFeatureFlags).build()
+    : preset.build();
+  if (
+    remoteFeatureFlags &&
+    state.engine?.backgroundState?.RemoteFeatureFlagController
+  ) {
+    state.engine.backgroundState.RemoteFeatureFlagController.cacheTimestamp =
+      Date.now();
+  }
   return renderScreenWithRoutes(
     HomeProbe,
     { name: PredictNextRoutes.HOME },
