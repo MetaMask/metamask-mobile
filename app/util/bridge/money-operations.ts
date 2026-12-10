@@ -54,7 +54,8 @@ export const resolveLocalBridgeHistoryItem = (
 export const hasPendingDepositTx = ({
   next,
   depositTxMeta,
-}: BridgeHistoryItem): boolean => Boolean(
+}: BridgeHistoryItem): boolean =>
+  Boolean(
     depositTxMeta ??
       next?.some(({ operation }) => operation === MoneyAccountAction.Deposit),
   );
@@ -62,6 +63,7 @@ export const hasPendingDepositTx = ({
 export const hasPendingSwapTx = ({
   next,
   withdrawTxMeta,
-}: BridgeHistoryItem): boolean => Boolean(
+}: BridgeHistoryItem): boolean =>
+  Boolean(
     withdrawTxMeta ?? next?.some(({ operation }) => operation === 'swap'),
   );
