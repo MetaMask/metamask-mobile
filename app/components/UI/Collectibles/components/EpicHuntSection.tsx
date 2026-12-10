@@ -32,6 +32,9 @@ function EpicHuntPackTile({
     screen: collectiblesRoutes.buySheet,
     params: { packType: pack.code },
   });
+  const pullsOverAverageText = formatNumber(pack.pullsOverAverage, {
+    signDisplay: 'exceptZero',
+  });
 
   return (
     <PackTile
@@ -39,9 +42,11 @@ function EpicHuntPackTile({
       badge={
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={strings('collectibles.epic_hunt.info')}
+          accessibilityLabel={strings('collectibles.epic_hunt.gauge_label', {
+            value: pullsOverAverageText,
+          })}
+          accessibilityHint={strings('collectibles.epic_hunt.info')}
           onPress={onOpenInfo}
-          testID={collectiblesTestIds.epicHuntInfoButton}
         >
           <CapsuleGlass
             testID={collectiblesTestIds.epicHuntGauge(pack.code)}
@@ -50,15 +55,8 @@ function EpicHuntPackTile({
             <FlameCounter
               compact
               value={pack.ratio}
-              displayText={formatNumber(pack.pullsOverAverage, {
-                signDisplay: 'exceptZero',
-              })}
+              displayText={pullsOverAverageText}
               thresholds={gaugeRatioThresholds}
-              accessibilityLabel={(formattedValue) =>
-                strings('collectibles.epic_hunt.gauge_label', {
-                  value: formattedValue,
-                })
-              }
             />
           </CapsuleGlass>
         </Pressable>

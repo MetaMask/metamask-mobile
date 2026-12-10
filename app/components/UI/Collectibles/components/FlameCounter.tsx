@@ -79,7 +79,6 @@ interface Props {
   thresholds: readonly number[];
   compact?: boolean;
   testID?: string;
-  accessibilityLabel?: (formattedValue: string) => string;
 }
 
 export function FlameCounter({
@@ -88,7 +87,6 @@ export function FlameCounter({
   thresholds,
   compact,
   testID,
-  accessibilityLabel,
 }: Props) {
   const { intensity, showFlame } = getFlameValues(value, thresholds);
   const iconSize = compact ? compactIconSize : regularIconSize;
@@ -98,14 +96,9 @@ export function FlameCounter({
   const label = displayText ?? formatNumber(value);
   const colorClass = getColorClass(intensity);
   const color = tw.color(colorClass);
-  const spokenLabel = accessibilityLabel?.(label);
 
   return (
-    <Box
-      className="flex-row items-center gap-0.5"
-      accessible={Boolean(spokenLabel)}
-      accessibilityLabel={spokenLabel}
-    >
+    <Box className="flex-row items-center gap-0.5">
       {showFlame && color && (
         <FireSvg
           width={iconSize}

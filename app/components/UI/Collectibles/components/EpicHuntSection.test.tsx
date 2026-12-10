@@ -27,6 +27,10 @@ const pack: EpicHuntPack = {
   ratio: 0.32,
 };
 
+const gaugeButtonName = strings('collectibles.epic_hunt.gauge_label', {
+  value: '-68',
+});
+
 const Stack = createNativeStackNavigator();
 
 function BuySheetStub() {
@@ -127,7 +131,7 @@ describe('EpicHuntSection', () => {
   it('opens the info sheet from the flame gauge', () => {
     render(<EpicHuntSection />);
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     expect(
       screen.getByText(strings('collectibles.epic_hunt.info_independent')),
@@ -137,7 +141,7 @@ describe('EpicHuntSection', () => {
   it('explains the gauge using example values', () => {
     render(<EpicHuntSection />);
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     expect(
       screen.getByText(strings('collectibles.epic_hunt.how_it_works')),
@@ -158,7 +162,7 @@ describe('EpicHuntSection', () => {
 
   it('closes the info sheet from the Got it button', async () => {
     render(<EpicHuntSection />);
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     fireEvent.press(screen.getByText(strings('collectibles.epic_hunt.got_it')));
 
@@ -171,7 +175,7 @@ describe('EpicHuntSection', () => {
 
   it('closes the info sheet from its close button', async () => {
     render(<EpicHuntSection />);
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
+    fireEvent.press(screen.getByRole('button', { name: gaugeButtonName }));
 
     fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoClose));
 
