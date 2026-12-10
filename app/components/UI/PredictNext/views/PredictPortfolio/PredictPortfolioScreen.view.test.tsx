@@ -1834,6 +1834,17 @@ describe('PredictPortfolioScreen', () => {
           );
         });
 
+        if (label === 'failed detail read') {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.cancel_failed'),
+          );
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          ).toBeEnabled();
+        } else {
+          await waitForDepositSheetClosed(view);
+        }
+
         const detailRead = [
           'PredictFundingService:getDeposit',
           'kalshi',

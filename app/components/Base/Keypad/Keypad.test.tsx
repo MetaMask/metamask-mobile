@@ -5,6 +5,42 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { RectButton } from 'react-native-gesture-handler';
 
 describe('Keypad', () => {
+  it.each([
+    ['Perps USD input', 0],
+    ['default USD input', undefined],
+  ])('keeps cents for %s', (_label, decimals) => {
+    const onChange = jest.fn();
+
+    function ControlledKeypad() {
+      const [value, setValue] = React.useState('0');
+      return (
+        <Keypad
+          currency="USD"
+          decimals={decimals}
+          value={value}
+          onChange={(data) => {
+            setValue(data.value);
+            onChange(data.value);
+          }}
+        />
+      );
+    }
+
+    const { getByText } = render(<ControlledKeypad />);
+    for (const key of ['1', '0', '.', '5', '0', '7']) {
+      fireEvent.press(getByText(key));
+    }
+
+    expect(onChange.mock.calls).toEqual([
+      ['1'],
+      ['10'],
+      ['10.'],
+      ['10.5'],
+      ['10.50'],
+      ['10.50'],
+    ]);
+  });
+
   it('renders all digit keys', () => {
     const mockOnChange = jest.fn();
     const { getByText } = render(

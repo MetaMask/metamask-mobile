@@ -78,6 +78,8 @@ export type DepositPlanCheck =
   | { ok: true; plan: PredictFundingPlan }
   | { ok: false; reason: DepositPlanMismatchReason };
 
+type DepositPlanIntent = Omit<DepositPlanExpectation, 'now'>;
+
 const sameAddress = (a: string, b: string): boolean =>
   a.toLowerCase() === b.toLowerCase();
 
@@ -87,12 +89,11 @@ const sameAddress = (a: string, b: string): boolean =>
  * what the app already knows, never with another field of the same answer:
  * the plan must pay exactly the typed amount of the known USDC on the
  * expected chain, to a valid address that is not the zero address, the
- * token contract or the user's own account, with more than two minutes to
- * spare.
+ * token contract or the user's own account.
  */
-export const checkDepositPlan = (
+const checkDepositPlanIntent = (
   deposit: PredictDepositOperation,
-  expected: DepositPlanExpectation,
+  expected: DepositPlanIntent,
 ): DepositPlanCheck => {
   const { next } = deposit;
   if (next?.kind !== 'wallet_transfer' || !isResumableDepositPlan(deposit)) {
@@ -130,9 +131,37 @@ export const checkDepositPlan = (
   ) {
     return { ok: false, reason: 'recipient_own_account' };
   }
+  return { ok: true, plan };
+};
+
+const lacksPlanTime = (
+  deposit: PredictDepositOperation,
+  plan: PredictFundingPlan,
+  now: number,
+): boolean => {
   const cutoff = depositPlanCutoff(deposit, plan);
-  if (!Number.isFinite(cutoff) || cutoff <= expected.now) {
+  return !Number.isFinite(cutoff) || cutoff <= now;
+};
+
+/** Whether a plan matches the local intent but lacks time to pay it.
+ * This only informs cancellation; it never authorizes a wallet transfer. */
+export const isDepositPlanPastCutoff = (
+  deposit: PredictDepositOperation,
+  expected: DepositPlanIntent,
+  now: number,
+): boolean => {
+  const check = checkDepositPlanIntent(deposit, expected);
+  return check.ok && lacksPlanTime(deposit, check.plan, now);
+};
+
+/** Validates a Funding Plan before allowing a wallet transfer. */
+export const checkDepositPlan = (
+  deposit: PredictDepositOperation,
+  expected: DepositPlanExpectation,
+): DepositPlanCheck => {
+  const check = checkDepositPlanIntent(deposit, expected);
+  if (check.ok && lacksPlanTime(deposit, check.plan, expected.now)) {
     return { ok: false, reason: 'expiry' };
   }
-  return { ok: true, plan };
+  return check;
 };

@@ -37,6 +37,8 @@ interface KeypadComponentProps extends Omit<KeypadContainerProps, 'children'> {
    * Currency decimals
    */
   decimals?: number;
+  /** Overrides a known currency's precision without changing its separator. */
+  currencyDecimalsOverride?: number;
   /**
    * Current value used to create new value when a key is pressed.
    */
@@ -56,11 +58,16 @@ function KeypadComponent({
   value,
   currency,
   decimals,
+  currencyDecimalsOverride,
   periodButtonProps,
   deleteButtonProps,
   ...props
 }: KeypadComponentProps): React.JSX.Element {
-  const { handler, decimalSeparator } = useCurrency(currency, decimals);
+  const { handler, decimalSeparator } = useCurrency(
+    currency,
+    decimals,
+    currencyDecimalsOverride,
+  );
 
   const handleKeypadPress = useCallback(
     (pressedKey: Keys) => {

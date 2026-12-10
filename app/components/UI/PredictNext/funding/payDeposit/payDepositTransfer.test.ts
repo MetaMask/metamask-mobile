@@ -555,6 +555,38 @@ describe('preparePayDepositTransfer', () => {
     });
   });
 
+  it('does not cancel or replace an expiring plan if the fresh recipient is invalid', async () => {
+    const { deps, funding } = setup();
+    const deposit = awaitingTransfer({
+      planExpiresAt: '2026-11-30T12:05:00.000Z',
+    });
+    funding.prepareDeposit.mockResolvedValueOnce(deposit);
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    deps.now = () => NOW + 3 * 60 * 1000;
+    if (deposit.next?.kind !== 'wallet_transfer') {
+      throw new Error('Expected a wallet transfer fixture');
+    }
+    const depositAddress = '0x0000000000000000000000000000000000000000';
+    funding.getDeposit.mockResolvedValueOnce(deposit).mockResolvedValueOnce({
+      ...deposit,
+      depositAddress,
+      next: { ...deposit.next, depositAddress },
+    });
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'in_progress',
+    );
+
+    expect(funding.getDeposit.mock.calls).toEqual([
+      [OPERATION_ID],
+      [OPERATION_ID],
+    ]);
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.prepareDeposit).toHaveBeenCalledTimes(1);
+    expect(deps.writeTransfer).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['under the minimum', '0.99', 'minimum'],
     ['with more than two decimals', '25.555', 'precision'],

@@ -10,6 +10,7 @@ import type {
 import {
   checkDepositPlan,
   depositPlanCutoff,
+  isDepositPlanPastCutoff,
   type DepositPlanExpectation,
 } from '../deposit/checkDepositPlan';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
@@ -491,8 +492,8 @@ function canReplacePlan(
       isSameUsdAmount(deposit.next.amount, deposit.amount)
     );
   }
-  const checked = checkDepositPlan(deposit, run.expectation());
-  return !checked.ok && checked.reason === 'expiry';
+  const expected = run.expectation();
+  return isDepositPlanPastCutoff(deposit, expected, expected.now);
 }
 
 async function readForContinue(

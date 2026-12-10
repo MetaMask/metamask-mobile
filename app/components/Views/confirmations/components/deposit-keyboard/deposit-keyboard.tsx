@@ -55,7 +55,7 @@ export interface DepositKeyboardProps {
 
 export const DepositKeyboard = memo(
   ({
-    decimals = 2,
+    decimals,
     doneLabel,
     hasInput,
     hasMax,
@@ -135,7 +135,7 @@ export const DepositKeyboard = memo(
           value={valueString}
           onChange={handleChange}
           currency={currentCurrency}
-          decimals={decimals}
+          currencyDecimalsOverride={decimals}
         />
       </View>
     );
