@@ -40,10 +40,16 @@ function mockPage(name: string) {
     default: (props: Record<string, unknown>) =>
       createElement(
         Text,
-        { onPress: props.onBack ?? props.onAction ?? props.onExit },
+        {
+          onPress:
+            props.onBack ?? props.onPrimary ?? props.onAction ?? props.onExit,
+        },
         [
           name,
           props.status,
+          Array.isArray(props.reasons) && props.reasons.length > 0
+            ? props.reasons.join(',')
+            : undefined,
           props.mfaCompleted === undefined
             ? undefined
             : JSON.stringify(props.mfaCompleted),
@@ -65,7 +71,7 @@ jest.mock('./steps/VendorMfaStep/VendorMfaStep', () => mockPage('vendorMfa'));
 jest.mock('./steps/SumSubStep/SumSubStep', () => mockPage('sumsub'));
 jest.mock('./steps/WaitingStep/WaitingStep', () => mockPage('waiting'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
-jest.mock('../Views/Status/KycRejectedV2', () => mockPage('rejected'));
+jest.mock('./components/KalshiStatusScreen', () => mockPage('rejected'));
 jest.mock('../Views/Status/IdentityVerifiedV2', () => mockPage('verified'));
 
 const refreshStep = Engine.context.VendorOnboardingController
@@ -75,6 +81,7 @@ const render = (
   step?: KycStep,
   status: KycStepStatus = 'none',
   mfaCompleted = false,
+  reasons: string[] = [],
 ) =>
   renderWithProvider(<KalshiOnboarding />, {
     state: {
@@ -82,7 +89,9 @@ const render = (
         backgroundState: {
           VendorOnboardingController: {
             vendors: step
-              ? { kalshi: { step: { id: step }, status, mfaCompleted } }
+              ? {
+                  kalshi: { step: { id: step }, status, mfaCompleted, reasons },
+                }
               : {},
           },
         },
@@ -131,6 +140,14 @@ describe('KalshiOnboarding', () => {
     const screen = render(step, status);
 
     expect(screen.getByText(page)).toBeOnTheScreen();
+  });
+
+  it('passes retry reasons to SumSubStep', () => {
+    const screen = render('sumsub', 'retry', false, ['document_required']);
+
+    expect(
+      screen.getByText('sumsub:retry:document_required'),
+    ).toBeOnTheScreen();
   });
 
   it("hands the vendor MFA page its step's metadata", () => {

@@ -169,6 +169,7 @@ const addFunds = async (
 const answerKalshiStep = (answer: {
   step: KycStepObject;
   status: KycStepStatus;
+  reasons?: string[];
 }) => {
   const controller = Engine.context.VendorOnboardingController as unknown as {
     state: unknown;
@@ -176,7 +177,7 @@ const answerKalshiStep = (answer: {
   };
   controller.state = {
     vendors: {
-      kalshi: { ...answer, reasons: [], mfaCompleted: true },
+      kalshi: { reasons: [], ...answer, mfaCompleted: true },
     },
   };
   controller.refreshStep.mockResolvedValue(answer.step);
@@ -1009,7 +1010,11 @@ describe('PredictDepositScreen', () => {
         });
       },
     });
-    answerKalshiStep({ step: { id: 'mfa' }, status: 'retry' });
+    answerKalshiStep({
+      step: { id: 'mfa' },
+      status: 'retry',
+      reasons: ['edd_required', 'selfie_required'],
+    });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
     await typeAmount(view, '25');
@@ -1091,7 +1096,7 @@ describe('PredictDepositScreen', () => {
         kalshi: {
           step: { id: 'mfa' },
           status: 'retry',
-          reasons: [],
+          reasons: ['edd_required', 'selfie_required'],
           mfaCompleted: true,
         },
       },
