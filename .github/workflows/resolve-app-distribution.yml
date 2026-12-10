@@ -26,17 +26,18 @@ jobs:
     outputs:
       internal_environments: ${{ steps.resolve.outputs.internal_environments }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.source_branch }}
-          fetch-depth: 1
-          sparse-checkout: builds.yml
-          sparse-checkout-cone-mode: false
-
+      # Reads builds.yml through the contents API instead of checking out source_branch,
+      # so no file from the branch is placed in the workspace.
       - name: Resolve internal environments
         id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
         run: |
-          internal_environments=$(yq -o=json 'explode(.)' builds.yml | jq -c '
+          gh api --method GET "repos/${GITHUB_REPOSITORY}/contents/builds.yml" \
+            -H 'Accept: application/vnd.github.raw' \
+            -f ref="$SOURCE_BRANCH" > "$RUNNER_TEMP/builds.yml"
+          internal_environments=$(yq -o=json 'explode(.)' "$RUNNER_TEMP/builds.yml" | jq -c '
             . as $root
             | (.distribution // {})
             | to_entries
