@@ -18,6 +18,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { resetFollowToggleSharedStateForTests } from '../../../hooks/useFollowToggle';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import { PERP_CHAINS, SPOT_CHAINS } from '../../shared/top-traders-constants';
@@ -121,10 +122,15 @@ const renderTopTradersViewAsViewer = (viewer: {
 // ---------------------------------------------------------------------------
 
 beforeEach(async () => {
+  // Optimistic follow overrides live at module scope and are only pruned once
+  // Redux agrees with them. The presets never echo a follow back, so a follow
+  // in one test would make the next test paint that trader as "Following".
+  resetFollowToggleSharedStateForTests();
   await acceptSocialTerms();
 });
 
 afterEach(async () => {
+  resetFollowToggleSharedStateForTests();
   await resetSocialTermsAcceptance();
 });
 
@@ -302,6 +308,13 @@ describeForPlatforms('TopTradersView', () => {
 
     expect(await screen.findByText('alpha.eth')).toBeOnTheScreen();
 
+    // The setup sheet decision reads notification preferences at press time.
+    // The mute chip mounts only after they resolve, so waiting for it keeps the
+    // press from racing the AUS GET and silently skipping the sheet.
+    await screen.findByTestId(
+      getTraderRowMuteChipTestId(mockLeaderboardTraders[0].profileId),
+    );
+
     await act(async () => {
       fireEvent.press(
         screen.getAllByText(strings('social_leaderboard.follow'))[0],
@@ -390,17 +403,23 @@ describeForPlatforms('TopTradersView', () => {
     const [alpha] = mockLeaderboardTraders;
     expect(await screen.findByText(alpha.name)).toBeOnTheScreen();
 
+    // The chip only mounts once notification preferences resolve, and the tap
+    // is a no-op until then.
+    const muteChip = await screen.findByTestId(
+      getTraderRowMuteChipTestId(alpha.profileId),
+    );
+
     await act(async () => {
-      fireEvent.press(
-        screen.getByTestId(getTraderRowMuteChipTestId(alpha.profileId)),
-      );
+      fireEvent.press(muteChip);
     });
 
     // Muting writes through to the AUS putNotificationPreferences action.
-    expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-      'AuthenticatedUserStorageService:putNotificationPreferences',
-      expect.anything(),
-      expect.anything(),
+    await waitFor(() =>
+      expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
+        'AuthenticatedUserStorageService:putNotificationPreferences',
+        expect.anything(),
+        expect.anything(),
+      ),
     );
   });
 
