@@ -355,7 +355,11 @@ function requirePayableAmount(
   amountHuman: string,
   policy: PredictDepositAmountPolicy = DEFAULT_DEPOSIT_AMOUNT_POLICY,
 ): PredictAmount {
-  const amount = toPayDepositAmount(amountHuman, policy.amountDecimals);
+  // A Pay deposit is signed in integer cents, even if the catalog is finer.
+  const amount = toPayDepositAmount(
+    amountHuman,
+    Math.min(policy.amountDecimals, 2),
+  );
   if (!amount) {
     throw new PayDepositContinueError('precision');
   }

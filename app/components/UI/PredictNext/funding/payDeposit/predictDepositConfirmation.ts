@@ -13,7 +13,6 @@ import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringContr
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type { PredictDepositAmountPolicy } from '../../types';
 import { formatUsd } from '../../utils/formatUsd';
-import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../deposit/depositAmountPolicy';
 import {
   createPayDepositContinueDeps,
   findPayDepositTransaction,
@@ -60,15 +59,20 @@ const FAILURE_COPY: Record<ShownFailure, string> = {
 const failureMessage = (
   reason: ShownFailure,
   policy?: PredictDepositAmountPolicy,
-): string =>
-  reason === 'minimum'
-    ? strings(FAILURE_COPY.minimum, {
-        amount: formatUsd(
-          payDepositMinimumUsd(policy),
-          Math.max(2, policy?.amountDecimals ?? 2),
-        ),
-      })
-    : strings(FAILURE_COPY[reason]);
+): string => {
+  if (reason === 'minimum') {
+    return strings(FAILURE_COPY.minimum, {
+      amount: formatUsd(
+        payDepositMinimumUsd(policy),
+        Math.max(2, policy?.amountDecimals ?? 2),
+      ),
+    });
+  }
+  if (reason === 'precision' && policy && policy.amountDecimals < 2) {
+    return strings(FAILURE_COPY.amount_rejected);
+  }
+  return strings(FAILURE_COPY[reason]);
+};
 
 /** Whether the transaction has the type the session's Venue gives its
  * MetaMask Pay deposit transfer. */
@@ -309,8 +313,6 @@ export type PredictDepositConfirmation =
       isAccountSupported: boolean;
       /** The smallest deposit, in USD. */
       minimumAmountUsd: number;
-      /** The keypad may be narrower than the current cents-only create API. */
-      inputDecimals: number;
       /** What the transfer delivers, from the session's network. */
       depositToken: PredictDepositToken;
       /** Whether Add funds may submit the transfer now. */
@@ -394,10 +396,6 @@ export const usePredictDepositConfirmation = (
     isPredictDeposit: true,
     isAccountSupported: !requiresMfa,
     minimumAmountUsd: payDepositMinimumUsd(session.amountPolicy),
-    inputDecimals: Math.min(
-      (session.amountPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY).amountDecimals,
-      DEFAULT_DEPOSIT_AMOUNT_POLICY.amountDecimals,
-    ),
     depositToken: toDepositToken(session.network),
     submit,
   };

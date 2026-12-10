@@ -70,7 +70,6 @@ export function useTransactionCustomAmount({
   currency,
   disableDepositPrefill = false,
   exactOutputAtPar = false,
-  inputDecimals = 2,
 }: {
   autoSelectFiatPayment?: boolean;
   /**
@@ -89,7 +88,6 @@ export function useTransactionCustomAmount({
    * (`10.` is `10`).
    */
   exactOutputAtPar?: boolean;
-  inputDecimals?: number;
 } = {}) {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
   const { chainId, id: transactionId } = transactionMeta;
@@ -438,23 +436,29 @@ export function useTransactionCustomAmount({
         .dividedBy(100)
         .multipliedBy(balanceUsd);
 
-      // Max keeps every digit. For smaller percentages, round the computed
-      // share down to the input precision so it never exceeds that share.
+      // Max keeps every digit so the sweep still encodes the whole balance.
+      // Any smaller percentage applies the cents the input displays: the
+      // input truncates to cents while Total prices the committed amount in
+      // full, so sub-cent digits made Total a cent more than the amount plus
+      // fee on screen. Round down so the amount never exceeds the share of
+      // balance the user asked for.
       const appliedAmount =
         percentage === 100
           ? rawAmount
-          : rawAmount.decimalPlaces(inputDecimals, BigNumber.ROUND_DOWN);
+          : rawAmount.decimalPlaces(2, BigNumber.ROUND_DOWN);
 
       // Pad a lone decimal to cents (`500.1` -> `500.10`).
       // Anything more precise keeps every digit.
       const newAmount =
-        inputDecimals === 2 && appliedAmount.decimalPlaces() === 1
+        appliedAmount.decimalPlaces() === 1
           ? appliedAmount.toFixed(2)
           : appliedAmount.toFixed();
 
-      // A share that falls below the minimum at input precision cannot
-      // produce a usable quote. Max still checks the full balance.
-      if (appliedAmount.lt(MIN_FIAT_AMOUNT)) {
+      // Sub-cent dust renders as $0.00 and cannot produce a usable quote, so
+      // treat it like no balance rather than arming auto-submit and stranding
+      // the page on Loading. Checked against the raw amount because Max
+      // deliberately applies it in full precision.
+      if (rawAmount.lt(MIN_FIAT_AMOUNT)) {
         return false;
       }
 
@@ -483,7 +487,6 @@ export function useTransactionCustomAmount({
     },
     [
       balanceUsd,
-      inputDecimals,
       isPayMaxBalanceUnavailable,
       isMaxAmount,
       isMembershipSubscription,

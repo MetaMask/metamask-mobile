@@ -8,11 +8,7 @@ interface CurrencyData {
   decimalSeparator: string | null;
 }
 
-function useCurrency(
-  currency?: string,
-  decimals?: number,
-  currencyDecimalsOverride?: number,
-): CurrencyData {
+function useCurrency(currency?: string, decimals?: number): CurrencyData {
   const currencyData = useMemo(() => {
     if (!currency) {
       return CURRENCIES.default;
@@ -23,16 +19,6 @@ function useCurrency(
       CURRENCIES[currency.toUpperCase() as CurrencyCode];
 
     if (existingCurrency) {
-      const { decimalSeparator } = existingCurrency;
-      if (decimalSeparator && currencyDecimalsOverride !== undefined) {
-        return {
-          ...existingCurrency,
-          handler: createKeypadRule({
-            decimalSeparator,
-            decimals: currencyDecimalsOverride,
-          }),
-        };
-      }
       return existingCurrency;
     }
 
@@ -45,7 +31,7 @@ function useCurrency(
     }
 
     return CURRENCIES.default;
-  }, [currency, decimals, currencyDecimalsOverride]);
+  }, [currency, decimals]);
 
   const handler = currencyData.handler;
   const symbol = currencyData.symbol;

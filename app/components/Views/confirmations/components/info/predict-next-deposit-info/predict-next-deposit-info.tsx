@@ -78,9 +78,6 @@ export function PredictNextDepositInfo() {
         // $10 is exactly 10 USDC on Base.
         exactOutputAtPar
         hidePayTokenAmount
-        inputDecimals={
-          deposit.isPredictDeposit ? deposit.inputDecimals : undefined
-        }
       />
     </>
   );

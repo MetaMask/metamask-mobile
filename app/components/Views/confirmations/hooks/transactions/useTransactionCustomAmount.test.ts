@@ -1887,34 +1887,6 @@ describe('useTransactionCustomAmount', () => {
       expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('1.12');
     });
 
-    it.each([
-      [0, '1'],
-      [1, '1.1'],
-    ])(
-      'applies percentage shortcuts at %i decimal places',
-      (inputDecimals, amount) => {
-        useTransactionPayTokenMock.mockReturnValue({
-          payToken: buildPaymentTokenMock({
-            address: TOKEN_ADDRESS_MOCK,
-            balanceUsd: '2.246912',
-            balanceRaw: '1123456',
-            decimals: 6,
-            chainId: '0x1',
-          }),
-        } as ReturnType<typeof useTransactionPayToken>);
-        const { result } = runHook({
-          transactionMeta: depositTransactionMeta,
-          hookOptions: { inputDecimals },
-        });
-
-        act(() => {
-          expect(result.current.updatePendingAmountPercentage(50)).toBe(true);
-        });
-
-        expect(result.current.amountFiat).toBe(amount);
-      },
-    );
-
     it('manual input clears the deposit max override', async () => {
       useTransactionPayTokenMock.mockReturnValue({
         payToken: buildPaymentTokenMock({

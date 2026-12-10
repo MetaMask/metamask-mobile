@@ -244,7 +244,7 @@ describe('preparePayDepositTransfer', () => {
       'minimum',
     );
     await expectFailure(
-      preparePayDepositTransfer(TRANSACTION_ID, '2.1251', deps),
+      preparePayDepositTransfer(TRANSACTION_ID, '2.125', deps),
       'precision',
     );
     expect(funding.prepareDeposit).not.toHaveBeenCalled();
@@ -253,11 +253,11 @@ describe('preparePayDepositTransfer', () => {
       PredictError.from(PredictErrorCode.DEPOSIT_AMOUNT_REJECTED),
     );
     await expectFailure(
-      preparePayDepositTransfer(TRANSACTION_ID, '2.125', deps),
+      preparePayDepositTransfer(TRANSACTION_ID, '2.13', deps),
       'amount_rejected',
     );
     expect(funding.prepareDeposit).toHaveBeenCalledWith({
-      amount: '2.125',
+      amount: '2.13',
       clientOperationId: 'client-operation-1',
     });
     expect(deps.writeTransfer).not.toHaveBeenCalled();
