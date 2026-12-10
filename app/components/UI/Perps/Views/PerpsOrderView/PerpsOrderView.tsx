@@ -588,17 +588,26 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     [setAmount],
   );
 
-  const handleSliderValueChange = useCallback((value: number) => {
-    inputMethodRef.current = 'slider';
-    setIsDraggingSlider(true);
-    setLiveDragAmount(Math.floor(value).toString());
-  }, []);
+  const handleSliderValueChange = useCallback(
+    (value: number) => {
+      if (!isMaxAmountKnown) {
+        return;
+      }
+      inputMethodRef.current = 'slider';
+      setIsDraggingSlider(true);
+      setLiveDragAmount(Math.floor(value).toString());
+    },
+    [isMaxAmountKnown],
+  );
 
   const handleSliderDragEnd = useCallback(
     (value: number) => {
+      if (!isMaxAmountKnown) {
+        return;
+      }
       commitAmount(Math.floor(value).toString());
     },
-    [commitAmount],
+    [commitAmount, isMaxAmountKnown],
   );
 
   // A pan gesture cancelled by competing-gesture arbitration (e.g. a parent
@@ -2483,7 +2492,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     minimumOrderAmount !== undefined &&
     Math.floor(spendableBalance * orderForm.leverage) < minimumOrderAmount;
 
-  const isAmountDisabled = isBelowMinimumNotional;
+  // Disable the slider while the max is unknown (balance or fee quote pending)
+  // so track/label taps cannot map onto a 0-width domain and wipe the amount to $0.
+  const isAmountDisabled = isBelowMinimumNotional || !isMaxAmountKnown;
 
   // Button label: show Insufficient funds when user's max notional is below minimum
   const orderButtonKey =
