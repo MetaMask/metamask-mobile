@@ -572,7 +572,6 @@ export function renderWaysToEarnTab({
     return (
       <WaysToEarnTab
         profileId={REWARDS_MONEY_PROFILE_ID}
-        persona={persona}
         onOpenShareCode={onOpenShareCode}
         onOpenCampaigns={onOpenCampaigns}
       />
