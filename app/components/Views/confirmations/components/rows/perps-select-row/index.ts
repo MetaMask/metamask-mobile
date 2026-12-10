@@ -1,6 +1,1 @@
-export {
-  PerpsProviderAvatar,
-  PerpsSelectRow,
-  type PerpsProviderAvatarProps,
-  type PerpsSelectRowProps,
-} from './perps-select-row';
+export { PerpsProviderAvatar, PerpsSelectRow } from './perps-select-row';

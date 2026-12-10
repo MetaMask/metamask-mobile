@@ -19,7 +19,7 @@ import {
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
 
-export interface PerpsProviderAvatarProps {
+interface PerpsProviderAvatarProps {
   provider: PerpsProviderSelection;
 }
 
