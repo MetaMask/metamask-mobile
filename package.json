@@ -195,7 +195,7 @@
     ]
   },
   "resolutions": {
-    "@metamask/seedless-onboarding-controller": "^13.0.0",
+    "@metamask/seedless-onboarding-controller": "^13.0.1",
     "uniffi-bindgen-react-native": "0.31.0-2",
     "@metamask/mfa-wallet-network": "0.2.0",
     "@metamask/money-account-mfa-whitelist": "^0.2.0",
@@ -442,7 +442,7 @@
     "@metamask/message-signing-snap": "^1.1.2",
     "@metamask/messenger": "^3.0.0",
     "@metamask/metamask-eth-abis": "3.1.1",
-    "@metamask/mfa-recovery-controller": "^0.2.0",
+    "@metamask/mfa-recovery-controller": "^0.3.0",
     "@metamask/mobile-wallet-protocol-core": "^0.4.0",
     "@metamask/mobile-wallet-protocol-wallet-client": "^0.3.0",
     "@metamask/money-account-api-data-service": "^2.5.0",
@@ -484,7 +484,7 @@
     "@metamask/sample-controllers": "^6.1.0",
     "@metamask/scure-bip39": "^2.1.1",
     "@metamask/sdk-communication-layer": "0.33.1",
-    "@metamask/seedless-onboarding-controller": "^13.0.0",
+    "@metamask/seedless-onboarding-controller": "^13.0.1",
     "@metamask/selected-network-controller": "^27.1.1",
     "@metamask/sentinel-api-service": "^2.3.0",
     "@metamask/shield-controller": "^7.1.2",
