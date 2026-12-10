@@ -28,6 +28,14 @@ import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
 import SocialFeedPostShell from '../../../UI/SocialFeed/components/SocialFeedPostShell';
 import SocialFeedPostSkeleton from '../../../UI/SocialFeed/components/SocialFeedPostSkeleton';
+import {
+  SocialEntryOptionsProvider,
+  useSocialEntryModeration,
+} from '../../../UI/SocialFeed/components/SocialEntryOptionsBottomSheet';
+import {
+  socialFeedPostAnalytics,
+  socialFeedPostSubject,
+} from '../../../UI/SocialFeed/utils/socialPositionAnalytics';
 import { useSocialBlockLists } from '../../../UI/SocialFeed/hooks/useSocialBlockLists';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import {
@@ -38,6 +46,7 @@ import { useCopyTradeToPerps } from '../../../UI/SocialFeed/hooks/useCopyTradeTo
 import { popToSocialTab } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 import { SocialEvent } from '../analytics/socialEvents';
 import {
+  useSocialFeedInteractions,
   useSocialScreenAnalytics,
   useTrackSocialActionBlocked,
 } from '../analytics/useSocialV1Analytics';
@@ -48,6 +57,7 @@ import { useSocialTermsGate } from '../terms/useSocialTermsGate';
 import { PostTradeShareOwner } from '../PostTradeShareBottomSheet/postTradeShareSession';
 import { useTraderProfile } from '../TraderProfileView/hooks/useTraderProfile';
 import { useSharedSocialPost } from './useSharedSocialPost';
+import { SOCIAL_POST_PAGE_LOADING_PLACEHOLDER_TEST_ID } from './StandalonePostScreen.testIds';
 
 const LoadedPost: React.FC<{
   post: SocialV1FeedPost;
@@ -72,6 +82,9 @@ const LoadedPost: React.FC<{
   const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
     onBlocked,
   });
+  const { onCopyTradeInteraction } = useSocialFeedInteractions(
+    SocialEvent.Screen.POST_VIEWED,
+  );
   const isPerp = item.variant === 'perpsOpen';
   const canCopy =
     !!post.position &&
@@ -101,6 +114,11 @@ const LoadedPost: React.FC<{
     ) {
       return;
     }
+    // Same event as the feed's copy trade, once the gates have passed.
+    onCopyTradeInteraction({
+      ...socialFeedPostAnalytics(post),
+      ...socialFeedPostSubject(post),
+    });
     if (isPerp) {
       copyPerps?.();
     } else {
@@ -182,8 +200,22 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
   const authorIsBlocked = blockedProfileIds.has(
     post?.item.author.id ?? traderId ?? '',
   );
+  // Hidden, reported or blocked from this page's options menu: the same
+  // optimistic state the feed uses, so the page reacts before the refetch.
+  const { isEntryHidden } = useSocialEntryModeration();
+  const locallyHidden =
+    post !== undefined &&
+    isEntryHidden({
+      postId: post.id,
+      authorId: post.item.author.id,
+      authorHandle: post.authorHandle,
+      commentId: post.commentId,
+    });
   const unavailable =
-    isUnavailable || authorIsBlocked || blockedCommentIds.has(commentId);
+    isUnavailable ||
+    authorIsBlocked ||
+    blockedCommentIds.has(commentId) ||
+    locallyHidden;
   const visiblePost = unavailable || isCheckingBlocks ? undefined : post;
   // A loaded post that is hidden locally still names its author; the URL's
   // traderId is only a fallback for when no post loaded.
@@ -278,7 +310,14 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
         </Box>
       ) : (
         <Box className="gap-4 p-4">
-          {hardware !== 'LOW' ? <SocialFeedPostSkeleton index={0} /> : null}
+          {hardware !== 'LOW' ? (
+            <SocialFeedPostSkeleton index={0} />
+          ) : (
+            <Box
+              className="h-40 rounded-xl bg-muted"
+              testID={SOCIAL_POST_PAGE_LOADING_PLACEHOLDER_TEST_ID}
+            />
+          )}
           {showLoadError && (
             <>
               <Text variant={TextVariant.BodyMd} accessibilityRole="alert">
@@ -302,7 +341,13 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
 const SocialPostPage: React.FC = () => {
   const { params } =
     useRoute<RouteProp<RootStackParamList, typeof Routes.SOCIAL.POST_PAGE>>();
-  return <SocialPostContent key={params.commentId} {...params} />;
+  // Hosts this page's options sheet, so the post and the sheet share hidden
+  // and blocked state the same way the feed does.
+  return (
+    <SocialEntryOptionsProvider>
+      <SocialPostContent key={params.commentId} {...params} />
+    </SocialEntryOptionsProvider>
+  );
 };
 
 export default SocialPostPage;

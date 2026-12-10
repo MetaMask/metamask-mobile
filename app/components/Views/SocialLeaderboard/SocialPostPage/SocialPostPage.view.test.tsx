@@ -12,8 +12,12 @@ import {
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
+import { getTotalMemorySync } from 'react-native-device-info';
+import { strings } from '../../../../../locales/i18n';
 import { AccessRestrictedProvider } from '../../../UI/Compliance';
+import { getSocialFeedPostSkeletonTestId } from '../../../UI/SocialFeed/components/SocialFeedPostSkeleton.testIds';
 import { mockSpotFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
+import { SOCIAL_POST_PAGE_LOADING_PLACEHOLDER_TEST_ID } from './StandalonePostScreen.testIds';
 import SocialPostPage from './index';
 
 const COMMENT_ID = 'shared-comment';
@@ -64,6 +68,8 @@ const renderPost = (
             items: blocked ? [{ profile: { profileId: TRADER_ID } }] : [],
             cursor: null,
           }) as MessengerResult;
+        case 'SocialService:block':
+          return Promise.resolve(undefined) as MessengerResult;
         case 'SocialService:fetchBlockedContent':
           return Promise.resolve({
             items: hideComment ? [{ type: 'comment', id: COMMENT_ID }] : [],
@@ -236,5 +242,60 @@ describe('SocialPostPage', () => {
     });
 
     await waitFor(() => expect(screen.getByText(THESIS)).toBeOnTheScreen());
+  });
+
+  describe('device tier and moderation', () => {
+    const DEFAULT_MEMORY_BYTES = 6 * 1024 ** 3;
+
+    afterEach(() => {
+      jest.mocked(getTotalMemorySync).mockReturnValue(DEFAULT_MEMORY_BYTES);
+    });
+
+    it('shows a static placeholder instead of the skeleton on LOW hardware', () => {
+      jest.mocked(getTotalMemorySync).mockReturnValue(1024 ** 3);
+      renderPost(async () => new Promise<FeedItem>(() => undefined));
+
+      expect(
+        screen.getByTestId(SOCIAL_POST_PAGE_LOADING_PLACEHOLDER_TEST_ID),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(getSocialFeedPostSkeletonTestId(0)),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the skeleton when the hardware tier is unknown', () => {
+      jest.mocked(getTotalMemorySync).mockReturnValue(0);
+      renderPost(async () => new Promise<FeedItem>(() => undefined));
+
+      expect(
+        screen.getByTestId(getSocialFeedPostSkeletonTestId(0)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SOCIAL_POST_PAGE_LOADING_PLACEHOLDER_TEST_ID),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('hides the post and its actions once hidden from the options menu', async () => {
+      renderPost(async () => feedItem);
+
+      await screen.findByText(THESIS);
+      fireEvent.press(screen.getByTestId(/^social-v1-feed-post-more-/));
+      fireEvent.press(
+        await screen.findByText(
+          strings('social_leaderboard.entry_options.hide_post'),
+        ),
+      );
+
+      expect(
+        await screen.findByText(
+          strings('social_leaderboard.post_page.unavailable'),
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText(THESIS)).not.toBeOnTheScreen();
+      expect(screen.queryByText('Copy trade · PEPE')).not.toBeOnTheScreen();
+      expect(
+        screen.queryByRole('header', { name: /^More from/ }),
+      ).not.toBeOnTheScreen();
+    });
   });
 });
