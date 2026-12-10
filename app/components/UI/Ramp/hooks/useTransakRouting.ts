@@ -374,7 +374,11 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
           // Infra failure during the limits check: emit the HEADLESS failure
           // event (TRAM-3623 §7) before failSession closes the session.
           emitHeadlessOrderFailed(error, quote);
-          failSession(headlessSessionId, error);
+          // The rethrow reaches callers whose own teardown skips sessions that
+          // are already gone, so this path has to close the overlay itself.
+          if (failSession(headlessSessionId, error)) {
+            dismissActiveHeadlessFlow();
+          }
           throw error;
         }
         Logger.error(error as Error, 'Failed to check user limits');
@@ -386,6 +390,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       effectivePaymentMethodId,
       headlessSessionId,
       emitHeadlessOrderFailed,
+      dismissActiveHeadlessFlow,
     ],
   );
 

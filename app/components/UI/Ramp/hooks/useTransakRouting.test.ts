@@ -1605,6 +1605,61 @@ describe('useTransakRouting', () => {
       expect(mockRequestOtt).not.toHaveBeenCalled();
     });
 
+    describe('headless overlay dismissal on a limits infrastructure error', () => {
+      const runHeadlessLimitsFailure = async () => {
+        mockGetUserDetails.mockResolvedValue({
+          firstName: 'John',
+          address: {},
+        });
+        mockGetKycRequirement.mockResolvedValue({
+          status: 'APPROVED',
+          kycType: 'SIMPLE',
+        });
+        mockGetUserLimits.mockRejectedValue(new Error('Network failure'));
+
+        const { result } = renderHook(() =>
+          useTransakRouting({
+            baseRoute: 'RampHeadlessHost',
+            baseRouteParams: { headlessSessionId: 'headless-buy-limits' },
+          }),
+        );
+
+        await act(async () => {
+          await expect(
+            result.current.routeAfterAuthentication(
+              mockQuote as never,
+              mockQuote.fiatAmount,
+            ),
+          ).rejects.toThrow();
+        });
+      };
+
+      it('dismisses HEADLESS_ENTRY once when failSession terminated the session', async () => {
+        const mockFailSession = jest.requireMock('../headless/sessionRegistry')
+          .failSession as jest.Mock;
+        mockFailSession.mockReturnValueOnce({
+          code: 'UNKNOWN',
+          message: 'Network failure',
+        });
+
+        await runHeadlessLimitsFailure();
+
+        expect(mockFailSession).toHaveBeenCalledTimes(1);
+        expect(mockParentPop).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not dismiss when the session was already gone', async () => {
+        const mockFailSession = jest.requireMock('../headless/sessionRegistry')
+          .failSession as jest.Mock;
+        mockFailSession.mockReturnValueOnce(undefined);
+
+        await runHeadlessLimitsFailure();
+
+        expect(mockFailSession).toHaveBeenCalledTimes(1);
+        expect(mockParentPop).not.toHaveBeenCalled();
+      });
+    });
+
     it('does not call failSession when LimitExceededError fires in headless mode (early rethrow wins)', async () => {
       const mockFailSession = jest.requireMock('../headless/sessionRegistry')
         .failSession as jest.Mock;

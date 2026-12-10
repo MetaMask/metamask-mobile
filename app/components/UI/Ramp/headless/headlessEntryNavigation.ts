@@ -1,5 +1,7 @@
 import {
+  CommonActions,
   findFocusedRoute,
+  type NavigationAction,
   type NavigationState,
   type PartialState,
 } from '@react-navigation/native';
@@ -8,6 +10,8 @@ import Routes from '../../../../constants/navigation/Routes';
 
 interface NavigationNode {
   getParent?: () => NavigationNode | undefined;
+  getState?: () => NavigationState | undefined;
+  dispatch?: (action: NavigationAction) => void;
   goBack?: () => void;
   pop?: () => void;
   setOptions?: (options: Record<string, unknown>) => void;
@@ -91,6 +95,17 @@ export const dismissHeadlessFlow = (
 ): boolean => {
   const parentNavigation = navigation?.getParent?.();
   const outerNavigation = parentNavigation?.getParent?.();
+  const outerState = outerNavigation?.getState?.();
+  if (outerNavigation?.dispatch && outerState?.key) {
+    // With `target` set, GO_BACK removes the route that owns `outerNavigation`
+    // (HEADLESS_ENTRY, sent as `source`) instead of the top route, and is a
+    // no-op once that route is gone.
+    outerNavigation.dispatch({
+      ...CommonActions.goBack(),
+      target: outerState.key,
+    });
+    return true;
+  }
   const dismiss =
     outerNavigation?.goBack ??
     outerNavigation?.pop ??

@@ -1,5 +1,8 @@
 import Routes from '../../../../constants/navigation/Routes';
-import { dismissHeadlessEntryFromRoot } from './headlessEntryNavigation';
+import {
+  dismissHeadlessEntryFromRoot,
+  dismissHeadlessFlow,
+} from './headlessEntryNavigation';
 
 /**
  * Builds a root navigation ref whose state mirrors production nesting:
@@ -100,5 +103,98 @@ describe('dismissHeadlessEntryFromRoot', () => {
         goBack: jest.fn(),
       }),
     ).toBe(false);
+  });
+});
+
+describe('dismissHeadlessFlow', () => {
+  const buildScreenNavigation = (outer: Record<string, unknown>) => {
+    const parentPop = jest.fn();
+    const screenGoBack = jest.fn();
+    return {
+      parentPop,
+      screenGoBack,
+      navigation: {
+        goBack: screenGoBack,
+        getParent: () => ({
+          pop: parentPop,
+          getParent: () => outer,
+        }),
+      },
+    };
+  };
+
+  it('dispatches GO_BACK targeted at the main stack when dispatch and getState exist', () => {
+    const dispatch = jest.fn();
+    const outerGoBack = jest.fn();
+    const { navigation, parentPop, screenGoBack } = buildScreenNavigation({
+      dispatch,
+      getState: () => ({ key: 'main-stack-key', index: 1, routes: [] }),
+      goBack: outerGoBack,
+    });
+
+    expect(dismissHeadlessFlow(navigation)).toBe(true);
+
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'GO_BACK',
+      target: 'main-stack-key',
+    });
+    expect(outerGoBack).not.toHaveBeenCalled();
+    expect(parentPop).not.toHaveBeenCalled();
+    expect(screenGoBack).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the outer goBack when dispatch or getState is missing', () => {
+    const outerGoBack = jest.fn();
+    const { navigation } = buildScreenNavigation({ goBack: outerGoBack });
+
+    expect(dismissHeadlessFlow(navigation)).toBe(true);
+
+    expect(outerGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the outer goBack when the outer state has no key', () => {
+    const dispatch = jest.fn();
+    const outerGoBack = jest.fn();
+    const { navigation } = buildScreenNavigation({
+      dispatch,
+      getState: () => undefined,
+      goBack: outerGoBack,
+    });
+
+    expect(dismissHeadlessFlow(navigation)).toBe(true);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(outerGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the outer pop when the outer navigator has no goBack', () => {
+    const outerPop = jest.fn();
+    const { navigation } = buildScreenNavigation({ pop: outerPop });
+
+    expect(dismissHeadlessFlow(navigation)).toBe(true);
+
+    expect(outerPop).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the parent pop when there is no outer navigator method', () => {
+    const { navigation, parentPop } = buildScreenNavigation({});
+
+    expect(dismissHeadlessFlow(navigation)).toBe(true);
+
+    expect(parentPop).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the screen goBack when there is no parent navigator', () => {
+    const screenGoBack = jest.fn();
+
+    expect(dismissHeadlessFlow({ goBack: screenGoBack })).toBe(true);
+
+    expect(screenGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns false when nothing can dismiss', () => {
+    expect(dismissHeadlessFlow(undefined)).toBe(false);
+    expect(dismissHeadlessFlow({})).toBe(false);
   });
 });
