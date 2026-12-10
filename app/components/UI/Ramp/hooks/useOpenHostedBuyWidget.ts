@@ -1,8 +1,10 @@
 import { useCallback } from 'react';
 import { Linking } from 'react-native';
+import { useDispatch } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
+import { setHeadlessOrderContext } from '../../../../core/Engine/controllers/ramps-controller/headlessOrderContextRegistry';
 import Logger from '../../../../util/Logger';
 import { resetWithRoutes } from '../../../../util/navigation/navUtils';
 import Device from '../../../../util/device';
@@ -13,23 +15,12 @@ import {
   getSession,
 } from '../headless/sessionRegistry';
 import { dismissHeadlessFlow } from '../headless/headlessEntryNavigation';
+import { handleHeadlessCheckoutCallback } from '../headless/handleHeadlessCheckoutCallback';
 import { getCheckoutContext } from '../utils/buildQuoteWithRedirectUrl';
+import { extractOrderCode } from '../utils/extractOrderCode';
 import { getNavigateAfterExternalBrowserRoutes } from '../utils/rampsNavigation';
 
 import { useRampsController } from './useRampsController';
-
-function extractOrderIdFromCallbackUrl(url: string): string | undefined {
-  try {
-    const parsed = new URL(url);
-    return (
-      parsed.searchParams.get('orderId') ??
-      parsed.searchParams.get('transactionId') ??
-      undefined
-    );
-  } catch {
-    return undefined;
-  }
-}
 
 export interface OpenHostedBuyWidgetParams {
   url: string;
@@ -54,7 +45,10 @@ export interface UseOpenHostedBuyWidgetResult {
 
 export function useOpenHostedBuyWidget(): UseOpenHostedBuyWidgetResult {
   const navigation = useNavigation<AppNavigationProp>();
-  const { addPrecreatedOrder } = useRampsController();
+  const dispatch = useDispatch();
+  const { addPrecreatedOrder, addOrder, getOrderFromCallback, userRegion } =
+    useRampsController();
+  const regionCode = userRegion?.regionCode;
 
   const navigateAfterExternalBrowser = useCallback(
     (opts: Parameters<typeof getNavigateAfterExternalBrowserRoutes>[0]) => {
@@ -66,12 +60,96 @@ export function useOpenHostedBuyWidget(): UseOpenHostedBuyWidgetResult {
     [navigation],
   );
 
-  const dismissHeadlessAfterExternalBrowser = useCallback(
+  const dismissActiveHeadlessFlow = useCallback(() => {
+    dismissHeadlessFlow(navigation);
+  }, [navigation]);
+
+  const dismissHeadlessAfterCancel = useCallback(
     (sessionId: string) => {
       closeSession(sessionId, { reason: 'user_dismissed' });
-      dismissHeadlessFlow(navigation);
+      dismissActiveHeadlessFlow();
     },
-    [navigation],
+    [dismissActiveHeadlessFlow],
+  );
+
+  // The OS browser sends no callback back to the app, so the consumer gets the
+  // precreated order to poll; reporting a dismissal would drop a paid order.
+  const completeHeadlessHandoff = useCallback(
+    (sessionId: string, orderId: string | null, walletAddress: string) => {
+      const session = getSession(sessionId);
+      if (!session || !orderId || !walletAddress) {
+        dismissHeadlessAfterCancel(sessionId);
+        return;
+      }
+      const orderCode = extractOrderCode(orderId);
+      setHeadlessOrderContext(orderCode, {
+        rampSurface: session.params?.rampSurface,
+        region: regionCode ?? '',
+      });
+      try {
+        session.callbacks.onOrderCreated(orderCode);
+      } catch (callbackError) {
+        Logger.error(
+          callbackError as Error,
+          'useOpenHostedBuyWidget: onOrderCreated callback threw',
+        );
+      }
+      closeSession(sessionId, { reason: 'completed' });
+      dismissActiveHeadlessFlow();
+    },
+    [dismissActiveHeadlessFlow, dismissHeadlessAfterCancel, regionCode],
+  );
+
+  const completeHeadlessCallback = useCallback(
+    async ({
+      sessionId,
+      callbackUrl,
+      providerCode,
+      walletAddress,
+    }: {
+      sessionId: string;
+      callbackUrl: string;
+      providerCode: string;
+      walletAddress: string;
+    }) => {
+      const session = getSession(sessionId);
+      if (!session || !walletAddress) {
+        failSession(
+          sessionId,
+          new Error('External browser checkout completed without a wallet'),
+        );
+        dismissActiveHeadlessFlow();
+        return;
+      }
+      try {
+        await handleHeadlessCheckoutCallback({
+          sessionId,
+          session,
+          providerCode,
+          callbackUrl,
+          walletAddress,
+          headlessRampSurface: session.params?.rampSurface,
+          regionCode,
+          getOrderFromCallback,
+          addOrder,
+          dispatch,
+          dismissActiveHeadlessFlow,
+        });
+      } catch (callbackError) {
+        Logger.error(callbackError as Error, {
+          message: 'useOpenHostedBuyWidget: error handling headless callback',
+        });
+        failSession(sessionId, callbackError);
+        dismissActiveHeadlessFlow();
+      }
+    },
+    [
+      addOrder,
+      dismissActiveHeadlessFlow,
+      dispatch,
+      getOrderFromCallback,
+      regionCode,
+    ],
   );
 
   const openHostedBuyWidget = useCallback(
@@ -99,14 +177,17 @@ export function useOpenHostedBuyWidget(): UseOpenHostedBuyWidgetResult {
         });
       }
 
-      const isAndroid = Device.isAndroid();
       const inAppBrowserAvailable =
-        !isAndroid && (await InAppBrowser.isAvailable());
+        !Device.isAndroid() && (await InAppBrowser.isAvailable());
 
-      if (isAndroid || !inAppBrowserAvailable) {
+      if (!inAppBrowserAvailable) {
         await Linking.openURL(url);
         if (headlessSessionId) {
-          dismissHeadlessAfterExternalBrowser(headlessSessionId);
+          completeHeadlessHandoff(
+            headlessSessionId,
+            effectiveOrderId,
+            effectiveWallet,
+          );
           return;
         }
         navigateAfterExternalBrowser({ returnDestination: 'buildQuote' });
@@ -115,51 +196,30 @@ export function useOpenHostedBuyWidget(): UseOpenHostedBuyWidgetResult {
 
       try {
         const result = await InAppBrowser.openAuth(url, redirectUrl);
-
-        if (result.type !== 'success' || !result.url) {
-          if (headlessSessionId) {
-            dismissHeadlessAfterExternalBrowser(headlessSessionId);
-            return;
-          }
-          navigateAfterExternalBrowser({ returnDestination: 'buildQuote' });
-          return;
-        }
+        const callbackUrl = result.type === 'success' ? result.url : undefined;
 
         if (headlessSessionId) {
-          const session = getSession(headlessSessionId);
-          const resolvedOrderId =
-            extractOrderIdFromCallbackUrl(result.url) ?? effectiveOrderId;
-
-          if (session && effectiveWallet && resolvedOrderId) {
-            try {
-              session.callbacks.onOrderCreated(resolvedOrderId);
-            } catch (callbackError) {
-              Logger.error(
-                callbackError as Error,
-                'useOpenHostedBuyWidget: onOrderCreated callback threw',
-              );
-            }
-            closeSession(headlessSessionId, { reason: 'completed' });
+          if (callbackUrl) {
+            await completeHeadlessCallback({
+              sessionId: headlessSessionId,
+              callbackUrl,
+              providerCode,
+              walletAddress: effectiveWallet,
+            });
           } else {
-            failSession(
-              headlessSessionId,
-              new Error(
-                'External browser checkout completed without an order id',
-              ),
-            );
+            dismissHeadlessAfterCancel(headlessSessionId);
           }
-          dismissHeadlessFlow(navigation);
           return;
         }
 
-        if (!effectiveWallet) {
+        if (!callbackUrl || !effectiveWallet) {
           navigateAfterExternalBrowser({ returnDestination: 'buildQuote' });
           return;
         }
 
         navigateAfterExternalBrowser({
           returnDestination: 'order',
-          callbackUrl: result.url,
+          callbackUrl,
           providerCode,
           walletAddress: effectiveWallet,
         });
@@ -169,9 +229,10 @@ export function useOpenHostedBuyWidget(): UseOpenHostedBuyWidgetResult {
     },
     [
       addPrecreatedOrder,
-      dismissHeadlessAfterExternalBrowser,
+      completeHeadlessCallback,
+      completeHeadlessHandoff,
+      dismissHeadlessAfterCancel,
       navigateAfterExternalBrowser,
-      navigation,
     ],
   );
 
