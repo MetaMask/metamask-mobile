@@ -526,6 +526,32 @@ describe('useMoneyAccountPlusBenefits', () => {
     expect(result.current.resetsOn).toBe('Jan 15, 2099');
   });
 
+  it('keeps Resets on hidden for a cancelled membership after currentPeriodEnd has passed', () => {
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2020-12-06T00:00:00.000Z'));
+
+    try {
+      const state = createState({
+        benefits: { ...BENEFITS, benefitPeriodEnd: '2020-11-05T00:00:00.000Z' },
+      });
+      state.engine.backgroundState.SubscriptionController.subscriptions = [
+        {
+          ...createPlusSubscription(),
+          cancelAtPeriodEnd: true,
+          currentPeriodEnd: '2020-12-05T00:00:00.000Z',
+        },
+      ];
+
+      const { result } = renderBenefits(state);
+
+      expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
+      expect(result.current.resetsOn).toBeUndefined();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
   it('reports partial when a product cannot be mapped', async () => {
     const { result } = renderBenefits(
       createState({
