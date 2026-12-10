@@ -340,6 +340,19 @@ describe('PushNotificationOnboarding', () => {
     );
   });
 
+  it('never passes marketing consent into notification setup when push permission Yes is pressed', async () => {
+    const { getByTestId } = renderWithProvider(
+      buildOnboarding({ nativeOsPermissionEnabled: true }),
+      { state: { security: { dataCollectionForMarketing: true } } },
+    );
+
+    fireEvent.press(getByTestId('mock-push-permission-yes'));
+
+    await waitFor(() => {
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    });
+  });
+
   it('starts background setup without push when OS permission is denied', async () => {
     const { getByTestId } = renderPushNotificationOnboarding();
 

@@ -32,7 +32,6 @@ import { resolveE2EWaitTimeoutMs } from '../../framework/Constants.js';
 import ToastModal from '../../page-objects/wallet/ToastModal.js';
 import { waitForWalletHomePlaywright } from '../../flows/wallet.flow.js';
 import { openPredictHomeFromWallet } from '../../flows/predict.flow.js';
-
 /*
 Test Scenario: Cash out on open position - Spurs vs. Pelicans
   Verifies the cash out flow for a predictions position (homepage sections v1 — no wallet tabs):

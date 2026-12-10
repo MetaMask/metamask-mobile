@@ -16,6 +16,7 @@ import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
 import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
 import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
 import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
+import { useLighterReceiveMinimumAlert } from './useLighterReceiveMinimumAlert';
 import { useBurnAddressAlert } from './useBurnAddressAlert';
 import { useTokenTrustSignalAlerts } from './useTokenTrustSignalAlerts';
 import { useAddressTrustSignalAlerts } from './useAddressTrustSignalAlerts';
@@ -28,6 +29,7 @@ import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
+import { useWatchOnlyAccountAlert } from './useWatchOnlyAccountAlert';
 
 function useSignatureAlerts(): Alert[] {
   const domainMismatchAlerts = useDomainMismatchAlerts();
@@ -53,6 +55,7 @@ function useTransactionAlerts(): Alert[] {
   const depositLimitAlert = useTransactionDepositLimitAlert();
   const lighterDepositMinimumAlert = useLighterDepositMinimumAlert();
   const lighterWithdrawMinimumAlert = useLighterWithdrawMinimumAlert();
+  const lighterReceiveMinimumAlert = useLighterReceiveMinimumAlert();
   const burnAddressAlert = useBurnAddressAlert();
   const headlessBuyErrorAlert = useHeadlessBuyErrorAlert();
   const tokenTrustSignalAlerts = useTokenTrustSignalAlerts();
@@ -80,6 +83,7 @@ function useTransactionAlerts(): Alert[] {
       ...depositLimitAlert,
       ...lighterDepositMinimumAlert,
       ...lighterWithdrawMinimumAlert,
+      ...lighterReceiveMinimumAlert,
       ...burnAddressAlert,
       ...headlessBuyErrorAlert,
       ...tokenTrustSignalAlerts,
@@ -105,6 +109,7 @@ function useTransactionAlerts(): Alert[] {
       depositLimitAlert,
       lighterDepositMinimumAlert,
       lighterWithdrawMinimumAlert,
+      lighterReceiveMinimumAlert,
       burnAddressAlert,
       headlessBuyErrorAlert,
       tokenTrustSignalAlerts,
@@ -124,9 +129,11 @@ export default function useConfirmationAlerts(): Alert[] {
   const accountTypeUpgrade = useAccountTypeUpgrade();
   const urlTrustSignalAlerts = useOriginTrustSignalAlerts();
   const addressTrustSignalAlerts = useAddressTrustSignalAlerts();
+  const watchOnlyAccountAlert = useWatchOnlyAccountAlert();
 
   return useMemo(
     () => [
+      ...watchOnlyAccountAlert,
       ...blockaidAlerts,
       ...signatureAlerts,
       ...transactionAlerts,
@@ -135,6 +142,7 @@ export default function useConfirmationAlerts(): Alert[] {
       ...addressTrustSignalAlerts,
     ],
     [
+      watchOnlyAccountAlert,
       blockaidAlerts,
       signatureAlerts,
       transactionAlerts,

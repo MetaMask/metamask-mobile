@@ -9,7 +9,9 @@ import { selectSelectedAccountCaipId } from '../../../../../selectors/activity';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   getPerpsActivityMappingIds,
+  isPerpsActivityKind,
   mapPerpsTransaction,
+  type ActivityKind,
 } from '../../../../../util/activity-adapters';
 import { usePerpsActivityQuery } from './usePerpsActivityQuery';
 import type { RootState } from '../../../../../reducers';
@@ -34,11 +36,23 @@ function getPerpsTransaction(
 export function usePerpsDetailsItem(
   identifier: string | undefined,
   chainId: CaipChainId = arbitrumMainnetCaipChainId as CaipChainId,
+  /** Row kind from the activity list; see `activityKind`. */
+  activityKind?: ActivityKind,
 ) {
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+  // A plain Arbitrum transfer (send, swap, ERC-20 approval) shares the perps
+  // chain but has no perps record. Without the kind hint the screen would page
+  // the Hyperliquid activity feed for an id that cannot exist there, forcing a
+  // network round-trip before the details can render.
+  //
+  // Must accept every perps kind, not just orders: fills, funding and
+  // deposit/withdraw rows all resolve through this same feed.
+  const kindAllowsPerps =
+    activityKind === undefined || isPerpsActivityKind(activityKind);
   const shouldResolve =
     Boolean(identifier) &&
     isPerpsEnabled &&
+    kindAllowsPerps &&
     (chainId === arbitrumMainnetCaipChainId ||
       chainId === arbitrumTestnetCaipChainId);
   const { collateralAssetId } = getPerpsActivityMappingIds(

@@ -154,17 +154,17 @@ const CardWelcome = () => {
     <MarketingMoment
       testID="card-gtm-modal-container"
       theme={Theme.Light}
-      background={<Box twClassName="h-full w-full bg-accent04-light" />}
+      background={<Box className="size-full bg-accent04-light" />}
       title={strings('card.card_onboarding.title')}
       description={strings('card.card_onboarding.description')}
       titleProps={{
         testID: CardWelcomeSelectors.WELCOME_TO_CARD_TITLE_TEXT,
-        twClassName: 'text-accent04-dark text-center',
+        className: 'text-accent04-dark text-center',
       }}
       descriptionProps={{
         testID: CardWelcomeSelectors.WELCOME_TO_CARD_DESCRIPTION_TEXT,
         // padding to prevent orphan
-        twClassName: 'text-accent04-dark text-center px-3',
+        className: 'text-accent04-dark text-center px-3',
       }}
       artworkWrapperProps={{ paddingHorizontal: 3 }}
       artwork={

@@ -84,6 +84,7 @@ import {
   buildSpotPostTradeComposerParams,
   openPostTradeComposer,
 } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams';
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics/socialEvents';
 
 export const getTradeSubtitle = ({
   sourceAmount,
@@ -136,7 +137,7 @@ const StatusIcon = ({ status }: { status: PostTradeStatus }) => {
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
       backgroundColor={BoxBackgroundColor.PrimaryMuted}
-      twClassName="h-12 w-12 rounded-full"
+      className="size-12 rounded-full"
     >
       <Spinner
         color={IconColor.PrimaryDefault}
@@ -386,7 +387,7 @@ export const PostTradeBottomSheet = () => {
     Engine.context.BridgeController?.resetState?.();
     // Re-request a quote since resetState() cleared it and identical inputs
     // won't re-trigger BridgeView's quote effect.
-    updateQuoteParams();
+    void updateQuoteParams();
 
     sheetRef.current?.onCloseBottomSheet();
   };
@@ -455,6 +456,7 @@ export const PostTradeBottomSheet = () => {
           transactionHash: socialShareTxHash,
           chain: socialPostTrade.tradeInFlightChain,
           preview: socialPostTrade.preview,
+          postTrigger: SocialEvent.PostTrigger.SWAPS_RESULT_SHEET,
         }),
       );
     });
@@ -496,7 +498,7 @@ export const PostTradeBottomSheet = () => {
         isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{ testID: PostTradeBottomSheetTestIds.CLOSE_BUTTON }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={status} />
       </BottomSheetHeaderGlass>
@@ -522,7 +524,7 @@ export const PostTradeBottomSheet = () => {
       {isCreatePostVisible ? (
         // Same layout as PostTradeShareBottomSheet: Create post is the filled
         // primary action on top, and View activity is a text-only button below.
-        <Box twClassName="px-4 pb-6">
+        <Box className="px-4 pb-6">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

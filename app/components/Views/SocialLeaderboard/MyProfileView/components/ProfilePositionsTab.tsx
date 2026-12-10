@@ -12,13 +12,14 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { Position } from '@metamask/social-controllers';
-import React, { useMemo } from 'react';
-import { TouchableOpacity, type View } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import { AccessibilityInfo, TouchableOpacity, type View } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import DottedUnderline from '../../../../UI/DottedUnderline';
 import { useTheme } from '../../../../../util/theme';
 import PositionRow from '../../TraderProfileView/components/PositionRow';
 import { PositionRowSkeleton } from '../../TraderProfileView/components/Skeletons';
+import { sortPositions } from '../../TraderProfileView/utils/sortPositions';
 import { MyProfileViewSelectorsIDs } from '../MyProfileView.testIds';
 import { partitionUncountedPositions } from '../utils/partitionUncountedPositions';
 import {
@@ -31,6 +32,59 @@ const POSITION_SKELETON_KEYS = ['s1', 's2', 's3', 's4'] as const;
 
 const getPositionListKey = (position: Position): string =>
   position.positionId ?? `${position.tokenAddress}-${position.chain}`;
+
+interface ProfilePositionsErrorProps {
+  onRetry: () => void;
+}
+
+/**
+ * Shown when the positions failed to load and nothing is listed. Screen
+ * readers hear the title once each time it appears. The announcement is
+ * explicit because iOS ignores `accessibilityLiveRegion`.
+ */
+const ProfilePositionsError: React.FC<ProfilePositionsErrorProps> = ({
+  onRetry,
+}) => {
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(
+      strings('social_leaderboard.feed.error.title'),
+    );
+  }, []);
+
+  return (
+    <Box
+      alignItems={BoxAlignItems.Center}
+      justifyContent={BoxJustifyContent.Center}
+      className="w-full gap-3 px-4 py-16"
+      testID={MyProfileViewSelectorsIDs.POSITIONS_ERROR}
+    >
+      <Text
+        variant={TextVariant.HeadingSm}
+        fontWeight={FontWeight.Bold}
+        color={TextColor.TextDefault}
+        className="text-center"
+      >
+        {strings('social_leaderboard.feed.error.title')}
+      </Text>
+      <Text
+        variant={TextVariant.BodyMd}
+        color={TextColor.TextAlternative}
+        className="text-center"
+      >
+        {strings('social_leaderboard.feed.error.description')}
+      </Text>
+      <Button
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Sm}
+        onPress={onRetry}
+        className="self-center"
+        testID={MyProfileViewSelectorsIDs.POSITIONS_RETRY_BUTTON}
+      >
+        {strings('social_leaderboard.feed.error.retry')}
+      </Button>
+    </Box>
+  );
+};
 
 export interface ProfilePositionsTabProps {
   positions: Position[];
@@ -75,12 +129,22 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
     // presses through, so history can open. The owner omits it. The filter
     // applies inside the pin.
     const split = partitionUncountedPositions(positions);
+    // Newest first within each section, matching the trader profile's default.
+    const tab = isClosed ? 'closed' : 'open';
 
     return {
-      counted: filterPositionsByAsset(split.counted, filter),
-      uncounted: filterPositionsByAsset(split.uncounted, filter),
+      counted: sortPositions(
+        filterPositionsByAsset(split.counted, filter),
+        'recent',
+        tab,
+      ),
+      uncounted: sortPositions(
+        filterPositionsByAsset(split.uncounted, filter),
+        'recent',
+        tab,
+      ),
     };
-  }, [filter, positions]);
+  }, [filter, isClosed, positions]);
   const isEmpty = counted.length === 0 && uncounted.length === 0;
   const emptyMessage = strings(
     getProfilePositionsEmptyMessageKey(isClosed ? 'closed' : 'open', filter),
@@ -98,7 +162,7 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
         key={getPositionListKey(position)}
         position={position}
         isClosed={isClosed}
-        showTradeDate={isClosed}
+        showTradeDate
         flaggedPresentation={showFlaggedState ? 'subline' : undefined}
         onPress={onPositionPress}
       />
@@ -107,42 +171,12 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
   return (
     <Box paddingTop={4} testID={MyProfileViewSelectorsIDs.POSITIONS_LIST}>
       {error && isEmpty ? (
-        <Box
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Center}
-          twClassName="w-full px-4 py-16 gap-3"
-          testID={MyProfileViewSelectorsIDs.POSITIONS_ERROR}
-        >
-          <Text
-            variant={TextVariant.HeadingSm}
-            fontWeight={FontWeight.Bold}
-            color={TextColor.TextDefault}
-            twClassName="text-center"
-          >
-            {strings('social_leaderboard.feed.error.title')}
-          </Text>
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
-            twClassName="text-center"
-          >
-            {strings('social_leaderboard.feed.error.description')}
-          </Text>
-          <Button
-            variant={ButtonVariant.Secondary}
-            size={ButtonSize.Sm}
-            onPress={onRetry}
-            twClassName="self-center"
-            testID={MyProfileViewSelectorsIDs.POSITIONS_RETRY_BUTTON}
-          >
-            {strings('social_leaderboard.feed.error.retry')}
-          </Button>
-        </Box>
+        <ProfilePositionsError onRetry={onRetry} />
       ) : isLoading && isEmpty ? (
         POSITION_SKELETON_KEYS.map((key) => <PositionRowSkeleton key={key} />)
       ) : isEmpty ? (
         <Box
-          twClassName="px-4 py-8"
+          className="px-4 py-8"
           alignItems={BoxAlignItems.Center}
           testID={MyProfileViewSelectorsIDs.POSITIONS_EMPTY}
         >
@@ -172,14 +206,14 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
               >
                 <DottedUnderline
                   color={colors.text.default}
-                  twClassName="self-start shrink-0"
+                  className="shrink-0 self-start"
                 >
                   <Text
                     variant={TextVariant.BodySm}
                     fontWeight={FontWeight.Medium}
                     color={TextColor.TextDefault}
                     numberOfLines={1}
-                    twClassName="-mt-0.5 shrink-0"
+                    className="-mt-0.5 shrink-0"
                   >
                     {strings(
                       'social_leaderboard.my_profile.not_counted_in_pnl',

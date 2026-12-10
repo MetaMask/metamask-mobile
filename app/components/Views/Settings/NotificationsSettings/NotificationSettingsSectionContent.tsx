@@ -28,6 +28,7 @@ import Engine from '../../../../core/Engine';
 import { selectDataCollectionForMarketingEnabled } from '../../../../selectors/engagement';
 import MarketingConsentSheet from '../../../UI/MarketingConsentSheet/MarketingConsentSheet';
 import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
+import { PushPermissionWarning } from './PushPermissionWarning';
 
 export const MARKETING_CONSENT_SHEET_TEST_ID = 'marketing-consent-opt-in-sheet';
 
@@ -101,6 +102,7 @@ const WalletActivitySectionContent = ({
     () => (
       <View>
         {ListHeaderComponent}
+        <PushPermissionWarning visible={hasEnabledAccount} className="pt-4" />
         <View style={disabled ? styles.disabledContent : undefined}>
           <View style={styles.lineSpacer} />
           <View style={styles.setting}>
@@ -480,6 +482,8 @@ export const NotificationSettingsSectionContent = ({
                 }
               />
             </View>
+
+            <PushPermissionWarning visible={push.value} className="pt-4" />
           </>
         ) : null}
       </View>

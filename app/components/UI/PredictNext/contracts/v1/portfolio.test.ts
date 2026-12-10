@@ -166,7 +166,7 @@ describe('Predict API canonical Positions parser', () => {
     ['second page', multiPageHoldings.secondPage],
     ['top Positions by value', multiPageHoldings.topByValue],
     ['missing-quote page', missingQuote.positions],
-  ])('parses the C1 %s fixture unchanged', (_name, input) => {
+  ])('parses the %s fixture unchanged', (_name, input) => {
     expect(parsePredictPositionsPage(input)).toEqual(input);
   });
 
@@ -309,7 +309,7 @@ describe('Predict API canonical Portfolio Summary parser', () => {
   it.each([
     ['complete', multiPageHoldings.summary],
     ['missing-quote', missingQuote.summary],
-  ])('parses the C1 %s Summary fixture unchanged', (_name, input) => {
+  ])('parses the %s Summary fixture unchanged', (_name, input) => {
     expect(parsePredictPortfolioSummary(input)).toEqual(input);
   });
 
@@ -351,8 +351,23 @@ describe('Predict API canonical Portfolio Summary parser', () => {
 });
 
 describe('Predict API canonical Activity parser', () => {
-  it('parses the C1 sell, buy, and Settlement fixture unchanged', () => {
+  it('parses the sell, buy, and Settlement fixture unchanged', () => {
     const input = sellBuyAndSettlement.activity;
+
+    expect(parsePredictActivityPage(input)).toEqual(input);
+  });
+
+  it('preserves the buy debit and charged fee alongside the legacy Activity amounts', () => {
+    const input = pageOf([
+      createTrade({
+        action: 'buy',
+        realizedPnl: undefined,
+        amount: '2.00',
+        fee: '0.06',
+        actualDebit: '1.98',
+        chargedFee: '0.04',
+      }),
+    ]);
 
     expect(parsePredictActivityPage(input)).toEqual(input);
   });
@@ -489,6 +504,8 @@ describe('Predict API canonical Activity parser', () => {
     ['an out-of-range price', { price: '1.5' }],
     ['a missing timestamp', { timestamp: undefined }],
     ['a realized PnL on a buy', { action: 'buy' }],
+    ['a buy debit on a sell', { actualDebit: '1.98' }],
+    ['a buy charged fee on a sell', { chargedFee: '0.04' }],
   ])('rejects a trade with %s', (_name, overrides) => {
     expect(() =>
       parsePredictActivityPage(pageOf([createTrade(overrides)])),

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
 
-import { strings } from '../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
@@ -35,6 +35,7 @@ const mockUseTransactionMetadataRequest = jest.mocked(
 );
 
 const ORIGINAL_PROVIDER_ENV = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
+const ORIGINAL_LOCALE = I18n.locale;
 
 function ControlledRow() {
   const [source, setSource] = useState<PerpsWithdrawSource>(
@@ -100,6 +101,24 @@ describe('PerpsWithdrawFromRow', () => {
 
   afterEach(() => {
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = ORIGINAL_PROVIDER_ENV;
+    I18n.locale = ORIGINAL_LOCALE;
+  });
+
+  it('formats the balance with the app locale fiat formatter', () => {
+    I18n.locale = 'de-DE';
+
+    const { getByLabelText, getByText } = renderRow();
+
+    expect(
+      getByText('($50,38)', { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+    expect(
+      getByLabelText(
+        `${strings('confirm.label.from')}, ${strings(
+          'confirm.perps_withdraw_from.hyperliquid',
+        )}, $50,38`,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('selects Lighter in the sheet and updates the row label only', () => {

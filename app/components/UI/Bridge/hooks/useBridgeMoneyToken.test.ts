@@ -14,8 +14,7 @@ import {
 } from '../../../../selectors/bridge/featureFlags';
 import { TokenSelectorType } from '../types';
 import { useBridgeMoneyAccountBalance } from './useBridgeMoneyAccountBalance';
-import { useMoneyToken } from './useBridgeMoneyToken';
-import { useSwapsFeatureId } from './useSwapsFeatureId';
+import { useBridgeMoneyToken } from './useBridgeMoneyToken';
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: (state?: unknown) => unknown) => selector(undefined),
@@ -44,10 +43,6 @@ jest.mock('./useBridgeMoneyAccountBalance', () => ({
   useBridgeMoneyAccountBalance: jest.fn(),
 }));
 
-jest.mock('./useSwapsFeatureId', () => ({
-  useSwapsFeatureId: jest.fn(),
-}));
-
 const mockSelectSwapFromMoneyEnabled = jest.mocked(selectSwapFromMoneyEnabled);
 const mockSelectSwapToMoneyEnabled = jest.mocked(selectSwapToMoneyEnabled);
 const mockSelectIsMoneyAccountVisible = jest.mocked(
@@ -60,8 +55,6 @@ const mockUseMoneyAccountDepositAssetId = jest.mocked(
 const mockUseBridgeMoneyAccountBalance = jest.mocked(
   useBridgeMoneyAccountBalance,
 );
-const mockUseSwapsFeatureId = jest.mocked(useSwapsFeatureId);
-
 const DEPOSIT_ASSET_ID =
   'eip155:143/erc20:0xacA92E438df0B2401fF60dA7E4337B687a2435DA';
 
@@ -76,7 +69,7 @@ const createBalance = (
     ...overrides,
   }) as ReturnType<typeof useBridgeMoneyAccountBalance>;
 
-describe('useMoneyToken', () => {
+describe('useBridgeMoneyToken', () => {
   beforeEach(() => {
     mockSelectSwapFromMoneyEnabled.mockReturnValue(true);
     mockSelectSwapToMoneyEnabled.mockReturnValue(true);
@@ -86,7 +79,6 @@ describe('useMoneyToken', () => {
     } as ReturnType<typeof useMoneyVaultApy>);
     mockUseMoneyAccountDepositAssetId.mockReturnValue(DEPOSIT_ASSET_ID);
     mockUseBridgeMoneyAccountBalance.mockReturnValue(createBalance());
-    mockUseSwapsFeatureId.mockReturnValue(FeatureId.UNIFIED_SWAP_BRIDGE);
   });
 
   afterEach(() => {
@@ -97,7 +89,10 @@ describe('useMoneyToken', () => {
     mockSelectSwapFromMoneyEnabled.mockReturnValue(false);
 
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Source }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Source,
+        featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+      }),
     );
 
     expect(result.current).toBeUndefined();
@@ -107,7 +102,10 @@ describe('useMoneyToken', () => {
     mockSelectSwapToMoneyEnabled.mockReturnValue(false);
 
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Dest }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Dest,
+        featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+      }),
     );
 
     expect(result.current).toBeUndefined();
@@ -117,17 +115,21 @@ describe('useMoneyToken', () => {
     mockSelectIsMoneyAccountVisible.mockReturnValue(false);
 
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Dest }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Dest,
+        featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+      }),
     );
 
     expect(result.current).toBeUndefined();
   });
 
   it('returns undefined when the feature is not unified swap bridge', () => {
-    mockUseSwapsFeatureId.mockReturnValue(FeatureId.LIMIT_ORDER);
-
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Source }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Source,
+        featureId: FeatureId.LIMIT_ORDER,
+      }),
     );
 
     expect(result.current).toBeUndefined();
@@ -135,7 +137,10 @@ describe('useMoneyToken', () => {
 
   it('uses the withdrawable balance for a source token', () => {
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Source }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Source,
+        featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+      }),
     );
 
     expect(result.current).toEqual(
@@ -155,7 +160,10 @@ describe('useMoneyToken', () => {
 
   it('uses the total balance for a destination token', () => {
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Dest }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Dest,
+        featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+      }),
     );
 
     expect(result.current?.balance).toBe('10.25');
@@ -168,7 +176,10 @@ describe('useMoneyToken', () => {
     } as ReturnType<typeof useMoneyVaultApy>);
 
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Dest }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Dest,
+        featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+      }),
     );
 
     expect(result.current?.apy).toBeUndefined();
@@ -180,7 +191,10 @@ describe('useMoneyToken', () => {
     );
 
     const { result } = renderHook(() =>
-      useMoneyToken({ type: TokenSelectorType.Source }),
+      useBridgeMoneyToken({
+        type: TokenSelectorType.Source,
+        featureId: FeatureId.UNIFIED_SWAP_BRIDGE,
+      }),
     );
 
     expect(result.current?.balance).toBeUndefined();

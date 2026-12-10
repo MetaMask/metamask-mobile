@@ -1,19 +1,40 @@
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import Engine from '../../../core/Engine';
+import { act, waitFor } from '@testing-library/react-native';
+import { renderHookWithProvider } from '../../test/renderWithProvider';
 
 import {
   assertIsFeatureEnabled,
   enableNotifications,
+  getNotificationSetupBlocker,
   hasNotificationPreferences,
   setMarketingNotificationPreferencesEnabled,
 } from '../../../actions/notification/helpers';
 import { updateNotificationSubscriptionExpiration } from '../constants/notification-storage-keys';
-import { requestPushPermissions } from '../services/NotificationService';
+import {
+  requestOnboardingPushPermission,
+  requestPushPermissions,
+} from '../services/NotificationService';
 import Logger from '../../Logger';
 import { usePushPermissionNotificationSetup } from './usePushPermissionNotificationSetup';
+import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
+
+jest.mock('../../../core/Engine', () => ({
+  context: {
+    KeyringController: { state: { isUnlocked: true } },
+    AuthenticationController: {
+      state: { isSignedIn: true },
+      performSignIn: jest.fn().mockResolvedValue(undefined),
+    },
+    NotificationServicesController: {
+      state: { isUpdatingMetamaskNotifications: false },
+    },
+  },
+}));
 
 jest.mock('../../../actions/notification/helpers', () => ({
   assertIsFeatureEnabled: jest.fn(),
   enableNotifications: jest.fn(),
+  getNotificationSetupBlocker: jest.fn(),
   hasNotificationPreferences: jest.fn(),
   setMarketingNotificationPreferencesEnabled: jest.fn(),
 }));
@@ -23,6 +44,7 @@ jest.mock('../constants/notification-storage-keys', () => ({
 }));
 
 jest.mock('../services/NotificationService', () => ({
+  requestOnboardingPushPermission: jest.fn(),
   requestPushPermissions: jest.fn(),
 }));
 
@@ -30,10 +52,19 @@ jest.mock('../../Logger', () => ({
   error: jest.fn(),
 }));
 
+jest.mock('../../../selectors/engagement', () => ({
+  selectDataCollectionForMarketingEnabled: jest.fn(),
+}));
+
 describe('usePushPermissionNotificationSetup', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    Engine.context.KeyringController.state.isUnlocked = true;
+    Engine.context.AuthenticationController.state.isSignedIn = true;
+    Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
     jest.mocked(assertIsFeatureEnabled).mockImplementation(() => undefined);
+    jest.mocked(getNotificationSetupBlocker).mockReturnValue(undefined);
+    jest.mocked(requestOnboardingPushPermission).mockResolvedValue(true);
     jest.mocked(requestPushPermissions).mockResolvedValue(true);
     jest.mocked(enableNotifications).mockResolvedValue(undefined);
     jest.mocked(hasNotificationPreferences).mockResolvedValue(false);
@@ -43,10 +74,13 @@ describe('usePushPermissionNotificationSetup', () => {
     jest
       .mocked(updateNotificationSubscriptionExpiration)
       .mockResolvedValue(undefined);
+    jest.mocked(selectDataCollectionForMarketingEnabled).mockReturnValue(false);
   });
 
   it('requests native push permission before MetaMask notification setup', async () => {
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
 
     let nativePermissionEnabled = false;
     await act(async () => {
@@ -59,7 +93,9 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(enableNotifications).not.toHaveBeenCalled();
 
     act(() => {
-      result.current.enableNotificationsInBackground(nativePermissionEnabled);
+      void result.current.enableNotificationsInBackground(
+        nativePermissionEnabled,
+      );
     });
 
     await waitFor(() => {
@@ -81,10 +117,13 @@ describe('usePushPermissionNotificationSetup', () => {
   });
 
   it('initializes new notification preferences without deprecated marketing options or a marketing update', async () => {
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+    jest.mocked(selectDataCollectionForMarketingEnabled).mockReturnValue(true);
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
 
     act(() => {
-      result.current.enableNotificationsInBackground(true);
+      void result.current.enableNotificationsInBackground(true);
     });
 
     await waitFor(() => {
@@ -97,12 +136,26 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
   });
 
-  it('updates existing marketing preferences when enabling notifications from the prompt', async () => {
+  it.each([
+    {
+      label: 'enables the marketing preferences when consent is on',
+      consent: true,
+    },
+    {
+      label: 'leaves the marketing preferences off without consent',
+      consent: false,
+    },
+  ])('with existing preferences, $label', async ({ consent }) => {
     jest.mocked(hasNotificationPreferences).mockResolvedValue(true);
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+    jest
+      .mocked(selectDataCollectionForMarketingEnabled)
+      .mockReturnValue(consent);
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
 
-    act(() => {
-      result.current.enableNotificationsInBackground(true);
+    await act(async () => {
+      await result.current.enableNotificationsInBackground(true);
     });
 
     await waitFor(() => {
@@ -110,10 +163,12 @@ describe('usePushPermissionNotificationSetup', () => {
         registerPushNotifications: true,
       });
     });
-    await waitFor(() =>
-      expect(setMarketingNotificationPreferencesEnabled).toHaveBeenCalledWith(
-        true,
-      ),
+    if (!consent) {
+      expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
+      return;
+    }
+    expect(setMarketingNotificationPreferencesEnabled).toHaveBeenCalledWith(
+      true,
     );
     expect(
       jest.mocked(enableNotifications).mock.invocationCallOrder[0],
@@ -121,12 +176,13 @@ describe('usePushPermissionNotificationSetup', () => {
       jest.mocked(setMarketingNotificationPreferencesEnabled).mock
         .invocationCallOrder[0],
     );
-    expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
   });
 
   it('enables in-app notifications without push registration when native permission is denied', async () => {
     jest.mocked(requestPushPermissions).mockResolvedValue(false);
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
 
     let nativePermissionEnabled = true;
     await act(async () => {
@@ -136,7 +192,9 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(nativePermissionEnabled).toBe(false);
 
     act(() => {
-      result.current.enableNotificationsInBackground(nativePermissionEnabled);
+      void result.current.enableNotificationsInBackground(
+        nativePermissionEnabled,
+      );
     });
 
     await waitFor(() => {
@@ -151,7 +209,9 @@ describe('usePushPermissionNotificationSetup', () => {
     jest
       .mocked(requestPushPermissions)
       .mockRejectedValue(new Error('permission failed'));
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
 
     let nativePermissionEnabled = true;
     await act(async () => {
@@ -166,7 +226,9 @@ describe('usePushPermissionNotificationSetup', () => {
     jest.mocked(assertIsFeatureEnabled).mockImplementation(() => {
       throw new Error('feature disabled');
     });
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
 
     let nativePermissionEnabled = true;
     await act(async () => {
@@ -182,15 +244,161 @@ describe('usePushPermissionNotificationSetup', () => {
     jest
       .mocked(enableNotifications)
       .mockRejectedValue(new Error('setup failed'));
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
 
     act(() => {
-      result.current.enableNotificationsInBackground(true);
+      void result.current.enableNotificationsInBackground(true);
     });
 
     await waitFor(() => {
       expect(Logger.error).toHaveBeenCalled();
     });
     expect(updateNotificationSubscriptionExpiration).not.toHaveBeenCalled();
+  });
+
+  it('returns true and logs when expiration persistence fails after setup succeeds', async () => {
+    jest
+      .mocked(updateNotificationSubscriptionExpiration)
+      .mockRejectedValueOnce(new Error('storage failed'));
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
+
+    let enabled: boolean | undefined;
+    await act(async () => {
+      enabled = await result.current.enableNotificationsInBackground(true);
+    });
+
+    expect(enabled).toBe(true);
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Failed to persist notification subscription expiration',
+    );
+  });
+
+  const onboardingBlockers = {
+    locked: 'locked',
+    'signed out': 'signed-out',
+    updating: 'updating',
+  } as const;
+
+  it.each(
+    Object.keys(onboardingBlockers) as (keyof typeof onboardingBlockers)[],
+  )('does not opt in during onboarding when %s', async (condition) => {
+    if (condition === 'signed out') {
+      // Sign-in is attempted but does not take effect; the recheck blocks setup.
+      Engine.context.AuthenticationController.state.isSignedIn = false;
+      jest
+        .mocked(getNotificationSetupBlocker)
+        .mockImplementation(({ requireSignedIn = false } = {}) =>
+          requireSignedIn ? 'signed-out' : undefined,
+        );
+    } else {
+      jest
+        .mocked(getNotificationSetupBlocker)
+        .mockReturnValue(onboardingBlockers[condition]);
+    }
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup({ onboarding: true }),
+    );
+
+    let enabled: boolean | undefined;
+    await act(async () => {
+      enabled = await result.current.enableNotificationsInBackground(true);
+    });
+
+    expect(enabled).toBe(false);
+    expect(enableNotifications).not.toHaveBeenCalled();
+    expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
+  });
+
+  it('does not opt in during onboarding when the OS permission is denied', async () => {
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup({ onboarding: true }),
+    );
+
+    let enabled: boolean | undefined;
+    await act(async () => {
+      enabled = await result.current.enableNotificationsInBackground(false);
+    });
+
+    expect(enabled).toBe(false);
+    expect(getNotificationSetupBlocker).not.toHaveBeenCalled();
+    expect(enableNotifications).not.toHaveBeenCalled();
+    expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
+  });
+
+  it('requests the OS permission through the onboarding path', async () => {
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup({ onboarding: true }),
+    );
+
+    let granted: boolean | undefined;
+    await act(async () => {
+      granted = await result.current.requestPushPermission();
+    });
+
+    expect(granted).toBe(true);
+    expect(requestOnboardingPushPermission).toHaveBeenCalledTimes(1);
+    expect(requestPushPermissions).not.toHaveBeenCalled();
+  });
+
+  it('returns the real OS answer on the onboarding path', async () => {
+    jest.mocked(requestOnboardingPushPermission).mockResolvedValue(false);
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup({ onboarding: true }),
+    );
+
+    let granted: boolean | undefined;
+    await act(async () => {
+      granted = await result.current.requestPushPermission();
+    });
+
+    expect(granted).toBe(false);
+  });
+
+  it('completes explicit sign-in before onboarding setup', async () => {
+    Engine.context.AuthenticationController.state.isSignedIn = false;
+    jest
+      .mocked(Engine.context.AuthenticationController.performSignIn)
+      .mockImplementationOnce(async () => {
+        Engine.context.AuthenticationController.state.isSignedIn = true;
+        return ['token'];
+      });
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup({ onboarding: true }),
+    );
+
+    await act(async () => {
+      await result.current.enableNotificationsInBackground(true);
+    });
+
+    expect(
+      Engine.context.AuthenticationController.performSignIn,
+    ).toHaveBeenCalledTimes(1);
+    expect(enableNotifications).toHaveBeenCalledWith({
+      registerPushNotifications: true,
+    });
+  });
+
+  it('does not enable when explicit sign-in fails', async () => {
+    Engine.context.AuthenticationController.state.isSignedIn = false;
+    jest
+      .mocked(Engine.context.AuthenticationController.performSignIn)
+      .mockRejectedValueOnce(new Error('sign-in failed'));
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup({ onboarding: true }),
+    );
+
+    let enabled: boolean | undefined;
+    await act(async () => {
+      enabled = await result.current.enableNotificationsInBackground(true);
+    });
+
+    expect(enabled).toBe(false);
+    expect(enableNotifications).not.toHaveBeenCalled();
+    expect(Logger.error).toHaveBeenCalled();
   });
 });
