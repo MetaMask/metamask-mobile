@@ -605,6 +605,7 @@ describe('SocialProfileOnboardingView', () => {
       .mocked(Engine.context.ProfileController.getXAuthorizationUrl)
       .mockClear();
     jest.mocked(Engine.context.ProfileController.connectX).mockClear();
+    jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
     restoreProfileControllerMocks();
   });
 
