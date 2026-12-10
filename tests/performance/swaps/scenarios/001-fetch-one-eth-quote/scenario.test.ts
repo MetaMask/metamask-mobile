@@ -113,7 +113,7 @@ describe('Scenario 001', () => {
 
   it('returns from Swaps to Wallet after measurement', async () => {
     const { context, clicks, waits } = createContext();
-    const visibleTestIds = new Set([SCENARIO_001_LOCATORS.swapsBack]);
+    const visibleTestIds = new Set<string>([SCENARIO_001_LOCATORS.swapsBack]);
     context.hasTestId = (testId) => visibleTestIds.has(testId);
     context.clickTestId = (testId) => {
       clicks.push(testId);
@@ -134,7 +134,9 @@ describe('Scenario 001', () => {
 
   it('backs out of the token selector before returning to Wallet', async () => {
     const { context, clicks, waits } = createContext();
-    const visibleTestIds = new Set([SCENARIO_001_LOCATORS.tokenSelectorBack]);
+    const visibleTestIds = new Set<string>([
+      SCENARIO_001_LOCATORS.tokenSelectorBack,
+    ]);
     context.hasTestId = (testId) => visibleTestIds.has(testId);
     context.clickTestId = (testId) => {
       clicks.push(testId);

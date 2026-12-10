@@ -64,12 +64,13 @@ function runYarn(args: string[], allowFailure = false): CommandResult {
     encoding: 'utf8',
     timeout: COMMAND_TIMEOUT_MS,
   });
-  const stdout = result.stdout.trim();
-  const stderr = result.stderr.trim();
+  const stdout = result.stdout?.trim() ?? '';
+  const stderr = result.stderr?.trim() ?? '';
   const ok = result.status === 0 && result.error === undefined;
 
   if (!ok && !allowFailure) {
-    const detail = stderr || result.error?.message || 'command failed';
+    const detail =
+      stderr !== '' ? stderr : (result.error?.message ?? 'command failed');
     throw new Error(`yarn ${args[0]} failed: ${sanitizeFailure(detail)}`);
   }
 
@@ -187,7 +188,7 @@ function createScenarioContext(): ScenarioContext {
     getExactScreenText: (testId) =>
       extractInteractionText(runMm(['describe-screen']), testId),
     hasTestId: (testId) => containsTestId(runMm(['describe-screen']), testId),
-    delay: (durationMs) =>
+    delay: async (durationMs) =>
       new Promise((resolveDelay) => {
         setTimeout(resolveDelay, durationMs);
       }),
@@ -320,14 +321,17 @@ export async function runSwapsPerformanceScenario(
       if (scenarioAttempted) {
         const cleanupResult = await stopDiagnosticsThenRestoreAppState(
           stopAndReadDiagnostics,
-          () => scenario.restoreAppState(scenarioContext),
+          async () => scenario.restoreAppState(scenarioContext),
         );
         capture = cleanupResult.capture;
-        if (cleanupResult.restorationError) {
+        const { restorationError } = cleanupResult;
+        if (restorationError !== null) {
           const restorationDetail = sanitizeFailure(
-            cleanupResult.restorationError instanceof Error
-              ? cleanupResult.restorationError.message
-              : String(cleanupResult.restorationError),
+            restorationError instanceof Error
+              ? restorationError.message
+              : typeof restorationError === 'string'
+                ? restorationError
+                : 'unknown restoration error',
           );
           failure = appendAppStateRestorationFailure(
             failure,

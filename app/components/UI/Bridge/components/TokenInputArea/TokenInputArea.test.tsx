@@ -89,7 +89,11 @@ jest.mock('../TokenButton', () => {
     }) =>
       createElement(
         Text,
-        { testID: 'token-button', securityBadgeAssetId, forwardedTestID: testID },
+        {
+          testID: 'token-button',
+          securityBadgeAssetId,
+          forwardedTestID: testID,
+        },
         symbol,
       ),
   };
@@ -1381,12 +1385,14 @@ describe('TokenInputArea', () => {
     it('uses independent test IDs for the token button and amount input', () => {
       const { getByTestId } = renderScreen(
         () => (
-          <TokenInputArea
-            testID="dest-token-selector-button"
-            inputTestID="dest-token-area-input"
-            tokenType={TokenInputAreaType.Destination}
-            token={mockToken}
-          />
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <TokenInputArea
+              testID="dest-token-selector-button"
+              inputTestID="dest-token-area-input"
+              tokenType={TokenInputAreaType.Destination}
+              token={mockToken}
+            />
+          </SwapsFeatureIdProvider>
         ),
         { name: 'TokenInputArea' },
         { state: initialState },
