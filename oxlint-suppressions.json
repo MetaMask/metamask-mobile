@@ -20708,7 +20708,7 @@
       "count": 2
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 6
+      "count": 5
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 45
@@ -20717,7 +20717,7 @@
       "count": 8
     },
     "typescript/prefer-optional-chain": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-readonly": {
       "count": 12
