@@ -36,7 +36,6 @@ export interface UseMoneyVaultApyResult {
   /** Effective APY decimal shown across Money surfaces. */
   apyDecimal: number | undefined;
   apyPercent: number | undefined;
-  /** Where the displayed APY came from. */
   apySource: MoneyApySource;
   apyPercentFormatted: string | undefined;
   /** Base vault APY as a decimal (before entitlement override). */
