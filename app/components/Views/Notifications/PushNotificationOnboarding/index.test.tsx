@@ -10,6 +10,8 @@ import {
 } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { engineWithMarketingConsent } from '../../../../util/test/marketingConsentState';
+import Logger from '../../../../util/Logger';
+import { strings } from '../../../../../locales/i18n';
 import PushNotificationOnboarding from '.';
 import type { PushPrePromptVariant } from '../../../../util/notifications/hooks/usePushPrePromptVariant';
 
@@ -599,7 +601,9 @@ describe('PushNotificationOnboarding', () => {
 
     fireEvent.press(getByTestId('mock-marketing-consent-confirm'));
 
-    expect(mockOnComplete).toHaveBeenCalledWith('engage');
+    await waitFor(() => {
+      expect(mockOnComplete).toHaveBeenCalledWith('engage');
+    });
     expect(mockRequestPushPermission).not.toHaveBeenCalled();
     expect(mockMessengerCall).toHaveBeenCalledTimes(1);
     expect(mockMessengerCall).toHaveBeenCalledWith(
@@ -611,12 +615,13 @@ describe('PushNotificationOnboarding', () => {
       'confirm',
     );
     expectPersonalizedAlertsOnToast();
+    expect(mockToast).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true),
     );
   });
 
-  it('awaits MarketingConsentSyncService before initializing notification preferences when the marketing prompt is confirmed', async () => {
+  it('awaits MarketingConsentSyncService before showing success toast or initializing notification preferences', async () => {
     let resolveMarketingConsent: () => void = () => undefined;
     mockMessengerCall.mockImplementation(async (action: string) =>
       action === 'MarketingConsentSyncService:setMarketingConsent'
@@ -637,6 +642,7 @@ describe('PushNotificationOnboarding', () => {
       'MarketingConsentSyncService:setMarketingConsent',
       true,
     );
+    expect(mockToast).not.toHaveBeenCalled();
     expect(mockEnableNotificationsInBackground).not.toHaveBeenCalled();
 
     resolveMarketingConsent();
@@ -644,13 +650,17 @@ describe('PushNotificationOnboarding', () => {
     await waitFor(() =>
       expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true),
     );
+    expectPersonalizedAlertsOnToast();
+    expect(mockToast).toHaveBeenCalledTimes(1);
     expect(mockMessengerCall.mock.invocationCallOrder[0]).toBeLessThan(
       mockEnableNotificationsInBackground.mock.invocationCallOrder[0],
     );
   });
 
-  it('initializes notification preferences when saving marketing consent fails', async () => {
-    mockMessengerCall.mockRejectedValue(new Error('AUS error'));
+  it('logs and shows an error toast without showing a success toast when saving marketing consent fails', async () => {
+    const loggerSpy = jest.spyOn(Logger, 'error').mockImplementation(jest.fn());
+    const ausError = new Error('AUS error');
+    mockMessengerCall.mockRejectedValue(ausError);
     const { getByTestId } = renderPushNotificationOnboarding({
       nativeOsPermissionEnabled: true,
       prePromptVariant: 'marketing_consent',
@@ -661,6 +671,21 @@ describe('PushNotificationOnboarding', () => {
     await waitFor(() =>
       expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true),
     );
+    expect(loggerSpy).toHaveBeenCalledWith(
+      ausError,
+      'Failed to enable marketing consent from push pre-prompt',
+    );
+    expect(mockToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledWith({
+      severity: ToastSeverity.Danger,
+      title: strings('marketing_consent_sheet.error'),
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+    expect(mockToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ severity: ToastSeverity.Success }),
+    );
+    loggerSpy.mockRestore();
   });
 
   it('does not register push when confirming the marketing prompt without OS permission', async () => {
