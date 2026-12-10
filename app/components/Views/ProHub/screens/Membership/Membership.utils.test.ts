@@ -6,10 +6,7 @@ import {
   SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
-import {
-  MEMBERSHIP_UNAVAILABLE_VALUE,
-  MEMBERSHIP_VALUE_DEFAULT,
-} from './Membership.constants';
+import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
 import {
   getMembershipDetails,
   getRenewalRowLabelKey,
@@ -77,7 +74,6 @@ describe('getMembershipDetails', () => {
 
     expect(result).toEqual({
       plan: 'Annual',
-      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: '$99.00',
       totalOriginal: '$119.88',
       savingsNote: 'Saved $20.88 a year',
@@ -235,7 +231,6 @@ describe('getMembershipDetails', () => {
 
     expect(result).toEqual({
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,

@@ -41,9 +41,18 @@ function mockPage(name: string) {
       createElement(
         Text,
         { onPress: props.onBack ?? props.onAction ?? props.onExit },
-        props.mfaCompleted === undefined
-          ? [name, props.status].filter(Boolean).join(':')
-          : `${name}:${JSON.stringify(props.mfaCompleted)}`,
+        [
+          name,
+          props.status,
+          props.mfaCompleted === undefined
+            ? undefined
+            : JSON.stringify(props.mfaCompleted),
+          props.metadata === undefined
+            ? undefined
+            : JSON.stringify(props.metadata),
+        ]
+          .filter(Boolean)
+          .join(':'),
       ),
   };
 }
@@ -52,6 +61,7 @@ jest.mock('./steps/MFAStep/MFAStep', () => mockPage('confirm'));
 jest.mock('./steps/TermsStep/TermsStep', () => mockPage('terms'));
 jest.mock('./steps/EmailLinkStep/EmailLinkStep', () => mockPage('email'));
 jest.mock('./steps/PhoneLinkStep/PhoneLinkStep', () => mockPage('phone'));
+jest.mock('./steps/VendorMfaStep/VendorMfaStep', () => mockPage('vendorMfa'));
 jest.mock('./steps/SumSubStep/SumSubStep', () => mockPage('sumsub'));
 jest.mock('./steps/WaitingStep/WaitingStep', () => mockPage('waiting'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
@@ -109,6 +119,7 @@ describe('KalshiOnboarding', () => {
     ['mfa', 'none', 'confirm:false'],
     ['terms', 'none', 'terms'],
     ['kalshi_email_link', 'none', 'email'],
+    ['kalshi_mfa_challenge', 'none', 'vendorMfa'],
     ['kalshi_phone_link', 'none', 'phone'],
     ['sumsub', 'none', 'sumsub:none'],
     ['sumsub', 'retry', 'sumsub:retry'],
@@ -122,6 +133,33 @@ describe('KalshiOnboarding', () => {
     expect(screen.getByText(page)).toBeOnTheScreen();
   });
 
+  it("hands the vendor MFA page its step's metadata", () => {
+    const screen = renderWithProvider(<KalshiOnboarding />, {
+      state: {
+        engine: {
+          backgroundState: {
+            VendorOnboardingController: {
+              vendors: {
+                kalshi: {
+                  step: {
+                    id: 'kalshi_mfa_challenge',
+                    metadata: { method: 'sms', hint: '0126' },
+                  },
+                  status: 'none',
+                  mfaCompleted: false,
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    expect(
+      screen.getByText('vendorMfa:{"method":"sms","hint":"0126"}'),
+    ).toBeOnTheScreen();
+  });
+
   it('tells the confirm page that kyc-api already recorded MFA', () => {
     const screen = render('mfa', 'none', true);
 
@@ -130,6 +168,7 @@ describe('KalshiOnboarding', () => {
 
   it.each([
     ['terms', 'none', 'terms'],
+    ['kalshi_mfa_challenge', 'none', 'vendorMfa'],
     ['decision', 'rejected', 'rejected'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],

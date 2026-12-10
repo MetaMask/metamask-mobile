@@ -55,6 +55,7 @@ describe('getKalshiOnboardingStateFromKyc', () => {
     ['terms', 'none', 'none'],
     ['mfa', 'none', 'none'],
     ['kalshi_email_link', 'pending', 'link_pending'],
+    ['kalshi_mfa_challenge', 'none', 'link_pending'],
     ['kalshi_phone_link', 'pending', 'link_pending'],
     ['sumsub', 'none', 'kyc_pending'],
     ['sumsub', 'retry', 'kyc_pending'],

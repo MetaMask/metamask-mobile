@@ -14,10 +14,7 @@ import {
   isMembershipPeriodEnded,
   isPeriodEndCancellationPending,
 } from '../../ProHub.utils';
-import {
-  MEMBERSHIP_UNAVAILABLE_VALUE,
-  MEMBERSHIP_VALUE_DEFAULT,
-} from './Membership.constants';
+import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
 
 /**
  * True for a plan that is overdue, paused, or unpaid while its period end is
@@ -86,7 +83,6 @@ export interface MembershipPricing {
 
 export interface MembershipDetails {
   plan: string;
-  membershipValue: string;
   total: string;
   totalOriginal?: string;
   savingsNote?: string;
@@ -200,7 +196,6 @@ export const getMembershipDetails = (
   if (subscription === undefined) {
     return {
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,
@@ -232,7 +227,6 @@ export const getMembershipDetails = (
 
   return {
     plan: intervalLabel,
-    membershipValue: MEMBERSHIP_VALUE_DEFAULT,
     total,
     payingWith: formatPaymentMethod(subscription),
     renewsOn: formatRenewalDate(subscription, now),
