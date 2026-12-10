@@ -3647,8 +3647,8 @@ describe('CustomAmountInfo', () => {
   });
 
   describe('as the PredictNext deposit', () => {
-    const renderPredictNextDeposit = () =>
-      renderWithProvider(<PredictNextDepositInfo />, {
+    const renderPredictNextDeposit = (screen = <PredictNextDepositInfo />) =>
+      renderWithProvider(screen, {
         state: merge(
           {},
           simpleSendTransactionControllerMock,
@@ -4118,36 +4118,45 @@ describe('CustomAmountInfo', () => {
       const confirmButton = (view: View): ReturnType<View['getByTestId']> =>
         view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
 
-      const setDeposit = (
-        overrides: Partial<{
-          isAccountSupported: boolean;
-          submit: 'not_ready' | 'expiring' | 'ready';
-        }> = {},
-      ): void => {
-        usePredictDepositConfirmationMock.mockReturnValue({
-          isPredictDeposit: true,
-          isAccountSupported: true,
-          minimumAmountUsd: 1,
-          depositToken: DEPOSIT_TOKEN_MOCK,
-          submit: 'not_ready',
-          ...overrides,
-        });
+      const minimumAlert: Alert = {
+        key: AlertKeys.PredictDepositMinimum,
+        message: MINIMUM_MESSAGE,
+        severity: Severity.Danger,
+        isBlocking: true,
       };
+      const accountAlert: Alert = {
+        key: AlertKeys.PredictDepositAccountUnsupported,
+        message: ACCOUNT_MESSAGE,
+        severity: Severity.Danger,
+        isBlocking: true,
+      };
+      const planAlert: Alert = {
+        key: AlertKeys.PredictDepositPlanExpiring,
+        message: PLAN_EXPIRING_MESSAGE,
+        severity: Severity.Danger,
+        isBlocking: true,
+      };
+      const { AlertsContextProvider, useAlerts: useActualAlerts } =
+        jest.requireActual<
+          typeof import('../../../context/alert-system-context')
+        >('../../../context/alert-system-context');
+      const depositScreen = (alerts: Alert[] = []): React.ReactElement => (
+        <AlertsContextProvider alerts={alerts}>
+          <PredictNextDepositInfo />
+        </AlertsContextProvider>
+      );
 
       // The amount on the keypad, as CustomAmountInfo publishes it.
       const setKeypadAmount = (
         amountFiat: string,
         updateTokenAmount = jest.fn(),
       ): jest.Mock => {
-        const context = useConfirmationContextMock.getMockImplementation()?.();
-        useConfirmationContextMock.mockReturnValue({
-          ...(context as ReturnType<typeof useConfirmationContext>),
-          pendingFiatAmount: amountFiat,
-        });
         useTransactionCustomAmountMock.mockReturnValue(
           createCustomAmountMock({
             amountFiat,
+            amountFiatDebounced: amountFiat,
             amountHuman: amountFiat,
+            isInputChanged: true,
             updateTokenAmount,
           }),
         );
@@ -4159,7 +4168,13 @@ describe('CustomAmountInfo', () => {
         view: View;
         updateTokenAmount: jest.Mock;
       }> => {
-        setDeposit({ submit: 'ready' });
+        usePredictDepositConfirmationMock.mockReturnValue({
+          isPredictDeposit: true,
+          isAccountSupported: true,
+          minimumAmountUsd: 1,
+          depositToken: DEPOSIT_TOKEN_MOCK,
+          submit: 'ready',
+        });
         const firstContinue = createDeferredPromise();
         const updateTokenAmount = setKeypadAmount(
           '25.50',
@@ -4168,7 +4183,7 @@ describe('CustomAmountInfo', () => {
             .mockReturnValueOnce(firstContinue.promise)
             .mockResolvedValue(true),
         );
-        const view = renderPredictNextDeposit();
+        const view = renderPredictNextDeposit(depositScreen());
         await act(async () => {
           fireEvent.press(doneButton(view));
         });
@@ -4182,7 +4197,7 @@ describe('CustomAmountInfo', () => {
       };
 
       beforeEach(() => {
-        // The real keypad alerts, fed only by the flow alerts.
+        useAlertsMock.mockImplementation(useActualAlerts);
         useTransactionCustomAmountAlertsMock.mockImplementation(
           jest.requireActual(
             '../../../hooks/transactions/useTransactionCustomAmountAlerts',
@@ -4193,10 +4208,10 @@ describe('CustomAmountInfo', () => {
           DEPOSIT_META as never,
         );
         setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
-        setDeposit();
       });
 
       it('blocks Continue for an amount under the minimum', async () => {
+        jest.mocked(usePendingAmountAlerts).mockReturnValue([minimumAlert]);
         const updateTokenAmount = setKeypadAmount('0.50');
         const view = renderPredictNextDeposit();
 
@@ -4208,28 +4223,10 @@ describe('CustomAmountInfo', () => {
         expect(updateTokenAmount).not.toHaveBeenCalled();
       });
 
-      it.each(['1', '10'])('lets Continue run for $%s', (amountFiat) => {
-        setKeypadAmount(amountFiat);
-        const view = renderPredictNextDeposit();
-
-        expect(view.queryByText(MINIMUM_MESSAGE)).toBeNull();
-        expect(doneButton(view)).toBeEnabled();
-      });
-
-      it.each(['0', ''])(
-        'shows no minimum alert for an amount of %p',
-        (amountFiat) => {
-          setKeypadAmount(amountFiat);
-          const view = renderPredictNextDeposit();
-
-          expect(view.queryByText(MINIMUM_MESSAGE)).toBeNull();
-        },
-      );
-
       it('shows the account alert before the minimum and blocks Continue when the account needs MFA', () => {
-        setDeposit({ isAccountSupported: false });
+        jest.mocked(usePendingAmountAlerts).mockReturnValue([minimumAlert]);
         setKeypadAmount('0.50');
-        const view = renderPredictNextDeposit();
+        const view = renderPredictNextDeposit(depositScreen([accountAlert]));
 
         expect(view.getByText(ACCOUNT_MESSAGE)).toBeOnTheScreen();
         expect(view.queryByText(MINIMUM_MESSAGE)).toBeNull();
@@ -4239,8 +4236,7 @@ describe('CustomAmountInfo', () => {
       it('disables Add funds while the account needs MFA', async () => {
         const { view } = await renderReview();
 
-        setDeposit({ isAccountSupported: false, submit: 'ready' });
-        view.rerender(<PredictNextDepositInfo />);
+        view.rerender(depositScreen([accountAlert]));
 
         expect(view.getByText(ACCOUNT_MESSAGE)).toBeOnTheScreen();
         expect(confirmButton(view)).toBeDisabled();
@@ -4249,8 +4245,7 @@ describe('CustomAmountInfo', () => {
       it('disables Add funds while the plan is about to expire, and lets Continue get a new one', async () => {
         const { view, updateTokenAmount } = await renderReview();
 
-        setDeposit({ submit: 'expiring' });
-        view.rerender(<PredictNextDepositInfo />);
+        view.rerender(depositScreen([planAlert]));
 
         expect(view.getByText(PLAN_EXPIRING_MESSAGE)).toBeOnTheScreen();
         expect(confirmButton(view)).toBeDisabled();
@@ -4266,44 +4261,6 @@ describe('CustomAmountInfo', () => {
         });
         expect(updateTokenAmount).toHaveBeenCalledTimes(2);
       });
-
-      it.each(['ready', 'not_ready'] as const)(
-        'shows no plan alert while the transfer is %s',
-        async (submit) => {
-          const { view } = await renderReview();
-
-          setDeposit({ submit });
-          view.rerender(<PredictNextDepositInfo />);
-
-          expect(view.queryByText(PLAN_EXPIRING_MESSAGE)).toBeNull();
-        },
-      );
-
-      it.each([
-        TransactionType.moneyAccountDeposit,
-        TransactionType.perpsDeposit,
-        TransactionType.perpsLighterDeposit,
-        TransactionType.predictDeposit,
-      ])(
-        'raises none of the deposit alerts on a %s confirmation',
-        (transactionType) => {
-          setDeposit({ isAccountSupported: false, submit: 'expiring' });
-          useTransactionMetadataRequestMock.mockReturnValue({
-            id: TRANSACTION_ID_MOCK,
-            type: transactionType,
-            txParams: { from: '0x123' },
-          } as never);
-          setKeypadAmount('0.50');
-
-          const view = render({ transactionType });
-
-          expect(view.queryByText(MINIMUM_MESSAGE)).toBeNull();
-          expect(view.queryByText(ACCOUNT_MESSAGE)).toBeNull();
-          expect(view.queryByText(PLAN_EXPIRING_MESSAGE)).toBeNull();
-          expect(doneButton(view)).toBeEnabled();
-          expect(usePredictDepositConfirmationMock).not.toHaveBeenCalled();
-        },
-      );
     });
   });
 });

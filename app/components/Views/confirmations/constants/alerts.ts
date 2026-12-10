@@ -25,6 +25,7 @@ export enum AlertKeys {
   PendingTransaction = 'pending_transaction',
   PerpsDepositMinimum = 'perps_deposit_minimum',
   PredictDepositAccountUnsupported = 'predict_deposit_account_unsupported',
+  PredictDepositMinimum = 'predict_deposit_minimum',
   PredictDepositPlanExpiring = 'predict_deposit_plan_expiring',
   HeadlessBuyError = 'headless_buy_error',
   LighterAccountLookupPending = 'lighter_account_lookup_pending',

@@ -35,6 +35,13 @@ import { useAddressPoisoningAlert } from './useAddressPoisoningAlert';
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
+import { usePredictDepositConfirmation } from '../../../../UI/PredictNext';
+import { useConfirmationContext } from '../../context/confirmation-context';
+
+jest.mock('../../../../UI/PredictNext', () => ({
+  usePredictDepositConfirmation: jest.fn(),
+}));
+jest.mock('../../context/confirmation-context');
 
 jest.mock('./useBlockaidAlerts');
 jest.mock('./useGasEstimateFailedAlert');
@@ -213,6 +220,12 @@ describe('useConfirmationAlerts', () => {
   ];
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .mocked(usePredictDepositConfirmation)
+      .mockReturnValue({ isPredictDeposit: false });
+    jest.mocked(useConfirmationContext).mockReturnValue({
+      pendingFiatAmount: '0.50',
+    } as ReturnType<typeof useConfirmationContext>);
     (useBlockaidAlerts as jest.Mock).mockReturnValue([]);
     (useDomainMismatchAlerts as jest.Mock).mockReturnValue([]);
     (useGasEstimateFailedAlert as jest.Mock).mockReturnValue([]);
@@ -246,6 +259,41 @@ describe('useConfirmationAlerts', () => {
   it('returns empty array if no alerts', () => {
     const { result } = renderHookWithProvider(() => useConfirmationAlerts());
     expect(result.current).toEqual([]);
+  });
+
+  it('registers all three deposit blockers alongside the fiat amount limit', () => {
+    jest.mocked(usePredictDepositConfirmation).mockReturnValue({
+      isPredictDeposit: true,
+      isAccountSupported: false,
+      minimumAmountUsd: 1,
+      submit: 'expiring',
+      depositToken: {
+        chainId: '0x2105',
+        tokenAddress: '0x1',
+        symbol: 'USDC',
+        name: 'USD Coin',
+        decimals: 6,
+      },
+    });
+    jest.mocked(useFiatBuyLimitAlert).mockReturnValue([
+      {
+        key: AlertKeys.FiatBuyAmountLimit,
+        severity: Severity.Danger,
+        isBlocking: true,
+        message: 'Fiat limit',
+      },
+    ]);
+
+    const { result } = renderHookWithProvider(() => useConfirmationAlerts());
+
+    expect(
+      result.current.filter((item) => item.isBlocking).map((item) => item.key),
+    ).toEqual([
+      AlertKeys.FiatBuyAmountLimit,
+      AlertKeys.PredictDepositAccountUnsupported,
+      AlertKeys.PredictDepositMinimum,
+      AlertKeys.PredictDepositPlanExpiring,
+    ]);
   });
 
   it('returns blockaid alerts', () => {

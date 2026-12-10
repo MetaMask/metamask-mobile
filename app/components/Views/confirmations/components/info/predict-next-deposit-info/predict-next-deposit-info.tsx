@@ -6,7 +6,6 @@ import {
   type PredictDepositToken,
 } from '../../../../../UI/PredictNext';
 import { PREDICT_CURRENCY } from '../../../constants/predict';
-import { usePredictDepositAlerts } from '../../../hooks/alerts/usePredictDepositAlerts';
 import { usePredictDepositSubmitCheck } from '../../../hooks/pay/usePredictDepositSubmitCheck';
 import { useAddToken } from '../../../hooks/tokens/useAddToken';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
@@ -33,8 +32,6 @@ function AddDepositToken({ token }: Readonly<{ token: PredictDepositToken }>) {
  * Continue creates the deposit for the amount and writes the transfer that
  * pays it. Add funds stays disabled until Continue has put the deposit's
  * Funding Plan into the transfer, with more than two minutes left on it.
- * `usePredictDepositAlerts` explains a block the user can act on: an
- * account that needs MFA, an amount under the minimum, an expiring plan.
  */
 export function PredictNextDepositInfo() {
   const transactionMeta = useTransactionMetadataRequest();
@@ -44,7 +41,6 @@ export function PredictNextDepositInfo() {
   const { check: checkDepositSubmit } = usePredictDepositSubmitCheck({
     isSubmitBlocked,
   });
-  const depositAlerts = usePredictDepositAlerts(deposit);
 
   // Continue signs with the device key, so only the user's tap may run it:
   // as `commitAmount` it is the only writer of the amount. It runs even for
@@ -81,7 +77,6 @@ export function PredictNextDepositInfo() {
         disableDepositPrefill
         // $10 is exactly 10 USDC on Base.
         exactOutputAtPar
-        flowAlerts={depositAlerts}
         hidePayTokenAmount
       />
     </>

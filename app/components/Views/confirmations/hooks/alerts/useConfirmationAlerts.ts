@@ -29,6 +29,11 @@ import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
+import { usePredictDepositConfirmation } from '../../../../UI/PredictNext';
+import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { usePredictDepositAccountAlert } from './usePredictDepositAccountAlert';
+import { usePredictDepositMinimumAlert } from './usePredictDepositMinimumAlert';
+import { usePredictDepositPlanAlert } from './usePredictDepositPlanAlert';
 
 function useSignatureAlerts(): Alert[] {
   const domainMismatchAlerts = useDomainMismatchAlerts();
@@ -65,6 +70,11 @@ function useTransactionAlerts(): Alert[] {
   const mmPayHardwareAccountAlert = useMMPayHardwareAccountAlert();
   const suggestedGasFeeHighAlert = useSuggestedGasFeeHighAlert();
   const lighterAccountLookupAlert = useLighterAccountLookupAlert();
+  const transactionMeta = useTransactionMetadataRequest();
+  const deposit = usePredictDepositConfirmation(transactionMeta);
+  const predictAccountAlert = usePredictDepositAccountAlert(deposit);
+  const predictMinimumAlert = usePredictDepositMinimumAlert(deposit);
+  const predictPlanAlert = usePredictDepositPlanAlert(deposit);
 
   return useMemo(
     () => [
@@ -91,6 +101,9 @@ function useTransactionAlerts(): Alert[] {
       ...tokenContractAlert,
       ...accountNoFundsAlert,
       ...mmPayHardwareAccountAlert,
+      ...predictAccountAlert,
+      ...predictMinimumAlert,
+      ...predictPlanAlert,
       ...lighterAccountLookupAlert,
     ],
     [
@@ -117,6 +130,9 @@ function useTransactionAlerts(): Alert[] {
       tokenContractAlert,
       accountNoFundsAlert,
       mmPayHardwareAccountAlert,
+      predictAccountAlert,
+      predictMinimumAlert,
+      predictPlanAlert,
       lighterAccountLookupAlert,
     ],
   );

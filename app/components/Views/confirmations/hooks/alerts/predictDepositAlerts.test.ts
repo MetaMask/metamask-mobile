@@ -4,8 +4,10 @@ import type { PredictDepositConfirmation } from '../../../../UI/PredictNext';
 import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';
 import { AlertKeys } from '../../constants/alerts';
 import { useConfirmationContext } from '../../context/confirmation-context';
-import { Severity } from '../../types/alerts';
-import { usePredictDepositAlerts } from './usePredictDepositAlerts';
+import { Alert, Severity } from '../../types/alerts';
+import { usePredictDepositMinimumAlert } from './usePredictDepositMinimumAlert';
+import { usePredictDepositAccountAlert } from './usePredictDepositAccountAlert';
+import { usePredictDepositPlanAlert } from './usePredictDepositPlanAlert';
 
 jest.mock('../../context/confirmation-context');
 
@@ -32,7 +34,7 @@ const ACCOUNT_ALERT = {
 };
 
 const MINIMUM_ALERT = {
-  key: AlertKeys.FiatBuyAmountLimit,
+  key: AlertKeys.PredictDepositMinimum,
   field: RowAlertKey.Amount,
   title: strings('alert_system.fiat_buy_amount_limit.title'),
   message: 'Minimum deposit is $1.00',
@@ -51,83 +53,69 @@ const PLAN_EXPIRING_ALERT = {
 function runHook(
   deposit: PredictDepositConfirmation,
   pendingFiatAmount?: string,
-): ReturnType<typeof usePredictDepositAlerts> {
+  typedAmount?: string,
+): Alert[] {
   jest.mocked(useConfirmationContext).mockReturnValue({
     pendingFiatAmount,
   } as ReturnType<typeof useConfirmationContext>);
-  return renderHookWithProvider(() => usePredictDepositAlerts(deposit)).result
-    .current;
+  return renderHookWithProvider(() => [
+    ...usePredictDepositAccountAlert(deposit),
+    ...usePredictDepositMinimumAlert(deposit, typedAmount),
+    ...usePredictDepositPlanAlert(deposit),
+  ]).result.current;
 }
 
-describe('usePredictDepositAlerts', () => {
+describe('Predict deposit alerts', () => {
   beforeEach(() => {
     jest.resetAllMocks();
   });
 
   it('raises no alert for a supported account, a valid amount and a ready plan', () => {
-    expect(runHook({ ...DEPOSIT, submit: 'ready' }, '10')).toEqual({
-      keypad: [],
-      review: [],
-    });
+    expect(runHook({ ...DEPOSIT, submit: 'ready' }, '10')).toEqual([]);
   });
 
   describe('minimum', () => {
     it('blocks the keypad for an amount above 0 and below the minimum', () => {
-      expect(runHook(DEPOSIT, '0.50')).toEqual({
-        keypad: [MINIMUM_ALERT],
-        review: [],
-      });
+      expect(runHook(DEPOSIT, '0.50')).toEqual([MINIMUM_ALERT]);
+    });
+
+    it('uses the typed amount before the confirmation context updates', () => {
+      expect(runHook(DEPOSIT, '1', '0.50')).toEqual([MINIMUM_ALERT]);
+      expect(runHook(DEPOSIT, '0.50', '1')).toEqual([]);
     });
 
     it.each(['1', '10', '0', '', undefined])(
       'allows a keypad amount of %p',
       (pendingFiatAmount) => {
-        expect(runHook(DEPOSIT, pendingFiatAmount).keypad).toEqual([]);
+        expect(runHook(DEPOSIT, pendingFiatAmount)).toEqual([]);
       },
     );
   });
 
   describe('plan expiry', () => {
     it('blocks the review while the Funding Plan is about to expire', () => {
-      expect(runHook({ ...DEPOSIT, submit: 'expiring' }, '10')).toEqual({
-        keypad: [],
-        review: [PLAN_EXPIRING_ALERT],
-      });
+      expect(runHook({ ...DEPOSIT, submit: 'expiring' }, '10')).toEqual([
+        PLAN_EXPIRING_ALERT,
+      ]);
     });
 
     it.each(['ready', 'not_ready'] as const)(
       'raises no alert while the transfer is %s',
       (submit) => {
-        expect(runHook({ ...DEPOSIT, submit }, '10').review).toEqual([]);
+        expect(runHook({ ...DEPOSIT, submit }, '10')).toEqual([]);
       },
     );
   });
 
   describe('account', () => {
-    it('blocks the keypad and the review when the Funding Wallet needs MFA', () => {
-      expect(runHook({ ...DEPOSIT, isAccountSupported: false }, '10')).toEqual({
-        keypad: [ACCOUNT_ALERT],
-        review: [ACCOUNT_ALERT],
-      });
-    });
-
-    it('puts the account alert before the amount and plan alerts', () => {
-      expect(
-        runHook(
-          { ...DEPOSIT, isAccountSupported: false, submit: 'expiring' },
-          '0.50',
-        ),
-      ).toEqual({
-        keypad: [ACCOUNT_ALERT, MINIMUM_ALERT],
-        review: [ACCOUNT_ALERT, PLAN_EXPIRING_ALERT],
-      });
+    it('raises a blocking alert when the Funding Wallet needs MFA', () => {
+      expect(runHook({ ...DEPOSIT, isAccountSupported: false }, '10')).toEqual([
+        ACCOUNT_ALERT,
+      ]);
     });
   });
 
   it('raises no alert for a confirmation that is not a PredictNext deposit', () => {
-    expect(runHook({ isPredictDeposit: false }, '0.50')).toEqual({
-      keypad: [],
-      review: [],
-    });
+    expect(runHook({ isPredictDeposit: false }, '0.50')).toEqual([]);
   });
 });

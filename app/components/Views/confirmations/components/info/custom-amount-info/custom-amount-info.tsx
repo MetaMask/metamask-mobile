@@ -28,10 +28,7 @@ import { useStyles } from '../../../../../hooks/useStyles';
 import styleSheet from './custom-amount-info.styles';
 import { useTransactionCustomAmount } from '../../../hooks/transactions/useTransactionCustomAmount';
 import { DepositPrefillStatus } from '../../../hooks/transactions/useDepositPrefillAmount';
-import {
-  useTransactionCustomAmountAlerts,
-  type CustomAmountFlowAlerts,
-} from '../../../hooks/transactions/useTransactionCustomAmountAlerts';
+import { useTransactionCustomAmountAlerts } from '../../../hooks/transactions/useTransactionCustomAmountAlerts';
 import {
   CustomAmountStage,
   useCustomAmountStage,
@@ -147,11 +144,6 @@ export interface CustomAmountInfoProps {
    * token amount at par. See `useTransactionCustomAmount`.
    */
   exactOutputAtPar?: boolean;
-  /**
-   * Blocking alerts the flow adds, ahead of the screen's own alerts. Pass a
-   * stable object. See `CustomAmountFlowAlerts`.
-   */
-  flowAlerts?: CustomAmountFlowAlerts;
   hasMax?: boolean;
   hideAccountSelector?: boolean;
   preferredToken?: SetPayTokenRequest;
@@ -185,7 +177,6 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     disableConfirm,
     disableDepositPrefill = false,
     exactOutputAtPar = false,
-    flowAlerts,
     disablePay,
     hasMax,
     hideAccountSelector,
@@ -351,7 +342,6 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
 
     const { alertContent, alertMessage: alertMessageBase } =
       useTransactionCustomAmountAlerts({
-        flowAlerts,
         isInputChanged,
         isKeyboardVisible: stage === CustomAmountStage.AmountInput,
         pendingFiatAmount,
