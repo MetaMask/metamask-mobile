@@ -6,6 +6,7 @@ import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mapFeedItem } from '../../../UI/SocialFeed/utils/mapFeedItem';
 import { toSocialFeedPosts } from '../../../UI/SocialFeed/utils/toSocialFeedPosts';
+import { extractHttpStatus } from '../../../../util/social/socialServiceTelemetry';
 
 interface SharedSocialPostResult {
   post: SocialV1FeedPost | undefined;
@@ -37,8 +38,8 @@ export const useSharedSocialPost = (
     return item ? toSocialFeedPosts([{ item, core: data }])[0] : undefined;
   }, [data]);
 
-  const isUnavailable =
-    error instanceof Error && 'httpStatus' in error && error.httpStatus === 404;
+  // Social errors are not always `Error` instances, so read the status from any value.
+  const isUnavailable = extractHttpStatus(error) === 404;
 
   const retry = useCallback((): void => {
     refetch().catch(() => {

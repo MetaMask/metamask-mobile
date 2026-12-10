@@ -37,9 +37,17 @@ const PostWithCompliance: React.FC = () => (
 
 type MessengerResult = ReturnType<typeof Engine.controllerMessenger.call>;
 
+interface RenderPostOptions {
+  /** The viewer has hidden this comment locally. */
+  hideComment?: boolean;
+  /** Whether the shared link carries the author's traderId. */
+  withTraderId?: boolean;
+}
+
 const renderPost = (
   fetchPost: () => Promise<FeedItem>,
   blocked = false,
+  { hideComment = false, withTraderId = true }: RenderPostOptions = {},
 ): jest.SpiedFunction<typeof Engine.controllerMessenger.call> => {
   const originalCall = Engine.controllerMessenger.call.bind(
     Engine.controllerMessenger,
@@ -57,7 +65,7 @@ const renderPost = (
           }) as MessengerResult;
         case 'SocialService:fetchBlockedContent':
           return Promise.resolve({
-            items: [],
+            items: hideComment ? [{ type: 'comment', id: COMMENT_ID }] : [],
             cursor: null,
           }) as MessengerResult;
         default:
@@ -78,7 +86,10 @@ const renderPost = (
         linkedSocialProfile: true,
       }).build(),
     },
-    { commentId: COMMENT_ID, traderId: TRADER_ID },
+    {
+      commentId: COMMENT_ID,
+      ...(withTraderId ? { traderId: TRADER_ID } : {}),
+    },
   );
   return messenger;
 };
@@ -125,6 +136,27 @@ describe('SocialPostPage', () => {
     ).toBeOnTheScreen();
     expect(screen.queryByLabelText('Share post')).not.toBeOnTheScreen();
     expect(screen.queryByText('Try again')).not.toBeOnTheScreen();
+  });
+
+  it('treats a 404 that is not an Error instance as unavailable', async () => {
+    const fetchPost = jest.fn().mockRejectedValue({ httpStatus: 404 });
+    renderPost(() => fetchPost());
+
+    await screen.findByText('This post is no longer available');
+    expect(screen.queryByText('Try again')).not.toBeOnTheScreen();
+  });
+
+  it('offers the author profile for a hidden post even without traderId in the link', async () => {
+    renderPost(async () => feedItem, false, {
+      hideComment: true,
+      withTraderId: false,
+    });
+
+    await screen.findByText('View profile');
+    expect(
+      screen.getByText('This post is no longer available'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(THESIS)).not.toBeOnTheScreen();
   });
 
   it('hides the post and profile shortcut when the author is blocked', async () => {

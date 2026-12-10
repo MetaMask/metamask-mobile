@@ -184,9 +184,11 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
   const unavailable =
     isUnavailable || authorIsBlocked || blockedCommentIds.has(commentId);
   const visiblePost = unavailable || isCheckingBlocks ? undefined : post;
+  // A loaded post that is hidden locally still names its author; the URL's
+  // traderId is only a fallback for when no post loaded.
   const unavailableAuthorId =
     unavailable && hasProfileBlocks && !authorIsBlocked && isOnline
-      ? traderId
+      ? (post?.item.author.id ?? traderId)
       : undefined;
   const { profile } = useTraderProfile(unavailableAuthorId ?? '');
   const properties = useMemo(
