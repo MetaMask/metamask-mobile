@@ -1,5 +1,5 @@
 /**
- * Imperative contract a tab page exposes to `SocialV0View`.
+ * Imperative contract a tab page exposes to the Social tab container.
  *
  * The container's collapsing title is driven by whichever page is visible, so
  * switching tabs between a scrolled page and an unscrolled one would otherwise

@@ -2,11 +2,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../NavigationService';
 import ReactQueryService from '../../../ReactQueryService';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
-import {
-  getFollowTradingHomeRoute,
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { popToSocialTab } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import {
   parseSocialNotificationDeeplinkParams,
   trackSocialNotificationClick,
@@ -19,15 +15,7 @@ interface HandleSocialTraderPositionUrlParams {
 }
 
 const navigateToFallback = () => {
-  if (isSocialV1Treatment()) {
-    popToSocialTab(NavigationService.navigation);
-    return;
-  }
-  NavigationService.navigation.navigate(
-    getFollowTradingHomeRoute(),
-    undefined,
-    { pop: true },
-  );
+  popToSocialTab(NavigationService.navigation);
 };
 
 const logPositionQueryInvalidationError = (invalidationError: unknown) => {
@@ -104,11 +92,9 @@ export const handleSocialTraderPositionUrl = ({
 
     const openedFromNotification = notificationSubtype !== undefined;
 
-    const isV1Treatment = isSocialV1Treatment();
     // A shared link from someone who has not joined Social previews the
     // trader first. A notification only reaches Social members.
     if (
-      isV1Treatment &&
       !openedFromNotification &&
       openSocialTraderPreviewIfNotJoined(NavigationService.navigation, {
         kind: 'position',
@@ -118,7 +104,7 @@ export const handleSocialTraderPositionUrl = ({
     ) {
       return;
     }
-    if (isV1Treatment && !openedFromNotification) {
+    if (!openedFromNotification) {
       openSharedPositionOnProfile(positionId, traderId);
       return;
     }
@@ -129,7 +115,7 @@ export const handleSocialTraderPositionUrl = ({
       originalEntryPoint: openedFromNotification ? 'notification' : 'deep_link',
       notificationSubtype,
       notificationTemplateVariant,
-      isSocialV1: isV1Treatment,
+      isSocialV1: true,
     });
   } catch (error) {
     DevLogger.log(

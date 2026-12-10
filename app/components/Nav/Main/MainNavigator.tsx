@@ -220,7 +220,6 @@ import {
 } from '../../UI/MarketInsights';
 import { selectMarketInsightsPerpsEnabled } from '../../../selectors/featureFlagController/marketInsights';
 import {
-  SocialV0View,
   SocialV1View,
   SocialPostComposerView,
   SocialPostDecisionView,
@@ -234,7 +233,6 @@ import {
   ManageProfileTradingActivityView,
   ManageProfileLinkedAccountView,
   EditProfileAvatarView,
-  TraderProfileView,
   TraderPositionView,
   PositionDetailsSheet,
   SocialProfileOnboardingView,
@@ -824,13 +822,6 @@ const HomeTabs = () => {
     (homeNavBarConfig.isSocialTabAllowed && isSocialTabEnabled);
   const isSocialV1Enabled = homeNavBarConfig.isSocialHeader;
   const { showSocialTabNewBadge } = useSocialTabNewBadge(isSocialV1Enabled);
-  // Same TSA-1122 destination as the homepage Top Traders carousel: V1 for
-  // treatment, legacy V0 for control. Exposure is recorded when the surface
-  // itself mounts, not when the tab slot is registered.
-  const socialTabComponent = homeNavBarConfig.isSocialHeader
-    ? SocialV1View
-    : SocialV0View;
-
   const trackMoneyTabPressRef = useRef<(() => void) | null>(null);
 
   const registerMoneyTabPressTracker = useCallback(
@@ -931,7 +922,7 @@ const HomeTabs = () => {
   };
 
   const tabComponentFor = (tab: HomeTabDefinition) =>
-    tab.key === 'social' ? socialTabComponent : HOME_TAB_COMPONENTS[tab.key];
+    tab.key === 'social' ? SocialV1View : HOME_TAB_COMPONENTS[tab.key];
   const nativeTabs = tabs.filter((tab) => !tab.isHidden);
   const nativeSocialTabIndex = nativeTabs.findIndex(
     (tab) => tab.key === 'social',
@@ -1715,18 +1706,7 @@ const MainNavigator = () => {
       )}
       {isSocialExperienceEnabled && (
         <>
-          {isSocialLeaderboardEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.V0}
-              component={SocialV0View}
-              options={slideFromRightNativeOptions}
-            />
-          )}
           <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
-            <NativeStack.Screen
-              name={Routes.SOCIAL.PROFILE}
-              component={TraderProfileView}
-            />
             <NativeStack.Screen
               name={Routes.SOCIAL.POSITION}
               component={TraderPositionView}

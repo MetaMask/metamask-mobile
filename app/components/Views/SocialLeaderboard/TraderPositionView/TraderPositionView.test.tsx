@@ -21,7 +21,6 @@ import { handleFetch } from '@metamask/controller-utils';
 import ClipboardManager from '../../../../core/ClipboardManager';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
-import { isSocialV1Treatment } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 
 jest.mock('react-native-share', () => ({
   __esModule: true,
@@ -30,13 +29,6 @@ jest.mock('react-native-share', () => ({
   },
 }));
 jest.mock('../terms/socialTermsAcceptance');
-jest.mock('../Onboarding/socialLeaderboardOnboardingNavigation', () => ({
-  ...jest.requireActual('../Onboarding/socialLeaderboardOnboardingNavigation'),
-  isSocialV1Treatment: jest.fn(() => false),
-}));
-
-const mockIsSocialV1Treatment = jest.mocked(isSocialV1Treatment);
-
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockGetAssetImageUrl = jest.fn();
@@ -404,7 +396,6 @@ const makePerpAdapterBars = () =>
 describe('TraderPositionView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockIsSocialV1Treatment.mockReturnValue(false);
     mockHasSocialV1Access.mockReturnValue(false);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
@@ -721,23 +712,7 @@ describe('TraderPositionView', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('navigates to the trader profile when the trader name is pressed', () => {
-    renderWithProvider(<TraderPositionView />, { state: mockState });
-
-    fireEvent.press(
-      screen.getByTestId(TraderPositionViewSelectorsIDs.TRADER_NAME_LINK),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE, {
-      traderId: 'trader-1',
-      traderName: 'trader1',
-    });
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-
-  it('navigates to the V1 profile when Social V1 treatment is on', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-
+  it('navigates to the V1 profile when the trader name is pressed', () => {
     renderWithProvider(<TraderPositionView />, { state: mockState });
 
     fireEvent.press(

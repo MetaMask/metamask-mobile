@@ -1,5 +1,4 @@
 import { partialMatchKey } from '@tanstack/react-query';
-import { buildTraderFeedQueryKey } from '../../../Views/SocialLeaderboard/FeedView/hooks/traderFeedQueries';
 import { FEED_CAIP2_CHAINS } from './feed-constants';
 import {
   FEED_PAGE_LIMIT,
@@ -95,14 +94,6 @@ describe('socialFeedQueries', () => {
         expect(matches).toStrictEqual([true, true]);
       },
     );
-
-    it("matches V0's following feed key", () => {
-      const key = buildTraderFeedQueryKey('following');
-
-      const matches = matchesAnyPrefix(key);
-
-      expect(matches).toBe(true);
-    });
 
     it.each(['trending', 'all', 'leaderboard'] as const)(
       'does not match the %s feed',

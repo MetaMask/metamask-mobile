@@ -654,13 +654,17 @@ describe('TopTradersSection', () => {
 
     fireEvent.press(screen.getByTestId('top-trader-card-trader-1'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE, {
-      traderId: 'trader-1',
-      traderName: 'alice',
-      traderAddress: '0x0000000000000000000000000000000000000001',
-      source: 'home_carousel',
-      traderRank: 1,
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.V1_PROFILE,
+      {
+        traderId: 'trader-1',
+        traderName: 'alice',
+        traderAddress: '0x0000000000000000000000000000000000000001',
+        source: 'home_carousel',
+        traderRank: 1,
+      },
+      expect.any(Object),
+    );
   });
 
   it('calls toggleFollow with the correct analytics context when the follow button is pressed', async () => {
@@ -793,8 +797,9 @@ describe('TopTradersSection', () => {
       expect.objectContaining({ source: 'explore_perps' }),
     );
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.SOCIAL.PROFILE,
+      Routes.SOCIAL.V1_PROFILE,
       expect.objectContaining({ source: 'explore_perps' }),
+      expect.any(Object),
     );
     expect(mockToggleFollow).toHaveBeenCalledWith(
       'trader-1',
@@ -827,8 +832,9 @@ describe('TopTradersSection', () => {
       expect.objectContaining({ source: 'explore_crypto' }),
     );
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.SOCIAL.PROFILE,
+      Routes.SOCIAL.V1_PROFILE,
       expect.objectContaining({ source: 'explore_crypto' }),
+      expect.any(Object),
     );
     expect(mockToggleFollow).toHaveBeenCalledWith(
       'trader-1',
