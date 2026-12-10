@@ -36,6 +36,7 @@ import {
   formatPositionSize as formatPositionSizeEnUs,
   formatWithSignificantDigits,
   DECIMAL_PRECISION_CONFIG,
+  PERPS_CONSTANTS,
   PERPS_DISPLAY_PRECISION,
   PRICE_RANGES_UNIVERSAL,
 } from '@metamask/perps-controller';
@@ -1053,7 +1054,7 @@ export const formatPerpsPrice = (
     typeof price === 'number' ? price : Number.parseFloat(String(price));
 
   if (Number.isNaN(numericPrice) || !Number.isFinite(numericPrice)) {
-    return '$---';
+    return PERPS_CONSTANTS.FallbackPriceDisplay;
   }
 
   const fallback = () =>

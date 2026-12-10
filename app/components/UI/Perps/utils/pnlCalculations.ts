@@ -101,30 +101,6 @@ export function calculateTotalPnL(params: TotalPnLParams): number | undefined {
   return total;
 }
 
-/**
- * Calculate total P&L percentage for multiple positions.
- *
- * @param params - Parameters containing array of positions
- * @returns The weighted average P&L percentage across all positions
- */
-export function calculateTotalPnLPercentage(params: TotalPnLParams): number {
-  const { positions } = params;
-  let totalPnl = 0;
-  let totalEntryValue = 0;
-
-  positions.forEach((position) => {
-    const pnl = parseFloat(position.unrealizedPnl || '0');
-    const entryPrice = parseFloat(position.entryPrice || '0');
-    const size = Math.abs(parseFloat(position.size || '0'));
-    const entryValue = entryPrice * size;
-
-    totalPnl += pnl;
-    totalEntryValue += entryValue;
-  });
-
-  return totalEntryValue === 0 ? 0 : (totalPnl / totalEntryValue) * 100;
-}
-
 export interface PositionAggregateTotals {
   /** Σ unrealizedPnl across the given positions; `undefined` while any is unknown */
   unrealizedPnl: string | undefined;

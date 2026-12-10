@@ -191,14 +191,6 @@ export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS = 5000;
 export const PERPS_INFO_BUTTON_HIT_SLOP = 12;
 
 /**
- * Decimal places for the estimated and max slippage percentages in the order
- * forms. Mobile keeps its current 2 decimals while product decides whether it
- * moves to perps-controller's `PERPS_DISPLAY_PRECISION.SlippageEstimatePercent`
- * (4). Pending a product decision.
- */
-export const PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS = 2;
-
-/**
  * Decimal places for the take profit / stop loss percentages summarised on
  * order forms, position rows and the stop-loss prompt (e.g. `TP 25%`).
  */

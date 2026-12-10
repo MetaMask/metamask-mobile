@@ -73,6 +73,7 @@ import {
   PERFORMANCE_CONFIG,
   DECIMAL_PRECISION_CONFIG,
   PERPS_CONSTANTS,
+  PERPS_DISPLAY_PRECISION,
   calculatePositionSize,
   calculateRoEForPrice,
   formatWithSignificantDigits,
@@ -131,7 +132,6 @@ import { usePerpsMarginModeLock } from '../../hooks/usePerpsMarginModeLock';
 import {
   MAX_PERPS_INPUT_DIGITS,
   PERPS_MIN_BALANCE_THRESHOLD,
-  PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS,
   PERPS_TPSL_PERCENT_DISPLAY_DECIMALS,
 } from '../../constants/perpsConfig';
 import { buildPerpsCufStartTags } from '../../utils/perpsCufTrace';
@@ -1939,10 +1939,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           PerpsToastOptions.formValidation.orderForm.validationError(
             strings('perps.slippage.exceeds_max_reduce_size', {
               est: formatPercentageNumber(estPct, {
-                decimals: PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS,
+                decimals: PERPS_DISPLAY_PRECISION.SlippageEstimatePercent,
               }),
               max: formatPercentageNumber(maxPct, {
-                decimals: PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS,
+                decimals: PERPS_DISPLAY_PRECISION.SlippageEstimatePercent,
               }),
             }),
           ),

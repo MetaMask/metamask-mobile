@@ -8491,6 +8491,15 @@ describe('usePerpsProOrderForm', () => {
       expect(typeof result.current.summary.slippage).toBe('string');
       expect(result.current.summary.slippage?.length).toBeGreaterThan(0);
     });
+
+    it('formats small market order slippage estimates at Core SlippageEstimatePercent precision (4 dp)', () => {
+      // 0.21 bps = 0.0021% — would round to 0.00% at 2 dp.
+      mockOrderForm.type = 'market';
+      mockEstimatedSlippageBps = 0.21;
+      const { result } = renderProForm();
+
+      expect(result.current.summary.slippage).toContain('0.0021%');
+    });
   });
 
   describe('isPlaceOrderDisabled', () => {
