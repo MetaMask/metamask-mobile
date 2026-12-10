@@ -122,6 +122,9 @@ export function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
 }
 
+export const carouselKeyFrom = (packs: Pick<HomePack, 'code'>[]) =>
+  packs.map(({ code }) => code).join();
+
 export const packIndexFromProgress = (progress: number, count: number) =>
   ((Math.round(progress) % count) + count) % count;
 
@@ -163,8 +166,16 @@ function PackCarouselContent({ packs }: Props) {
   const networkTier = useNetworkTier();
   const isLowHardware = hardwareTier === 'LOW';
   const carouselRef = useRef<CarouselRef>(null);
-  const [index, setIndex] = useState(0);
-  const pack = packs[index] ?? packs[0];
+  const [selectedCode, setSelectedCode] = useState<string>();
+
+  const index = Math.max(
+    packs.findIndex(({ code }) => code === selectedCode),
+    0,
+  );
+  const pack = packs[index];
+  const selectIndex = (nextIndex: number) =>
+    setSelectedCode(packs[nextIndex].code);
+
   const buySheetLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.buySheet,
     params: { packType: pack.code },
@@ -222,21 +233,20 @@ function PackCarouselContent({ packs }: Props) {
   return (
     <View testID={collectiblesTestIds.packCarousel}>
       <Carousel
+        key={carouselKeyFrom(packs)}
         ref={carouselRef}
         data={packs}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        defaultIndex={index}
         loop
         itemSize={slot}
         itemAnimation={animateItem}
         animation={springAnimation}
-        onSnapToItem={setIndex}
-        onProgressChange={(progress) => {
-          const nextIndex = packIndexFromProgress(progress, packs.length);
-          setIndex((currentIndex) =>
-            currentIndex === nextIndex ? currentIndex : nextIndex,
-          );
-        }}
+        onSnapToItem={selectIndex}
+        onProgressChange={(progress) =>
+          selectIndex(packIndexFromProgress(progress, packs.length))
+        }
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
         testID={collectiblesTestIds.packCarouselCarousel}

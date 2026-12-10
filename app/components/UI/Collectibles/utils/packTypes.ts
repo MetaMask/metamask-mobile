@@ -1,7 +1,4 @@
-import type {
-  PackCatalogue,
-  PackCategories,
-} from '../services/clients/CollectiblesApi.types';
+import type { PackCatalogue } from '../services/clients/CollectiblesApi.types';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 
 type PackTypeItem = PackCatalogue['items'][number];
@@ -22,14 +19,4 @@ export const homePackFrom = (item: PackTypeItem) => ({
   ...catalogPackFrom(item),
   subtitle: item.pack.category,
   imageContentFit: 'cover' as const,
-});
-
-export const packCategoryMappingFrom = ({
-  categories,
-  categoryByPackType,
-}: PackCategories) => ({
-  categories: [...categories]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map(({ id, label }) => ({ id, name: label })),
-  packCategories: categoryByPackType,
 });
