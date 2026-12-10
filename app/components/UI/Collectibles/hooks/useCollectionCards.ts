@@ -6,29 +6,23 @@ export function useCollectionCards() {
   const address = account?.address ?? '';
   const hasAccount = Boolean(address);
 
-  const { data, isPending, isError } = useCollectiblesWalletCards(
+  const query = useCollectiblesWalletCards(
     address,
     {},
     { enabled: hasAccount },
   );
 
-  const categories = [...(data?.categories ?? [])].sort(
-    (a, b) => a.sortOrder - b.sortOrder,
-  );
-
-  if (!hasAccount) {
-    return {
-      data: [],
-      categories: [],
-      isPending: false,
-      isError: false,
-    };
-  }
+  const categories = hasAccount
+    ? [...(query.data?.categories ?? [])].sort(
+        (a, b) => a.sortOrder - b.sortOrder,
+      )
+    : [];
 
   return {
-    data: data?.items,
+    ...query,
+    data: hasAccount ? query.data?.items : [],
     categories,
-    isPending,
-    isError,
+    isPending: hasAccount ? query.isPending : false,
+    isError: hasAccount ? query.isError : false,
   };
 }
