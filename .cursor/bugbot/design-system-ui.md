@@ -22,9 +22,6 @@ repo-wide migration.
   installed MMDS package exports one. If none is exported, say so instead of
   inventing one.
 - Zero resets (`padding: 0`, `margin: 0`, `borderRadius: 0`) are never findings.
-- Dynamic interpolation such as `pt-[${insets.top}px]` is not a spacing finding.
-- A `fontSize`/`lineHeight` pair that exactly matches an MMDS `TextVariant` is not
-  a typography finding.
 
 ## Component choice: align with MMDS or explain why
 
@@ -39,22 +36,19 @@ Native primitive (`Text`, `View` with `onPress`) where MMDS has an equivalent.
 
 - Prefer, in order: an installed MMDS component; an existing component in
   `app/components`; a new component composed from MMDS primitives and tokens.
-- `app/component-library`, including `components-temp`, is legacy. Do not suggest
-  its components for new work, and flag new components added there. When code uses
-  one that has an installed MMDS equivalent, suggest MMDS.
+- `app/component-library` is legacy: flag new components added there, and suggest
+  MMDS when code uses a deprecated component that has an installed MMDS equivalent.
+  Some `components-temp` components (such as glass components) are still valid while
+  awaiting MMDS migration — do not flag those.
 - When an MMDS component covers the need only partially, compose from MMDS
   primitives rather than forcing the wrong component, with the reason recorded.
 
 ## New components
 
-- A component shared across features lives in `app/components/UI/<Feature>/`; a
-  composite used inside one feature lives in
-  `app/components/UI/<Feature>/components/<ComponentName>/`.
 - Files are `Foo.tsx`, `Foo.types.ts` (props documented with JSDoc), `Foo.testIds.ts`,
   and `Foo.test.tsx`. Props include `className` and `testID`, passed to the root
   element.
-- Build from MMDS primitives (`Box`, `Text`) styled with `className` or `Box` utility
-  props.
+- Build from MMDS primitives (`Box`, `Text`) styled with `className`.
 
 ## Styling
 
@@ -81,19 +75,17 @@ Native primitive (`Text`, `View` with `onPress`) where MMDS has an equivalent.
 - Set type with the MMDS `Text` component and the variants the installed types
   expose. Flag a raw React Native `Text` (or a legacy text component) where MMDS
   `Text` covers the need.
-- Follow the repo convention of `accessibility*` props: no HTML tags, no `aria-*`
-  props.
 
 ## Legacy imports
 
-- Known legacy-to-MMDS swaps to suggest when a diff adds new usages:
-  `component-library/components/Texts/Text` → MMDS `Text`;
-  `component-library/components/Icons/Icon` → MMDS `Icon`;
-  `component-library/components/Banners/Banner/variants/BannerAlert` → MMDS
-  `BannerAlert`.
+- When a diff adds a new usage of a `@deprecated` component from
+  `app/component-library` that has an installed MMDS equivalent, suggest swapping to
+  the MMDS component.
 - When a file imports the same name from a legacy source and from
-  `@metamask/design-system-react-native`, alias the legacy import with a `Legacy`
-  prefix and keep the MMDS import on the plain name (same for clashing enums):
+  `@metamask/design-system-react-native`, suggest migrating the remaining usages in
+  the file to MMDS if the overhead is small. Otherwise, alias the legacy import with
+  a `Legacy` prefix and keep the MMDS import on the plain name (same for clashing
+  enums):
 
   ```tsx
   import { Component, EnumName } from '@metamask/design-system-react-native';
@@ -108,16 +100,16 @@ Native primitive (`Text`, `View` with `onPress`) where MMDS has an equivalent.
 
 ## Platform mechanics
 
-- Sheets: use MMDS `BottomSheet`, `BottomSheetHeader`, and `BottomSheetFooter`, not
-  the legacy `component-library/components/BottomSheets/BottomSheet`. The sheet sets
-  its own surface token; override it only when the design puts the sheet on another
-  surface.
+- Sheets: use MMDS `BottomSheet` and `BottomSheetFooter` (and `BottomSheetHeader` or
+  the current `BottomSheetHeaderGlass` in `components-temp` until it migrates to
+  MMDS), not the legacy `component-library/components/BottomSheets/BottomSheet`. The
+  sheet sets its own surface token; override it only when the design puts the sheet
+  on another surface.
 - Flag a React Native `ScrollView` inside a design-system bottom sheet; it must
   come from `react-native-gesture-handler` (the React Native one does not scroll
   inside the sheet on Android).
-- Toasts: show new toasts with MMDS `toast()` from
-  `@metamask/design-system-react-native`. Flag new uses of the legacy `ToastContext`
-  or `toastRef.showToast`, and any second `<Toaster />` mount.
+- Toasts: show toasts with MMDS `toast()` from `@metamask/design-system-react-native`,
+  and flag any second `<Toaster />` mount.
 
 ## Accessibility
 
