@@ -142,10 +142,12 @@ const renderPosition = ({
   market = createMarket(),
   marketStatus = PredictMarketStatus.OPEN,
   position = createPosition(),
+  privacyMode = false,
 }: {
   market?: PredictMarket;
   marketStatus?: PredictMarketStatus;
   position?: PredictPosition;
+  privacyMode?: boolean;
 } = {}) =>
   renderWithProvider(
     <PredictCryptoUpDownPosition
@@ -153,7 +155,19 @@ const renderPosition = ({
       marketStatus={marketStatus}
       position={position}
     />,
-    { state: initialState },
+    {
+      state: {
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            PreferencesController: {
+              ...backgroundState.PreferencesController,
+              privacyMode,
+            },
+          },
+        },
+      },
+    },
   );
 
 describe('PredictCryptoUpDownPosition', () => {
@@ -218,12 +232,21 @@ describe('PredictCryptoUpDownPosition', () => {
     expect(screen.getByText('+$0')).toBeOnTheScreen();
   });
 
+  it('hides open position PnL when privacy mode is enabled', () => {
+    const position = createPosition();
+
+    renderPosition({ position, privacyMode: true });
+
+    expect(screen.queryByText('+$30')).toBeNull();
+    expect(screen.getByText('••••••')).toBeOnTheScreen();
+  });
+
   it('disables cash out button and hides stale value for optimistic open position', () => {
     const position = createPosition({ optimistic: true });
 
     renderPosition({ position });
 
-    expect(screen.queryByText('$30')).not.toBeOnTheScreen();
+    expect(screen.queryByText('+$30')).not.toBeOnTheScreen();
     expect(
       screen.getByTestId(
         getPredictCryptoUpDownPositionSelector.cashOutButton(position.id),

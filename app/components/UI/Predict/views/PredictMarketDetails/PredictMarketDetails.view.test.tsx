@@ -541,6 +541,7 @@ describe('PredictMarketDetails', () => {
           PredictMarketDetailsSelectorsIDs.MARKET_DETAILS_CASH_OUT_BUTTON,
         ),
       ).toBeOnTheScreen();
+      expect(controllerMock('previewOrder')).not.toHaveBeenCalled();
     });
 
     it('opens the sell preview sheet when the user cashes a position out', async () => {

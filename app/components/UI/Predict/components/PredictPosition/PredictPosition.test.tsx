@@ -2,6 +2,7 @@ import React from 'react';
 import { screen, fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
+import { mockTheme } from '../../../../../util/theme';
 import PredictPosition from './PredictPosition';
 import {
   PredictPositionStatus,
@@ -78,15 +79,32 @@ describe('PredictPosition', () => {
   });
 
   it.each([
-    { currentValue: 50, initialValue: 100, expected: '-50%' },
-    { currentValue: 100, initialValue: 100, expected: '0%' },
-    { currentValue: 100, initialValue: 50, expected: '100%' },
+    {
+      currentValue: 50,
+      initialValue: 100,
+      expected: '-50%',
+      expectedColor: mockTheme.colors.error.default,
+    },
+    {
+      currentValue: 100,
+      initialValue: 100,
+      expected: '0%',
+      expectedColor: mockTheme.colors.success.default,
+    },
+    {
+      currentValue: 100,
+      initialValue: 50,
+      expected: '100%',
+      expectedColor: mockTheme.colors.success.default,
+    },
   ])(
     'formats percent PnL excluding fees for currentValue $currentValue',
-    ({ currentValue, initialValue, expected }) => {
+    ({ currentValue, initialValue, expected, expectedColor }) => {
       renderComponent({ currentValue, initialValue });
 
-      expect(screen.getByText(expected)).toBeOnTheScreen();
+      const pnlText = screen.getByText(expected);
+      expect(pnlText).toBeOnTheScreen();
+      expect(pnlText).toHaveStyle({ color: expectedColor });
     },
   );
 
@@ -242,9 +260,9 @@ describe('PredictPosition', () => {
     });
 
     it('hides percent PnL when position is optimistic', () => {
-      renderComponent({ optimistic: true, percentPnl: 5.25 });
+      renderComponent({ optimistic: true });
 
-      expect(screen.queryByText('+5.25%')).toBeNull();
+      expect(screen.queryByText('1800.1%')).toBeNull();
     });
 
     it('shows actual values when position is not optimistic', () => {

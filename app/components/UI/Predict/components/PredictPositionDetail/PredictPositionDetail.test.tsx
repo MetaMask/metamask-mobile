@@ -2,6 +2,7 @@ import React from 'react';
 import { screen, fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
+import { mockTheme } from '../../../../../util/theme';
 import PredictPositionDetail from './PredictPositionDetail';
 import {
   type PredictPosition as PredictPositionType,
@@ -198,15 +199,32 @@ describe('PredictPositionDetail', () => {
   });
 
   it.each([
-    { currentValue: 80, initialValue: 100, expected: '-20%' },
-    { currentValue: 100, initialValue: 100, expected: '0%' },
-    { currentValue: 110, initialValue: 100, expected: '10%' },
+    {
+      currentValue: 80,
+      initialValue: 100,
+      expected: '-20%',
+      expectedColor: mockTheme.colors.error.default,
+    },
+    {
+      currentValue: 100,
+      initialValue: 100,
+      expected: '0%',
+      expectedColor: mockTheme.colors.success.default,
+    },
+    {
+      currentValue: 110,
+      initialValue: 100,
+      expected: '10%',
+      expectedColor: mockTheme.colors.success.default,
+    },
   ])(
     'formats percent PnL excluding fees for currentValue $currentValue',
-    ({ currentValue, initialValue, expected }) => {
+    ({ currentValue, initialValue, expected, expectedColor }) => {
       renderComponent({ initialValue, currentValue });
 
-      expect(screen.getByText(expected)).toBeOnTheScreen();
+      const pnlText = screen.getByText(expected);
+      expect(pnlText).toBeOnTheScreen();
+      expect(pnlText).toHaveStyle({ color: expectedColor });
     },
   );
 
@@ -214,7 +232,9 @@ describe('PredictPositionDetail', () => {
     renderComponent({ initialValue: 25, currentValue: 25 });
 
     expect(screen.getByText('$25')).toBeOnTheScreen();
-    expect(screen.getByText('0%')).toBeOnTheScreen();
+    expect(screen.getByText('0%')).toHaveStyle({
+      color: mockTheme.colors.success.default,
+    });
   });
 
   it('does not fetch a SELL order preview', () => {
@@ -246,7 +266,7 @@ describe('PredictPositionDetail', () => {
     );
 
     expect(screen.getByText('Won $500')).toBeOnTheScreen();
-    expect(screen.queryByText('+12.34%')).toBeNull();
+    expect(screen.queryByText('305.02%')).toBeNull();
     expect(screen.queryByText('Cash out')).toBeNull();
   });
 
@@ -287,13 +307,13 @@ describe('PredictPositionDetail', () => {
     it('hides current value when position is optimistic and market is open', () => {
       renderComponent({ optimistic: true, currentValue: 500 });
 
-      expect(screen.queryByText('$500.00')).toBeNull();
+      expect(screen.queryByText('$500')).toBeNull();
     });
 
     it('hides percent PnL when position is optimistic and market is open', () => {
-      renderComponent({ optimistic: true, percentPnl: 12.34 });
+      renderComponent({ optimistic: true });
 
-      expect(screen.queryByText('+12.34%')).toBeNull();
+      expect(screen.queryByText('5.25%')).toBeNull();
     });
 
     it('shows initial value and outcome when position is optimistic', () => {

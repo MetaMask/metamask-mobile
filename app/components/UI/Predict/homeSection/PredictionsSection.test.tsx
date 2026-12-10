@@ -146,11 +146,6 @@ jest.mock('../../../Views/Homepage/hooks/useSectionViewportVisible', () => ({
 jest.mock('../selectors/featureFlags', () => ({
   selectPredictEnabledFlag: jest.fn(() => true),
   selectPredictUpDownEnabledFlag: jest.fn(() => true),
-  selectPredictFeeCollectionFlag: jest.fn(() => ({
-    enabled: true,
-    metamaskFee: 0.02,
-    providerFee: 0.02,
-  })),
 }));
 
 jest.mock('../hooks/useLiveCryptoPrices', () => ({
