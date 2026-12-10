@@ -20,7 +20,7 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
 const pack: EpicHuntPack = {
   code: 'pack-1',
   name: 'Lorem ipsum',
-  subtitle: 'Epic 1% · 32 pulls since last Epic',
+  subtitle: '1% chance at an Epic',
   openedCount: 48210,
   priceUsd: 25,
   pullsOverAverage: -68,
@@ -62,12 +62,10 @@ describe('EpicHuntSection', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows the Epic line in place of the social cue', () => {
+  it('shows the chance at an Epic under the pack name', () => {
     render(<EpicHuntSection />);
 
-    expect(
-      screen.getByText('Epic 1% · 32 pulls since last Epic'),
-    ).toBeOnTheScreen();
+    expect(screen.getByText('1% chance at an Epic')).toBeOnTheScreen();
   });
 
   it('opens the buy sheet for the selected pack', async () => {
