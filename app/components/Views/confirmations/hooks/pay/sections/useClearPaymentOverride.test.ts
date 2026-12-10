@@ -91,6 +91,34 @@ describe('useClearPaymentOverride', () => {
     expect(config.atomic).toBeUndefined();
   });
 
+  it('keeps atomic false for a max-amount membership subscription deposit', () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: TRANSACTION_ID,
+      type: TransactionType.membershipSubscription,
+    } as never);
+    mockSelectors({
+      paymentOverride: PaymentOverride.MoneyAccount,
+      isMaxAmount: true,
+    });
+
+    const { result } = renderHook(() => useClearPaymentOverride());
+
+    act(() => {
+      result.current();
+    });
+
+    const config = {
+      paymentOverride: PaymentOverride.MoneyAccount,
+      refundTo: '0xsomeaddress',
+      atomic: false,
+    } as Record<string, unknown>;
+    setTransactionConfigMock.mock.calls[0][1](config as never);
+
+    expect(config.paymentOverride).toBeUndefined();
+    expect(config.refundTo).toBeUndefined();
+    expect(config.atomic).toBe(false);
+  });
+
   it('keeps atomic false for a max-amount money account deposit', () => {
     useTransactionMetadataRequestMock.mockReturnValue({
       id: TRANSACTION_ID,
@@ -165,20 +193,6 @@ describe('useClearPaymentOverride', () => {
 
   it('does not call setTransactionConfig when no override is active', () => {
     mockSelectors({ paymentOverride: undefined });
-
-    const { result } = renderHook(() => useClearPaymentOverride());
-
-    act(() => {
-      result.current();
-    });
-
-    expect(setTransactionConfigMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps the Lighter payment override', () => {
-    mockSelectors({
-      paymentOverride: PaymentOverride.PerpsLighter,
-    });
 
     const { result } = renderHook(() => useClearPaymentOverride());
 

@@ -5,6 +5,10 @@ import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
 
+jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
+  usePopularPacks: () => ({ data: undefined }),
+}));
+
 const mockGoBack = jest.fn();
 let mockParams: { tab?: string } | undefined;
 
@@ -12,6 +16,10 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ goBack: mockGoBack, navigate: jest.fn() }),
   useRoute: () => ({ params: mockParams }),
+}));
+
+jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
+  useEpicHuntPacks: () => ({ data: [], isPending: true }),
 }));
 
 describe('CollectiblesHomeScreen', () => {

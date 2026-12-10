@@ -1,6 +1,5 @@
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -25,6 +24,8 @@ import {
   IconColor,
   IconSize,
   Spinner,
+  toast,
+  ToastSeverity,
   IconName as MMDSIconName,
   SegmentedControl,
   FilterButton,
@@ -79,6 +80,7 @@ import {
 } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import {
   isCardUkMigrationEligible,
+  selectCardTravelEnabled,
   selectMetalCardCheckoutFeatureFlag,
 } from '../../../../../selectors/featureFlagController/card';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
@@ -93,10 +95,6 @@ import useCreditBalance from '../../hooks/useCreditBalance';
 import useMoneyVaultApy from '../../../Money/hooks/useMoneyVaultApy';
 import MoneyMetaMaskCard from '../../../Money/components/MoneyMetaMaskCard';
 import MoneyCardTiltAnimation from '../../../Money/components/MoneyCardTiltAnimation';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
 import { AddToWalletButton } from '../../pushProvisioning/components/AddToWalletButton';
 import type { WalletPassDevice } from '../../pushProvisioning/types';
 import { CardScreenshotDeterrent } from '../../components/CardScreenshotDeterrent';
@@ -218,6 +216,7 @@ const CardHome = () => {
   const isMetalCardCheckoutEnabled = useSelector(
     selectMetalCardCheckoutFeatureFlag,
   );
+  const isTravelEnabled = useSelector(selectCardTravelEnabled);
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -225,7 +224,6 @@ const CardHome = () => {
     useRoute<RouteProp<{ params: CardHomeRouteParams }, 'params'>>();
   const theme = useTheme();
   const tw = useTailwind();
-  const { toastRef } = useContext(ToastContext);
   const { width: windowWidth } = useWindowDimensions();
   const [activeHomeSegment, setActiveHomeSegment] = useState<CardHomeSegment>(
     CardHomeSegment.Manage,
@@ -524,15 +522,11 @@ const CardHome = () => {
     }
 
     hasHandledOnboardingTokenRevocation.current = true;
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: strings('card.card_home.onboarding_token_revoked'),
-        },
-      ],
+    toast({
+      title: strings('card.card_home.onboarding_token_revoked'),
+      severity: ToastSeverity.Warning,
       hasNoTimeout: false,
-      iconName: IconName.Warning,
+      showCloseButton: false,
     });
     navigation.dispatch(
       CommonActions.reset({
@@ -541,43 +535,33 @@ const CardHome = () => {
       }),
     );
     Engine.context.CardController.clearLastUnauthenticatedReason();
-  }, [lastUnauthenticatedReason, navigation, toastRef]);
+  }, [lastUnauthenticatedReason, navigation]);
 
   // --- Deeplink toast ---
   const hasShownDeeplinkToast = useRef(false);
   useEffect(() => {
-    if (
-      route.params?.showDeeplinkToast &&
-      !hasShownDeeplinkToast.current &&
-      toastRef?.current
-    ) {
+    if (route.params?.showDeeplinkToast && !hasShownDeeplinkToast.current) {
       hasShownDeeplinkToast.current = true;
-      toastRef.current.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('card.card_button_already_enabled_toast') },
-        ],
+      toast({
+        title: strings('card.card_button_already_enabled_toast'),
+        severity: ToastSeverity.Warning,
         hasNoTimeout: false,
-        iconName: IconName.Info,
+        showCloseButton: false,
       });
     }
-  }, [route.params?.showDeeplinkToast, toastRef]);
+  }, [route.params?.showDeeplinkToast]);
 
   // --- Freeze error toast ---
   useEffect(() => {
-    if ((actions.freeze.error || actions.unfreeze.error) && toastRef?.current) {
-      toastRef.current.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          {
-            label: strings('card.card_home.manage_card_options.freeze_error'),
-          },
-        ],
+    if (actions.freeze.error || actions.unfreeze.error) {
+      toast({
+        title: strings('card.card_home.manage_card_options.freeze_error'),
+        severity: ToastSeverity.Warning,
         hasNoTimeout: false,
-        iconName: IconName.Warning,
+        showCloseButton: false,
       });
     }
-  }, [actions.freeze.error, actions.unfreeze.error, toastRef]);
+  }, [actions.freeze.error, actions.unfreeze.error]);
 
   // --- Derived state ---
   const hasPrimaryFiat =
@@ -991,8 +975,8 @@ const CardHome = () => {
 
   // Activity / Manage segments only in the active and frozen states of a
   // fully set-up card whose history is the provider feed. Money-history users
-  // keep the management list with its history row, since the Activity panel
-  // previews provider transactions only.
+  // keep the management list, since the Activity panel previews provider
+  // transactions only.
   const showHomeSegments =
     transactionHistoryDestination === 'card' &&
     !isLoading &&
@@ -1052,15 +1036,15 @@ const CardHome = () => {
   // --- Error state ---
   if (isError) {
     return (
-      <Box twClassName="flex-1 bg-background-default">
+      <Box className="flex-1 bg-background-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
-        <Box twClassName="flex-1 items-center justify-center gap-2">
+        <Box className="flex-1 items-center justify-center gap-2">
           <Icon
             name={IconName.Forest}
             size={IconSize.Xl}
@@ -1068,17 +1052,17 @@ const CardHome = () => {
           />
           <Text
             variant={TextVariant.HeadingSm}
-            twClassName="text-text-alternative"
+            className="text-text-alternative"
           >
             {strings('card.card_home.error_title')}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-text-alternative text-center px-12"
+            className="px-12 text-center text-text-alternative"
           >
             {strings('card.card_home.error_description')}
           </Text>
-          <Box twClassName="pt-2">
+          <Box className="pt-2">
             <Button
               variant={ButtonVariant.Primary}
               size={ButtonSize.Md}
@@ -1149,7 +1133,7 @@ const CardHome = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
           title={strings('card.card_home.title')}
           endButtonIconProps={[moreButtonProps]}
@@ -1158,7 +1142,7 @@ const CardHome = () => {
           asset={
             <Box
               // Dimmed: the card is not live yet, so the art reads as pending.
-              twClassName="w-full opacity-50"
+              className="w-full opacity-50"
               testID={CardHomeSelectors.CARD_ART}
             >
               <CardImage
@@ -1206,9 +1190,9 @@ const CardHome = () => {
     // Every wrapper stays overflow-visible: Android clips by default, which
     // would cut the drips off at the card edge.
     cardFace = (
-      <Box twClassName="relative overflow-visible">
+      <Box className="relative overflow-visible">
         <Box
-          twClassName={
+          className={
             isRevealingCardDetails
               ? 'overflow-visible opacity-0'
               : 'overflow-visible'
@@ -1223,7 +1207,7 @@ const CardHome = () => {
           />
         </Box>
         {isRevealingCardDetails && (
-          <Box twClassName="absolute inset-0">
+          <Box className="absolute inset-0">
             <CardImageSection
               isLoading={isLoading || isSetupReconciling}
               isCardDetailsLoading={
@@ -1275,12 +1259,12 @@ const CardHome = () => {
 
   // --- Main render ---
   return (
-    <Box twClassName="flex-1 bg-background-default">
+    <Box className="flex-1 bg-background-default">
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
         // Shown whenever the old footer links showed (every non-loading state).
         endButtonIconProps={isLoading ? undefined : [moreButtonProps]}
@@ -1307,7 +1291,7 @@ const CardHome = () => {
             {/* Status banners sit under the header and above the balance. */}
             {hasDashboardBanners ? (
               <Box
-                twClassName="px-4 pt-2 mb-4 gap-2"
+                className="mb-4 gap-2 px-4 pt-2"
                 testID={CardHomeSelectors.DASHBOARD_BANNERS}
               >
                 {hasAlertSectionBanners ? (
@@ -1385,7 +1369,7 @@ const CardHome = () => {
                 Stacked above the content below so the freeze animation's
                 drips fall over the action buttons; the animation overlay
                 itself ignores touches (pointerEvents="none"). */}
-            <Box twClassName="z-20 mx-4 mt-4 overflow-visible">
+            <Box className="z-20 mx-4 mt-4 overflow-visible">
               <Animated.View
                 style={[
                   tw.style('w-full relative overflow-visible'),
@@ -1394,7 +1378,7 @@ const CardHome = () => {
               >
                 {/* Muted while identity is in review, so the card doesn't look ready. */}
                 <Box
-                  twClassName={`overflow-visible ${isSignedOutKycPending ? 'opacity-50' : ''}`}
+                  className={`overflow-visible ${isSignedOutKycPending ? 'opacity-50' : ''}`}
                   testID={CardHomeSelectors.CARD_ART}
                 >
                   {/* Freeze/unfreeze only fire triggers on the mounted virtual
@@ -1406,7 +1390,7 @@ const CardHome = () => {
               </Animated.View>
 
               {isAuthenticated && !isUkMigrationForced && hasSetupActions && (
-                <Box twClassName="w-full mt-4">
+                <Box className="mt-4 w-full">
                   <CardActionsButtons
                     actions={effectiveActions}
                     isLoading={isLoading}
@@ -1423,9 +1407,9 @@ const CardHome = () => {
               !isLoading &&
               walletEntry === 'push' &&
               !isUkMigrationForced && (
-                <Box twClassName="w-full px-4 pt-3 items-center justify-center">
+                <Box className="w-full items-center justify-center px-4 pt-3">
                   {isProvisioning ? (
-                    <Box twClassName="h-12 items-center justify-center">
+                    <Box className="h-12 items-center justify-center">
                       <Spinner
                         testID="push-provisioning-spinner"
                         spinnerIconProps={{ size: IconSize.Xl }}
@@ -1500,7 +1484,7 @@ const CardHome = () => {
               />
             )}
             {showHomeSegments && (
-              <Box twClassName="px-4 mt-4 mb-4">
+              <Box className="my-4 px-4">
                 <SegmentedControl
                   value={activeHomeSegment}
                   onChange={(value) =>
@@ -1533,14 +1517,9 @@ const CardHome = () => {
                 onRetry={() => {
                   void refetchRecentTransactions();
                 }}
-                onSeeAll={
-                  transactionHistoryDestination
-                    ? () =>
-                        actions.transactionHistoryAction(
-                          transactionHistoryDestination,
-                        )
-                    : undefined
-                }
+                onSeeAll={() => {
+                  actions.transactionHistoryAction();
+                }}
                 onTransactionPress={handleRecentTransactionPress}
                 privacyMode={privacyMode}
               />
@@ -1553,7 +1532,7 @@ const CardHome = () => {
               !hasAlertOnlyState &&
               !isUkMigrationForced && (
                 <Box
-                  twClassName="mx-4 mt-4"
+                  className="mx-4 mt-4"
                   testID={CardHomeSelectors.CREDIT_BANNER}
                 >
                   <CardMessageBox
@@ -1570,7 +1549,7 @@ const CardHome = () => {
 
             {isAuthenticated && showLinkMoneyAccountCta && (
               <>
-                <Box twClassName="mb-6 mt-7">
+                <Box className="mb-6 mt-7">
                   <MoneyMetaMaskCard
                     mode="link"
                     hideCardImage
@@ -1589,7 +1568,7 @@ const CardHome = () => {
                   />
                 </Box>
                 <Box
-                  twClassName="h-px bg-border-muted"
+                  className="h-px bg-border-muted"
                   testID={CardHomeSelectors.LINK_MONEY_ACCOUNT_DIVIDER_BOTTOM}
                 />
               </>
@@ -1620,6 +1599,7 @@ const CardHome = () => {
                     data?.primaryFundingAsset?.symbol
                   }
                   isMetalCardCheckoutEnabled={isMetalCardCheckoutEnabled}
+                  isTravelEnabled={isTravelEnabled}
                   isAuthenticated={isAuthenticated}
                   isLoading={isLoading}
                   hasSetupActions={hasSetupActions}
@@ -1659,18 +1639,14 @@ const CardHome = () => {
                   onCashback={actions.cashbackAction}
                   onTravel={actions.navigateToTravelPage}
                   onTransactionHistory={
-                    transactionHistoryDestination
-                      ? () =>
-                          actions.transactionHistoryAction(
-                            transactionHistoryDestination,
-                          )
+                    transactionHistoryDestination === 'card'
+                      ? () => {
+                          actions.transactionHistoryAction();
+                        }
                       : undefined
                   }
                   showTransactionHistoryDuringSetup={
                     isImmersve && hasSetupActions
-                  }
-                  showTransactionHistoryRow={
-                    transactionHistoryDestination === 'money'
                   }
                 />
               )}

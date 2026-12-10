@@ -1,6 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent } from '@testing-library/react-native';
+import { fireEvent, within } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyHowItWorksView from './MoneyHowItWorksView';
 import { MoneyHowItWorksViewTestIds } from './MoneyHowItWorksView.testIds';
@@ -129,15 +129,51 @@ describe('MoneyHowItWorksView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders all 10 FAQ questions', () => {
+  it('renders all 12 FAQ questions', () => {
     const { getByText } = renderWithProvider(<MoneyHowItWorksView />);
 
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach((n) => {
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].forEach((n) => {
       expect(
         getByText(strings(`money.how_it_works_page.faq_q${n}`)),
       ).toBeOnTheScreen();
     });
   });
+
+  it('renders the Secret Recovery Phrase FAQs directly after the "Who controls" FAQ', () => {
+    const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
+
+    expect(
+      within(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4))).getByText(
+        strings('money.how_it_works_page.faq_q11'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(5))).getByText(
+        strings('money.how_it_works_page.faq_q12'),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it.each([
+    { itemNumber: 4, answerKey: 'faq_a11' },
+    { itemNumber: 5, answerKey: 'faq_a12' },
+  ])(
+    'reveals $answerKey when its Secret Recovery Phrase FAQ is expanded',
+    ({ itemNumber, answerKey }) => {
+      const { getByTestId, getByText, queryByText } = renderWithProvider(
+        <MoneyHowItWorksView />,
+      );
+      const answer = strings(`money.how_it_works_page.${answerKey}`);
+
+      expect(queryByText(answer)).toBeNull();
+
+      fireEvent.press(
+        getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(itemNumber)),
+      );
+
+      expect(getByText(answer)).toBeOnTheScreen();
+    },
+  );
 
   it('pressing the back button calls navigation.goBack', () => {
     const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
@@ -165,6 +201,21 @@ describe('MoneyHowItWorksView', () => {
       getByText(
         strings('money.how_it_works_page.description_1', { percentage: '-' }),
       ),
+    ).toBeOnTheScreen();
+  });
+
+  it('reveals the no-APY earnings answer when APY is unavailable', () => {
+    (useMoneyVaultApy as jest.Mock).mockReturnValue({
+      apyPercent: undefined,
+    });
+    const { getByTestId, getByText } = renderWithProvider(
+      <MoneyHowItWorksView />,
+    );
+
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(7)));
+
+    expect(
+      getByText(strings('money.how_it_works_page.faq_a5_no_apy')),
     ).toBeOnTheScreen();
   });
 
@@ -201,7 +252,7 @@ describe('MoneyHowItWorksView', () => {
 
     const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
 
-    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4)));
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(6)));
     fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_LINK));
 
     expect(openURLSpy).not.toHaveBeenCalled();
@@ -220,7 +271,7 @@ describe('MoneyHowItWorksView', () => {
 
     const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
 
-    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(4)));
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(6)));
     fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_LINK));
 
     expect(mockTrackButtonClicked).toHaveBeenCalledWith({

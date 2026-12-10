@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 import HeaderStandardAnimatedGlass from './HeaderStandardAnimatedGlass';
@@ -82,5 +83,42 @@ describe('HeaderStandardAnimatedGlass', () => {
     fireEvent(getByTestId('header'), 'layout', event);
 
     expect(onLayout).toHaveBeenCalledWith(event);
+  });
+
+  describe('className', () => {
+    it('applies className', () => {
+      const { getByTestId } = render(
+        <HeaderStandardAnimatedGlass
+          {...baseProps()}
+          className="h-auto min-h-14"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({
+          paddingLeft: 16,
+          paddingRight: 16,
+          minHeight: 56,
+        }),
+      );
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      const { getByTestId } = render(
+        <HeaderStandardAnimatedGlass
+          {...baseProps()}
+          twClassName="min-h-10"
+          className="h-auto min-h-14"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({
+          paddingLeft: 16,
+          paddingRight: 16,
+          minHeight: 56,
+        }),
+      );
+    });
   });
 });

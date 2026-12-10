@@ -18,6 +18,7 @@ import {
 import type { PredictFeeCollection } from '../../types/flags';
 import { PREDICT_ERROR_CODES } from '../../constants/errors';
 import { PREDICT_WIMBLEDON_DEFAULT_QUERY_PARAMS } from '../../constants/flags';
+import { PolymarketEdgeBlockedError } from './edgeBlock';
 import {
   DEFAULT_CLOB_BASE_URL,
   MATIC_CONTRACTS_V2,
@@ -3021,6 +3022,22 @@ describe('polymarket utils', () => {
     ).resolves.toBeUndefined();
 
     expect(mockLoggerError).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not log edge blocks in getClobMarketInfoSafe and does not suppress later failures', async () => {
+    mockFetch
+      .mockRejectedValueOnce(new PolymarketEdgeBlockedError(451))
+      .mockRejectedValueOnce(new Error('network down'));
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).not.toHaveBeenCalled();
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).toHaveBeenCalledTimes(1);
   });
 
   describe('calculateConservativeBuyMarketFee', () => {

@@ -78,16 +78,13 @@ describeForPlatforms('WatchlistFullScreenView', () => {
       deterministicFiat: true,
     });
 
-    const editableRows = await waitFor(
-      () => {
-        const rows = getAllByTestId(
-          WatchlistFullScreenViewSelectorsIDs.EDITABLE_ROW,
-        );
-        expect(rows).toHaveLength(NEWEST_FIRST_ASSET_IDS.length);
-        return rows;
-      },
-      { timeout: 5000 },
-    );
+    const editableRows = await waitFor(() => {
+      const rows = getAllByTestId(
+        WatchlistFullScreenViewSelectorsIDs.EDITABLE_ROW,
+      );
+      expect(rows).toHaveLength(NEWEST_FIRST_ASSET_IDS.length);
+      return rows;
+    });
 
     editableRows.forEach((row, index) => {
       const assetId = NEWEST_FIRST_ASSET_IDS[index];
@@ -287,7 +284,7 @@ describeForPlatforms('WatchlistFullScreenView', () => {
   });
 
   it('filters unified watchlist items between All, Tokens, and Perps', async () => {
-    const { findByTestId, queryByTestId } =
+    const { findByTestId, getByRole, queryByTestId } =
       renderWatchlistFullScreenViewWithRoutes({
         deterministicFiat: true,
         unifiedWatchlist: true,
@@ -312,8 +309,15 @@ describeForPlatforms('WatchlistFullScreenView', () => {
     await findByTestId(getRowTestId(mockWatchlistAssetIds[0]));
     await findByTestId(getPerpsMarketRowItemSelector.rowItem('ETH'));
 
+    expect(getByRole('tab', { selected: true })).toHaveAccessibleName(
+      strings('trending.search_tabs.all'),
+    );
+
     fireEvent.press(
       await findByTestId(WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS),
+    );
+    expect(getByRole('tab', { selected: true })).toHaveAccessibleName(
+      strings('perps.title'),
     );
     await waitFor(() => {
       expect(
@@ -326,6 +330,9 @@ describeForPlatforms('WatchlistFullScreenView', () => {
 
     fireEvent.press(
       await findByTestId(WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS),
+    );
+    expect(getByRole('tab', { selected: true })).toHaveAccessibleName(
+      strings('token_watchlist.tokens_tab'),
     );
     await waitFor(() => {
       expect(
@@ -399,13 +406,10 @@ describeForPlatforms('WatchlistFullScreenView', () => {
     );
     await userEvent.type(searchInput, SEARCH_TOKEN.symbol.toLowerCase());
 
-    await waitFor(
-      async () => {
-        const rows = getAllByTestId(WatchlistSearchRowItemTestIds.ROW);
-        expect(rows.length).toBeGreaterThan(0);
-      },
-      { timeout: 5000 },
-    );
+    await waitFor(async () => {
+      const rows = getAllByTestId(WatchlistSearchRowItemTestIds.ROW);
+      expect(rows.length).toBeGreaterThan(0);
+    });
 
     const searchRow = getAllByTestId(WatchlistSearchRowItemTestIds.ROW)[0];
     const starButton = within(searchRow).getByTestId(

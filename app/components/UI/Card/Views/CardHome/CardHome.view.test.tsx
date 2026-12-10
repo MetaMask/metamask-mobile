@@ -670,56 +670,65 @@ describe('CardHome', () => {
       ).toBeNull();
     });
 
-    it('moves history to Money for an Immersve card funded only by the Money Account', async () => {
-      const moneyAccountFunding = {
-        symbol: 'mUSD',
-        name: 'Money account',
-        address: LINKABLE_VEDA_ADDRESS,
-        walletAddress: LINKABLE_MONEY_ACCOUNT_ADDRESS,
-        decimals: 6,
-        chainId: 'eip155:143',
-        spendableBalance: '100.000000',
-        spendingCap: '100.000000',
-        priority: 1,
-        status: 'active',
-        fundingSourceType: 'moneyAccount',
-      } as const;
-      const view = renderCardHomeView({
-        overrides: deepMerge(
-          deepMerge(linkableCardHomeOverrides, historyOverrides),
-          {
-            engine: {
-              backgroundState: {
-                CardController: {
-                  activeProviderId: 'immersve' as const,
-                  cardHomeData: {
-                    primaryFundingAsset: moneyAccountFunding,
-                    fundingAssets: [moneyAccountFunding],
-                  },
-                },
+    const moneyAccountFunding = {
+      symbol: 'mUSD',
+      name: 'Money account',
+      address: LINKABLE_VEDA_ADDRESS,
+      walletAddress: LINKABLE_MONEY_ACCOUNT_ADDRESS,
+      decimals: 6,
+      chainId: 'eip155:143',
+      spendableBalance: '100.000000',
+      spendingCap: '100.000000',
+      priority: 1,
+      status: 'active',
+      fundingSourceType: 'moneyAccount',
+    } as const;
+
+    const moneyOnlyImmersveOverrides = (
+      cardHomeData: Record<string, unknown> = {},
+    ) =>
+      deepMerge(deepMerge(linkableCardHomeOverrides, historyOverrides), {
+        engine: {
+          backgroundState: {
+            CardController: {
+              activeProviderId: 'immersve' as const,
+              cardHomeData: {
+                primaryFundingAsset: moneyAccountFunding,
+                fundingAssets: [moneyAccountFunding],
+                ...cardHomeData,
               },
             },
           },
-        ),
-        extraRoutes: [
-          {
-            name: Routes.MONEY.ROOT,
-            Component: createRouteParamsProbe(Routes.MONEY.ROOT),
-          },
-        ],
+        },
       });
 
-      fireEvent.press(
-        await view.findByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
-      );
+    it('hides transaction history for an Immersve card funded only by the Money Account', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides(),
+      });
 
+      expect(
+        await view.findByTestId(CardHomeSelectors.CARD_ART),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).toBeNull();
       expect(view.queryByTestId(CardHomeSelectors.HOME_SEGMENTS)).toBeNull();
-      const paramsEl = await view.findByTestId(
-        getRouteParamsProbeTestId(Routes.MONEY.ROOT),
-      );
-      expect(JSON.parse(paramsEl.props.children as string)).toEqual({
-        screen: Routes.MONEY.ACTIVITY,
+    });
+
+    it('hides transaction history while a Money-only Immersve card is still being set up', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides({
+          actions: [{ type: 'enable_card' }],
+        }),
       });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).toBeNull();
     });
 
     it('opens Transaction history from See all', async () => {

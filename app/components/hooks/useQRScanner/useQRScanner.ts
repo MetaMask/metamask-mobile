@@ -39,10 +39,21 @@ export function useQRScanner(): { openQRScanner: () => void } {
               text: strings('wallet.yes'),
               onPress: async () => {
                 try {
-                  await Authentication.importAccountFromPrivateKey(privateKey);
-                  navigation.navigate('ImportPrivateKeyView', {
-                    screen: 'ImportPrivateKeySuccess',
-                  });
+                  const isImported =
+                    await Authentication.importAccountFromPrivateKey(
+                      privateKey,
+                    );
+                  if (isImported) {
+                    navigation.navigate('ImportPrivateKeyView', {
+                      screen: 'ImportPrivateKeySuccess',
+                    });
+                  } else {
+                    // `false` means the seedless password is outdated; surface the
+                    // modal explicitly instead of relying on a state change.
+                    await Authentication.checkAndShowSeedlessPasswordOutdatedModal(
+                      true,
+                    );
+                  }
                 } catch {
                   Alert.alert(
                     strings('import_private_key.error_title'),

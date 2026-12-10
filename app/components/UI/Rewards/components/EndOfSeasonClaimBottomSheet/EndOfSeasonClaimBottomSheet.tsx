@@ -298,14 +298,14 @@ const EndOfSeasonClaimBottomSheet = ({
   }, [rewardType, handleClaimReward, isClaimingReward]);
 
   const renderActions = () => (
-    <Box twClassName="w-full">
+    <Box className="w-full">
       <Button
         variant={confirmAction.variant || ButtonVariant.Primary}
         size={ButtonSize.Lg}
         onPress={confirmAction.onPress}
         disabled={confirmAction.disabled}
         isLoading={confirmAction.loading}
-        twClassName="w-full"
+        className="w-full"
         testID={REWARDS_VIEW_SELECTORS.CLAIM_MODAL_CONFIRM_BUTTON}
       >
         {confirmAction.label}
@@ -319,7 +319,7 @@ const EndOfSeasonClaimBottomSheet = ({
     }
 
     return (
-      <Box twClassName="w-full">
+      <Box className="w-full">
         <Text variant={TextVariant.BodyMd}>
           {strings('rewards.metal_card_claim.email_label')}
         </Text>
@@ -337,7 +337,7 @@ const EndOfSeasonClaimBottomSheet = ({
         {emailValidationError && (
           <Text
             variant={TextVariant.BodySm}
-            twClassName="text-error-default mt-1"
+            className="mt-1 text-error-default"
           >
             {strings('rewards.metal_card_claim.email_validation_error')}
           </Text>
@@ -352,7 +352,7 @@ const EndOfSeasonClaimBottomSheet = ({
     }
 
     return (
-      <Box twClassName="w-full mb-2">
+      <Box className="mb-2 w-full">
         <Text variant={TextVariant.BodyMd}>
           {strings('rewards.metal_card_claim.telegram_label')}
         </Text>
@@ -382,10 +382,10 @@ const EndOfSeasonClaimBottomSheet = ({
         ); // TODO: check if this is correct in how we want to display (i.e. very low amounts show up as lower than 0.00001)
         return (
           <Box
-            twClassName="flex-col items-center justify-center w-full"
+            className="w-full flex-col items-center justify-center"
             testID={REWARDS_VIEW_SELECTORS.CLAIM_MODAL_LINEA_TOKENS_LOADED}
           >
-            <Text variant={TextVariant.HeadingLg} twClassName="text-center">
+            <Text variant={TextVariant.HeadingLg} className="text-center">
               {strings('rewards.linea_tokens.title_earned', {
                 amount: formattedAmount,
               })}
@@ -397,10 +397,10 @@ const EndOfSeasonClaimBottomSheet = ({
       // Otherwise, show default title (for loading, error, or zero balance cases)
       return (
         <Box
-          twClassName="flex-col items-center justify-center w-full"
+          className="w-full flex-col items-center justify-center"
           testID={REWARDS_VIEW_SELECTORS.CLAIM_MODAL_LINEA_TOKENS_DEFAULT_TITLE}
         >
-          <Text variant={TextVariant.HeadingLg} twClassName="text-center">
+          <Text variant={TextVariant.HeadingLg} className="text-center">
             {strings('rewards.linea_tokens.default_title')}
           </Text>
         </Box>
@@ -411,11 +411,11 @@ const EndOfSeasonClaimBottomSheet = ({
   };
 
   const renderDescription = () => (
-    <Box twClassName="w-full">
+    <Box className="w-full">
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
-        twClassName="text-text-alternative"
+        className="text-text-alternative"
         testID={REWARDS_VIEW_SELECTORS.CLAIM_MODAL_DESCRIPTION}
       >
         {description}
@@ -440,13 +440,13 @@ const EndOfSeasonClaimBottomSheet = ({
 
     return (
       <Box
-        twClassName="w-full mb-2"
+        className="mb-2 w-full"
         testID={REWARDS_VIEW_SELECTORS.CLAIM_MODAL_ACCOUNT_SELECTOR}
       >
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
-          twClassName="text-text-alternative mb-6"
+          className="mb-6 text-text-alternative"
         >
           {strings('rewards.end_of_season_rewards.select_account_description')}
         </Text>
@@ -463,10 +463,7 @@ const EndOfSeasonClaimBottomSheet = ({
             type={avatarAccountType}
             size={AvatarSize.Md}
           />
-          <Box
-            flexDirection={BoxFlexDirection.Column}
-            twClassName="flex-1 ml-4"
-          >
+          <Box flexDirection={BoxFlexDirection.Column} className="ml-4 flex-1">
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
@@ -490,16 +487,16 @@ const EndOfSeasonClaimBottomSheet = ({
       flexDirection={BoxFlexDirection.Column}
       alignItems={BoxAlignItems.Start}
       justifyContent={BoxJustifyContent.Center}
-      twClassName="px-4 w-full gap-4"
+      className="w-full gap-4 px-4"
     >
       {renderTitle()}
       {description && renderDescription()}
       {contactInfo && (
-        <Box twClassName="w-full">
+        <Box className="w-full">
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
-            twClassName="text-text-alternative"
+            className="text-text-alternative"
           >
             {contactInfo}
           </Text>

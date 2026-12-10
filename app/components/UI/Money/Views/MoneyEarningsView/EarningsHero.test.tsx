@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton, TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import type { InterestHistoryGranularity } from '../../types/moneyInterestHistory';
 import EarningsHero from './EarningsHero';
@@ -22,6 +23,17 @@ const renderHero = (
   );
 
 describe('EarningsHero', () => {
+  it('disables loading skeleton animations when animations are disabled', () => {
+    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
+      <EarningsHero isLoading animationsEnabled={false} />,
+    );
+
+    expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
   it('adds a positive prefix to positive earnings', () => {
     const { getByTestId } = renderHero(2);
 
@@ -31,64 +43,61 @@ describe('EarningsHero', () => {
   });
 
   it('omits a positive prefix for zero earnings', () => {
-    const { getByTestId } = renderHero(0);
+    const { getByTestId, UNSAFE_getAllByProps: getAllByProps } = renderHero(0);
 
     expect(getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL)).toHaveTextContent(
       '$0.00',
     );
+    expect(
+      getAllByProps({
+        testID: MoneyEarningsViewTestIds.HERO_TOTAL,
+      }).find((node) => node.props.color !== undefined)?.props.color,
+    ).toBe(TextColor.TextDefault);
   });
 
   it('omits the year for a same-year date range', () => {
-    const { getByTestId } = renderHero(
+    const { getByText } = renderHero(
       0,
       '2026-08-25T00:00:00.000Z',
       '2026-11-23T00:00:00.000Z',
     );
 
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Aug 25 – Nov 22');
+    expect(getByText('Aug 25 – Nov 22')).toBeOnTheScreen();
   });
 
   it.each(['day', 'week'] as const)(
     'includes the year for a cross-year %s range',
     (granularity) => {
-      const { getByTestId } = renderHero(
+      const { getByText } = renderHero(
         0,
         '2026-12-30T00:00:00.000Z',
         '2027-01-06T00:00:00.000Z',
         granularity,
       );
 
-      expect(
-        getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-      ).toHaveTextContent('Dec 30, 2026 – Jan 5, 2027');
+      expect(getByText('Dec 30, 2026 – Jan 5, 2027')).toBeOnTheScreen();
     },
   );
 
   it('includes the year for a cross-year monthly range', () => {
-    const { getByTestId } = renderHero(
+    const { getByText } = renderHero(
       0,
       '2026-11-01T00:00:00.000Z',
       '2027-02-01T00:00:00.000Z',
       'month',
     );
 
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Nov 2026 – Jan 2027');
+    expect(getByText('Nov 2026 – Jan 2027')).toBeOnTheScreen();
   });
 
   it('omits the year for a same-year monthly range', () => {
-    const { getByTestId } = renderHero(
+    const { getByText } = renderHero(
       0,
       '2026-08-01T00:00:00.000Z',
       '2026-12-01T00:00:00.000Z',
       'month',
     );
 
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.HERO_PERIOD_DATE),
-    ).toHaveTextContent('Aug – Nov');
+    expect(getByText('Aug – Nov')).toBeOnTheScreen();
   });
 });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -240,6 +241,47 @@ describe('EventCardGame', () => {
       ).not.toBeOnTheScreen();
     });
 
+    it('keeps a long period whole and the scores wide enough for three digits', () => {
+      const event = createEvent();
+      const game = getGame(event);
+      game.period = 'End of 4th Quarter';
+      game.clock = '0:00';
+      game.score = { away: '112', home: '98' };
+
+      renderCard(event, { ...variantProps, onOrder: jest.fn() });
+
+      // One Text for period and clock: the reader gets the whole period, never
+      // a truncated "End of 4th…".
+      const period = screen.getByText('End of 4th Quarter 0:00');
+      expect(period).toBeOnTheScreen();
+      expect(period.props.numberOfLines).toBe(1);
+      expect(period).toHaveStyle({
+        color: lightTheme.colors.error.default,
+        fontSize: 12,
+        lineHeight: 20,
+      });
+
+      // A 32px floor with tabular digits holds a three-digit score, so two- and
+      // three-digit scores share one column and never reach the label or pill.
+      const awayScore = screen.getByTestId(
+        'predict-next-game-score-game-event-away',
+      );
+      expect(awayScore).toHaveTextContent('112');
+      expect(awayScore).toHaveStyle({
+        minWidth: 32,
+        textAlign: 'right',
+        fontVariant: ['tabular-nums'],
+      });
+      const homeScore = screen.getByTestId(
+        'predict-next-game-score-game-event-home',
+      );
+      expect(homeScore).toHaveTextContent('98');
+      expect(homeScore).toHaveStyle({
+        minWidth: 32,
+        fontVariant: ['tabular-nums'],
+      });
+    });
+
     it('renders competition without a leading bullet when a live game has no period or clock', () => {
       const event = createEvent();
       const game = getGame(event);
@@ -390,7 +432,7 @@ describe('EventCardGame', () => {
       expect(awayScore).toHaveStyle({
         fontSize: 16,
         lineHeight: 24,
-        minWidth: 24,
+        minWidth: 32,
         color: lightTheme.colors.text.default,
       });
 
@@ -457,7 +499,7 @@ describe('EventCardGame', () => {
           'predict-next-game-score-spacer-game-event-draw',
           HIDDEN,
         ),
-      ).toHaveStyle({ minWidth: 24 });
+      ).toHaveStyle({ minWidth: 32 });
       expect(
         screen.getByTestId('predict-next-game-bar-game-event-draw'),
       ).toHaveStyle({ width: '25%', height: 2, borderRadius: 9999 });
@@ -576,6 +618,27 @@ describe('EventCardGame', () => {
       ).not.toBeOnTheScreen();
       fireEvent.press(awayPill);
       expect(onOrder).not.toHaveBeenCalled();
+    });
+
+    it('shows read-only pill with green tone on inactive market', () => {
+      const event = createEvent({
+        markets: [
+          createMarket('away', 'away', '0.47', 'inactive'),
+          createMarket('home', 'home', '0.53'),
+        ],
+      });
+
+      renderCard(event, { ...variantProps, onOrder: jest.fn() });
+
+      const awayPill = screen.getByTestId(
+        'predict-next-game-quote-game-event-away',
+      );
+      expect(awayPill).toHaveStyle({
+        borderColor: lightTheme.colors.success.muted,
+      });
+      expect(within(awayPill).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
     });
 
     it('shows non-interactive percentage pills when no order handler is provided', () => {
@@ -755,12 +818,41 @@ describe('EventCardGame', () => {
       expect(screen.queryByText(/Vol/)).not.toBeOnTheScreen();
     });
 
-    it('is 190pt wide', () => {
+    it('is 190pt wide with the muted container, 20pt radius, muted border, and 12pt vertical padding with no horizontal padding', () => {
       renderCard(createSmallEvent(), { variant: 'small' });
+
+      const card = screen.getByTestId('predict-next-event-kalshi-game-event');
+      const style = StyleSheet.flatten(card.props.style);
+      expect(style).toMatchObject({
+        width: 190,
+        backgroundColor: lightTheme.colors.background.muted,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: lightTheme.colors.border.muted,
+        paddingTop: 12,
+        paddingBottom: 12,
+      });
+      expect(style.paddingLeft).toBeUndefined();
+      expect(style.paddingRight).toBeUndefined();
+    });
+
+    it('uses dark theme muted surface and muted border in dark mode', () => {
+      render(
+        <ThemeProvider theme={Theme.Dark}>
+          <EventCardGame
+            event={createSmallEvent()}
+            onPress={jest.fn()}
+            variant="small"
+          />
+        </ThemeProvider>,
+      );
 
       expect(
         screen.getByTestId('predict-next-event-kalshi-game-event'),
-      ).toHaveStyle({ width: 190 });
+      ).toHaveStyle({
+        backgroundColor: darkTheme.colors.background.muted,
+        borderColor: darkTheme.colors.border.muted,
+      });
     });
 
     it('lays the Competition and start out on one line', () => {

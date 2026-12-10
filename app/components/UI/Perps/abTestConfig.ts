@@ -268,3 +268,55 @@ export const PERPS_LIVE_TRADES_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping
       EVENT_NAME.PERPS_ERROR,
     ],
   };
+
+/**
+ * TAT-4876: Perps chart technical indicators.
+ *
+ * Control keeps today's chart. Treatment adds the shared indicator bar under
+ * the Lite, Pro and fullscreen charts (MA, BOL, RSI, Volume, MACD) and draws
+ * the saved indicators on them.
+ *
+ * Dark-launch the LaunchDarkly JSON flag at 100% control, then move to 50/50.
+ * Missing, invalid, or unresolved assignments fall back to `control`.
+ *
+ * Consume via `usePerpsChartIndicators()` — do not read the raw flag.
+ */
+export const PERPS_CHART_INDICATORS_AB_TEST_KEY =
+  'perpsTAT4876AbtestChartIndicators';
+
+export enum PerpsChartIndicatorsVariant {
+  Control = 'control',
+  Treatment = 'treatment',
+}
+
+export interface PerpsChartIndicatorsVariantConfig {
+  showIndicators: boolean;
+}
+
+export const PERPS_CHART_INDICATORS_VARIANTS: Record<
+  PerpsChartIndicatorsVariant,
+  PerpsChartIndicatorsVariantConfig
+> = {
+  [PerpsChartIndicatorsVariant.Control]: { showIndicators: false },
+  [PerpsChartIndicatorsVariant.Treatment]: { showIndicators: true },
+};
+
+export const PERPS_CHART_INDICATORS_AB_TEST_EXPOSURE_OPTIONS = {
+  experimentName: 'Perps Chart Technical Indicators',
+  variationNames: {
+    control: 'No indicators',
+    treatment: 'Indicator bar',
+  },
+} as const;
+
+export const PERPS_CHART_INDICATORS_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping =
+  {
+    flagKey: PERPS_CHART_INDICATORS_AB_TEST_KEY,
+    validVariants: Object.values(PerpsChartIndicatorsVariant),
+    eventNames: [
+      EVENT_NAME.PERPS_SCREEN_VIEWED,
+      EVENT_NAME.PERPS_UI_INTERACTION,
+      EVENT_NAME.PERPS_CHART_INDICATOR_INTERACTED,
+      EVENT_NAME.PERPS_TRADE_TRANSACTION,
+    ],
+  };

@@ -249,7 +249,7 @@ PODS:
     - ExpoModulesCore
   - ExpoLocalAuthentication (57.0.3):
     - ExpoModulesCore
-  - ExpoLogBox (57.0.4):
+  - ExpoLogBox (57.0.5):
     - React-Core
   - ExpoModulesCore (57.0.18):
     - ExpoModulesJSI
@@ -3610,7 +3610,7 @@ PODS:
   - segment-analytics-react-native (2.23.0):
     - React-Core
     - sovran-react-native
-  - sovran-react-native (1.1.3):
+  - sovran-react-native (1.1.5):
     - React-Core
   - SwiftUIIntrospect (1.3.0)
   - VeriffSDK (8.12.0)
@@ -4246,7 +4246,7 @@ SPEC CHECKSUMS:
   ExpoKeepAwake: 72af0b3be3615e59bc819d26061ff4e06b155ee0
   ExpoLinking: 15c8ddb0eb4a778950712ea4a6feedf021778852
   ExpoLocalAuthentication: 1e4aef156a3a1f953f8278b8d8309f6118919640
-  ExpoLogBox: 80957303325cd4439137765c90a87d7f22aaf2ff
+  ExpoLogBox: 1e498d9b63edb2895cacad690bd1848c0546cf01
   ExpoModulesCore: 859b593d784f53f2a55224dd0b21e7c80556465e
   ExpoModulesJSI: 9df8e7c9719f59e8c001ec33611774137fc1484a
   ExpoModulesWorklets: 986cf72c18400743869b4642d243115f831e404d
@@ -4423,7 +4423,7 @@ SPEC CHECKSUMS:
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
   SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
   segment-analytics-react-native: 5df85065a7cf2c07311ec5a4832d5d3092015c98
-  sovran-react-native: a3ad3f8ff90c2002b2aa9790001a78b0b0a38594
+  sovran-react-native: adab7580e38f67c0e8679df1cf277d1075b83ed8
   SwiftUIIntrospect: fee9aa07293ee280373a591e1824e8ddc869ba5d
   VeriffSDK: 4323cc7d0152c107f40795881c92a41cf5a80f29
   VisionCamera: 7187b3dac1ff3071234ead959ce311875748e14f

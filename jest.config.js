@@ -45,6 +45,8 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@cubist-labs/cubesigner-sdk',
+  '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
@@ -67,12 +69,17 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'd3-transition',
   'internmap',
   'lodash-es',
+  'nanoid',
   // nock 15.x is ESM-only ("type": "module"), and so are its @mswjs/interceptors
   // runtime dependencies; Jest must transpile all of them for require().
   'nock',
   '@mswjs/interceptors',
   '@open-draft/until',
   'rettime',
+  // mockttp 4.x depends on ESM-only milliparsec and get-port 7 (installed nested under mockttp).
+  'milliparsec',
+  'mockttp/node_modules/get-port',
+  'get-port',
   'react-native-wagmi-charts',
   'react-native-nitro-modules',
   '@notifee',
@@ -111,6 +118,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/controller-utils',
   '@metamask/core-backend',
   '@metamask/cryptography',
+  '@metamask/money-account-mfa-whitelist',
   '@metamask/eth-block-tracker',
   '@metamask/eth-json-rpc-middleware',
   '@metamask/eth-json-rpc-provider',
@@ -132,6 +140,11 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/kyc-controller',
   '@metamask/logging-controller',
   '@metamask/money-account-balance-service',
+  '@metamask/mfa-wallet-cl24',
+  '@metamask/mfa-wallet-dkls23',
+  '@metamask/mfa-wallet-interface',
+  '@metamask/mfa-wallet-network',
+  '@metamask/mpc-interface',
   // 5.x ships ESM-only under dist/*.js (3.x used a CJS build).
   '@metamask/money-account-upgrade-controller',
   '@metamask/money-account-lifecycle-controller',
@@ -164,6 +177,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/design-system-twrnc-preset',
   '@metamask/design-system-react-native',
   '@metamask/messenger',
+  '@metamask/mfa-recovery-controller',
   '@metamask/native-utils',
   '@metamask/perps-controller',
   '@metamask/json-rpc-engine',

@@ -44,13 +44,6 @@ export type PredictVenueControllerState = {
   sessionDefault: SessionDefaultVenue | null;
 };
 
-export const getDefaultPredictVenueControllerState =
-  (): PredictVenueControllerState => ({
-    venueSelectionPreference: null,
-    lastActiveVenue: null,
-    sessionDefault: null,
-  });
-
 const metadata: StateMetadata<PredictVenueControllerState> = {
   venueSelectionPreference: {
     persist: true,

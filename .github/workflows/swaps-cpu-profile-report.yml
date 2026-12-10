@@ -1,4 +1,4 @@
-# Weekly Swaps CPU profile report (shadow mode); scenarios and channel are in .github/scripts/swaps/cpu-profile-report/swaps-cpu-profile-report.config.mjs.
+# Weekly Swaps CPU profile report; scenarios and channel are in .github/scripts/swaps/cpu-profile-report/swaps-cpu-profile-report.config.mjs.
 
 name: Swaps CPU Profile Report
 
@@ -11,6 +11,10 @@ on:
         description: 'Log the Slack message instead of posting it'
         type: boolean
         default: true
+      audit_all:
+        description: 'AI-audit every scenario, not only flagged ones'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,9 +40,11 @@ jobs:
         id: report
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          AUDIT_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_all }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OUT_DIR: /tmp/swaps-cpu-profile-report
+          LITELLM_API_KEY: ${{ secrets.AI_ANALYZER_LITELLM_KEY }}
         run: node .github/scripts/swaps/cpu-profile-report/run-swaps-cpu-profile-report.mjs
 
       - name: Post to Slack

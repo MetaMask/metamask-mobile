@@ -2,7 +2,7 @@ import '../mocks';
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { Text } from 'react-native';
-import { act } from '@testing-library/react-native';
+import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
   getRouteParamsProbeTestId,
   getRouteProbeTestId,
@@ -43,6 +43,7 @@ import { PredictFeedScreen } from '../../../app/components/UI/PredictNext/views/
 import { PredictPortfolioScreen } from '../../../app/components/UI/PredictNext/views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../../../app/components/UI/PredictNext/views/PredictSearch/PredictSearchScreen';
 import { PredictDepositScreen } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen';
+import { PredictDepositScreenTestIds } from '../../../app/components/UI/PredictNext/views/PredictDeposit/PredictDepositScreen.testIds';
 import { PredictNextRoutes } from '../../../app/components/UI/PredictNext/navigation/routes';
 import { PredictOrderFlowProvider } from '../../../app/components/UI/PredictNext/views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../../../app/components/UI/PredictNext/views/PredictWithdrawFlow';
@@ -114,7 +115,14 @@ const PredictRootParamsProbe = () => {
  */
 export const renderPredictOrderFlow = (
   Component: React.ComponentType,
-  { remoteFeatureFlags }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+  {
+    remoteFeatureFlags,
+    queryClient,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    /** A caller-owned client, for tests that seed or watch the cache. */
+    queryClient?: QueryClient;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     withOrderFlow(Component),
@@ -126,6 +134,8 @@ export const renderPredictOrderFlow = (
         : initialStatePredictNext()
       ).build(),
     },
+    undefined,
+    queryClient,
   );
 
 export const renderPredictNext = (
@@ -179,14 +189,39 @@ export const renderPredictSearchScreen = (
 
 export const renderPredictEventScreen = (
   initialParams: PredictNextEventParams,
-) =>
-  renderScreenWithRoutes(
+  {
+    remoteFeatureFlags = {},
+    privacyMode = false,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    privacyMode?: boolean;
+  } = {},
+) => {
+  const showToast = jest.fn();
+  const toastRef = {
+    current: { showToast, closeToast: jest.fn() },
+  } as unknown as React.RefObject<ToastRef | null>;
+
+  const view = renderScreenWithRoutes(
     EventScreen,
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext(privacyMode)
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
+    undefined,
+    (children) => (
+      <ToastContext.Provider value={{ toastRef }}>
+        {children}
+      </ToastContext.Provider>
+    ),
   );
+
+  return { ...view, showToast };
+};
 
 /** Exercises the screen-local list without mounting the Event Screen owner. */
 export const renderEventMarketList = (
@@ -246,7 +281,12 @@ export const renderPredictPortfolioScreen = (
     queryClient,
   );
 
-export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
+export const renderPredictFeedScreen = (
+  initialParams: PredictNextFeedParams,
+  {
+    remoteFeatureFlags = {},
+  }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+) =>
   renderScreenWithRoutes(
     FeedScreen,
     { name: PredictNextRoutes.FEED },
@@ -254,7 +294,11 @@ export const renderPredictFeedScreen = (initialParams: PredictNextFeedParams) =>
       { name: PredictNextRoutes.HOME, Component: HomeScreen },
       { name: PredictNextRoutes.EVENT, Component: EventScreen },
     ],
-    { state: initialStatePredictNext().build() },
+    {
+      state: initialStatePredictNext()
+        .withRemoteFeatureFlags(remoteFeatureFlags)
+        .build(),
+    },
     { ...initialParams },
   );
 
@@ -270,6 +314,24 @@ const ConfirmationSheetProbe = () => {
     navigation.goBack();
   }, [navigation]);
   return null;
+};
+
+/**
+ * Waits for the deposit sheet host to unmount (its onClose runs after the
+ * cancel/report settles), so the in-session transfer pipeline cannot leak
+ * into the next test. Hidden elements still count while the host is mounted,
+ * hence includeHiddenElements.
+ */
+export const waitForDepositSheetClosed = async (
+  view: Pick<RenderResult, 'queryByTestId'>,
+): Promise<void> => {
+  await waitFor(() =>
+    expect(
+      view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE, {
+        includeHiddenElements: true,
+      }),
+    ).not.toBeOnTheScreen(),
+  );
 };
 
 /**

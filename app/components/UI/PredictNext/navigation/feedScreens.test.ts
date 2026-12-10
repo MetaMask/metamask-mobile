@@ -60,8 +60,66 @@ const readyCapabilities = (
   },
 });
 
+const CRYPTO_SCREEN: PredictVenueFeedScreen = {
+  id: 'crypto',
+  title: 'Crypto',
+  tabs: [{ id: 'all', title: 'All', feed: 'crypto' }],
+};
+
 describe('feedScreens', () => {
   describe('getFeedScreen', () => {
+    it('names the live Up/Down Feed of a tab only when the Venue serves its key', () => {
+      const withKey = readyCapabilities(
+        { crypto: 'venue-crypto', 'crypto-up-down-live': 'venue-live' },
+        [CRYPTO_SCREEN],
+      );
+      const withoutKey = readyCapabilities({ crypto: 'venue-crypto' }, [
+        CRYPTO_SCREEN,
+      ]);
+
+      expect(getFeedScreen('crypto', withKey)?.tabs[0].liveFeedId).toBe(
+        'venue-live',
+      );
+      expect(getFeedScreen('crypto', withoutKey)?.tabs[0]).not.toHaveProperty(
+        'liveFeedId',
+      );
+      expect(
+        getFeedScreen(
+          NFL_FEED_SCREEN_ID,
+          readyCapabilities({
+            'nfl-games': 'g',
+            'crypto-up-down-live': 'venue-live',
+          }),
+        )?.tabs[0].liveFeedId,
+      ).toBeUndefined();
+    });
+
+    it('names the live Up/Down Feed only on the tab whose Feed has it', () => {
+      const capabilities = readyCapabilities(
+        {
+          crypto: 'venue-crypto',
+          'crypto-up-down-live': 'venue-live',
+          'politics-trump': 'venue-trump',
+        },
+        [
+          {
+            id: 'mixed',
+            title: 'Mixed',
+            tabs: [
+              { id: 'crypto', title: 'Crypto', feed: 'crypto' },
+              { id: 'trump', title: 'Trump', feed: 'politics-trump' },
+            ],
+          },
+        ],
+      );
+
+      const [cryptoTab, trumpTab] =
+        getFeedScreen('mixed', capabilities)?.tabs ?? [];
+
+      expect(cryptoTab.liveFeedId).toBe('venue-live');
+      expect(trumpTab).not.toHaveProperty('liveFeedId');
+    });
+
     it('labels a known screen and its tabs, resolving each tab to the Venue Feed ID in catalog order', () => {
       const capabilities = readyCapabilities({
         'nfl-props': 'venue-nfl-props',

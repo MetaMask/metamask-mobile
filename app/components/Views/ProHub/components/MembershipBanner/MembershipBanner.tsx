@@ -38,12 +38,10 @@ const MembershipBanner = ({
   actionErrorMessage = null,
 }: MembershipBannerProps) => {
   const membershipAlert = model.alert;
-  const isResumeBusy =
-    isActionBusy && membershipAlert?.action === MembershipAlertAction.Resume;
 
   return (
     <Card
-      twClassName="w-full bg-background-section rounded-xl p-4 border-0"
+      className="w-full rounded-xl border-0 bg-background-section p-4"
       testID={testID}
     >
       <Box
@@ -93,11 +91,8 @@ const MembershipBanner = ({
             testID: ProHubTestIds.MEMBERSHIP_ALERT_ACTION(model.statusKind),
             isDisabled: isActionBusy,
             isLoading: isActionBusy,
-            loadingText: isResumeBusy
-              ? strings('pro_hub.membership.resume_in_progress')
-              : undefined,
           }}
-          twClassName="mt-3"
+          className="mt-3"
           testID={ProHubTestIds.MEMBERSHIP_ALERT_BANNER(model.statusKind)}
         />
       ) : null}
@@ -108,7 +103,7 @@ const MembershipBanner = ({
           testID={ProHubTestIds.MEMBERSHIP_RESUME_ERROR}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          twClassName="mt-2"
+          className="mt-2"
         >
           {actionErrorMessage}
         </Text>

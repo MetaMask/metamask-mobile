@@ -31,7 +31,10 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { isTransactionPayWithdraw } from '../../../utils/transaction';
-import { HIDE_NETWORK_FILTER_TYPES } from '../../../constants/confirmations';
+import {
+  HIDE_NETWORK_FILTER_TYPES,
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+} from '../../../constants/confirmations';
 import { usePerpsBalanceTokenFilter } from '../../../../../UI/Perps/hooks/usePerpsBalanceTokenFilter';
 import { usePerpsPaymentToken } from '../../../../../UI/Perps/hooks/usePerpsPaymentToken';
 import { markPerpsPaymentTokenSelection } from '../../../../../UI/Perps/utils/perpsPaymentTokenSelection';
@@ -94,7 +97,7 @@ export function PayWithModal() {
   const clearPaymentOverride = useClearPaymentOverride();
 
   const isMoneyAccount = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
+    ...MONEY_ACCOUNT_DEPOSIT_TYPES,
     TransactionType.moneyAccountWithdraw,
   ]);
   const { renderNoFeeTag } = usePayWithNoFeeToken();

@@ -160,6 +160,7 @@ describe('TraderPositionPnlSection', () => {
           isOpen: true,
         }),
         entryPoint: 'token_details',
+        postTrigger: 'token_details_post_button',
       });
     });
 

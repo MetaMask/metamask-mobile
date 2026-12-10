@@ -81,6 +81,7 @@ import {
 import { deriveMarketCapPerPrice } from '../../../UI/SocialFeed/utils/toSocialV1FeedItem';
 import PositionSheetChart, {
   POSITION_SHEET_CHART_HEIGHT,
+  type PositionSheetChartAxis,
 } from './components/PositionSheetChart';
 import PositionSheetChartControls, {
   type HeadlineValueMode,
@@ -96,6 +97,10 @@ import { useLivePosition } from './hooks/useLivePosition';
 import { usePositionSheetData } from './hooks/usePositionSheetData';
 import { useChartLineReveal } from './hooks/useChartLineReveal';
 import { formatChartTimestamp, type ChartPeriod } from './utils/chartWindow';
+import {
+  formatSheetAxisMarketCap,
+  formatSheetAxisPrice,
+} from './utils/axisLabels';
 import type { PositionDetailsSheetParams } from './PositionDetailsSheet.types';
 import { PositionDetailsSheetSelectorsIDs } from './PositionDetailsSheet.testIds';
 
@@ -133,8 +138,10 @@ const PositionDetailsSheet = () => {
     isClosed: isClosedParam,
     isSnapshotLive,
     orderSource,
+    quickBuySource,
     analyticsSource,
     shareSource,
+    showBackButton = false,
   } = useParams<PositionDetailsSheetParams>();
 
   const live = useLivePosition({
@@ -336,8 +343,9 @@ const PositionDetailsSheet = () => {
     () => ({
       trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
       tradeType,
+      targetUsername: author.username,
     }),
-    [tradeType],
+    [author.username, tradeType],
   );
 
   const handleOpenAsset = useCallback(() => {
@@ -511,6 +519,12 @@ const PositionDetailsSheet = () => {
     navigation.goBack();
   }, [navigation]);
 
+  // Animates the sheet out; its goBack pops this route, revealing the sheet
+  // it was stacked on.
+  const handleBack = useCallback(() => {
+    sheetRef.current?.onCloseBottomSheet();
+  }, []);
+
   const { openPerpsOrder, geoBlockSheet } = useOpenPerpsOrder({
     runNavigation: closeThen,
     source: orderSource,
@@ -556,11 +570,10 @@ const PositionDetailsSheet = () => {
 
   const handlePerpsOrder = useCallback(
     function perpsOrder(direction: PerpDirection, leverage?: number): void {
+      const resume = () => perpsOrder(direction, leverage);
       if (
-        !ensureSocialTermsAccepted(positionTradeGate, () =>
-          perpsOrder(direction, leverage),
-        ) ||
-        !ensureSocialProfileOnboarding(positionTradeGate)
+        !ensureSocialTermsAccepted(positionTradeGate, resume) ||
+        !ensureSocialProfileOnboarding(positionTradeGate, resume)
       ) {
         return;
       }
@@ -583,9 +596,10 @@ const PositionDetailsSheet = () => {
 
   const handleSpotTrade = useCallback(
     function spotTrade(mode: QuickBuyTradeMode): void {
+      const resume = () => spotTrade(mode);
       if (
-        !ensureSocialTermsAccepted(positionTradeGate, () => spotTrade(mode)) ||
-        !ensureSocialProfileOnboarding(positionTradeGate)
+        !ensureSocialTermsAccepted(positionTradeGate, resume) ||
+        !ensureSocialProfileOnboarding(positionTradeGate, resume)
       ) {
         return;
       }
@@ -609,7 +623,7 @@ const PositionDetailsSheet = () => {
         });
         return;
       }
-      if (!ensureSocialProfileOnboarding(copyTradeGate)) {
+      if (!ensureSocialProfileOnboarding(copyTradeGate, copyTrade)) {
         trackInteraction(Interaction.COPY_TRADE_BLOCKED, {
           blocked_reason: BlockedReason.PROFILE_ONBOARDING,
         });
@@ -676,6 +690,19 @@ const PositionDetailsSheet = () => {
       : headlineIsMarketCap
         ? formatAbbreviatedUsd(headerValue)
         : formatTradeUnitPrice(headerValue);
+  // The axis reads in the same unit as the headline: market cap or price.
+  const axisMarketCapPerPrice =
+    headlineIsMarketCap && marketCapPerPrice ? marketCapPerPrice : undefined;
+  const chartAxis = useMemo(
+    (): PositionSheetChartAxis =>
+      axisMarketCapPerPrice
+        ? {
+            multiplier: axisMarketCapPerPrice,
+            formatLabel: formatSheetAxisMarketCap,
+          }
+        : { multiplier: 1, formatLabel: formatSheetAxisPrice },
+    [axisMarketCapPerPrice],
+  );
   const { setChartPeriod } = data;
   const handlePeriodChange = useCallback(
     (period: ChartPeriod) => {
@@ -705,7 +732,7 @@ const PositionDetailsSheet = () => {
 
   const details = (
     <View>
-      <Box twClassName="px-4 py-3" gap={2}>
+      <Box className="px-4 py-3" gap={2}>
         <PositionSheetTradeSummary
           title={data.summaryTitle}
           tagLabel={data.summaryTagLabel}
@@ -744,6 +771,7 @@ const PositionDetailsSheet = () => {
             onShare={shareSource ? handleSharePosition : undefined}
             isSharing={isSharing}
             runNavigation={closeThen}
+            onBack={showBackButton ? handleBack : undefined}
           />
           {/* Always bounces so content that fits still stretches at both ends. */}
           <ScrollView
@@ -792,6 +820,7 @@ const PositionDetailsSheet = () => {
                 overlayStyle={reveal.overlayStyle}
                 onScrub={setScrubPoint}
                 height={chartHeight}
+                axis={chartAxis}
               />
               <View testID={PositionDetailsSheetSelectorsIDs.DETAILS}>
                 {details}
@@ -809,7 +838,7 @@ const PositionDetailsSheet = () => {
           onClose={navigation.goBack}
           traderAddress={author.address}
           marketCap={data.marketCap}
-          source={orderSource ?? 'trader_feed'}
+          source={quickBuySource ?? orderSource ?? 'trader_feed'}
           originalEntryPoint={resolveQuickBuyOriginalEntryPointFromPositionSource(
             orderSource,
           )}

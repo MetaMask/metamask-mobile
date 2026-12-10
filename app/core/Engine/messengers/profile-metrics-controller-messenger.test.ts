@@ -28,6 +28,7 @@ describe('getProfileMetricsControllerMessenger', () => {
       expect.objectContaining({
         actions: expect.arrayContaining([
           'AccountsController:getState',
+          'KeyringController:isUnlocked',
           'ProfileMetricsService:submitMetrics',
           'ProfileMetricsService:fetchNonces',
           'ProofOfOwnershipService:sign',

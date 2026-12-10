@@ -1895,7 +1895,7 @@ describeForPlatforms('BridgeRecurringBuyView', () => {
           SwapsLimitOrderCostToleranceModalSelectorsIDs.OPTION('2'),
         ),
       );
-      fireEvent.press(renderResult.getByText(strings('bridge.submit')));
+      fireEvent.press(renderResult.getByText(strings('bridge.confirm')));
 
       await waitFor(() => {
         expect(

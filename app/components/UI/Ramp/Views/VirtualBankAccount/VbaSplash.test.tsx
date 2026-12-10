@@ -148,4 +148,15 @@ describe('VbaSplash', () => {
 
     expect(getByTestId(VbaSplashSelectorsIDs.TITLE)).toBeOnTheScreen();
   });
+
+  it('sets collapsable: false on Get started to prevent Android Fabric re-parenting crash', () => {
+    const { getByTestId } = renderSplash({});
+
+    // The ButtonBase from MMDS wraps its children in a Box with contentWrapperProps.
+    // Find the wrapper by walking up from the button and checking its props.
+    const button = getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON);
+    const contentWrapper = button.findAllByProps({ collapsable: false });
+
+    expect(contentWrapper.length).toBeGreaterThan(0);
+  });
 });

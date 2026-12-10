@@ -1,8 +1,5 @@
 import { useMemo } from 'react';
-import {
-  TransactionType,
-  hasTransactionType,
-} from '@metamask/transaction-controller';
+import { hasTransactionType } from '@metamask/transaction-controller';
 import { AlertKeys } from '../../constants/alerts';
 import { Alert, NO_ALERTS, Severity } from '../../types/alerts';
 import { strings } from '../../../../../../locales/i18n';
@@ -11,6 +8,7 @@ import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvaila
 import { useIsFiatPaymentAvailable } from '../pay/useIsFiatPaymentAvailable';
 import { useIsTransactionPayLoading } from '../pay/useTransactionPayData';
 import { useTransactionPayAccountLoading } from '../pay/useTransactionPayAccountLoading';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 
 export function useAccountNoFundsAlert(): Alert[] {
   const transactionMeta = useTransactionMetadataRequest();
@@ -19,9 +17,10 @@ export function useAccountNoFundsAlert(): Alert[] {
   const isLoading = useIsTransactionPayLoading();
   const isPayAccountLoading = useTransactionPayAccountLoading();
 
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
 
   return useMemo(() => {
     if (

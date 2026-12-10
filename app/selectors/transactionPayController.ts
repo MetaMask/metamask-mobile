@@ -21,6 +21,31 @@ export function isNoOpQuote(
 }
 
 /**
+ * Whether the selected payment token matches the transaction's required token.
+ *
+ * @param data - Pay state for the transaction.
+ * @returns Whether the payment token matches the required token.
+ */
+export function isPayingWithRequiredToken(
+  data: TransactionData | undefined,
+): boolean {
+  const paymentToken = decodePaymentTokenAssetId(data?.paymentToken);
+
+  if (!paymentToken) {
+    return false;
+  }
+
+  const requiredToken = data?.tokens?.find((token) => !token.skipIfBalance);
+
+  return (
+    Boolean(requiredToken) &&
+    requiredToken?.chainId.toLowerCase() ===
+      paymentToken.chainId.toLowerCase() &&
+    requiredToken?.address.toLowerCase() === paymentToken.address.toLowerCase()
+  );
+}
+
+/**
  * A pay-type deposit or conversion may submit without quotes only when the
  * user pays with the required token itself and the controller recorded no
  * pending conversion. Anything else (payment token missing or different, or
@@ -31,23 +56,11 @@ export function isNoOpQuote(
  * @returns Whether direct submission is safe.
  */
 function isValidatedDirectDeposit(data: TransactionData | undefined): boolean {
-  const paymentToken = decodePaymentTokenAssetId(data?.paymentToken);
-
-  if (!paymentToken) {
+  if (!isPayingWithRequiredToken(data)) {
     return false;
   }
 
   const tokens = data?.tokens ?? [];
-  const requiredToken = tokens.find((token) => !token.skipIfBalance);
-
-  const isPayingWithRequiredToken =
-    Boolean(requiredToken) &&
-    requiredToken?.chainId === paymentToken.chainId &&
-    requiredToken?.address.toLowerCase() === paymentToken.address.toLowerCase();
-
-  if (!isPayingWithRequiredToken) {
-    return false;
-  }
 
   const hasRequiredConversion = (data?.sourceAmounts ?? []).some(
     (sourceAmount) =>

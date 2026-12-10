@@ -11,9 +11,10 @@ import {
 } from '../../../core/QrSync/constants';
 import { defaultQrSyncControllerState } from '../../../core/QrSync/QrSyncController';
 import type { RootState } from '../../../reducers';
-import { showExtensionCancelledErrorSheet } from '../../../core/QrSync/showExtensionCancelledErrorSheet';
 import { RouteMessengerContext } from '../../../contexts/route-messenger';
 import { createMockRouteMessenger } from '../../../util/test/mock-route-messenger';
+
+const SYNC_FAILURE_SCREEN_TEST_ID = 'add-device-to-wallet-sync-failure-screen';
 
 const { ButtonIcon } = jest.requireActual(
   '@metamask/design-system-react-native',
@@ -73,6 +74,7 @@ const mockStartExistingUserQrMetadataProvisioning = jest.mocked(
 );
 
 const mockResetState = jest.fn();
+const mockCancelSession = jest.fn();
 const mockHandleScannedQrPayload = jest.fn(() => Promise.resolve());
 const mockImportRemainingSecrets = jest.fn(() => Promise.resolve());
 const mockGetAccounts = jest.fn<Promise<string[]>, []>(() =>
@@ -81,24 +83,10 @@ const mockGetAccounts = jest.fn<Promise<string[]>, []>(() =>
 const mockHasPendingSecretImports = jest.fn().mockResolvedValue(false);
 const mockProvisionFromMetadata = jest.fn(() => Promise.resolve());
 
-jest.mock('../../../core/QrSync/showExtensionCancelledErrorSheet', () => {
-  const actual = jest.requireActual(
-    '../../../core/QrSync/showExtensionCancelledErrorSheet',
-  );
-  return {
-    ...actual,
-    showExtensionCancelledErrorSheet: jest.fn(),
-  };
-});
-
 jest.mock('../../../core/QrSync/qrSyncTelemetry', () => ({
   ...jest.requireActual('../../../core/QrSync/qrSyncTelemetry'),
   reportQrSyncFailure: jest.fn(),
 }));
-
-const mockShowExtensionCancelledErrorSheet = jest.mocked(
-  showExtensionCancelledErrorSheet,
-);
 
 jest.mock('react-redux', () => {
   const { defaultQrSyncControllerState: mockDefaultQrSyncControllerState } =
@@ -121,6 +109,7 @@ const wrapQrTabSwitcher = (ui: React.ReactElement = <QRTabSwitcher />) => (
   <RouteMessengerContext.Provider
     value={createMockRouteMessenger({
       'QrSyncController:resetState': mockResetState,
+      'QrSyncController:cancelSession': mockCancelSession,
       'QrSyncController:importRemainingSecrets': mockImportRemainingSecrets,
       'QrSyncController:handleScannedQrPayload': mockHandleScannedQrPayload,
       'QrSyncController:hasPendingSecretImports': mockHasPendingSecretImports,
@@ -141,6 +130,15 @@ jest.mock('../AddDeviceToWallet/DeviceAdded', () => {
   const { View } = jest.requireActual('react-native');
   return () =>
     ReactActual.createElement(View, { testID: 'device-added-loader-screen' });
+});
+
+jest.mock('../AddDeviceToWallet/SyncFailure', () => {
+  const ReactActual = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return () =>
+    ReactActual.createElement(View, {
+      testID: 'add-device-to-wallet-sync-failure-screen',
+    });
 });
 
 const renderWithQrSyncState = (
@@ -339,7 +337,7 @@ describe('QRTabSwitcher', () => {
     });
   });
 
-  it('resets QR sync session when closing scanner during add-device flow', async () => {
+  it('cancels QR sync session when closing scanner during add-device flow', async () => {
     const { UNSAFE_getByType } = renderAddDeviceFlow({
       phase: QrSyncPhases.DISPLAYING_OTP,
       otp: { otp: '123456', deadline: Date.now() + 30_000 },
@@ -348,7 +346,7 @@ describe('QRTabSwitcher', () => {
     fireEvent.press(UNSAFE_getByType(ButtonIcon));
 
     await waitFor(() => {
-      expect(mockResetState).toHaveBeenCalledTimes(1);
+      expect(mockCancelSession).toHaveBeenCalledTimes(1);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
   });
@@ -387,7 +385,7 @@ describe('QRTabSwitcher', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE,
         {
-          initialStep: 1,
+          initialStep: 2,
           qrSyncImport: true,
         },
         { pop: true },
@@ -435,7 +433,7 @@ describe('QRTabSwitcher', () => {
       expect(mockStartExistingUserQrMetadataProvisioning).toHaveBeenCalledTimes(
         1,
       );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET_VIEW);
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalledWith(
@@ -444,61 +442,16 @@ describe('QRTabSwitcher', () => {
     );
   });
 
-  it('shows extension-cancel error sheet when extension ends the session', () => {
-    (useRoute as jest.Mock).mockReturnValue({
-      params: {
-        onScanError: jest.fn(),
-        onScanSuccess: jest.fn(),
-        origin: Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
+  it('shows SyncFailure when the extension cancels the session', () => {
+    const { getByTestId, queryByTestId } = renderAddDeviceFlow({
+      phase: QrSyncPhases.FAILED,
+      error: {
+        code: 'SYNC_REJECTED',
+        message: 'Sync was canceled on the extension.',
       },
     });
 
-    const reactReduxModule = jest.requireMock('react-redux') as {
-      useSelector: jest.Mock;
-    };
-
-    const syncError = {
-      code: 'INVALID_PAYLOAD' as const,
-      message:
-        'QR sync payload must include a primary mnemonic when onboarding is not completed.',
-    };
-
-    let phase: (typeof defaultQrSyncControllerState)['phase'] =
-      QrSyncPhases.AWAITING_SYNC_READY;
-    let error: (typeof defaultQrSyncControllerState)['error'] = null;
-
-    reactReduxModule.useSelector.mockImplementation(
-      (selector: (state: RootState) => unknown) =>
-        selector({
-          engine: {
-            backgroundState: {
-              QrSyncController: {
-                ...defaultQrSyncControllerState,
-                phase,
-                error,
-              },
-            },
-          },
-          onboarding: {
-            completedOnboarding: false,
-          },
-        } as RootState),
-    );
-
-    const { getByTestId, rerender } = renderQrTabSwitcher();
-
-    expect(getByTestId('device-added-loader-screen')).toBeOnTheScreen();
-
-    phase = QrSyncPhases.FAILED;
-    error = syncError;
-    rerender(wrapQrTabSwitcher());
-
-    expect(mockShowExtensionCancelledErrorSheet).toHaveBeenCalledTimes(1);
-    expect(mockShowExtensionCancelledErrorSheet).toHaveBeenCalledWith(
-      expect.anything(),
-      { errorMessage: syncError.message },
-    );
-    // Waiting UI must stay mounted so the cancel sheet is not over the camera.
-    expect(getByTestId('device-added-loader-screen')).toBeOnTheScreen();
+    expect(getByTestId(SYNC_FAILURE_SCREEN_TEST_ID)).toBeOnTheScreen();
+    expect(queryByTestId('device-added-loader-screen')).toBeNull();
   });
 });

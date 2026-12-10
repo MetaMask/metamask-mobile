@@ -354,4 +354,43 @@ describe('executeDeeplinkIntent', () => {
       }),
     );
   });
+
+  it('places a main-stack Browser target above HOME_TABS during startup reset', async () => {
+    const browserParams = {
+      screen: Routes.BROWSER.VIEW,
+      params: {
+        newTabUrl: 'https://example.com/dapp',
+        linkType: 'external',
+        timestamp: 789,
+      },
+    };
+    const intent: DeeplinkIntent = {
+      target: {
+        type: 'main-stack',
+        routeName: Routes.BROWSER.HOME,
+        params: browserParams,
+      },
+    };
+
+    await expect(executeStartupDeeplinkIntent(intent)).resolves.toBe(true);
+
+    expect(mockReset).toHaveBeenCalledWith(
+      buildHomeNavResetState({
+        index: 1,
+        routes: [
+          {
+            name: Routes.HOME_TABS,
+            state: {
+              index: 0,
+              routes: [{ name: Routes.WALLET.HOME }],
+            },
+          },
+          {
+            name: Routes.BROWSER.HOME,
+            params: browserParams,
+          },
+        ],
+      }),
+    );
+  });
 });

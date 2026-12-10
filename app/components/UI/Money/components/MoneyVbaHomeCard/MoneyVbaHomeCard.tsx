@@ -25,7 +25,6 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
-  shouldShowVbaSplash,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { selectMoneyMovementNeobank } from '../../../../../selectors/featureFlagController/moneyAccount';
 import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
@@ -143,10 +142,10 @@ const tryOpenSyncVbaHomeCard = (
     return true;
   }
 
-  // Users with no local onboarding record get the splash straight away. The
-  // loading screen shows it and resolves status behind it, so the card never
-  // waits first.
-  if (variant === 'get_started' && shouldShowVbaSplash()) {
+  // Always open the loading screen from get_started so VbaOnboardingLoading
+  // owns hydration (and decides splash vs fox from shouldShowVbaSplash)
+  // instead of waiting on the home card CTA.
+  if (variant === 'get_started') {
     openVbaEntry(navigation, { source });
     return true;
   }
@@ -217,12 +216,15 @@ const MoneyVbaHomeCard = ({
   variant,
   sourceCurrency,
   onDismiss,
+  onRoutingChange,
 }: {
   variant: MoneyVbaHomeCardVariant;
   /** Market currency serving the user, when one resolved. */
   sourceCurrency?: VbaSourceCurrency;
   /** Called after the dismissible variant hides itself. */
   onDismiss?: () => void;
+  /** Called when the CTA starts and stops resolving its destination. */
+  onRoutingChange?: (isRouting: boolean) => void;
 }) => {
   const tw = useTailwind();
   const config = MONEY_VBA_HOME_CARD_CONFIG[variant];
@@ -287,9 +289,14 @@ const MoneyVbaHomeCard = ({
 
     hasPendingCtaOpenRef.current = true;
     setIsRouting(true);
+    onRoutingChange?.(true);
     try {
       const resolved = await resolveVbaOnboarding(config.source);
-      if (!isMountedRef.current) {
+      // Navigate only while Money home is in front. The card may have
+      // unmounted (resolving can change the state that picks it), or the user
+      // may have switched tabs while it stayed mounted.
+      if (!navigation.isFocused()) {
+        endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
         return;
       }
       navigateResolvedVbaHomeCard({
@@ -308,20 +315,24 @@ const MoneyVbaHomeCard = ({
           data: { source: config.source },
         },
       });
-      if (isMountedRef.current) {
+      if (navigation.isFocused()) {
         endVbaCufJourney(false, VBA_CUF_END_REASON.ERROR);
         navigateToVbaOnboardingDestination(navigation, 'error');
+      } else {
+        endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
       }
     } finally {
       hasPendingCtaOpenRef.current = false;
       if (isMountedRef.current) {
         setIsRouting(false);
       }
+      onRoutingChange?.(false);
     }
   }, [
     chooseCurrency,
     config,
     navigation,
+    onRoutingChange,
     openSupportWithConsent,
     sourceCurrency,
     trackButtonClicked,
@@ -363,7 +374,7 @@ const MoneyVbaHomeCard = ({
     <ButtonBase
       size={ButtonBaseSize.Lg}
       isFullWidth
-      twClassName={cta.className}
+      className={cta.className}
       textClassName={() => cta.textClassName}
       isLoading={isRouting}
       onPress={handleCtaPress}
@@ -410,7 +421,7 @@ const MoneyVbaHomeCard = ({
   return (
     <Box
       testID={testIds.CONTAINER}
-      twClassName="mx-4 mt-2 rounded-2xl bg-muted p-4"
+      className="mx-4 mt-2 rounded-2xl bg-muted p-4"
     >
       <LinearGradient
         colors={HERO_GRADIENT_COLORS}
@@ -421,7 +432,7 @@ const MoneyVbaHomeCard = ({
       >
         {hero}
       </LinearGradient>
-      <Box twClassName="gap-1 py-4">
+      <Box className="gap-1 py-4">
         <MarketingMomentTitle
           variant={TextVariant.DisplayMd}
           color={TextColor.TextDefault}
@@ -442,20 +453,20 @@ const MoneyVbaHomeCard = ({
         </Text>
       </Box>
       {config.isDismissible ? (
-        <Box twClassName="flex-row gap-3">
-          <Box twClassName="flex-1">
+        <Box className="flex-row gap-3">
+          <Box className="flex-1">
             <ButtonBase
               size={ButtonBaseSize.Lg}
               isFullWidth
-              twClassName="bg-muted"
-              textProps={{ twClassName: 'text-default' }}
+              className="bg-muted"
+              textProps={{ className: 'text-default' }}
               onPress={handleDismissPress}
               testID={testIds.DISMISS_BUTTON}
             >
               {strings(`${config.i18nPrefix}.dismiss`)}
             </ButtonBase>
           </Box>
-          <Box twClassName="flex-1">{ctaButton}</Box>
+          <Box className="flex-1">{ctaButton}</Box>
         </Box>
       ) : (
         ctaButton

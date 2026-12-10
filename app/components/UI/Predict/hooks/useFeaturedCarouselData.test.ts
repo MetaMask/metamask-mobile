@@ -2,8 +2,18 @@ import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
+import Logger from '../../../../util/Logger';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { useFeaturedCarouselData } from './useFeaturedCarouselData';
 import { type PredictMarket, type PredictOutcome, Recurrence } from '../types';
+
+// These suites opt out of retries via the QueryClient defaults, but Predict
+// queries set their own `retry` rule, which takes precedence. Disable it so
+// failures surface on the first attempt.
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
 
 let mockUpDownEnabled = true;
 
@@ -274,5 +284,22 @@ describe('useFeaturedCarouselData', () => {
     });
 
     expect(result.current.markets).toHaveLength(2);
+  });
+
+  it('does not log edge blocks to Logger.error', async () => {
+    const { Wrapper } = createWrapper();
+    mockGetCarouselMarkets.mockRejectedValueOnce(
+      new PolymarketEdgeBlockedError(451),
+    );
+
+    const { result } = renderHook(() => useFeaturedCarouselData(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toContain('451');
+    });
+
+    expect(Logger.error).not.toHaveBeenCalled();
   });
 });

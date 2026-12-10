@@ -8,7 +8,7 @@ import { useQuery } from '@metamask/react-data-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../Money/queryKeys';
 import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
-import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import { FundingStatus, CardFundingToken } from '../types';
 import { getAssetBalanceKey } from '../util/getAssetBalanceKey';
 import { useTokensWithBalance } from '../../Bridge/hooks/useTokensWithBalance';
@@ -330,7 +330,7 @@ export const useAssetBalances = (
       : undefined;
   }, [exchangeRateQuery.data]);
 
-  const moneyAccountAddress = useSelector(selectPrimaryMoneyAccount)?.address;
+  const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);
   // Same query the Money tab observes, so this adds no second balance fetch
   // while that tab is already polling. `withdrawableMusd` is vault vmUSD valued
   // in mUSD — the asset the card spends — and excludes liquid mUSD.

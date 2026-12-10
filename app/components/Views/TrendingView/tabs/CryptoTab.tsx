@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { Box, SectionDivider } from '@metamask/design-system-react-native';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { strings } from '../../../../../locales/i18n';
 import ExploreScroll from '../components/ExploreScroll';
+import { useExploreActiveTab } from '../ExploreActiveTabContext';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import TopTradersSection from '../../Homepage/Sections/TopTraders/TopTradersSection';
 import type { TabProps } from '../hooks/useExploreRefresh';
@@ -28,6 +30,12 @@ import {
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import type { TrendingAsset } from '@metamask/assets-controllers';
+import {
+  PredictCryptoCarousel,
+  selectPredictAvailability,
+  usePredictEntryActions,
+} from '../../../UI/PredictNext';
+import { navigateToExplorePredictionsList } from '../feeds/predictions/predictionsNavigation';
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -38,6 +46,8 @@ const CryptoTabContent: React.FC<TabProps> = ({
   refreshing,
   onRefresh,
 }) => {
+  const isScreenFocused = useIsFocused();
+  const activeExploreTab = useExploreActiveTab();
   const isTopTradersEnabled = useSelector(selectSocialLeaderboardEnabled);
   const networkTier = useNetworkTier();
   const hardwareTier = useMemo(() => getHardwareTier(), []);
@@ -86,20 +96,39 @@ const CryptoTabContent: React.FC<TabProps> = ({
     setFeedActivePillKey(effectiveActiveCryptoPillKey);
   }, [effectiveActiveCryptoPillKey]);
 
-  const topTraders = useMemo(
-    () =>
-      showTopTraders ? (
-        <>
-          <Box twClassName="pb-1">
-            <TopTradersSection
-              source="explore_crypto"
-              prefetchProfiles={prefetchTraderProfiles}
-            />
-          </Box>
-          <SectionDivider />
-        </>
-      ) : null,
-    [showTopTraders, prefetchTraderProfiles],
+  const isPredictEnabled = useSelector(selectPredictAvailability);
+  const { openPredict } = usePredictEntryActions();
+  const listHeader = useMemo(
+    () => (
+      <>
+        {isPredictEnabled ? (
+          <PredictCryptoCarousel
+            refresh={refresh}
+            onViewAll={() =>
+              navigateToExplorePredictionsList(openPredict, 'crypto')
+            }
+          />
+        ) : null}
+        {showTopTraders ? (
+          <>
+            <Box className="pb-1">
+              <TopTradersSection
+                source="explore_crypto"
+                prefetchProfiles={prefetchTraderProfiles}
+              />
+            </Box>
+            <SectionDivider />
+          </>
+        ) : null}
+      </>
+    ),
+    [
+      isPredictEnabled,
+      openPredict,
+      prefetchTraderProfiles,
+      refresh,
+      showTopTraders,
+    ],
   );
 
   if (!showTokensSection) {
@@ -108,9 +137,10 @@ const CryptoTabContent: React.FC<TabProps> = ({
         <ExploreScroll
           refreshing={refreshing}
           onRefresh={onRefresh}
+          isActive={isScreenFocused && activeExploreTab === 'Crypto'}
           testID={TrendingViewSelectorsIDs.EXPLORE_CRYPTO_SCROLL_VIEW}
         >
-          {topTraders}
+          {listHeader}
         </ExploreScroll>
       </View>
     );
@@ -130,9 +160,10 @@ const CryptoTabContent: React.FC<TabProps> = ({
         idPrefix="tokens"
         testIdPrefix="crypto-tokens"
         listTestId="crypto-tokens-list"
-        ListHeaderComponent={topTraders}
+        ListHeaderComponent={listHeader}
         refreshing={refreshing}
         onRefresh={onRefresh}
+        isActive={isScreenFocused && activeExploreTab === 'Crypto'}
         testID={TrendingViewSelectorsIDs.EXPLORE_CRYPTO_SCROLL_VIEW}
       />
     </View>

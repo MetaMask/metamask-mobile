@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ScrollView, type LayoutChangeEvent } from 'react-native';
 import {
   Box,
@@ -6,13 +6,13 @@ import {
   Skeleton,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { PredictEventCard } from '../../../events/cards';
 import type {
   PredictEvent,
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
+import { HomeEventCard } from './HomeEventCard';
 
 // The small game card is a 190x134pt tile.
 const CARD_WIDTH = 190;
@@ -46,7 +46,7 @@ interface HomeSportsSectionProps {
  * header keeps its own 16pt padding. Skeleton cards of the same size stand in
  * while loading, and nothing renders once loaded without an Event.
  */
-export const HomeSportsSection = ({
+const HomeSportsSectionComponent = ({
   id,
   title,
   events,
@@ -57,6 +57,7 @@ export const HomeSportsSection = ({
   onLayout,
 }: HomeSportsSectionProps) => {
   const tw = useTailwind();
+  const contentContainerStyle = useMemo(() => tw.style('px-4 gap-3'), [tw]);
   const testIds = PredictHomeTestIds.gamesRow(id);
 
   if (!isLoading && events.length === 0) {
@@ -64,11 +65,11 @@ export const HomeSportsSection = ({
   }
 
   return (
-    <Box testID={testIds.ROW} twClassName="-mx-4 gap-4" onLayout={onLayout}>
+    <Box testID={testIds.ROW} className="-mx-4 gap-4" onLayout={onLayout}>
       <SectionHeader
         testID={testIds.HEADER}
         title={title}
-        twClassName="py-0"
+        className="py-0"
         {...(onOpen
           ? {
               isInteractive: true,
@@ -81,7 +82,7 @@ export const HomeSportsSection = ({
         testID={testIds.LIST}
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={tw.style('px-4 gap-3')}
+        contentContainerStyle={contentContainerStyle}
       >
         {isLoading
           ? Array.from({ length: SKELETON_COUNT }, (_, index) => (
@@ -89,16 +90,16 @@ export const HomeSportsSection = ({
                 key={index}
                 width={CARD_WIDTH}
                 height={CARD_HEIGHT}
-                twClassName="rounded-2xl"
+                twClassName="rounded-[20px]"
                 testID={testIds.SKELETON}
               />
             ))
           : events.map((event) => (
-              <PredictEventCard
+              <HomeEventCard
                 key={event.id}
                 event={event}
                 variant="small"
-                onPress={() => onOpenEvent(event)}
+                onOpenEvent={onOpenEvent}
                 onOrder={onOrder}
               />
             ))}
@@ -106,3 +107,6 @@ export const HomeSportsSection = ({
     </Box>
   );
 };
+
+export const HomeSportsSection = React.memo(HomeSportsSectionComponent);
+HomeSportsSection.displayName = 'HomeSportsSection';

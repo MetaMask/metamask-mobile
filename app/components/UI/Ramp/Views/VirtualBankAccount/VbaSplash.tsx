@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   titleNextLine: { marginTop: 0 },
   description: {
     maxWidth: 336,
-    // eslint-disable-next-line design-system/spacing-grid -- 10px gap under the title is from the design preview
+    // eslint-disable-next-line @metamask/design-tokens/spacing-grid -- 10px gap under the title is from the design preview
     marginTop: 10,
     textAlign: 'center',
     lineHeight: 24,
@@ -321,6 +321,11 @@ const VbaSplash = ({
               style: styles.buttonText,
             }}
             spinnerProps={SPINNER_PROPS}
+            // The loading state toggles whether Fabric flattens the button's
+            // content row. If that lands in the same commit that removes the
+            // screen (tapping Get started triggers navigation), Android crashes
+            // re-parenting the label ("The specified child already has a parent").
+            contentWrapperProps={{ collapsable: false }}
             onPress={onGetStarted}
             testID={VbaSplashSelectorsIDs.CTA_BUTTON}
           >

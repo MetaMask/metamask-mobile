@@ -574,9 +574,24 @@ describe('getTransactionControllerHooks', () => {
       type: TransactionType.predictWithdraw,
     };
 
-    const PAYMENT_TOKEN = {
+    const REQUIRED_TOKEN = {
       address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
       chainId: '0x1',
+      skipIfBalance: false,
+    };
+
+    const PAYMENT_TOKEN = {
+      assetId: `eip155:1/erc20:${REQUIRED_TOKEN.address}`,
+    };
+
+    const ARBITRUM_USDC_ASSET_ID =
+      'eip155:42161/erc20:0x4444444444444444444444444444444444444444';
+    const MONAD_CHAIN_ID: Hex = '0x8f';
+    const MUSD_ADDRESS: Hex = '0x3333333333333333333333333333333333333333';
+    const MONEY_ACCOUNT_WITHDRAW_TX: TransactionMeta = {
+      ...MOCK_TRANSACTION_META,
+      chainId: MONAD_CHAIN_ID,
+      type: TransactionType.moneyAccountWithdraw,
     };
 
     beforeEach(() => {
@@ -615,7 +630,8 @@ describe('getTransactionControllerHooks', () => {
           isPostQuote: true,
           paymentToken: PAYMENT_TOKEN,
           quotes: [],
-          sourceAmounts: [{ targetTokenAddress: PAYMENT_TOKEN.address }],
+          sourceAmounts: [{ targetTokenAddress: REQUIRED_TOKEN.address }],
+          tokens: [REQUIRED_TOKEN],
         }),
       );
 
@@ -631,6 +647,7 @@ describe('getTransactionControllerHooks', () => {
           paymentToken: PAYMENT_TOKEN,
           quotes: [],
           sourceAmounts: [],
+          tokens: [REQUIRED_TOKEN],
         }),
       );
 
@@ -663,11 +680,90 @@ describe('getTransactionControllerHooks', () => {
           isPostQuote: true,
           paymentToken: PAYMENT_TOKEN,
           quotes: [{ strategy: 'relay' }],
-          sourceAmounts: [{ targetTokenAddress: PAYMENT_TOKEN.address }],
+          sourceAmounts: [{ targetTokenAddress: REQUIRED_TOKEN.address }],
+          tokens: [REQUIRED_TOKEN],
         }),
       );
 
       const result = await hooks.publish?.(PREDICT_WITHDRAW_TX);
+
+      expect(result).toStrictEqual({ transactionHash: undefined });
+    });
+
+    it('throws for money account withdraw without quotes when paymentToken differs from required token', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: { assetId: ARBITRUM_USDC_ASSET_ID },
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [
+            {
+              address: MUSD_ADDRESS,
+              chainId: MONAD_CHAIN_ID,
+              skipIfBalance: false,
+            },
+          ],
+        }),
+      );
+
+      await expect(hooks.publish?.(MONEY_ACCOUNT_WITHDRAW_TX)).rejects.toThrow(
+        'MetaMask Pay: Cannot submit without quote',
+      );
+    });
+
+    it('throws for money account withdraw without quotes when paymentToken is set but required tokens are empty', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: { assetId: ARBITRUM_USDC_ASSET_ID },
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [],
+        }),
+      );
+
+      await expect(hooks.publish?.(MONEY_ACCOUNT_WITHDRAW_TX)).rejects.toThrow(
+        'MetaMask Pay: Cannot submit without quote',
+      );
+    });
+
+    it('throws for post-quote withdraw without quotes when paymentToken is non-EVM', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: {
+            assetId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501',
+          },
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [REQUIRED_TOKEN],
+        }),
+      );
+
+      await expect(hooks.publish?.(PREDICT_WITHDRAW_TX)).rejects.toThrow(
+        'MetaMask Pay: Cannot submit without quote',
+      );
+    });
+
+    it('does not throw for direct same-token money account withdraw', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: { assetId: `eip155:143/erc20:${MUSD_ADDRESS}` },
+          quotes: [{ strategy: 'none' }],
+          sourceAmounts: [],
+          tokens: [
+            {
+              address: MUSD_ADDRESS,
+              chainId: MONAD_CHAIN_ID,
+              skipIfBalance: false,
+            },
+          ],
+        }),
+      );
+
+      const result = await hooks.publish?.(MONEY_ACCOUNT_WITHDRAW_TX);
 
       expect(result).toStrictEqual({ transactionHash: undefined });
     });

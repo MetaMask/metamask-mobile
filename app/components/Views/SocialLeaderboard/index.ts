@@ -6,6 +6,7 @@ import SocialPostComposerViewScreen from './SocialPostComposerView/SocialPostCom
 import MyProfileViewScreen from './MyProfileView';
 import FollowConnectionsViewScreen from './FollowConnectionsView';
 import ProfilesToFollowViewScreen from './ProfilesToFollowView';
+import TraderSearchViewScreen from './TraderSearchView';
 import ManageProfileViewScreen, {
   ManageProfileTextEditorView as ManageProfileTextEditorViewScreen,
   ManageProfileTradingActivityView as ManageProfileTradingActivityViewScreen,
@@ -31,6 +32,7 @@ export const FollowConnectionsView = withSocialAccountGate(
 export const ProfilesToFollowView = withSocialAccountGate(
   ProfilesToFollowViewScreen,
 );
+export const TraderSearchView = withSocialAccountGate(TraderSearchViewScreen);
 export const ManageProfileView = withSocialAccountGate(
   withPortfolioBalanceProviders(ManageProfileViewScreen),
 );
@@ -66,3 +68,4 @@ export { default as FeedView } from './FeedView';
 export { default as PositionDetailsSheet } from './PositionDetailsSheet';
 export { default as TradingSignalsSetupBottomSheet } from './components/TradingSignalsSetupBottomSheet';
 export { default as TraderPreviewSheet } from './TraderPreviewSheet';
+export { default as ProfileGateSheet } from './ProfileGateSheet';

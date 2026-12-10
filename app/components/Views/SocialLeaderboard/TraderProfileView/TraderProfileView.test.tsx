@@ -422,6 +422,7 @@ let mockPositionsResult: UseTraderPositionsResult = {
   openError: null,
   closedError: null,
   refetch: mockRefetchPositions,
+  refetchOpen: mockRefetchPositions,
 };
 
 jest.mock('./hooks', () => ({
@@ -504,6 +505,7 @@ describe('TraderProfileView', () => {
       openError: null,
       closedError: null,
       refetch: mockRefetchPositions,
+      refetchOpen: mockRefetchPositions,
     };
     mockPostsResult = {
       posts: [],
@@ -1276,43 +1278,48 @@ describe('TraderProfileView', () => {
   });
 
   describe('sort button', () => {
-    it('renders with default Value label on the Open tab', () => {
+    it('renders with default Recent label on the Open tab', () => {
       renderWithProvider(<TraderProfileView />);
       openPositionsTab();
 
       expect(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       ).toBeOnTheScreen();
-      expect(screen.getByText('Value')).toBeOnTheScreen();
+      expect(screen.getByText('Recent')).toBeOnTheScreen();
     });
 
-    it('cycles Open tab sort Value -> P&L % -> Recent -> Value on consecutive taps', () => {
+    it('cycles Open tab sort Recent -> Value -> P&L % -> Recent on consecutive taps', () => {
       renderWithProvider(<TraderProfileView />);
       openPositionsTab();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
+      expect(screen.getByText('Value')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      );
       expect(screen.getByText('P&L %')).toBeOnTheScreen();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
       expect(screen.getByText('Recent')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
-      );
-      expect(screen.getByText('Value')).toBeOnTheScreen();
     });
 
-    it('defaults Closed tab sort to Top Trades and cycles Top Trades -> P&L % -> Recent -> Top Trades', () => {
+    it('defaults Closed tab sort to Recent and cycles Recent -> Top Trades -> P&L % -> Recent', () => {
       mockPositionsResult.closedPositions = fixtureClosedPositions;
       renderWithProvider(<TraderProfileView />);
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
       );
 
+      expect(screen.getByText('Recent')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      );
       expect(screen.getByText('Top Trades')).toBeOnTheScreen();
 
       fireEvent.press(
@@ -1324,11 +1331,6 @@ describe('TraderProfileView', () => {
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
       expect(screen.getByText('Recent')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
-      );
-      expect(screen.getByText('Top Trades')).toBeOnTheScreen();
     });
 
     it('preserves independent sort state when switching between tabs', () => {
@@ -1340,27 +1342,27 @@ describe('TraderProfileView', () => {
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
+      expect(screen.getByText('Value')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
+      );
+      expect(screen.getByText('Recent')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      );
+      expect(screen.getByText('Top Trades')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_OPEN),
+      );
+      expect(screen.getByText('Value')).toBeOnTheScreen();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
       );
       expect(screen.getByText('Top Trades')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
-      );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_OPEN),
-      );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
-      );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
       expect(mockPlaySelection).toHaveBeenCalledTimes(5);
     });
 

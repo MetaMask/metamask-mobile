@@ -118,6 +118,7 @@ import type { AgenticCliDashboardWebviewParams } from '../../components/Views/Ag
 import type { MoneyDeeplinkModalParams } from '../../components/UI/Money/components/MoneyDeeplinkModal/MoneyDeeplinkModal';
 import type { TradingSignalsSetupParams } from '../../components/Views/SocialLeaderboard/components/TradingSignalsSetupBottomSheet/TradingSignalsSetupBottomSheet';
 import type { PositionDetailsSheetParams } from '../../components/Views/SocialLeaderboard/PositionDetailsSheet/PositionDetailsSheet.types';
+import type { SocialMarkersBottomSheetParams } from '../../components/UI/Charts/socialMarkers/SocialMarkersBottomSheet/SocialMarkersBottomSheet.types';
 import type { ExploreSearchRouteParams } from '../../components/Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen.types';
 import type { ExploreFeedRouteParams } from '../../components/Views/TrendingView/TrendingView';
 
@@ -915,6 +916,7 @@ export type RootStackParamList = {
   MoneySplash: MoneyNavigationParamList['MoneySplash'];
   MoneyFirstTimeDeposit: MoneyNavigationParamList['MoneyFirstTimeDeposit'];
   MoneyEarnings: MoneyNavigationParamList['MoneyEarnings'];
+  MoneyMfaIntro: MoneyNavigationParamList['MoneyMfaIntro'];
   MoneyPotentialEarnings: MoneyNavigationParamList['MoneyPotentialEarnings'];
   MoneyTransactionDetails: MoneyNavigationParamList['MoneyTransactionDetails'];
   MoneyCardTransactionDetails: MoneyNavigationParamList['MoneyCardTransactionDetails'];
@@ -1086,8 +1088,23 @@ export type RootStackParamList = {
          * as `onboarding_trigger` and never changes the flow.
          */
         trigger?: SocialOnboardingTrigger;
+        /**
+         * Set when the contextual gate sheet (TSA-1925, Variant B) sent the
+         * user here. `path` is the choice made on the sheet: onboarding opens
+         * on the username step, or starts X sign-in straight away. Going back
+         * from X returns to the sheet.
+         */
+        entry?: 'gate_sheet';
+        path?: 'manual' | 'x';
+        /** The trader the tapped action targets, to reopen the sheet. */
+        targetUsername?: string;
       }
     | undefined;
+  SocialProfileGateSheet: {
+    trigger: SocialOnboardingTrigger;
+    /** Handle without the `@`. Worded generically when absent. */
+    targetUsername?: string;
+  };
   MyProfileView: SocialV1ProfileViewParams | undefined;
   SocialV1ProfileView: SocialV1ProfileViewParams | undefined;
   FollowConnectionsView: {
@@ -1096,6 +1113,7 @@ export type RootStackParamList = {
     addressOrId?: string;
   };
   ProfilesToFollowView: undefined;
+  TraderSearchView: undefined;
   ManageProfileView: undefined;
   ManageProfileTextEditorView: {
     field: 'displayName' | 'handle' | 'bio' | 'socials';
@@ -1119,6 +1137,7 @@ export type RootStackParamList = {
   SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
   SocialTraderPreviewSheet: { traderId: string; positionId?: string };
+  SocialChartMarkersSheet: SocialMarkersBottomSheetParams;
 
   // Misc routes
   MoreTokenActionsMenu: MoreTokenActionsMenuParams;

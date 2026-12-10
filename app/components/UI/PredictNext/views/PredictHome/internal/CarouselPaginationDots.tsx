@@ -25,7 +25,7 @@ export const CarouselPaginationDots = ({
   return (
     <Box
       testID={testID}
-      twClassName="flex-row justify-center items-center gap-1 px-2 py-2"
+      className="flex-row items-center justify-center gap-1 p-2"
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"

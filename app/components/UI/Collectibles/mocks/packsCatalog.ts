@@ -1,4 +1,5 @@
 import type { CatalogPack, PackCategoryMapping } from '../types/packs';
+import { mockArtworkBaseUrl } from './artwork';
 
 export const mockCatalogPacks: CatalogPack[] = [
   {
@@ -6,6 +7,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Lorem ipsum',
     openedCount: 48210,
     priceUsd: 25,
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-core.webp`,
     isMachineOpen: true,
   },
   {
@@ -13,6 +15,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Consectetur adipiscing',
     openedCount: 21500,
     priceUsd: 25,
+    imageUrl: `${mockArtworkBaseUrl}/one-piece-charged.webp`,
     isMachineOpen: true,
   },
   {
@@ -20,6 +23,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Tempor incididunt',
     openedCount: 19999,
     priceUsd: 50,
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-charged.webp`,
     isMachineOpen: true,
   },
   {
@@ -27,6 +31,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Magna aliqua',
     openedCount: 12345,
     priceUsd: 10,
+    imageUrl: `${mockArtworkBaseUrl}/sports-core.webp`,
     isMachineOpen: true,
   },
   {
@@ -34,6 +39,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Veniam quis nostrud',
     openedCount: 9870,
     priceUsd: 100,
+    imageUrl: `${mockArtworkBaseUrl}/watches-iconic.webp`,
     isMachineOpen: true,
   },
   {
@@ -41,6 +47,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Laboris nisi',
     openedCount: 6789,
     priceUsd: 15,
+    imageUrl: `${mockArtworkBaseUrl}/disney-lorcana-charged.webp`,
     isMachineOpen: true,
   },
   {
@@ -48,6 +55,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Reprehenderit in voluptate velit esse cillum dolore',
     openedCount: 4321,
     priceUsd: 50,
+    imageUrl: `${mockArtworkBaseUrl}/one-piece-supreme.webp`,
     isMachineOpen: true,
   },
   {
@@ -55,6 +63,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Fugiat nulla pariatur',
     openedCount: 2500,
     priceUsd: 5,
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-paragon.webp`,
     isMachineOpen: true,
   },
   {
@@ -62,6 +71,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Occaecat cupidatat',
     openedCount: 1234,
     priceUsd: 75,
+    imageUrl: `${mockArtworkBaseUrl}/sports-iconic.webp`,
     isMachineOpen: true,
   },
   {
@@ -69,6 +79,7 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Non proident',
     openedCount: 567,
     priceUsd: 25,
+    imageUrl: `${mockArtworkBaseUrl}/anime-amped.webp`,
     isMachineOpen: true,
   },
   {
@@ -76,12 +87,14 @@ export const mockCatalogPacks: CatalogPack[] = [
     name: 'Sunt in culpa',
     openedCount: 321,
     priceUsd: 20,
+    imageUrl: `${mockArtworkBaseUrl}/riftbound-charged.webp`,
     isMachineOpen: false,
   },
   {
     code: 'pack-12',
     name: 'Officia deserunt',
     openedCount: 89,
+    imageUrl: `${mockArtworkBaseUrl}/pokemon-supreme.webp`,
     isMachineOpen: true,
   },
 ];

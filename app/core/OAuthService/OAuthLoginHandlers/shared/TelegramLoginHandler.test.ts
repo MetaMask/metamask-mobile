@@ -199,6 +199,38 @@ describe('TelegramLoginHandler', () => {
   });
 
   describe('login', () => {
+    it('sends the provided nonce as the OIDC nonce and keeps state random', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?ok=1',
+      });
+
+      await handler.login('caller-nonce');
+
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const parsedAuthorizationUrl = new URL(authorizationUrl);
+      expect(parsedAuthorizationUrl.searchParams.get('nonce')).toBe(
+        'caller-nonce',
+      );
+      expect(parsedAuthorizationUrl.searchParams.get('state')).toBe(
+        'fixed-telegram-nonce',
+      );
+    });
+
+    it('omits the nonce query param when none is provided', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?ok=1',
+      });
+
+      await handler.login();
+
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      expect(new URL(authorizationUrl).searchParams.has('nonce')).toBe(false);
+    });
+
     it('returns code challenge and metadata after auth session', async () => {
       (openAuthSessionAsync as jest.Mock).mockResolvedValue({
         type: 'success',
@@ -303,6 +335,44 @@ describe('TelegramLoginHandler', () => {
       ).rejects.toMatchObject({
         code: OAuthErrorType.AuthServerError,
       });
+    });
+
+    it('exposes the trimmed Telegram id_token as provider_id_token', async () => {
+      const verifyJwt = makeJwt({ idp_sub: 'tg-handle' });
+      const hydraAccess = 'hydra-access-trim';
+
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            token: verifyJwt,
+            id_token: '  telegram-id-token \n',
+            expires_in: 3600,
+            profile: {},
+          }),
+          { status: 200 },
+        ),
+      );
+      fetchSpy.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: hydraAccess,
+            expires_in: 3600,
+            scope: 'openid',
+            token_type: 'Bearer',
+          }),
+          { status: 200 },
+        ),
+      );
+      getAuthTokensSpy.mockResolvedValueOnce(
+        createMockAuthResponse({ id_token: 'final-id', access_token: 'a' }),
+      );
+
+      const out = await handler.getAuthTokens(
+        codeVerifierOnly,
+        baseOptions.authServerUrl,
+      );
+
+      expect(out.provider_id_token).toBe('telegram-id-token');
     });
 
     it('throws when Hydra JSON has no access_token', async () => {

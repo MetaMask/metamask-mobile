@@ -177,6 +177,7 @@ export class EngineService {
       name: TraceName.EngineInitialization,
       op: TraceOperation.EngineInitialization,
       parentContext: getUIStartupSpan(),
+      parentTraceName: TraceName.UIStartup,
       tags: getTraceTags(reduxState),
     });
 

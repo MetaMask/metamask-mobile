@@ -88,3 +88,58 @@ export const KALSHI_STATIC_VENUE_CATALOG = {
     ],
   },
 } as const;
+
+/**
+ * The Kalshi catalog once the API serves the crypto Up/Down Feed (PRED-1600,
+ * va-mmcx-predict-api PR #123). Home has no Crypto section: Live now reads
+ * `crypto-up-down-live` then `live-games`, so the 15-minute windows show
+ * first, then the live Games, and the Categories add `crypto`, whose Feed Screen (with
+ * the `Coin` icon) shows the live windows above the standard `crypto` Feed.
+ * Kept apart from `KALSHI_STATIC_VENUE_CATALOG`, whose Home sections tests
+ * read by position.
+ */
+export const KALSHI_CRYPTO_UP_DOWN_CATALOG = {
+  ...KALSHI_STATIC_VENUE_CATALOG,
+  feeds: {
+    ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+    'live-games': 'sports-live-games',
+    trending: 'trending',
+    crypto: 'crypto',
+    'crypto-up-down-live': 'crypto-up-down-live',
+  },
+  categories: [...KALSHI_STATIC_VENUE_CATALOG.categories, 'crypto'],
+  screens: [
+    ...KALSHI_STATIC_VENUE_CATALOG.screens,
+    {
+      id: 'trending',
+      title: 'Trending',
+      tabs: [{ id: 'all', title: 'All', feed: 'trending' }],
+    },
+    {
+      id: 'crypto',
+      title: 'Crypto',
+      icon: 'Coin',
+      tabs: [{ id: 'all', title: 'All', feed: 'crypto' }],
+    },
+  ],
+  home: {
+    sections: [
+      {
+        kind: 'trending',
+        sources: ['crypto-up-down-live', 'live-games'],
+        title: 'Live now',
+        limit: 5,
+        screen: 'sports',
+      },
+      { kind: 'categories' },
+      {
+        kind: 'feed-preview',
+        id: 'trending',
+        title: 'Trending',
+        feed: 'trending',
+        limit: 5,
+        screen: 'trending',
+      },
+    ],
+  },
+} as const;

@@ -1758,6 +1758,37 @@ describe('useAutomaticTransactionPayToken', () => {
       });
     });
 
+    it('selects the highest balance token over a zero-balance preferred token for membership subscription deposits', () => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: transactionIdMock,
+        type: TransactionType.membershipSubscription,
+        txParams: { from: '0xdc47789de4ceff0e8fe9d15d728af7f17550c164' },
+      } as never);
+      selectMetaMaskPayTokensFlagsMock.mockReturnValue(musdPreferredFlags);
+
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            fiat: { balance: 50 },
+          },
+          {
+            address: MUSD_TOKEN_ADDRESS,
+            chainId: CHAIN_IDS.MONAD,
+            fiat: { balance: 0 },
+          },
+        ] as AssetType[],
+        hasTokens: true,
+      });
+
+      runHook();
+
+      expect(setPayTokenMock).toHaveBeenCalledWith({
+        assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
+      });
+    });
+
     it('does not select a token when every balance is zero', () => {
       selectMetaMaskPayTokensFlagsMock.mockReturnValue(musdPreferredFlags);
 

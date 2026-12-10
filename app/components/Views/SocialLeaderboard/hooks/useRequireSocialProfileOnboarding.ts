@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import ReduxService from '../../../../core/redux/ReduxService';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import Routes from '../../../../constants/navigation/Routes';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
 import {
   SocialEvent,
@@ -10,6 +10,8 @@ import {
   type SocialGate,
 } from '../analytics/socialEvents';
 import { isSocialProfileOnboardingRequired } from '../navigation/resolveSocialPostComposerWallet';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
+import { setPendingSocialEntry } from '../terms/socialTermsAcceptance';
 
 export interface UseRequireSocialProfileOnboardingOptions {
   /**
@@ -30,10 +32,30 @@ export interface UseRequireSocialProfileOnboardingResult {
   /**
    * @param gate - The gated action the user tapped. Passed to onboarding so
    * analytics knows what opened it.
+   * @param onAccepted - Runs the blocked action again once the user has
+   * created a profile, so they land where they tapped.
    * @returns `true` when the caller may continue.
    */
-  ensureSocialProfileOnboarding: (gate: SocialGate) => boolean;
+  ensureSocialProfileOnboarding: (
+    gate: SocialGate,
+    onAccepted?: () => void,
+  ) => boolean;
 }
+
+/**
+ * Reads the linked wallet from the store at call time. A resumed action runs
+ * the callback it captured before onboarding, whose hook value predates the new
+ * profile and would send the user back to onboarding.
+ */
+const readLiveLinkedAddress = (fallback: string | null): string | null => {
+  try {
+    return selectProfileControllerLinkedEvmAddress(
+      ReduxService.store.getState(),
+    );
+  } catch {
+    return fallback;
+  }
+};
 
 /**
  * Redirects users without an onboarding-linked wallet to social profile
@@ -52,8 +74,12 @@ export const useRequireSocialProfileOnboarding = ({
   );
 
   const ensureSocialProfileOnboarding = useCallback(
-    (gate: SocialGate) => {
-      if (!isSocialProfileOnboardingRequired(linkedAccountAddress)) {
+    (gate: SocialGate, onAccepted?: () => void) => {
+      if (
+        !isSocialProfileOnboardingRequired(
+          readLiveLinkedAddress(linkedAccountAddress),
+        )
+      ) {
         return true;
       }
 
@@ -64,8 +90,10 @@ export const useRequireSocialProfileOnboarding = ({
         ...(gate.tradeType ? { trade_type: gate.tradeType } : {}),
       });
       const navigate = (): void => {
-        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+        setPendingSocialEntry(onAccepted);
+        navigateToSocialOnboarding(navigation.navigate, {
           trigger: gate.trigger,
+          targetUsername: gate.targetUsername,
         });
       };
       if (runNavigation) {

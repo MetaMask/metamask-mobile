@@ -100,9 +100,15 @@ export interface SocialLeaderboardHandle {
 
 export type SocialLeaderboardVirtualizedListProps = Pick<
   FlashListProps<RankedTrader>,
+  | 'accessibilityActions'
+  | 'accessibilityState'
+  | 'bounces'
   | 'contentContainerStyle'
+  | 'onAccessibilityAction'
   | 'onScroll'
+  | 'overScrollMode'
   | 'refreshControl'
+  | 'renderScrollComponent'
   | 'scrollEventThrottle'
   | 'showsVerticalScrollIndicator'
   | 'style'
@@ -297,14 +303,17 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   const handleFollowPress = useCallback(
     async (traderId: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      await followWithSetup(trader?.isFollowing ?? false, () =>
-        toggleFollow(traderId, {
-          source: 'leaderboard',
-          traderAddress: trader?.address ?? '',
-          traderUsername: trader?.username,
-          traderRank: trader?.rank,
-          traderAvatarUri: trader?.avatarUri,
-        }),
+      await followWithSetup(
+        trader?.isFollowing ?? false,
+        () =>
+          toggleFollow(traderId, {
+            source: 'leaderboard',
+            traderAddress: trader?.address ?? '',
+            traderUsername: trader?.username,
+            traderRank: trader?.rank,
+            traderAvatarUri: trader?.avatarUri,
+          }),
+        trader?.username,
       );
     },
     [followWithSetup, toggleFollow, traders],
@@ -467,7 +476,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
           />
         );
       return emptyClassName ? (
-        <Box twClassName={emptyClassName}>{empty}</Box>
+        <Box className={emptyClassName}>{empty}</Box>
       ) : (
         empty
       );
@@ -476,7 +485,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   };
 
   const titleNode = title ? (
-    <Text variant={TextVariant.HeadingSm} twClassName="px-4">
+    <Text variant={TextVariant.HeadingSm} className="px-4">
       {title}
     </Text>
   ) : null;
@@ -490,11 +499,11 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
     return (
       <SocialFeedSurfaceProvider location={location}>
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={SocialLeaderboardSelectorsIDs.CONTAINER}
         >
           <Box
-            twClassName="flex-1"
+            className="flex-1"
             testID={
               rows.length > 0 ? SocialLeaderboardSelectorsIDs.ROWS : undefined
             }
@@ -524,7 +533,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
 
   return (
     <SocialFeedSurfaceProvider location={location}>
-      <Box twClassName="gap-2" testID={SocialLeaderboardSelectorsIDs.CONTAINER}>
+      <Box className="gap-2" testID={SocialLeaderboardSelectorsIDs.CONTAINER}>
         {titleNode}
         <Box>
           {renderViewerRow()}

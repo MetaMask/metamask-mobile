@@ -10,6 +10,7 @@ import CreatePasswordView from '../page-objects/Onboarding/CreatePasswordView';
 import MetaMetricsOptInView from '../page-objects/Onboarding/MetaMetricsOptInView';
 import AddDeviceToWalletView from '../page-objects/Onboarding/AddDeviceToWalletView';
 import AddWalletView from '../page-objects/Onboarding/AddWalletView';
+import QrSyncImportSummaryView from '../page-objects/Onboarding/QrSyncImportSummaryView';
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import type CommandQueueServer from '../framework/fixtures/CommandQueueServer';
 import { E2ECommandTypes } from '../framework/types';
@@ -86,7 +87,7 @@ export const applyQrSyncSrpReadyPayload = async ({
 
 /**
  * New-user path: onboarding → social import sheet → Import from MetaMask extension
- * → inject sync-ready → create password → MetaMetrics → wallet home.
+ * → inject sync-ready → import summary → create password → MetaMetrics → wallet home.
  */
 export const completeNewUserQrSyncSrp = async ({
   mnemonic = IDENTITY_TEAM_SEED_PHRASE,
@@ -121,10 +122,14 @@ export const completeNewUserQrSyncSrp = async ({
     commandQueueServer,
   });
 
+  await QrSyncImportSummaryView.expectScreenVisible();
+  await QrSyncImportSummaryView.tapCreatePassword();
+
   await Assertions.expectElementToBeVisible(
     CreatePasswordView.newPasswordInput,
     {
-      description: 'Create password fields should open after QR sync inject',
+      description:
+        'Create password fields should open after import summary continues',
       timeout: 30_000,
     },
   );

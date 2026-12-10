@@ -119,7 +119,7 @@ import type { TokenI } from '../../../Tokens/types';
 import { useCardHomeData } from '../../hooks/useCardHomeData';
 import { useOpenSwaps } from '../../hooks/useOpenSwaps';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import { ToastContext } from '../../../../../component-library/components/Toast';
+import { toast } from '@metamask/design-system-react-native';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { TOKEN_RATE_UNDEFINED } from '../../../Tokens/constants';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -132,6 +132,7 @@ import {
   selectApplePayLearnMoreUrl,
   selectMetalCardCheckoutFeatureFlag,
   selectCardIntercomSupportEnabled,
+  selectCardTravelEnabled,
 } from '../../../../../selectors/featureFlagController/card';
 import {
   selectIsCardAuthenticated,
@@ -163,6 +164,7 @@ const mockGoBack = jest.fn();
 const mockSetNavigationOptions = jest.fn();
 const mockNavigationDispatch = jest.fn();
 let mockIsFocused = true;
+let mockRouteParams: Record<string, unknown> = {};
 let mockCardNavigationParent:
   | {
       getState: () => { routes: { params?: Record<string, unknown> }[] };
@@ -196,7 +198,7 @@ jest.mock('@react-navigation/native', () => {
       getParent: () => mockCardNavigationParent,
     }),
     useRoute: () => ({
-      params: {},
+      params: mockRouteParams,
     }),
     StackActions: {
       replace: jest.fn((routeName: string) => ({
@@ -690,7 +692,11 @@ jest.mock('@metamask/design-system-react-native', () => {
       return ReactActual.createElement(View, { ...rest }, children);
     },
   );
-  return { ...actual, BottomSheet: MockBottomSheet };
+  return {
+    ...actual,
+    BottomSheet: MockBottomSheet,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
 });
 
 // Mock react-native-device-info
@@ -875,15 +881,6 @@ const BAANX_CAPABILITIES = {
 const mockIsSolanaChainId = isSolanaChainId as jest.MockedFunction<
   typeof isSolanaChainId
 >;
-const mockShowToast = jest.fn();
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: mockCloseToast,
-  },
-};
-
 jest.mock('../../../../../../locales/i18n', () => ({
   // MarketingMomentTitle (rendered by the waiting view) subscribes to locale
   // changes; provide a no-op emitter so the mock stays inert.
@@ -977,8 +974,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'Failed to load PIN. Please try again.',
       'card.password_bottomsheet.description_view_pin':
         'Enter your wallet password to view your card PIN.',
+      'card.card_home.manage_card_options.cashback': 'mUSD back',
       'card.card_home.manage_card_options.cashback_description':
-        'Earn on all spending',
+        'View your balance',
       'card.card_home.manage_card_options.unlink_money_account':
         'Unlink Money account',
       'card.card_home.manage_card_options.unlink_money_account_description':
@@ -1034,12 +1032,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
     if (key === 'money.metamask_card.link_bullet_apy') {
       const apy = (params as { apy?: number | string } | undefined)?.apy;
       return `Earn up to ~${apy}% APY`;
-    }
-    if (key === 'card.card_home.manage_card_options.cashback') {
-      const cashbackPercentage = (
-        params as { cashbackPercentage?: number | string } | undefined
-      )?.cashbackPercentage;
-      return `${cashbackPercentage}% mUSD Back`;
     }
     return key;
   },
@@ -1103,6 +1095,7 @@ function setupMockSelectors(
     activeProviderId: string;
     selectedCountry: string | null;
     isCardIntercomSupportEnabled: boolean;
+    isTravelEnabled: boolean;
     providerUserId: string | null;
     hasCompletedMigration: boolean;
     isResidencyBlocked: boolean;
@@ -1131,6 +1124,7 @@ function setupMockSelectors(
     activeProviderId: 'baanx',
     selectedCountry: null,
     isCardIntercomSupportEnabled: false,
+    isTravelEnabled: true,
     providerUserId: 'cardholder-1',
     hasCompletedMigration: false,
     isResidencyBlocked: false,
@@ -1164,6 +1158,7 @@ function setupMockSelectors(
       return 'https://metamask.io/card';
     if (selector === selectCardIntercomSupportEnabled)
       return config.isCardIntercomSupportEnabled;
+    if (selector === selectCardTravelEnabled) return config.isTravelEnabled;
     if (selector === selectCardProviderUserId) return config.providerUserId;
     if (selector === selectHasCompletedCardMigration)
       return config.hasCompletedMigration;
@@ -1478,11 +1473,7 @@ function overrideCardHomeDataBalance(
   }
 }
 
-const CardHomeWithToast = () => (
-  <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-    <CardHome />
-  </ToastContext.Provider>
-);
+const CardHomeWithToast = () => <CardHome />;
 
 // Helper: Render component with proper wrapper
 // Terms and Contact support live in the header's More sheet.
@@ -1553,11 +1544,7 @@ const CardHomeAuthTransitionProbe = () => {
       authTransitionListeners.delete(listener);
     };
   }, []);
-  return (
-    <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-      <CardHome />
-    </ToastContext.Provider>
-  );
+  return <CardHome />;
 };
 
 function renderAuthTransition() {
@@ -1660,6 +1647,8 @@ describe('CardHome Component', () => {
     });
     mockSetSelectedAccount.mockClear();
     mockIsSolanaChainId.mockReturnValue(false);
+
+    mockRouteParams = {};
 
     // Reset freeze hook mock
     mockFreezeMutate.mockClear();
@@ -1848,17 +1837,60 @@ describe('CardHome Component', () => {
         routes: [{ name: Routes.CARD.AUTHENTICATION }],
       },
     });
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label: strings('card.card_home.onboarding_token_revoked'),
-          },
-        ],
+        title: strings('card.card_home.onboarding_token_revoked'),
+        severity: 'warning',
+        hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
     expect(mockClearLastUnauthenticatedReason).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a warning toast once when opened from the already-enabled deeplink', () => {
+    mockRouteParams = { showDeeplinkToast: true };
+    setupMockSelectors({ isAuthenticated: true });
+
+    render();
+
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({
+      title: strings('card.card_button_already_enabled_toast'),
+      severity: 'warning',
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  });
+
+  it.each(['freeze', 'unfreeze'] as const)(
+    'shows a warning toast when %s fails',
+    (action) => {
+      const idle = {
+        isError: false,
+        isPending: false,
+        isSuccess: false,
+        mutate: jest.fn(),
+        data: undefined,
+        error: null,
+      };
+      mockUseCardFreeze.mockReturnValue({
+        freeze: idle,
+        unfreeze: idle,
+        [action]: { ...idle, isError: true, error: new Error('failed') },
+      });
+      setupMockSelectors({ isAuthenticated: true });
+
+      render();
+
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('card.card_home.manage_card_options.freeze_error'),
+        severity: 'warning',
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
+    },
+  );
 
   it('replaces with authentication when the user logs out while Card Home is focused', () => {
     mockIsFocused = true;
@@ -3080,12 +3112,12 @@ describe('CardHome Component', () => {
       });
     });
 
-    it('keeps the transaction history row in the management list', () => {
+    it('hides the transaction history row', () => {
       render();
 
       expect(
-        screen.getByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
-      ).toBeOnTheScreen();
+        screen.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).not.toBeOnTheScreen();
     });
   });
 
@@ -3208,6 +3240,13 @@ describe('CardHome Component', () => {
     render();
 
     expect(screen.getByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeOnTheScreen();
+  });
+
+  it('hides the travel item when the travel flag is off', () => {
+    setupMockSelectors({ isAuthenticated: true, isTravelEnabled: false });
+    render();
+
+    expect(screen.queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
   });
 
   it('toggles privacy mode when privacy toggle button is pressed', async () => {
@@ -7982,7 +8021,7 @@ describe('CardHome Component', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows standard cashback title for virtual card', () => {
+    it('shows the cashback row without a rate for a virtual card', () => {
       // Given: authenticated international user with virtual card
       setupMockSelectors({
         isAuthenticated: true,
@@ -7999,11 +8038,13 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: standard 1% title is shown
-      expect(screen.getByText('1% mUSD Back')).toBeOnTheScreen();
+      // Then: the row names the balance and does not promise a rate
+      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
+      expect(screen.getByText('View your balance')).toBeOnTheScreen();
+      expect(screen.queryByText('1% mUSD Back')).not.toBeOnTheScreen();
     });
 
-    it('shows metal cashback title for metal card', () => {
+    it('shows the cashback row without a metal rate', () => {
       // Given: authenticated international user with metal card
       setupMockSelectors({
         isAuthenticated: true,
@@ -8020,8 +8061,9 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: metal 3% title is shown
-      expect(screen.getByText('3% mUSD Back')).toBeOnTheScreen();
+      // Then: metal cards do not advertise a higher mUSD back rate
+      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
+      expect(screen.queryByText('3% mUSD Back')).not.toBeOnTheScreen();
     });
 
     it('navigates to cashback screen on press', () => {
@@ -8542,7 +8584,11 @@ describe('CardHome Component', () => {
       expect(
         screen.getByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).toBeOnTheScreen();
-      expect(screen.queryByText(/mUSD back/)).not.toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
 
     it('hides link-mode content when Money Account linking is unavailable', () => {
@@ -8660,7 +8706,11 @@ describe('CardHome Component', () => {
         screen.getByText(strings('money.metamask_card.link_subtitle_no_apy')),
       ).toBeOnTheScreen();
       expect(screen.queryByText(/Earn up to .* APY/)).not.toBeOnTheScreen();
-      expect(screen.queryByText(/mUSD back/)).not.toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
 
     it('interpolates apyPercent into the subtitle and APY bullet when defined', () => {
@@ -8676,7 +8726,11 @@ describe('CardHome Component', () => {
         ),
       ).toBeOnTheScreen();
       expect(screen.getByText('Earn up to ~4% APY')).toBeOnTheScreen();
-      expect(screen.queryByText(/mUSD back/)).not.toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
   });
 

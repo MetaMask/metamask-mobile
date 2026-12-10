@@ -135,6 +135,7 @@ const createMockHookReturn = () => ({
     type: string;
   } | null,
   isLoading: false,
+  isFetchingWallet: false,
   error: null as Error | null,
   estimation: { wei: '1', eth: '0', price: '0.01', network: 'linea' } as {
     wei: string;

@@ -280,3 +280,15 @@ export const selectCardIntercomSupportEnabled = createSelector(
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
   },
 );
+
+/** Shows the MetaMask travel row on Card home. Off unless enabled. */
+export const selectCardTravelEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_CARD_TRAVEL_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.cardTravelEnabled as unknown as GateVersionedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);

@@ -7,7 +7,6 @@ import {
 } from '@metamask/design-system-react-native';
 import type { ListRenderItem } from '@shopify/flash-list';
 import { strings } from '../../../../../../../locales/i18n';
-import { PredictEventCard } from '../../../events/cards';
 import type {
   PredictEvent,
   PredictMarket,
@@ -16,13 +15,32 @@ import type {
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import { Carousel, type CarouselPagination } from './Carousel';
 import { CarouselPaginationDots } from './CarouselPaginationDots';
+import { HomeEventCard } from './HomeEventCard';
 
-// The design's card row: 340pt wide, 12pt apart; 268pt fits 3-way featured cards without clipping.
+// The design's card row: 340pt wide, 12pt apart; skeletons are 268pt tall.
 const CARD_WIDTH = 340;
-const CARD_HEIGHT = 268;
+const SKELETON_HEIGHT = 268;
 const CARD_GAP = 12;
 
+/** The English title the server serves for Live now. */
+const LIVE_NOW_TITLE = 'Live now';
+
+/**
+ * The carousel's header: "Trending" without a server title, the app's Live
+ * now copy for the English "Live now", and any other title as served.
+ */
+const getCarouselTitle = (title: string | undefined): string => {
+  if (title === undefined) {
+    return strings('predict_next.home_feed.trending');
+  }
+  return title === LIVE_NOW_TITLE
+    ? strings('predict_next.home_feed.live_now')
+    : title;
+};
+
 interface HomeTrendingSectionProps {
+  /** The section's title from the Venue catalog. */
+  title?: string;
   events: readonly PredictEvent[];
   isLoading: boolean;
   /** Opens the Trending screen. Without it the header is a plain title. */
@@ -40,21 +58,23 @@ interface HomeTrendingSectionProps {
 const TrendingCardSkeleton = () => (
   <Skeleton
     width={CARD_WIDTH}
-    height={CARD_HEIGHT}
+    height={SKELETON_HEIGHT}
     twClassName="rounded-[20px]"
     testID={PredictHomeTestIds.HOME_TRENDING_SKELETON}
   />
 );
 
 /**
- * Home's Trending row: a "Trending" header that opens the Trending screen
- * when there is one, then a snap carousel of featured Event cards with
- * pagination dots under it. The row spans the screen edge to edge, so the
- * first card starts 16pt in and the next one peeks; the header keeps its own
- * 16pt padding. Skeleton cards stand in while loading, and nothing renders
- * once loaded without an Event.
+ * Home's carousel under the Portfolio actions (Live now in Kalshi's layout):
+ * a header with the section's title that opens its screen when there is one,
+ * then a snap carousel of featured Event cards with pagination dots under
+ * it. The row spans the screen edge to edge, so the first card starts 16pt in
+ * and the next one peeks; the header keeps its own 16pt padding. Skeleton
+ * cards stand in while loading, and nothing renders once loaded without an
+ * Event.
  */
-export const HomeTrendingSection = ({
+const HomeTrendingSectionComponent = ({
+  title,
   events,
   isLoading,
   onOpen,
@@ -66,21 +86,21 @@ export const HomeTrendingSection = ({
   const data = useMemo(() => [...events], [events]);
   const renderItem = useCallback<ListRenderItem<PredictEvent>>(
     ({ item }) => (
-      <PredictEventCard
+      <HomeEventCard
         event={item}
         variant="featured"
-        onPress={() => onOpenEvent(item)}
+        onOpenEvent={onOpenEvent}
         onOrder={onOrder}
       />
     ),
     [onOpenEvent, onOrder],
   );
-  // The dots sit 8pt below the cards. Skeletons get none, and a single
+  // The dots sit 12pt below the cards. Skeletons get none, and a single
   // card needs none.
   const renderFooter = useCallback(
     ({ activePage, totalPages }: CarouselPagination) =>
       isLoading || totalPages <= 1 ? null : (
-        <Box twClassName="pt-2">
+        <Box className="pt-3">
           <CarouselPaginationDots
             totalPages={totalPages}
             activePage={activePage}
@@ -98,13 +118,13 @@ export const HomeTrendingSection = ({
   return (
     <Box
       testID={PredictHomeTestIds.HOME_TRENDING}
-      twClassName="-mx-4 gap-4"
+      className="-mx-4 gap-4"
       onLayout={onLayout}
     >
       <SectionHeader
         testID={PredictHomeTestIds.HOME_TRENDING_HEADER}
-        title={strings('predict_next.home_feed.trending')}
-        twClassName="py-0"
+        title={getCarouselTitle(title)}
+        className="py-0"
         {...(onOpen
           ? {
               isInteractive: true,
@@ -122,7 +142,6 @@ export const HomeTrendingSection = ({
         Skeleton={TrendingCardSkeleton}
         idPrefix={PredictHomeTestIds.HOME_TRENDING}
         cardWidth={CARD_WIDTH}
-        cardHeight={CARD_HEIGHT}
         gap={CARD_GAP}
         renderFooter={renderFooter}
         testID={PredictHomeTestIds.HOME_TRENDING_CAROUSEL}
@@ -130,3 +149,6 @@ export const HomeTrendingSection = ({
     </Box>
   );
 };
+
+export const HomeTrendingSection = React.memo(HomeTrendingSectionComponent);
+HomeTrendingSection.displayName = 'HomeTrendingSection';

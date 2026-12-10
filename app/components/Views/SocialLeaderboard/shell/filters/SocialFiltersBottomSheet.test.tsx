@@ -572,6 +572,69 @@ describe('SocialFiltersBottomSheet', () => {
     expect(screen.queryByTestId('social-filters-positions-open')).toBeNull();
   });
 
+  it.each(['trending', 'following', 'live'] as const)(
+    'shows Min win rate and Min size on %s',
+    (tab) => {
+      render(
+        <SocialFiltersBottomSheet
+          tab={tab}
+          draft={baseDraft}
+          onChange={jest.fn()}
+          onApply={jest.fn()}
+          onReset={jest.fn()}
+          onClose={jest.fn()}
+        />,
+      );
+
+      ['all', '25', '50', '75'].forEach((id) => {
+        expect(
+          screen.getByTestId(`social-filters-win-rate-${id}`),
+        ).toBeOnTheScreen();
+      });
+      ['all', '100', '1000', '10000'].forEach((id) => {
+        expect(
+          screen.getByTestId(`social-filters-position-size-${id}`),
+        ).toBeOnTheScreen();
+      });
+    },
+  );
+
+  it('hides Min win rate and Min size on Leaderboard', () => {
+    render(
+      <SocialFiltersBottomSheet
+        tab="leaderboard"
+        draft={baseDraft}
+        onChange={jest.fn()}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('social-filters-win-rate-all')).toBeNull();
+    expect(screen.queryByTestId('social-filters-position-size-all')).toBeNull();
+  });
+
+  it('calls onChange with the new thresholds when their chips are tapped', () => {
+    const onChange = jest.fn();
+    render(
+      <SocialFiltersBottomSheet
+        tab="live"
+        draft={baseDraft}
+        onChange={onChange}
+        onApply={jest.fn()}
+        onReset={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('social-filters-win-rate-75'));
+    fireEvent.press(screen.getByTestId('social-filters-position-size-10000'));
+
+    expect(onChange).toHaveBeenCalledWith({ minWinRate: '75' });
+    expect(onChange).toHaveBeenCalledWith({ minPositionSize: '10000' });
+  });
+
   it('omits Predictions and Verification on Following', () => {
     render(
       <SocialFiltersBottomSheet

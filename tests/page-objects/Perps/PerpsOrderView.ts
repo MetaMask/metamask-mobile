@@ -323,12 +323,34 @@ class PerpsOrderView {
     );
   }
 
-  /** Real driver tap on the amount keypad Done button. */
+  /**
+   * Real driver tap on the amount keypad Done button, then waits for the
+   * keypad to close so callers cannot read the amount before the slider
+   * remount and amount commit have happened.
+   */
   async tapAmountKeypadDone(surface: PerpsOrderSurface): Promise<void> {
     await Gestures.waitAndTap(this.amountKeypadDoneButton(surface), {
       elemDescription: 'Amount keypad Done',
       checkForDisplayed: true,
     });
+    await this.waitForAmountKeypadClosed(surface);
+  }
+
+  /**
+   * Waits until the amount keypad has closed after Done. The keypad's Done
+   * button is only rendered while the keypad is open, so its disappearance is
+   * the point where the slider remount and amount commit have happened.
+   */
+  private async waitForAmountKeypadClosed(
+    surface: PerpsOrderSurface,
+  ): Promise<void> {
+    await Assertions.expectElementToNotBeVisible(
+      this.amountKeypadDoneButton(surface),
+      {
+        timeout: 10_000,
+        description: 'Amount keypad closed after Done',
+      },
+    );
   }
 
   /** Current USD amount without thousands separators, e.g. "$5970". */

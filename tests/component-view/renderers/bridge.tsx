@@ -153,30 +153,13 @@ export function renderBridgeView(
   );
 }
 
-const HomeTabsParamsProbe = createRouteParamsProbe(Routes.HOME_TABS);
-
 /**
- * Home sits under Bridge, matching production. Confirm uses
- * `navigate(HOME_TABS, ..., { pop: true })`. Starting on Bridge alone lets iOS
- * native-stack pop the only screen and never mount Home.
- */
-const MoneySwapHomeHost = () => {
-  const navigation = useNavigation<AppNavigationProp>();
-
-  React.useEffect(() => {
-    navigation.navigate(Routes.BRIDGE.BRIDGE_VIEW);
-  }, [navigation]);
-
-  return <HomeTabsParamsProbe />;
-};
-
-/**
- * BridgeView plus probes for Money home and the post-trade sheet so a confirm
- * press can assert which destination the swap actually took.
+ * BridgeView plus a post-trade probe so a money confirm press can assert the
+ * swap stayed on this page (or opened the failed sheet on pre-deposit fail).
  */
 export const renderBridgeViewForMoneySwap = (
   options: RenderBridgeViewForMoneySwapOptions = {},
-): ReturnType<typeof renderScreenWithRoutes> => {
+): ReturnType<typeof renderComponentViewScreen> => {
   const {
     overrides,
     deterministicFiat,
@@ -196,20 +179,14 @@ export const renderBridgeViewForMoneySwap = (
     builder.withOverrides(overrides);
   }
 
-  return renderScreenWithRoutes(
-    MoneySwapHomeHost,
-    { name: Routes.HOME_TABS },
+  return renderBridgeViewWithRoutes(
     [
-      {
-        name: Routes.BRIDGE.BRIDGE_VIEW,
-        Component: BridgeViewWithSession,
-      },
       {
         name: Routes.BRIDGE.MODALS.ROOT,
         Component: createRouteParamsProbe(Routes.BRIDGE.MODALS.ROOT),
       },
     ],
-    { state: builder.build() },
+    builder.build(),
   );
 };
 

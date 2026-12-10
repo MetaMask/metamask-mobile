@@ -4,11 +4,19 @@ This branch adds Pack Partner to the existing Collectibles module. Tapping the h
 
 ## Review stack
 
-The Pack Partner integration is extracted in four dependent steps, each with its
-own tests: **2.1 client and contracts**, **2.2 data service and Engine registration**,
-**2.3 provider and controller journal**, **2.4 hooks and selectors**. The original
-`collectibles-2-pack-partner-provider` branch is retained for comparison. No product
-screen, Social service or Collectibles API service belongs to these steps.
+The client and registration scaffolds are already merged. The remaining stack is:
+
+1. Pack Partner data service and complete collection snapshots.
+2. Pack Partner transaction provider.
+3. Controller operation journal and recovery actions.
+4. Pack Partner hooks and selectors.
+5. Collectibles API client contract and mock.
+6. Collectibles API data service and hooks.
+7. Social API client contract and mock.
+8. Social API data service and hooks.
+
+Each step includes its tests. Product screens and native transaction activation
+remain in `collectibles-rest`, based on the last step.
 
 ## Naming convention
 
@@ -43,7 +51,7 @@ Visibility does not depend on the selected account or its network. See the
 
 ## Pack Partner integration
 
-Step 2.1 introduces the validated `PackPartnerApiClient`, transport errors,
+The merged client provides the validated `PackPartnerApiClient`, transport errors,
 response schemas, shared contracts and environment configuration. The client
 supports the read and transaction endpoints; it does not schedule reads, cache
 responses, sign transactions or automatically replay financial commands.
@@ -55,7 +63,7 @@ Submission responses also require a non-blank signature, even when `success`
 is omitted; `success: false` still rejects the submission.
 
 The controller remains the empty initialization shell. Transaction orchestration
-and its journal arrive in step 2.3; React hooks and balance reads arrive in 2.4.
+and its journal arrive in the controller change; React hooks and balance reads arrive in their own change.
 The homepage entry and placeholder screen are unchanged.
 
 ## Controller registration and persistence
@@ -124,17 +132,22 @@ These rules follow from it:
 
 ## Scope for contributors and agents
 
-Keep this branch limited to the Pack Partner integration and its Engine/storage
-wiring. Do not introduce the POC's artwork, routes, UI, Social or Collectibles API
-services. Preserve the initialization branch's public entry points.
+This change implements Pack Partner reads on the already-registered data service.
+It does not activate transaction workflows or add screens. The service owns query
+policies, deduplicates concurrent reads and persists only complete collection
+snapshots through the existing StorageService. Catalogue and buyback offers are
+not persisted. Wallet resets fence pending writes before clearing storage.
 
 ## Test layer placement
 
-Client, schema and amount tests exercise transport and pure validation with HTTP
-mocked. There is no new screen behavior requiring component-view or device tests.
+Integration tests exercise the real HTTP client, data service, messenger, UI query
+bridge and storage service with HTTP/disk boundaries substituted. Unit tests cover
+metadata normalization, catalogue eligibility and the concurrency limiter. Do not
+repeat these cache scenarios in a second unit suite or defer tests to Rest.
 
 ```sh
-yarn jest app/components/UI/Collectibles/services app/components/UI/Collectibles/providers --runInBand --coverage=false
+yarn jest app/components/UI/Collectibles/providers/pack-partner/utils --runInBand
+yarn test:integration:one --testPathPattern="app/components/UI/Collectibles/.*\.integration\.test\.ts$" --runInBand --no-watchman
 ```
 
 ### Test conventions

@@ -16,7 +16,8 @@ import {
 } from './socialMilestoneEvents';
 import { useSocialAnalytics } from './useSocialV1Analytics';
 
-const { Interaction, Outcome, Path, Screen, Step, Tab, Trade } = SocialEvent;
+const { DismissMethod, Interaction, Outcome, Path, Screen, Step, Tab, Trade } =
+  SocialEvent;
 
 const mockTrack = jest.fn();
 let mockIsSocialV1Enabled = true;
@@ -48,6 +49,32 @@ describe('getSocialInteractionMilestones', () => {
     ).toEqual([
       { event: MetaMetricsEvents.SOCIAL_X_SIGN_IN_STARTED, properties: {} },
     ]);
+  });
+
+  it('reports the Use your X profile tap on the username step as X sign-in started', () => {
+    expect(
+      getSocialInteractionMilestones(
+        onboardingInteraction({
+          interaction_type: Interaction.BUTTON_CLICKED,
+          step: Step.USERNAME,
+          path: Path.X,
+        }),
+      ),
+    ).toEqual([
+      { event: MetaMetricsEvents.SOCIAL_X_SIGN_IN_STARTED, properties: {} },
+    ]);
+  });
+
+  it('does not report the manual username step tap as X sign-in started', () => {
+    expect(
+      getSocialInteractionMilestones(
+        onboardingInteraction({
+          interaction_type: Interaction.BUTTON_CLICKED,
+          step: Step.USERNAME,
+          path: Path.MANUAL,
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it('does not report the manual intro tap as X sign-in started', () => {
@@ -395,6 +422,26 @@ describe('getSocialInteractionMilestones', () => {
     ]);
   });
 
+  it('reports a copy trade tap with the surface that opened the position', () => {
+    expect(
+      getSocialInteractionMilestones({
+        interaction_type: Interaction.COPY_TRADE_TAPPED,
+        screen_name: Screen.POSITION_DETAILS_SHEET,
+        source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+        trade_type: Trade.SPOT,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_COPY_TRADE_TAPPED,
+        properties: {
+          screen_name: Screen.POSITION_DETAILS_SHEET,
+          source: SocialEvent.Source.TOKEN_DETAILS_CHART,
+          trade_type: Trade.SPOT,
+        },
+      },
+    ]);
+  });
+
   it('reports nothing for an interaction with no milestone', () => {
     expect(
       getSocialInteractionMilestones({
@@ -415,6 +462,36 @@ describe('getSocialInteractionMilestones', () => {
       }),
     ).toEqual([]);
   });
+
+  it('reports closing the contextual gate sheet as onboarding dismissed', () => {
+    expect(
+      getSocialInteractionMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
+        interaction_type: Interaction.SHEET_DISMISSED,
+        outcome: Outcome.DISMISSED,
+        dismiss_method: DismissMethod.CLOSE_BUTTON,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+        properties: { exit_method: 'close' },
+      },
+    ]);
+
+    expect(
+      getSocialInteractionMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
+        interaction_type: Interaction.SHEET_DISMISSED,
+        outcome: Outcome.DISMISSED,
+        dismiss_method: DismissMethod.SWIPE,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+        properties: { exit_method: 'swipe' },
+      },
+    ]);
+  });
 });
 
 describe('getSocialScreenViewedMilestones', () => {
@@ -422,6 +499,17 @@ describe('getSocialScreenViewedMilestones', () => {
     expect(
       getSocialScreenViewedMilestones({
         screen_name: Screen.PROFILE_ONBOARDING,
+        outcome: Outcome.CONTENT,
+      }),
+    ).toEqual([
+      { event: MetaMetricsEvents.SOCIAL_ONBOARDING_VIEWED, properties: {} },
+    ]);
+  });
+
+  it('reports the contextual gate sheet as onboarding viewed', () => {
+    expect(
+      getSocialScreenViewedMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
         outcome: Outcome.CONTENT,
       }),
     ).toEqual([

@@ -1,9 +1,6 @@
 import React from 'react';
 import {
   FontWeight,
-  Icon,
-  IconName,
-  IconSize,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -12,6 +9,8 @@ import { getFormatters, useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { View } from '../../primitives/View';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import FireFillSvg from '../../../../images/fire-fill.svg';
+import { useTheme } from '../../../../util/theme';
 
 const flameThreshold = 20_000;
 
@@ -41,6 +40,7 @@ export function PackOpensBadge({
   isAccessible = true,
 }: Props) {
   const { formatNumber } = useFormatters();
+  const { colors } = useTheme();
   const formattedCount = formatNumber(openedCount);
   const isTrending = openedCount >= flameThreshold;
 
@@ -51,16 +51,18 @@ export function PackOpensBadge({
       accessibilityLabel={isAccessible ? getOpensLabel(openedCount) : undefined}
     >
       <CapsuleGlass className="h-6 gap-1 px-2">
-        {isTrending && (
-          <Icon
-            name={IconName.Fire}
-            size={IconSize.Xs}
-            testID={collectiblesTestIds.flame(code)}
-          />
-        )}
         <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
           {formattedCount}
         </Text>
+        {isTrending && (
+          <FireFillSvg
+            width={12}
+            height={12}
+            color={colors.warning.default}
+            name="fire-fill"
+            testID={collectiblesTestIds.flame(code)}
+          />
+        )}
       </CapsuleGlass>
     </View>
   );

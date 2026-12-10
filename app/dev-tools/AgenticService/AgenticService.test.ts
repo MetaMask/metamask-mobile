@@ -130,8 +130,18 @@ jest.mock('../../core/Engine', () => ({
     PerpsController: {
       markTutorialCompleted: jest.fn(),
       getPositions: jest.fn().mockResolvedValue([]),
+      subscribeToPositions: jest.fn(),
+    },
+    ProfileController: {
+      state: { profile: undefined },
+      update: jest.fn(),
+    },
+    RemoteFeatureFlagController: {
+      setFlagOverride: jest.fn(),
+      removeFlagOverride: jest.fn(),
     },
   },
+  controllerMessenger: { call: jest.fn() },
   setSelectedAddress: jest.fn(),
   setAccountLabel: jest.fn(),
 }));
@@ -155,9 +165,19 @@ jest.mock('../../components/UI/Perps/services/PerpsConnectionManager', () => ({
   },
 }));
 
+const mockPositionsStream = {
+  disconnect: jest.fn(),
+  setAccountContext: jest.fn(),
+  seedCache: jest.fn(),
+  publish: jest.fn(),
+  clearCache: jest.fn(),
+  reconnect: jest.fn(),
+};
+
 jest.mock('../../components/UI/Perps/providers/PerpsStreamManager', () => ({
   getStreamManagerInstance: () => ({
     clearAllChannels: (...args: unknown[]) => mockClearAllChannels(...args),
+    positions: mockPositionsStream,
   }),
 }));
 
@@ -1109,6 +1129,236 @@ describe('AgenticService.install', () => {
       bridge().hideStep();
 
       expect(mockEmit).toHaveBeenCalledWith(null);
+    });
+  });
+
+  describe('mockPostToFeedProof / clearPostToFeedProof', () => {
+    const PROOF_ADDRESS = '0xabc';
+    const messenger = () =>
+      MockEngine.controllerMessenger as unknown as {
+        call: (...args: unknown[]) => unknown;
+      };
+    const perps = () =>
+      MockEngine.context.PerpsController as unknown as {
+        subscribeToPositions: unknown;
+      };
+    const profile = () =>
+      MockEngine.context.ProfileController as unknown as {
+        state?: { profile: unknown };
+        update: jest.Mock;
+      };
+    const flags = () =>
+      MockEngine.context.RemoteFeatureFlagController as unknown as {
+        setFlagOverride?: jest.Mock;
+        removeFlagOverride?: jest.Mock;
+      };
+    const originalCall = jest.fn().mockResolvedValue('original');
+    const originalSubscribe = jest.fn();
+    const previousProfile = { profileId: 'previous' };
+    // Restored functions are bound copies, so check where calls end up.
+    const expectUnpatched = () => {
+      originalCall.mockClear();
+      originalSubscribe.mockClear();
+      messenger().call('SocialService:fetchOpenPositions');
+      (perps().subscribeToPositions as () => void)();
+      expect(originalCall).toHaveBeenCalledWith(
+        'SocialService:fetchOpenPositions',
+      );
+      expect(originalSubscribe).toHaveBeenCalledTimes(1);
+    };
+
+    beforeEach(() => {
+      messenger().call = originalCall;
+      perps().subscribeToPositions = originalSubscribe;
+      profile().state = { profile: previousProfile };
+      profile().update = jest.fn();
+      flags().setFlagOverride = jest.fn();
+      flags().removeFlagOverride = jest.fn();
+      jest
+        .mocked(MockEngine.context.AccountsController.getSelectedAccount)
+        .mockReturnValue({ id: 'acc-1', address: PROOF_ADDRESS } as never);
+    });
+
+    afterEach(() => {
+      bridge().clearPostToFeedProof();
+    });
+
+    it('seeds an ETH long and enables the social flags for the selected account', () => {
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: true,
+        address: PROOF_ADDRESS,
+      });
+
+      expect(flags().setFlagOverride).toHaveBeenCalledWith(
+        'perpsSocialEnabled',
+        { enabled: true, minimumVersion: '0.0.0' },
+      );
+      expect(flags().setFlagOverride).toHaveBeenCalledWith(
+        'socialAiTSA1122AbtestSocialBundleV1',
+        'treatment',
+      );
+      expect(profile().update).toHaveBeenCalledTimes(1);
+      expect(mockPositionsStream.setAccountContext).toHaveBeenCalledWith(
+        PROOF_ADDRESS,
+      );
+      expect(mockPositionsStream.seedCache).toHaveBeenCalledWith('positions', [
+        expect.objectContaining({ symbol: 'ETH', size: '1' }),
+      ]);
+      expect(mockPositionsStream.publish).toHaveBeenCalledTimes(1);
+    });
+
+    it('links the proof profile to the selected account', () => {
+      bridge().mockPostToFeedProof();
+
+      const recipe = profile().update.mock.calls[0][0] as (state: {
+        profile: unknown;
+      }) => void;
+      const state: { profile: unknown } = { profile: undefined };
+      recipe(state);
+
+      expect(state.profile).toEqual(
+        expect.objectContaining({
+          linkedAddresses: [`eip155:1:${PROOF_ADDRESS}`],
+        }),
+      );
+    });
+
+    it('returns an empty open-position index on the first fetch and the long afterwards', async () => {
+      bridge().mockPostToFeedProof();
+
+      const first = await messenger().call('SocialService:fetchOpenPositions');
+      const second = await messenger().call('SocialService:fetchOpenPositions');
+
+      expect(first).toEqual({
+        positions: [],
+        pagination: { hasMore: false },
+      });
+      expect(second).toEqual({
+        positions: [expect.objectContaining({ tokenSymbol: 'ETH' })],
+        pagination: { hasMore: false },
+      });
+    });
+
+    it('returns no closed positions and forwards other messenger actions', async () => {
+      bridge().mockPostToFeedProof();
+
+      await expect(
+        messenger().call('SocialService:fetchClosedPositions'),
+      ).resolves.toEqual({ positions: [], pagination: { hasMore: false } });
+      await expect(messenger().call('Other:action', 'arg')).resolves.toBe(
+        'original',
+      );
+      expect(originalCall).toHaveBeenCalledWith('Other:action', 'arg');
+    });
+
+    it('stops the positions subscription from reaching the exchange', () => {
+      bridge().mockPostToFeedProof();
+
+      const unsubscribe = (perps().subscribeToPositions as () => () => void)();
+
+      expect(unsubscribe()).toBeUndefined();
+      expect(originalSubscribe).not.toHaveBeenCalled();
+    });
+
+    it('restores the patched controllers and resets the positions stream on clear', () => {
+      bridge().mockPostToFeedProof();
+
+      expect(bridge().clearPostToFeedProof()).toEqual({ ok: true });
+
+      expectUnpatched();
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'perpsSocialEnabled',
+      );
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'socialAiTSA1122AbtestSocialBundleV1',
+      );
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'aiSocialLeaderboardEnabled',
+      );
+      const restoreRecipe = profile().update.mock.calls[1][0] as (state: {
+        profile: unknown;
+      }) => void;
+      const state: { profile: unknown } = { profile: undefined };
+      restoreRecipe(state);
+      expect(state.profile).toBe(previousProfile);
+      expect(mockPositionsStream.clearCache).toHaveBeenCalledTimes(1);
+      expect(mockPositionsStream.reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing on clear when no proof is installed', () => {
+      expect(bridge().clearPostToFeedProof()).toEqual({ ok: true });
+
+      expect(mockPositionsStream.clearCache).not.toHaveBeenCalled();
+      expect(mockPositionsStream.reconnect).not.toHaveBeenCalled();
+    });
+
+    it('replaces an earlier proof instead of stacking patches', async () => {
+      bridge().mockPostToFeedProof();
+      bridge().mockPostToFeedProof();
+      bridge().clearPostToFeedProof();
+
+      expectUnpatched();
+    });
+
+    it('reports an error without patching when there is no selected account', () => {
+      jest
+        .mocked(MockEngine.context.AccountsController.getSelectedAccount)
+        .mockReturnValue(undefined as never);
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'No selected account',
+      });
+      expectUnpatched();
+    });
+
+    it('reports an error without patching when feature flag overrides are unavailable', () => {
+      flags().setFlagOverride = undefined;
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'Feature flag overrides are unavailable',
+      });
+      expectUnpatched();
+    });
+
+    it('reports an error without patching when the profile cannot be updated', () => {
+      (profile() as { update: unknown }).update = undefined;
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'ProfileController.update is unavailable',
+      });
+      expectUnpatched();
+    });
+
+    it('rolls every patch back when setup fails part way', () => {
+      mockPositionsStream.publish.mockImplementationOnce(() => {
+        throw new Error('publish failed');
+      });
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'publish failed',
+      });
+
+      expectUnpatched();
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'perpsSocialEnabled',
+      );
+      expect(mockPositionsStream.clearCache).toHaveBeenCalledTimes(1);
+    });
+
+    it('rolls back with a string error when setup throws a non-Error', () => {
+      mockPositionsStream.publish.mockImplementationOnce(() => {
+        const reason: unknown = 'plain failure';
+        throw reason;
+      });
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'plain failure',
+      });
     });
   });
 

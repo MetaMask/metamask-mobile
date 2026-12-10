@@ -526,7 +526,7 @@ const ImmersveFundingApproval = () => {
         headerMode={headerMode}
         formFields={
           <Box
-            twClassName="flex-1 justify-center items-center gap-4"
+            className="flex-1 items-center justify-center gap-4"
             testID="immersve-funding-approval-loading"
           >
             <Spinner
@@ -536,7 +536,7 @@ const ImmersveFundingApproval = () => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
             >
               {strings(
                 'card.card_onboarding.immersve_funding_approval.helper_text',

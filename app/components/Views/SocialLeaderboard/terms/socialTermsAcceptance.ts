@@ -4,6 +4,7 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { SocialOnboardingTrigger } from '../analytics/socialEvents';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 
 /**
  * Version of the Social Supplemental Terms the user must accept. Bump it when
@@ -118,6 +119,15 @@ export const takePendingSocialEntry = (): (() => void) | undefined => {
 };
 
 /**
+ * Holds back the entry for the onboarding screen to run once the user has an
+ * account. The profile gate calls this when terms are already accepted but
+ * the user has no profile. Passing nothing clears an older held entry.
+ */
+export const setPendingSocialEntry = (entry?: () => void): void => {
+  pendingEntry = entry;
+};
+
+/**
  * Whether a gate call is holding back an entry for the terms-only screen to
  * run. Does not take it. Analytics uses this to report whether the tapped
  * action will be resumed.
@@ -127,6 +137,11 @@ export const hasPendingSocialEntry = (): boolean => pendingEntry !== undefined;
 export interface EnsureSocialTermsAcceptedOptions {
   /** The gated action. Sent to onboarding so analytics knows what opened it. */
   trigger: SocialOnboardingTrigger;
+  /**
+   * Handle of the trader the action targets, without the `@`. Only words the
+   * contextual sheet some variants open before onboarding.
+   */
+  targetUsername?: string;
   /**
    * Reopens the caller's destination once the terms-only screen is accepted.
    */
@@ -152,6 +167,7 @@ export const ensureSocialTermsAccepted = (
   navigate: SocialTermsNavigate,
   {
     trigger,
+    targetUsername,
     onAccepted,
     runNavigation = navigateNow,
   }: EnsureSocialTermsAcceptedOptions,
@@ -169,7 +185,7 @@ export const ensureSocialTermsAccepted = (
           trigger,
         });
       } else {
-        navigate(Routes.SOCIAL.PROFILE_ONBOARDING, { trigger });
+        navigateToSocialOnboarding(navigate, { trigger, targetUsername });
       }
     } catch {
       navigate(Routes.SOCIAL.PROFILE_ONBOARDING, { trigger });

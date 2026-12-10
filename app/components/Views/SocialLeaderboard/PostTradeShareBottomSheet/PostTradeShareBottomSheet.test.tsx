@@ -275,6 +275,7 @@ describe('PostTradeShareBottomSheet', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('SocialPostComposerView', {
+      postTrigger: 'fill_share_sheet',
       tradeInFlight: {
         transactionHash: '0xabc',
         chain: 'base',
@@ -464,6 +465,7 @@ describe('PostTradeShareBottomSheet', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('SocialPostComposerView', {
+      postTrigger: 'fill_share_sheet',
       tradeInFlight: {
         orderId: '42',
         chain: 'hyperliquid',

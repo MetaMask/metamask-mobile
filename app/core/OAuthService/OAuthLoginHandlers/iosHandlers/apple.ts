@@ -58,10 +58,11 @@ export class IosAppleLoginHandler extends BaseLoginHandler {
    *
    * @returns LoginHandlerIdTokenResult
    */
-  async login(): Promise<LoginHandlerIdTokenResult | undefined> {
+  async login(nonce?: string): Promise<LoginHandlerIdTokenResult | undefined> {
     try {
       const credential = await signInAsync({
         requestedScopes: this.#scope,
+        ...(nonce ? { nonce } : {}),
       });
 
       if (credential.identityToken) {

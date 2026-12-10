@@ -1,8 +1,18 @@
 import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Logger from '../../../../util/Logger';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { usePredictMarketList } from './usePredictMarketList';
 import { createChildPage, createPage } from '../testUtils/marketList';
+
+// These suites opt out of retries via the QueryClient defaults, but Predict
+// queries set their own `retry` rule, which takes precedence. Disable it so
+// failures surface on the first attempt.
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
 
 const mockListMarkets = jest.fn();
 const mockGetVisiblePredictMarkets = jest.fn(
@@ -19,6 +29,10 @@ jest.mock('../../../../core/Engine', () => ({
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: { error: jest.fn(), log: jest.fn() },
+}));
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => false) },
 }));
 
 // The ranking/filtering of getVisiblePredictMarkets is covered by its own unit
@@ -277,5 +291,20 @@ describe('usePredictMarketList', () => {
       expect(result.current.error).toBeNull();
     });
     expect(result.current.markets.map((m) => m.id)).toEqual(['a']);
+  });
+
+  it('does not log edge blocks to Logger.error', async () => {
+    const { Wrapper } = createWrapper();
+    mockListMarkets.mockRejectedValueOnce(new PolymarketEdgeBlockedError(451));
+
+    const { result } = renderHook(() => usePredictMarketList(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBeInstanceOf(PolymarketEdgeBlockedError);
+    });
+
+    expect(Logger.error).not.toHaveBeenCalled();
   });
 });

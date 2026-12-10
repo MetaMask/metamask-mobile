@@ -135,7 +135,7 @@ const SocialAccountRow = memo(
               size={AvatarAccountSize.Md}
               variant={getAvatarAccountVariant(avatarAccountType)}
             />
-            <Box twClassName="min-w-0 flex-1">
+            <Box className="min-w-0 flex-1">
               <Text numberOfLines={1} variant={TextVariant.BodyMd}>
                 {account.name}
               </Text>

@@ -11,6 +11,7 @@ import {
 
 import {
   composePredictNextOrderService,
+  makePredictNextEvent,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
   routeControllerMessengerEventsTo,
@@ -22,7 +23,7 @@ import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { PredictImplementationSwitch } from '../implementation';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import type { PredictOrderService } from '../services/PredictOrderService';
-import type { PredictDecimal, PredictEntityId } from '../types';
+import type { PredictDecimal, PredictEntityId, PredictEvent } from '../types';
 import {
   PredictOrderFlowProvider,
   usePredictOrderFlow,
@@ -31,11 +32,11 @@ import { PredictOrderFlowTestIds } from '../views/PredictOrderFlow/internal/Pred
 import { usePredictOrderToastRegistrations } from '.';
 
 /**
- * Notification continuity across Active Venue changes (PRED-1383,
- * PRED-1390). The toast bridge and both Predict registrations are mounted
- * the way App.tsx mounts them: outside the Predict navigator, whatever the
- * Active Venue. The Order sheet is mounted under the real implementation
- * switch, so a Venue change unmounts it the way it does in production.
+ * Notification continuity across Active Venue changes. The toast bridge and
+ * both Predict registrations are mounted the way App.tsx mounts them: outside
+ * the Predict navigator, whatever the Active Venue. The Order sheet is
+ * mounted under the real implementation switch, so a Venue change unmounts it
+ * the way it does in production.
  */
 
 const PROBE_BUTTON = 'order-notification-probe-open';
@@ -113,23 +114,41 @@ const stubOrderRoutes = () => {
   };
 };
 
+const probeEvent: PredictEvent = (() => {
+  const base = makePredictNextEvent(
+    'event-1',
+    'Buffalo Bills vs. Kansas City Chiefs',
+  );
+  const [market] = base.markets;
+  const [yesOutcome, noOutcome] = market.outcomes;
+  return {
+    ...base,
+    venueId: KALSHI_VENUE_ID,
+    markets: [
+      {
+        ...market,
+        id: 'KXTEST-26-A' as PredictEntityId,
+        outcomes: [
+          {
+            ...yesOutcome,
+            label: 'Buffalo Bills',
+            askPrice: '0.53' as PredictDecimal,
+          },
+          noOutcome,
+        ],
+      },
+    ],
+  };
+})();
+
 const OrderProbe = () => {
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
+  const [market] = probeEvent.markets;
+  const [outcome] = market.outcomes;
   return (
     <Button
       testID={PROBE_BUTTON}
-      onPress={() =>
-        openOrderFlow({
-          action: 'buy',
-          eventId: 'event-1' as PredictEntityId,
-          venueId: KALSHI_VENUE_ID,
-          marketId: 'KXTEST-26-A' as PredictEntityId,
-          side: 'yes',
-          outcomeLabel: 'Buffalo Bills',
-          eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-          askPrice: '0.53' as PredictDecimal,
-        })
-      }
+      onPress={() => openBuyOrder(probeEvent, market, outcome)}
     >
       <Text>Open order flow</Text>
     </Button>
@@ -162,8 +181,8 @@ const renderApp = (venue: PredictConfiguredVenue) => {
   return latestShell;
 };
 
-/** Opens the sheet, quotes $20 and approves it: the Commit is on the wire. */
-const approveOrder = async () => {
+/** Opens the sheet, quotes $20 and submits the buy: the Commit is on the wire. */
+const submitOrder = async () => {
   fireEvent.press(await screen.findByTestId(PROBE_BUTTON));
   await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
   fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
@@ -172,12 +191,10 @@ const approveOrder = async () => {
       screen.getByTestId(PredictOrderFlowTestIds.KEYPAD_KEY(key)),
     );
   }
-  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
   await waitFor(() =>
     expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
   );
   fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-  fireEvent.press(await screen.findByTestId(PredictOrderFlowTestIds.APPROVE));
   await screen.findByTestId(PredictOrderFlowTestIds.SUBMITTING);
 };
 
@@ -210,7 +227,7 @@ describe('Predict order notifications across Active Venue changes', () => {
   it('fires the Kalshi completion notification exactly once after a switch to Polymarket mid-commit', async () => {
     const routes = stubOrderRoutes();
     const view = renderApp('kalshi');
-    await approveOrder();
+    await submitOrder();
 
     view.selectVenue('polymarket');
     // The Kalshi branch, and the sheet with it, is gone.
@@ -226,8 +243,9 @@ describe('Predict order notifications across Active Venue changes', () => {
     await waitFor(() => expect(view.showToast).toHaveBeenCalledTimes(1));
     expect(view.toastTitles()).toEqual(['Order filled']);
 
-    // Nothing is observed or notified again.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+    // Nothing is observed or notified again: flush the pending one-shot
+    // chains (zero-delay) and assert the toast and commit counts stay put.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(view.showToast).toHaveBeenCalledTimes(1);
     expect(routes.commitCount()).toBe(1);
   });
@@ -240,7 +258,7 @@ describe('Predict order notifications across Active Venue changes', () => {
     async (status, title) => {
       const routes = stubOrderRoutes();
       const view = renderApp('kalshi');
-      await approveOrder();
+      await submitOrder();
       view.selectVenue('polymarket');
       expect(await screen.findByTestId(LEGACY_HOME)).toBeOnTheScreen();
 
@@ -276,7 +294,7 @@ describe('Predict order notifications across Active Venue changes', () => {
   it('does not repeat a completion the open Order sheet already shows', async () => {
     const routes = stubOrderRoutes();
     const view = renderApp('kalshi');
-    await approveOrder();
+    await submitOrder();
 
     await act(async () => {
       routes.answerCommit(filledReceipt);

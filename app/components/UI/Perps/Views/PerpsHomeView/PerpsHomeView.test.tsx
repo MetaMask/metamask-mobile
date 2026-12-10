@@ -12,7 +12,12 @@ import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
 import PerpsMarketBalanceActions from '../../components/PerpsMarketBalanceActions';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
-import { PERPS_EVENT_VALUE, PerpsMode } from '@metamask/perps-controller';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+  PerpsMode,
+} from '@metamask/perps-controller';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   FIXED_BOTTOM_CONTAINER_BASE_HEIGHT,
   FIXED_BOTTOM_CONTAINER_PADDING,
@@ -36,7 +41,10 @@ import {
   PerpsHomeViewSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
 } from '../../Perps.testIds';
-import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
+import {
+  createPerpsCrossMarginSummaryMock,
+  defaultPerpsPositionMock,
+} from '../../__mocks__/perpsHooksMocks';
 import {
   HOME_SCREEN_CONFIG,
   SUPPORT_CONFIG,
@@ -2070,6 +2078,76 @@ describe('PerpsHomeView', () => {
         mockUsePerpsEventTracking.mock.calls,
       );
       expect(properties?.sections_displayed).toContain('recently_added');
+    });
+  });
+
+  describe('Analytics: margin ratio alert', () => {
+    const mockUsePerpsEventTracking = jest.requireMock(
+      '../../hooks/usePerpsEventTracking',
+    ).usePerpsEventTracking as jest.Mock;
+    const mockUsePerpsLivePositions = jest.requireMock('../../hooks/stream')
+      .usePerpsLivePositions as jest.Mock;
+    const mockTrack = jest.fn();
+    const crossPosition = {
+      ...defaultPerpsPositionMock,
+      positionValue: '500',
+      leverage: { type: 'cross' as const, value: 10 },
+    };
+    const getAlertEvents = () =>
+      mockTrack.mock.calls.filter(
+        ([, properties]) =>
+          properties?.[PERPS_EVENT_PROPERTY.INTERACTION_TYPE] ===
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+      );
+
+    beforeEach(() => {
+      mockUsePerpsEventTracking.mockReturnValue({ track: mockTrack });
+      mockUsePerpsCrossMarginSummary.mockReturnValue(
+        createPerpsCrossMarginSummaryMock({
+          isCrossMarginEnabled: true,
+          hasCrossExposure: true,
+          accountRatio: 0.6,
+          tone: 'warning',
+        }),
+      );
+    });
+
+    afterEach(() => {
+      mockUsePerpsEventTracking.mockReturnValue({ track: jest.fn() });
+      mockUsePerpsCrossMarginSummary.mockReturnValue(
+        createPerpsCrossMarginSummaryMock(),
+      );
+      mockUsePerpsLivePositions.mockReturnValue({ positions: [] });
+    });
+
+    it('waits for positions to load before tracking the alert notionals', () => {
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [],
+        isInitialLoading: true,
+      });
+
+      const { rerender } = render(<PerpsHomeView />);
+
+      expect(getAlertEvents()).toStrictEqual([]);
+
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [crossPosition],
+        isInitialLoading: false,
+      });
+      rerender(<PerpsHomeView />);
+
+      expect(getAlertEvents()).toStrictEqual([
+        [
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          expect.objectContaining({
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+            [PERPS_EVENT_PROPERTY.TIER]: 'warning',
+            [PERPS_EVENT_PROPERTY.CROSS_NOTIONAL_USD]: 500,
+            [PERPS_EVENT_PROPERTY.ISOLATED_NOTIONAL_USD]: 0,
+          }),
+        ],
+      ]);
     });
   });
 

@@ -77,7 +77,8 @@ const PrimaryMessage = ({
   <Text
     variant={TextVariant.BodyXs}
     fontWeight={FontWeight.Medium}
-    twClassName="inline-block vertical-align-middle pr-1"
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    className="vertical-align-middle inline-block pr-1"
     numberOfLines={2}
   >
     {strings(primaryMessageKey, {
@@ -90,7 +91,8 @@ const SecondaryMessage = ({ content }: { content: React.ReactNode }) => (
   <Text
     variant={TextVariant.BodyXs}
     fontWeight={FontWeight.Medium}
-    twClassName="inline-block vertical-align-middle"
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    className="vertical-align-middle inline-block"
   >
     {content}
   </Text>
@@ -296,7 +298,7 @@ export const NetworkConnectionBannerContent = ({
       <BannerBase
         testID={SLOW_NETWORK_BANNER_TEST_ID}
         backgroundColor={BoxBackgroundColor.BackgroundSection}
-        twClassName="rounded-2xl"
+        className="rounded-2xl"
         startAccessory={
           <Icon
             name={IconName.Wifi}
@@ -337,7 +339,7 @@ export const NetworkConnectionBannerContent = ({
   return (
     <BannerBase
       backgroundColor={backgroundColor}
-      twClassName="rounded-2xl"
+      className="rounded-2xl"
       startAccessory={
         <icon.component
           name={icon.name}

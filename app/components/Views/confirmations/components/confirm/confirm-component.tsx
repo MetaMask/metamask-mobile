@@ -26,6 +26,7 @@ import { ConfirmationContextProvider } from '../../context/confirmation-context'
 import { QRHardwareContextProvider } from '../../context/qr-hardware-context';
 import { useConfirmReject } from '../../hooks/useConfirmReject';
 import { useConfirmationLoadMetrics } from '../../hooks/metrics/useConfirmationLoadMetrics';
+import { useTrackSignatureRequested } from '../../hooks/signatures/useSignatureMetrics';
 import { useFullScreenConfirmation } from '../../hooks/ui/useFullScreenConfirmation';
 import { ConfirmationAssetPollingProvider } from '../confirmation-asset-polling-provider/confirmation-asset-polling-provider';
 import AlertBanner from '../alert-banner';
@@ -62,7 +63,7 @@ const DEFAULT_BOTTOM_SHEET_HEIGHT = 60;
 
 const TRANSACTION_TYPES_DISABLE_SCROLL = [TransactionType.predictClaim];
 
-const FIRST_FRAME_TRANSACTION_TYPES = [TransactionType.moneyAccountDeposit];
+const FIRST_FRAME_TRANSACTION_TYPES = [...MONEY_ACCOUNT_DEPOSIT_TYPES];
 
 const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsDeposit,
@@ -153,6 +154,11 @@ export interface FullScreenConfirmationParams extends ConfirmationParams {
   params?: ConfirmationParams;
 }
 
+const SignatureRequestedMetrics = () => {
+  useTrackSignatureRequested();
+  return null;
+};
+
 const ConfirmWrapped = ({
   styles,
   route,
@@ -172,6 +178,7 @@ const ConfirmWrapped = ({
         <ConfirmationAssetPollingProvider>
           <ConfirmationAlerts>
             <ConfirmationAlertMetrics />
+            <SignatureRequestedMetrics />
             <QRHardwareContextProvider>
               <Title />
               <ScrollView
@@ -340,7 +347,8 @@ function ConfirmInternal({
       isInteractable={Boolean(approvalRequest)}
       onClose={() => onReject()}
       testID={ConfirmationUIType.MODAL}
-      twClassName={
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className={
         sheetMinHeight === undefined ? undefined : `min-h-[${sheetMinHeight}px]`
       }
     >
@@ -409,7 +417,7 @@ function Loader({
 
     return (
       <Box
-        twClassName="grow items-center justify-center"
+        className="grow items-center justify-center"
         testID="confirm-loader-bottom-sheet"
       >
         <Spinner />

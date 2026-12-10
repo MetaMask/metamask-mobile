@@ -50,7 +50,8 @@ export interface SocialLeaderboardPresetOptions {
   gifApiEnabled?: boolean;
 }
 
-function makeVersionFlag(enabled: boolean) {
+/** A version-gated remote flag that every app version satisfies. */
+export function makeVersionFlag(enabled: boolean) {
   return { enabled, minimumVersion: '0.0.1' };
 }
 

@@ -89,6 +89,23 @@ const ANIMATION_DURATION = 250;
 const SUGGESTED_ITEMS_LIMIT = 10;
 const MAX_WATCHED_ITEMS_FOR_SUGGESTIONS = 2;
 
+const WATCHLIST_FILTERS = [
+  [
+    'all',
+    'trending.search_tabs.all',
+    WatchlistFullScreenViewSelectorsIDs.FILTER_ALL,
+  ],
+  [
+    'tokens',
+    'token_watchlist.tokens_tab',
+    WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS,
+  ],
+  ['perps', 'perps.title', WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS],
+] as const;
+
+const getUnselectedFilterClassName = (pressed: boolean): string =>
+  pressed ? 'bg-muted-pressed' : 'bg-muted';
+
 /** Header controls sit on the glass capsule; the default press fill would cover it. */
 const HEADER_ICON_BUTTON_CLASS = 'bg-transparent';
 
@@ -178,7 +195,7 @@ const WatchlistFullScreenShell = ({
           }}
           testID={WatchlistFullScreenViewSelectorsIDs.DONE_BUTTON}
           accessibilityLabel={strings('token_watchlist.done')}
-          twClassName={isGlassHeader ? HEADER_ICON_BUTTON_CLASS : undefined}
+          className={isGlassHeader ? HEADER_ICON_BUTTON_CLASS : undefined}
         >
           {strings('token_watchlist.done')}
         </ButtonBase>
@@ -195,7 +212,7 @@ const WatchlistFullScreenShell = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-2"
+        className="gap-2"
       >
         <ButtonIcon
           iconProps={{ color: IconColor.IconDefault }}
@@ -204,7 +221,7 @@ const WatchlistFullScreenShell = ({
           onPress={handleSearchPress}
           testID={WatchlistFullScreenViewSelectorsIDs.SEARCH_BUTTON}
           accessibilityLabel={strings('wallet.search_accessibility_label')}
-          twClassName={HEADER_ICON_BUTTON_CLASS}
+          className={HEADER_ICON_BUTTON_CLASS}
         />
         {hasItems && canEdit && onEditPress ? (
           <ButtonIcon
@@ -214,7 +231,7 @@ const WatchlistFullScreenShell = ({
             onPress={onEditPress}
             testID={WatchlistFullScreenViewSelectorsIDs.EDIT_BUTTON}
             accessibilityLabel={strings('token_watchlist.edit')}
-            twClassName={HEADER_ICON_BUTTON_CLASS}
+            className={HEADER_ICON_BUTTON_CLASS}
           />
         ) : null}
       </Box>
@@ -263,7 +280,7 @@ const WatchlistFullScreenShell = ({
 
   return (
     <Box
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       testID={WatchlistFullScreenViewSelectorsIDs.CONTAINER}
     >
       {!isSearchMode ? (
@@ -293,7 +310,7 @@ const WatchlistFullScreenShell = ({
         />
       ) : (
         <>
-          <Box twClassName="px-4 pt-3 pb-2">
+          <Box className="px-4 pb-2 pt-3">
             <Text
               variant={TextVariant.HeadingLg}
               fontWeight={FontWeight.Bold}
@@ -704,27 +721,25 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
         onChange={handleFilterChange}
         variant={FilterButtonVariant.Primary}
         style={tw.style('grow-0 shrink-0')}
-        twClassName="gap-2 px-4 py-2"
+        className="gap-2 px-4 py-2"
         testID={WatchlistFullScreenViewSelectorsIDs.FILTERS}
       >
-        <FilterButton
-          value="all"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_ALL}
-        >
-          {strings('trending.search_tabs.all')}
-        </FilterButton>
-        <FilterButton
-          value="tokens"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_TOKENS}
-        >
-          {strings('token_watchlist.tokens_tab')}
-        </FilterButton>
-        <FilterButton
-          value="perps"
-          testID={WatchlistFullScreenViewSelectorsIDs.FILTER_PERPS}
-        >
-          {strings('perps.title')}
-        </FilterButton>
+        {WATCHLIST_FILTERS.map(([value, labelKey, testID]) => {
+          const selected = activeFilter === value;
+
+          return (
+            <FilterButton
+              key={value}
+              value={value}
+              className={selected ? undefined : getUnselectedFilterClassName}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              testID={testID}
+            >
+              {strings(labelKey)}
+            </FilterButton>
+          );
+        })}
       </FilterButtonGroup>
     ),
     [activeFilter, handleFilterChange, tw],
@@ -769,13 +784,13 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
           : 'token_watchlist.no_tokens_description';
       return (
         <Box
-          twClassName="flex-1 items-center justify-center px-4"
+          className="flex-1 items-center justify-center px-4"
           testID={WatchlistFullScreenViewSelectorsIDs.MIXED_LIST}
         >
           <Text variant={TextVariant.HeadingSm} fontWeight={FontWeight.Bold}>
             {strings(emptyTitleKey)}
           </Text>
-          <Text twClassName="mt-2 text-center">
+          <Text className="mt-2 text-center">
             {strings(emptyDescriptionKey)}
           </Text>
         </Box>
@@ -783,7 +798,7 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
     }
 
     return (
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         {hasActiveError ? (
           <WatchlistErrorRow onRetry={retryLoadHandler} twClassName="px-4" />
         ) : null}

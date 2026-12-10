@@ -3,6 +3,7 @@
  * Add only what view tests need; keep spies structural so typed and untyped
  * jest spies both fit.
  */
+import { MetaMetricsEvents } from '../../../app/core/Analytics';
 
 /** Message OAuthService throws when the auth-server marketing sync fails. */
 export const MARKETING_SYNC_ERROR = 'Failed to update marketing opt-in status';
@@ -25,6 +26,31 @@ export function findTrackedEvent(
         'name' in event &&
         (event as Record<string, unknown>).name === eventName,
     ) as Record<string, unknown> | undefined;
+}
+
+/**
+ * Properties of each Social UI interaction tracked on the spy, optionally
+ * narrowed to one interaction type and one screen.
+ */
+export function interactionsOf(
+  trackEventSpy: TrackedEventSpy,
+  interactionType?: string,
+  screenName?: string,
+): Record<string, unknown>[] {
+  return trackEventSpy.mock.calls
+    .map(
+      ([event]) =>
+        event as { name?: string; properties?: Record<string, unknown> },
+    )
+    .filter(
+      (event) =>
+        event?.name === MetaMetricsEvents.SOCIAL_UI_INTERACTION.category &&
+        (interactionType === undefined ||
+          event.properties?.interaction_type === interactionType) &&
+        (screenName === undefined ||
+          event.properties?.screen_name === screenName),
+    )
+    .map((event) => event.properties ?? {});
 }
 
 /** True when a Logger.error call is the auth-server marketing sync failure. */

@@ -13,6 +13,7 @@ export function getQuickBuyFeatureId(source?: QuickBuySheetSource): FeatureId {
     case 'social_trending':
     case 'social_following':
     case 'social_live_trades':
+    case 'token_details_chart':
     case 'profile_position':
     case 'notification':
       return FeatureId.QUICK_BUY_FOLLOW_TRADING;

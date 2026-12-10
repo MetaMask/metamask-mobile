@@ -287,7 +287,7 @@ export const BrowserPure = (props) => {
         const activeTab = tabs.find((tab) => tab.id === activeTabId);
         if (activeTab) {
           // Resume where last left off.
-          switchToTab(activeTab);
+          void switchToTab(activeTab);
           // If showTabsView param is passed and tabs exist, show the tabs view directly
           if (shouldShowTabsView && tabs.length) {
             setShouldShowTabs(true);
@@ -296,7 +296,7 @@ export const BrowserPure = (props) => {
           /* eslint-disable-next-line */
           if (tabs.length) {
             // Tabs exists but no active set. Show first tab.
-            switchToTab(tabs[0]);
+            void switchToTab(tabs[0]);
             // If showTabsView param is passed, show the tabs view directly
             if (shouldShowTabsView) {
               setShouldShowTabs(true);
@@ -320,7 +320,7 @@ export const BrowserPure = (props) => {
       if (previousTabs.current && tabs.length > previousTabs.current.length) {
         // New tab was added.
         const tabToSwitch = tabs[tabs.length - 1];
-        switchToTab(tabToSwitch);
+        void switchToTab(tabToSwitch);
       }
       previousTabs.current = tabs;
     },
@@ -345,7 +345,7 @@ export const BrowserPure = (props) => {
       } else if (existingTabId) {
         const existingTab = tabs.find((tab) => tab.id === existingTabId);
         if (existingTab) {
-          switchToTab(existingTab);
+          void switchToTab(existingTab);
         }
       } else if (shouldShowTabsView && tabs.length) {
         // Show tabs view directly when showTabsView param is passed
@@ -477,6 +477,7 @@ export const BrowserPure = (props) => {
               fromExploreSearch={route.params?.fromExploreSearch}
               fromPerps={route.params?.fromPerps}
               fromBenefit={route.params?.fromBenefit}
+              fromRewards={route.params?.fromRewards}
               fromCard={route.params?.fromCard}
               fromWhatsHappening={route.params?.fromWhatsHappening}
               fromMarketInsights={route.params?.fromMarketInsights}
@@ -507,6 +508,7 @@ export const BrowserPure = (props) => {
       route.params?.fromExploreSearch,
       route.params?.fromPerps,
       route.params?.fromBenefit,
+      route.params?.fromRewards,
       route.params?.fromCard,
       route.params?.fromWhatsHappening,
       route.params?.fromMarketInsights,

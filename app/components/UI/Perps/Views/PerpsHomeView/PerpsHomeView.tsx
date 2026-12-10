@@ -103,6 +103,13 @@ import PerpsBalanceBottomSheet from '../../components/PerpsBalanceBottomSheet';
 import PerpsCrossMarginRatioBanner from '../../components/PerpsCrossMarginRatioBanner';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
+import {
+  getCrossMarginSummaryProperties,
+  getMarginTypeNotionalProperties,
+} from '../../utils/crossMarginAnalytics';
+import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
+import { usePerpsCrossPositionTrait } from '../../hooks/usePerpsCrossPositionTrait';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
 import PerpsCard from '../../components/PerpsCard';
 import PerpsWatchlistMarkets from '../../components/PerpsWatchlistMarkets/PerpsWatchlistMarkets';
 import PerpsMarketTypeSection from '../../components/PerpsMarketTypeSection';
@@ -424,6 +431,7 @@ const PerpsHomeView = () => {
   const {
     isCrossMarginEnabled,
     accountRatio: crossMarginRatio,
+    accountLeverage: crossAccountLeverage,
     tone: crossMarginTone,
   } = usePerpsCrossMarginSummary();
   const [isBalanceSheetVisible, setIsBalanceSheetVisible] = useState(false);
@@ -711,6 +719,41 @@ const PerpsHomeView = () => {
     },
   });
 
+  usePerpsCrossPositionTrait({
+    positions: livePositions.positions,
+    isLoaded: !livePositions.isInitialLoading,
+  });
+
+  const crossMarginAlertProperties = useMemo(
+    () => ({
+      [PERPS_EVENT_PROPERTY.TIER]: crossMarginBannerSeverity,
+      [PERPS_EVENT_PROPERTY.RATIO]: crossMarginRatio,
+      [PERPS_EVENT_PROPERTY.SURFACE]: PERPS_CROSS_MARGIN_SURFACE.PERPS_HOME,
+      ...getCrossMarginSummaryProperties({
+        accountRatio: crossMarginRatio,
+        accountLeverage: crossAccountLeverage,
+      }),
+      ...getMarginTypeNotionalProperties(livePositions.positions),
+    }),
+    [
+      crossAccountLeverage,
+      crossMarginBannerSeverity,
+      crossMarginRatio,
+      livePositions.positions,
+    ],
+  );
+  // The event latches per tier, so it waits for positions: an alert sent
+  // before they load would keep zero notionals for the whole tier.
+  usePerpsCrossMarginTierTracking({
+    interactionType:
+      PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+    tier:
+      crossMarginRatio === undefined || livePositions.isInitialLoading
+        ? undefined
+        : crossMarginBannerSeverity,
+    properties: crossMarginAlertProperties,
+  });
+
   const handleSearchToggle = useCallback(() => {
     // Track button click
     trackEvent(
@@ -956,7 +999,7 @@ const PerpsHomeView = () => {
             <View>
               {ordersError && (
                 <Box
-                  twClassName="px-4 py-3 gap-2"
+                  className="gap-2 px-4 py-3"
                   testID={PerpsHomeViewSelectorsIDs.ORDERS_ERROR}
                 >
                   <Text
@@ -1357,7 +1400,7 @@ const PerpsHomeView = () => {
         <Tag
           severity={TagSeverity.Warning}
           testID={`${homeHeadingTestID}-testnet-badge`}
-          twClassName="self-center"
+          className="self-center"
         >
           Testnet
         </Tag>
@@ -1454,12 +1497,12 @@ const PerpsHomeView = () => {
               ) : undefined
             }
             bottomLabel={availableBalance}
-            twClassName="px-4 pb-5 pt-5"
+            className="px-4 py-5"
           />
         </PerpsMarketBalanceActions>
 
         {crossMarginBannerSeverity && crossMarginRatio !== undefined && (
-          <Box twClassName="px-4 pb-3">
+          <Box className="px-4 pb-3">
             <PerpsCrossMarginRatioBanner
               ratio={formatCrossMarginRatio(crossMarginRatio)}
               severity={crossMarginBannerSeverity}
@@ -1494,7 +1537,7 @@ const PerpsHomeView = () => {
           its title row once the content is scrolled. Outer flag guard avoids
           mounting the padded wrapper (and banner hooks) when disabled. */}
       {isServiceInterruptionBannerEnabled && (
-        <Box twClassName="px-4 pb-2">
+        <Box className="px-4 pb-2">
           <PerpsServiceInterruptionBanner
             includesTopInset={!outreachCampaign}
             scrollY={headerScrollY}

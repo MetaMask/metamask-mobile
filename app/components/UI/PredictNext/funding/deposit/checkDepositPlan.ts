@@ -11,6 +11,9 @@ import { isSameUsdAmount } from './usdcTransfer';
  * in the wallet and for the transfer to land. */
 export const DEPOSIT_PLAN_MIN_REMAINING_MS = 2 * 60 * 1000;
 
+/** The Polymarket deposit rules: at least 1 USD, no maximum. */
+export const MINIMUM_DEPOSIT_USD = 1;
+
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 /**

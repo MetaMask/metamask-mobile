@@ -33,7 +33,10 @@ export interface PredictConfig {
      * `DEFAULT_KALSHI_AUTH_PROFILE_ID`. An id this build does not bundle
      * leaves Kalshi authentication off.
      */
-    kalshi: { enabled: boolean; authProfileId?: string };
+    kalshi: {
+      enabled: boolean;
+      authProfileId?: string;
+    };
   };
   /** Whether a Venue Selection Preference is honored. */
   venueSelection: { enabled: boolean };

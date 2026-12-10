@@ -576,7 +576,7 @@ const ImmersveKYCModal: React.FC = () => {
         >
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-error-default text-center"
+            className="text-center text-error-default"
             testID="immersve-kyc-error-text"
           >
             {strings(errorMessageKey)}

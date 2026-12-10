@@ -46,6 +46,7 @@ import { selectSelectedAccountGroup } from '../multichainAccounts/accountTreeCon
 import {
   getAssetsBalance,
   getAssetsPrice,
+  getCustomAssets,
   getSelectedCurrency,
 } from './assets-controller';
 import { selectEvmNetworkConfigurationsByChainId } from '../networkController';
@@ -422,6 +423,40 @@ export const selectEnabledNetworks = createDeepEqualSelector(
 );
 
 /**
+ * EVM addresses are compared case-insensitively, since a stored custom asset id
+ * may be checksummed while the listed asset carries another casing. Other
+ * chains (e.g. Solana mints) are case-sensitive and compared as-is.
+ */
+const toLowerCaseEvmCaip19 = (assetId: string): string =>
+  assetId.startsWith('eip155:') ? assetId.toLowerCase() : assetId;
+
+/**
+ * True when the user imported the asset as a custom token for its account.
+ * Imported tokens stay listed even with a zero balance, so they don't vanish
+ * right after import.
+ */
+const isImportedCustomAsset = (
+  customAssets: ReturnType<typeof getCustomAssets>,
+  asset: Asset,
+): boolean => {
+  const accountCustomAssets = customAssets[asset.accountId];
+  if (!accountCustomAssets) {
+    return false;
+  }
+
+  // EVM tokens are listed by bare address, custom assets store a CAIP-19 id.
+  const caipAssetId = asset.assetId.startsWith('0x')
+    ? `${isCaipChainId(asset.chainId) ? asset.chainId : toEvmCaipChainId(asset.chainId)}/erc20:${asset.assetId}`
+    : asset.assetId;
+  const comparableAssetId = toLowerCaseEvmCaip19(caipAssetId);
+
+  return accountCustomAssets.some(
+    (customAssetId) =>
+      toLowerCaseEvmCaip19(customAssetId) === comparableAssetId,
+  );
+};
+
+/**
  * Factory that returns a selector for sorted assets by selected account group.
  * @param enabledNetworksSelector - Selector that returns the list of enabled network IDs to filter by. Defaults to selectEnabledNetworks.
  * @returns Memoized selector returning sorted asset keys for the selected account group.
@@ -436,6 +471,7 @@ export const createSelectSortedAssetsBySelectedAccountGroup = (
       selectTokenSortConfig,
       selectStakedAssets,
       selectHideZeroBalanceTokens,
+      getCustomAssets,
     ],
     (
       bip44Assets,
@@ -443,6 +479,7 @@ export const createSelectSortedAssetsBySelectedAccountGroup = (
       tokenSortConfig,
       stakedAssets,
       hideZeroBalance,
+      customAssets,
     ) => {
       const filteredAssets = Object.entries(bip44Assets)
         .filter(([networkId]) => enabledNetworks.includes(networkId))
@@ -453,7 +490,8 @@ export const createSelectSortedAssetsBySelectedAccountGroup = (
             if (
               hideZeroBalance &&
               !asset.isNative &&
-              parseFloat(asset.balance ?? '0') === 0
+              parseFloat(asset.balance ?? '0') === 0 &&
+              !isImportedCustomAsset(customAssets, asset)
             )
               return false;
             return true;
@@ -594,8 +632,9 @@ export const selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance =
       (_state: RootState, chainIds: string[]) => chainIds,
       selectStakedAssets,
       selectHideZeroBalanceTokens,
+      getCustomAssets,
     ],
-    (bip44Assets, chainIds, stakedAssets, hideZeroBalance) => {
+    (bip44Assets, chainIds, stakedAssets, hideZeroBalance, customAssets) => {
       const allowedIds = buildAllowedNetworkIdSet(chainIds);
       const filteredAssets = Object.entries(bip44Assets)
         .filter(([networkId]) => allowedIds.has(networkId))
@@ -603,7 +642,11 @@ export const selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance =
           chainAssets.filter((asset) => {
             if (isTronSpecialAsset(asset.assetId)) return false;
             if (isAssetSupportActivation(asset.assetId)) return true;
-            if (hideZeroBalance && parseFloat(asset.balance ?? '0') === 0)
+            if (
+              hideZeroBalance &&
+              parseFloat(asset.balance ?? '0') === 0 &&
+              !isImportedCustomAsset(customAssets, asset)
+            )
               return false;
             return true;
           }),
@@ -701,6 +744,8 @@ function assetToToken(
   aggregators?: string[],
   rwaData?: TokenI['rwaData'],
 ): TokenI {
+  const balanceAmount = Number.parseFloat(asset.balance);
+
   return {
     address: asset.assetId,
     aggregators: aggregators ?? [],
@@ -708,8 +753,9 @@ function assetToToken(
     image: asset.image,
     name: asset.name,
     symbol: asset.symbol,
+    balanceAmount: Number.isFinite(balanceAmount) ? balanceAmount : undefined,
     balance: formatWithThreshold(
-      parseFloat(asset.balance),
+      balanceAmount,
       oneHundredThousandths,
       I18n.locale,
       {

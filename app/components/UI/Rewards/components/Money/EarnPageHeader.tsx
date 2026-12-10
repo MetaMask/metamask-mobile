@@ -30,6 +30,12 @@ interface EarnPageHeaderProps {
   funnelFailed?: boolean;
   funnelRefreshing?: boolean;
   onRetryFunnel?: () => void;
+  /**
+   * Whether to draw the history title under the earnings. A page whose list
+   * has no empty state turns it off once the list loads with no rows, so the
+   * title is not left over nothing. Defaults to shown.
+   */
+  showHistoryTitle?: boolean;
 }
 
 /**
@@ -50,6 +56,7 @@ const EarnPageHeader: React.FC<EarnPageHeaderProps> = ({
   funnelFailed = false,
   funnelRefreshing = false,
   onRetryFunnel,
+  showHistoryTitle = true,
 }) => {
   const summaryEntry = useSelector((state: RootState) =>
     selectEarningsSummaryEntry(state, profileId),
@@ -82,11 +89,13 @@ const EarnPageHeader: React.FC<EarnPageHeaderProps> = ({
         onRetry={retry}
         onRetryFunnel={onRetryFunnel}
       />
-      <SectionHeader
-        title={localizedText.history}
-        twClassName="pt-0 pb-4"
-        testID={EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER}
-      />
+      {showHistoryTitle ? (
+        <SectionHeader
+          title={localizedText.history}
+          className="pb-4 pt-0"
+          testID={EARN_PAGE_HEADER_TEST_IDS.HISTORY_HEADER}
+        />
+      ) : null}
       <RewardsEarningsBanners
         summary={summary.data}
         localizedText={localizedText}

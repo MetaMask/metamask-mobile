@@ -17,8 +17,10 @@ import {
   SocialEvent,
   useTrackSocialActionBlocked,
   type SocialEventSource,
+  type SocialPostTrigger,
 } from '../analytics';
 import { useMyProfile } from '../MyProfileView/hooks';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 import { resolveSocialPostComposerWallet } from '../navigation/resolveSocialPostComposerWallet';
 import type {
   SocialPostComposerBlankEntry,
@@ -31,6 +33,8 @@ export interface OpenComposerPositionOptions {
   position: Position;
   /** Where the share was started from. */
   entryPoint: SocialPostComposerEntryPoint;
+  /** Button that opened the composer. Sent as `post_trigger`. */
+  postTrigger?: SocialPostTrigger;
 }
 
 /** A blank composer opened from a post button. */
@@ -38,6 +42,8 @@ export interface OpenComposerBlankOptions {
   composerEntry: SocialPostComposerBlankEntry;
   /** Surface that opened the composer, sent as the `source` of its screen view. */
   analyticsSource?: SocialEventSource;
+  /** Button that opened the composer. Sent as `post_trigger`. */
+  postTrigger?: SocialPostTrigger;
 }
 
 export type OpenComposerOptions =
@@ -92,7 +98,7 @@ export const useOpenSocialPostComposer =
             ? { composer_entry: options.composerEntry }
             : {}),
         });
-        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+        navigateToSocialOnboarding(navigation.navigate, {
           trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
         });
         return;

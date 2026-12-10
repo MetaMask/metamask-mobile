@@ -46,6 +46,7 @@ import TagColored, {
 } from '../../../../../component-library/components-temp/TagColored';
 import { useShouldRenderGasSponsoredBanner } from '../../hooks/useShouldRenderGasSponsoredBanner';
 import { isGaslessQuote } from '../../utils/isGaslessQuote';
+import { getNetworkFeeTooltipData } from '../../utils/getNetworkFeeTooltipData';
 import { QuoteDetailsCardProps } from './QuoteDetailsCard.types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -145,6 +146,12 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
   };
 
   const isGasless = isGaslessQuote(activeQuote?.quote);
+  const { isHighFee, tooltipContent: networkFeeTooltipContent } =
+    getNetworkFeeTooltipData(
+      activeQuote?.quote,
+      networkFeeAsset?.symbol,
+      nativeTokenName,
+    );
 
   const relayerFee = activeQuote?.quote?.feeData?.relayer;
   const formattedRelayerFee = useMemo(() => {
@@ -274,11 +281,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                 <TooltipLabel
                   label={toSentenceCase(strings('bridge.network_fee'))}
                   tooltipTitle={strings('bridge.network_fee_info_title')}
-                  tooltipContent={strings(
-                    isGasless
-                      ? 'bridge.network_fee_info_content_gasless'
-                      : 'bridge.network_fee_info_content',
-                  )}
+                  tooltipContent={networkFeeTooltipContent}
                 />
               ),
             }}
@@ -296,7 +299,11 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                 >
                   <Text
                     variant={TextVariant.BodyMd}
-                    color={TextColor.TextDefault}
+                    color={
+                      isHighFee
+                        ? TextColor.WarningDefault
+                        : TextColor.TextDefault
+                    }
                   >
                     {formattedQuoteData?.networkFee}
                   </Text>
@@ -305,7 +312,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                       flexDirection={BoxFlexDirection.Row}
                       alignItems={BoxAlignItems.Center}
                       gap={1}
-                      twClassName="rounded-md bg-muted px-1.5"
+                      className="rounded-md bg-muted px-1.5"
                     >
                       <AvatarToken
                         name={networkFeeAsset.symbol}

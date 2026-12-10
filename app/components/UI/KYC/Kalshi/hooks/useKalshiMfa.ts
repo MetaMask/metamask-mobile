@@ -1,0 +1,78 @@
+import { useCallback } from 'react';
+import { strings } from '../../../../../../locales/i18n';
+import { useMfa } from '../../../../../util/identity/mfa';
+
+/**
+ * What MetaMask MFA hands from the confirm page to the email page. The router
+ * creates one per visit, and the values live in a closure so the token never
+ * reaches Redux, React state or storage.
+ */
+export interface KalshiMfaSession {
+  /** The MFA token, held until the Kalshi email opens the session. */
+  getToken: () => string | undefined;
+  setToken: (token: string | undefined) => void;
+  /** The email the field starts with: the MetaMask email, then the last one sent. */
+  getEmail: () => string | undefined;
+  setEmail: (email: string) => void;
+}
+
+export const createKalshiMfaSession = (): KalshiMfaSession => {
+  let token: string | undefined;
+  let email: string | undefined;
+  return {
+    getToken: () => token,
+    setToken: (next) => {
+      token = next;
+    },
+    getEmail: () => email,
+    setEmail: (next) => {
+      email = next;
+    },
+  };
+};
+
+/**
+ * MetaMask MFA for the Kalshi flow.
+ *
+ * @param session - The router's MFA session.
+ * @returns `verify`, which always asks MetaMask, and `ensureToken`, which
+ * asks only when no token is held.
+ */
+export const useKalshiMfa = (session: KalshiMfaSession) => {
+  const { verifyOrEnroll } = useMfa();
+
+  const verify = useCallback(async (): Promise<string> => {
+    const result = await verifyOrEnroll({
+      methods: ['email_otp'],
+      verifyWith: 'email_otp',
+      reason: { operation: 'ukyc.kalshi.verifyEmail', presentation: 'card' },
+    });
+    const token = result.token?.accessToken;
+    if (!token) {
+      throw new Error(strings('kyc.kalshi_onboarding.mfa_email_unconfirmed'));
+    }
+    const emailCredential = result.credentials?.find(
+      (credential) => credential.type === 'email_otp',
+    );
+    if (
+      emailCredential?.type === 'email_otp' &&
+      emailCredential.email &&
+      !session.getEmail()
+    ) {
+      session.setEmail(emailCredential.email);
+    }
+    session.setToken(token);
+    return token;
+  }, [session, verifyOrEnroll]);
+
+  /**
+   * Runs MFA again when the token from the confirm page is gone, which
+   * happens when the flow was left and opened again.
+   */
+  const ensureToken = useCallback(
+    async (): Promise<string> => session.getToken() ?? verify(),
+    [session, verify],
+  );
+
+  return { verify, ensureToken };
+};

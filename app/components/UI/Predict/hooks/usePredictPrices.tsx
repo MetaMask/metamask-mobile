@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
+import {
+  isPolymarketEdgeBlocked,
+  isPolymarketEdgeBlockedError,
+} from '../providers/polymarket/edgeBlock';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { ensureError } from '../utils/predictErrorHandler';
@@ -29,7 +34,14 @@ export interface UsePredictPricesResult {
 export const usePredictPrices = (
   options: UsePredictPricesOptions,
 ): UsePredictPricesResult => {
-  const { queries = [], enabled = true, pollingInterval } = options;
+  const {
+    queries = [],
+    enabled: isRequested = true,
+    pollingInterval,
+  } = options;
+  // Subscribing restarts polling automatically once a 15-minute edge block lapses.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const enabled = isRequested && !isEdgeBlocked;
 
   const [prices, setPrices] = useState<GetPriceResponse>({
     providerId: '',
@@ -75,7 +87,9 @@ export const usePredictPrices = (
   const fetchPrices = useCallback(async () => {
     const generation = ++fetchGenerationRef.current;
 
-    if (!enabled) {
+    // After an edge block every further /prices request would fail the same
+    // way, so polling stops until the block expires.
+    if (!enabled || isPolymarketEdgeBlocked()) {
       return;
     }
 
@@ -119,21 +133,26 @@ export const usePredictPrices = (
 
       DevLogger.log('usePredictPrices: Error fetching prices', err);
 
-      Logger.error(ensureError(err), {
-        tags: {
-          feature: PREDICT_CONSTANTS.FEATURE_NAME,
-          component: 'usePredictPrices',
-        },
-        context: {
-          name: 'usePredictPrices',
-          data: {
-            method: 'loadPrices',
-            action: 'prices_load',
-            operation: 'data_fetching',
-            queriesCount: queries.length,
+      // An edge block is the region's answer, not a bug: no Sentry error.
+      const isEdgeBlockedError = isPolymarketEdgeBlockedError(err);
+
+      if (!isEdgeBlockedError) {
+        Logger.error(ensureError(err), {
+          tags: {
+            feature: PREDICT_CONSTANTS.FEATURE_NAME,
+            component: 'usePredictPrices',
           },
-        },
-      });
+          context: {
+            name: 'usePredictPrices',
+            data: {
+              method: 'loadPrices',
+              action: 'prices_load',
+              operation: 'data_fetching',
+              queriesCount: queries.length,
+            },
+          },
+        });
+      }
 
       if (isMountedRef.current && generation === fetchGenerationRef.current) {
         setError(errorMessage);
@@ -146,7 +165,7 @@ export const usePredictPrices = (
         isFetchInFlightRef.current = false;
         setIsFetching(false);
         const currentPollingInterval = pollingIntervalRef.current;
-        if (currentPollingInterval && enabled) {
+        if (currentPollingInterval && enabled && !isPolymarketEdgeBlocked()) {
           pollingTimeoutRef.current = setTimeout(() => {
             pollingTimeoutRef.current = null;
             void fetchPrices();

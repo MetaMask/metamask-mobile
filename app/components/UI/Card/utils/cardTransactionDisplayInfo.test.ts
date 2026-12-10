@@ -7,6 +7,7 @@ import {
 import {
   cardTransactionDisplayInfo,
   cardTransactionListDisplayInfo,
+  cardTransactionMoneyDetailsDisplayInfo,
   formatCardTransactionDate,
   formatCardTransactionStatus,
   getCardTransactionHeroCopy,
@@ -353,5 +354,57 @@ describe('cardTransactionDisplayInfo', () => {
         getCardTransactionStatusColor(CardTransactionStatus.Reversed),
       ).toBe(TextColor.TextAlternative);
     });
+  });
+});
+
+describe('cardTransactionMoneyDetailsDisplayInfo', () => {
+  it('shows the USD billing amount as the big amount with no secondary line', () => {
+    const transaction = createTransaction({
+      billingAmount: { value: '42.50', currency: 'USD' },
+    });
+
+    const details = cardTransactionMoneyDetailsDisplayInfo(transaction);
+    const list = cardTransactionListDisplayInfo(transaction);
+
+    expect(details.primaryAmount).toBe('-$42.50');
+    expect(details.fiatAmount).toBe('');
+    expect(details.primaryAmount).toBe(list.fiatAmount);
+  });
+
+  it('shows the USD billing amount as primary and the merchant amount as secondary', () => {
+    const transaction = createTransaction({
+      billingAmount: { value: '11.95', currency: 'USD' },
+      originalAmount: { value: '61.35', currency: 'BRL' },
+    });
+
+    const details = cardTransactionMoneyDetailsDisplayInfo(transaction);
+    const list = cardTransactionListDisplayInfo(transaction);
+
+    expect(details.primaryAmount).toBe('-$11.95');
+    expect(details.fiatAmount).toBe('-R$61.35');
+    expect(details.primaryAmount).toBe(list.fiatAmount);
+  });
+
+  it('keeps the plus sign on a refund', () => {
+    const details = cardTransactionMoneyDetailsDisplayInfo(
+      createTransaction({
+        type: CardTransactionType.Refund,
+        isDebit: false,
+        billingAmount: { value: '5.00', currency: 'USD' },
+      }),
+    );
+
+    expect(details.primaryAmount).toBe('+$5.00');
+  });
+
+  it('falls back to the raw billing label when the billing value is not numeric', () => {
+    const details = cardTransactionMoneyDetailsDisplayInfo(
+      createTransaction({
+        billingAmount: { value: 'n/a', currency: 'USD' },
+      }),
+    );
+
+    expect(details.primaryAmount).toBe('-n/a USD');
+    expect(details.fiatAmount).toBe('');
   });
 });

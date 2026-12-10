@@ -45,6 +45,7 @@ export type MoneyPostOnboardingRedirect =
       preferredPaymentToken?: MoneyPreferredPaymentToken;
       autoSelectFiatPayment?: boolean;
       intent?: MoneyAccountDepositIntent;
+      launchedFrom?: ConfirmationLaunchSource;
     }
   | {
       type: MoneyPostOnboardingRedirectType.CARD;
@@ -82,7 +83,6 @@ export interface MoneyHomeParams extends NavigationAnalyticsRouteParams {
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MoneyScreensStackParamList = {
   MoneyHome: MoneyHomeParams | undefined;
-  MoneyActivity: undefined;
   MoneyHowItWorks: undefined;
 };
 
@@ -128,6 +128,10 @@ export type MoneyModalsNavigationParamList = {
   MoneyLinkCardSheet: { entrypoint?: string } | undefined;
   MoneyEarnCryptoInfoSheet: { showMoneyHomeCta?: boolean } | undefined;
   MoneyGeoBlockSheet: undefined;
+  MoneyMfaPromptSheet: undefined;
+  MoneyMfaEnabledSheet: undefined;
+  MoneyMfaSettingUpSheet: undefined;
+  MoneyMfaTurnOffSheet: undefined;
 };
 
 interface MoneyPotentialEarningsParams {
@@ -156,10 +160,16 @@ export interface MoneyMusdRescueRecipientSelection {
 export type MoneyNavigationParamList = MoneyScreensStackParamList &
   MoneyModalsNavigationParamList &
   MoneyConfirmationsNavigationParamList & {
+    /**
+     * Registered on the root stack (outside HomeTabs) so it does not render the
+     * bottom floating navbar.
+     */
+    MoneyActivity: undefined;
     MoneySplash: MoneySplashParams | undefined;
     MoneyDepositDeeplink: MoneyDepositDeeplinkParams | undefined;
     MoneyFirstTimeDeposit: undefined;
     MoneyEarnings: MoneyEarningsParams | undefined;
+    MoneyMfaIntro: undefined;
     MoneyPotentialEarnings: MoneyPotentialEarningsParams | undefined;
     MoneyMusdRescueSend: MoneyMusdRescueRecipientSelection | undefined;
     MoneyMusdRescueRecipient: { selectedRecipientId?: string } | undefined;

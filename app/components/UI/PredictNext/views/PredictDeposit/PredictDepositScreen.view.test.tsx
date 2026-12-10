@@ -884,7 +884,11 @@ describe('PredictDepositScreen', () => {
     expect(
       Engine.context.TransactionController.addTransaction,
     ).not.toHaveBeenCalled();
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
+    // The refusal auto-cancels the plan; await that call instead of assuming
+    // the notice's arrival proves it happened.
+    await waitFor(() =>
+      expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1'),
+    );
     expect(calledActions()).not.toContain(
       'PredictFundingService:reportDepositTransfer',
     );
@@ -908,7 +912,11 @@ describe('PredictDepositScreen', () => {
     expect(
       Engine.context.TransactionController.addTransaction,
     ).not.toHaveBeenCalled();
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
+    // The refusal auto-cancels the plan; await that call, then the re-enabled
+    // action it restores.
+    await waitFor(() =>
+      expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1'),
+    );
     expect(view.getByTestId(TestIds.ADD_FUNDS)).toBeEnabled();
   });
 
@@ -1565,6 +1573,13 @@ describe('PredictDepositScreen', () => {
       fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL));
     });
 
+    // The cancel's resolution rejects the matching unapproved wallet
+    // transaction and closes the sheet; await that outcome before asserting
+    // the rejection, so the pipeline cannot outlive the test either.
+    await waitFor(() =>
+      expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
+    );
+
     expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-cancel');
     expect(
       Engine.context.ApprovalController.rejectRequest,
@@ -1574,9 +1589,6 @@ describe('PredictDepositScreen', () => {
     ).toHaveBeenCalledWith(
       'tx-unapproved-match',
       providerErrors.userRejectedRequest(),
-    );
-    await waitFor(() =>
-      expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
     );
   });
 

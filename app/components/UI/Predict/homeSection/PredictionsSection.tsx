@@ -14,6 +14,7 @@ import { Box } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { SectionRefreshHandle } from '../../../Views/Homepage/types';
 import { selectPredictEnabledFlag } from '../selectors/featureFlags';
+import { usePredictEdgeBlocked } from '../hooks/usePredictEdgeBlocked';
 import useHomeViewedEvent, {
   HomeSectionNames,
   type HomeSectionName,
@@ -501,7 +502,9 @@ const PredictionsSectionSportsOnly = forwardRef<
     { sectionIndex, totalSectionsLoaded }: Readonly<PredictionsSectionProps>,
     ref,
   ) => {
-    const isPredictEnabled = useSelector(selectPredictEnabledFlag);
+    const isPredictFlagEnabled = useSelector(selectPredictEnabledFlag);
+    const isEdgeBlocked = usePredictEdgeBlocked();
+    const isPredictEnabled = isPredictFlagEnabled && !isEdgeBlocked;
     const title = strings('homepage.sections.predictions');
     const { handleViewAllPredictions } = usePredictNavigationHandlers();
 

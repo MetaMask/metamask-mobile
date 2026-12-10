@@ -9,19 +9,27 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import React, { useCallback } from 'react';
-import { FlatList } from 'react-native';
+import {
+  useIsFocused,
+  useNavigation,
+  type NavigationProp,
+} from '@react-navigation/native';
+import React, { useCallback, useRef } from 'react';
+import { ScrollView } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
 import ConnectionRow from '../FollowConnectionsView/components/ConnectionRow';
 import { useFollowWithNotificationSetup } from '../hooks/useFollowWithNotificationSetup';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import { formatFollowerCountLabel } from '../../../UI/SocialFeed/utils/formatters';
+import { useOrderedRemovalMotion } from '../SocialV1View/feed/hooks/useOrderedRemovalMotion';
 import { usePopularTraders } from '../SocialV1View/feed/hooks/usePopularTraders';
+import ProfilesToFollowRemovalRow from './ProfilesToFollowRemovalRow';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import type { TopTrader } from '../../Homepage/Sections/TopTraders/types';
 import { ProfilesToFollowViewSelectorsIDs } from './ProfilesToFollowView.testIds';
@@ -30,14 +38,25 @@ import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
+const sameFollowState = (left: TopTrader, right: TopTrader): boolean =>
+  left.isFollowing === right.isFollowing;
+
 const { Interaction, Screen, Source } = SocialEvent;
 /**
- * Full-screen list of the same leaderboard top 10 shown in the Trending
- * Popular traders carousel. Follow and profile navigation match the rail.
+ * Full-screen list of the Trending Popular traders rail. A follow plays the
+ * row out and the next suggestion fills the list, the same way the carousel
+ * does. Following suggestions keep the frozen list instead.
  */
 const ProfilesToFollowView: React.FC = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const isFocused = useIsFocused();
+  const reducedMotion = useReducedMotion();
+  const hardwareTier = getHardwareTier();
+  // The replacement is already in the fetched leaderboard, so the network
+  // tier does not change this list. Reading it keeps the capability matrix
+  // in the component that animates.
+  useNetworkTier();
   const tw = useTailwind();
   const { followWithSetup } = useFollowWithNotificationSetup({
     screenName: SocialEvent.Screen.PROFILES_TO_FOLLOW,
@@ -45,7 +64,7 @@ const ProfilesToFollowView: React.FC = () => {
     requireSocialProfile: true,
   });
   const {
-    traders,
+    carouselTraders,
     isLoading,
     isFetching,
     hasFetched,
@@ -54,12 +73,22 @@ const ProfilesToFollowView: React.FC = () => {
     toggleFollow,
   } = usePopularTraders();
 
+  const snap = reducedMotion || hardwareTier === 'LOW' || !isFocused;
+  const { displayed, phase, finishPhase } = useOrderedRemovalMotion(
+    carouselTraders,
+    snap,
+    sameFollowState,
+  );
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+
   const isInFlight = isLoading || isFetching;
-  const showLoading = isInFlight && traders.length === 0 && !hasFetched;
-  const showError = Boolean(error) && traders.length === 0 && !isInFlight;
+  const hasRows = carouselTraders.length > 0 || displayed.length > 0;
+  const showLoading = isInFlight && !hasRows && !hasFetched;
+  const showError = Boolean(error) && !hasRows && !isInFlight;
   const trackInteraction = useSocialScreenAnalytics(Screen.PROFILES_TO_FOLLOW, {
     source: Source.PROFILES_TO_FOLLOW,
-    state: [showLoading, showError, traders.length > 0],
+    state: [showLoading, showError, hasRows],
   });
 
   const handleBack = useCallback(() => {
@@ -83,44 +112,34 @@ const ProfilesToFollowView: React.FC = () => {
 
   const handleFollowPress = useCallback(
     async (trader: TopTrader) => {
-      await followWithSetup(trader.isFollowing, () =>
-        toggleFollow(trader.id, {
-          source: 'profiles_to_follow',
-          traderAddress: trader.address,
-          traderUsername: trader.username,
-          traderRank: trader.rank,
-          traderAvatarUri: trader.avatarUri,
-        }),
+      const leavingId =
+        phaseRef.current.type === 'exit' || phaseRef.current.type === 'slide'
+          ? phaseRef.current.id
+          : null;
+      if (trader.id === leavingId) {
+        return;
+      }
+      await followWithSetup(
+        trader.isFollowing,
+        () =>
+          toggleFollow(trader.id, {
+            source: 'profiles_to_follow',
+            traderAddress: trader.address,
+            traderUsername: trader.username,
+            traderRank: trader.rank,
+            traderAvatarUri: trader.avatarUri,
+          }),
+        trader.username,
       );
     },
     [followWithSetup, toggleFollow],
-  );
-
-  const renderItem = useCallback(
-    ({ item }: { item: TopTrader }) => (
-      <ConnectionRow
-        id={item.id}
-        username={item.username}
-        subtitle={formatFollowerCountLabel(item.followerCount)}
-        address={item.address}
-        avatarUri={item.avatarUri}
-        isVerified={item.verified}
-        isFollowing={item.isFollowing}
-        followVariant={ButtonVariant.Secondary}
-        onFollowPress={() => {
-          handleFollowPress(item).catch(() => undefined);
-        }}
-        onRowPress={() => handleRowPress(item)}
-      />
-    ),
-    [handleFollowPress, handleRowPress],
   );
 
   const listContent = (() => {
     if (showLoading) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           testID={ProfilesToFollowViewSelectorsIDs.LOADING}
@@ -132,7 +151,7 @@ const ProfilesToFollowView: React.FC = () => {
     if (showError) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingHorizontal={4}
           paddingTop={12}
@@ -154,10 +173,10 @@ const ProfilesToFollowView: React.FC = () => {
         </Box>
       );
     }
-    if (traders.length === 0) {
+    if (!hasRows) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           paddingHorizontal={4}
@@ -170,12 +189,36 @@ const ProfilesToFollowView: React.FC = () => {
       );
     }
     return (
-      <FlatList
-        data={traders}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        testID={ProfilesToFollowViewSelectorsIDs.LIST}
-      />
+      <ScrollView testID={ProfilesToFollowViewSelectorsIDs.LIST}>
+        {displayed.map((trader) => {
+          let mode: 'steady' | 'exit' | 'slide' | 'enter' = 'steady';
+          if (phase.type !== 'idle' && phase.id === trader.id) {
+            mode = phase.type;
+          }
+          return (
+            <ProfilesToFollowRemovalRow
+              key={trader.id}
+              mode={mode}
+              onFinished={finishPhase}
+            >
+              <ConnectionRow
+                id={trader.id}
+                username={trader.username}
+                subtitle={formatFollowerCountLabel(trader.followerCount)}
+                address={trader.address}
+                avatarUri={trader.avatarUri}
+                isVerified={trader.verified}
+                isFollowing={trader.isFollowing}
+                followVariant={ButtonVariant.Secondary}
+                onFollowPress={() => {
+                  handleFollowPress(trader).catch(() => undefined);
+                }}
+                onRowPress={() => handleRowPress(trader)}
+              />
+            </ProfilesToFollowRemovalRow>
+          );
+        })}
+      </ScrollView>
     );
   })();
 
@@ -196,7 +239,7 @@ const ProfilesToFollowView: React.FC = () => {
         }}
         testID={ProfilesToFollowViewSelectorsIDs.HEADER}
       />
-      <Box twClassName="flex-1">{listContent}</Box>
+      <Box className="flex-1">{listContent}</Box>
     </SafeAreaView>
   );
 };

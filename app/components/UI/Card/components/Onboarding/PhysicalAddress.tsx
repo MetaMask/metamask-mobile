@@ -696,7 +696,7 @@ const PhysicalAddress = () => {
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               // A node label skips Checkbox's string-label ml-3, so mirror it.
-              twClassName="ml-3 flex-1"
+              className="ml-3 flex-1"
             >
               {strings(
                 'card.card_onboarding.physical_address.electronic_consent_1',
@@ -730,7 +730,7 @@ const PhysicalAddress = () => {
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               // A node label skips Checkbox's string-label ml-3, so mirror it.
-              twClassName="ml-3 flex-1"
+              className="ml-3 flex-1"
             >
               {strings(
                 'card.card_onboarding.physical_address.coinme_terms_consent_1',
@@ -764,7 +764,7 @@ const PhysicalAddress = () => {
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               // A node label skips Checkbox's string-label ml-3, so mirror it.
-              twClassName="ml-3 flex-1"
+              className="ml-3 flex-1"
             >
               {strings('card.card_onboarding.physical_address.crb_consent_1')}
               <TextButton variant={TextVariant.BodySm} onPress={openCrbTerms}>

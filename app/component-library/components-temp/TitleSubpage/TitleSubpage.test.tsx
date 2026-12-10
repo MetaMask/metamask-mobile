@@ -1,7 +1,7 @@
 // Third party dependencies.
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 // Internal dependencies.
 import TitleSubpage from './TitleSubpage';
@@ -137,6 +137,33 @@ describe('TitleSubpage', () => {
       expect(getByText('Token Name')).toBeOnTheScreen();
       expect(getByText('i')).toBeOnTheScreen();
       expect(getByText('$1,234.56')).toBeOnTheScreen();
+    });
+  });
+
+  describe('className', () => {
+    it('applies className to the container', () => {
+      const { getByTestId } = render(
+        <TitleSubpage title="Test" testID="container" className="mt-4" />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('container').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16 }),
+      );
+    });
+
+    it('lets className win over the deprecated twClassName', () => {
+      const { getByTestId } = render(
+        <TitleSubpage
+          title="Test"
+          testID="container"
+          twClassName="mt-1 pt-2"
+          className="mt-4"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('container').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16, paddingTop: 8 }),
+      );
     });
   });
 });

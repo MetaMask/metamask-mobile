@@ -143,6 +143,12 @@ export interface PublishClaimParams {
 
 export interface PublishClaimResult {
   transactionHash?: string;
+  /**
+   * How many relayer batches carried the claim. Above one, the transaction's
+   * own hash covers only the final batch, so its receipt is a fraction of what
+   * the claim paid out.
+   */
+  batchCount?: number;
 }
 
 export interface ClaimOrderResponse {

@@ -767,7 +767,7 @@ describe('TokenInputArea', () => {
       expect(queryByText('Max')).toBeNull();
     });
 
-    it('does not display max button for a money source token', () => {
+    it('displays max button for a money source token', () => {
       mockUseShouldRenderMaxOption.mockReturnValue(true);
       const moneyToken: BridgeToken = {
         ...nativeToken,
@@ -776,7 +776,7 @@ describe('TokenInputArea', () => {
         isMoneyToken: true,
       };
 
-      const { queryByText } = renderScreen(
+      const { getByText } = renderScreen(
         () => (
           <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
             <TokenInputArea
@@ -794,7 +794,7 @@ describe('TokenInputArea', () => {
         { state: initialState },
       );
 
-      expect(queryByText('Max')).toBeNull();
+      expect(getByText('Max')).toBeTruthy();
     });
   });
 

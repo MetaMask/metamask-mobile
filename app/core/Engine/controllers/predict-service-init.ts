@@ -77,13 +77,24 @@ export const predictLiveDataServiceInit: MessengerClientInitFunction<
     venueId: KALSHI_VENUE_ID,
     resolveEvent: (venueId, eventId) =>
       initMessenger.call('PredictMarketDataService:getEvent', venueId, eventId),
-    createClient: ({ onGameUpdate, onQuoteUpdate }) =>
+    createClient: ({
+      onGameUpdate,
+      onQuoteUpdate,
+      onIndexSnapshot,
+      onIndexUpdate,
+      onIndexError,
+      onIndexReleased,
+    }) =>
       new PredictLiveDataClient({
         baseUrl: getPredictApiUrl(),
         getBearerToken: () =>
           initMessenger.call('AuthenticationController:getBearerToken'),
         onGameUpdate,
         onQuoteUpdate,
+        onIndexSnapshot,
+        onIndexUpdate,
+        onIndexError,
+        onIndexReleased,
       }),
   });
 
@@ -125,7 +136,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
   PredictOrderServiceInitMessenger
 > = ({ controllerMessenger, initMessenger, getState }) => {
   // Trading-capable composition lives here, at the Engine composition root —
-  // product modules never import concrete adapters (see venue-adapters.md).
+  // product modules never import concrete adapters (see PredictNext/docs/architecture.md).
   // Quote and Commit requests are single-flight workflow calls that must
   // bypass the shared query cache, so they get their own client instead of
   // the Engine-registered data services' cached reads.
@@ -188,7 +199,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
       resolveVenueAuthProfile(
         parsePredictConfig(
           getState().engine.backgroundState.RemoteFeatureFlagController
-            .remoteFeatureFlags.predictConfig,
+            ?.remoteFeatureFlags?.predictConfig,
         ),
       ) !== undefined,
     getIdentityScope: async () => {

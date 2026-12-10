@@ -60,12 +60,9 @@ export const useSearchFooterBrowserNavigation = () => {
   const onPress = useCallback(
     (url: string) => {
       navigation.navigate(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: url,
-          timestamp: Date.now(),
-          fromTrending: true,
-        },
+        newTabUrl: url,
+        timestamp: Date.now(),
+        fromTrending: true,
       });
     },
     [navigation],
@@ -110,7 +107,7 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
           onPress={() => handlePress(searchQuery, 'open_url')}
           testID="trending-search-footer-url-link"
         >
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <Text
               variant={TextVariant.BodyMd}
               twClassName="text-primary"
@@ -119,7 +116,7 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
               {searchQuery}
             </Text>
           </Box>
-          <Box twClassName="ml-3">
+          <Box className="ml-3">
             <Icon
               name={IconName.Arrow2UpRight}
               size={IconSize.Md}
@@ -134,7 +131,7 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
         onPress={() => handlePress(searchUrl, 'engine_search')}
         testID="trending-search-footer-search-link"
       >
-        <Box twClassName="flex-1 flex-row items-center">
+        <Box className="flex-1 flex-row items-center">
           <Text
             variant={TextVariant.BodyMd}
             twClassName="text-primary shrink-0"
@@ -155,7 +152,7 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
             {'"'} on {searchEngineLabel}
           </Text>
         </Box>
-        <Box twClassName="ml-3">
+        <Box className="ml-3">
           <Icon
             name={IconName.Arrow2UpRight}
             size={IconSize.Md}

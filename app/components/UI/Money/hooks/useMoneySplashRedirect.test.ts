@@ -4,6 +4,7 @@ import { useMoneyAccountDeposit } from './useMoneyAccount';
 import { useMoneyHomeNavigation } from './useMoneyHomeNavigation';
 import Routes from '../../../../constants/navigation/Routes';
 import { MoneyPostOnboardingRedirectType } from '../types/navigation';
+import type { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -111,11 +112,13 @@ describe('useMoneySplashRedirect', () => {
       address: '0xabc' as const,
       chainId: '0x1' as const,
     };
+    const launchedFrom = 'rewards' as ConfirmationLaunchSource;
     const { result } = renderHook(() =>
       useMoneySplashRedirect({
         type: MoneyPostOnboardingRedirectType.DEPOSIT,
         preferredPaymentToken,
         intent: 'convert',
+        launchedFrom,
       }),
     );
 
@@ -124,6 +127,7 @@ describe('useMoneySplashRedirect', () => {
     expect(mockInitiateDeposit).toHaveBeenCalledWith({
       preferredPaymentToken,
       intent: 'convert',
+      launchedFrom,
       replaceConfirmation: true,
       onDepositSetupFailure: expect.any(Function),
     });
@@ -136,6 +140,21 @@ describe('useMoneySplashRedirect', () => {
     expect(mockNavigateToMoneyHome).toHaveBeenCalledWith({
       skipFtueRedirect: true,
     });
+  });
+
+  it('resumes a deposit without a launch source when none was carried', () => {
+    const { result } = renderHook(() =>
+      useMoneySplashRedirect({
+        type: MoneyPostOnboardingRedirectType.DEPOSIT,
+        intent: 'convert',
+      }),
+    );
+
+    act(() => result.current.redirectAfterSplash());
+
+    expect(mockInitiateDeposit.mock.calls[0][0]).not.toHaveProperty(
+      'launchedFrom',
+    );
   });
 
   it('goes to Money home when there is no redirect', () => {

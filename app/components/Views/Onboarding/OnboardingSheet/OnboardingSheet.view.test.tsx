@@ -59,6 +59,9 @@ describeForPlatforms('OnboardingSheet', () => {
     });
 
     fireEvent.press(
+      await findByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+    );
+    fireEvent.press(
       await findByTestId(
         OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON,
       ),
@@ -67,7 +70,7 @@ describeForPlatforms('OnboardingSheet', () => {
     expect(onPressImportFromExtension).toHaveBeenCalledTimes(1);
   });
 
-  it('disables import from extension while social login is loading', async () => {
+  it('disables import options while social login is loading', async () => {
     const onPressImportFromExtension = jest.fn();
 
     const { findByTestId } = renderOnboardingSheet({
@@ -77,13 +80,13 @@ describeForPlatforms('OnboardingSheet', () => {
       onPressContinueWithTelegram: jest.fn(),
     });
 
-    const importFromExtensionButton = await findByTestId(
-      OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON,
+    const importOptionsButton = await findByTestId(
+      OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON,
     );
 
-    expect(importFromExtensionButton).toBeDisabled();
+    expect(importOptionsButton).toBeDisabled();
 
-    fireEvent.press(importFromExtensionButton);
+    fireEvent.press(importOptionsButton);
 
     expect(onPressImportFromExtension).not.toHaveBeenCalled();
   });

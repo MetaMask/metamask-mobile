@@ -14,7 +14,7 @@ import type {
   SignRead,
 } from '../../../app/components/UI/PredictNext/adapters/remote/signedVenueCall';
 import {
-  loadVenueProfile,
+  validateSigningProfile,
   VENUE_AUTHORIZATION_HEADER,
 } from '../../../app/components/UI/PredictNext/auth/venueSigningProfiles';
 import { renderRequest } from '../../../app/components/UI/PredictNext/auth/signing/profileTemplates';
@@ -26,7 +26,10 @@ import { PredictFundingService } from '../../../app/components/UI/PredictNext/se
 import { getPredictPortfolioServiceMessenger } from '../../../app/core/Engine/messengers/predict-portfolio-service-messenger';
 import { PREDICT_MARKET_TYPES } from '../../../app/components/UI/PredictNext/constants';
 import { fullGameMoneylineMetadata } from '../../../app/components/UI/PredictNext/contracts/v1/fixtures/fullGameMoneyline';
-import { KALSHI_STATIC_VENUE_CATALOG } from '../../../app/components/UI/PredictNext/contracts/v1/fixtures/kalshiVenueCatalog';
+import {
+  KALSHI_CRYPTO_UP_DOWN_CATALOG,
+  KALSHI_STATIC_VENUE_CATALOG,
+} from '../../../app/components/UI/PredictNext/contracts/v1/fixtures/kalshiVenueCatalog';
 import type {
   PredictGameLive,
   PredictQuote,
@@ -36,6 +39,8 @@ import { PredictFeedScreenTestIds } from '../../../app/components/UI/PredictNext
 import type { PredictConfig } from '../../../app/components/UI/PredictNext/config/predictConfig';
 import type { PredictVenueControllerState } from '../../../app/components/UI/PredictNext/implementation/PredictVenueController';
 import type { PredictConfiguredVenue } from '../../../app/components/UI/PredictNext/implementation/types';
+import { TEST_VENUE_PROFILE_RAW } from '../../fixtures/predict/venueProfiles';
+import { installVenueProfileFixture } from '../../helpers/predict/venueProfile';
 import type {
   PredictAmount,
   PredictDecimal,
@@ -43,6 +48,7 @@ import type {
   PredictEvent,
   PredictFeedId,
   PredictGameStatus,
+  PredictHttpsUrl,
   PredictMarket,
   PredictMarketLayout,
   PredictOutcome,
@@ -106,17 +112,20 @@ const makeStandardMarket = ({
   yesAskPrice,
   noAskPrice,
   volume,
+  imageUrl,
 }: {
   id: string;
   label: string;
   yesAskPrice?: string;
   noAskPrice?: string;
   volume?: string;
+  imageUrl?: string;
 }): PredictMarket => ({
   id: id as PredictEntityId,
   question: `Will ${label} win?`,
   status: 'active',
   volume,
+  ...(imageUrl ? { imageUrl: imageUrl as PredictHttpsUrl } : {}),
   outcomes: [
     {
       id: `${id}-yes` as PredictEntityId,
@@ -133,6 +142,11 @@ const makeStandardMarket = ({
   ],
 });
 
+/**
+ * A non-game Event with three Markets and no Event image. Dodgers and Yankees
+ * carry their own images; Field has none, as when the backend omits Kalshi's
+ * placeholder art.
+ */
 export const makePredictNextMultiMarketEvent = (): PredictEvent => ({
   ...makeEvent('world-series', 'Who will win the World Series?'),
   markets: [
@@ -142,6 +156,7 @@ export const makePredictNextMultiMarketEvent = (): PredictEvent => ({
       yesAskPrice: '0.38',
       noAskPrice: '0.62',
       volume: '3200000',
+      imageUrl: 'https://example.com/dodgers.png',
     }),
     makeStandardMarket({
       id: 'yankees',
@@ -149,6 +164,7 @@ export const makePredictNextMultiMarketEvent = (): PredictEvent => ({
       yesAskPrice: '0.24',
       noAskPrice: '0.76',
       volume: '2100000',
+      imageUrl: 'https://example.com/yankees.png',
     }),
     makeStandardMarket({
       id: 'field',
@@ -640,6 +656,13 @@ export const PREDICT_NEXT_FEED_IDS = {
   ] as PredictFeedId,
 } as const;
 
+/** The catalog's crypto Feeds, which the default messenger serves empty: no
+ * default test fills them. */
+const EMPTY_FEED_IDS: ReadonlySet<string> = new Set([
+  KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds.crypto,
+  KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds['crypto-up-down-live'],
+]);
+
 /** The Politics topic Feed IDs, which the default messenger serves from
  * `politics`. */
 const POLITICS_FEED_IDS: ReadonlySet<string> = new Set([
@@ -713,6 +736,11 @@ export const mockPredictNextMessenger = (
     ) {
       return null;
     }
+    if (action === 'PredictPortfolioService:getPositions') {
+      return Promise.resolve(answer).then(
+        (page) => page ?? { venueId: params[0], positions: [] },
+      );
+    }
     return answer;
   });
 
@@ -732,13 +760,12 @@ const signRead: SignRead = async ({ method, path, query }) => ({
   value: JSON.stringify({ method, path, query }),
 });
 
-/** Renders one intent from the bundled profile exactly as the Engine
- * signer does, invariant included. */
+/** Renders one intent from the fixture as the Engine signer does. */
 const renderIntent = async (
   operation: string,
   input?: Parameters<SignOperation>[1],
 ) => {
-  const profile = await loadVenueProfile();
+  const profile = validateSigningProfile(JSON.parse(TEST_VENUE_PROFILE_RAW));
   const intent = profile?.intents.find(({ id }) => id === operation);
   const payloadName = intent?.payloads[0];
   const payload = payloadName && profile?.payloads[payloadName];
@@ -765,8 +792,25 @@ const renderIntent = async (
   );
 };
 
+/** Renders the review sheet's figures and the profile identity they came from. */
+const previewIntent = async (
+  operation: string,
+  input?: Parameters<SignOperation>[1],
+) => {
+  const request = await renderIntent(operation, input);
+  const profile = validateSigningProfile(JSON.parse(TEST_VENUE_PROFILE_RAW));
+  if (!request.display) {
+    return undefined;
+  }
+  return {
+    display: request.display,
+    profile: { version: profile?.version ?? 1, sha256: 'test-profile' },
+  };
+};
+
 /** Installs the Engine rendering seam used by the adapter's review dependency. */
 export const installPredictNextPreviewOperation = (): void => {
+  installVenueProfileFixture();
   (
     Engine.context as unknown as Record<string, unknown>
   ).PredictDeviceAuthService = {
@@ -774,16 +818,18 @@ export const installPredictNextPreviewOperation = (): void => {
     previewOperation: async (
       operation: string,
       input?: Parameters<SignOperation>[1],
-    ) => (await renderIntent(operation, input)).display,
+    ) => previewIntent(operation, input),
   };
 };
 
 const signOperation: SignOperation = async (operation, input) => {
   const rendered = await renderIntent(operation, input);
+  const profile = validateSigningProfile(JSON.parse(TEST_VENUE_PROFILE_RAW));
   return {
     header: { name: VENUE_AUTHORIZATION_HEADER, value: operation },
     body: rendered.body,
     idempotencyKey: rendered.idempotencyKey,
+    profile: { version: profile?.version ?? 1, sha256: 'test-profile' },
   };
 };
 
@@ -817,8 +863,7 @@ export const composePredictNextOrderService = (
     }),
     {
       getApprovalGeneration: () => 0,
-      previewOperation: (operation, input) =>
-        renderIntent(operation, input).then((request) => request.display),
+      previewOperation: previewIntent,
     },
   );
   return new PredictOrderService({
@@ -852,8 +897,7 @@ export const composePredictNextPortfolioTrading = () => {
     }),
     {
       getApprovalGeneration: () => 0,
-      previewOperation: (operation, input) =>
-        renderIntent(operation, input).then((request) => request.display),
+      previewOperation: previewIntent,
     },
   );
   const portfolioService = new PredictPortfolioService({
@@ -1186,6 +1230,18 @@ export const publishPredictNextGameLiveUpdate = (update: PredictGameLive) =>
 export const publishPredictNextQuoteUpdate = (update: PredictQuote) =>
   publishPredictNextLiveUpdate('PredictLiveDataService:quoteUpdated', update);
 
+/** Delivers an Up/Down index snapshot (the first frame of a watch) to every
+ * listener the screen registered. */
+export const publishPredictNextIndexSnapshot = (snapshot: unknown) =>
+  publishPredictNextLiveUpdate(
+    'PredictLiveDataService:indexSnapshotUpdated',
+    snapshot,
+  );
+
+/** Delivers a live Up/Down index tick to every listener the screen registered. */
+export const publishPredictNextIndexTick = (tick: unknown) =>
+  publishPredictNextLiveUpdate('PredictLiveDataService:indexUpdated', tick);
+
 /** Delivers a deposit status change to every surface that subscribed. */
 export const publishPredictNextDepositStatus = (deposit: unknown) =>
   publishPredictNextLiveUpdate('PredictFundingService:depositStatusChanged', {
@@ -1220,6 +1276,7 @@ export const configurePredictNextFeeds = ({
   summary?: unknown;
   depositStatus?: unknown;
 } = {}) => {
+  installVenueProfileFixture();
   const defaultDetails = [
     ...(nfl instanceof Error ? [] : nfl),
     ...(ncaa instanceof Error ? [] : ncaa),
@@ -1321,11 +1378,14 @@ export const configurePredictNextFeeds = ({
 
       const feedId = resourceId as PredictFeedId;
       const isPolitics = POLITICS_FEED_IDS.has(feedId);
-      const result = isPolitics
-        ? politics
-        : feedId === PREDICT_NEXT_FEED_IDS.nflGames
-          ? nfl
-          : ncaa;
+      let result = ncaa;
+      if (isPolitics) {
+        result = politics;
+      } else if (feedId === PREDICT_NEXT_FEED_IDS.nflGames) {
+        result = nfl;
+      } else if (EMPTY_FEED_IDS.has(feedId)) {
+        result = [];
+      }
       if (result instanceof Error) {
         return Promise.reject(result);
       }

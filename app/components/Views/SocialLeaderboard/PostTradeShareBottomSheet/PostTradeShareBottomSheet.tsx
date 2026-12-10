@@ -25,6 +25,7 @@ import { Image } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import NavigationService from '../../../../core/NavigationService';
 import Routes from '../../../../constants/navigation/Routes';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 import createProfileIllustration from '../../../../images/socialV1/megaphone.png';
 import PostTradeEarnIllustration from '../../../../images/socialV1/post-trade-earn.svg';
 import { PostTradeShareBottomSheetSelectorsIDs } from './PostTradeShareBottomSheet.testIds';
@@ -60,7 +61,7 @@ const StatusIcon = ({ status }: { status: PostTradeShareStatus }) => {
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
         backgroundColor={BoxBackgroundColor.PrimaryMuted}
-        twClassName="h-12 w-12 rounded-full"
+        className="size-12 rounded-full"
       >
         <Spinner
           color={IconColor.PrimaryDefault}
@@ -217,9 +218,12 @@ const PostTradeShareBottomSheet: React.FC = () => {
     }
     if (session.variant === 'create_profile') {
       clearPostTradeShareSession();
-      NavigationService.navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
-        trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
-      });
+      navigateToSocialOnboarding(
+        NavigationService.navigation.navigate.bind(
+          NavigationService.navigation,
+        ),
+        { trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER },
+      );
       return;
     }
     if (!canShare) {
@@ -231,6 +235,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
             orderId: session.orderId,
             preview: session.preview,
             analyticsSource: session.analyticsSource,
+            postTrigger: SocialEvent.PostTrigger.FILL_SHARE_SHEET,
             shareId: session.sessionId,
           })
         : session.product === 'spot' &&
@@ -241,6 +246,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
               chain: session.tradeInFlightChain,
               preview: session.preview,
               analyticsSource: session.analyticsSource,
+              postTrigger: SocialEvent.PostTrigger.FILL_SHARE_SHEET,
               shareId: session.sessionId,
               spotComposerEntry:
                 session.isCopyTrade || session.copyTradeOrigin
@@ -291,14 +297,14 @@ const PostTradeShareBottomSheet: React.FC = () => {
             'social_leaderboard.post_trade_share.close',
           ),
         }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={session.status} />
       </BottomSheetHeaderGlass>
-      <Box alignItems={BoxAlignItems.Center} twClassName="gap-1 px-4 py-3">
+      <Box alignItems={BoxAlignItems.Center} className="gap-1 px-4 py-3">
         <Text
           variant={TextVariant.HeadingLg}
-          twClassName="text-center"
+          className="text-center"
           testID={PostTradeShareBottomSheetSelectorsIDs.TITLE}
         >
           {getTitle(session)}
@@ -307,7 +313,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
             testID={PostTradeShareBottomSheetSelectorsIDs.PAIR}
           >
             {session.pairLabel}
@@ -315,11 +321,11 @@ const PostTradeShareBottomSheet: React.FC = () => {
         ) : null}
       </Box>
       {session.status !== 'failed' ? (
-        <Box twClassName="px-4 pt-4 pb-6">
+        <Box className="px-4 pb-6 pt-4">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2 rounded-xl border border-muted bg-muted p-3"
+            className="gap-2 rounded-xl border border-muted bg-muted p-3"
             testID={PostTradeShareBottomSheetSelectorsIDs.CARD}
           >
             {isCreateProfile ? (
@@ -335,7 +341,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
                 height={ILLUSTRATION_SIZE}
               />
             )}
-            <Box twClassName="flex-1">
+            <Box className="flex-1">
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -361,7 +367,7 @@ const PostTradeShareBottomSheet: React.FC = () => {
           </Box>
         </Box>
       ) : null}
-      <Box twClassName="px-4 pb-6">
+      <Box className="px-4 pb-6">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

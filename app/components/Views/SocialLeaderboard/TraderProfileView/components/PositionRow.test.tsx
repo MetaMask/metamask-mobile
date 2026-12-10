@@ -4,6 +4,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { lightTheme } from '@metamask/design-tokens';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import PositionRow from './PositionRow';
+import { formatTradeDate } from '../../../../UI/SocialFeed/utils/formatters';
 import type { Position } from '@metamask/social-controllers';
 
 const colorOf = (node: ReturnType<typeof screen.getByText>) =>
@@ -96,11 +97,62 @@ describe('PositionRow', () => {
     expect(screen.getByText('1.50B STARKBOT')).toBeOnTheScreen();
   });
 
-  it('renders last trade date instead of token amount when showTradeDate is set', () => {
-    renderWithProvider(<PositionRow position={basePosition} showTradeDate />);
+  it('renders the opened date instead of token amount on an open row when showTradeDate is set', () => {
+    renderWithProvider(
+      <PositionRow
+        position={{ ...basePosition, lastTradeAt: 2_000 }}
+        showTradeDate
+      />,
+    );
 
     expect(screen.getByText('Apr 15 at 2:00 pm')).toBeOnTheScreen();
     expect(screen.queryByText('1.50B STARKBOT')).toBeNull();
+  });
+
+  it('formats firstTradeAt as the open date when the API sends it', () => {
+    renderWithProvider(
+      <PositionRow
+        position={
+          {
+            ...basePosition,
+            lastTradeAt: 2_000,
+            firstTradeAt: 1_000,
+          } as Position
+        }
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(1_000);
+  });
+
+  it('falls back to lastTradeAt for the open date when firstTradeAt is absent', () => {
+    renderWithProvider(
+      <PositionRow
+        position={{ ...basePosition, lastTradeAt: 2_000 }}
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(2_000);
+  });
+
+  it('renders the close date on a closed row with showTradeDate, ignoring firstTradeAt', () => {
+    renderWithProvider(
+      <PositionRow
+        position={
+          {
+            ...closedPosition,
+            lastTradeAt: 4_000,
+            firstTradeAt: 1_000,
+          } as Position
+        }
+        isClosed
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(4_000);
   });
 
   it('renders current value formatted as USD on the top-right', () => {

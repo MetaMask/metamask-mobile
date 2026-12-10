@@ -16,7 +16,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,20 +47,8 @@ import {
 } from '../../../../selectors/currencyRateController';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
 import Price from '../../AssetOverview/Price/Price';
-import {
-  QuickBuy,
-  TOP_TRADERS_QUICK_BUY_FEATURES,
-  type QuickBuyTarget,
-  type QuickBuyTradeMode,
-} from '../../QuickBuy';
-import {
-  PostTradeShareOwner,
-  usePostTradeShareReopen,
-} from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
-import type { SocialV1FeedItem } from '../../SocialFeed/types';
-import { chainNameToId } from '../../SocialFeed/utils/chainMapping';
+import { useTokenDetailsFeedCopyTrade } from '../hooks/useTokenDetailsFeedCopyTrade';
 import PriceChartContext, {
   PriceChartProvider,
 } from '../../AssetOverview/PriceChart/PriceChart.context';
@@ -109,6 +97,10 @@ import { getTdpAnalyticsBase } from '../analytics/getTdpAnalyticsBase';
 import { useLivePriceHeaderDescription } from '../hooks/useLivePriceHeaderDescription';
 import { useTokenCaipAssetId } from '../hooks/useTokenCaipAssetId';
 import { useTokenPrice } from '../hooks/useTokenPrice';
+import {
+  readLiveQuotes,
+  useMarketStats,
+} from '../../../../hooks/assets/market-stats';
 import { useElapsedTime } from '../hooks/useElapsedTime';
 import { useSecurityFacts } from '../hooks/useSecurityFacts';
 import { useTokenSecurityQuery } from '../../Tokens/hooks/useTokenSecurityQuery';
@@ -157,13 +149,13 @@ const TokenDetailsV1TabPlaceholder = ({
   <Box
     flexDirection={BoxFlexDirection.Column}
     alignItems={BoxAlignItems.Center}
-    twClassName="py-8"
+    className="py-8"
     testID={`${TokenDetailsIds.tabPanelPrefix}-${tab}`}
   >
     <Text
       variant={TextVariant.BodyMd}
       color={TextColor.TextAlternative}
-      twClassName="text-center"
+      className="text-center"
     >
       {strings('token_details_v1.tab_placeholder')}
     </Text>
@@ -258,7 +250,6 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
 }) => {
   const { styles } = useStyles(styleSheet, {});
   const navigation = useNavigation<AppNavigationProp>();
-  const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const shareSheetRef = useRef<ShareTokenBottomSheetControllerRef>(null);
 
@@ -421,17 +412,28 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   );
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
 
+  const quotedPrice = useTokenPrice({ token });
+  const [liveQuote] = useMarketStats((quotes) =>
+    readLiveQuotes(quotes, [caip19AssetId ?? undefined]),
+  );
+  const currentPrice = liveQuote?.price ?? quotedPrice.currentPrice;
+  let { priceDiff, comparePrice } = quotedPrice;
+  if (
+    liveQuote?.pricePercentChange1d !== undefined &&
+    quotedPrice.timePeriod === '1d' &&
+    currentPrice > 0
+  ) {
+    comparePrice = currentPrice / (1 + liveQuote.pricePercentChange1d / 100);
+    priceDiff = currentPrice - comparePrice;
+  }
   const {
-    currentPrice,
-    priceDiff,
-    comparePrice,
     prices,
     isLoading: isPriceLoading,
     timePeriod,
     setTimePeriod,
     currentCurrency,
     hasInsufficientCoverage,
-  } = useTokenPrice({ token });
+  } = quotedPrice;
 
   const { description: headerDescription, onScrollOffset } =
     useLivePriceHeaderDescription({ currentPrice, currentCurrency });
@@ -513,64 +515,8 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   );
   const showSocialTabs = socialEnabled && Boolean(caip19AssetId);
 
-  const [copyTrade, setCopyTrade] = useState<{
-    target: QuickBuyTarget;
-    copyTradeOrigin?: CopyTradeOrigin;
-    tradeMode?: QuickBuyTradeMode;
-    traderAddress?: string;
-  } | null>(null);
-  const handleFeedCopyTrade = useCallback(
-    (item: SocialV1FeedItem, commentId?: string) => {
-      if (item.variant !== 'spotOpen' && item.variant !== 'spotShare') {
-        return;
-      }
-      const chain = chainNameToId(item.asset.avatar.chain);
-      const tokenAddress = item.asset.avatar.tokenAddress.trim();
-      if (!chain || !tokenAddress) {
-        return;
-      }
-      setCopyTrade({
-        target: {
-          tokenAddress,
-          tokenSymbol: item.asset.symbol,
-          tokenName: item.asset.name ?? item.asset.symbol,
-          chain,
-        },
-        copyTradeOrigin: commentId
-          ? { commentId, authorId: item.author.id }
-          : undefined,
-        traderAddress: item.author.address,
-      });
-    },
-    [],
-  );
-  const closeCopyTrade = useCallback(() => setCopyTrade(null), []);
-  const copyTradeTraderAddress = copyTrade?.traderAddress;
-  const copyTradeAnalyticsContext = useMemo(
-    () => ({
-      source: 'trader_feed' as const,
-      isCopyTrade: true,
-      ...(copyTradeTraderAddress
-        ? { traderAddress: copyTradeTraderAddress }
-        : {}),
-    }),
-    [copyTradeTraderAddress],
-  );
-  const handlePostTradeShareReopen = useCallback(
-    (
-      target: QuickBuyTarget,
-      copyTradeOrigin?: CopyTradeOrigin,
-      tradeMode?: QuickBuyTradeMode,
-      traderAddress?: string,
-    ) => {
-      setCopyTrade({ target, copyTradeOrigin, tradeMode, traderAddress });
-    },
-    [],
-  );
-  usePostTradeShareReopen(
-    handlePostTradeShareReopen,
-    isFocused ? PostTradeShareOwner.tokenDetails : undefined,
-  );
+  const { handleFeedCopyTrade, feedCopyTradeSheet } =
+    useTokenDetailsFeedCopyTrade();
   // Reads the same query the tab itself renders from: identical key, so
   // react-query serves both from one fetch rather than requesting twice.
   const {
@@ -900,7 +846,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                   >
                     <Price.Header showPeriodLabel={false} />
 
-                    <Box twClassName="px-4">
+                    <Box className="px-4">
                       <SecuritySocialSection
                         securityVerdict={securityFacts.verdict}
                         securityRiskCount={securityFacts.risks.length}
@@ -915,8 +861,8 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                     </Box>
                     {/* The interval bar above the chart adds 8px of its own top padding. */}
                     <Box
-                      twClassName={
-                        isTechnicalIndicatorsEnabled ? 'pt-4 pb-2' : 'py-4'
+                      className={
+                        isTechnicalIndicatorsEnabled ? 'pb-2 pt-4' : 'py-4'
                       }
                     >
                       <StatBar
@@ -1031,17 +977,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
           />
         )}
 
-        <QuickBuy.Root
-          isVisible={copyTrade !== null}
-          target={copyTrade?.target ?? null}
-          onClose={closeCopyTrade}
-          features={TOP_TRADERS_QUICK_BUY_FEATURES}
-          initialTradeMode={copyTrade?.tradeMode ?? 'buy'}
-          analyticsContext={copyTradeAnalyticsContext}
-          copyTradeOrigin={copyTrade?.copyTradeOrigin}
-          postTradeShare
-          postTradeShareOwner={PostTradeShareOwner.tokenDetails}
-        />
+        {feedCopyTradeSheet}
       </View>
     </PriceChartProvider>
   );
