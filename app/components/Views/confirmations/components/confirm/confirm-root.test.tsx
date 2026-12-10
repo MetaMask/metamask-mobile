@@ -4,6 +4,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
+import { waitFor } from '@testing-library/react-native';
 
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import {
@@ -111,12 +112,12 @@ describe('Confirm', () => {
       state: createStalePerpsDepositState(),
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
-      STALE_PAY_TX_ID,
-      expect.any(Error),
-      expect.objectContaining({ ignoreMissing: true }),
-    );
+    await waitFor(() => {
+      expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+        STALE_PAY_TX_ID,
+        expect.any(Error),
+        expect.objectContaining({ ignoreMissing: true }),
+      );
+    });
   });
 });

@@ -432,6 +432,62 @@ describe('useStalePayApprovalCleanup', () => {
     );
   });
 
+  it('preserves unapproved pay deposits across headless fiat buy routes and 3DS background returns, and rejects after leaving confirmation', () => {
+    const perpsDepositTx = createTransactionMeta({
+      id: 'fiat-perps-deposit',
+      type: TransactionType.perpsDeposit,
+    });
+    const predictDepositTx = createTransactionMeta({
+      id: 'fiat-predict-deposit',
+      type: TransactionType.predictDeposit,
+    });
+    const moneyAccountDepositTx = createTransactionMeta({
+      id: 'fiat-money-account-deposit',
+      type: TransactionType.moneyAccountDeposit,
+    });
+    const { emitAppState, emitNavState } = setup({
+      routeName: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+      unapprovedTransactions: [
+        perpsDepositTx,
+        predictDepositTx,
+        moneyAccountDepositTx,
+      ],
+    });
+
+    renderHook(() => useStalePayApprovalCleanup());
+
+    emitNavState(Routes.RAMP.HEADLESS_ENTRY);
+    act(() => {
+      jest.runAllTimers();
+    });
+    emitNavState(Routes.RAMP.TOKEN_SELECTION_ROOT);
+    emitNavState(Routes.RAMP.HEADLESS_HOST);
+    emitAppState('background');
+    emitAppState('active');
+    emitNavState(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS);
+
+    expect(Engine.rejectPendingApproval).not.toHaveBeenCalled();
+
+    emitNavState(Routes.PERPS.MARKET_DETAILS);
+
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledTimes(3);
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+      'fiat-perps-deposit',
+      expect.any(Error),
+      { ignoreMissing: true, logErrors: false },
+    );
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+      'fiat-predict-deposit',
+      expect.any(Error),
+      { ignoreMissing: true, logErrors: false },
+    );
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+      'fiat-money-account-deposit',
+      expect.any(Error),
+      { ignoreMissing: true, logErrors: false },
+    );
+  });
+
   it('preserves non-pay approvals such as dapp transactions when cleaning up stale pay approvals', () => {
     const dappTx = createTransactionMeta({
       id: 'dapp-contract-tx',
