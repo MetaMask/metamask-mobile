@@ -1,8 +1,5 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { useRoute } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Text } from '@metamask/design-system-react-native';
 import { Carousel } from 'react-native-reanimated-carousel';
 import Routes from '#app/constants/navigation/Routes';
 import renderWithProvider from '#app/util/test/renderWithProvider';
@@ -48,13 +45,6 @@ const mockHomePacks = [
     }),
   ),
 );
-
-const Stack = createNativeStackNavigator();
-
-function PackDetailStub() {
-  const { params } = useRoute();
-  return <Text>{`pack detail: ${JSON.stringify(params)}`}</Text>;
-}
 
 describe('PackCarousel', () => {
   beforeEach(() => {
@@ -141,29 +131,19 @@ describe('PackCarousel', () => {
     ).toBeSelected();
   });
 
-  it('opens the pack detail when the focused pack is pressed', async () => {
+  it('opens the pack detail when the focused pack is pressed', () => {
     const [first] = mockHomePacks;
     mockQuery = { data: mockHomePacks };
 
-    renderWithProvider(
-      <Stack.Navigator>
-        <Stack.Screen name="Home" component={PackCarousel} />
-        <Stack.Screen
-          name={collectiblesRoutes.packDetail}
-          component={PackDetailStub}
-        />
-      </Stack.Navigator>,
-    );
+    renderWithProvider(<PackCarousel />);
 
     fireEvent.press(
       screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
     );
 
-    expect(
-      await screen.findByText(
-        `pack detail: ${JSON.stringify({ packType: first.code })}`,
-      ),
-    ).toBeOnTheScreen();
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: first.code,
+    });
   });
 
   it('opens Collector Crypt in SimpleWebview when the provider link is pressed', () => {
