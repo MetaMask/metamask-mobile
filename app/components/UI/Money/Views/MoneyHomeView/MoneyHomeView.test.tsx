@@ -179,6 +179,8 @@ const mockMoneyFormatUsd = moneyFormatUsd as jest.MockedFunction<
 let mockRouteParams: object | undefined;
 
 jest.mock('@react-navigation/native', () => ({
+  NavigationContext: jest.requireActual('@react-navigation/native')
+    .NavigationContext,
   NavigationContainer: (props: { children: unknown }) => props.children,
   useNavigation: () => ({
     goBack: mockGoBack,
