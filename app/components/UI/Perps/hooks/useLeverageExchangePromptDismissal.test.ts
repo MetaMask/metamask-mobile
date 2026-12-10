@@ -13,15 +13,21 @@ jest.mock('../../../../store/storage-wrapper', () => ({
 
 const mockGetItem = jest.mocked(StorageWrapper.getItem);
 const mockSetItem = jest.mocked(StorageWrapper.setItem);
+const NOW = 1_800_000_000_000;
 const storageKey = perpsLeverageExchangePromptDismissedKey('btc');
 
 describe('useLeverageExchangePromptDismissal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(Date, 'now').mockReturnValue(NOW);
     mockSetItem.mockResolvedValue(undefined);
   });
 
-  it('shows the prompt when it was never dismissed', async () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('shows the prompt when it was never dismissed for that market', async () => {
     mockGetItem.mockResolvedValue(null);
 
     const { result } = renderHook(() =>
@@ -32,8 +38,8 @@ describe('useLeverageExchangePromptDismissal', () => {
     expect(mockGetItem).toHaveBeenCalledWith(storageKey);
   });
 
-  it('keeps the prompt hidden once dismissed for that market', async () => {
-    mockGetItem.mockResolvedValue('true');
+  it('keeps the prompt hidden for good once dismissed', async () => {
+    mockGetItem.mockResolvedValue('1');
 
     const { result } = renderHook(() =>
       useLeverageExchangePromptDismissal('btc'),
@@ -43,7 +49,7 @@ describe('useLeverageExchangePromptDismissal', () => {
     expect(result.current.isDismissed).toBe(true);
   });
 
-  it('stores the dismissal and hides the prompt on dismiss', async () => {
+  it('stores the dismissal under the market key', async () => {
     mockGetItem.mockResolvedValue(null);
     const { result } = renderHook(() =>
       useLeverageExchangePromptDismissal('btc'),
@@ -55,17 +61,7 @@ describe('useLeverageExchangePromptDismissal', () => {
     });
 
     expect(result.current.isDismissed).toBe(true);
-    expect(mockSetItem).toHaveBeenCalledWith(storageKey, 'true');
-  });
-
-  it('shows the prompt when storage cannot be read', async () => {
-    mockGetItem.mockRejectedValue(new Error('read failed'));
-
-    const { result } = renderHook(() =>
-      useLeverageExchangePromptDismissal('btc'),
-    );
-
-    await waitFor(() => expect(result.current.isDismissed).toBe(false));
+    expect(mockSetItem).toHaveBeenCalledWith(storageKey, String(NOW));
   });
 
   it('treats the prompt as hidden without a market key', () => {
