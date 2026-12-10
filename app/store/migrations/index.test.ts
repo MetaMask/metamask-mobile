@@ -217,6 +217,42 @@ describe('migrations', () => {
         });
       },
     );
+
+    it('does not write unlocked state to persist:KeyringController from a pre-split root', async () => {
+      const versionBeforeControllerFiles = 103;
+      const mockedControllerStorage = jest.mocked(ControllerStorage);
+      mockedControllerStorage.getAllPersistedState.mockResolvedValue({});
+      mockedControllerStorage.setItem.mockResolvedValue();
+      const migrate = createMigrate(
+        asyncifyMigrations(migrationList) as unknown as MigrationManifest,
+      );
+
+      await migrate(
+        {
+          engine: {
+            backgroundState: {
+              KeyringController: {
+                vault: 'encrypted-vault',
+                isUnlocked: true,
+                keyrings: [{ type: 'HD Key Tree', accounts: ['0xabc'] }],
+              },
+            },
+          },
+          _persist: {
+            version: versionBeforeControllerFiles,
+            rehydrated: false,
+          },
+        } as PersistedState,
+        lastVersion,
+      );
+
+      const keyringWrite = mockedControllerStorage.setItem.mock.calls.find(
+        ([key]) => key === 'persist:KeyringController',
+      );
+      expect(JSON.parse(keyringWrite?.[1] ?? '{}')).toStrictEqual({
+        vault: 'encrypted-vault',
+      });
+    });
   });
 });
 
