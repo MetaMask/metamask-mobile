@@ -97,7 +97,10 @@ describe('mfaRecoveryControllerInit', () => {
   });
 
   it('preserves an object pendingOperation from persisted state and wires messengers', () => {
-    const pendingOperation = { phase: 'writing', mutation: { id: 'm1' } };
+    const pendingOperation = {
+      phase: 'writing',
+      mutation: { id: 'm1', audiences: [new EmptyEscrowProvider().id] },
+    };
     const { controller: created } = mfaRecoveryControllerInit({
       controllerMessenger,
       initMessenger,
@@ -149,6 +152,47 @@ describe('mfaRecoveryControllerInit', () => {
       }),
     );
   });
+
+  it.each([
+    [
+      'names a removed escrow',
+      { phase: 'writing', mutation: { id: 'm1', audiences: ['cubist'] } },
+    ],
+    [
+      'mixes a removed escrow with a configured one',
+      {
+        phase: 'writing',
+        mutation: {
+          id: 'm1',
+          audiences: [new EmptyEscrowProvider().id, 'cubist'],
+        },
+      },
+    ],
+    [
+      'has no audiences',
+      { phase: 'writing', mutation: { id: 'm1', audiences: [] } },
+    ],
+  ])(
+    'clears a persisted pendingOperation whose audiences %s',
+    (_description, pendingOperation) => {
+      mfaRecoveryControllerInit({
+        controllerMessenger,
+        initMessenger,
+        persistedState: {
+          MfaRecoveryController: {
+            pendingOperation,
+            lockId: 'lock-1',
+          },
+        },
+      } as never);
+
+      expect(mockMfaRecoveryController).toHaveBeenCalledWith(
+        expect.objectContaining({
+          state: { pendingOperation: null, lockId: 'lock-1' },
+        }),
+      );
+    },
+  );
 
   it('passes undefined state when nothing was persisted', () => {
     mfaRecoveryControllerInit({

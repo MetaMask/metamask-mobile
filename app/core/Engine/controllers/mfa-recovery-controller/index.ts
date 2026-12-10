@@ -20,17 +20,69 @@ import { identifierSessionStore } from '../../../MfaRecovery/identifierSessionCa
 import { withLockedApprovalFallback } from '../../../MfaRecovery/lockedApprovalMessenger';
 
 /**
- * Earlier preview builds persisted `pendingOperation` as an encrypted JSON
- * string; current builds store the plain object without the recovery secret.
- * Drop a legacy string so it cannot block new mutations, while keeping current
- * pending operations so they can be resumed after restart.
+ * Whether a persisted pending operation names only escrows this build
+ * configures. Mirrors the controller's audience check: every audience must be a
+ * configured escrow id, in configured order, so an operation naming a removed
+ * escrow (or lacking audiences) fails validation on every load.
+ *
+ * @param pending - Persisted `pendingOperation` value.
+ * @param escrowIds - Ids of the escrows configured for this build.
+ * @returns `true` when the operation's audiences match the configured escrows.
  */
-function withoutLegacyPendingOperation(
+function hasConfiguredAudiences(
+  pending: unknown,
+  escrowIds: string[],
+): boolean {
+  if (
+    typeof pending !== 'object' ||
+    pending === null ||
+    !('mutation' in pending)
+  ) {
+    return false;
+  }
+  const { mutation } = pending;
+  if (
+    typeof mutation !== 'object' ||
+    mutation === null ||
+    !('audiences' in mutation)
+  ) {
+    return false;
+  }
+  const { audiences } = mutation;
+  if (!Array.isArray(audiences)) {
+    return false;
+  }
+  const expected = escrowIds.filter((id) => audiences.includes(id));
+  return (
+    audiences.length > 0 &&
+    audiences.length === expected.length &&
+    audiences.every((id, index) => id === expected[index])
+  );
+}
+
+/**
+ * Drops a persisted `pendingOperation` that the current build cannot resume:
+ * a legacy encrypted JSON string from earlier preview builds, or an object whose
+ * audiences name escrows this build no longer configures (such as the removed
+ * Cubist escrow). Such operations would block new mutations, so they are cleared.
+ * Operations whose audiences match the configured escrows are kept so they can
+ * be resumed after restart.
+ *
+ * @param state - Persisted controller state, if any.
+ * @param escrowIds - Ids of the escrows configured for this build.
+ * @returns The state with an unusable `pendingOperation` cleared, or the input unchanged.
+ */
+function withoutStalePendingOperation(
   state: Partial<MfaRecoveryControllerState> | undefined,
+  escrowIds: string[],
 ): Partial<MfaRecoveryControllerState> | undefined {
-  return state && typeof state.pendingOperation === 'string'
-    ? { ...state, pendingOperation: null }
-    : state;
+  const pending = state?.pendingOperation;
+  if (pending === undefined || pending === null) {
+    return state;
+  }
+  const isUsable =
+    typeof pending !== 'string' && hasConfiguredAudiences(pending, escrowIds);
+  return isUsable ? state : { ...state, pendingOperation: null };
 }
 
 /**
@@ -52,9 +104,13 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     }
   });
 
+  const escrows = [new EmptyEscrowProvider()];
   const controller = new MobileMfaRecoveryController({
     messenger: withLockedApprovalFallback(controllerMessenger),
-    state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
+    state: withoutStalePendingOperation(
+      persistedState.MfaRecoveryController,
+      escrows.map((escrow) => escrow.id),
+    ),
     lockProvider: new RecoveryRegistrationLockProvider({
       baseUrl: tryGetRegistrationUrl(),
       messenger: getRecoveryRegistrationLockProviderMessenger(initMessenger),
@@ -67,7 +123,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     trustedIdentifierStore: new UserStorageTrustedIdentifierStore({
       messenger: getUserStorageTrustedIdentifierStoreMessenger(initMessenger),
     }),
-    escrows: [new EmptyEscrowProvider()],
+    escrows,
   });
 
   return { controller };
