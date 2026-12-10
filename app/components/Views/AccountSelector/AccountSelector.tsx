@@ -15,11 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
   ButtonIconSize,
-  FontWeight,
   IconName,
-  Text,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 
 // External dependencies.
@@ -273,7 +269,7 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
     () => (
       <Fragment>
         {selectedAccountGroup ? (
-          <Box className="shrink">
+          <Box className="shrink pt-3">
             <AccountListBalanceProviders>
               <MultichainAccountSelectorList
                 onSelectAccount={_onSelectMultichainAccount}
@@ -328,6 +324,7 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
           <HeaderStandardGlass
             isGlass={isGlassHeader}
             isFloating={false}
+            title={'Select account'}
             startButtonIconProps={{
               iconName: IconName.Close,
               onPress: handleClose,
@@ -349,15 +346,6 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
               />
             }
           />
-          <Box className="px-4 py-3">
-            <Text
-              variant={TextVariant.HeadingMd}
-              fontWeight={FontWeight.Bold}
-              color={TextColor.TextDefault}
-            >
-              Select account
-            </Text>
-          </Box>
           {renderAccountSelector()}
         </BottomSheet>
       )}

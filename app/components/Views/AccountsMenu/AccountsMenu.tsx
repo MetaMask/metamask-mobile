@@ -584,14 +584,14 @@ const AccountsMenu = () => {
             startAccessory={
               <Icon name={IconName.MetamaskFoxOutline} size={IconSize.Lg} />
             }
-            label={strings('accounts_menu.membership')}
+            label={'MetaMask Orange'}
             endAccessory={
               <Box
                 style={tw.style('flex-row items-center gap-2')}
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
               >
-                <Tag severity={TagSeverity.Success}>
+                <Tag severity={TagSeverity.Neutral}>
                   {strings('accounts_menu.membership_active')}
                 </Tag>
               </Box>
@@ -606,18 +606,21 @@ const AccountsMenu = () => {
         <Box style={tw.style({ paddingBottom: safeAreaBottom + 8 })}>
           <ActionListItem
             label={strings('accounts_menu.settings')}
+            labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressSettings}
             testID={AccountsMenuSelectorsIDs.SETTINGS}
           />
 
           <ActionListItem
-            label={'Help & Support'}
+            label={'Support'}
+            labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressSupport}
             testID={AccountsMenuSelectorsIDs.SUPPORT}
           />
 
           <ActionListItem
             label={strings('accounts_menu.log_out')}
+            labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressLogOut}
             testID={AccountsMenuSelectorsIDs.LOCK}
           />

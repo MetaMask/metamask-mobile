@@ -147,6 +147,10 @@ const Settings = () => {
     navigation.navigate(Routes.FEATURE_FLAG_OVERRIDE);
   };
 
+  const onPressAbout = () => {
+    navigation.navigate(Routes.SETTINGS.COMPANY);
+  };
+
   const onPressSnaps = () => {
     navigateWithDetails(navigation, createSnapsSettingsListNavDetails());
   };
@@ -328,6 +332,12 @@ const Settings = () => {
             startAccessory={renderIcon(IconName.Details)}
           />
         )}
+        <SettingsDrawer
+          title={strings('app_settings.info_title')}
+          onPress={onPressAbout}
+          startAccessory={renderIcon(IconName.Info)}
+          testID={SettingsViewSelectorsIDs.ABOUT_METAMASK}
+        />
       </ScrollView>
     </SafeAreaView>
   );
