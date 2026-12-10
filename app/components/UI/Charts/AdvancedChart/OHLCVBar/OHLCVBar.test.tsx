@@ -8,8 +8,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
 
-jest.mock('@metamask/utils', () => ({
-  ...jest.requireActual('@metamask/utils'),
+jest.mock('../../../../../util/number/subscriptNotation', () => ({
   formatPriceWithSubscriptNotation: jest.fn(
     (
       price: number,

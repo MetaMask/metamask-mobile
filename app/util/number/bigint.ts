@@ -1,17 +1,13 @@
 import {
   balanceToFiatNumber,
   isNumberScientificNotationWhenString,
+  regex,
   renderSmallNumber,
   weiToFiatNumber,
 } from '@metamask/utils';
 
 import currencySymbols from '../currency-symbols.json';
 import { formatSubscriptNotation } from './subscriptNotation';
-
-const regex = {
-  decimalString: /[1-9]/u,
-  trailingZero: /\.?0+$/u,
-};
 
 const currencySymbolByCode: Record<string, string | undefined> =
   currencySymbols;
@@ -104,7 +100,9 @@ export function addCurrencySymbol(
   useSubscriptNotation = false,
 ): string {
   let amount: number | string =
-    typeof amountInput === 'string' ? parseFloat(amountInput) : amountInput;
+    typeof amountInput === 'string'
+      ? Number.parseFloat(amountInput)
+      : amountInput;
   const prefix = amount < 0 ? '-' : '';
 
   if (useSubscriptNotation) {
@@ -127,7 +125,7 @@ export function addCurrencySymbol(
 
     // if bigger than 0.01, show 2 decimals
     if (Number(amount) >= 0.01 || Number(amount) <= -0.01) {
-      amount = parseFloat(amount).toFixed(2);
+      amount = Number.parseFloat(String(amount)).toFixed(2);
     }
 
     // if less than 0.01, show all the decimals that are zero except the trailing zeros, and 3 decimals for the rest that are not zero
@@ -142,7 +140,9 @@ export function addCurrencySymbol(
           decimalString.match(regex.decimalString)![0],
         );
         if (firstNonZeroDecimal > 0) {
-          amount = parseFloat(amount).toFixed(firstNonZeroDecimal + 3);
+          amount = Number.parseFloat(String(amount)).toFixed(
+            firstNonZeroDecimal + 3,
+          );
           // remove trailing zeros
           amount = amount.replace(regex.trailingZero, '');
         }
@@ -217,9 +217,9 @@ export function renderFiat(
   decimalsToShow: number = 5,
 ): string {
   const amount = Number(value);
-  const fiatFixed = isNaN(amount)
+  const fiatFixed = Number.isNaN(amount)
     ? 0
-    : parseFloat(roundToDecimalString(amount, decimalsToShow));
+    : Number.parseFloat(roundToDecimalString(amount, decimalsToShow));
   const symbol = currencySymbol(currencyCode);
   if (symbol) {
     const isNegative = fiatFixed < 0;
