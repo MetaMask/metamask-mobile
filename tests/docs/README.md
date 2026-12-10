@@ -84,7 +84,7 @@ await withFixtures(
 - Include `description` parameters in ALL assertions and gestures
 - Control application state programmatically via fixtures, not UI
 - Use proper element state configuration (visibility, enabled, stability)
-- Handle expected failures with try/catch, not broad timeouts
+- Do not use `try`/`catch` in page object methods; let `Assertions` and `Gestures` fail, or use `Utilities.executeWithRetry` for taps that sometimes do not register
 
 **API Mocking (ESSENTIAL):**
 

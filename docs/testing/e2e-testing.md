@@ -452,7 +452,7 @@ Before submitting E2E tests, ensure:
 - [ ] Page Object pattern used for complex interactions
 - [ ] Element selectors defined once and reused
 - [ ] Framework configuration used appropriately
-- [ ] Error handling for expected failure scenarios
+- [ ] No `try`/`catch` in page object methods (`Assertions` and `Gestures` fail on their own)
 - [ ] `Gestures` used for interactions
 - [ ] `Gestures`/`Assertions`/`Matchers` used directly — `AppiumAssertions` / `AppiumGestures` only imported when the flow genuinely requires platform-specific branching
 - [ ] Platform-different action flows use `PlatformDetector` in the page object — not a separate wrapper around the same `Gestures` / `Assertions` call
