@@ -294,6 +294,43 @@ describe('PredictDepositScreen', () => {
   });
 
   describe('catalog environment resolution', () => {
+    it.each(['base_required', 'wallet_required', 'reopen_pay'] as const)(
+      'explains %s on the production fallback before signing',
+      async (reason) => {
+        configurePredictNextCatalog('pending');
+        if (reason === 'base_required') {
+          jest
+            .mocked(
+              Engine.context.NetworkController.findNetworkClientIdByChainId,
+            )
+            .mockReturnValue('');
+        }
+        const queryClient = createComponentViewQueryClient();
+        const view = renderPredictDepositScreen(
+          { venueId: KALSHI_VENUE_ID, payFallback: true },
+          { queryClient, withoutWallet: reason === 'wallet_required' },
+        );
+        await view.findByTestId(TestIds.BALANCE_LOADING);
+        await act(async () => {
+          queryClient.setQueryData(
+            marketDataQueries.getVenueCatalog(KALSHI_VENUE_ID).queryKey,
+            { ...KALSHI_STATIC_VENUE_CATALOG, environment: 'production' },
+          );
+        });
+        await waitFor(() =>
+          expect(view.getByTestId(TestIds.ALERT)).toHaveTextContent(
+            strings(`predict_next.deposit.${reason}`),
+          ),
+        );
+        fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('2')));
+        expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+        fireEvent.press(view.getByTestId(TestIds.CONTINUE));
+        expect(view.queryByTestId(TestIds.ADD_FUNDS)).not.toBeOnTheScreen();
+        expect(calledActions()).not.toContain(
+          'PredictFundingService:prepareDeposit',
+        );
+      },
+    );
     it('uses Base Sepolia and simulated transfer in sandbox without checking USDC balance', async () => {
       mockUsdcBalance('0');
       configurePredictNextCatalog({

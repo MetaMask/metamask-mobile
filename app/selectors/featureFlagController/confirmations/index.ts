@@ -93,6 +93,7 @@ export interface MetaMaskPayTokensFlags {
   preferredTokens: PreferredTokensConfig;
   blockedTokens: BlockedTokensConfig;
   minimumRequiredTokenBalance: number;
+  minimumUsableTokenBalance: number;
 }
 
 export interface PayPostQuoteConfig {
@@ -256,6 +257,15 @@ export const selectMetaMaskPayTokensFlags = createSelector(
       | BlockedTokensConfig
       | undefined;
 
+    const rawMinimumUsableTokenBalance =
+      payTokenFlags?.minimumUsableTokenBalance;
+    const minimumUsableTokenBalance =
+      typeof rawMinimumUsableTokenBalance === 'number' &&
+      Number.isFinite(rawMinimumUsableTokenBalance) &&
+      rawMinimumUsableTokenBalance > 0
+        ? rawMinimumUsableTokenBalance
+        : 0;
+
     return {
       preferredTokens: {
         default:
@@ -274,6 +284,7 @@ export const selectMetaMaskPayTokensFlags = createSelector(
       },
       minimumRequiredTokenBalance:
         (payTokenFlags?.minimumRequiredTokenBalance as number) ?? 0,
+      minimumUsableTokenBalance,
     };
   },
 );

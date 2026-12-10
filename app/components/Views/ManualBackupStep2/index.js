@@ -27,7 +27,8 @@ import { connect } from 'react-redux';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import SecureContentView from '../../UI/SecureContentView';
 import { strings } from '../../../../locales/i18n';
-import { seedphraseBackedUp } from '../../../actions/user';
+import { seedphraseBackedUp, srpBackedUp } from '../../../actions/user';
+import Logger from '../../../util/Logger';
 import { saveOnboardingEvent as saveEvent } from '../../../actions/onboarding';
 import {
   compareMnemonics,
@@ -40,7 +41,7 @@ import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboardi
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import Routes from '../../../constants/navigation/Routes';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
@@ -57,12 +58,15 @@ const HIDDEN_WORD_MASK_LENGTH_DOUBLE_DIGIT = 5;
 const ManualBackupStep2 = ({
   navigation,
   seedphraseBackedUp,
+  srpBackedUp,
   route,
   saveOnboardingEvent,
 }) => {
   const words = route?.params?.words;
   const backupFlow = route?.params?.backupFlow;
   const settingsBackup = route?.params?.settingsBackup;
+  const isNewWallet = route?.params?.isNewWallet;
+  const keyringId = route?.params?.keyringId;
 
   const tw = useTailwind();
 
@@ -99,6 +103,28 @@ const ManualBackupStep2 = ({
 
   const goNext = useCallback(() => {
     if (validateWords()) {
+      // Post-onboarding create flow: record this specific SRP as backed up and
+      // return to the wallet instead of the onboarding success reset.
+      if (isNewWallet) {
+        if (keyringId) {
+          srpBackedUp(keyringId);
+        } else {
+          Logger.error(
+            new Error(
+              'ManualBackupStep2: missing keyringId when completing new-wallet backup',
+            ),
+          );
+        }
+        trackOnboarding(
+          AnalyticsEventBuilder.createEventBuilder(
+            MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
+          ).build(),
+          saveOnboardingEvent,
+        );
+        navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
+        return;
+      }
+
       seedphraseBackedUp();
       if (backupFlow || settingsBackup) {
         const resetAction = CommonActions.reset({
@@ -155,9 +181,12 @@ const ManualBackupStep2 = ({
   }, [
     backupFlow,
     isMetricsEnabled,
+    isNewWallet,
+    keyringId,
     navigation,
     saveOnboardingEvent,
     seedphraseBackedUp,
+    srpBackedUp,
     settingsBackup,
     validateWords,
   ]);
@@ -210,7 +239,7 @@ const ManualBackupStep2 = ({
         targetIndex = emptySlotsUpdated[0];
       }
 
-      if (targetIndex === undefined) return;
+      if (targetIndex == null) return;
 
       const newGrid = [...updatedGrid];
       newGrid[targetIndex] = word;
@@ -444,6 +473,10 @@ ManualBackupStep2.propTypes = {
    */
   seedphraseBackedUp: PropTypes.func,
   /**
+   * Redux action that marks a specific SRP (by keyring id) as backed up.
+   */
+  srpBackedUp: PropTypes.func,
+  /**
    * Current route object with params.
    */
   route: PropTypes.object,
@@ -455,6 +488,7 @@ ManualBackupStep2.propTypes = {
 
 const mapDispatchToProps = (dispatch) => ({
   seedphraseBackedUp: () => dispatch(seedphraseBackedUp()),
+  srpBackedUp: (keyringId) => dispatch(srpBackedUp(keyringId)),
   saveOnboardingEvent: (...eventArgs) => dispatch(saveEvent(eventArgs)),
 });
 

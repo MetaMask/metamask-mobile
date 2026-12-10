@@ -6,7 +6,7 @@ import type {
   CollectiblesQueryOptions,
 } from './collectiblesApiQuery.types';
 
-/** Read `getPackTypeStats` unchanged. Callers choose API filters and presentation. */
+/** Read activity for the requested window and the pack type's current Epic streak. */
 export function useCollectiblesPackTypeStats(
   request: CollectiblesApiRequest<'getPackTypeStats'>,
   options: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},

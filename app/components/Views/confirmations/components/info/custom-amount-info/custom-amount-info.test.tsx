@@ -110,7 +110,6 @@ jest.mock('@metamask/design-system-react-native', () => {
         onOpen,
         goBack,
         style,
-        twClassName: _twClassName,
         testID,
         accessibilityLabel,
       }: {
@@ -119,7 +118,6 @@ jest.mock('@metamask/design-system-react-native', () => {
         onOpen?: () => void;
         goBack?: () => void;
         style?: unknown;
-        twClassName?: unknown;
         testID?: string;
         accessibilityLabel?: string;
       },
@@ -162,7 +160,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       PropTypes.array,
       PropTypes.number,
     ]),
-    twClassName: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
     testID: PropTypes.string,
     accessibilityLabel: PropTypes.string,
   };
