@@ -436,7 +436,7 @@ const MoneyVbaHomeCard = ({
         <MarketingMomentTitle
           variant={TextVariant.DisplayMd}
           color={TextColor.TextDefault}
-          // `style` wins over `twClassName` inside MarketingMomentTitle.
+          // `style` overrides the default title classes.
           // These classes match the StepperCard title line box.
           style={tw.style('leading-[32px] tracking-[0px] py-0 mb-0')}
           testID={testIds.TITLE}
