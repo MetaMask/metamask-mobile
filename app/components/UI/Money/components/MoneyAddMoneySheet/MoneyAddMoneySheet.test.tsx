@@ -49,6 +49,10 @@ const mockTrackBottomSheetViewed = jest.fn();
 const mockTrackSurfaceClicked = jest.fn();
 const mockTrackTokenSurfaceClicked = jest.fn();
 
+jest.mock('../../hooks/useMoneyAddMoneySheetPerformance', () => ({
+  useMoneyAddMoneySheetPerformance: jest.fn(),
+}));
+
 jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
 }));

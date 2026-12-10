@@ -67,6 +67,7 @@ import { selectRelayFixedSpread } from '../../../../../selectors/featureFlagCont
 import { selectMoneyAccountVaultConfig } from '../../../../../selectors/featureFlagController/moneyAccount';
 import { NoFeeTag } from '../../../../Views/confirmations/components/UI/no-fee-tag/no-fee-tag';
 import { isMoneyDepositFeeSubsidized } from '../../utils/isMoneyDepositFeeSubsidized';
+import { useMoneyAddMoneySheetPerformance } from '../../hooks/useMoneyAddMoneySheetPerformance';
 
 const log = createProjectLogger('money-add-money-sheet');
 
@@ -349,6 +350,14 @@ const MoneyAddMoneySheetContent: React.FC = () => {
         ...enabledBankAccountOptions,
         ...comingSoonBankAccountOptions,
       ];
+
+  useMoneyAddMoneySheetPerformance({
+    isLoadingVba: vbaEligibility.isLoading,
+    optionCount: options.length,
+    bankAccountVisibility,
+    regionHasFiatProvider,
+    fiatDepositEnabled: canDepositFiat,
+  });
 
   return (
     <BottomSheet
