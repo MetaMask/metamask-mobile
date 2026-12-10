@@ -171,7 +171,7 @@ class MoneyHomeView {
 
   async scrollToTop(maxSwipes = 3): Promise<void> {
     for (let swipe = 0; swipe < maxSwipes; swipe += 1) {
-      if (await this.isElementExisting(this.balance)) {
+      if (await this.isElementDisplayed(this.balance)) {
         return;
       }
       await Gestures.swipe(this.scrollViewElement, 'down', { percentage: 0.8 });
@@ -321,6 +321,17 @@ class MoneyHomeView {
     try {
       const resolved = await elem;
       return await resolved.unwrap().isExisting();
+    } catch {
+      return false;
+    }
+  }
+
+  private async isElementDisplayed(
+    elem: Promise<AppiumElement>,
+  ): Promise<boolean> {
+    try {
+      const resolved = await elem;
+      return await resolved.isVisible();
     } catch {
       return false;
     }

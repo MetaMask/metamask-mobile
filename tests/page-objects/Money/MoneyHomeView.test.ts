@@ -151,6 +151,7 @@ describe('MoneyHomeView activity resolution', () => {
     jest.mocked(Matchers.getElementByID).mockImplementation(
       (id: string | RegExp) =>
         Promise.resolve({
+          isVisible: jest.fn().mockResolvedValue(existing.has(String(id))),
           unwrap: () => ({
             isExisting: jest.fn().mockResolvedValue(existing.has(String(id))),
           }),
@@ -210,14 +211,14 @@ describe('MoneyHomeView activity resolution', () => {
     expect(Gestures.swipe).toHaveBeenCalledTimes(1);
   });
 
-  it('scrolls back to top until the balance is back in the hierarchy', async () => {
-    const existing = new Set<string>();
-    mockExistingById(existing);
+  it('scrolls back to top until the balance is visible again', async () => {
+    const visible = new Set<string>();
+    mockExistingById(visible);
     let swipes = 0;
     jest.mocked(Gestures.swipe).mockImplementation(async () => {
       swipes += 1;
       if (swipes >= 2) {
-        existing.add(MoneyBalanceSummaryTestIds.BALANCE);
+        visible.add(MoneyBalanceSummaryTestIds.BALANCE);
       }
     });
 
