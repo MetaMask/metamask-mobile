@@ -30,10 +30,10 @@ jest.mock('../../../components/hooks/useAnalytics/useAnalytics', () => ({
   }),
 }));
 
-const mockSelectAddDeviceSyncEnabled = jest.fn(() => true);
+const mockSelectQrSyncEnabled = jest.fn(() => true);
 
-jest.mock('../../../selectors/featureFlagController/addDeviceSync', () => ({
-  selectAddDeviceSyncEnabled: () => mockSelectAddDeviceSyncEnabled(),
+jest.mock('../../../selectors/featureFlagController/qrSync', () => ({
+  selectQrSyncEnabled: () => mockSelectQrSyncEnabled(),
 }));
 
 jest.mock('@metamask/design-system-react-native', () => {
@@ -81,7 +81,7 @@ const mockUseNavigation = useNavigation as jest.MockedFunction<
 describe('AddWallet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSelectAddDeviceSyncEnabled.mockReturnValue(true);
+    mockSelectQrSyncEnabled.mockReturnValue(true);
 
     mockUseNavigation.mockReturnValue({
       navigate: mockedNavigate,
@@ -125,8 +125,8 @@ describe('AddWallet', () => {
     ).toBeOnTheScreen();
   });
 
-  it('imports SRP directly when add-device sync is disabled', () => {
-    mockSelectAddDeviceSyncEnabled.mockReturnValue(false);
+  it('imports SRP directly when QR sync is disabled', () => {
+    mockSelectQrSyncEnabled.mockReturnValue(false);
 
     renderScreen(() => <AddWallet />, {
       name: 'AddWallet',

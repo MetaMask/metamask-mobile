@@ -5,6 +5,7 @@ import type { MessengerClientInitRequest } from '../types';
 import { sentinelApiServiceInit } from './sentinel-api-service-init';
 import {
   SentinelApiService,
+  SentinelEnvironment,
   type SentinelApiServiceMessenger,
 } from '@metamask/sentinel-api-service';
 import { MOCK_ANY_NAMESPACE, type MockAnyNamespace } from '@metamask/messenger';
@@ -54,6 +55,36 @@ describe('sentinelApiServiceInit', () => {
         clientVersion: MOCK_BASE_VERSION,
       }),
     );
+  });
+
+  describe('environment', () => {
+    const originalEnv = process.env.MM_API_ENV;
+
+    afterEach(() => {
+      if (originalEnv === undefined) {
+        delete process.env.MM_API_ENV;
+      } else {
+        process.env.MM_API_ENV = originalEnv;
+      }
+    });
+
+    it.each([
+      [undefined, SentinelEnvironment.Prod],
+      ['dev', SentinelEnvironment.Dev],
+      ['uat', SentinelEnvironment.Prod],
+    ])('maps MM_API_ENV=%s to %s', (apiEnv, expected) => {
+      if (apiEnv === undefined) {
+        delete process.env.MM_API_ENV;
+      } else {
+        process.env.MM_API_ENV = apiEnv;
+      }
+
+      sentinelApiServiceInit(getInitRequestMock());
+
+      expect(jest.mocked(SentinelApiService)).toHaveBeenCalledWith(
+        expect.objectContaining({ environment: expected }),
+      );
+    });
   });
 
   it('sets messenger for legacy Sentinel utils', () => {
