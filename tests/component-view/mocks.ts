@@ -33,6 +33,9 @@ jest.mock('../../app/core/Engine', () => {
     acceptPendingApproval: jest.fn().mockResolvedValue(undefined),
     rejectPendingApproval: jest.fn().mockResolvedValue(undefined),
     context: {
+      ApprovalController: {
+        hasRequest: jest.fn().mockReturnValue(false),
+      },
       KeyringController: {
         state: {
           keyrings: [],

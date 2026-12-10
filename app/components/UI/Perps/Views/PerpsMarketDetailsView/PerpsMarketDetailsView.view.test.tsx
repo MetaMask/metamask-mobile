@@ -546,6 +546,9 @@ describe('PerpsMarketDetailsView', () => {
     );
     expect(longButton).not.toBeDisabled();
     expect(shortButton).not.toBeDisabled();
+    // The approval prewarm on open calls depositWithOrder; only calls caused
+    // by the cap are of interest here.
+    depositWithOrder.mockClear();
 
     act(() => {
       stream.emitOICaps(['ETH']);
