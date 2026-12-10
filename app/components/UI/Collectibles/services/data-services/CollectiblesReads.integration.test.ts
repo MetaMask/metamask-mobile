@@ -3,6 +3,7 @@ import { buildCollectiblesPersistenceHarness } from '../../testUtils/collectible
 import { COLLECTIBLES_API_SCOPE as environment } from '../clients/collectiblesApiScope';
 import fixture from '../clients/fixtures/devnet.json';
 import type { PackCatalogueRequest } from '../clients/CollectiblesApi.types';
+import { collectiblesQueryKeys } from './collectiblesQueryKeys';
 
 const response = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response;
@@ -116,9 +117,174 @@ describe('Collectibles reads through the unified data service', () => {
 
       const url = new URL(h.fetchMock.mock.calls[0][0] as string);
       expect(url.pathname).toBe('/v1/pack-types');
-      expect(Object.fromEntries(url.searchParams)).toEqual(request);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        sort: 'featured',
+        ...request,
+      });
     },
   );
+
+  it('keeps the statistics interval out of the pack detail request', async () => {
+    const { pack } = fixture.catalogue.items[1];
+    const { packType } = pack;
+    const packStats = fixture.packStats.byType['pack_partner:pokemon_50'];
+    const period = {
+      from: '2026-11-25T01:00:00+01:00',
+      to: '2026-11-26T01:00:00+01:00',
+    };
+    h.fetchMock
+      .mockResolvedValueOnce(response(packStats))
+      .mockResolvedValueOnce(response(pack));
+
+    const stats = await h.service.getPackTypeStats(environment, {
+      packType,
+      ...period,
+    });
+    const detail = await h.service.getPackType(environment, { packType });
+
+    expect(stats).toEqual(packStats);
+    expect(detail).toEqual(pack);
+    const [statsUrl, detailUrl] = h.fetchMock.mock.calls.map(
+      ([url]) => new URL(url as string),
+    );
+    expect(statsUrl.pathname).toBe(
+      `/v1/pack-types/${encodeURIComponent(packType)}/stats`,
+    );
+    expect(Object.fromEntries(statsUrl.searchParams)).toEqual(period);
+    expect(detailUrl.pathname).toBe(
+      `/v1/pack-types/${encodeURIComponent(packType)}`,
+    );
+    expect(detailUrl.search).toBe('');
+  });
+
+  describe('pack type caching', () => {
+    const { catalogue } = fixture;
+    const { pack } = catalogue.items[1];
+    const request = { packType: pack.packType };
+    const refreshed = { ...pack, name: 'Updated pack name' };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    it('serves the pack from a filtered 24h catalogue until its five minutes expire', async () => {
+      h.fetchMock
+        .mockResolvedValueOnce(response(catalogue))
+        .mockResolvedValueOnce(response(refreshed));
+      await h.service.getPackTypes(environment, {
+        sort: 'volume',
+        window: '24h',
+        category: pack.categoryId,
+      });
+
+      const startedAt = Date.now();
+      jest.setSystemTime(startedAt + 5 * 60_000 - 1);
+      expect(await h.service.getPackType(environment, request)).toEqual(pack);
+      expect(h.fetchMock).toHaveBeenCalledTimes(1);
+
+      jest.setSystemTime(startedAt + 5 * 60_000);
+      expect(await h.service.getPackType(environment, request)).toEqual(
+        refreshed,
+      );
+      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+      expect(h.fetchMock.mock.calls[1][0]).toContain(
+        `/v1/pack-types/${encodeURIComponent(pack.packType)}`,
+      );
+    });
+
+    it('refreshes pack statistics on the next read after two seconds', async () => {
+      const stats = fixture.packStats.byType['pack_partner:pokemon_50'];
+      const latest = { ...stats, openedCount: stats.openedCount + 1 };
+      h.fetchMock
+        .mockResolvedValueOnce(response(stats))
+        .mockResolvedValueOnce(response(latest));
+
+      await h.service.getPackTypeStats(environment, request);
+      jest.advanceTimersByTime(1_999);
+      expect(await h.service.getPackTypeStats(environment, request)).toEqual(
+        stats,
+      );
+      expect(h.fetchMock).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1);
+      expect(await h.service.getPackTypeStats(environment, request)).toEqual(
+        latest,
+      );
+      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('fetches a pack independently for another API', async () => {
+      h.fetchMock
+        .mockResolvedValueOnce(response(catalogue))
+        .mockResolvedValueOnce(response(refreshed));
+      await h.service.getPackTypes(environment, { sort: 'price' });
+
+      const detail = await h.service.getPackType('other-api', request);
+
+      expect(detail).toEqual(refreshed);
+      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('fetches an invalidated detail even after another catalogue response', async () => {
+      h.fetchMock
+        .mockResolvedValueOnce(response(pack))
+        .mockResolvedValueOnce(response(catalogue))
+        .mockResolvedValueOnce(response(refreshed));
+      await h.service.getPackType(environment, request);
+      await h.service.invalidateQueries({
+        queryKey: collectiblesQueryKeys.api(
+          'getPackType',
+          environment,
+          request,
+        ),
+        refetchType: 'none',
+      });
+      jest.advanceTimersByTime(1);
+      await h.service.getPackTypes(environment, {});
+
+      const detail = await h.service.getPackType(environment, request);
+
+      expect(detail).toEqual(refreshed);
+      expect(h.fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps a newer detail when an earlier catalogue request finishes later', async () => {
+      const catalogueStarted = createDeferredPromise();
+      const catalogueResponse = createDeferredPromise<Response>();
+      h.fetchMock
+        .mockImplementationOnce(async () => {
+          catalogueStarted.resolve();
+          return catalogueResponse.promise;
+        })
+        .mockResolvedValueOnce(response(refreshed));
+      const listing = h.service.getPackTypes(environment, { sort: 'price' });
+      await catalogueStarted.promise;
+      jest.advanceTimersByTime(1);
+
+      await h.service.getPackType(environment, request);
+      catalogueResponse.resolve(response(catalogue));
+      await listing;
+
+      expect(await h.service.getPackType(environment, request)).toEqual(
+        refreshed,
+      );
+      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('propagates a missing pack type without retrying or substituting a fixture', async () => {
+    h.fetchMock
+      .mockResolvedValueOnce(response(fixture.catalogue))
+      .mockResolvedValueOnce(response({}, 404));
+    await h.service.getPackTypes(environment, {});
+
+    await expect(
+      h.service.getPackType(environment, { packType: 'pack_partner:missing' }),
+    ).rejects.toMatchObject({ httpStatus: 404 });
+    expect(h.fetchMock).toHaveBeenCalledTimes(2);
+  });
 
   it('uses the server total without fetching every card for the portfolio', async () => {
     h.fetchMock.mockResolvedValue(

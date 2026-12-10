@@ -21,7 +21,17 @@ interface MembershipBannerProps {
   isActionBusy?: boolean;
   /** Shown under the alert when resume fails. */
   actionErrorMessage?: string | null;
+  /** Live member rate such as `7.1%`. Without it, the text names no number. */
+  rate?: string;
 }
+
+/** Description keys that name the rate, and the copy to use without it. */
+const RATE_FALLBACK_KEYS: Record<string, string> = {
+  'pro_hub.membership_alert.cancelled.description':
+    'pro_hub.membership_alert.cancelled.description_no_rate',
+  'pro_hub.membership_alert.pending_cancel.description':
+    'pro_hub.membership_alert.pending_cancel.description_no_rate',
+};
 
 /**
  * Payment alert for the membership. The status itself shows in the header
@@ -33,8 +43,18 @@ const MembershipBanner = ({
   onAction,
   isActionBusy = false,
   actionErrorMessage = null,
+  rate,
 }: MembershipBannerProps) => {
   const membershipAlert = model.alert;
+  const descriptionValues = {
+    ...membershipAlert?.descriptionValues,
+    ...(rate === undefined ? {} : { rate }),
+  };
+  const descriptionKey =
+    membershipAlert?.descriptionKey && rate === undefined
+      ? (RATE_FALLBACK_KEYS[membershipAlert.descriptionKey] ??
+        membershipAlert.descriptionKey)
+      : membershipAlert?.descriptionKey;
 
   if (!membershipAlert && !actionErrorMessage) {
     return null;
@@ -45,17 +65,10 @@ const MembershipBanner = ({
       {membershipAlert ? (
         <BannerAlert
           severity={membershipAlert.severity}
-          startAccessory={null}
-          title={strings(
-            membershipAlert.titleKey,
-            membershipAlert.descriptionValues ?? {},
-          )}
+          title={strings(membershipAlert.titleKey, descriptionValues)}
           description={
-            membershipAlert.descriptionKey
-              ? strings(
-                  membershipAlert.descriptionKey,
-                  membershipAlert.descriptionValues ?? {},
-                )
+            descriptionKey
+              ? strings(descriptionKey, descriptionValues)
               : undefined
           }
           actionButtonLabel={strings(membershipAlert.actionKey)}

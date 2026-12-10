@@ -17,6 +17,8 @@ import { TraceName } from '../../../../../util/trace';
 import { useActivity } from '../../hooks/useActivity';
 import { usePortfolioSummary } from '../../hooks/usePortfolioSummary';
 import { usePositions } from '../../hooks/usePositions';
+import { useHasOpenPositions } from '../../hooks/useHasOpenPositions';
+import { usePredictBalanceViewed } from '../../analytics/usePredictBalanceViewed';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { usePredictAnalytics } from '../../analytics';
 import { PredictNextRoutes } from '../../navigation/routes';
@@ -53,6 +55,12 @@ export const PredictPortfolioScreen = () => {
   const privacyMode = useSelector(selectPrivacyMode);
   const venueId = route.params.venueId;
   const summaryQuery = usePortfolioSummary(venueId);
+  usePredictBalanceViewed({
+    availableBalance: summaryQuery.data?.availableBalance,
+    isFetching: summaryQuery.isFetching,
+    hasOpenPositions: useHasOpenPositions(venueId),
+    component: 'portfolio_summary_card',
+  });
   const [activeTab, setActiveTab] = useState<PredictPortfolioTab>(
     route.params.initialTab ?? 'positions',
   );

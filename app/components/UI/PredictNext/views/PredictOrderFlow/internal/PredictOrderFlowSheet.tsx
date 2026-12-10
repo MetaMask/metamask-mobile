@@ -71,7 +71,10 @@ import {
   useOrderSheetAnalytics,
   type OrderSheetAnalytics,
 } from '../analytics/useOrderSheetAnalytics';
-import type { PredictOrderAmountEntryMethod } from '../analytics/orderAnalytics';
+import type {
+  PredictOrderAmountEntryMethod,
+  PredictOrderRefreshTrigger,
+} from '../analytics/orderAnalytics';
 import { OrderBreakdownSheet } from './OrderBreakdownSheet';
 import { formatOdds } from './OrderDetailsRows';
 import { OrderQuickAmounts } from './OrderQuickAmounts';
@@ -83,6 +86,7 @@ import {
 } from './OrderReceiptOutcome';
 import { OrderSummaryRows } from './OrderSummaryRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
+import { useReportBlockedAction } from '../../../analytics/useVenueEvents';
 
 const QUOTE_DEBOUNCE_MS = 500;
 const MINIMUM_AMOUNT = 1;
@@ -172,6 +176,20 @@ const SELL_PRESET_METHOD: Record<
 const toAmountInput = (value: BigNumber): string =>
   value.toFixed(2).replace(/\.00$/u, '');
 
+/** Why the user pressed Refresh, as `Predict Order`'s refresh trigger. */
+const readRefreshReason = (
+  isExpired: boolean,
+  isSigningRefusal: boolean,
+): PredictOrderRefreshTrigger => {
+  if (isExpired) {
+    return 'expired';
+  }
+  if (isSigningRefusal) {
+    return 'signing_refused';
+  }
+  return 'quote_error';
+};
+
 export const PredictOrderFlowSheet = ({
   intent,
   analytics,
@@ -202,6 +220,23 @@ export const PredictOrderFlowSheet = ({
   // nothing about it.
   const [hasCheckFailed, setHasCheckFailed] = useState(false);
   const [commitError, setCommitError] = useState<PredictError | null>(null);
+  const { reportBlocked, resetAttempts: resetBlockedAttempts } =
+    useReportBlockedAction(intent.venueId, 'order_sheet');
+  // Read from the quote effect without re-running it: a new callback
+  // identity must never re-quote.
+  const reportQuoteBlockedRef = useRef<(error: PredictError) => void>(
+    () => undefined,
+  );
+  reportQuoteBlockedRef.current = (error: PredictError) =>
+    // One open sheet is one attempt: re-quoting as the amount changes is
+    // not another.
+    reportBlocked(error, intent.action, {
+      attemptKey: 'quote',
+      resolutionOffered:
+        onAddFunds && error.code === PredictErrorCode.INSUFFICIENT_BALANCE
+          ? 'deposit'
+          : 'retry',
+    });
   // This sheet's Commit lost its answer, so a `not_placed` resolution is the
   // answer to "did I buy", not a refused quote.
   const isOutcomeUnknownRef = useRef(false);
@@ -275,7 +310,7 @@ export const PredictOrderFlowSheet = ({
   /** The service resolved the operation this sheet shows, possibly from its
    * background observation after this sheet's own Commit call returned. */
   const handleResolution = useCallback(
-    ({ outcome }: PredictOrderResolution) => {
+    ({ outcome, previewId }: PredictOrderResolution) => {
       resolutionCountRef.current += 1;
       setHasCheckFailed(false);
       if (outcome.status === 'settled') {
@@ -294,10 +329,15 @@ export const PredictOrderFlowSheet = ({
         setCommitError(null);
         setVenueExpired(true);
       } else {
-        setCommitError(PredictError.from(outcome.code));
+        const error = PredictError.from(outcome.code);
+        setCommitError(error);
+        reportBlocked(error, intent.action, {
+          attemptKey: previewId,
+          resolutionOffered: 'retry',
+        });
       }
     },
-    [],
+    [intent.action, reportBlocked],
   );
 
   const balanceQuery = useBalance(intent.venueId);
@@ -332,7 +372,8 @@ export const PredictOrderFlowSheet = ({
     setVenueExpired(false);
     requestIdRef.current += 1;
     releasePresentation();
-  }, [intent, releasePresentation]);
+    resetBlockedAttempts();
+  }, [intent, releasePresentation, resetBlockedAttempts]);
 
   // Pre-submit work dies with the Venue change: a quote that was never
   // committed goes back to an empty amount entry.
@@ -458,6 +499,7 @@ export const PredictOrderFlowSheet = ({
           // rejected amount (Max included) never loops.
           setPreview(null);
           setQuoteError(error);
+          reportQuoteBlockedRef.current(error);
           orderAnalytics.previewFailed(
             error instanceof PredictError
               ? error.code
@@ -586,15 +628,20 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     leaveCommit();
+    // Refresh is the user trying again: a new attempt.
+    resetBlockedAttempts();
     orderAnalytics.refreshRequested(
-      isExpired
-        ? 'expired'
-        : isSigningRefusal
-          ? 'signing_refused'
-          : 'quote_error',
+      readRefreshReason(isExpired, isSigningRefusal),
     );
     setQuoteNonce((nonce) => nonce + 1);
-  }, [isExpired, isSigningRefusal, isStale, leaveCommit, orderAnalytics]);
+  }, [
+    isExpired,
+    isSigningRefusal,
+    isStale,
+    leaveCommit,
+    orderAnalytics,
+    resetBlockedAttempts,
+  ]);
 
   /** A re-quote from a receipt outcome: fresh quote for the entered amount,
    * discarding the receipt. */
@@ -639,6 +686,37 @@ export const PredictOrderFlowSheet = ({
       }
     },
     [intent.venueId, orderAnalytics, service],
+  );
+
+  /** A Commit the service refused or failed, after the whole-Commit
+   * outcomes are handled: report the block, then show the refusal or the
+   * not-placed state. */
+  const handleCommitFailure = useCallback(
+    (error: unknown, previewId: string) => {
+      // The service proved this attempt unsent: the preview may be approved
+      // again, or re-quoted.
+      setPhase('input');
+      reportBlocked(error, intent.action, {
+        attemptKey: previewId,
+        resolutionOffered: 'retry',
+      });
+      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
+        orderAnalytics.previewExpired(previewId, error.code, 'submit');
+        setCommitError(null);
+        setVenueExpired(true);
+        return;
+      }
+      orderAnalytics.notPlaced(
+        previewId,
+        error instanceof PredictError ? error.code : PredictErrorCode.UNKNOWN,
+      );
+      setCommitError(
+        error instanceof PredictError
+          ? error
+          : PredictError.from(PredictErrorCode.UNKNOWN),
+      );
+    },
+    [intent.action, orderAnalytics, reportBlocked],
   );
 
   /** Commits the approved Preview from the Buy or Cash out tap. The Commit
@@ -689,28 +767,12 @@ export const PredictOrderFlowSheet = ({
         await readUnconfirmedOrder(preview.previewId);
         return;
       }
-      // The service proved this attempt unsent: the preview may be approved
-      // again, or re-quoted.
-      setPhase('input');
-      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
-        orderAnalytics.previewExpired(preview.previewId, error.code, 'submit');
-        setCommitError(null);
-        setVenueExpired(true);
-      } else {
-        orderAnalytics.notPlaced(
-          preview.previewId,
-          error instanceof PredictError ? error.code : PredictErrorCode.UNKNOWN,
-        );
-        setCommitError(
-          error instanceof PredictError
-            ? error
-            : PredictError.from(PredictErrorCode.UNKNOWN),
-        );
-      }
+      handleCommitFailure(error, preview.previewId);
     }
   }, [
     canCommit,
     guardCommit,
+    handleCommitFailure,
     handleResolution,
     intent.venueId,
     orderAnalytics,

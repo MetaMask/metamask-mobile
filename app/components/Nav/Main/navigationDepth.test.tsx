@@ -123,7 +123,8 @@ describe('flat home navigation', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('uses four levels for Wallet and the tab Browser and reuses their route keys', async () => {
-    const { ref, selectTab, findByTestId, findByText } = renderNavigation();
+    const { ref, mainState, selectTab, findByTestId, findByText } =
+      renderNavigation();
     const expectTab = (name: string) => {
       expect(focusedPath(ref.getRootState())).toEqual([
         NAVIGATION_CHILDREN_ROUTE,
@@ -148,6 +149,7 @@ describe('flat home navigation', () => {
     expect(await findByText(first.newTabUrl)).toBeOnTheScreen();
     expectTab(Routes.BROWSER.HOME);
     const browserKey = ref.getCurrentRoute()?.key;
+    expect(ref.getCurrentRoute()?.params).toEqual(first);
     const second = {
       newTabUrl: 'https://second.example',
       timestamp: 2,
@@ -155,13 +157,17 @@ describe('flat home navigation', () => {
     };
     await selectTab(Routes.BROWSER.HOME, second);
     expect(await findByText(second.newTabUrl)).toBeOnTheScreen();
-    expect(ref.getCurrentRoute()).toMatchObject({
-      key: browserKey,
-      params: second,
-    });
-    await selectTab(Routes.BROWSER.HOME);
     expect(ref.getCurrentRoute()?.key).toBe(browserKey);
-    expect(ref.getCurrentRoute()?.params).toBeUndefined();
+    expect(ref.getCurrentRoute()?.params).toEqual(second);
+    for (let reselect = 0; reselect < 2; reselect += 1) {
+      await selectTab(Routes.BROWSER.HOME);
+      expectTab(Routes.BROWSER.HOME);
+      expect(mainState()?.routes.map(({ name }) => name)).toEqual([
+        Routes.HOME_TABS,
+      ]);
+      expect(ref.getCurrentRoute()?.key).toBe(browserKey);
+      expect(ref.getCurrentRoute()?.params).toBeUndefined();
+    }
 
     await selectTab(Routes.MODAL.TRADE_WALLET_ACTIONS);
     expect(
@@ -191,28 +197,28 @@ describe('flat home navigation', () => {
         expect(ref.getCurrentRoute()?.key).not.toBe(tabKey);
       }
       const key = ref.getCurrentRoute()?.key;
-      await pushMain(Routes.BROWSER.ASSET_LOADER, {
-        chainId: '0x1',
-        address: '0x123',
-      });
+      const loaderParams = { chainId: '0x1', address: '0x123' };
+      await pushMain(Routes.BROWSER.ASSET_LOADER, loaderParams);
+      expect(ref.getCurrentRoute()?.name).toBe(Routes.BROWSER.ASSET_LOADER);
+      expect(ref.getCurrentRoute()?.params).toEqual(loaderParams);
 
-      const asset = { chainId: '0x1', address: '0x123', isFromSearch: true };
+      const asset = { ...loaderParams, isFromSearch: true };
       await act(async () => {
         ref.dispatch({
           ...StackActions.replace(Routes.BROWSER.ASSET_VIEW, asset),
           target: mainState()?.key,
         });
       });
-      expect(ref.getCurrentRoute()).toMatchObject({
-        name: Routes.BROWSER.ASSET_VIEW,
-        params: asset,
-      });
+      expect(ref.getCurrentRoute()?.name).toBe(Routes.BROWSER.ASSET_VIEW);
+      expect(ref.getCurrentRoute()?.params).toEqual(asset);
       await goBack();
       expect(ref.getCurrentRoute()).toMatchObject({
         key,
         name: Routes.BROWSER.HOME,
-        params: host === 'root' ? rootParams : tabParams,
       });
+      expect(ref.getCurrentRoute()?.params).toEqual(
+        host === 'root' ? rootParams : tabParams,
+      );
       expect(mockBrowserUnmount).not.toHaveBeenCalled();
       if (host === 'root') {
         await goBack();

@@ -696,7 +696,7 @@ describe('ProHub', () => {
       });
     });
 
-    it('hides the money message while the balance loads', () => {
+    it('hides the money message and available balance while the balance loads', () => {
       mockUseMoneyAccountBalance.mockReturnValue({
         totalFiatFormatted: undefined,
         tokenTotal: undefined,
@@ -705,6 +705,9 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+      ).toBeNull();
     });
 
     it('shows a placeholder, not $0.00, while the balance loads', () => {
@@ -1261,6 +1264,55 @@ describe('ProHub', () => {
       renderProHub();
 
       expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'membership value row',
+        ProHubTestIds.HERO_VALUE_LINK,
+        Routes.PRO_HUB.MEMBERSHIP_VALUE,
+      ],
+      [
+        'Money benefit row',
+        `${ProHubTestIds.BENEFIT_ROW('money')}-link`,
+        Routes.PRO_HUB.MONEY_EARNINGS,
+      ],
+      [
+        'Card benefit row',
+        `${ProHubTestIds.BENEFIT_ROW('card')}-link`,
+        Routes.PRO_HUB.CARD_EARNINGS,
+      ],
+      [
+        'Swaps allowance row',
+        MemberPricingOnTradesTestIds.ROW_LINK('swaps'),
+        Routes.PRO_HUB.SWAPS_EARNINGS,
+      ],
+      [
+        'Perps allowance row',
+        MemberPricingOnTradesTestIds.ROW_LINK('perps'),
+        Routes.PRO_HUB.PERPS_EARNINGS,
+      ],
+      [
+        'Predict allowance row',
+        MemberPricingOnTradesTestIds.ROW_LINK('predict'),
+        Routes.PRO_HUB.PREDICT_EARNINGS,
+      ],
+      [
+        'Transaction protection row',
+        ProHubTestIds.ALSO_INCLUDED_ROW('transaction_protection'),
+        Routes.PRO_HUB.TRANSACTION_PROTECTION,
+      ],
+      [
+        'Priority support row',
+        ProHubTestIds.ALSO_INCLUDED_ROW('priority_support'),
+        Routes.PRO_HUB.PRIORITY_SUPPORT,
+      ],
+    ])('opens its detail screen from the %s', (_name, testId, route) => {
+      const { getByTestId } = renderProHub();
+
+      fireEvent.press(getByTestId(testId));
+
+      expect(mockNavigate).toHaveBeenCalledWith(route);
     });
   });
 });

@@ -23,6 +23,9 @@ export {
   selectPredictActiveVenueAnalyticsProperties,
   type PredictActiveVenueAnalyticsProperties,
 } from './analytics';
+/** Sends `Predict Deposit` for each status the Predict API reports, app-wide.
+ * Mounted once in `Root`. */
+export { PredictDepositStatusAnalyticsBridge } from './analytics/usePredictDepositStatusAnalytics';
 export {
   usePredictLegacyDeposit,
   usePredictLegacyDepositEligibility,
@@ -30,7 +33,6 @@ export {
 } from './funding';
 export {
   confirmPredictDepositSubmit,
-  isPredictDepositTransaction,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
   type PredictDepositConfirmation,

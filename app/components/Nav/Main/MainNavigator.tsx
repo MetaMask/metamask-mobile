@@ -233,6 +233,7 @@ import {
   SocialProfileOnboardingView,
   TradingSignalsSetupBottomSheet,
   TraderPreviewSheet,
+  ProfileGateSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsChartSocialMarkersAvailable } from '../../../selectors/featureFlagController/chartSocialMarkers';
@@ -1583,11 +1584,18 @@ const MainNavigator = () => {
         </NativeStack.Group>
       )}
       {isSocialV1Enabled && (
-        <NativeStack.Screen
-          name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
-          component={TraderPreviewSheet}
-          options={transparentModalStackOptions}
-        />
+        <>
+          <NativeStack.Screen
+            name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
+            component={TraderPreviewSheet}
+            options={transparentModalStackOptions}
+          />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.PROFILE_GATE_SHEET}
+            component={ProfileGateSheet}
+            options={transparentModalStackOptions}
+          />
+        </>
       )}
       {isSocialExperienceEnabled && (
         <>

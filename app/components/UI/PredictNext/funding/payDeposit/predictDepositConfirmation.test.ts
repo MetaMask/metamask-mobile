@@ -27,7 +27,6 @@ import {
 } from './payDepositSessions';
 import {
   confirmPredictDepositSubmit,
-  isPredictDepositTransaction,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
 } from './predictDepositConfirmation';
@@ -116,27 +115,6 @@ beforeEach(() => {
 
 afterEach(() => {
   unsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
-});
-
-it.each([
-  ['true for a transfer the launcher tracks', addSession, transaction, true],
-  ['false for one it does not track', jest.fn(), transaction, false],
-  [
-    'false for a type its Venue does not name',
-    addSession,
-    tokenTransfer,
-    false,
-  ],
-  [
-    'false for a Venue with no MetaMask Pay config',
-    addOtherVenueSession,
-    transaction,
-    false,
-  ],
-])('isPredictDepositTransaction answers %s', (_, arrange, tx, expected) => {
-  arrange();
-
-  expect(isPredictDepositTransaction(tx)).toBe(expected);
 });
 
 describe('preparePredictDepositTransfer', () => {

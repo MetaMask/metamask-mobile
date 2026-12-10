@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ViewabilityConfig } from 'react-native';
 import { Box, BoxBorderColor } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -48,6 +54,8 @@ export interface CarouselProps<T> {
    * @default { itemVisiblePercentThreshold: 50 }
    */
   viewabilityConfig?: ViewabilityConfig;
+  /** Called when the user pages to another card, with its index. */
+  onPageChange?: (page: number) => void;
   testID?: string;
 }
 
@@ -69,16 +77,21 @@ export function Carousel<T>({
   gap = DEFAULT_GAP,
   renderFooter,
   viewabilityConfig = DEFAULT_VIEWABILITY_CONFIG,
+  onPageChange,
   testID,
 }: CarouselProps<T>) {
   const tw = useTailwind();
   const [visiblePage, setVisiblePage] = useState(0);
   const [prevIsLoading, setPrevIsLoading] = useState(isLoading);
+  const visiblePageRef = useRef(0);
 
   if (isLoading !== prevIsLoading) {
     setPrevIsLoading(isLoading);
     setVisiblePage(0);
   }
+  useEffect(() => {
+    visiblePageRef.current = 0;
+  }, [isLoading]);
 
   const skeletonData = useMemo(
     () => Array.from<T | undefined>({ length: skeletonCount }),
@@ -89,12 +102,24 @@ export function Carousel<T>({
   // A slot is one card and the gap after it; the last card has no gap.
   const slotWidth = cardWidth + gap;
 
+  const onPageChangeRef = useRef(onPageChange);
+  onPageChangeRef.current = onPageChange;
+  // Skeletons are not pages: a swipe over them reports nothing.
+  const isLoadingRef = useRef(isLoading);
+  isLoadingRef.current = isLoading;
   const handleViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<T | undefined>[] }) => {
       const indices = viewableItems
         .filter((token) => token.isViewable && token.index !== null)
         .map((token) => token.index as number);
-      if (indices.length > 0) setVisiblePage(Math.min(...indices));
+      if (indices.length === 0) return;
+      const page = Math.min(...indices);
+      setVisiblePage(page);
+      if (isLoadingRef.current) return;
+      if (page !== visiblePageRef.current) {
+        visiblePageRef.current = page;
+        onPageChangeRef.current?.(page);
+      }
     },
     [],
   );

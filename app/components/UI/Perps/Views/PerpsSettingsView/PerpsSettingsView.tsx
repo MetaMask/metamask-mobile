@@ -64,7 +64,7 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
       style={tw.style('flex-1 bg-default')}
       testID={PERPS_SETTINGS_TEST_IDS.SCREEN}
     >
-      <Box twClassName="flex-1 bg-default">
+      <Box className="flex-1 bg-default">
         <HeaderStandard
           title={strings('perps.settings.title')}
           onBack={() => navigation.goBack()}

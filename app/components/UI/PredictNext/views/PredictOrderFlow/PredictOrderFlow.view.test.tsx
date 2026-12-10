@@ -11,12 +11,17 @@ import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
-import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
+import {
+  createComponentViewQueryClient,
+  getRouteParamsProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import {
   renderPredictOrderFlow,
+  mockPayDepositLaunch,
   renderPredictRoot,
 } from '../../../../../../tests/component-view/renderers/predictNext';
 import Routes from '../../../../../constants/navigation/Routes';
+import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import {
@@ -507,6 +512,7 @@ const stubEchoingPreview = () => {
 };
 
 describe('PredictOrderFlow', () => {
+  let launchFixture: ReturnType<typeof mockPayDepositLaunch> | undefined;
   beforeEach(() => {
     fetchMock.mockClear();
     resetPredictNextCatalog();
@@ -517,6 +523,8 @@ describe('PredictOrderFlow', () => {
   });
 
   afterEach(() => {
+    launchFixture?.restore();
+    launchFixture = undefined;
     // Background observation must not outlive its test.
     (
       Engine.context as unknown as { PredictOrderService: PredictOrderService }
@@ -621,13 +629,16 @@ describe('PredictOrderFlow', () => {
       expect(blockedEvents(trackEvent)).toEqual([
         [
           expect.objectContaining({
-            properties: {
+            // Through the seam, so the shared properties ride along; assert
+            // the blocked-action ones, not the whole bag.
+            properties: expect.objectContaining({
               venue: 'kalshi',
               predict_implementation: 'next',
               block_reason: 'geo_blocked',
               error_code: 'GEO_BLOCKED',
               attempted_action: 'buy',
-            },
+              resolution_offered: 'none',
+            }),
           }),
         ],
       ]);
@@ -813,7 +824,18 @@ describe('PredictOrderFlow', () => {
           [
             expect.objectContaining({
               properties: expect.objectContaining({
+                block_reason: 'insufficient_balance',
+                attempted_action: 'buy',
+                resolution_offered: 'deposit',
+              }),
+            }),
+          ],
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                block_reason: 'geo_blocked',
                 attempted_action: 'deposit',
+                resolution_offered: 'none',
               }),
             }),
           ],
@@ -2007,10 +2029,30 @@ describe('PredictOrderFlow', () => {
         message: 'Estimated total debit exceeds the available balance.',
       },
     }));
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
     renderPredictOrderFlow(BuyProbe);
     fireEvent.press(screen.getByTestId(PROBE_BUTTON));
     await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
     typeAmount('20');
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+    // Another amount refused the same way is the same attempt.
+    replaceAmount('20', '25');
+    await waitFor(() => expect(requestedAmounts()).toHaveLength(2));
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+
+    const blocked = trackEvent.mock.calls.filter(
+      ([event]) => event.name === MetaMetricsEvents.PREDICT_BLOCKED.category,
+    );
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0][0].properties).toMatchObject({
+      venue: 'kalshi',
+      predict_implementation: 'next',
+      block_reason: 'insufficient_balance',
+      error_code: 'INSUFFICIENT_BALANCE',
+      attempted_action: 'buy',
+      resolution_offered: 'deposit',
+      predict_component: 'order_sheet',
+    });
 
     fireEvent.press(
       await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
@@ -2021,10 +2063,59 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent(
       JSON.stringify({
         screen: 'PredictNextDeposit',
-        params: { venueId: 'kalshi' },
+        params: {
+          venueId: 'kalshi',
+          sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
+        },
       }),
     );
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+  });
+
+  it('opens the MetaMask Pay deposit screen through the Predict root from Add funds for a production catalog', async () => {
+    launchFixture = mockPayDepositLaunch('tx-order-deposit');
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    renderPredictOrderFlow(BuyProbe);
+    fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+
+    fireEvent.press(
+      await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteParamsProbeTestId(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          ),
+        ),
+      ).toHaveTextContent(JSON.stringify({ loader: 'customAmount' })),
+    );
+    await waitFor(() => {
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: BASE_DEPOSIT_NETWORK.usdc.address,
+          value: '0x0',
+        }),
+        expect.objectContaining({
+          networkClientId: 'base-mainnet',
+          type: 'predictKalshiDeposit',
+        }),
+      );
+    });
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+    launchFixture.expectSingleLaunch();
   });
 
   it('keeps the visit entry through Add funds in the PredictNext stack', async () => {
@@ -2076,14 +2167,17 @@ describe('PredictOrderFlow', () => {
     );
     await act(async () => {
       fireEvent.press(
-        await view.findByTestId(PredictVenueSelectorTestIds.option('kalshi')),
+        await view.findByTestId(
+          PredictVenueSelectorTestIds.option('polymarket'),
+        ),
       );
     });
 
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
         properties: expect.objectContaining({
+          selected_venue: 'polymarket',
           entry_point: 'deeplink',
           attribution_source: 'share',
           utm_source: 'user_shared',
@@ -2435,7 +2529,7 @@ describe('PredictOrderFlow', () => {
     expect(commitCalls()).toHaveLength(1);
   }, 30000);
 
-  it('commits the signed venue order with the approved previewId and renders the full Fill receipt with the reported execution values', async () => {
+  it('commits the signed order and omits Fee and Spent when neither charge is reported', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await buyOrder();
@@ -2472,14 +2566,12 @@ describe('PredictOrderFlow', () => {
       screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
     ).toHaveTextContent('43');
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
-    ).toHaveTextContent('$20.86');
-    expect(
       screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_FILL_PRICE),
     ).toHaveTextContent('46.5¢');
-    expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
-      '$0.86',
-    );
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+    ).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.FEE)).toBeNull();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
     ).toHaveTextContent('$43.00');
@@ -2491,6 +2583,68 @@ describe('PredictOrderFlow', () => {
     await waitFor(() =>
       expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
     );
+  }, 30000);
+
+  it.each([
+    // A 7¢ fee plus the exact $5.99107 fill cost rounds to $6.06, not $6.07.
+    [
+      'a reported debit with a cent-exact fee',
+      { actualDebit: '6.06' },
+      '$6.06',
+    ],
+    // The API's $0.07404 fee rounds to $0.07, but the debit rounds to $6.07.
+    ['a reported debit with a rounded fee', { actualDebit: '6.07' }, '$6.07'],
+  ])(
+    'renders a fractional buy receipt with %s',
+    async (_name, debit, expectedSpent) => {
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => ({
+          body: makeReceipt({
+            quotedContracts: 12.34,
+            filledContracts: '12.34',
+            averageFillPrice: '0.4855',
+            actualSpend: '5.99',
+            fee: '0.20',
+            chargedFee: '0.07',
+            payoutExposure: '12.34',
+            ...debit,
+          }),
+        }),
+      });
+
+      await buyOrder();
+
+      await waitFor(() => {
+        // The displayed 48.6¢ would give a $6.00 fill cost instead of $5.99.
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_FILL_PRICE),
+        ).toHaveTextContent('48.6¢');
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.FEE),
+        ).toHaveTextContent('$0.07');
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+        ).toHaveTextContent(expectedSpent);
+      });
+    },
+    30000,
+  );
+
+  it('shows the charged fee without a Spent row when the debit is not reported', async () => {
+    stubFetch(() => ({ body: makePreview() }), {
+      commit: () => ({ body: makeReceipt({ chargedFee: '0.43' }) }),
+    });
+
+    await buyOrder();
+
+    await waitFor(() => {
+      expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
+        '$0.43',
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+      ).toBeNull();
+    });
   }, 30000);
 
   it('locks the submit while committing: repeated taps do nothing', async () => {
@@ -2520,6 +2674,8 @@ describe('PredictOrderFlow', () => {
           actualSpend: '5.83',
           averageFillPrice: '0.4855',
           fee: '0.23',
+          actualDebit: '5.94',
+          chargedFee: '0.11',
           payoutExposure: '12.00',
         }),
       }),
@@ -2538,7 +2694,7 @@ describe('PredictOrderFlow', () => {
     expect(screen.getByText(/remaining 31 were canceled/)).toBeOnTheScreen();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
-    ).toHaveTextContent('$5.83');
+    ).toHaveTextContent('$5.94');
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
     ).toHaveTextContent('$12.00');
