@@ -31,6 +31,8 @@ export interface MoneyHomeSegment {
    * another segment is still loading.
    */
   contentState: 'empty' | 'filled';
+  /** Extra fields reported when the span ends. */
+  data?: Record<string, TraceValue>;
 }
 
 interface UseMoneyHomePerformanceConfig {
@@ -104,17 +106,15 @@ export function useMoneyHomePerformance({
       ready,
       failed,
       contentState,
+      data,
     } of current) {
       if (!enabled) {
         disabledSegmentsRef.current.add(name);
-        const segmentTrace = traces.get(name);
-        if (segmentTrace && !segmentTrace.ended) {
-          endSegment(name, segmentTrace, {
-            success: false,
-            reason: 'disabled',
-          });
+        // A started segment keeps reporting when it stops being applicable;
+        // only readiness or failure may close it.
+        if (!traces.has(name)) {
+          continue;
         }
-        continue;
       }
 
       let segmentTrace = traces.get(name);
@@ -128,6 +128,9 @@ export function useMoneyHomePerformance({
       }
 
       if (!segmentTrace) {
+        if (!enabled) {
+          continue;
+        }
         const id = uuidv4();
         trace({
           name,
@@ -146,9 +149,14 @@ export function useMoneyHomePerformance({
       }
 
       if (failed) {
-        endSegment(name, segmentTrace, { success: false, reason: 'error' });
+        endSegment(name, segmentTrace, {
+          ...data,
+          success: false,
+          reason: 'error',
+        });
       } else if (ready) {
         endSegment(name, segmentTrace, {
+          ...data,
           success: true,
           content_state: contentState,
         });

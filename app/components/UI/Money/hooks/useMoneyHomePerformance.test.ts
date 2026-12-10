@@ -184,35 +184,58 @@ describe('useMoneyHomePerformance', () => {
     );
   });
 
-  it('ends an in-flight segment when it becomes disabled', () => {
+  it('keeps a started segment reporting when it becomes disabled', () => {
     const { rerender, unmount } = renderHook(
-      ({ enabled }) =>
+      ({ enabled, ready }) =>
         useMoneyHomePerformance({
           segments: [
             {
               name: EARNINGS,
               enabled,
-              ready: false,
+              ready,
               contentState: 'empty',
             },
           ],
         }),
-      { initialProps: { enabled: true } },
+      { initialProps: { enabled: true, ready: false } },
     );
 
-    rerender({ enabled: false });
+    rerender({ enabled: false, ready: false });
+    expect(mockEndTrace).not.toHaveBeenCalled();
 
+    rerender({ enabled: false, ready: true });
     expect(mockEndTrace).toHaveBeenCalledTimes(1);
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: EARNINGS,
-        data: { success: false, reason: 'disabled' },
+        data: expect.objectContaining({ success: true }),
       }),
     );
 
     mockEndTrace.mockClear();
     unmount();
     expect(mockEndTrace).not.toHaveBeenCalled();
+  });
+
+  it('merges segment data into the ended span', () => {
+    renderHook(() =>
+      useMoneyHomePerformance({
+        segments: segments(true, true, {
+          balance: { data: { button_count: 3, details_present: false } },
+        }),
+      }),
+    );
+
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: BALANCE,
+        data: expect.objectContaining({
+          button_count: 3,
+          details_present: false,
+          success: true,
+        }),
+      }),
+    );
   });
 
   it('ends each segment independently as its ready flag flips', () => {
