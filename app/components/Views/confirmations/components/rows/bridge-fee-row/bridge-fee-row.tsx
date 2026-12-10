@@ -265,10 +265,10 @@ function PaidByLabel() {
     >
       <Icon
         name={IconName.CheckBold}
-        color={IconColor.Success}
+        color={IconColor.Alternative}
         size={IconSize.Sm}
       />
-      <Text variant={TextVariant.BodyMd} color={TextColor.SuccessDefault}>
+      <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
         {strings('transactions.paid_by_metamask')}
       </Text>
     </Box>

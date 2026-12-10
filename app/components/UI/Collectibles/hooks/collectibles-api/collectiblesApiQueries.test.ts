@@ -2,10 +2,10 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { useCollectiblesCardStats } from './useCollectiblesCardStats';
 import { useCollectiblesPack } from './useCollectiblesPack';
-import { useCollectiblesPackCategories } from './useCollectiblesPackCategories';
-import { useCollectiblesPackType } from './useCollectiblesPackType';
+import { usePackCategories } from './usePackCategories';
+import { usePackType } from './usePackType';
 import { useCollectiblesPackTypeStats } from './useCollectiblesPackTypeStats';
-import { useCollectiblesPackTypes } from './useCollectiblesPackTypes';
+import { usePackTypes } from './usePackTypes';
 import { useCollectiblesWalletCardsBalance } from './useCollectiblesWalletCardsBalance';
 import { useCollectiblesWalletLeaderboard } from './useCollectiblesWalletLeaderboard';
 import { useCollectiblesWalletStats } from './useCollectiblesWalletStats';
@@ -23,7 +23,7 @@ import {
   type DataHookResult,
 } from '../../testUtils/renderPackPartnerHook';
 import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
-import { useCollectiblesPacks } from './useCollectiblesPacks';
+import { useOpenedPacks } from './useOpenedPacks';
 import { useCollectiblesWalletsPokedex } from './useCollectiblesWalletsPokedex';
 import { useCollectiblesWalletPacks } from './useCollectiblesWalletPacks';
 import { useCollectiblesWalletCards } from './useCollectiblesWalletCards';
@@ -73,7 +73,7 @@ it('forwards every public packs filter without choosing an ordering for the scre
     to: '2026-11-08T00:00:00Z',
   } as const;
 
-  const { result } = setup(() => useCollectiblesPacks(request));
+  const { result } = setup(() => useOpenedPacks(request));
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(read).toHaveBeenCalledWith(
@@ -160,9 +160,7 @@ it('forwards the public card offer option independently of ownership', async () 
 });
 
 it('does not request a disabled read', () => {
-  setup(() =>
-    useCollectiblesPacks({ sort: 'insuredValue' }, { enabled: false }),
-  );
+  setup(() => useOpenedPacks({ sort: 'insuredValue' }, { enabled: false }));
 
   expect(read).not.toHaveBeenCalled();
 });
@@ -189,8 +187,8 @@ const readCases = [
     request: { packType: 'pack_partner:onepiece_50' },
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof useCollectiblesPackType> =>
-      useCollectiblesPackType('pack_partner:onepiece_50', options),
+    ): ReturnType<typeof usePackType> =>
+      usePackType('pack_partner:onepiece_50', options),
   },
   {
     method: 'getPackTypeStats',
@@ -238,16 +236,15 @@ const readCases = [
     request: undefined,
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof useCollectiblesPackCategories> =>
-      useCollectiblesPackCategories(options),
+    ): ReturnType<typeof usePackCategories> => usePackCategories(options),
   },
   {
     method: 'getPackTypes',
     request: { sort: 'epicRatio', order: 'desc', category: 'pokemon' },
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof useCollectiblesPackTypes> =>
-      useCollectiblesPackTypes(
+    ): ReturnType<typeof usePackTypes> =>
+      usePackTypes(
         { sort: 'epicRatio', order: 'desc', category: 'pokemon' },
         options,
       ),
@@ -287,7 +284,7 @@ describe.each(readCases)(
 );
 
 it('requests the unfiltered catalogue when no options are supplied', async () => {
-  const { result } = setup(() => useCollectiblesPackTypes());
+  const { result } = setup(() => usePackTypes());
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -299,17 +296,16 @@ it('requests the unfiltered catalogue when no options are supplied', async () =>
 });
 
 it('shows the cached catalogue when the screen mounts again', async () => {
-  const first = setup(() => useCollectiblesPackTypes());
+  const first = setup(() => usePackTypes());
   await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
   first.unmount();
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-  const { result } = renderHookWithQueryClient(
-    () => useCollectiblesPackTypes(),
-    { queryClient: first.queryClient },
-  );
+  const { result } = renderHookWithQueryClient(() => usePackTypes(), {
+    queryClient: first.queryClient,
+  });
 
   expect(result.current.data).toEqual({ items: [], nextCursor: null });
 });
@@ -427,8 +423,7 @@ const authenticatedReads = [
   },
   {
     method: 'getPacks',
-    useRead: (): ReturnType<typeof useCollectiblesPacks> =>
-      useCollectiblesPacks({}),
+    useRead: (): ReturnType<typeof useOpenedPacks> => useOpenedPacks({}),
   },
   {
     method: 'getPackTypeCards',

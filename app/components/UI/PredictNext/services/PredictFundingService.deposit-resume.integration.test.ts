@@ -5,6 +5,7 @@ import {
 } from '@metamask/messenger';
 import {
   TransactionStatus,
+  TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import {
@@ -822,7 +823,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
     },
   );
 
-  describe('MetaMask Pay transfer paid through a Relay route', () => {
+  describe('MetaMask Pay transfer recovery', () => {
     // TransactionController's startup cleanup when MetaMask Pay cannot
     // resume the transfer (Relay has no resume): the transfer and every
     // source transaction that has not finished fail, and keep their hashes.
@@ -946,53 +947,74 @@ describe('PredictFundingService deposit resume across service restart', () => {
       },
     });
 
-    it('keeps the deposit open after a restart between the Relay source broadcast and the settlement hash, sends nothing more, and resolves once the payment lands', async () => {
-      jest.useFakeTimers();
-      let nowMs = Date.parse(awaitingTransfer.createdAt) + 5_000;
-      const now = () => nowMs;
-      const { api, handler } = makeApi();
-      // Session A: Relay broadcast the source transaction; the transfer
-      // still waits for its settlement hash.
-      let transactions: TransactionMeta[] = makePayRouteTxs(awaitingTransfer, {
-        parent: { status: TransactionStatus.signed },
-        source: { status: TransactionStatus.submitted },
-      });
-      const sessionA = startAppSession(handler, () => transactions, now);
-      await sessionA.service.listOpenDeposits(KALSHI_VENUE_ID);
-      sessionA.service.destroy();
+    it.each([
+      [
+        'a signed direct payment with no publish response',
+        [
+          makeDepositTransferTx(awaitingTransfer, {
+            type: TransactionType.predictKalshiDeposit,
+            status: TransactionStatus.signed,
+            rawTx: '0x02f8',
+            hash: undefined,
+          }),
+        ],
+      ],
+      [
+        'a Relay broadcast with no settlement hash',
+        makePayRouteTxs(awaitingTransfer, {
+          parent: { status: TransactionStatus.signed },
+          source: { status: TransactionStatus.submitted },
+        }),
+      ],
+    ] satisfies [string, TransactionMeta[]][])(
+      'keeps the deposit open after restarting with %s, sends nothing more, and resolves once the payment lands',
+      async (_case, initialTransactions) => {
+        jest.useFakeTimers();
+        let nowMs = Date.parse(awaitingTransfer.createdAt) + 5_000;
+        const now = () => nowMs;
+        const { api, handler } = makeApi();
+        let transactions = initialTransactions;
+        const sessionA = startAppSession(handler, () => transactions, now);
+        await sessionA.service.listOpenDeposits(KALSHI_VENUE_ID);
+        sessionA.service.destroy();
 
-      transactions = restartWallet(transactions);
-      expect(transactions.map((tx) => [tx.status, tx.hash])).toEqual([
-        [TransactionStatus.failed, undefined],
-        [TransactionStatus.failed, expect.any(String)],
-      ]);
-      const sessionB = startAppSession(handler, () => transactions, now);
-      await sessionB.service.resumeDeposits();
-      await sessionB.service.resumeDeposits();
-      const deps = makeWorkflowDeps(sessionB.service, () => transactions, now);
-      const outcome = await continueDeposit(
-        deps,
-        awaitingTransfer as PredictDepositOperation,
-      );
+        transactions = restartWallet(transactions);
+        expect(transactions[0]).toMatchObject({
+          status: TransactionStatus.failed,
+          hash: undefined,
+        });
+        const sessionB = startAppSession(handler, () => transactions, now);
+        await sessionB.service.resumeDeposits();
+        await sessionB.service.resumeDeposits();
+        const deps = makeWorkflowDeps(
+          sessionB.service,
+          () => transactions,
+          now,
+        );
+        const outcome = await continueDeposit(
+          deps,
+          awaitingTransfer as PredictDepositOperation,
+        );
 
-      expect(outcome).toMatchObject({
-        kind: 'in_progress',
-        deposit: { operationId: OPERATION_ID, status: 'awaiting_transfer' },
-      });
-      expect(deps.executor?.send).not.toHaveBeenCalled();
-      expect(callsTo(sessionB.harness, CANCEL_PATH)).toHaveLength(0);
-      expect(callsTo(sessionB.harness, TRANSFER_PATH)).toHaveLength(0);
+        expect(outcome).toMatchObject({
+          kind: 'in_progress',
+          deposit: { operationId: OPERATION_ID, status: 'awaiting_transfer' },
+        });
+        expect(deps.executor?.send).not.toHaveBeenCalled();
+        expect(callsTo(sessionB.harness, CANCEL_PATH)).toHaveLength(0);
+        expect(callsTo(sessionB.harness, TRANSFER_PATH)).toHaveLength(0);
 
-      // Relay delivers, and the Predict API credits the payment it sees.
-      api.state = credited;
-      nowMs += 2_000;
-      jest.advanceTimersByTime(2_000);
-      await flushMicrotasks();
+        // The Predict API eventually sees the payment and credits it.
+        api.state = credited;
+        nowMs += 2_000;
+        jest.advanceTimersByTime(2_000);
+        await flushMicrotasks();
 
-      expect(sessionB.service.getDepositStatus(KALSHI_VENUE_ID)).toBeNull();
-      expect(sessionB.resolved()).toHaveLength(1);
-      expect(callsTo(sessionB.harness, CANCEL_PATH)).toHaveLength(0);
-    });
+        expect(sessionB.service.getDepositStatus(KALSHI_VENUE_ID)).toBeNull();
+        expect(sessionB.resolved()).toHaveLength(1);
+        expect(callsTo(sessionB.harness, CANCEL_PATH)).toHaveLength(0);
+      },
+    );
 
     it('credits the settlement hash once when its report is lost and retried after a restart', async () => {
       jest.useFakeTimers();

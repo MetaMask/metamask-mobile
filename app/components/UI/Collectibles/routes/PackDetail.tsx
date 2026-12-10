@@ -33,6 +33,7 @@ import { View } from '../../primitives/View';
 import { CardStats } from '../components/CardDetails';
 import {
   PackCarouselItem,
+  carouselKeyFrom,
   configurePanGesture,
   packIndexFromProgress,
   packWheelItemStyle,
@@ -41,7 +42,11 @@ import {
 } from '../components/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useHomePacks } from '../hooks/useHomePacks';
-import { useCollectiblesPackTypes } from '../hooks/collectibles-api/useCollectiblesPackTypes';
+import { usePackTypes } from '../hooks/collectibles-api/usePackTypes';
+import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
+import { featuredPackTypesRequest } from '../Collectibles.constants';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import type { HomePack } from '../types/packs';
 import {
@@ -67,6 +72,12 @@ function PackDetailSkeleton() {
 
 function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
   const { formatCurrency, formatNumber } = useFormatters();
+  const { data: topOpenings } = useOpenedPacks(
+    topOpeningRequest(cataloguePack?.packType ?? ''),
+    { enabled: Boolean(cataloguePack) },
+  );
+
+  const topCardValue = openingsFrom(topOpenings)[0]?.card.insuredValue;
 
   return (
     <CardStats
@@ -86,13 +97,16 @@ function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
             cataloguePack?.expectedValue == null
               ? undefined
               : formatCurrency(
-                  Number(cataloguePack.expectedValue) / 1e6,
+                  usdFromBaseUnits(cataloguePack.expectedValue),
                   'USD',
                 ),
         },
         {
           label: strings('collectibles.pack_detail.top_card'),
-          value: undefined,
+          value:
+            topCardValue == null
+              ? undefined
+              : formatCurrency(usdFromBaseUnits(topCardValue), 'USD'),
         },
       ]}
     />
@@ -101,10 +115,10 @@ function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
 
 function PackDetailContent({
   packs,
-  initialIndex,
+  initialPackType,
 }: {
   packs: HomePack[];
-  initialIndex: number;
+  initialPackType: string;
 }) {
   const tw = useTailwind();
   const { width } = useWindowDimensions();
@@ -112,11 +126,16 @@ function PackDetailContent({
   const networkTier = useNetworkTier();
   const carouselRef = useRef<CarouselRef>(null);
 
-  const [selectedIndex, setSelectedIndex] = useState(initialIndex);
+  const [selectedCode, setSelectedCode] = useState(initialPackType);
 
-  const { data: catalogue } = useCollectiblesPackTypes();
+  const { data: catalogue } = usePackTypes(featuredPackTypesRequest);
 
-  const pack = packs[selectedIndex] ?? packs[0];
+  const selectedIndex = Math.max(
+    packs.findIndex(({ code }) => code === selectedCode),
+    0,
+  );
+  const pack = packs[selectedIndex];
+  const selectIndex = (index: number) => setSelectedCode(packs[index].code);
   const cataloguePack = catalogue?.items.find(
     (item) => item.pack.packType === pack.code,
   )?.pack;
@@ -150,18 +169,19 @@ function PackDetailContent({
   return (
     <View className="gap-4">
       <Carousel
+        key={carouselKeyFrom(packs)}
         ref={carouselRef}
         data={packs}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        defaultIndex={initialIndex}
+        defaultIndex={selectedIndex}
         loop
         itemSize={slot}
         itemAnimation={animateItem}
         animation={springAnimation}
-        onSnapToItem={setSelectedIndex}
+        onSnapToItem={selectIndex}
         onProgressChange={(progress) =>
-          setSelectedIndex(packIndexFromProgress(progress, packs.length))
+          selectIndex(packIndexFromProgress(progress, packs.length))
         }
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
@@ -202,10 +222,7 @@ export function PackDetail() {
       >
     >();
 
-  const { data: packs, isPending } = useHomePacks();
-
-  const tappedIndex =
-    packs?.findIndex((item) => item.code === params.packType) ?? -1;
+  const { data: packs, isLoading } = useHomePacks();
 
   return (
     <SafeAreaView
@@ -230,15 +247,12 @@ export function PackDetail() {
 
       <ScrollView contentContainerStyle={style('pb-6')}>
         {packs?.length ? (
-          <PackDetailContent
-            packs={packs}
-            initialIndex={Math.max(tappedIndex, 0)}
-          />
+          <PackDetailContent packs={packs} initialPackType={params.packType} />
         ) : null}
 
-        {!packs?.length && isPending && <PackDetailSkeleton />}
+        {!packs?.length && isLoading && <PackDetailSkeleton />}
 
-        {!packs?.length && !isPending && (
+        {!packs?.length && !isLoading && (
           <TabEmptyState
             className="mt-16 px-4"
             description={strings('collectibles.home.empty')}

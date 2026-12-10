@@ -18,12 +18,12 @@ import {
 } from '#app/components/UI/Collectibles/routeNames';
 import { CollectiblesLayout } from './CollectiblesLayout';
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
-  usePopularPacks: () => ({ data: undefined }),
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: undefined }),
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
-  usePacksCatalog: () => ({ packs: [], categories: [], isPending: true }),
+  usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
 }));
 
 const mockPack = {
@@ -38,9 +38,9 @@ const mockPack = {
 let mockHasPack = false;
 
 jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackType',
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
   () => ({
-    useCollectiblesPackType: () => ({
+    usePackType: () => ({
       data: {
         packType: mockPack.code,
         name: mockPack.name,
@@ -55,7 +55,7 @@ jest.mock(
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({
     data: mockHasPack ? [mockPack] : [],
-    isPending: !mockHasPack,
+    isLoading: !mockHasPack,
   }),
 }));
 

@@ -702,4 +702,41 @@ describe('PayWithModal', () => {
       );
     });
   });
+
+  describe('minimumUsableTokenBalance', () => {
+    it('passes minimumUsableTokenBalance from feature flag to getAvailableTokens', () => {
+      renderScreen(
+        PayWithModal,
+        {
+          name: Routes.CONFIRMATION_PAY_WITH_MODAL,
+        },
+        {
+          state: merge(
+            {},
+            initialState,
+            transactionApprovalControllerMock,
+            simpleSendTransactionControllerMock,
+            otherControllersMock,
+            {
+              engine: {
+                backgroundState: {
+                  RemoteFeatureFlagController: {
+                    remoteFeatureFlags: {
+                      confirmations_pay_tokens: {
+                        minimumUsableTokenBalance: 0.01,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ),
+        },
+      );
+
+      expect(getAvailableTokensMock).toHaveBeenCalledWith(
+        expect.objectContaining({ minimumUsableTokenBalance: 0.01 }),
+      );
+    });
+  });
 });

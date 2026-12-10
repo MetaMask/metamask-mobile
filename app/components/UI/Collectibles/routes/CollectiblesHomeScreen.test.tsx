@@ -5,8 +5,8 @@ import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
-  usePopularPacks: () => ({ data: undefined }),
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: undefined }),
 }));
 
 const mockGoBack = jest.fn();
@@ -19,7 +19,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
-  useEpicHuntPacks: () => ({ data: [], isPending: true }),
+  useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
 describe('CollectiblesHomeScreen', () => {

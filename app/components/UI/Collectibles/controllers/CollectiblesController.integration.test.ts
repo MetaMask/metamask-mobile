@@ -321,7 +321,7 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
     }
   });
 
-  it('refreshes an uncertain session payment without persisting server receipts', async () => {
+  it('recovers the wallet receipt after the admission token changes', async () => {
     const first = buildPackPartnerIntegrationHarness((url, init) => {
       if (url.pathname === route + '/purchases')
         return {
@@ -338,6 +338,9 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
           ],
         };
       if (url.pathname === route + '/transactions' && init?.method === 'POST') {
+        expect(init.headers).toMatchObject({
+          Authorization: 'Bearer test-token',
+        });
         expect(init.body).toBe(
           JSON.stringify({
             operationId: receipt.operationId,
@@ -347,6 +350,10 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
         throw new TypeError('Network request failed');
       }
       if (url.pathname === route + '/transactions' && init?.method === 'GET') {
+        expect(init.headers).toMatchObject({
+          Authorization: 'Bearer next-caller-token',
+        });
+        expect(url.searchParams.get('wallet')).toBe(account.address);
         expect(url.searchParams.get('operationId')).toBe(receipt.operationId);
         return {
           items: [{ ...receipt, status: 'confirmed' }],
@@ -375,6 +382,7 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
         first.controller.state.packPartner?.operations[account.address][memo]
           .status,
       ).toBe('submitted');
+      first.getAccessToken.mockResolvedValue('next-caller-token');
       await first.messenger.call('CollectiblesController:recoverOperations', {
         address: account.address,
       });
