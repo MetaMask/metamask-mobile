@@ -421,7 +421,10 @@ export function payBalanceUsd(amount: number | undefined): string {
  * Amounts already within two decimals are returned as-is, so keypad input
  * renders exactly as typed and a mid-edit `12.` is never rewritten to `12.00`.
  */
-export function formatAmountForDisplay(amountFiat: string): string {
+export function formatAmountForDisplay(
+  amountFiat: string,
+  decimals = 2,
+): string {
   const separatorIndex = amountFiat.search(/[.,]/u);
 
   if (separatorIndex === -1) {
@@ -430,11 +433,13 @@ export function formatAmountForDisplay(amountFiat: string): string {
 
   const decimalCount = amountFiat.length - separatorIndex - 1;
 
-  if (decimalCount <= 2) {
+  if (decimalCount <= decimals) {
     return amountFiat;
   }
 
   const value = new BigNumber(amountFiat.replace(',', '.'));
 
-  return value.isFinite() ? value.toFixed(2, BigNumber.ROUND_DOWN) : amountFiat;
+  return value.isFinite()
+    ? value.toFixed(decimals, BigNumber.ROUND_DOWN)
+    : amountFiat;
 }

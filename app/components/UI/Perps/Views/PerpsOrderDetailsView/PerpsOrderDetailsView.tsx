@@ -223,6 +223,7 @@ const PerpsOrderDetailsView: React.FC = () => {
       const result = await cancelOrder({
         orderId: order.orderId,
         symbol: order.symbol,
+        providerId: order.providerId,
         trackingData: {
           totalFee,
           marketPrice: priceMetrics.effectivePrice ?? 0,

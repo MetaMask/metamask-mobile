@@ -77,12 +77,14 @@ export interface MoneyAccountPlusBenefits {
 const toPausedBenefitsSnapshot = (
   response: SubscriptionBenefitsResponse,
 ): SubscriptionBenefitsState | null => {
-  if (!response.billingPeriodId) {
+  const periodId = response.benefitPeriodId;
+  if (!periodId) {
     return null;
   }
 
   return {
-    billingPeriodId: response.billingPeriodId,
+    billingPeriodId: periodId,
+    benefitPeriodId: periodId,
     benefitPeriodEnd: response.benefitPeriodEnd,
     ...response.products,
   };
@@ -221,11 +223,36 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     () => mapPlusBenefitsToTradeAllowances(benefitsForDisplay),
     [benefitsForDisplay],
   );
-  // Monthly reset day. Hidden when the response omits benefitPeriodEnd.
-  const resetsOn = formatSubscriptionPeriodEnd(
-    benefitsForDisplay?.benefitPeriodEnd ?? undefined,
-    { exclusivePeriodEnd: false },
-  );
+  const benefitPeriodEnd = benefitsForDisplay?.benefitPeriodEnd ?? undefined;
+  const isCancellationEndingBeforeReset = ((): boolean => {
+    if (!plusSubscription?.cancelAtPeriodEnd) {
+      return false;
+    }
+    const periodEndMs = plusSubscription.currentPeriodEnd
+      ? Date.parse(plusSubscription.currentPeriodEnd)
+      : Number.NaN;
+    if (Number.isNaN(periodEndMs)) {
+      return false;
+    }
+    if (periodEndMs <= Date.now()) {
+      return true;
+    }
+    const benefitEndMs = benefitPeriodEnd
+      ? Date.parse(benefitPeriodEnd)
+      : Number.NaN;
+    return !Number.isNaN(benefitEndMs) && benefitEndMs >= periodEndMs;
+  })();
+
+  // Monthly reset day, pinned to en-US to match Manage membership ("Jan 1, 2027").
+  // Hidden when the membership is deactivated, when a pending cancel ends on or
+  // before the next reset, or when the response omits benefitPeriodEnd.
+  const resetsOn =
+    isDeactivatedMembership || isCancellationEndingBeforeReset
+      ? undefined
+      : formatSubscriptionPeriodEnd(benefitPeriodEnd, {
+          locale: 'en-US',
+          exclusivePeriodEnd: false,
+        });
 
   // No stored plan yet: wait for subscriptions unless an entitlement already
   // makes this a hub subscriber.

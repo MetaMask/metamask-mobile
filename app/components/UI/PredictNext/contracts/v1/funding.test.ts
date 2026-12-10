@@ -271,6 +271,47 @@ describe('parsePredictDepositOperation', () => {
     });
   });
 
+  it('preserves signature bytes and lifecycle hints together on all read paths', () => {
+    const signedFields = {
+      venueDepositId: '01a1d11a-2101-76b2-9b0f-d477e21a75c9',
+      signature: 'eyJhbGciOiJFUzI1NiJ9.ewogICJleHAiOiAxCn0.abc_123',
+      signatureType: 'JWT',
+    };
+    const hints = {
+      actions: { cancellable: true, resumable: true },
+      serverTime: awaitingTransfer.createdAt,
+    };
+    jest.spyOn(Date, 'now').mockReturnValue(12345);
+    const input = { ...awaitingTransfer, ...signedFields, ...hints };
+    const expected = {
+      ...awaitingTransfer,
+      ...hints,
+      receivedAt: 12345,
+      next: { ...awaitingTransfer.next, ...signedFields },
+    };
+
+    const detail = parsePredictDepositOperation(input);
+    const created = parsePredictDepositStart(input);
+    const open = parsePredictOpenDeposits({ deposits: [input] });
+
+    expect(detail).toStrictEqual(expected);
+    expect(created).toStrictEqual({ kind: 'deposit', deposit: expected });
+    expect(open).toStrictEqual([expected]);
+  });
+
+  it('does not retain signature material on terminal status notices', () => {
+    const input = {
+      ...cancelled,
+      venueDepositId: '01a1d11a-2101-76b2-9b0f-d477e21a75c9',
+      signature: 'header.payload.signature',
+      signatureType: 'JWT',
+    };
+
+    const result = parsePredictDepositOperation(input);
+
+    expect(result).toStrictEqual(cancelled);
+  });
+
   it('discards fields the contract does not name', () => {
     const input = {
       ...clone(awaitingTransfer),

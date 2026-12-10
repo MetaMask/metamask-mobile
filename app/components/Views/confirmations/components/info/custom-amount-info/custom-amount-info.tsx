@@ -129,6 +129,8 @@ export interface CustomAmountInfoProps {
    */
   commitAmount?: (amountHuman: string) => Promise<boolean>;
   currency?: string;
+  /** Maximum decimal places for keypad and percentage amounts. */
+  inputDecimals?: number;
   /**
    * Turns deposit prefill off, so only the user's tap commits the amount.
    */
@@ -177,6 +179,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     disableConfirm,
     disableDepositPrefill = false,
     exactOutputAtPar = false,
+    inputDecimals,
     disablePay,
     hasMax,
     hideAccountSelector,
@@ -236,6 +239,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       currency,
       disableDepositPrefill,
       exactOutputAtPar,
+      inputDecimals,
     });
 
     const { hasTokens: hasAvailableTokens } =
@@ -720,6 +724,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
             stage === CustomAmountStage.AmountInput &&
             (hasPaymentOption || hasAccountNoFunds || isPayAccountLoading) && (
               <DepositKeyboard
+                decimals={inputDecimals}
                 hidePercentageButtons={
                   Boolean(selectedFiatPaymentMethodId) ||
                   shouldHideAccountSelector

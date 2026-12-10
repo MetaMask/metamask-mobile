@@ -3675,6 +3675,7 @@ describe('CustomAmountInfo', () => {
         isPredictDeposit: true,
         isAccountSupported: true,
         minimumAmountUsd: 1,
+        inputDecimals: 2,
         depositToken: DEPOSIT_TOKEN_MOCK,
         submit: 'not_ready',
       });
@@ -3699,6 +3700,7 @@ describe('CustomAmountInfo', () => {
         isPredictDeposit: true,
         isAccountSupported: true,
         minimumAmountUsd: 1,
+        inputDecimals: 2,
         depositToken: DEPOSIT_TOKEN_MOCK,
         submit: 'ready',
       });
@@ -3766,6 +3768,7 @@ describe('CustomAmountInfo', () => {
         isPredictDeposit: true,
         isAccountSupported: true,
         minimumAmountUsd: 1,
+        inputDecimals: 2,
         depositToken: DEPOSIT_TOKEN_MOCK,
         submit: 'ready',
       });
@@ -3930,6 +3933,7 @@ describe('CustomAmountInfo', () => {
           isPredictDeposit: true,
           isAccountSupported: true,
           minimumAmountUsd: 1,
+          inputDecimals: 2,
           depositToken: DEPOSIT_TOKEN_MOCK,
           submit: 'ready',
         });
@@ -4050,6 +4054,33 @@ describe('CustomAmountInfo', () => {
         }),
       );
     });
+
+    it.each([
+      [0, '10', '.', '10'],
+      [1, '10.', '2', '10.2'],
+      [1, '10.2', '3', '10.2'],
+    ])(
+      'limits the Pay keypad to %i decimal places when editing %s with %s',
+      (inputDecimals, amountFiat, key, expected) => {
+        const updatePendingAmount = jest.fn();
+        useTransactionCustomAmountMock.mockReturnValue(
+          createCustomAmountMock({ amountFiat, updatePendingAmount }),
+        );
+        usePredictDepositConfirmationMock.mockReturnValue({
+          isPredictDeposit: true,
+          isAccountSupported: true,
+          minimumAmountUsd: 1,
+          inputDecimals,
+          depositToken: DEPOSIT_TOKEN_MOCK,
+          submit: 'not_ready',
+        });
+
+        const view = renderPredictNextDeposit();
+        fireEvent.press(view.getByText(key));
+
+        expect(updatePendingAmount).toHaveBeenCalledWith(expected);
+      },
+    );
 
     it('converts the amount and keeps deposit prefill for other flows', () => {
       render();

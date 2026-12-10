@@ -139,6 +139,9 @@ const depositSchema = object({
   chainId: positiveInteger,
   tokenContract: address,
   depositAddress: nullable(address),
+  venueDepositId: optional(nullable(string())),
+  signature: optional(nullable(string())),
+  signatureType: optional(unknown()),
   planExpiresAt: nullable(timestamp),
   txHash: nullable(transactionHash),
   createdAt: timestamp,
@@ -163,7 +166,7 @@ const parseNextStep = (value: unknown): PredictDepositNextStep => {
     throw new Error('Unknown next step kind.');
   }
   const schema = STEP_SCHEMAS[value.kind as keyof typeof STEP_SCHEMAS];
-  return mask(value, schema as AnyStruct) as PredictDepositNextStep;
+  return mask(value, schema as AnyStruct);
 };
 
 const parseDeposit = (value: unknown): PredictDepositOperation => {
@@ -193,6 +196,26 @@ const parseDeposit = (value: unknown): PredictDepositOperation => {
   ) {
     throw new Error('The support reference is not the operation ID.');
   }
+  // The API relays the selected address's signature at the top level. Keep
+  // it only on a transfer plan, never on status-only responses or notices.
+  const step: PredictDepositOperationStep | null =
+    next?.kind === 'wallet_transfer'
+      ? {
+          ...next,
+          ...(deposit.venueDepositId !== undefined && {
+            venueDepositId: deposit.venueDepositId,
+          }),
+          ...(deposit.signature !== undefined && {
+            signature: deposit.signature,
+          }),
+          ...(deposit.signatureType !== undefined && {
+            signatureType:
+              deposit.signatureType === null || deposit.signatureType === 'JWT'
+                ? deposit.signatureType
+                : ('unsupported' as const),
+          }),
+        }
+      : next;
   return {
     operationId: deposit.operationId as PredictEntityId,
     status: deposit.status,
@@ -210,7 +233,7 @@ const parseDeposit = (value: unknown): PredictDepositOperation => {
           receivedAt: Date.now(),
         }
       : {}),
-    next: next as PredictDepositOperationStep | null,
+    next: step,
   };
 };
 

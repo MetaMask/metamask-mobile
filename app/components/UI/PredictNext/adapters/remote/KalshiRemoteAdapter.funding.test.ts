@@ -149,7 +149,7 @@ describe('KalshiRemoteAdapter funding', () => {
 
     it.each([
       ['under one dollar', '0.99'],
-      ['with fractions of a cent', '25.505'],
+      ['with fractions of a cent', '2.125'],
       ['negative', '-25'],
       ['not a number', 'all'],
     ])('sends nothing for an amount %s', async (_name, amount) => {
@@ -162,6 +162,7 @@ describe('KalshiRemoteAdapter funding', () => {
         code: PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
       });
       expect(client.startDeposit).not.toHaveBeenCalled();
+      expect(client.createDeposit).not.toHaveBeenCalled();
     });
 
     it('sends nothing for a clientOperationId that is not a UUID v4', async () => {

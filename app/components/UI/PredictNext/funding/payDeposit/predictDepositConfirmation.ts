@@ -13,6 +13,7 @@ import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringContr
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type { PredictDepositAmountPolicy } from '../../types';
 import { formatUsd } from '../../utils/formatUsd';
+import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../deposit/depositAmountPolicy';
 import {
   createPayDepositContinueDeps,
   findPayDepositTransaction,
@@ -308,6 +309,8 @@ export type PredictDepositConfirmation =
       isAccountSupported: boolean;
       /** The smallest deposit, in USD. */
       minimumAmountUsd: number;
+      /** The keypad may be narrower than the current cents-only create API. */
+      inputDecimals: number;
       /** What the transfer delivers, from the session's network. */
       depositToken: PredictDepositToken;
       /** Whether Add funds may submit the transfer now. */
@@ -391,6 +394,10 @@ export const usePredictDepositConfirmation = (
     isPredictDeposit: true,
     isAccountSupported: !requiresMfa,
     minimumAmountUsd: payDepositMinimumUsd(session.amountPolicy),
+    inputDecimals: Math.min(
+      (session.amountPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY).amountDecimals,
+      DEFAULT_DEPOSIT_AMOUNT_POLICY.amountDecimals,
+    ),
     depositToken: toDepositToken(session.network),
     submit,
   };

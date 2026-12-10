@@ -19,6 +19,13 @@ function useCurrency(currency?: string, decimals?: number): CurrencyData {
       CURRENCIES[currency.toUpperCase() as CurrencyCode];
 
     if (existingCurrency) {
+      const { decimalSeparator } = existingCurrency;
+      if (decimalSeparator && decimals !== undefined) {
+        return {
+          ...existingCurrency,
+          handler: createKeypadRule({ decimalSeparator, decimals }),
+        };
+      }
       return existingCurrency;
     }
 

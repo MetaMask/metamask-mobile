@@ -41,6 +41,7 @@ const MAX_BUTTON = {
 };
 
 export interface DepositKeyboardProps {
+  decimals?: number;
   doneLabel?: string;
   hasInput?: boolean;
   hasMax?: boolean;
@@ -54,6 +55,7 @@ export interface DepositKeyboardProps {
 
 export const DepositKeyboard = memo(
   ({
+    decimals = 2,
     doneLabel,
     hasInput,
     hasMax,
@@ -66,7 +68,7 @@ export const DepositKeyboard = memo(
   }: DepositKeyboardProps) => {
     const currentCurrency = PERPS_CURRENCY;
     const { styles } = useStyles(styleSheet, {});
-    const valueString = formatAmountForDisplay(value.toString());
+    const valueString = formatAmountForDisplay(value, decimals);
 
     const handleChange = useCallback(
       (data: KeypadChangeData) => {
@@ -133,7 +135,7 @@ export const DepositKeyboard = memo(
           value={valueString}
           onChange={handleChange}
           currency={currentCurrency}
-          decimals={2}
+          decimals={decimals}
         />
       </View>
     );

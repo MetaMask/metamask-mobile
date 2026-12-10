@@ -655,6 +655,7 @@ describe('usePredictDepositConfirmation', () => {
       isPredictDeposit: true,
       isAccountSupported: true,
       minimumAmountUsd: 1,
+      inputDecimals: 2,
       depositToken: {
         chainId: '0x14a34',
         tokenAddress: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
@@ -673,6 +674,26 @@ describe('usePredictDepositConfirmation', () => {
     });
     expect(result.current).toMatchObject({ submit: 'expiring' });
   });
+
+  it.each([
+    [0, 0],
+    [1, 1],
+    [3, 2],
+  ])(
+    'uses catalog precision %i up to the cents-only keypad cap of %i',
+    (amountDecimals, inputDecimals) => {
+      addSession({
+        amountPolicy: {
+          minimumAmount: '2',
+          amountCurrency: 'USD',
+          amountDecimals,
+        },
+      });
+      expect(renderConfirmation().result.current).toMatchObject({
+        inputDecimals,
+      });
+    },
+  );
 
   it('sees a plan expire when a render happens after the cutoff', () => {
     addSession();
