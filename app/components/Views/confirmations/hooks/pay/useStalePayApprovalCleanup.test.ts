@@ -524,4 +524,38 @@ describe('useStalePayApprovalCleanup', () => {
       expect.anything(),
     );
   });
+
+  it('preserves pending perpsDepositAndOrder approvals when navigating to Perps TP/SL or cross-margin warning routes, and rejects after leaving confirmation', () => {
+    const orderTx = createTransactionMeta({
+      id: 'perps-order-with-tpsl',
+      type: TransactionType.perpsDepositAndOrder,
+    });
+    const { emitAppState, emitNavState } = setup({
+      routeName: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+      unapprovedTransactions: [orderTx],
+    });
+
+    renderHook(() => useStalePayApprovalCleanup());
+
+    emitNavState(Routes.PERPS.TPSL);
+    act(() => {
+      jest.runAllTimers();
+    });
+    emitAppState('background');
+    emitAppState('active');
+    emitNavState(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS);
+    emitNavState(Routes.PERPS.MODALS.CROSS_MARGIN_WARNING);
+    emitNavState(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS);
+
+    expect(Engine.rejectPendingApproval).not.toHaveBeenCalled();
+
+    emitNavState(Routes.PERPS.MARKET_DETAILS);
+
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledTimes(1);
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+      'perps-order-with-tpsl',
+      expect.any(Error),
+      { ignoreMissing: true, logErrors: false },
+    );
+  });
 });
