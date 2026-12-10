@@ -17,6 +17,7 @@ import {
   formatRewardsMusdDepositPayloadDate,
   resolveTemplate,
   validateEmail,
+  formatPercent,
   formatPercentChange,
   formatMusdBaseUnits,
   isPositiveBaseUnits,
@@ -83,18 +84,22 @@ jest.mock('../../../../../locales/i18n', () => ({
   },
 }));
 
-// Mock intl utility
-const mockFormat = jest.fn((value: number) =>
-  new Intl.NumberFormat('en-US').format(value),
-);
+let mockFormattersThrow = false;
 
-const mockGetIntlNumberFormatter = jest.fn((_locale: string) => ({
-  format: mockFormat,
-}));
-
-jest.mock('../../../../util/intl', () => ({
-  getIntlNumberFormatter: mockGetIntlNumberFormatter,
-}));
+jest.mock('../../../hooks/useFormatters', () => {
+  const actual = jest.requireActual<
+    typeof import('../../../hooks/useFormatters')
+  >('../../../hooks/useFormatters');
+  return {
+    ...actual,
+    getFormatters: (locale?: string) => {
+      if (mockFormattersThrow) {
+        throw new Error('Formatter error');
+      }
+      return actual.getFormatters(locale);
+    },
+  };
+});
 
 jest.mock('../../../../util/formatFiat', () => ({
   __esModule: true,
@@ -606,13 +611,17 @@ describe('formatUtils', () => {
 
   describe('formatNumber', () => {
     it('should format positive numbers correctly', () => {
-      expect(formatNumber(1234)).toBe('1234');
-      expect(formatNumber(1000000)).toBe('1000000');
+      expect(formatNumber(1234)).toBe('1,234');
+      expect(formatNumber(1000000)).toBe('1,000,000');
       expect(formatNumber(500)).toBe('500');
     });
 
     it('should handle zero', () => {
       expect(formatNumber(0)).toBe('0');
+    });
+
+    it.each([NaN, Infinity, -Infinity])('returns 0 for %p', (value) => {
+      expect(formatNumber(value)).toBe('0');
     });
 
     it('should handle null values', () => {
@@ -624,34 +633,40 @@ describe('formatUtils', () => {
     });
 
     it('should handle negative numbers', () => {
-      expect(formatNumber(-1234)).toBe('-1234');
+      expect(formatNumber(-1234)).toBe('-1,234');
       expect(formatNumber(-500)).toBe('-500');
     });
 
     it('should handle decimal numbers', () => {
-      expect(formatNumber(1234.56)).toBe('1234.56');
+      expect(formatNumber(1234.56)).toBe('1,234.56');
       expect(formatNumber(999.99)).toBe('999.99');
     });
 
     it('should handle very large numbers', () => {
-      expect(formatNumber(5000000)).toBe('5000000');
-      expect(formatNumber(1500000)).toBe('1500000');
+      expect(formatNumber(5000000)).toBe('5,000,000');
+      expect(formatNumber(1500000)).toBe('1,500,000');
     });
 
     it('should fallback to string conversion on formatter error', () => {
-      // Mock the formatter to throw an error
-      const mockErrorFormatter = {
-        format: jest.fn().mockImplementation(() => {
-          throw new Error('Formatter error');
-        }),
-      };
-
-      mockGetIntlNumberFormatter.mockReturnValue(mockErrorFormatter);
+      mockFormattersThrow = true;
 
       expect(formatNumber(1234)).toBe('1234');
 
-      // Restore original mock
-      mockGetIntlNumberFormatter.mockReturnValue({ format: mockFormat });
+      mockFormattersThrow = false;
+    });
+  });
+
+  describe('formatPercent', () => {
+    it.each([
+      [0.125, undefined, '12.5%'],
+      [0.25, undefined, '25%'],
+      [0.3333, undefined, '33.33%'],
+      [0.456, 0, '46%'],
+      [12.5, undefined, '1250%'],
+      [NaN, undefined, '0%'],
+      [Infinity, undefined, '0%'],
+    ])('formats %p with %p decimals as %p', (ratio, decimals, expected) => {
+      expect(formatPercent(ratio, decimals)).toBe(expected);
     });
   });
 
@@ -1487,6 +1502,10 @@ describe('formatUtils', () => {
       expect(formatPercentChange('-0.05')).toBe('-5.00%');
     });
 
+    it('returns empty string for an infinite value', () => {
+      expect(formatPercentChange(Infinity)).toBe('');
+    });
+
     it('returns empty string for non-numeric string', () => {
       expect(formatPercentChange('—')).toBe('');
     });
@@ -1775,6 +1794,7 @@ describe('formatUtils', () => {
       [9.999, '$10'],
       [-3.2, '-$3.20'],
       [NaN, '$0.00'],
+      [Infinity, '$0.00'],
     ])('formats %p as %p', (value, expected) => {
       expect(formatPredictPositionUsd(value)).toBe(expected);
     });
@@ -1789,6 +1809,7 @@ describe('formatUtils', () => {
       [10.1, '10.1%'],
       [-0.001, '0%'],
       [NaN, '0%'],
+      [Infinity, '0%'],
     ])('formats %p as %p', (value, expected) => {
       expect(formatPredictPositionPercent(value)).toBe(expected);
     });
