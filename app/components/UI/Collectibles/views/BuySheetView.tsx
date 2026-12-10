@@ -138,6 +138,35 @@ export function BuySheetView({
     });
   };
 
+  function getStatusMessage() {
+    if (needsAddFunds && !isAddingFunds) {
+      return {
+        text: strings('collectibles.buy_sheet.add_funds_shortfall', {
+          amount: formatCurrency(funds.shortfallUsd, 'USD'),
+        }),
+        isAlert: false,
+      };
+    }
+
+    if (isShort && !isUsdcSolana) {
+      return {
+        text: strings('collectibles.buy_sheet.switch_to_usdc_solana'),
+        isAlert: true,
+      };
+    }
+
+    if (isBuyFailed) {
+      return {
+        text: strings('collectibles.buy_sheet.purchase_failed'),
+        isAlert: true,
+      };
+    }
+
+    return null;
+  }
+
+  const statusMessage = getStatusMessage();
+
   return (
     <>
       <BottomSheet ref={sheetRef} goBack={onDismiss}>
@@ -349,37 +378,20 @@ export function BuySheetView({
             />
           </View>
 
-          {needsAddFunds && !isAddingFunds && (
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.TextAlternative}
-              className="text-center"
-            >
-              {strings('collectibles.buy_sheet.add_funds_shortfall', {
-                amount: formatCurrency(funds.shortfallUsd, 'USD'),
-              })}
-            </Text>
-          )}
-          {isShort && !isUsdcSolana && (
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.ErrorDefault}
-              className="text-center"
-              accessibilityRole="alert"
-            >
-              {strings('collectibles.buy_sheet.switch_to_usdc_solana')}
-            </Text>
-          )}
-          {isBuyFailed && (
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.ErrorDefault}
-              className="text-center"
-              accessibilityRole="alert"
-            >
-              {strings('collectibles.buy_sheet.purchase_failed')}
-            </Text>
-          )}
+          <Text
+            variant={TextVariant.BodySm}
+            color={
+              statusMessage?.isAlert
+                ? TextColor.ErrorDefault
+                : TextColor.TextAlternative
+            }
+            className="text-center"
+            accessibilityRole={statusMessage?.isAlert ? 'alert' : undefined}
+            accessibilityElementsHidden={!statusMessage}
+            importantForAccessibility={statusMessage ? 'auto' : 'no'}
+          >
+            {statusMessage?.text ?? ' '}
+          </Text>
 
           <Button
             variant={ButtonVariant.Primary}

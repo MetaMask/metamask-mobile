@@ -24,9 +24,7 @@ export function useEpicHuntPacks() {
         : [
             {
               ...homePackFrom(item),
-              subtitle: strings('collectibles.epic_hunt.pulls_line', {
-                count: pulledSinceLastEpic,
-                formattedCount: formatNumber(pulledSinceLastEpic),
+              subtitle: strings('collectibles.epic_hunt.chance_line', {
                 odds: formatNumber(item.pack.odds.epic, {
                   style: 'percent',
                   maximumFractionDigits: 2,

@@ -52,9 +52,14 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       });
 
       // Polled after the other sections, so this is an upper bound until an in-app probe exists.
+      let scrolledForActivity = false;
       await activityTimer.measureFrom(moneyHomeOpenedAt, async () => {
-        await MoneyHomeView.waitForActivityLoaded();
+        scrolledForActivity = await MoneyHomeView.waitForActivityLoaded();
       });
+
+      if (scrolledForActivity) {
+        await MoneyHomeView.scrollToTop();
+      }
 
       // Only include data fetching assertions in measure().
       // Each assertion carries overhead and can inflate results.

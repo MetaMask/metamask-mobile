@@ -1,10 +1,12 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
+import { BadgeNetwork } from '@metamask/design-system-react-native';
 
 import { mockTheme } from '../../../../../util/theme';
 import { PERPS_AVAILABLE_BALANCE_LOGO_SIZE } from '../../constants/perpsUIConfig';
 import { PerpsProviderLogosSelectorsIDs } from '../../Perps.testIds';
 import PerpsProviderLogos from './PerpsProviderLogos';
+import { VENUE_DISPLAY } from './venueDisplay';
 
 // Unit, not component-view: this is a presentational contract (provider ids →
 // marks and an accessible name). It has no Redux or navigation. Placement on
@@ -62,6 +64,60 @@ describe('squared mark geometry (design: 2px radius on 12px, 8px on 40px)', () =
       borderWidth: expect.any(Number),
       borderColor: mockTheme.colors.border.muted,
     });
+  });
+});
+
+describe('badge appearance (matches the token-row venue badge)', () => {
+  it('draws each venue as a design-system BadgeNetwork', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsProviderLogos
+        providerIds={['hyperliquid', 'lighter']}
+        appearance="badge"
+      />,
+    );
+
+    const badges = UNSAFE_getAllByType(BadgeNetwork);
+    expect(badges.map((badge) => badge.props.name)).toEqual([
+      'HyperLiquid',
+      'Lighter',
+    ]);
+    expect(badges[0].props.src).toBe(VENUE_DISPLAY.hyperliquid.logo);
+    expect(badges[1].props.src).toBe(VENUE_DISPLAY.lighter.logo);
+    expect(screen.getByLabelText('HyperLiquid, Lighter')).toBeOnTheScreen();
+  });
+
+  it('does not draw the squared hairline mark', () => {
+    render(
+      <PerpsProviderLogos providerIds={['hyperliquid']} appearance="badge" />,
+    );
+
+    expect(
+      screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
+    ).not.toHaveStyle({ borderWidth: expect.any(Number) });
+  });
+
+  it('overlaps a stacked pair by 40 percent of the 18px badge', () => {
+    render(
+      <PerpsProviderLogos
+        providerIds={['hyperliquid', 'lighter']}
+        appearance="badge"
+      />,
+    );
+
+    expect(
+      screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
+    ).toHaveStyle({ marginRight: -7 });
+    expect(
+      screen.getByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
+    ).not.toHaveStyle({ marginRight: expect.any(Number) });
+  });
+
+  it('draws no BadgeNetwork in the default mark appearance', () => {
+    const { UNSAFE_queryAllByType } = render(
+      <PerpsProviderLogos providerIds={['hyperliquid', 'lighter']} />,
+    );
+
+    expect(UNSAFE_queryAllByType(BadgeNetwork)).toHaveLength(0);
   });
 });
 

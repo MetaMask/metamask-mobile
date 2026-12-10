@@ -351,7 +351,7 @@ export const openPosition = async (
 };
 
 /**
- * From Perps home (Lite mode), switches to Pro mode and waits for the Pro view.
+ * From a Lite market screen, switches to Pro mode and waits for the Pro view.
  * Handles the optional mode-selection bottom sheet confirmation.
  */
 export const switchToPerpsProMode = async (): Promise<void> => {

@@ -437,6 +437,23 @@ describe('usePerpsMarginAdjustment', () => {
       expect(result.current.isAdjusting).toBe(false);
     });
 
+    it('checks a Lighter removal against the allocated margin, not the required margin', async () => {
+      mockGetPositions.mockResolvedValue([
+        { ...freshPosition, marginUsed: '30', allocatedMargin: '40' },
+      ]);
+      const mockOnAmountChanged = jest.fn();
+      const { result } = renderHook(() =>
+        usePerpsMarginAdjustment({ onAmountChanged: mockOnAmountChanged }),
+      );
+
+      await act(async () => {
+        await result.current.handleRemoveMargin('ETH', 12);
+      });
+
+      expect(mockUpdateMargin).not.toHaveBeenCalled();
+      expect(mockOnAmountChanged).toHaveBeenCalledWith(7);
+    });
+
     it('re-checks the position on the venue being adjusted', async () => {
       mockGetPositions.mockResolvedValue([
         { ...freshPosition, providerId: 'hyperliquid', marginUsed: '100000' },

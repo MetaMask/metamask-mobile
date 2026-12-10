@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "app/component-library/components/Toast/Toast.styles.ts": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 2
-    }
-  },
   "app/components/Approvals/SnapAccountCustomNameApproval/SnapAccountCustomNameApproval.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2

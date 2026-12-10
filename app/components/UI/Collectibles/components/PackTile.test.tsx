@@ -30,7 +30,9 @@ describe('PackTile', () => {
     fireEvent.press(
       screen.getByRole('link', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     );
@@ -44,7 +46,9 @@ describe('PackTile', () => {
     expect(
       screen.queryByRole('link', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     ).not.toBeOnTheScreen();
