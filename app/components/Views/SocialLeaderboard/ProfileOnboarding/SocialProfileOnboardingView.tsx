@@ -64,6 +64,7 @@ import { useABTest } from '../../../../hooks/useABTest';
 import socialTermsOfUseContent from '../../../../util/termsOfUse/socialTermsOfUseContent';
 import {
   connectX,
+  disconnectXAccount,
   XAuthError,
   XAuthErrorType,
 } from '../../../../core/XAuthService';
@@ -909,6 +910,11 @@ const SocialProfileOnboardingView: React.FC = () => {
       outcome: Outcome.DISMISSED,
       dismiss_method: DismissMethod.CLOSE_BUTTON,
     });
+    // If X was connected but the profile was never submitted, clean up the
+    // orphaned x_profiles row so the user can re-link on a future onboarding.
+    if (draftRef.current.path === 'x' && !profileCreatedRef.current) {
+      disconnectXAccount().catch(() => undefined);
+    }
     navigation.goBack();
   }, [cancelConnectX, navigation, trackInteraction]);
 
@@ -932,6 +938,11 @@ const SocialProfileOnboardingView: React.FC = () => {
           outcome: Outcome.DISMISSED,
           dismiss_method: dismissMethod,
         });
+        // If X was connected but the profile was never submitted, clean up the
+        // orphaned x_profiles row so the user can re-link on a future onboarding.
+        if (draftRef.current.path === 'x' && !profileCreatedRef.current) {
+          disconnectXAccount().catch(() => undefined);
+        }
       }),
     [navigation],
   );
