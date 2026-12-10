@@ -9,7 +9,12 @@ import { useAccountGroupBalanceFetchState } from '../../../../../UI/Assets/compo
 import { useNetworkEnablement } from '../../../../../hooks/useNetworkEnablement/useNetworkEnablement';
 import type { BalanceSlice } from '../../types';
 
-export function useTokensSlice(): BalanceSlice {
+/**
+ * @param overlappingDeFiFiat - Token value already counted by the DeFi slice
+ * (same holdings reported as a DeFi position), in AssetsController currency.
+ * Removed from the Tokens subtotal so the aggregate counts each holding once.
+ */
+export function useTokensSlice(overlappingDeFiFiat = 0): BalanceSlice {
   const { popularNetworks } = useNetworkEnablement();
   const chainIdsKey = (popularNetworks ?? []).join(',');
   const chainIds = useMemo<CaipChainId[]>(
@@ -31,8 +36,13 @@ export function useTokensSlice(): BalanceSlice {
   const hasBalanceFetched = useAccountGroupBalanceFetchState();
 
   const status = !groupBalance || !hasBalanceFetched ? 'loading' : 'ready';
+  const deduction = Number.isFinite(overlappingDeFiFiat)
+    ? Math.max(overlappingDeFiFiat, 0)
+    : 0;
   const valueFiat =
-    status === 'ready' ? (groupBalance?.totalBalanceInUserCurrency ?? 0) : 0;
+    status === 'ready'
+      ? Math.max((groupBalance?.totalBalanceInUserCurrency ?? 0) - deduction, 0)
+      : 0;
 
   return useMemo(
     () => ({

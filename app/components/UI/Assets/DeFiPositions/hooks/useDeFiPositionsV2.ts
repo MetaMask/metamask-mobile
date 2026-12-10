@@ -5,6 +5,7 @@ import {
   type DeFiProtocolPositionGroup,
 } from '@metamask/assets-controllers';
 import Engine from '../../../../../core/Engine';
+import { getSelectedCurrency } from '../../../../../selectors/assets/assets-controller';
 import { selectDeFiPositionsV2State } from '../../../../../selectors/defiPositionsControllerV2';
 import { selectIsUnlocked } from '../../../../../selectors/keyringController';
 import {
@@ -52,8 +53,9 @@ export interface UseDeFiPositionsV2Result {
   isError: boolean;
   /**
    * True after at least one fetch attempt has settled for the current account
-   * group (success or error). Used to distinguish idle (never fetched) from
-   * loaded-empty.
+   * group and fiat currency (success or error). Used to distinguish idle (never
+   * fetched) from loaded-empty, and to avoid crediting values fetched under a
+   * different group or currency.
    */
   hasFetched: boolean;
   /**
@@ -79,6 +81,7 @@ export function useDeFiPositionsV2({
   isVisible,
 }: UseDeFiPositionsV2Options): UseDeFiPositionsV2Result {
   const isUnlocked = useSelector(selectIsUnlocked);
+  const selectedCurrency = useSelector(getSelectedCurrency);
   const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
   const groupAccounts = useSelector(selectSelectedAccountGroupInternalAccounts);
   const positionsByAccount = useSelector(selectDeFiPositionsV2State);
@@ -96,13 +99,18 @@ export function useDeFiPositionsV2({
   const [isFetching, setIsFetching] = useState(false);
   const [isError, setIsError] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
-  const [fetchedForGroupId, setFetchedForGroupId] = useState<string | null>(
-    null,
-  );
+  const [fetchedFor, setFetchedFor] = useState<{
+    groupId: string | null;
+    currency: string;
+  } | null>(null);
 
-  // Re-arm idle/placeholder state when the selected account group changes.
+  // Re-arm idle/placeholder state when the selected account group or the fiat
+  // currency changes: persisted positions are priced in the currency they were
+  // fetched with, so switching currency must not credit stale values.
   const hasFetchedForCurrentGroup =
-    hasFetched && fetchedForGroupId === selectedAccountGroupId;
+    hasFetched &&
+    fetchedFor?.groupId === selectedAccountGroupId &&
+    fetchedFor?.currency === selectedCurrency;
 
   const shouldFetch = enabled && isVisible && isUnlocked;
 
@@ -125,9 +133,12 @@ export function useDeFiPositionsV2({
 
       setIsFetching(false);
       setHasFetched(true);
-      setFetchedForGroupId(selectedAccountGroupId);
+      setFetchedFor({
+        groupId: selectedAccountGroupId,
+        currency: selectedCurrency,
+      });
     },
-    [enabled, isUnlocked, selectedAccountGroupId],
+    [enabled, isUnlocked, selectedAccountGroupId, selectedCurrency],
   );
 
   // Latest gate, read only when shouldFetch or the account group changes.
@@ -168,7 +179,10 @@ export function useDeFiPositionsV2({
           if (!cancelled) {
             setIsFetching(false);
             setHasFetched(true);
-            setFetchedForGroupId(selectedAccountGroupId);
+            setFetchedFor({
+              groupId: selectedAccountGroupId,
+              currency: selectedCurrency,
+            });
           }
         });
     });
@@ -177,7 +191,7 @@ export function useDeFiPositionsV2({
       cancelled = true;
       cancelIdleTask();
     };
-  }, [shouldFetch, selectedAccountGroupId]);
+  }, [shouldFetch, selectedAccountGroupId, selectedCurrency]);
 
   const positions = useMemo(
     () => mergePositionsForAccounts(positionsByAccount, accountIds),

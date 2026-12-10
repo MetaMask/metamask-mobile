@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../../core/Engine';
+import { getSelectedCurrency } from '../../../../../selectors/assets/assets-controller';
 import { selectDeFiPositionsV2State } from '../../../../../selectors/defiPositionsControllerV2';
 import { selectIsUnlocked } from '../../../../../selectors/keyringController';
 import {
@@ -169,6 +170,49 @@ describe('useDeFiPositionsV2', () => {
     expect(result.current.positions).toHaveLength(1);
     expect(result.current.positions[0].protocolId).toBe('aave');
     expect(result.current.isLoading).toBe(false);
+    expect(result.current.hasFetched).toBe(true);
+  });
+
+  it('re-arms hasFetched and refetches when the fiat currency changes', async () => {
+    let selectedCurrency = 'usd';
+    mockUseSelector.mockImplementation((selector) => {
+      if (selector === getSelectedCurrency) {
+        return selectedCurrency;
+      }
+      if (selector === selectIsUnlocked) {
+        return true;
+      }
+      if (selector === selectSelectedAccountGroupId) {
+        return 'group-1';
+      }
+      if (selector === selectSelectedAccountGroupInternalAccounts) {
+        return [{ id: 'account-1' }];
+      }
+      if (selector === selectDeFiPositionsV2State) {
+        return {};
+      }
+      return undefined;
+    });
+
+    const { result, rerender } = renderHook(
+      ({ tick: _tick }) =>
+        useDeFiPositionsV2({ enabled: true, isVisible: true }),
+      { initialProps: { tick: 0 } },
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.hasFetched).toBe(true);
+
+    selectedCurrency = 'eur';
+    await act(async () => {
+      rerender({ tick: 1 });
+      await Promise.resolve();
+    });
+
+    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(2);
     expect(result.current.hasFetched).toBe(true);
   });
 

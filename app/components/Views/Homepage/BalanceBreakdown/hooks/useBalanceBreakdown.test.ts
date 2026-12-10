@@ -45,6 +45,7 @@ function makeSlice(
     valueFiat,
     percentOfTotal: 0,
     status,
+    overlappingTokensFiat: 0,
   };
 }
 
@@ -83,6 +84,18 @@ describe('useBalanceBreakdown', () => {
       status: 'partial',
       isPartiallyLoaded: false,
     });
+  });
+
+  it('passes the DeFi overlap to the tokens slice', () => {
+    mockUseDefiSlice.mockReturnValue({
+      ...makeSlice('defi', 70),
+      hasPositions: true,
+      overlappingTokensFiat: 40,
+    } as ReturnType<typeof useDefiSlice>);
+
+    renderHook(() => useBalanceBreakdown());
+
+    expect(mockUseTokensSlice).toHaveBeenCalledWith(40);
   });
 
   it('computes percentOfTotal for each slice', () => {

@@ -17,6 +17,7 @@ import SectionRow from '../../components/SectionRow';
 import ErrorState from '../../components/ErrorState';
 import { SectionRefreshHandle } from '../../types';
 import { useDeFiPositionsV2 } from './hooks';
+import { useDeFiPositionsV2Lifecycle } from '../../context/DeFiPositionsV2Context';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { selectEnabledNetworksByNamespace } from '../../../../../selectors/networkEnablementController';
 import DeFiPositionsListItemV2 from '../../../../UI/Assets/DeFiPositions/components/DeFiPositionsListItemV2';
@@ -57,8 +58,17 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
     const { isVisible, onLayout: visibilityOnLayout } =
       useSectionViewportVisible(sectionViewRef, { isLoading: false });
 
+    // Prefer the homepage-wide lifecycle so the balance aggregate and this
+    // section share one request and one set of states. Standalone renders
+    // (no provider) keep the viewport-gated request.
+    const sharedLifecycle = useDeFiPositionsV2Lifecycle();
+    const fallbackLifecycle = useDeFiPositionsV2({
+      enabled: sharedLifecycle === null,
+      isVisible,
+    });
     const { positions, isLoading, isError, hasFetched, refresh } =
-      useDeFiPositionsV2({ enabled: true, isVisible });
+      sharedLifecycle ?? fallbackLifecycle;
+    const isOffline = sharedLifecycle?.isOffline ?? false;
 
     const displayedPositions = useMemo(() => {
       const filtered = filterDeFiPositionsByEnabledNetworks(
@@ -79,6 +89,15 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
 
     const isEmpty =
       hasFetched && !isLoading && !isError && displayedPositions.length === 0;
+
+    // Offline nothing will be fetched; hide the section instead of leaving a
+    // skeleton that can never resolve. Cached positions still render.
+    const isOfflineWithoutData =
+      isOffline &&
+      !hasFetched &&
+      !isError &&
+      !isLoading &&
+      positions.length === 0;
 
     // Stays mounted while enabled until a completed fetch confirms empty.
     const sectionMountsVisibleRoot = !isEmpty;
@@ -126,8 +145,9 @@ const DeFiSectionV2 = forwardRef<SectionRefreshHandle, DeFiSectionProps>(
       enabled: true,
     });
 
-    // Collapse only after a completed empty fetch.
-    if (!isLoading && isEmpty) {
+    // Collapse only after a completed empty fetch (or when offline with
+    // nothing cached, where no fetch can run).
+    if (!isLoading && (isEmpty || isOfflineWithoutData)) {
       return null;
     }
 
