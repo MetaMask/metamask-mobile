@@ -71,7 +71,7 @@ export interface MarketingMomentProps {
    * horizontal padding; callers override alignment and padding here.
    * `className` is merged onto the box layout classes.
    */
-  artworkWrapperProps?: Omit<BoxProps, 'children' | 'twClassName'> & {
+  artworkWrapperProps?: Omit<BoxProps, 'children'> & {
     className?: string;
   };
   /**
