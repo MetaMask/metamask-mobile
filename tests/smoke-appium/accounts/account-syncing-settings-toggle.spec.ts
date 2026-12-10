@@ -44,8 +44,13 @@ appiumTest.describe(SmokeAccounts('Account syncing - Setting'), () => {
       await withIdentityFixtures(
         fixtureOptions,
         async ({ userStorageMockttpController }) => {
-          await loginAndOpenAccountList({ scenarioType: 'e2e' });
-          await assertAccountCount(DEFAULT_ACCOUNT_NAME, 1);
+          await appiumTest.step(
+            'diag: login and open account list',
+            async () => {
+              await loginAndOpenAccountList({ scenarioType: 'e2e' });
+              await assertAccountCount(DEFAULT_ACCOUNT_NAME, 1);
+            },
+          );
 
           const {
             prepareEventsEmittedCounter,
@@ -55,45 +60,78 @@ appiumTest.describe(SmokeAccounts('Account syncing - Setting'), () => {
           // Initial account-tree sync must finish before mutating — otherwise
           // enqueueSingleGroupSync can drop the PUT_SINGLE while sync is still
           // in progress (UI already shows idle "Add account").
-          await waitUntilSyncedAccountsNumberEquals(1);
+          await appiumTest.step(
+            'diag: initial account sync settles',
+            async () => {
+              await waitUntilSyncedAccountsNumberEquals(1);
+            },
+          );
 
           const { waitUntilEventsEmittedNumberEquals } =
             prepareEventsEmittedCounter(
               UserStorageMockttpControllerEvents.PUT_SINGLE,
             );
 
-          await AccountListBottomSheet.tapAddAccountButtonV2();
-          await waitUntilEventsEmittedNumberEquals(1);
-          await assertAccountCount(SECOND_ACCOUNT_NAME, 1);
+          await appiumTest.step(
+            'diag: add account 2 while sync enabled',
+            async () => {
+              await AccountListBottomSheet.tapAddAccountButtonV2();
+              await waitUntilEventsEmittedNumberEquals(1);
+              await assertAccountCount(SECOND_ACCOUNT_NAME, 1);
+            },
+          );
 
           // Post-create sync chrome / glass header can briefly hide the back
           // control — settle before dismissing to Settings.
-          await AccountListBottomSheet.waitForAccountSyncToComplete(30_000, {
-            addAccountButtonIndex: 0,
-          });
-          await AccountListBottomSheet.tapBackButton({
-            onDismissed: () => waitForWalletHomePlaywright(20_000),
-          });
+          await appiumTest.step(
+            'diag: settle sync chrome and back to wallet',
+            async () => {
+              await AccountListBottomSheet.waitForAccountSyncToComplete(
+                30_000,
+                {
+                  addAccountButtonIndex: 0,
+                },
+              );
+              await AccountListBottomSheet.tapBackButton({
+                onDismissed: () => waitForWalletHomePlaywright(20_000),
+              });
+            },
+          );
 
-          await disableAccountSyncViaSettings();
+          await appiumTest.step(
+            'diag: disable account sync in settings',
+            async () => {
+              await disableAccountSyncViaSettings();
+            },
+          );
 
-          // Retry-capable open: a single identicon tap can miss after Settings.
-          await ensureAccountListOpenPlaywright();
-          await AccountListBottomSheet.tapAddAccountButtonV2();
-          await assertAccountCount(THIRD_ACCOUNT_NAME, 1);
+          await appiumTest.step(
+            'diag: reopen account list and add account 3',
+            async () => {
+              // Retry-capable open: a single identicon tap can miss after Settings.
+              await ensureAccountListOpenPlaywright();
+              await AccountListBottomSheet.tapAddAccountButtonV2();
+              await assertAccountCount(THIRD_ACCOUNT_NAME, 1);
+            },
+          );
         },
       );
 
       // Phase 2: Restart the app with the same shared user-storage state. Only
       // accounts created while sync was enabled (Account 1 and 2) should persist;
       // Account 3 (created after sync was disabled) must be absent.
-      await withIdentityFixtures(fixtureOptions, async () => {
-        await loginAndOpenAccountList({ scenarioType: 'e2e' });
+      await appiumTest.step(
+        'diag: restart and verify persisted accounts',
+        async () => {
+          await withIdentityFixtures(fixtureOptions, async () => {
+            await loginAndOpenAccountList({ scenarioType: 'e2e' });
 
-        await assertAccountCount(DEFAULT_ACCOUNT_NAME, 1);
-        await assertAccountCount(SECOND_ACCOUNT_NAME, 1);
-        await assertAccountCount(THIRD_ACCOUNT_NAME, 0);
-      });
+            await assertAccountCount(DEFAULT_ACCOUNT_NAME, 1);
+            await assertAccountCount(SECOND_ACCOUNT_NAME, 1);
+            await assertAccountCount(THIRD_ACCOUNT_NAME, 0);
+          });
+        },
+      );
     },
   );
 });
