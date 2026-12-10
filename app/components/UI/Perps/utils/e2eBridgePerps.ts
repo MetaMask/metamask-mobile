@@ -6,6 +6,10 @@
  * configures itself when the hasTestOverrides flag is detected.
  */
 
+import {
+  TRADING_DEFAULTS,
+  type MarketInfo,
+} from '@metamask/perps-controller';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { hasTestOverrides } from '../../../../util/test/utils';
 import { Linking } from 'react-native';
@@ -241,6 +245,85 @@ export function getE2EMockStreamManager(): unknown {
   return null;
 }
 
+const wrappedGetMarketsFns = new WeakSet<(...args: unknown[]) => unknown>();
+
+/**
+ * In E2E builds, PerpsConnectionProvider skips PerpsController.init(), leaving
+ * `initializationState` uninitialized so `usePerpsProvider` does not fetch
+ * `getOrderCapabilities`. Populate `minimumOrderSize` on E2E mock markets when
+ * absent so `useMinimumOrderAmount` and `usePerpsOrderForm` resolve the default
+ * order minimum instead of leaving Lite order entry stuck at $0.
+ */
+function ensureE2EMarketMinimumOrderSize(controller: unknown): void {
+  if (!controller || typeof controller !== 'object') {
+    return;
+  }
+
+  const controllerRecord = controller as {
+    getMarkets?: (...args: unknown[]) => Promise<MarketInfo[]>;
+    getActiveProvider?: () => Record<string, unknown> | null | undefined;
+    state?: { isTestnet?: boolean };
+  };
+
+  const getDefaultMinimum = (): number =>
+    controllerRecord.state?.isTestnet
+      ? TRADING_DEFAULTS.amount.testnet
+      : TRADING_DEFAULTS.amount.mainnet;
+
+  const wrapGetMarkets = (
+    target: object,
+    fn: (...args: unknown[]) => Promise<MarketInfo[]>,
+  ): void => {
+    if (wrappedGetMarketsFns.has(fn)) {
+      return;
+    }
+    const wrapped = async (...args: unknown[]): Promise<MarketInfo[]> => {
+      const markets = await fn.apply(target, args);
+      if (!Array.isArray(markets)) {
+        return markets;
+      }
+      const defaultMinimum = getDefaultMinimum();
+      return markets.map((market) =>
+        market && market.minimumOrderSize === undefined
+          ? { ...market, minimumOrderSize: defaultMinimum }
+          : market,
+      );
+    };
+    wrappedGetMarketsFns.add(wrapped);
+    Object.defineProperty(target, 'getMarkets', {
+      value: wrapped,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
+  };
+
+  if (typeof controllerRecord.getMarkets === 'function') {
+    wrapGetMarkets(controllerRecord, controllerRecord.getMarkets);
+  }
+
+  const originalGetActiveProvider = controllerRecord.getActiveProvider;
+  if (typeof originalGetActiveProvider === 'function') {
+    controllerRecord.getActiveProvider = function getActiveProviderWithMin():
+      | Record<string, unknown>
+      | null
+      | undefined {
+      const provider = originalGetActiveProvider.call(controllerRecord);
+      if (
+        provider &&
+        typeof provider === 'object' &&
+        typeof provider.getMarkets === 'function'
+      ) {
+        wrapGetMarkets(
+          provider,
+          provider.getMarkets as (...args: unknown[]) => Promise<MarketInfo[]>,
+        );
+      }
+      return provider;
+    };
+  }
+}
+
 /**
  * Apply controller mocks if available
  */
@@ -251,6 +334,7 @@ export function applyE2EControllerMocks(controller: unknown): void {
     autoConfigureE2EBridge();
     if (e2eBridgePerps.applyControllerMocks) {
       e2eBridgePerps.applyControllerMocks(controller);
+      ensureE2EMarketMinimumOrderSize(controller);
       DevLogger.log('[E2E Bridge] PerpsController mocks applied');
     } else {
       DevLogger.log('[E2E Bridge] applyControllerMocks not available');

@@ -181,4 +181,83 @@ describe('e2eBridgePerps - hasTestOverrides switch', () => {
     bridge.getE2EMockStreamManager();
     expect(createE2EMockStreamManager).toHaveBeenCalledTimes(1);
   });
+
+  it('populates default minimumOrderSize on E2E mocked getMarkets when absent', async () => {
+    jest.resetModules();
+    jest.doMock('../../../../util/test/utils', () => ({
+      hasTestOverrides: true,
+    }));
+
+    const controller = {
+      state: { isTestnet: false },
+      getMarkets: jest.fn(async () => [
+        { name: 'ETH', szDecimals: 4, maxLeverage: 40, marginTableId: 1 },
+        {
+          name: 'CUSTOM',
+          szDecimals: 2,
+          maxLeverage: 20,
+          marginTableId: 1,
+          minimumOrderSize: 25,
+        },
+      ]),
+    };
+
+    jest.doMock(
+      '../../../../../tests/controller-mocking/mock-responses/perps/perps-e2e-mocks',
+      () => ({
+        PerpsE2EMockService: {
+          getInstance: (): {
+            reset: jest.Mock;
+            getMockAccountState: () => { spendableBalance: string };
+            getMockPositions: () => unknown[];
+            getMockMarkets: () => unknown[];
+          } => ({
+            reset: jest.fn(),
+            getMockAccountState: (): { spendableBalance: string } => ({
+              spendableBalance: '8000',
+            }),
+            getMockPositions: (): unknown[] => [],
+            getMockMarkets: (): unknown[] => [],
+          }),
+        },
+      }),
+    );
+    jest.doMock(
+      '../../../../../tests/controller-mocking/mock-config/perps-controller-mixin',
+      () => ({
+        applyE2EPerpsControllerMocks: jest.fn(),
+        createE2EMockStreamManager: jest.fn(() => ({})),
+      }),
+    );
+
+    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+    const { TRADING_DEFAULTS } = require('@metamask/perps-controller');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+    const bridge = require('./e2eBridgePerps');
+    bridge.applyE2EControllerMocks(controller);
+
+    const markets = await controller.getMarkets();
+    expect(markets).toEqual([
+      {
+        name: 'ETH',
+        szDecimals: 4,
+        maxLeverage: 40,
+        marginTableId: 1,
+        minimumOrderSize: TRADING_DEFAULTS.amount.mainnet,
+      },
+      {
+        name: 'CUSTOM',
+        szDecimals: 2,
+        maxLeverage: 20,
+        marginTableId: 1,
+        minimumOrderSize: 25,
+      },
+    ]);
+
+    controller.state.isTestnet = true;
+    const testnetMarkets = await controller.getMarkets();
+    expect(testnetMarkets[0].minimumOrderSize).toBe(
+      TRADING_DEFAULTS.amount.testnet,
+    );
+  });
 });
