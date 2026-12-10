@@ -19,7 +19,12 @@ esac
 # Convert MODE to lowercase
 MODE_LOWERCASE=$(echo "$MODE" | tr '[:upper:]' '[:lower:]')
 
-FILE="${BASE_PATH}/${DIR}/app-${MODE_LOWERCASE}-release.apk"
+APK_SUFFIX=""
+if [ "${DEFER_NATIVE_SIGNING:-false}" = "true" ]; then
+  APK_SUFFIX="-unsigned"
+fi
+
+FILE="${BASE_PATH}/${DIR}/app-${MODE_LOWERCASE}-release${APK_SUFFIX}.apk"
 OUTPUT_FILE="${BASE_PATH}/${DIR}/${SHA_FILE}"
 
 if test -f "$FILE"; then
