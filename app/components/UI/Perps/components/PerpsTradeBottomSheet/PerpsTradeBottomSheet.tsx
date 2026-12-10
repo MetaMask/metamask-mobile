@@ -360,6 +360,7 @@ const PerpsTradeBottomSheet = <Screen extends string>({
    * their own content.
    */
   const isRootScreen = activeScreen === rootScreen;
+  const rootScreenShrinkStyle = isRootScreen ? tw.style('shrink') : undefined;
 
   const reportCancelBeforeInteractive = useCallback(() => {
     if (!hasReportedInteractiveRef.current) {
@@ -420,13 +421,7 @@ const PerpsTradeBottomSheet = <Screen extends string>({
         testID={PerpsTradeSheetSelectorsIDs.CONTENT}
         onLayout={handleContentLayout}
         className="overflow-hidden"
-        style={
-          isHeightLocked
-            ? { height: rootHeight }
-            : isRootScreen
-              ? tw.style('shrink')
-              : undefined
-        }
+        style={isHeightLocked ? { height: rootHeight } : rootScreenShrinkStyle}
       >
         <Animated.View
           key={activeScreen}

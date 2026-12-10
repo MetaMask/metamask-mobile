@@ -497,6 +497,17 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
     }
   }, [isLimitPriceFocused, scrollLimitPriceIntoView]);
 
+  // Same dimming as the amount section above: nothing to size without funds,
+  // so the keypad cannot respond either.
+  const amountKeypadDisabledProps = showAmountWarning
+    ? {
+        className: 'opacity-50',
+        pointerEvents: 'none' as const,
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants' as const,
+      }
+    : {};
+
   return (
     <Box accessible={false} className="shrink">
       <Box
@@ -893,16 +904,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
           paddingTop={4}
           paddingBottom={3}
           gap={2}
-          // Same dimming as the amount section above: nothing to size without
-          // funds, so the keypad cannot respond either.
-          {...(showAmountWarning
-            ? {
-                className: 'opacity-50',
-                pointerEvents: 'none' as const,
-                accessibilityElementsHidden: true,
-                importantForAccessibility: 'no-hide-descendants' as const,
-              }
-            : {})}
+          {...amountKeypadDisabledProps}
         >
           <Box
             accessible={false}
