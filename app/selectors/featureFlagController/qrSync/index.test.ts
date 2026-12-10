@@ -1,8 +1,8 @@
-import { selectAddDeviceSyncEnabled } from '.';
+import { selectQrSyncEnabled } from '.';
 import mockedEngine from '../../../core/__mocks__/MockedEngine';
 import { mockedEmptyFlagsState, mockedUndefinedFlagsState } from '../mocks';
 import {
-  ADD_DEVICE_SYNC_MINIMUM_VERSION,
+  QR_SYNC_MINIMUM_VERSION,
   FeatureFlagNames,
 } from '../../../constants/featureFlags';
 import { getVersion } from 'react-native-device-info';
@@ -22,11 +22,11 @@ jest.mock(
   }),
 );
 
-describe('Add Device Sync feature flag selector (version-gated)', () => {
+describe('QR sync feature flag selector (version-gated)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (getVersion as jest.MockedFunction<typeof getVersion>).mockReturnValue(
-      ADD_DEVICE_SYNC_MINIMUM_VERSION,
+      QR_SYNC_MINIMUM_VERSION,
     );
   });
 
@@ -36,9 +36,9 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
         backgroundState: {
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              [FeatureFlagNames.addDeviceSyncEnabled]: {
+              [FeatureFlagNames.qrSyncEnabled]: {
                 enabled: true,
-                minimumVersion: ADD_DEVICE_SYNC_MINIMUM_VERSION,
+                minimumVersion: QR_SYNC_MINIMUM_VERSION,
               },
             },
             cacheTimestamp: 0,
@@ -47,7 +47,31 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
       },
     };
 
-    expect(selectAddDeviceSyncEnabled(state)).toBe(true);
+    expect(selectQrSyncEnabled(state)).toBe(true);
+  });
+
+  it('returns true for the production mobileQRUi shape at its minimum version', () => {
+    (getVersion as jest.MockedFunction<typeof getVersion>).mockReturnValue(
+      '8.24.0',
+    );
+
+    const state = {
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              [FeatureFlagNames.qrSyncEnabled]: {
+                enabled: true,
+                minimumVersion: '8.24.0',
+              },
+            },
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    };
+
+    expect(selectQrSyncEnabled(state)).toBe(true);
   });
 
   it('returns false when enabled but minimum version requirement fails', () => {
@@ -60,7 +84,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
         backgroundState: {
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              [FeatureFlagNames.addDeviceSyncEnabled]: {
+              [FeatureFlagNames.qrSyncEnabled]: {
                 enabled: true,
                 minimumVersion: '99.0.0',
               },
@@ -71,7 +95,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
       },
     };
 
-    expect(selectAddDeviceSyncEnabled(state)).toBe(false);
+    expect(selectQrSyncEnabled(state)).toBe(false);
   });
 
   it('returns false when disabled regardless of version', () => {
@@ -80,7 +104,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
         backgroundState: {
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              [FeatureFlagNames.addDeviceSyncEnabled]: {
+              [FeatureFlagNames.qrSyncEnabled]: {
                 enabled: false,
                 minimumVersion: '0.0.0',
               },
@@ -91,7 +115,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
       },
     };
 
-    expect(selectAddDeviceSyncEnabled(state)).toBe(false);
+    expect(selectQrSyncEnabled(state)).toBe(false);
   });
 
   it('returns false when remote flag is missing', () => {
@@ -108,15 +132,15 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
       },
     };
 
-    expect(selectAddDeviceSyncEnabled(state)).toBe(false);
+    expect(selectQrSyncEnabled(state)).toBe(false);
   });
 
   it('returns false when feature flag state is empty', () => {
-    expect(selectAddDeviceSyncEnabled(mockedEmptyFlagsState)).toBe(false);
+    expect(selectQrSyncEnabled(mockedEmptyFlagsState)).toBe(false);
   });
 
   it('returns false when RemoteFeatureFlagController state is undefined', () => {
-    expect(selectAddDeviceSyncEnabled(mockedUndefinedFlagsState)).toBe(false);
+    expect(selectQrSyncEnabled(mockedUndefinedFlagsState)).toBe(false);
   });
 
   it('supports boolean dev-tool overrides when true', () => {
@@ -125,7 +149,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
         backgroundState: {
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              [FeatureFlagNames.addDeviceSyncEnabled]: true,
+              [FeatureFlagNames.qrSyncEnabled]: true,
             },
             cacheTimestamp: 0,
           },
@@ -133,7 +157,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
       },
     };
 
-    expect(selectAddDeviceSyncEnabled(state)).toBe(true);
+    expect(selectQrSyncEnabled(state)).toBe(true);
   });
 
   it('supports boolean dev-tool overrides when false', () => {
@@ -142,7 +166,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
         backgroundState: {
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              [FeatureFlagNames.addDeviceSyncEnabled]: false,
+              [FeatureFlagNames.qrSyncEnabled]: false,
             },
             cacheTimestamp: 0,
           },
@@ -150,7 +174,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
       },
     };
 
-    expect(selectAddDeviceSyncEnabled(state)).toBe(false);
+    expect(selectQrSyncEnabled(state)).toBe(false);
   });
 
   it('returns false when flag has invalid shape', () => {
@@ -159,7 +183,7 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
         backgroundState: {
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              [FeatureFlagNames.addDeviceSyncEnabled]: {
+              [FeatureFlagNames.qrSyncEnabled]: {
                 enabled: 'true',
                 minimumVersion: 100,
               },
@@ -170,6 +194,6 @@ describe('Add Device Sync feature flag selector (version-gated)', () => {
       },
     };
 
-    expect(selectAddDeviceSyncEnabled(state)).toBe(false);
+    expect(selectQrSyncEnabled(state)).toBe(false);
   });
 });
