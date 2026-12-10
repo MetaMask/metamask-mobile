@@ -40,15 +40,15 @@ function getEmptyMessage(
   cards: CollectiblesCard[] | undefined,
   isError: boolean,
 ) {
+  if (cards?.length) {
+    return strings('collectibles.collection.no_results');
+  }
+
   if (isError) {
     return strings('collectibles.collection.error');
   }
 
-  if (!cards?.length) {
-    return strings('collectibles.collection.empty');
-  }
-
-  return strings('collectibles.collection.no_results');
+  return strings('collectibles.collection.empty');
 }
 
 export function CollectionView({ jumpTo }: Props) {
@@ -63,9 +63,9 @@ export function CollectionView({ jumpTo }: Props) {
   const [query, setQuery] = useState('');
 
   const visibleCards = searchCardsByName(sortNewestFirst(cards ?? []), query);
-  const value = isError
-    ? strings('collectibles.collection.no_value')
-    : formatCurrency(getCollectionValue(cards ?? []), 'USD');
+  const value = cards
+    ? formatCurrency(getCollectionValue(cards), 'USD')
+    : strings('collectibles.collection.no_value');
   const emptyMessage = getEmptyMessage(cards, isError);
 
   useAnnounce(!isPending && !visibleCards.length, emptyMessage);

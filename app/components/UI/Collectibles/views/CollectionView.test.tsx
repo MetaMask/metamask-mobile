@@ -190,6 +190,27 @@ describe('CollectionView', () => {
     ).toBeOnTheScreen();
   });
 
+  it('keeps the cached cards when a refetch fails', () => {
+    mockResult = {
+      data: buildMockCollectionCards(now),
+      isPending: false,
+      isError: true,
+    };
+    render(<CollectionView />);
+
+    fireEvent.changeText(
+      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      'zzz',
+    );
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionValue),
+    ).toHaveTextContent('$687.00');
+    expect(
+      screen.getByText(strings('collectibles.collection.no_results')),
+    ).toBeOnTheScreen();
+  });
+
   it('announces when the search has no match', () => {
     const announce = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
