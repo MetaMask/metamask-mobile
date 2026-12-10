@@ -185,7 +185,7 @@ export function resolvePredictFeatureFlags(
     flags.predictSportCardLivePrices,
     true,
   );
-  const isMembershipFeeWaiverEnabled = resolveVersionGatedBooleanFlag(
+  const isMembershipFeeWaiverEnabled = Boolean(
     flags.predictSubscriptionFeeWaiverEnabled,
   );
   const disablePolymarketV2Markets = resolveVersionGatedBooleanFlag(
