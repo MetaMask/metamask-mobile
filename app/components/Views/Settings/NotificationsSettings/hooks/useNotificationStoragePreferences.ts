@@ -150,6 +150,12 @@ export const useNotificationStoragePreferences =
       if (pendingWritesRef.current > 0) {
         return;
       }
+      if (lastSavedPreferencesRef.current) {
+        queryClient.setQueryData<NotificationPreferencesQueryData>(
+          QUERY_KEY,
+          lastSavedPreferencesRef.current,
+        );
+      }
       if (hadFailedWriteRef.current) {
         queryClient
           .invalidateQueries({ queryKey: QUERY_KEY })
@@ -159,11 +165,6 @@ export const useNotificationStoragePreferences =
               'Failed to refresh notification preferences',
             ),
           );
-      } else if (lastSavedPreferencesRef.current) {
-        queryClient.setQueryData<NotificationPreferencesQueryData>(
-          QUERY_KEY,
-          lastSavedPreferencesRef.current,
-        );
       }
       hadFailedWriteRef.current = false;
       lastSavedPreferencesRef.current = null;
