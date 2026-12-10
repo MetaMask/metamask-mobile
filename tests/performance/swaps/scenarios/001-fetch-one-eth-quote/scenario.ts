@@ -45,11 +45,15 @@ async function runScenario001(
   context: ScenarioContext,
 ): Promise<ScenarioRunResult> {
   const phases: ScenarioPhase[] = [];
+  const walletSwapButton = await context.waitForVisibleTestId(
+    SCENARIO_001_LOCATORS.openSwaps,
+    10_000,
+  );
 
   context.log('opening Swaps');
   phases.push(
     await context.measurePhase('open-swaps', () => {
-      context.clickTestId(SCENARIO_001_LOCATORS.openSwaps);
+      context.clickTestId(walletSwapButton);
       context.waitForTestId(SCENARIO_001_LOCATORS.sourceAmountInput, 15_000);
     }),
   );
@@ -76,13 +80,33 @@ async function runScenario001(
 
   context.log('selecting Ethereum USDC as the destination');
   phases.push(
-    await context.measurePhase('select-destination', () => {
+    await context.measurePhase('select-destination', async () => {
       context.clickTestId(SCENARIO_001_LOCATORS.destinationTokenSelector);
-      // USDC is a prioritized Ethereum asset and has a unique chain-scoped ID.
-      context.waitForTestId(SCENARIO_001_LOCATORS.ethereumUsdc, 20_000);
-      context.clickTestId(SCENARIO_001_LOCATORS.ethereumUsdc);
-      context.waitForTestId(
-        SCENARIO_001_LOCATORS.destinationAmountInput,
+      await context.waitForVisibleTestId(
+        [SCENARIO_001_LOCATORS.tokenSelectorBack],
+        15_000,
+      );
+      if (context.findVisibleTestId([SCENARIO_001_LOCATORS.ethereumPill])) {
+        context.clickTestId(SCENARIO_001_LOCATORS.ethereumPill);
+      } else {
+        context.scrollToTestId(
+          SCENARIO_001_LOCATORS.moreNetworks,
+          'horizontal',
+        );
+        context.clickTestId(SCENARIO_001_LOCATORS.moreNetworks);
+        context.scrollToTestId(SCENARIO_001_LOCATORS.ethereumNetworkOption);
+        context.clickTestId(SCENARIO_001_LOCATORS.ethereumNetworkOption);
+        await context.waitForVisibleTestId(
+          [SCENARIO_001_LOCATORS.ethereumPill],
+          10_000,
+        );
+      }
+      await context.clickListItem(
+        SCENARIO_001_LOCATORS.ethereumUsdc,
+        SCENARIO_001_LOCATORS.ethereumPill,
+      );
+      await context.waitForVisibleTestId(
+        [SCENARIO_001_LOCATORS.destinationAmountInput],
         10_000,
       );
     }),
@@ -92,8 +116,6 @@ async function runScenario001(
   phases.push(
     await context.measurePhase('fetch-first-quote', async () => {
       context.clickTestId(SCENARIO_001_LOCATORS.sourceAmountInput);
-      context.waitForTestId(SCENARIO_001_LOCATORS.keypadDelete, 10_000);
-      context.clickTestId(SCENARIO_001_LOCATORS.keypadDelete);
       context.clickTestId(SCENARIO_001_LOCATORS.keypadDigitOne);
       await waitForPositiveQuote(context);
     }),
@@ -114,17 +136,27 @@ async function runScenario001(
 async function restoreScenario001AppState(
   context: ScenarioContext,
 ): Promise<void> {
-  if (context.hasTestId(SCENARIO_001_LOCATORS.openSwaps)) {
-    return;
+  if (context.findVisibleTestId([SCENARIO_001_LOCATORS.closeNetworks])) {
+    context.clickTestId(SCENARIO_001_LOCATORS.closeNetworks);
+    await context.waitForVisibleTestId(
+      [SCENARIO_001_LOCATORS.tokenSelectorBack],
+      10_000,
+    );
   }
 
-  if (context.hasTestId(SCENARIO_001_LOCATORS.tokenSelectorBack)) {
+  const swapsControl = context.findVisibleTestId([
+    SCENARIO_001_LOCATORS.tokenSelectorBack,
+    SCENARIO_001_LOCATORS.swapsBack,
+  ]);
+  if (swapsControl === SCENARIO_001_LOCATORS.tokenSelectorBack) {
     context.log('leaving the destination token selector after measurement');
-    context.clickTestId(SCENARIO_001_LOCATORS.tokenSelectorBack);
-    context.waitForTestId(SCENARIO_001_LOCATORS.swapsBack, 10_000);
-  }
-
-  if (!context.hasTestId(SCENARIO_001_LOCATORS.swapsBack)) {
+    context.clickTestId(swapsControl);
+    await context.waitForVisibleTestId(
+      [SCENARIO_001_LOCATORS.swapsBack],
+      10_000,
+    );
+  } else if (swapsControl === null) {
+    if (context.findVisibleTestId(SCENARIO_001_LOCATORS.openSwaps)) return;
     throw new Error(
       'Could not identify the Swaps or Wallet screen while restoring app state.',
     );
@@ -132,12 +164,12 @@ async function restoreScenario001AppState(
 
   context.log('returning to Wallet after performance measurement');
   context.clickTestId(SCENARIO_001_LOCATORS.swapsBack);
-  context.waitForTestId(SCENARIO_001_LOCATORS.openSwaps, 15_000);
+  await context.waitForVisibleTestId(SCENARIO_001_LOCATORS.openSwaps, 15_000);
 }
 
 export const scenario001: SwapsPerformanceScenario = {
   metadata: SCENARIO_001_METADATA,
-  startingTestId: SCENARIO_001_LOCATORS.openSwaps,
+  startingTestIds: SCENARIO_001_LOCATORS.openSwaps,
   run: runScenario001,
   restoreAppState: restoreScenario001AppState,
 };

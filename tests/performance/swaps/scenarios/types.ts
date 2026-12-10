@@ -25,10 +25,16 @@ export type ScenarioPreconditionState = Record<
 export interface ScenarioContext {
   log(message: string): void;
   clickTestId(testId: string): void;
+  clickListItem(testId: string, headerTestId: string): Promise<void>;
+  scrollToTestId(testId: string, axis?: 'horizontal'): void;
   waitForTestId(testId: string, timeoutMs: number): void;
+  findVisibleTestId(testIds: readonly string[]): string | null;
+  waitForVisibleTestId(
+    testIds: readonly string[],
+    timeoutMs: number,
+  ): Promise<string>;
   getVisibleText(testId: string, allowFailure?: boolean): string | null;
   getExactScreenText(testId: string): string | null;
-  hasTestId(testId: string): boolean;
   delay(durationMs: number): Promise<void>;
   now(): number;
   measurePhase(
@@ -44,7 +50,7 @@ export interface ScenarioRunResult {
 
 export interface SwapsPerformanceScenario {
   metadata: ScenarioMetadata;
-  startingTestId: string;
+  startingTestIds: readonly string[];
   run(context: ScenarioContext): Promise<ScenarioRunResult>;
   restoreAppState(context: ScenarioContext): Promise<void>;
 }

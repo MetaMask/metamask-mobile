@@ -3,6 +3,7 @@ import KeypadComponents from './components';
 import Keypad from '.';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { RectButton } from 'react-native-gesture-handler';
+import { KeypadTestIds } from './Keypad.testIds';
 
 describe('Keypad', () => {
   it('renders all digit keys', () => {
@@ -17,14 +18,15 @@ describe('Keypad', () => {
 
   it('calls the onChange handler with correct data when a key is pressed', () => {
     const mockOnChange = jest.fn();
-    const { getByText } = render(
+    const { getByRole, getByTestId } = render(
       <Keypad currency="native" value="0" onChange={mockOnChange} />,
     );
 
-    const button1 = getByText('1');
+    const button1 = getByTestId(KeypadTestIds.KEY_1);
     act(() => {
       fireEvent.press(button1);
     });
+    expect(button1).toBe(getByRole('button', { name: '1' }));
     expect(mockOnChange).toHaveBeenCalledWith({
       value: '1',
       valueAsNumber: 1,
@@ -126,14 +128,19 @@ describe('Keypad components', () => {
   });
 
   it('disables the RectButton gesture when the keypad button is disabled', () => {
-    const { UNSAFE_getByType } = render(
-      <KeypadComponents.Button isDisabled onPress={jest.fn()}>
+    const onPress = jest.fn();
+    const { UNSAFE_getByType, getByRole } = render(
+      <KeypadComponents.Button isDisabled onPress={onPress}>
         1
       </KeypadComponents.Button>,
     );
 
     const button = UNSAFE_getByType(RectButton);
+    const accessibleButton = getByRole('button', { name: '1' });
+    fireEvent(accessibleButton, 'accessibilityTap');
 
     expect(button.props.enabled).toBe(false);
+    expect(accessibleButton.props.accessibilityState.disabled).toBe(true);
+    expect(onPress).not.toHaveBeenCalled();
   });
 });

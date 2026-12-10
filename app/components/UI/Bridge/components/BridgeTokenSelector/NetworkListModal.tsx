@@ -27,6 +27,10 @@ import {
 import { useABTest } from '../../../../../hooks';
 import { useChainValueOrder } from '../../hooks/useChainValueOrder';
 import {
+  BridgeTokenSelectorSelectorsIDs,
+  getBridgeNetworkOptionTestId,
+} from './BridgeTokenSelector.testIds';
+import {
   CHAIN_VALUE_ORDER_AB_KEY,
   CHAIN_VALUE_ORDER_EXPOSURE_METADATA,
   CHAIN_VALUE_ORDER_VARIANTS,
@@ -100,7 +104,7 @@ const NetworkListRows: React.FC<NetworkListProps> = ({
               }),
               size: AvatarSize.Sm,
             }}
-            testID={`network-option-${chain.chainId}`}
+            testID={getBridgeNetworkOptionTestId(chain.chainId)}
           >
             {isSelected && <Icon name={IconName.Check} size={IconSize.Md} />}
           </Cell>
@@ -171,7 +175,12 @@ const NetworkListModalContent: React.FC<NetworkListModalContentProps> = ({
 
   return (
     <BottomSheet ref={sheetRef}>
-      <BottomSheetHeader onClose={handleClose}>
+      <BottomSheetHeader
+        onClose={handleClose}
+        closeButtonProps={{
+          testID: BridgeTokenSelectorSelectorsIDs.CLOSE_NETWORKS,
+        }}
+      >
         {strings('bridge.select_network')}
       </BottomSheetHeader>
       <NetworkList

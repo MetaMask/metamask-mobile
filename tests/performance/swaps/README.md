@@ -6,7 +6,7 @@ Runs one non-transactional iOS Simulator scenario against the installed wallet:
 
 1. Open Swaps from the unlocked Wallet on Ethereum.
 2. Verify the source amount starts empty or at zero.
-3. Select Ethereum USDC as the destination token.
+3. Filter the destination picker to Ethereum and select the chain-scoped USDC row.
 4. Enter `1` ETH.
 5. Wait until the first positive destination amount is visible.
 6. Stop and read diagnostics, then return to Wallet before ending the `mm` session.
@@ -41,7 +41,7 @@ In another terminal, establish the simulator, accessibility, and Hermes session:
 yarn mm launch --metro-port 8081
 ```
 
-This setup launch may refresh the app if it is not already healthily attached to Metro. The scenario command requires and reuses this active session; it does not launch or refresh the app.
+This setup launch may refresh the app if it is not already healthily attached to Metro. Wait until Login or Wallet actually appears before running the scenario. The scenario reuses the active session; it does not launch or refresh the app.
 
 To let the scenario unlock a wallet that is on Login, set the password in the same terminal that will run the scenario:
 
@@ -50,6 +50,8 @@ export SWAPS_PERF_WALLET_PASSWORD='your-wallet-password'
 ```
 
 The runner reads that environment variable, unlocks before installing diagnostics or measuring any phase, and does not print or store the password. Ethereum Mainnet must have been selected before the wallet was locked. If Login is visible and the variable is not set, the runner fails with that same export example. Unlock MetaMask manually and leave it on Wallet if you prefer not to set it.
+
+For auto-unlock, use the client and companion from the official [idb 1.8.0 release](https://github.com/meta/idb/releases/tag/v1.8.0). The older `fb-idb` 1.1.7 client from PyPI rejects the `--command` flag used by `mm`. With that client, unlock on the simulator and start from Wallet. `mm:doctor` checks that the tools are installed, not whether typing is compatible.
 
 Every run must start from Wallet. After the quote evidence is captured, the runner disables and reads the diagnostics collector before navigating back from Swaps. This lets the existing Bridge unmount cleanup clear the source amount without adding those cleanup renders or requests to the measurement. It then waits for the Wallet Swaps action before `mm cleanup` terminates the app. If navigation-based restoration fails, the artifact is marked failed and warns that the next run may not be clean.
 

@@ -59,24 +59,86 @@ export function extractInteractionText(
   return null;
 }
 
-export function containsTestId(output: unknown, testId: string): boolean {
-  if (typeof output === 'string') {
-    return output.includes(testId);
-  }
+export interface ScreenBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
-  if (Array.isArray(output)) {
-    return output.some((value) => containsTestId(value, testId));
+function readBounds(value: unknown): ScreenBounds | null {
+  if (!isRecord(value)) return null;
+  const { x, y, width, height } = value;
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number' ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
   }
+  return { x, y, width, height };
+}
 
-  if (!isRecord(output)) {
-    return false;
+export function getScreenBounds(
+  output: unknown,
+  testId?: string,
+): ScreenBounds | null {
+  if (
+    !isRecord(output) ||
+    !isRecord(output.a11y) ||
+    !Array.isArray(output.a11y.nodes)
+  ) {
+    return null;
   }
-
-  if (output.testId === testId) {
-    return true;
+  for (const node of output.a11y.nodes) {
+    if (!isRecord(node)) continue;
+    if (
+      testId === undefined
+        ? node.role === 'Application'
+        : node.testId === testId
+    ) {
+      const bounds = readBounds(node.bounds);
+      if (bounds) return bounds;
+    }
   }
+  // The newer idb complete tree labels its application root "Other".
+  const [root] = output.a11y.nodes;
+  if (testId === undefined && isRecord(root) && root.role === 'Other') {
+    const bounds = readBounds(root.bounds);
+    if (bounds?.x === 0 && bounds.y === 0) return bounds;
+  }
+  return null;
+}
 
-  return Object.values(output).some((value) => containsTestId(value, testId));
+export function isCenterInside(
+  target: ScreenBounds,
+  viewport: ScreenBounds,
+): boolean {
+  const x = target.x + target.width / 2;
+  const y = target.y + target.height / 2;
+  return (
+    x >= viewport.x &&
+    x < viewport.x + viewport.width &&
+    y >= viewport.y &&
+    y < viewport.y + viewport.height
+  );
+}
+
+export function findVisibleTestId(
+  output: unknown,
+  testIds: readonly string[],
+): string | null {
+  const viewport = getScreenBounds(output);
+  if (!viewport) return null;
+  return (
+    testIds.find((testId) => {
+      const bounds = getScreenBounds(output, testId);
+      return bounds !== null && isCenterInside(bounds, viewport);
+    }) ?? null
+  );
 }
 
 export interface PostMeasurementCleanupResult<T> {

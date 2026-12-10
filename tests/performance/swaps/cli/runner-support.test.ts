@@ -2,9 +2,10 @@ import { BridgeViewSelectorsIDs } from '../../../../app/components/UI/Bridge/Vie
 import {
   appendAppStateRestorationFailure,
   buildMmSessionProbeArgs,
-  containsTestId,
   extractInteractionText,
+  findVisibleTestId,
   formatMmSessionSetupCommand,
+  isCenterInside,
   parseMetroPort,
   stopDiagnosticsThenRestoreAppState,
 } from './runner-support';
@@ -28,12 +29,45 @@ describe('Swaps performance runner support', () => {
     expect(result).toBe('ETH');
   });
 
-  it.each([
-    [{ observation: { testIds: [{ testId: 'login-password-input' }] } }, true],
-    ['identifier: login-password-input', true],
-    [{ observation: { testIds: [{ testId: 'wallet-screen' }] } }, false],
-  ])('detects whether screen output contains a test ID', (output, expected) => {
-    expect(containsTestId(output, 'login-password-input')).toBe(expected);
+  it.each(['Application', 'Other'])(
+    'chooses a visible exact test ID with an %s root',
+    (role) => {
+      const output = {
+        a11y: {
+          nodes: [
+            {
+              role,
+              bounds: { x: 0, y: 0, width: 400, height: 800 },
+            },
+            {
+              testId: 'wallet-swap-button',
+              bounds: { x: 60, y: -50, width: 48, height: 48 },
+            },
+            {
+              testId: 'grid-swap-button-old',
+              bounds: { x: 60, y: 50, width: 48, height: 48 },
+            },
+            {
+              testId: 'grid-swap-button',
+              bounds: { x: 120, y: 50, width: 48, height: 48 },
+            },
+          ],
+        },
+      };
+
+      expect(
+        findVisibleTestId(output, ['wallet-swap-button', 'grid-swap-button']),
+      ).toBe('grid-swap-button');
+      expect(findVisibleTestId(output, ['wallet-swap-button'])).toBeNull();
+    },
+  );
+
+  it('rejects a token tap point behind the picker header even when its row overlaps the list', () => {
+    const list = { x: 0, y: 232, width: 402, height: 642 };
+    const row = { x: 16, y: 185, width: 340, height: 70 };
+
+    expect(isCenterInside(row, list)).toBe(false);
+    expect(isCenterInside({ ...row, y: 260 }, list)).toBe(true);
   });
 
   it.each([

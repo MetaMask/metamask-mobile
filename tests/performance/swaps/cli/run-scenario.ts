@@ -25,9 +25,11 @@ import { resolveArtifactOutputPaths } from './artifact-paths';
 import {
   appendAppStateRestorationFailure,
   buildMmSessionProbeArgs,
-  containsTestId,
   extractInteractionText,
+  findVisibleTestId,
   formatMmSessionSetupCommand,
+  getScreenBounds,
+  isCenterInside,
   parseMetroPort,
   stopDiagnosticsThenRestoreAppState,
 } from './runner-support';
@@ -36,6 +38,7 @@ const LOG_PREFIX = '[SWAPS_PERF_ANALYSIS]';
 const COMMAND_TIMEOUT_MS = 60_000;
 // Maximum timeout accepted by the mm CLI.
 const MM_COMMAND_TIMEOUT_MS = 30_000;
+const SCREEN_POLL_INTERVAL_MS = 350;
 const OUTPUT_DIRECTORY = resolve(
   process.cwd(),
   'test-reports/swaps-performance',
@@ -45,6 +48,10 @@ interface CommandResult {
   ok: boolean;
   stdout: string;
   stderr: string;
+}
+
+async function delay(durationMs: number): Promise<void> {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, durationMs));
 }
 
 function log(message: string): void {
@@ -91,8 +98,29 @@ function parseCommandOutput(output: string): unknown {
 }
 
 function runMm(args: string[], allowFailure = false): unknown {
-  const result = runYarn(['mm', ...args], allowFailure);
-  return result.ok ? parseCommandOutput(result.stdout) : null;
+  const result = runYarn(['mm', ...args], true);
+  if (result.ok) return parseCommandOutput(result.stdout);
+  if (allowFailure) return null;
+
+  const output = parseCommandOutput(result.stdout);
+  const errorCode = extractMmErrorCode(output);
+  throw new Error(
+    `yarn mm ${args[0]} failed${errorCode ? ` (${errorCode})` : ''}`,
+  );
+}
+
+function extractMmErrorCode(output: unknown): string | null {
+  if (typeof output !== 'object' || output === null || !('error' in output)) {
+    return null;
+  }
+  const { error } = output;
+  return typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    /^MM_[A-Z_]+$/u.test(error.code)
+    ? error.code
+    : null;
 }
 
 /**
@@ -111,7 +139,9 @@ function typeSecretWithMm(testId: string, secret: string): void {
   );
 
   if (result.status !== 0 || result.error !== undefined) {
-    throw new Error('mm failed while entering the wallet password');
+    throw new Error(
+      'mm failed while entering the wallet password. Unlock MetaMask manually and rerun from Wallet.',
+    );
   }
 }
 
@@ -169,12 +199,108 @@ function writeArtifact(artifact: SwapsPerformanceArtifact): {
   return { jsonPath, markdownPath };
 }
 
+function clickTestId(testId: string): void {
+  runMm(['click', '--testid', testId, '--timeout', '10000']);
+}
+
+function swipe(
+  direction: 'down' | 'left',
+  x: number,
+  y: number,
+  distance: number,
+): void {
+  runMm([
+    'device-swipe',
+    direction,
+    '--startX',
+    String(Math.round(x)),
+    '--startY',
+    String(Math.round(y)),
+    '--distance',
+    String(Math.round(distance)),
+  ]);
+}
+
+function scrollToTestId(testId: string, axis?: 'horizontal'): void {
+  if (axis !== 'horizontal') {
+    runMm([
+      'scroll-to-element',
+      '--testid',
+      testId,
+      '--direction',
+      'down',
+      '--maxAttempts',
+      '8',
+      '--timeout',
+      '20000',
+    ]);
+    return;
+  }
+
+  // The More networks button can be clipped by the horizontal pill scroller.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const output = runMm(['describe-screen']);
+    if (findVisibleTestId(output, [testId])) return;
+    const viewport = getScreenBounds(output);
+    const target = getScreenBounds(output, testId);
+    if (!viewport || !target) break;
+    swipe(
+      'left',
+      viewport.x + viewport.width * 0.8,
+      target.y + target.height / 2,
+      viewport.width * 0.6,
+    );
+  }
+  throw new Error(`Could not reveal ${testId} in the network pills`);
+}
+
+async function clickListItem(
+  testId: string,
+  headerTestId: string,
+): Promise<void> {
+  scrollToTestId(testId);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    // Let inertial scrolling finish before checking the actual tap point.
+    await delay(500);
+    const output = runMm(['describe-screen']);
+    const viewport = getScreenBounds(output);
+    const header = getScreenBounds(output, headerTestId);
+    const row = getScreenBounds(output, testId);
+    if (!viewport || !header || !row) break;
+
+    // mm considers the whole screen visible; the fixed picker header can
+    // occlude an otherwise in-viewport row.
+    const top = header.y + header.height;
+    const list = {
+      ...viewport,
+      y: top,
+      height: viewport.y + viewport.height - top,
+    };
+    if (isCenterInside(row, list)) {
+      clickTestId(testId);
+      return;
+    }
+    if (row.y + row.height / 2 >= top) break;
+    swipe(
+      'down',
+      list.x + list.width / 2,
+      list.y + list.height * 0.3,
+      list.height * 0.4,
+    );
+  }
+  throw new Error(`Could not bring ${testId} clear of the token picker header`);
+}
+
 function createScenarioContext(): ScenarioContext {
+  function findVisible(testIds: readonly string[]): string | null {
+    return findVisibleTestId(runMm(['describe-screen']), testIds);
+  }
+
   return {
     log,
-    clickTestId: (testId) => {
-      runMm(['click', '--testid', testId, '--timeout', '10000']);
-    },
+    clickTestId,
+    clickListItem,
+    scrollToTestId,
     waitForTestId: (testId, timeoutMs) => {
       runMm(['wait-for', '--testid', testId, '--timeout', String(timeoutMs)]);
     },
@@ -187,11 +313,17 @@ function createScenarioContext(): ScenarioContext {
     },
     getExactScreenText: (testId) =>
       extractInteractionText(runMm(['describe-screen']), testId),
-    hasTestId: (testId) => containsTestId(runMm(['describe-screen']), testId),
-    delay: async (durationMs) =>
-      new Promise((resolveDelay) => {
-        setTimeout(resolveDelay, durationMs);
-      }),
+    findVisibleTestId: findVisible,
+    waitForVisibleTestId: async (testIds, timeoutMs) => {
+      const deadline = Date.now() + timeoutMs;
+      do {
+        const found = findVisible(testIds);
+        if (found) return found;
+        await delay(SCREEN_POLL_INTERVAL_MS);
+      } while (Date.now() < deadline);
+      throw new Error(`No visible element for: ${testIds.join(', ')}`);
+    },
+    delay,
     now: Date.now,
     measurePhase: async (name, action): Promise<ScenarioPhase> => {
       markRuntime(`${name}:start`);
@@ -253,7 +385,10 @@ export async function runSwapsPerformanceScenario(
     );
 
     const initialScreen = parseCommandOutput(sessionProbe.stdout);
-    if (containsTestId(initialScreen, LoginViewSelectors.PASSWORD_INPUT)) {
+    const walletLocked = findVisibleTestId(initialScreen, [
+      LoginViewSelectors.PASSWORD_INPUT,
+    ]);
+    if (walletLocked) {
       const walletPassword = process.env.SWAPS_PERF_WALLET_PASSWORD;
       if (!walletPassword) {
         throw new Error(
@@ -270,22 +405,13 @@ export async function runSwapsPerformanceScenario(
         '--timeout',
         '10000',
       ]);
-      runMm([
-        'wait-for',
-        '--testid',
-        scenario.startingTestId,
-        '--timeout',
-        String(MM_COMMAND_TIMEOUT_MS),
-      ]);
+    }
+    await scenarioContext.waitForVisibleTestId(
+      scenario.startingTestIds,
+      walletLocked ? MM_COMMAND_TIMEOUT_MS : 10_000,
+    );
+    if (walletLocked) {
       log('wallet unlocked; starting the measured scenario');
-    } else {
-      runMm([
-        'wait-for',
-        '--testid',
-        scenario.startingTestId,
-        '--timeout',
-        '10000',
-      ]);
     }
 
     preconditions = { walletUnlocked: true };
@@ -302,9 +428,7 @@ export async function runSwapsPerformanceScenario(
     preconditions = result.preconditions;
 
     markRuntime('scenario:complete');
-    await new Promise((resolveDelay) => {
-      setTimeout(resolveDelay, 500);
-    });
+    await delay(500);
     runMm(['describe-screen']);
     runMm(['screenshot', '--name', `${runId}-quote`]);
     log('quote became visible');
