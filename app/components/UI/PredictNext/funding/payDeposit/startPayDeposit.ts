@@ -85,7 +85,8 @@ let starting = false;
 /** Cancels the deposit the screen prepared, if any: the user closed the
  * screen, rejected, or the transfer failed before its route went out. A
  * route that went out may still pay the deposit, so it stays open for the
- * resume path and the Predict API. */
+ * resume path and the Predict API. A deposit the session adopted from a
+ * conflict is not the screen's to cancel: it stays open to resume. */
 const settleUnpaid = async (
   session: PayDepositSession | undefined,
   error: unknown,
@@ -93,7 +94,7 @@ const settleUnpaid = async (
   if (!isUserRejectedError(error, '')) {
     logPayDepositError(error, 'PredictNext: the deposit transfer failed');
   }
-  if (!session?.deposit) {
+  if (!session?.deposit || session.ownsDeposit !== true) {
     return;
   }
   await cancelQuietly(

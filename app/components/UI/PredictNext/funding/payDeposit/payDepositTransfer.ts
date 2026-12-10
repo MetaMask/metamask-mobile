@@ -370,6 +370,9 @@ async function cancelUnlessSettling(
 }
 
 interface ContinueRun {
+  /** Operations this Continue created. With the session's ownership when
+   * Continue started, these are the deposits it may cancel on close. */
+  created: Set<string>;
   transactionId: string;
   deps: PayDepositContinueDeps;
   session: PayDepositSession;
@@ -396,12 +399,21 @@ function buildContinueRun(
     now: deps.now(),
   });
 
-  /** Cancels the deposit when the screen closed while Continue ran. */
+  const created = new Set<string>();
+  const isOwned = (deposit: PredictDepositOperation): boolean =>
+    created.has(deposit.operationId) ||
+    (session.ownsDeposit === true &&
+      session.deposit?.operationId === deposit.operationId);
+
+  /** Cancels the session's own deposit when the screen closed while
+   * Continue ran. A deposit adopted from a conflict stays open. */
   const ensureOpen = async (
     deposit: PredictDepositOperation,
   ): Promise<void> => {
     if (!deps.getSession(transactionId)) {
-      await cancelUnlessSettling(deps, transactionId, deposit);
+      if (isOwned(deposit)) {
+        await cancelUnlessSettling(deps, transactionId, deposit);
+      }
       throw new PayDepositContinueError('dismissed');
     }
     if (isSuperseded()) {
@@ -434,6 +446,7 @@ function buildContinueRun(
   };
 
   return {
+    created,
     transactionId,
     deps,
     session,
@@ -553,6 +566,7 @@ async function openDeposit(
     }
     throw new PayDepositContinueError(failureForPrepareError(error));
   }
+  run.created.add(deposit.operationId);
   // Set before `ensureOpen`, which keeps the deposit when superseded.
   deps.updateSession(transactionId, { ownsDeposit: true });
   await ensureOpen(deposit);

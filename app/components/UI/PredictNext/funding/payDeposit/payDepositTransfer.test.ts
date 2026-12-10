@@ -957,6 +957,27 @@ describe('preparePayDepositTransfer', () => {
     expect(deps.writeTransfer).not.toHaveBeenCalled();
   });
 
+  it('leaves a deposit adopted from a conflict open when the screen closed during Continue', async () => {
+    const { deps, funding } = setup();
+    funding.prepareDeposit.mockRejectedValueOnce(
+      PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+        metadata: { depositOperationId: OPERATION_ID },
+      }),
+    );
+    funding.getDeposit.mockImplementationOnce(async () => {
+      removePayDepositSession(TRANSACTION_ID);
+      return awaitingTransfer();
+    });
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'dismissed',
+    );
+
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(deps.writeTransfer).not.toHaveBeenCalled();
+  });
+
   it('keeps no plan when the transfer could not be written', async () => {
     const { deps } = setup();
     jest.mocked(deps.writeTransfer).mockRejectedValueOnce(new Error('gone'));
