@@ -488,7 +488,7 @@
     "@metamask/sample-controllers": "^6.1.0",
     "@metamask/scure-bip39": "^2.1.1",
     "@metamask/sdk-communication-layer": "0.33.1",
-    "@metamask/seedless-onboarding-controller": "^13.0.1",
+    "@metamask/seedless-onboarding-controller": "^13.0.0",
     "@metamask/selected-network-controller": "^27.1.2",
     "@metamask/sentinel-api-service": "^2.4.0",
     "@metamask/shield-controller": "^7.1.2",
