@@ -3,6 +3,11 @@ import {
   AccountsControllerGetStateAction,
 } from '@metamask/accounts-controller';
 import { ApprovalControllerActions } from '@metamask/approval-controller';
+import type {
+  MultichainTransactionsControllerGetStateAction,
+  MultichainTransactionsControllerStateChange,
+} from '@metamask/multichain-transactions-controller';
+import type { SnapControllerHandleRequestAction } from '@metamask/snaps-controllers';
 import { RemoteFeatureFlagControllerGetStateAction } from '@metamask/remote-feature-flag-controller';
 import {
   NetworkControllerFindNetworkClientIdByChainIdAction,
@@ -87,6 +92,7 @@ export type TransactionControllerInitMessengerActions =
   | KeyringControllerGetStateAction
   | KeyringControllerSignEip7702AuthorizationAction
   | KeyringControllerSignTypedMessageAction
+  | MultichainTransactionsControllerGetStateAction
   | NetworkControllerGetEIP1559CompatibilityAction
   | NetworkControllerGetNetworkClientByIdAction
   | NetworkControllerGetNetworkConfigurationByChainIdAction
@@ -97,6 +103,7 @@ export type TransactionControllerInitMessengerActions =
   | SmartTransactionsControllerGetSmartTransactionByMinedTxHashAction
   | SmartTransactionsControllerSetStatusRefreshIntervalAction
   | SmartTransactionsControllerSubmitSignedTransactionsAction
+  | SnapControllerHandleRequestAction
   | TransactionControllerAddTransactionAction
   | TransactionControllerAddTransactionBatchAction
   | TransactionControllerApproveTransactionsWithSameNonceAction
@@ -114,6 +121,7 @@ export type TransactionControllerInitMessengerActions =
 export type TransactionControllerInitMessengerEvents =
   | BridgeStatusControllerEvents
   | KeyringControllerUnlockEvent
+  | MultichainTransactionsControllerStateChange
   | TransactionControllerStateChangeEvent
   | TransactionControllerTransactionApprovedEvent
   | TransactionControllerTransactionConfirmedEvent
@@ -146,6 +154,7 @@ export function getTransactionControllerInitMessenger(
   rootMessenger.delegate({
     actions: [
       'AccountsController:getSelectedAccount',
+      'AccountsController:getState',
       'ApprovalController:addRequest',
       'ApprovalController:endFlow',
       'ApprovalController:startFlow',
@@ -161,6 +170,7 @@ export function getTransactionControllerInitMessenger(
       'NetworkController:getNetworkConfigurationByChainId',
       'KeyringController:getKeyringForAccount',
       'KeyringController:getState',
+      'MultichainTransactionsController:getState',
       'KeyringController:signEip7702Authorization',
       'KeyringController:signTypedMessage',
       // The Pay submit hook runs on this messenger, and submits Lighter
@@ -172,6 +182,7 @@ export function getTransactionControllerInitMessenger(
       'SmartTransactionsController:getSmartTransactionByMinedTxHash',
       'SmartTransactionsController:setStatusRefreshInterval',
       'SmartTransactionsController:submitSignedTransactions',
+      'SnapController:handleRequest',
       'TransactionController:addTransaction',
       'TransactionController:addTransactionBatch',
       'TransactionController:approveTransactionsWithSameNonce',
@@ -212,6 +223,7 @@ export function getTransactionControllerInitMessenger(
     events: [
       'BridgeStatusController:stateChange',
       'KeyringController:unlock',
+      'MultichainTransactionsController:stateChange',
       'TransactionController:stateChange',
       'TransactionController:transactionApproved',
       'TransactionController:transactionConfirmed',
