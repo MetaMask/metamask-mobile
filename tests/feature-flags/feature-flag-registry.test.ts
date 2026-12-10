@@ -233,8 +233,8 @@ describe('Feature Flag Registry', () => {
       expect(
         getRegistryEntry('earnMoneyEarningHistoryEnabled')?.productionDefault,
       ).toEqual({
-        enabled: false,
-        minimumVersion: '0.0.0',
+        enabled: true,
+        minimumVersion: '8.21.0',
       });
     });
 

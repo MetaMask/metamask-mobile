@@ -69,14 +69,10 @@ class TrendingView {
     );
   }
 
-  /**
-   * Scoped to the active Explore tab: the home perps pills (still mounted
-   * behind Explore) reuse the same testID, so an unscoped match finds them.
-   */
   getPerpRow(symbol: string): Promise<AppiumElement> {
-    return Matchers.getElementIDWithAncestor(
+    return Matchers.getElementByID(
       `${TrendingViewSelectorsIDs.PERPS_ROW_ITEM_PREFIX}${symbol}`,
-      this.activeScrollViewID,
+      0,
     );
   }
 
@@ -191,9 +187,6 @@ class TrendingView {
       {
         direction,
         scrollAmount: 300,
-        // The feed runs under the floating tab bar; a full-height swipe starts
-        // on the bar and the feed never moves.
-        percent: 0.5,
         elemDescription: description,
         ...options,
       },

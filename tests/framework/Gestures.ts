@@ -375,7 +375,6 @@ export default class Gestures {
       },
       scrollableElement,
       maxScrolls,
-      percent: options.percent,
     });
   }
 
