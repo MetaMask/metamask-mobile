@@ -3869,6 +3869,40 @@ describe('leverage exchange prompt', () => {
       }
     });
 
+    it('uses the new exchange max while its market data is still loading after a switch', async () => {
+      installMarkets(20, 50);
+      await openLeverageAtMax(20);
+      await screen.findByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH);
+
+      const getMarkets = jest.mocked(Engine.context.PerpsController.getMarkets);
+      let resolvePending: (
+        markets: ReturnType<typeof ethOnBothExchanges>,
+      ) => void = () => undefined;
+      getMarkets.mockImplementation(
+        async () =>
+          new Promise((resolve) => {
+            resolvePending = resolve;
+          }),
+      );
+
+      fireEvent.press(
+        screen.getByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(getPerpsLeveragePickerItemTestId(50)),
+        ).toBeOnTheScreen(),
+      );
+      expect(
+        screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
+
+      await act(async () => {
+        resolvePending(ethOnBothExchanges(20, 50));
+      });
+    });
+
     it('does not suggest an exchange that does not go higher', async () => {
       installMarkets(20, 20);
       await openLeverageAtMax(20);

@@ -117,6 +117,7 @@ import {
   calculateRoEForPrice,
   getPerpsDisplaySymbol,
   type InputMethod,
+  type MarketInfo,
   type OrderParams,
   type OrderType,
   type PerpsProviderType,
@@ -355,6 +356,11 @@ const useOrderVenueId = (): PerpsProviderType | undefined => {
 };
 
 /** Reports a rejected fire-and-forget promise from this view. */
+const isMarketDataForProvider = (
+  data: MarketInfo | null,
+  providerId: PerpsProviderType | undefined,
+) => !data?.providerId || !providerId || data.providerId === providerId;
+
 const logRejection = (operation: string) => (error: unknown) => {
   const name = `PerpsOrderView.${operation}`;
   Logger.error(ensureError(error, name), {
@@ -738,11 +744,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   // Market data hook with automatic error toast handling (deferred)
 
-  const { marketData, isLoading: isMarketDataLoading } = usePerpsMarketData({
-    asset: isDataReady ? orderForm.asset : '', // Defer until UI renders
-    providerId: orderVenueId,
-    showErrorToast: true,
-  });
+  const { marketData: fetchedMarketData, isLoading: isMarketDataLoading } =
+    usePerpsMarketData({
+      asset: isDataReady ? orderForm.asset : '', // Defer until UI renders
+      providerId: orderVenueId,
+      showErrorToast: true,
+    });
+  const marketData = isMarketDataForProvider(fetchedMarketData, orderVenueId)
+    ? fetchedMarketData
+    : null;
 
   const szDecimals = marketData?.szDecimals ?? defaultSzDecimals ?? null;
   const maxLeverage = marketData?.maxLeverage ?? defaultMaxLeverage ?? null;
@@ -761,7 +771,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       otherVenueProviderId && otherVenueMarket ? otherVenueMarket.symbol : '',
     providerId: otherVenueProviderId,
   });
-  const otherVenueMaxLeverage = otherVenueMarketData?.maxLeverage;
+  const otherVenueMaxLeverage = isMarketDataForProvider(
+    otherVenueMarketData,
+    otherVenueProviderId,
+  )
+    ? otherVenueMarketData?.maxLeverage
+    : undefined;
   const {
     isDismissed: isExchangePromptDismissed,
     dismiss: dismissExchangePrompt,
