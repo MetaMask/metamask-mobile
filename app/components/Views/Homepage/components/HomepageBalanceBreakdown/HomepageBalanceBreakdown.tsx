@@ -36,12 +36,12 @@ const HomepageBalanceBreakdown = ({
   const { openSlice, openRewards } = useHomepageBalanceBreakdownNavigation({
     transactionActiveAbTests,
   });
-  // The Rewards row is a record of what Rewards has earned, not a wallet
+  // The Rewards row is what is still waiting to be claimed, not a wallet
   // balance, so it stays out of the hero total and the allocation percentages.
-  // It shows the lifetime total on purpose, claimed earnings included, so it
-  // can sit beside the Money row that holds what was paid out.
-  const { lifetimeTotalBaseUnits } = useRewardsEarningsStatus();
-  const showRewardsRow = isPositiveBaseUnits(lifetimeTotalBaseUnits);
+  // It leaves out what was already claimed: that money is in the Money row, and
+  // showing it again would count the same funds twice.
+  const { claimableBaseUnits } = useRewardsEarningsStatus();
+  const showRewardsRow = isPositiveBaseUnits(claimableBaseUnits);
   const isWalletHomeOnboardingActive = useSelector(
     selectShouldShowWalletHomeOnboardingSteps,
   );
@@ -84,9 +84,9 @@ const HomepageBalanceBreakdown = ({
               userCurrency={hero.userCurrency}
             />
           ))}
-          {showRewardsRow && lifetimeTotalBaseUnits ? (
+          {showRewardsRow && claimableBaseUnits ? (
             <HomepageBalanceBreakdownRewardsRow
-              lifetimeTotalBaseUnits={lifetimeTotalBaseUnits}
+              claimableBaseUnits={claimableBaseUnits}
               onPress={() => openRewards(SLICE_ORDER.length)}
             />
           ) : null}

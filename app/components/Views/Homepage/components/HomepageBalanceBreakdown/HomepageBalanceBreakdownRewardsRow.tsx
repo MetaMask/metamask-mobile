@@ -18,23 +18,23 @@ import { musdAmount } from '../../../../UI/Rewards/components/Money/Tabs/earning
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 
 export interface HomepageBalanceBreakdownRewardsRowProps {
-  /** Lifetime Rewards earnings, in mUSD base units. */
-  lifetimeTotalBaseUnits: string;
+  /** Rewards earnings that can be claimed now, in mUSD base units. */
+  claimableBaseUnits: string;
   onPress: () => void;
 }
 
 /**
- * Lifetime Rewards earnings under the balance slices, formatted the way the
+ * Claimable Rewards earnings under the balance slices, formatted the way the
  * Rewards earnings card formats its amounts.
  */
 const HomepageBalanceBreakdownRewardsRow = ({
-  lifetimeTotalBaseUnits,
+  claimableBaseUnits,
   onPress,
 }: HomepageBalanceBreakdownRewardsRowProps) => {
   const privacyMode = useSelector(selectPrivacyMode);
   const { colors } = useTheme();
   const label = strings('homepage.sections.rewards');
-  const displayValue = musdAmount(lifetimeTotalBaseUnits);
+  const displayValue = musdAmount(claimableBaseUnits);
 
   return (
     <ListItem

@@ -313,7 +313,7 @@ let mockShowRewardsClaimIndicator = false;
 jest.mock('../../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
   useRewardsEarningsStatus: () => ({
     showClaimIndicator: mockShowRewardsClaimIndicator,
-    lifetimeTotalBaseUnits: undefined,
+    claimableBaseUnits: undefined,
   }),
 }));
 jest.mock(

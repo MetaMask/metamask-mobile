@@ -11,6 +11,7 @@ import { selectSessionProfileId } from '../../../../selectors/identity';
 import type { EarningsSummaryDto } from '../../../../core/Engine/controllers/rewards-money-controller/types';
 import {
   claimRouteOptions,
+  displayClaimTotals,
   showEarningsIndicator,
   type ClaimRouteOptions,
 } from '../utils/claimEarnings';
@@ -24,15 +25,16 @@ export interface RewardsEarningsStatus {
    */
   showClaimIndicator: boolean;
   /**
-   * The summary's `lifetime_total` in mUSD base units: everything earned,
-   * claimed or not. Undefined when there is no summary to read.
+   * The Claimable amount the Earnings tab shows, in mUSD base units: what a
+   * claim would pay now, without what is already claimed, still pending, held
+   * or blocked. Undefined when there is no summary to read.
    */
-  lifetimeTotalBaseUnits: string | undefined;
+  claimableBaseUnits: string | undefined;
 }
 
 const NO_REWARDS_EARNINGS: RewardsEarningsStatus = {
   showClaimIndicator: false,
-  lifetimeTotalBaseUnits: undefined,
+  claimableBaseUnits: undefined,
 };
 
 /**
@@ -49,7 +51,7 @@ export function rewardsEarningsStatus(
   }
   return {
     showClaimIndicator: showEarningsIndicator(summary, options),
-    lifetimeTotalBaseUnits: summary.lifetime_total,
+    claimableBaseUnits: displayClaimTotals(summary).claimable,
   };
 }
 

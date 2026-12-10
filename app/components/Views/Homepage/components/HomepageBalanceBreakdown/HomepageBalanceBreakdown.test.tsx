@@ -285,7 +285,7 @@ describe('HomepageBalanceBreakdown', () => {
     jest.mocked(useBalanceBreakdown).mockReturnValue(breakdown);
     jest.mocked(useRewardsEarningsStatus).mockReturnValue({
       showClaimIndicator: false,
-      lifetimeTotalBaseUnits: undefined,
+      claimableBaseUnits: undefined,
     });
   });
 
@@ -990,7 +990,7 @@ describe('HomepageBalanceBreakdown', () => {
   it('reports a tap on the Rewards row', () => {
     jest.mocked(useRewardsEarningsStatus).mockReturnValue({
       showClaimIndicator: true,
-      lifetimeTotalBaseUnits: '2500000',
+      claimableBaseUnits: '2500000',
     });
     const { getByTestId } = render(<HomepageBalanceBreakdown />);
 

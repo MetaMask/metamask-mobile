@@ -159,7 +159,7 @@ const renderRewardsRow = (summary: EarningsSummaryDto | null) => {
 };
 
 describe('HomepageBalanceBreakdown Rewards row', () => {
-  it('shows the lifetime total as the last row', async () => {
+  it('shows the claimable amount as the last row', async () => {
     renderRewardsRow(CLAIMABLE_EARNINGS_SUMMARY);
 
     await waitFor(() =>
@@ -175,22 +175,42 @@ describe('HomepageBalanceBreakdown Rewards row', () => {
     );
   });
 
-  it('still shows a lifetime total that has all been claimed', async () => {
-    renderRewardsRow(CLAIMED_EARNINGS_SUMMARY);
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
-      ).toHaveTextContent(musdAmount('2500000')),
-    );
-  });
-
   it('is hidden when nothing has been earned', async () => {
     renderRewardsRow(earningsSummaryFixture({ lifetimeTotal: '0' }));
 
     // The Perps row owns the same block, so once it shows the block has rendered.
     await screen.findByTestId(HomepageBalanceBreakdownTestIds.ROW('perps'));
 
+    expect(
+      screen.queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+    ).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ['everything has been claimed', CLAIMED_EARNINGS_SUMMARY],
+    [
+      'the balance is under the claim minimum',
+      earningsSummaryFixture({
+        lifetimeTotal: '500000',
+        claimable: '500000',
+        cashbackClaimable: '500000',
+      }),
+    ],
+    [
+      'the balance is only pending',
+      earningsSummaryFixture({ lifetimeTotal: '3000000', pending: '3000000' }),
+    ],
+    [
+      'the balance is held',
+      earningsSummaryFixture({ lifetimeTotal: '3000000', held: '3000000' }),
+    ],
+  ])('is hidden when %s', async (_name, summary) => {
+    renderRewardsRow(summary);
+
+    await screen.findByTestId(HomepageBalanceBreakdownTestIds.ROW('perps'));
+
+    // The money was already paid out or is not claimable yet: the Money row
+    // holds what was claimed, and Rewards does not repeat it.
     expect(
       screen.queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
     ).not.toBeOnTheScreen();

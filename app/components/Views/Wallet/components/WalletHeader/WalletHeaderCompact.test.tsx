@@ -17,7 +17,7 @@ jest.mock('../../../../UI/Rewards/hooks/useRewardsEarningsStatus');
 
 const rewardsStatus = (showClaimIndicator: boolean) => ({
   showClaimIndicator,
-  lifetimeTotalBaseUnits: showClaimIndicator ? '2000000' : undefined,
+  claimableBaseUnits: showClaimIndicator ? '2000000' : undefined,
 });
 
 const defaultProps: WalletHeaderCompactProps = {

@@ -93,7 +93,7 @@ describe('rewardsEarningsStatus', () => {
   it('shows nothing without a summary', () => {
     const empty = {
       showClaimIndicator: false,
-      lifetimeTotalBaseUnits: undefined,
+      claimableBaseUnits: undefined,
     };
 
     expect(rewardsEarningsStatus(null)).toEqual(empty);
@@ -107,30 +107,46 @@ describe('rewardsEarningsStatus', () => {
 
     expect(status).toEqual({
       showClaimIndicator: true,
-      lifetimeTotalBaseUnits: ONE_DOLLAR,
+      claimableBaseUnits: ONE_DOLLAR,
     });
   });
 
-  it('reports the lifetime total without the indicator under the minimum', () => {
+  it('reports nothing claimable under the claim minimum', () => {
     const status = rewardsEarningsStatus(
       summary({ cashback: UNDER_DOLLAR, lifetime: UNDER_DOLLAR }),
     );
 
+    // The Earnings tab shows this as Pending, so the row does not count it.
     expect(status).toEqual({
       showClaimIndicator: false,
-      lifetimeTotalBaseUnits: UNDER_DOLLAR,
+      claimableBaseUnits: '0',
     });
   });
 
-  it('reports the lifetime total whatever has been claimed', () => {
+  it('reports nothing claimable once everything has been claimed', () => {
     const status = rewardsEarningsStatus(
       summary({ claimed: '3000000', lifetime: '3000000' }),
     );
 
     expect(status).toEqual({
       showClaimIndicator: false,
-      lifetimeTotalBaseUnits: '3000000',
+      claimableBaseUnits: '0',
     });
+  });
+
+  it('leaves claimed, pending, held and blocked amounts out of the claimable amount', () => {
+    const status = rewardsEarningsStatus(
+      summary({
+        cashback: ONE_DOLLAR,
+        claimed: '3000000',
+        pending: '2000000',
+        held: '4000000',
+        blocked: '5000000',
+        lifetime: '15000000',
+      }),
+    );
+
+    expect(status.claimableBaseUnits).toBe(ONE_DOLLAR);
   });
 
   it('lights the indicator when an open income route is held for tax', () => {
@@ -220,7 +236,7 @@ describe('useRewardsEarningsStatus', () => {
     expect(useClaimMechanisms).toHaveBeenCalledWith(undefined);
     expect(result.current).toEqual({
       showClaimIndicator: false,
-      lifetimeTotalBaseUnits: undefined,
+      claimableBaseUnits: undefined,
     });
   });
 
@@ -231,7 +247,7 @@ describe('useRewardsEarningsStatus', () => {
 
     expect(useEarningsSummary).toHaveBeenCalledWith(undefined);
     expect(useClaimMechanisms).toHaveBeenCalledWith(undefined);
-    expect(result.current.lifetimeTotalBaseUnits).toBeUndefined();
+    expect(result.current.claimableBaseUnits).toBeUndefined();
   });
 
   it('shows nothing before a summary is stored', () => {
@@ -239,7 +255,7 @@ describe('useRewardsEarningsStatus', () => {
 
     expect(result.current).toEqual({
       showClaimIndicator: false,
-      lifetimeTotalBaseUnits: undefined,
+      claimableBaseUnits: undefined,
     });
   });
 
@@ -251,7 +267,7 @@ describe('useRewardsEarningsStatus', () => {
 
     expect(result.current).toEqual({
       showClaimIndicator: true,
-      lifetimeTotalBaseUnits: ONE_DOLLAR,
+      claimableBaseUnits: ONE_DOLLAR,
     });
   });
 
@@ -272,6 +288,7 @@ describe('useRewardsEarningsStatus', () => {
     });
 
     expect(result.current.showClaimIndicator).toBe(false);
-    expect(result.current.lifetimeTotalBaseUnits).toBe(ONE_DOLLAR);
+    // Held for tax is not claimable, so it is not in the amount either.
+    expect(result.current.claimableBaseUnits).toBe('0');
   });
 });

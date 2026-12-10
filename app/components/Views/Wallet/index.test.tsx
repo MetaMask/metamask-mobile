@@ -450,7 +450,7 @@ jest.mock('../../../hooks/usePrefetchMoneyAccountPlusSubscriptions', () => ({
 jest.mock('../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
   useRewardsEarningsStatus: jest.fn(() => ({
     showClaimIndicator: false,
-    lifetimeTotalBaseUnits: undefined,
+    claimableBaseUnits: undefined,
   })),
 }));
 
