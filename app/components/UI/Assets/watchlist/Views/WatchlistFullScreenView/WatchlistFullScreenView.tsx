@@ -752,8 +752,8 @@ const MixedWatchlistFullScreenView = (): React.JSX.Element => {
           hasWatchlist={hasWatchlist}
           onAddPress={handleAddToken}
           tokenDetailsSource={TokenDetailsSource.WatchlistFullscreen}
-          rowTwClassName="px-4"
-          headerTwClassName="mb-1 px-4 pt-2"
+          rowClassName="px-4"
+          headerClassName="mb-1 px-4 pt-2"
           onPerpPress={handlePerpPress}
           onAddPerpPress={handleAddPerp}
           canUseLivePerpsPrices={canUseLivePerpsPrices}

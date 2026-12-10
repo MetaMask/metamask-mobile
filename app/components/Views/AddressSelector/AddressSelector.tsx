@@ -131,7 +131,6 @@ const AddressSelector = () => {
           chainId={item.scope}
           networkName={item.networkName}
           address={item.account.address}
-          // @ts-expect-error MultichainAddressRow doesn't have twClassName in types
           className="gap-4 p-0"
         />
       </ListItemSelect>
