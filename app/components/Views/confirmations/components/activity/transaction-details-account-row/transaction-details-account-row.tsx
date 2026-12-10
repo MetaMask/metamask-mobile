@@ -103,11 +103,12 @@ export function TransactionDetailsAccountRow() {
 
   if (isInflowFromService || isOutflowToService) {
     const address = isInflowFromService ? from : (moneyAddress ?? from);
-    const label = isInflowFromService
-      ? hasTransactionType(transactionMeta, PERPS_WITHDRAW_TYPES)
+    let label = strings('transaction_details.label.money_account');
+    if (isInflowFromService) {
+      label = hasTransactionType(transactionMeta, PERPS_WITHDRAW_TYPES)
         ? strings('transaction_details.label.perps_account')
-        : strings('transaction_details.label.predictions_account')
-      : strings('transaction_details.label.money_account');
+        : strings('transaction_details.label.predictions_account');
+    }
 
     const icon = isOutflowToService ? (
       <View style={iconStyles.moneyIconWrapper}>

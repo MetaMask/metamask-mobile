@@ -10,6 +10,7 @@ import {
   LIGHTER_USDC_DEPOSIT_ASSET_INDEX,
   buildLighterUsdcDepositTransaction,
   getLighterUsdcDepositAmountCalls,
+  getLighterUsdcDepositCalldataAmount,
   isLighterAccountCreationDeposit,
   userHasLighterAccount,
 } from './lighter-usdc-deposit';
@@ -271,5 +272,43 @@ describe('getLighterUsdcDepositAmountCalls', () => {
     expect(calls).toStrictEqual([
       { nestedTransactionIndex: 0, transactionData: updated.deposit.data },
     ]);
+  });
+});
+
+describe('getLighterUsdcDepositCalldataAmount', () => {
+  it('extracts the USDC base-unit amount from nested deposit calldata', () => {
+    const built = buildLighterUsdcDepositTransaction(USER, 42_500_000n);
+
+    expect(
+      getLighterUsdcDepositCalldataAmount({
+        nestedTransactions: [built.approve, built.deposit],
+      } as never),
+    ).toBe('42500000');
+  });
+
+  it('extracts the USDC base-unit amount from txParams.data', () => {
+    const built = buildLighterUsdcDepositTransaction(USER, 12_000_000n);
+
+    expect(
+      getLighterUsdcDepositCalldataAmount({
+        txParams: { data: built.deposit.data },
+      } as never),
+    ).toBe('12000000');
+  });
+
+  it('returns undefined when no deposit call is present', () => {
+    expect(
+      getLighterUsdcDepositCalldataAmount({
+        txParams: { data: '0xa9059cbb' },
+      } as never),
+    ).toBeUndefined();
+  });
+
+  it('ignores malformed calldata matching the deposit selector', () => {
+    expect(
+      getLighterUsdcDepositCalldataAmount({
+        nestedTransactions: [{ data: '0x8a857083deadbeef' }],
+      } as never),
+    ).toBeUndefined();
   });
 });

@@ -10,7 +10,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import {
-  TransactionType,
   hasTransactionType,
   type MetamaskPayMetadata,
 } from '@metamask/transaction-controller';
@@ -66,11 +65,7 @@ import {
   resolvePerpsTransactionOrderType,
 } from '../../../../UI/Perps/utils/orderUtils';
 import { resolvePerpsOrderStatusLabel } from '../../../../UI/ActivityListItemRow/titleLabels';
-
-const LIGHTER_DEPOSIT_TYPES: TransactionType[] = [
-  TransactionType.perpsLighterDeposit,
-  TransactionType.perpsLighterDepositAndOrder,
-];
+import { PERPS_LIGHTER_DEPOSIT_TYPES } from '../../../../../util/transactions/perps';
 
 /**
  * The local row's activity status in the terms the step timeline speaks. A
@@ -413,7 +408,7 @@ function usePerpsDepositTimelineConfig(item: PerpsActivityListItem) {
   const networkName = useActivityNetworkName(item.chainId);
   const isLighterOrNonArbitrum =
     (localTx !== undefined &&
-      hasTransactionType(localTx, LIGHTER_DEPOSIT_TYPES)) ||
+      hasTransactionType(localTx, PERPS_LIGHTER_DEPOSIT_TYPES)) ||
     (item.chainId !== arbitrumMainnetCaipChainId &&
       item.chainId !== arbitrumTestnetCaipChainId);
 

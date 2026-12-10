@@ -14,6 +14,7 @@ import {
 } from './transactionTransforms';
 import { getTokenTransferData } from '../../../Views/confirmations/utils/transaction-pay';
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
+import { buildLighterUsdcDepositTransaction } from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
 import {
   OrderFill,
   type OrdinaryOrderType,
@@ -3147,6 +3148,59 @@ describe('transactionTransforms', () => {
 
       expect(result[0].title).toBe('Deposit');
       expect(result[0].depositWithdrawal?.amountNumber).toBe(0);
+    });
+
+    it('prefers Lighter deposit calldata over stale requiredAssets when both are present', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+      const built = buildLighterUsdcDepositTransaction(
+        '0x1111111111111111111111111111111111111111',
+        50_000_000n,
+      );
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          nestedTransactions: [built.approve, built.deposit],
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840', // stale 25 USDC
+              standard: 'erc20',
+            },
+          ],
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0]).toMatchObject({
+        chainId: 'eip155:1',
+        title: 'Deposited 50.00 USDC',
+        depositWithdrawal: {
+          amount: '+$50.00',
+          amountNumber: 50,
+        },
+      });
+    });
+
+    it('falls back to requiredAssets when Lighter deposit calldata is malformed', () => {
+      mockGetTokenTransferData.mockReturnValue(undefined);
+
+      const result = transformWalletPerpsDepositsToTransactions([
+        createMockTx({
+          chainId: '0x1',
+          nestedTransactions: [{ data: '0x8a857083deadbeef' }],
+          requiredAssets: [
+            {
+              address: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+              amount: '0x17d7840',
+              standard: 'erc20',
+            },
+          ],
+          type: TransactionType.perpsLighterDeposit,
+        }),
+      ] as never);
+
+      expect(result[0].depositWithdrawal?.amountNumber).toBe(25);
     });
   });
 

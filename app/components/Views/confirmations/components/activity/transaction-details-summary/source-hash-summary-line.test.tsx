@@ -188,29 +188,35 @@ describe('SourceHashSummaryLine', () => {
     ).toBeDefined();
   });
 
-  it('renders perps-withdraw title with USDC and Arbitrum network', () => {
-    useNetworkNameMock.mockImplementation((chainId?: Hex) =>
-      chainId === '0xa4b1' ? 'Arbitrum' : 'Monad',
-    );
+  it.each<[TransactionType, Hex, string]>([
+    [TransactionType.perpsWithdraw, '0xa4b1', 'Arbitrum'],
+    [TransactionType.perpsLighterWithdraw, '0x1', 'Ethereum'],
+  ])(
+    'renders %s title with USDC and %s network',
+    (type, chainId, networkName) => {
+      useNetworkNameMock.mockImplementation((id?: Hex) =>
+        id === chainId ? networkName : 'Monad',
+      );
 
-    const { getByText } = render({
-      id: 'parent-id',
-      chainId: '0xa4b1' as Hex,
-      submittedTime: 1755719285723,
-      type: TransactionType.perpsWithdraw,
-      metamaskPay: {
-        tokenAddress: '0xmusd' as Hex,
-        chainId: '0xmonad' as Hex,
-      },
-    } as Partial<TransactionMeta>);
+      const { getByText } = render({
+        id: 'parent-id',
+        chainId,
+        submittedTime: 1755719285723,
+        type,
+        metamaskPay: {
+          tokenAddress: '0xmusd' as Hex,
+          chainId: '0xmonad' as Hex,
+        },
+      } as Partial<TransactionMeta>);
 
-    expect(
-      getByText(
-        strings('transaction_details.summary_title.bridge_send', {
-          sourceSymbol: 'USDC',
-          sourceChain: 'Arbitrum',
-        }),
-      ),
-    ).toBeDefined();
-  });
+      expect(
+        getByText(
+          strings('transaction_details.summary_title.bridge_send', {
+            sourceSymbol: 'USDC',
+            sourceChain: networkName,
+          }),
+        ),
+      ).toBeDefined();
+    },
+  );
 });

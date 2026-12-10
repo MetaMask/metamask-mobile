@@ -2,7 +2,6 @@ import { BigNumber } from 'bignumber.js';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   TransactionMeta,
-  TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
@@ -34,16 +33,15 @@ import {
 import { getTokenTransferData } from '../../../Views/confirmations/utils/transaction-pay';
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
 import { calcTokenAmount } from '../../../../util/transactions';
+import {
+  PERPS_LIGHTER_DEPOSIT_TYPES,
+  PERPS_LIGHTER_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
 import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
-
-const LIGHTER_DEPOSIT_TYPES: TransactionType[] = [
-  TransactionType.perpsLighterDeposit,
-  TransactionType.perpsLighterDepositAndOrder,
-];
-
-const LIGHTER_WITHDRAW_TYPES: TransactionType[] = [
-  TransactionType.perpsLighterWithdraw,
-];
+import {
+  LIGHTER_USDC_DECIMALS,
+  getLighterUsdcDepositCalldataAmount,
+} from '../../../Views/confirmations/temp-lighter/lighter-usdc-deposit';
 
 /**
  * Determines the direction category for aggregation purposes.
@@ -1102,10 +1100,20 @@ function getErc20TransferAmount(tx: TransactionMeta): BigNumber {
 }
 
 function resolveLighterDepositAmount(tx: TransactionMeta): BigNumber {
+  const calldataAmount = getLighterUsdcDepositCalldataAmount(tx);
+  if (calldataAmount) {
+    const amount = new BigNumber(
+      calcTokenAmount(calldataAmount, LIGHTER_USDC_DECIMALS).toString(),
+    );
+    if (amount.isFinite() && amount.gt(0)) {
+      return amount;
+    }
+  }
+
   const requiredAmount = tx.requiredAssets?.[0]?.amount;
   if (requiredAmount) {
     const amount = new BigNumber(
-      calcTokenAmount(requiredAmount, ARBITRUM_USDC.decimals).toString(),
+      calcTokenAmount(requiredAmount, LIGHTER_USDC_DECIMALS).toString(),
     );
     if (amount.isFinite() && amount.gt(0)) {
       return amount;
@@ -1135,7 +1143,7 @@ export function transformWalletPerpsDepositsToTransactions(
   transactions: TransactionMeta[],
 ): PerpsTransaction[] {
   return transactions.map((tx) => {
-    const isLighter = hasTransactionType(tx, LIGHTER_DEPOSIT_TYPES);
+    const isLighter = hasTransactionType(tx, PERPS_LIGHTER_DEPOSIT_TYPES);
     const amountBN = isLighter
       ? resolveLighterDepositAmount(tx)
       : getErc20TransferAmount(tx);
@@ -1252,7 +1260,7 @@ export function walletPerpsWithdrawalsToRequests(
           )
         : new BigNumber(0);
     const chainId =
-      tx.chainId && hasTransactionType(tx, LIGHTER_WITHDRAW_TYPES)
+      tx.chainId && hasTransactionType(tx, PERPS_LIGHTER_WITHDRAW_TYPES)
         ? toEvmCaipChainId(tx.chainId)
         : undefined;
 

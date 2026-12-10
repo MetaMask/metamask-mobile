@@ -12,9 +12,33 @@ import { POLYGON_PUSD } from '../../../constants/predict';
 import { getTokenDisplaySymbol } from '../../../../../UI/Earn/constants/musd';
 import { TransactionSummaryLine } from './transaction-summary-line';
 import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
+import { PERPS_WITHDRAW_TYPES } from '../../../../../../util/transactions/perps';
 
 const HYPERLIQUID_EXPLORER_URL = 'https://app.hyperliquid.xyz/explorer/tx';
 const HYPERLIQUID_EXPLORER_NAME = 'Hyperliquid';
+const LIGHTER_NETWORK_NAME = 'Lighter';
+
+const PERPS_DEPOSIT_TARGETS: Partial<
+  Record<
+    TransactionType,
+    {
+      chainId?: Hex;
+      explorerName?: string;
+      explorerUrl?: string;
+      networkName: string;
+    }
+  >
+> = {
+  [TransactionType.perpsDeposit]: {
+    chainId: CHAIN_IDS.ARBITRUM,
+    explorerName: HYPERLIQUID_EXPLORER_NAME,
+    explorerUrl: HYPERLIQUID_EXPLORER_URL,
+    networkName: HYPERLIQUID_EXPLORER_NAME,
+  },
+  [TransactionType.perpsLighterDeposit]: {
+    networkName: LIGHTER_NETWORK_NAME,
+  },
+};
 
 export function ReceiveSummaryLine({
   transactionMeta,
@@ -25,9 +49,9 @@ export function ReceiveSummaryLine({
   const sourceChainId = metamaskPay?.chainId;
   const sourceTokenAddress = metamaskPay?.tokenAddress;
 
-  const isPerpsDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.perpsDeposit,
-  ]);
+  const perpsDepositTarget = Object.entries(PERPS_DEPOSIT_TARGETS).find(
+    ([type]) => hasTransactionType(transactionMeta, [type as TransactionType]),
+  )?.[1];
 
   const isPredictDeposit = hasTransactionType(transactionMeta, [
     TransactionType.predictDeposit,
@@ -37,9 +61,10 @@ export function ReceiveSummaryLine({
     TransactionType.predictWithdraw,
   ]);
 
-  const isPerpsWithdraw = hasTransactionType(transactionMeta, [
-    TransactionType.perpsWithdraw,
-  ]);
+  const isPerpsWithdraw = hasTransactionType(
+    transactionMeta,
+    PERPS_WITHDRAW_TYPES,
+  );
 
   const targetNetworkName = useNetworkName(targetChainId);
   const sourceNetworkName = useNetworkName(sourceChainId ?? '0x0');
@@ -53,10 +78,10 @@ export function ReceiveSummaryLine({
   let finalTargetNetworkName: string | undefined = targetNetworkName;
   let receiveChainId: Hex = targetChainId;
 
-  if (isPerpsDeposit) {
+  if (perpsDepositTarget) {
     targetSymbol = 'USDC';
-    finalTargetNetworkName = 'Hyperliquid';
-    receiveChainId = CHAIN_IDS.ARBITRUM;
+    finalTargetNetworkName = perpsDepositTarget.networkName;
+    receiveChainId = perpsDepositTarget.chainId ?? targetChainId;
   } else if (isPerpsWithdraw) {
     targetSymbol = 'mUSD';
     finalTargetNetworkName = sourceNetworkName;
@@ -80,11 +105,13 @@ export function ReceiveSummaryLine({
       : strings('transaction_details.summary_title.bridge_receive_loading');
 
   const explorerUrl =
-    isPerpsDeposit && transactionMeta.hash
-      ? `${HYPERLIQUID_EXPLORER_URL}/${transactionMeta.hash}`
+    perpsDepositTarget?.explorerUrl && transactionMeta.hash
+      ? `${perpsDepositTarget.explorerUrl}/${transactionMeta.hash}`
       : undefined;
 
-  const explorerName = explorerUrl ? HYPERLIQUID_EXPLORER_NAME : undefined;
+  const explorerName = explorerUrl
+    ? perpsDepositTarget?.explorerName
+    : undefined;
 
   return (
     <TransactionSummaryLine
