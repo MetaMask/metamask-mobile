@@ -3,8 +3,6 @@
  * #40276 (device region in the formatting locale) and core #12012
  * (`userCurrency`). Expected values come from plain `Intl` for the locale each
  * combination should resolve to, never from the code under test.
- *
- * Set MATRIX_OUT=/path/file.json to also write every row for the report.
  */
 jest.mock('../../../locales/i18n', () => ({
   __esModule: true,
@@ -23,8 +21,6 @@ jest.mock('../../../locales/i18n', () => ({
   },
 }));
 
-// eslint-disable-next-line import-x/no-nodejs-modules -- writes the report when MATRIX_OUT is set
-import { writeFileSync } from 'fs';
 import React from 'react';
 import { AppState } from 'react-native';
 import { Provider } from 'react-redux';
@@ -133,14 +129,6 @@ const signOf = (formatted: string): string =>
 const NAMED_USD = new Set(['US$', '$US', 'USD']);
 const NAMED_USD_IN_TEXT = /US\$|\$[\s\u00a0\u202f]?US|USD/u;
 
-const decimalSeparator = (
-  locale: string,
-  options: Intl.NumberFormatOptions,
-): string | undefined =>
-  new Intl.NumberFormat(locale, options)
-    .formatToParts(1.5)
-    .find((part) => part.type === 'decimal')?.value;
-
 interface Row {
   language: string;
   region: string | null;
@@ -153,11 +141,7 @@ interface Row {
   eur: string;
   number: string;
   date: string;
-  usdStyle: 'symbol' | 'code' | 'other';
-  mixedSeparators: boolean;
 }
-
-const rows: Row[] = [];
 
 const combos = LANGUAGES.flatMap((language) =>
   REGIONS.flatMap((region) =>
@@ -166,12 +150,6 @@ const combos = LANGUAGES.flatMap((language) =>
 );
 
 describe('formatting matrix: language × device region × user currency', () => {
-  afterAll(() => {
-    if (process.env.MATRIX_OUT) {
-      writeFileSync(process.env.MATRIX_OUT, JSON.stringify(rows, null, 2));
-    }
-  });
-
   it.each(combos)(
     '$language / $region / $userCurrency',
     ({ language, region, userCurrency }) => {
@@ -193,19 +171,8 @@ describe('formatting matrix: language × device region × user currency', () => 
         eur: f.formatCurrency(AMOUNT, 'EUR'),
         number: f.formatNumber(1234567.5),
         date: f.formatDateTime(DATE, { timeZone: 'UTC' }),
-        usdStyle: 'other',
-        mixedSeparators:
-          decimalSeparator(want, {}) !==
-          decimalSeparator(want, { style: 'currency', currency: 'USD' }),
       };
       const usdSign = signOf(row.usd);
-      row.usdStyle =
-        usdSign === 'USD'
-          ? 'code'
-          : NAMED_USD.has(usdSign)
-            ? 'symbol'
-            : 'other';
-      rows.push(row);
 
       // #40276: language + device region, number and date layout follow it.
       expect(locale).toBe(want);
@@ -236,6 +203,14 @@ describe('formatting matrix: language × device region × user currency', () => 
 });
 
 describe('useFormatters reads the currency picked in Settings', () => {
+  it('keeps the CA$ sign when the user currency is not known yet', () => {
+    setDevice('en', 'US');
+
+    const result = getFormatters('en-US', undefined).formatCurrency(100, 'CAD');
+
+    expect(result).toBe('CA$100.00');
+  });
+
   it('names USD for a CAD user and keeps their own currency narrow', () => {
     setDevice('en', 'US');
     const store = configureStore({

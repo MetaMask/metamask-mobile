@@ -1,4 +1,4 @@
-import { useContext, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useSyncExternalStore } from 'react';
 import { ReactReduxContext } from 'react-redux';
 import { createFormatters, type Formatters } from '@metamask/client-utils';
 import I18n from '../../../locales/i18n';
@@ -24,7 +24,7 @@ export const getLocaleLanguageCode = () => getAppLocale().split('-')[0];
 
 const formattersByKey = new Map<string, Formatters>();
 
-// No store yet (app start, unit tests) means no user currency, so output stays as before.
+// No store yet (app start, unit tests) means no user currency.
 const getStoreUserCurrency = (): string | undefined => {
   try {
     return selectCurrentCurrency(ReduxService.store.getState());
@@ -48,11 +48,12 @@ export function getFormatters(
   const key = `${locale}|${userCurrency ?? ''}`;
   let formatters = formattersByKey.get(key);
   if (!formatters) {
-    formatters = createFormatters({
-      locale,
-      currencyDisplay: 'narrowSymbol',
-      userCurrency,
-    });
+    // Without a user currency nothing can name a shared sign, so keep Intl's default (CA$).
+    formatters = createFormatters(
+      userCurrency
+        ? { locale, currencyDisplay: 'narrowSymbol', userCurrency }
+        : { locale },
+    );
     formattersByKey.set(key, formatters);
   }
   return formatters;
@@ -62,9 +63,13 @@ const noStoreSubscribe = (): (() => void) => () => undefined;
 
 function useUserCurrency(): string | undefined {
   const store = useContext(ReactReduxContext)?.store;
-  return useSyncExternalStore(
-    store ? (listener) => store.subscribe(listener) : noStoreSubscribe,
-    () => (store ? selectCurrentCurrency(store.getState()) : undefined),
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      store ? store.subscribe(listener) : noStoreSubscribe(),
+    [store],
+  );
+  return useSyncExternalStore(subscribe, () =>
+    store ? selectCurrentCurrency(store.getState()) : undefined,
   );
 }
 
