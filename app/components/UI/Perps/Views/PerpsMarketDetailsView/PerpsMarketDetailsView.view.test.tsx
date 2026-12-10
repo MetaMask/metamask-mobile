@@ -491,40 +491,57 @@ describe('PerpsMarketDetailsView', () => {
       const hyperliquidMarket = twoVenueEth('hyperliquid');
       const lighterMarket = twoVenueEth('lighter');
       const scenario = perpsTwoExchangeState('sameMarketOnBoth');
-      renderPerpsMarketDetailsView({
-        ...scenario,
-        overrides: eligibleOverrides(scenario.overrides),
-        initialParams: { market: hyperliquidMarket, providerId: 'hyperliquid' },
-        streamOverrides: {
-          ...scenario.streamOverrides,
-          marketData: [hyperliquidMarket, lighterMarket],
-        },
-      });
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      try {
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: {
+            market: hyperliquidMarket,
+            providerId: 'hyperliquid',
+          },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            marketData: [hyperliquidMarket, lighterMarket],
+          },
+        });
 
-      const banner = await screen.findByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
-      );
-      expect(
-        within(banner).getByText(PROVIDER_DISPLAY_INFO.lighter.name, {
-          exact: false,
-        }),
-      ).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(
-          PerpsOtherExchangePositionBannerSelectorsIDs.VIEW_POSITION,
-        ),
-      );
-
-      const row = await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
-      expect(
-        within(row).getByText(PROVIDER_DISPLAY_INFO.lighter.name),
-      ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(
+        const banner = await screen.findByTestId(
           PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
-        ),
-      ).not.toBeOnTheScreen();
+        );
+        expect(
+          within(banner).getByText(PROVIDER_DISPLAY_INFO.lighter.name, {
+            exact: false,
+          }),
+        ).toBeOnTheScreen();
+
+        fireEvent.press(
+          screen.getByTestId(
+            PerpsOtherExchangePositionBannerSelectorsIDs.VIEW_POSITION,
+          ),
+        );
+
+        const row = await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+        expect(
+          within(row).getByText(PROVIDER_DISPLAY_INFO.lighter.name),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(
+            PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER,
+          ),
+        ).not.toBeOnTheScreen();
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              interaction_type: PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
+              provider: 'lighter',
+              asset: 'ETH',
+            }),
+          }),
+        );
+      } finally {
+        trackEventSpy.mockRestore();
+      }
     });
 
     it('shows the row when a filtered markets list routes only one venue', async () => {

@@ -483,11 +483,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     !isOtherExchangeBannerDismissed
       ? otherVenueMarket
       : undefined;
-  const handleViewOtherExchangePosition = useCallback(() => {
-    if (!otherVenueMarket?.providerId) return;
-    selectVenue(otherVenueMarket.providerId);
-  }, [otherVenueMarket, selectVenue]);
-
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
   );
@@ -521,6 +516,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     },
     [rowMarket?.symbol, selectVenue, track],
   );
+  const handleViewOtherExchangePosition = useCallback(() => {
+    if (!otherVenueMarket?.providerId) return;
+    handleTradeOnSelect(otherVenueMarket.providerId);
+  }, [handleTradeOnSelect, otherVenueMarket]);
 
   // About section: fires displayed (on render) + viewed (on scroll into view)
   // analytics and gates the section's visibility on an available description.
