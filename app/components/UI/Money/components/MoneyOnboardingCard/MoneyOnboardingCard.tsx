@@ -70,9 +70,13 @@ const MoneyOnboardingCard = ({
   });
 
   const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
-  const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance();
+  const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance({
+    // Money Home owns the balance timer for this shared query key.
+    refetchInterval: false,
+  });
   // Money home's positions query owns this key, including the offline pause.
   const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: false,
     positionsRefetchInterval: false,
   });
   const showApy = isPositiveNumber(apyPercent);

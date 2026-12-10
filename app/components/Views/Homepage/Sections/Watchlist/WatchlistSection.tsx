@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useCallback,
+  useContext,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -38,6 +39,7 @@ import { TokenDetailsSource } from '../../../../UI/TokenDetails/constants/consta
 import { strings } from '../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Routes from '../../../../../constants/navigation/Routes';
 import useHomeViewedEvent, {
   HomeSectionNames,
@@ -279,7 +281,7 @@ const LegacyWatchlistSection = forwardRef<
               token={token}
               position={index}
               tokenDetailsSource={TokenDetailsSource.WatchlistHomepage}
-              twClassName="-mx-4 w-auto px-4"
+              className="-mx-4 w-auto px-4"
             />
           </WatchlistAnimatedRow>
         ))}
@@ -318,6 +320,8 @@ const MixedWatchlistSection = forwardRef<
     isInitialLoading,
     refresh,
   } = useUnifiedWatchlist();
+  const isTabSelected = useContext(TabSelectionContext) ?? true;
+  const canUseFocusedLivePerpsPrices = canUseLivePerpsPrices && isTabSelected;
   const { data: suggestedPool, isLoading: isSuggestedLoading } =
     useSuggestedWatchlistItemsQuery({ enabled: canFetchSuggestions });
   const {
@@ -411,7 +415,7 @@ const MixedWatchlistSection = forwardRef<
                   position={index}
                   tokenDetailsSource={TokenDetailsSource.WatchlistHomepage}
                   showTypeTag
-                  twClassName="-mx-4 w-auto px-4"
+                  className="-mx-4 w-auto px-4"
                 />
               </WatchlistAnimatedRow>
             );
@@ -426,7 +430,7 @@ const MixedWatchlistSection = forwardRef<
                     removeFromWatchlist(item.symbol).catch(() => undefined);
                   }}
                   showTypeTag
-                  twClassName="-mx-4 w-auto px-4"
+                  className="-mx-4 w-auto px-4"
                 />
               </WatchlistAnimatedRow>
             );
@@ -439,8 +443,8 @@ const MixedWatchlistSection = forwardRef<
                 compact
                 showBadge={false}
                 showTypeTag
-                enableLivePrices={canUseLivePerpsPrices}
-                twClassName="-mx-4 w-auto px-4"
+                enableLivePrices={canUseFocusedLivePerpsPrices}
+                className="-mx-4 w-auto px-4"
                 onPress={handlePerpPress}
               />
             </WatchlistAnimatedRow>
@@ -456,7 +460,7 @@ const MixedWatchlistSection = forwardRef<
             onAddPerpPress={(market) => {
               handleAddPerpPress(market).catch(() => undefined);
             }}
-            canUseLivePerpsPrices={canUseLivePerpsPrices}
+            canUseLivePerpsPrices={canUseFocusedLivePerpsPrices}
             enableMotion={canUseMotion}
             showTypeTag
           />

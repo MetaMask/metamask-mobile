@@ -21,7 +21,7 @@ import RotatingTraderStat from './RotatingTraderStat';
 import XTrustMark from './XTrustMark';
 import ProfileVerifiedBadge from './ProfileVerifiedBadge';
 import {
-  buildInlineTraderStatLine,
+  buildInlineTraderStatLabels,
   buildTraderStatLabels,
 } from '../utils/traderStats';
 import FeedPostAge from './FeedPostAge';
@@ -54,7 +54,8 @@ export interface SocialTraderIdentityRowProps {
    */
   now?: number;
   testIDs?: SocialTraderIdentityRowTestIds;
-  twClassName?: string;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
   /** Post content, stacked under the header and aligned with the handle. */
   children?: React.ReactNode;
 }
@@ -75,7 +76,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
   statDisplay = 'rotating',
   now,
   testIDs,
-  twClassName,
+  className,
   children,
 }) => {
   const tw = useTailwind();
@@ -83,8 +84,8 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
     () => (statDisplay === 'rotating' ? buildTraderStatLabels(author) : []),
     [author, statDisplay],
   );
-  const inlineStatLine = useMemo(
-    () => (statDisplay === 'inline' ? buildInlineTraderStatLine(author) : ''),
+  const inlineStatLabels = useMemo(
+    () => (statDisplay === 'inline' ? buildInlineTraderStatLabels(author) : []),
     [author, statDisplay],
   );
 
@@ -147,20 +148,41 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
         />
       </Box>
       {statDisplay === 'inline' ? (
-        inlineStatLine ? (
-          <Box className="overflow-hidden">
-            <Text
-              variant={TextVariant.BodyXs}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextAlternative}
-              numberOfLines={1}
-              testID={
-                testIDs?.traderStat ??
-                SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
-              }
-            >
-              {inlineStatLine}
-            </Text>
+        inlineStatLabels.length > 0 ? (
+          // Separate texts with a gap, not one joined string: a plain space
+          // leaves the dot touching a negative P&L's minus sign.
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={2}
+            className="overflow-hidden"
+            testID={
+              testIDs?.traderStat ??
+              SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
+            }
+          >
+            {inlineStatLabels.map((label, index) => (
+              <React.Fragment key={label}>
+                {index > 0 ? (
+                  <Text
+                    variant={TextVariant.BodyXs}
+                    fontWeight={FontWeight.Medium}
+                    color={TextColor.TextAlternative}
+                  >
+                    ·
+                  </Text>
+                ) : null}
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
+                  numberOfLines={1}
+                  className="min-w-0 shrink"
+                >
+                  {label}
+                </Text>
+              </React.Fragment>
+            ))}
           </Box>
         ) : null
       ) : (
@@ -180,7 +202,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Start}
       gap={3}
-      className={twClassName}
+      className={className}
       testID={
         testIDs?.container ?? SocialTraderIdentityRowSelectorsIDs.CONTAINER
       }

@@ -114,6 +114,8 @@ describe('useAutomaticMoneyAccountPayToken', () => {
         ? {
             perpsDeposit: true,
             perpsDepositAndOrder: true,
+            perpsLighterDeposit: true,
+            perpsLighterDepositAndOrder: true,
             predictDeposit: true,
             predictDepositAndOrder: true,
           }
@@ -138,6 +140,7 @@ describe('useAutomaticMoneyAccountPayToken', () => {
     selectMetaMaskPayTokensFlagsMock.mockReturnValue({
       preferredTokens: { default: [], overrides: {} },
       minimumRequiredTokenBalance: 10,
+      minimumUsableTokenBalance: 0,
       blockedTokens: { default: { chainIds: [], tokens: [] }, overrides: {} },
     });
     selectPrimaryMoneyAccountMock.mockReturnValue(undefined);
@@ -156,6 +159,11 @@ describe('useAutomaticMoneyAccountPayToken', () => {
   it.each([
     ['perpsDeposit', TransactionType.perpsDeposit],
     ['perpsDepositAndOrder', TransactionType.perpsDepositAndOrder],
+    ['perpsLighterDeposit', TransactionType.perpsLighterDeposit],
+    [
+      'perpsLighterDepositAndOrder',
+      TransactionType.perpsLighterDepositAndOrder,
+    ],
     ['predictDeposit', TransactionType.predictDeposit],
     ['predictDepositAndOrder', TransactionType.predictDepositAndOrder],
   ])(
@@ -203,6 +211,7 @@ describe('useAutomaticMoneyAccountPayToken', () => {
         overrides: {},
       },
       minimumRequiredTokenBalance: 10,
+      minimumUsableTokenBalance: 0,
       blockedTokens: { default: { chainIds: [], tokens: [] }, overrides: {} },
     });
     const { result } = runHook({

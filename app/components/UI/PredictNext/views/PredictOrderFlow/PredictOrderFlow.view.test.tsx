@@ -11,15 +11,33 @@ import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
-import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
-import { renderPredictOrderFlow } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  createComponentViewQueryClient,
+  getRouteParamsProbeTestId,
+} from '../../../../../../tests/component-view/render';
+import {
+  renderPredictOrderFlow,
+  mockPayDepositLaunch,
+  renderPredictRoot,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import Routes from '../../../../../constants/navigation/Routes';
+import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
+import {
+  parsePredictLink,
+  resolvePredictLink,
+} from '../../navigation/entry/link';
+import { PredictVenueSelectorTestIds } from '../../venueSelection/PredictVenueSelector.testIds';
+import { PredictDepositScreenTestIds } from '../PredictDeposit/PredictDepositScreen.testIds';
+import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
+  configurePredictNextFeeds,
   installPredictNextVenueProfile,
   makePredictNextEvent,
   makePredictNextPlayerPropsEvent,
@@ -59,6 +77,7 @@ import type {
 } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
+import { VenueUnavailableSheetTestIds } from '../../venueRestrictions';
 
 // The provider resolves the Order workflow service from Engine.context, the
 // way the real Engine init composes it: the shared composer binds the
@@ -162,8 +181,13 @@ const stubFetch = (
   reply: (url: string, init?: RequestInit) => FetchReply,
   {
     commitDelayMs = 0,
+    commitGate,
     commit,
-  }: { commitDelayMs?: number; commit?: () => FetchReply } = {},
+  }: {
+    commitDelayMs?: number;
+    commitGate?: Promise<void>;
+    commit?: () => FetchReply;
+  } = {},
 ) => {
   const quotes = new Map<string, number>();
   fetchMock.mockImplementation(async (url, init) => {
@@ -173,7 +197,9 @@ const stubFetch = (
     const isCommitPost = COMMIT_URL.test(String(url));
     const isCommit =
       isCommitPost || (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
-    if (isCommit && commitDelayMs > 0) {
+    if (isCommit && commitGate) {
+      await commitGate;
+    } else if (isCommit && commitDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, commitDelayMs));
     }
     const previewId = String(url).match(/\/orders\/([^/]+)\/commit$/u)?.[1];
@@ -311,7 +337,7 @@ const BuyOrderProbe = ({
   return (
     <Button
       testID={PROBE_BUTTON}
-      onPress={() => openBuyOrder(event, market, outcome)}
+      onPress={() => openBuyOrder(event, market, outcome, 'event_market_card')}
     >
       <Text>Open order flow</Text>
     </Button>
@@ -327,7 +353,10 @@ const CashOutProbe = ({
 }) => {
   const { openCashOut } = usePredictOrderFlow();
   return (
-    <Button testID={PROBE_BUTTON} onPress={() => openCashOut(position, event)}>
+    <Button
+      testID={PROBE_BUTTON}
+      onPress={() => openCashOut(position, event, 'event_position_card')}
+    >
       <Text>Open order flow</Text>
     </Button>
   );
@@ -483,6 +512,7 @@ const stubEchoingPreview = () => {
 };
 
 describe('PredictOrderFlow', () => {
+  let launchFixture: ReturnType<typeof mockPayDepositLaunch> | undefined;
   beforeEach(() => {
     fetchMock.mockClear();
     resetPredictNextCatalog();
@@ -493,6 +523,8 @@ describe('PredictOrderFlow', () => {
   });
 
   afterEach(() => {
+    launchFixture?.restore();
+    launchFixture = undefined;
     // Background observation must not outlive its test.
     (
       Engine.context as unknown as { PredictOrderService: PredictOrderService }
@@ -561,6 +593,311 @@ describe('PredictOrderFlow', () => {
       ).not.toBeOnTheScreen();
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  describe('Venue location rules', () => {
+    const PORTUGAL = { country: 'PT' };
+
+    const openIn = (
+      Component: React.ComponentType,
+      geolocation?: { country: string; region?: string },
+    ) => {
+      renderPredictOrderFlow(Component, { geolocation });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    };
+
+    const blockedEvents = (trackEvent: jest.SpyInstance) =>
+      trackEvent.mock.calls.filter(
+        ([event]) => event.name === MetaMetricsEvents.PREDICT_BLOCKED.category,
+      );
+
+    it('opens the unavailable sheet instead of a buy outside the allowed countries, and reports it once', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          VenueUnavailableSheetTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            // Through the seam, so the shared properties ride along; assert
+            // the blocked-action ones, not the whole bag.
+            properties: expect.objectContaining({
+              venue: 'kalshi',
+              predict_implementation: 'next',
+              block_reason: 'geo_blocked',
+              error_code: 'GEO_BLOCKED',
+              attempted_action: 'buy',
+              resolution_offered: 'none',
+            }),
+          }),
+        ],
+      ]);
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE));
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).not.toBeOnTheScreen(),
+      );
+      expect(blockedEvents(trackEvent)).toHaveLength(1);
+    });
+
+    it('still opens a Cash Out there', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(SellProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(VenueUnavailableSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(blockedEvents(trackEvent)).toEqual([]);
+    });
+
+    it.each([
+      ['a user in the US', { country: 'US', region: 'CA' }],
+      ['an unknown location', undefined],
+    ])('opens the buy for %s', async (_, geolocation) => {
+      openIn(BuyProbe, geolocation);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    describe('a Category rule', () => {
+      const MICHIGAN = { country: 'US', region: 'MI' };
+      const CryptoBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'crypto' }} />
+      );
+      const SportsBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'sports' }} />
+      );
+      const TechBuyProbe = () => (
+        <BuyOrderProbe
+          event={{ ...orderEvent, category: 'science-and-technology' }}
+        />
+      );
+
+      beforeEach(() => {
+        configurePredictNextCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          restrictions: [
+            { effect: 'allow', country: 'US' },
+            {
+              effect: 'deny',
+              country: 'US',
+              region: 'US-MI',
+              categories: ['crypto', 'science-and-technology'],
+            },
+          ],
+        });
+      });
+
+      it('opens the unavailable sheet, naming the Category, for a buy in that Category', async () => {
+        const trackEvent = jest.spyOn(analytics, 'trackEvent');
+        openIn(CryptoBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Crypto markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toHaveLength(1);
+      });
+
+      it('formats kebab-case Event Categories without hyphens in the unavailable sheet', async () => {
+        openIn(TechBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Science and technology markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+      });
+
+      it('opens the buy for another Category', async () => {
+        openIn(SportsBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            PredictOrderFlowTestIds.SHEET,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toBeOnTheScreen();
+      });
+    });
+
+    it('opens the buy when the catalog has no restrictions', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        restrictions: [],
+      });
+      openIn(BuyProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the unavailable sheet from Add funds if the Venue becomes blocked while the sheet is open', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({
+        status: 422,
+        body: {
+          code: 'insufficient_balance',
+          message: 'Estimated total debit exceeds the available balance.',
+        },
+      }));
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      const addFunds = await screen.findByTestId(
+        PredictOrderFlowTestIds.ADD_FUNDS,
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(addFunds);
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(`route-${Routes.PREDICT.ROOT}-params`),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                block_reason: 'insufficient_balance',
+                attempted_action: 'buy',
+                resolution_offered: 'deposit',
+              }),
+            }),
+          ],
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                block_reason: 'geo_blocked',
+                attempted_action: 'deposit',
+                resolution_offered: 'none',
+              }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
+    });
+
+    it('stops the Buy at the tap when the Venue becomes blocked after the sheet opened', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({ body: makePreview() }));
+      const commit = jest.spyOn(
+        Engine.context.PredictOrderService,
+        'commitPreview',
+      );
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(commit).not.toHaveBeenCalled();
+        expect(commitCalls()).toHaveLength(0);
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({ attempted_action: 'buy' }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
+    }, 30000);
   });
 
   /** Drives a buy to a Buy the user can tap: type the amount and wait for
@@ -1692,10 +2029,30 @@ describe('PredictOrderFlow', () => {
         message: 'Estimated total debit exceeds the available balance.',
       },
     }));
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
     renderPredictOrderFlow(BuyProbe);
     fireEvent.press(screen.getByTestId(PROBE_BUTTON));
     await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
     typeAmount('20');
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+    // Another amount refused the same way is the same attempt.
+    replaceAmount('20', '25');
+    await waitFor(() => expect(requestedAmounts()).toHaveLength(2));
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+
+    const blocked = trackEvent.mock.calls.filter(
+      ([event]) => event.name === MetaMetricsEvents.PREDICT_BLOCKED.category,
+    );
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0][0].properties).toMatchObject({
+      venue: 'kalshi',
+      predict_implementation: 'next',
+      block_reason: 'insufficient_balance',
+      error_code: 'INSUFFICIENT_BALANCE',
+      attempted_action: 'buy',
+      resolution_offered: 'deposit',
+      predict_component: 'order_sheet',
+    });
 
     fireEvent.press(
       await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
@@ -1706,10 +2063,127 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent(
       JSON.stringify({
         screen: 'PredictNextDeposit',
-        params: { venueId: 'kalshi' },
+        params: {
+          venueId: 'kalshi',
+          sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
+        },
       }),
     );
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+  });
+
+  it('opens the MetaMask Pay deposit screen through the Predict root from Add funds for a production catalog', async () => {
+    launchFixture = mockPayDepositLaunch('tx-order-deposit');
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    renderPredictOrderFlow(BuyProbe);
+    fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+
+    fireEvent.press(
+      await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteParamsProbeTestId(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          ),
+        ),
+      ).toHaveTextContent(JSON.stringify({ loader: 'customAmount' })),
+    );
+    await waitFor(() => {
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: BASE_DEPOSIT_NETWORK.usdc.address,
+          value: '0x0',
+        }),
+        expect.objectContaining({
+          networkClientId: 'base-mainnet',
+          type: 'predictKalshiDeposit',
+        }),
+      );
+    });
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+    launchFixture.expectSingleLaunch();
+  });
+
+  it('keeps the visit entry through Add funds in the PredictNext stack', async () => {
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    configurePredictNextFeeds();
+    const shareLink = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderPredictRoot({
+      predictConfig: {
+        enabled: true,
+        venues: { polymarket: { enabled: true }, kalshi: { enabled: true } },
+        venueSelection: { enabled: true },
+      },
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: shareLink.navigation.params as Record<string, unknown>,
+    });
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      {},
+      SHEET_LOAD,
+    );
+    fireEvent.press(
+      within(card).getByTestId(PredictHomeTestIds.gameQuote('nfl-1', 'away')),
+    );
+    await view.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+    fireEvent.press(await view.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS));
+    fireEvent.press(
+      await view.findByTestId(PredictDepositScreenTestIds.BACK, {}, SHEET_LOAD),
+    );
+    await view.findByTestId(PredictHomeTestIds.SEARCH);
+
+    fireEvent.press(
+      await view.findByTestId(PredictVenueSelectorTestIds.BUTTON),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await view.findByTestId(
+          PredictVenueSelectorTestIds.option('polymarket'),
+        ),
+      );
+    });
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+        properties: expect.objectContaining({
+          selected_venue: 'polymarket',
+          entry_point: 'deeplink',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+        }),
+      }),
+    );
   });
 
   it('offers no Add funds under an insufficient_balance quote while the Kalshi catalog omits deposit', async () => {
@@ -2055,7 +2529,7 @@ describe('PredictOrderFlow', () => {
     expect(commitCalls()).toHaveLength(1);
   }, 30000);
 
-  it('commits the signed venue order with the approved previewId and renders the full Fill receipt with the reported execution values', async () => {
+  it('commits the signed order and omits Fee and Spent when neither charge is reported', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await buyOrder();
@@ -2092,14 +2566,12 @@ describe('PredictOrderFlow', () => {
       screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
     ).toHaveTextContent('43');
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
-    ).toHaveTextContent('$20.86');
-    expect(
       screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_FILL_PRICE),
     ).toHaveTextContent('46.5¢');
-    expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
-      '$0.86',
-    );
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+    ).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.FEE)).toBeNull();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
     ).toHaveTextContent('$43.00');
@@ -2111,6 +2583,68 @@ describe('PredictOrderFlow', () => {
     await waitFor(() =>
       expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
     );
+  }, 30000);
+
+  it.each([
+    // A 7¢ fee plus the exact $5.99107 fill cost rounds to $6.06, not $6.07.
+    [
+      'a reported debit with a cent-exact fee',
+      { actualDebit: '6.06' },
+      '$6.06',
+    ],
+    // The API's $0.07404 fee rounds to $0.07, but the debit rounds to $6.07.
+    ['a reported debit with a rounded fee', { actualDebit: '6.07' }, '$6.07'],
+  ])(
+    'renders a fractional buy receipt with %s',
+    async (_name, debit, expectedSpent) => {
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => ({
+          body: makeReceipt({
+            quotedContracts: 12.34,
+            filledContracts: '12.34',
+            averageFillPrice: '0.4855',
+            actualSpend: '5.99',
+            fee: '0.20',
+            chargedFee: '0.07',
+            payoutExposure: '12.34',
+            ...debit,
+          }),
+        }),
+      });
+
+      await buyOrder();
+
+      await waitFor(() => {
+        // The displayed 48.6¢ would give a $6.00 fill cost instead of $5.99.
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_FILL_PRICE),
+        ).toHaveTextContent('48.6¢');
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.FEE),
+        ).toHaveTextContent('$0.07');
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+        ).toHaveTextContent(expectedSpent);
+      });
+    },
+    30000,
+  );
+
+  it('shows the charged fee without a Spent row when the debit is not reported', async () => {
+    stubFetch(() => ({ body: makePreview() }), {
+      commit: () => ({ body: makeReceipt({ chargedFee: '0.43' }) }),
+    });
+
+    await buyOrder();
+
+    await waitFor(() => {
+      expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
+        '$0.43',
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+      ).toBeNull();
+    });
   }, 30000);
 
   it('locks the submit while committing: repeated taps do nothing', async () => {
@@ -2140,6 +2674,8 @@ describe('PredictOrderFlow', () => {
           actualSpend: '5.83',
           averageFillPrice: '0.4855',
           fee: '0.23',
+          actualDebit: '5.94',
+          chargedFee: '0.11',
           payoutExposure: '12.00',
         }),
       }),
@@ -2158,7 +2694,7 @@ describe('PredictOrderFlow', () => {
     expect(screen.getByText(/remaining 31 were canceled/)).toBeOnTheScreen();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
-    ).toHaveTextContent('$5.83');
+    ).toHaveTextContent('$5.94');
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
     ).toHaveTextContent('$12.00');
@@ -2461,6 +2997,10 @@ describe('PredictOrderFlow', () => {
 
     it('never shows quote expiry while the Commit is in flight', async () => {
       let expiresAt = 0;
+      let releaseCommit: (() => void) | undefined;
+      const commitGate = new Promise<void>((resolve) => {
+        releaseCommit = resolve;
+      });
       stubFetch(
         () => {
           expiresAt = Date.now() + 4000;
@@ -2468,21 +3008,34 @@ describe('PredictOrderFlow', () => {
             body: makePreview({ expiresAt: new Date(expiresAt).toISOString() }),
           };
         },
-        { commitDelayMs: 8000 },
+        { commitGate },
       );
 
-      await buyOrder();
+      try {
+        await buyOrder();
 
-      await screen.findByTestId(PredictOrderFlowTestIds.SUBMITTING);
-      await waitFor(() => expect(Date.now()).toBeGreaterThan(expiresAt + 500), {
-        // Outlasts the quote's own expiry timer, armed when the quote landed,
-        // while the delayed Commit is still in flight.
-        timeout: 7000,
-      });
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
-      ).toBeOnTheScreen();
-      expect(screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED)).toBeNull();
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SUBMITTING,
+          {},
+          SHEET_LOAD,
+        );
+        await waitFor(
+          () => expect(Date.now()).toBeGreaterThan(expiresAt + 500),
+          {
+            // Outlasts the quote's own expiry timer, armed when the quote landed,
+            // while the Commit is held in flight until released.
+            timeout: 7000,
+          },
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED),
+        ).toBeNull();
+      } finally {
+        releaseCommit?.();
+      }
     }, 30000);
 
     it('settles an unconfirmed sheet when the background observation finds the fill', async () => {
@@ -4017,7 +4570,9 @@ describe('PredictOrderFlow', () => {
         return (
           <Button
             testID={PROBE_BUTTON}
-            onPress={() => openCashOut(contextPosition)}
+            onPress={() =>
+              openCashOut(contextPosition, undefined, 'event_position_card')
+            }
           >
             <Text>Open order flow</Text>
           </Button>

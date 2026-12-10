@@ -164,7 +164,7 @@ const PerpsRelatedMarkets: React.FC<PerpsRelatedMarketsProps> = ({
         Skeleton={SectionPillsSkeleton}
         rowCount={ROW_COUNT}
         maxPills={MAX_PILLS}
-        wrapperTwClassName="bg-transparent"
+        wrapperClassName="bg-transparent"
         listTestId={PerpsRelatedMarketsSelectorsIDs.PILL_GRID}
       />
     </Box>

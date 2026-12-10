@@ -315,6 +315,9 @@ jest.mock('../../app/core/Engine', () => {
           .fn()
           .mockResolvedValue({ results: [], next_cursor: null }),
       },
+      SocialService: {
+        invalidateQueries: jest.fn().mockResolvedValue(undefined),
+      },
       GeolocationController: {
         state: {
           location: 'US',
@@ -462,6 +465,14 @@ jest.mock('../../app/core/Engine', () => {
         getNonceLock: jest
           .fn()
           .mockResolvedValue({ nextNonce: 0, releaseLock: jest.fn() }),
+      },
+      TransactionPayController: {
+        state: {
+          transactionData: {},
+        },
+        setTransactionConfig: jest.fn(),
+        updatePaymentToken: jest.fn(),
+        updateFiatPayment: jest.fn(),
       },
       NetworkController: {
         state: { networksMetadata: {}, networkConfigurationsByChainId: {} },

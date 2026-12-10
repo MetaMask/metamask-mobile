@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { TransactionType } from '@metamask/transaction-controller';
 
@@ -8,9 +7,10 @@ import {
   selectPerpsBalances,
 } from '../../../../UI/Perps/selectors/perpsController';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
-import { formatPerpsBalance } from '../../../../UI/Perps/utils/formatUtils';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
+import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { useLighterTotalBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
+import { toPerpsFiatAmount } from '../../components/rows/usePerpsProviderBalance';
 import {
   getPerpsWithdrawType,
   type PerpsProviderSelection,
@@ -76,6 +76,7 @@ export function usePerpsTransferBalance(
   const accountState = useSelector(selectPerpsAccountState);
   const perpsBalances = useSelector(selectPerpsBalances);
   const address = useSelector(selectSelectedInternalAccountAddress);
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
   // TEMPORARY FALLBACK, same as `usePerpsProviderBalance`: the controller only
   // fills `perpsBalances` for Lighter in aggregated mode.
@@ -84,22 +85,15 @@ export function usePerpsTransferBalance(
     provider === 'lighter' && controllerLighterBalance === undefined,
   );
 
-  return useMemo(() => {
-    if (provider === 'hyperliquid') {
-      return formatPerpsBalance(accountState?.totalBalance);
-    }
+  if (provider === 'hyperliquid') {
+    return formatFiat(toPerpsFiatAmount(accountState?.totalBalance));
+  }
 
-    if (provider === 'lighter') {
-      return formatPerpsBalance(
-        controllerLighterBalance ?? fallbackLighterBalance,
-      );
-    }
+  if (provider === 'lighter') {
+    return formatFiat(
+      toPerpsFiatAmount(controllerLighterBalance ?? fallbackLighterBalance),
+    );
+  }
 
-    return undefined;
-  }, [
-    accountState?.totalBalance,
-    controllerLighterBalance,
-    fallbackLighterBalance,
-    provider,
-  ]);
+  return undefined;
 }

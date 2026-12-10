@@ -38,17 +38,18 @@ import { useOpenMembershipInvoices } from '../../hooks/useOpenMembershipInvoices
 import { useResumeMembership } from '../../hooks/useResumeMembership';
 import {
   getMembershipManageAction,
+  hasPositiveEarnings,
   MembershipManageAction,
 } from '../../ProHub.utils';
+import { useProHubTotalEarnings } from '../../hooks/useProHubTotalEarnings';
 import MoneyLogo from '../../../../../images/money-logo.svg';
 import { MembershipTestIds } from './Membership.testIds';
-import { MEMBERSHIP_VALUE_DEFAULT } from './Membership.constants';
 import {
   getMembershipDetails,
   getRenewalRowLabelKey,
 } from './Membership.utils';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -241,7 +242,7 @@ const MembershipActionRow = ({
 const Membership = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { isGlassHeader } = useProHubDeviceProfile();
   const { top } = useSafeAreaInsets();
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
   const plusPricing = useSelector(selectMoneyAccountPlusPricing);
@@ -249,6 +250,7 @@ const Membership = () => {
     () => getMembershipDetails(subscription, plusPricing),
     [plusPricing, subscription],
   );
+  const { amount: membershipValue } = useProHubTotalEarnings();
   const {
     resumeMembership,
     isResuming,
@@ -360,11 +362,11 @@ const Membership = () => {
           />
           <InfoRow
             label={strings('pro_hub.membership.membership_value')}
-            value={membershipDetails.membershipValue}
+            value={membershipValue}
             valueColor={
-              membershipDetails.membershipValue === MEMBERSHIP_VALUE_DEFAULT
-                ? TextColor.TextDefault
-                : TextColor.SuccessDefault
+              hasPositiveEarnings(membershipValue)
+                ? TextColor.SuccessDefault
+                : TextColor.TextDefault
             }
             testID={MembershipTestIds.LIFETIME_EARNINGS_ROW}
           />

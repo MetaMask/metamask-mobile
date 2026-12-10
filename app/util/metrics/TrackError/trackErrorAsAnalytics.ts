@@ -1,7 +1,7 @@
 import { EVENT_NAME } from '../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { analytics } from '../../../util/analytics/analytics';
-import { InteractionManager } from 'react-native';
+import Logger from '../../Logger';
 import { shouldTrackExpectedErrors } from '../shouldTrackExpectedErrors/shouldTrackExpectedErrors';
 
 /**
@@ -21,7 +21,7 @@ const trackErrorAsAnalytics = async (
   const shouldTrack = await shouldTrackExpectedErrors();
   if (!shouldTrack) return;
 
-  InteractionManager.runAfterInteractions(async () => {
+  try {
     analytics.trackEvent(
       AnalyticsEventBuilder.createEventBuilder({ category: EVENT_NAME.ERROR })
         .addProperties({
@@ -32,7 +32,13 @@ const trackErrorAsAnalytics = async (
         })
         .build(),
     );
-  });
+  } catch (error: unknown) {
+    // Tracking stays inside this call so login and unlock flows continue.
+    Logger.error(
+      error instanceof Error ? error : new Error(String(error)),
+      'trackErrorAsAnalytics',
+    );
+  }
 };
 
 export default trackErrorAsAnalytics;

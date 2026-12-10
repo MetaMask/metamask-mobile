@@ -9,10 +9,9 @@ export type PerpsDirection = 'long' | 'short';
 interface PerpsDirectionButtonProps
   extends Omit<
     ButtonBaseProps,
-    'iconClassName' | 'textClassName' | 'textProps' | 'twClassName'
+    'iconClassName' | 'textClassName' | 'textProps'
   > {
   direction: PerpsDirection;
-  twClassName?: string;
 }
 
 const DIRECTION_COLOR_CLASSES: Record<
@@ -34,7 +33,7 @@ const DIRECTION_COLOR_CLASSES: Record<
  */
 const PerpsDirectionButton = ({
   direction,
-  twClassName = '',
+  className,
   ...props
 }: PerpsDirectionButtonProps) => {
   const colorClasses = DIRECTION_COLOR_CLASSES[direction];
@@ -42,7 +41,7 @@ const PerpsDirectionButton = ({
   return (
     <ButtonBase
       {...props}
-      className={`${twClassName} ${colorClasses.background}`}
+      className={[colorClasses.background, className].filter(Boolean).join(' ')}
       textClassName={() => colorClasses.foreground}
       iconClassName={() => colorClasses.foreground}
     />

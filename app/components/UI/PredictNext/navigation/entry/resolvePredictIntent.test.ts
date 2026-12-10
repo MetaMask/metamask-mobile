@@ -14,7 +14,8 @@ import {
   createPredictCampaignEventRef,
   type PredictEventRef,
 } from './eventRef';
-import type { PredictIntent } from './intents';
+import type { PredictVisitEntry } from '../../analytics';
+import type { PredictIntent, PredictLinkEntryPoint } from './intents';
 import { resolvePredictIntent } from './resolvePredictIntent';
 
 const LEGACY: PredictImplementationResolution = {
@@ -258,19 +259,52 @@ describe('resolvePredictIntent', () => {
   });
 
   describe('next branch: PredictNext routes with venueId', () => {
-    it.each<[string, PredictIntent]>([
-      ['home', { type: 'home', entryPoint: 'main_trade_button' }],
+    it.each<[string, PredictIntent, PredictVisitEntry]>([
+      [
+        'home',
+        { type: 'home', entryPoint: 'main_trade_button' },
+        { entryPoint: 'main_trade_button', attributionSource: 'organic' },
+      ],
       [
         'home with A/B attribution',
         { type: 'home', transactionActiveAbTests: AB_TESTS },
+        { attributionSource: 'organic', transactionActiveAbTests: AB_TESTS },
       ],
-      ['a feed', { type: 'feed', category: 'sports', entryPoint: 'explore' }],
-    ])('opens %s at PredictNext Home', (_, intent) => {
+      [
+        'a feed',
+        { type: 'feed', category: 'sports', entryPoint: 'explore' },
+        { entryPoint: 'explore', attributionSource: 'organic' },
+      ],
+    ])('opens %s at PredictNext Home', (_, intent, predictEntry) => {
       expect(resolvePredictIntent(intent, NEXT_KALSHI)).toStrictEqual({
         status: 'ready',
         target: {
           kind: 'predict',
-          params: { screen: PredictNextRoutes.HOME },
+          params: { screen: PredictNextRoutes.HOME, predictEntry },
+        },
+      });
+    });
+
+    it('opens a link with its attribution as the visit entry', () => {
+      expect(
+        resolvePredictIntent(
+          {
+            type: 'home',
+            entryPoint: 'braze_spring' as PredictLinkEntryPoint,
+            link: { origin: 'braze', utmSource: 'spring', utmCampaign: 'nfl' },
+          },
+          NEXT_KALSHI,
+        ),
+      ).toMatchObject({
+        target: {
+          params: {
+            predictEntry: {
+              entryPoint: 'deeplink',
+              attributionSource: 'campaign',
+              utmSource: 'spring',
+              utmCampaign: 'nfl',
+            },
+          },
         },
       });
     });
@@ -296,6 +330,7 @@ describe('resolvePredictIntent', () => {
               eventId: 'KXNFLGAME-1',
               titleSnapshot: 'Bills at Jets',
             },
+            predictEntry: { attributionSource: 'organic' },
           },
         },
       });
@@ -335,19 +370,25 @@ describe('resolvePredictIntent', () => {
       ).toStrictEqual({ status: 'unavailable', reason: 'venueMismatch' });
     });
 
-    it.each<[string, PredictIntent, unknown]>([
-      ['without a tab', { type: 'portfolio' }, { venueId: KALSHI_VENUE_ID }],
+    it.each<[string, PredictIntent, unknown, PredictVisitEntry]>([
+      [
+        'without a tab',
+        { type: 'portfolio' },
+        { venueId: KALSHI_VENUE_ID },
+        { attributionSource: 'organic' },
+      ],
       [
         'on its activity tab',
         { type: 'portfolio', tab: 'activity', entryPoint: 'rewards' },
         { venueId: KALSHI_VENUE_ID, initialTab: 'activity' },
+        { entryPoint: 'rewards', attributionSource: 'organic' },
       ],
-    ])('opens the Portfolio %s', (_, intent, params) => {
+    ])('opens the Portfolio %s', (_, intent, params, predictEntry) => {
       expect(resolvePredictIntent(intent, NEXT_KALSHI)).toStrictEqual({
         status: 'ready',
         target: {
           kind: 'predict',
-          params: { screen: PredictNextRoutes.PORTFOLIO, params },
+          params: { screen: PredictNextRoutes.PORTFOLIO, params, predictEntry },
         },
       });
     });
@@ -373,17 +414,55 @@ describe('resolvePredictIntent', () => {
   });
 
   describe('while the Active Venue is resolving', () => {
-    it.each<PredictIntent>([
-      { type: 'home', entryPoint: 'homescreen_pill' },
-      { type: 'feed', category: 'crypto', entryPoint: 'explore' },
+    it.each<[PredictIntent, PredictVisitEntry]>([
+      [
+        { type: 'home', entryPoint: 'homescreen_pill' },
+        { entryPoint: 'homescreen_pill', attributionSource: 'organic' },
+      ],
+      [
+        { type: 'feed', category: 'crypto', entryPoint: 'explore' },
+        { entryPoint: 'explore', attributionSource: 'organic' },
+      ],
     ])(
-      'opens $type with today legacy navigation for the root router to resolve',
-      (intent) => {
+      'opens %o with today legacy navigation and its visit entry, for the root router to resolve',
+      (intent, predictEntry) => {
+        const legacy = resolvePredictIntent(intent, LEGACY);
+
         expect(resolvePredictIntent(intent, RESOLVING)).toStrictEqual(
-          resolvePredictIntent(intent, LEGACY),
+          legacy.status === 'ready' && legacy.target.kind === 'predict'
+            ? {
+                ...legacy,
+                target: {
+                  ...legacy.target,
+                  params: { ...legacy.target.params, predictEntry },
+                },
+              }
+            : legacy,
         );
       },
     );
+
+    it('keeps a bare link as a link on its visit entry', () => {
+      expect(
+        resolvePredictIntent(
+          {
+            type: 'linkList',
+            entryPoint: 'deeplink' as PredictLinkEntryPoint,
+            link: { origin: 'deeplink' },
+          },
+          RESOLVING,
+        ),
+      ).toMatchObject({
+        target: {
+          params: {
+            predictEntry: {
+              entryPoint: 'deeplink',
+              attributionSource: 'deeplink',
+            },
+          },
+        },
+      });
+    });
 
     it.each<PredictIntent>([
       { type: 'event', eventRef: polymarketRef },
@@ -472,12 +551,13 @@ describe('resolvePredictIntent', () => {
           status: 'ready',
           target: {
             kind: 'predict',
-            params: {
-              screen:
-                expected === 'legacy'
-                  ? Routes.PREDICT.MARKET_LIST
-                  : PredictNextRoutes.HOME,
-            },
+            params:
+              expected === 'legacy'
+                ? { screen: Routes.PREDICT.MARKET_LIST }
+                : {
+                    screen: PredictNextRoutes.HOME,
+                    predictEntry: { attributionSource: 'organic' },
+                  },
           },
         });
       },

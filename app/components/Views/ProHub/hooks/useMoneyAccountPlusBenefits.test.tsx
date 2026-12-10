@@ -109,6 +109,7 @@ const BENEFITS: SubscriptionBenefitsState = {
 
 const PAUSED_BENEFITS_RESPONSE = {
   eligible: false,
+  benefitPeriodId: BENEFITS.billingPeriodId,
   billingPeriodId: BENEFITS.billingPeriodId,
   benefitPeriodEnd: BENEFITS.benefitPeriodEnd,
   products: {
@@ -306,6 +307,7 @@ describe('useMoneyAccountPlusBenefits', () => {
   it('hides member pricing when a paused membership has no benefit window', async () => {
     mockGetPausedBenefits.mockResolvedValue({
       eligible: false,
+      benefitPeriodId: null,
       billingPeriodId: null,
       products: {
         swaps: {
@@ -354,7 +356,7 @@ describe('useMoneyAccountPlusBenefits', () => {
     expect(mockGetBenefits).not.toHaveBeenCalled();
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
     expect(result.current.items).toHaveLength(3);
-    expect(result.current.resetsOn).toBe('Sep 15, 2026');
+    expect(result.current.resetsOn).toBeUndefined();
   });
 
   it.each([SUBSCRIPTION_STATUSES.pastDue, SUBSCRIPTION_STATUSES.awaitingFunds])(
@@ -487,6 +489,69 @@ describe('useMoneyAccountPlusBenefits', () => {
 
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
     expect(result.current.resetsOn).toBeUndefined();
+  });
+
+  it('hides Resets on for a cancelled monthly membership when benefitPeriodEnd reaches currentPeriodEnd', () => {
+    const state = createState({
+      benefits: { ...BENEFITS, benefitPeriodEnd: '2099-12-05T00:00:00.000Z' },
+    });
+    state.engine.backgroundState.SubscriptionController.subscriptions = [
+      {
+        ...createPlusSubscription(),
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: '2099-12-05T00:00:00.000Z',
+      },
+    ];
+
+    const { result } = renderBenefits(state);
+
+    expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
+    expect(result.current.resetsOn).toBeUndefined();
+  });
+
+  it('keeps Resets on for a cancelled annual membership when a monthly reset occurs before currentPeriodEnd', () => {
+    const state = createState({
+      benefits: { ...BENEFITS, benefitPeriodEnd: '2099-01-15T00:00:00.000Z' },
+    });
+    state.engine.backgroundState.SubscriptionController.subscriptions = [
+      {
+        ...createPlusSubscription(),
+        interval: RECURRING_INTERVALS.year,
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: '2099-12-15T00:00:00.000Z',
+      },
+    ];
+
+    const { result } = renderBenefits(state);
+
+    expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
+    expect(result.current.resetsOn).toBe('Jan 15, 2099');
+  });
+
+  it('keeps Resets on hidden for a cancelled membership after currentPeriodEnd has passed', () => {
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2020-12-06T00:00:00.000Z'));
+
+    try {
+      const state = createState({
+        benefits: { ...BENEFITS, benefitPeriodEnd: '2020-11-05T00:00:00.000Z' },
+      });
+      state.engine.backgroundState.SubscriptionController.subscriptions = [
+        {
+          ...createPlusSubscription(),
+          cancelAtPeriodEnd: true,
+          currentPeriodEnd: '2020-12-05T00:00:00.000Z',
+        },
+      ];
+
+      const { result } = renderBenefits(state);
+
+      expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
+      expect(result.current.resetsOn).toBeUndefined();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it('reports partial when a product cannot be mapped', async () => {

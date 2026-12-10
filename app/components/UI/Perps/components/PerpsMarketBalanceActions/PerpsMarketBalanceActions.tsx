@@ -313,7 +313,7 @@ const PerpsMarketBalanceActions: React.FC<PerpsMarketBalanceActionsProps> = ({
                 spendableBalance={spendableBalance}
                 isHidden={privacyMode}
                 variant={TextVariant.BodyMd}
-                twClassName="mt-1"
+                className="mt-1"
               />
               {/* Action Buttons */}
               {showActionButtons && (

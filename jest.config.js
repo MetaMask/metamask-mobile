@@ -45,7 +45,6 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
-  '@cubist-labs/cubesigner-sdk',
   '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
@@ -88,6 +87,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo(nent)?',
   '@expo(nent)?/.*',
   '@noble/.*',
+  // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
+  '@ethereumjs/util',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',
@@ -251,7 +252,6 @@ const config = {
   collectCoverageFrom: !isReassureRun
     ? [
         '<rootDir>/app/**/*.{js,ts,tsx,jsx}',
-        '!<rootDir>/app/**/*.stories.tsx',
         '!<rootDir>/app/**/*.test.{js,ts,tsx,jsx}',
         '!<rootDir>/app/**/*.spec.{js,ts,tsx,jsx}',
       ]

@@ -71,8 +71,8 @@ const DefaultStandardCard = ({
         onPress={onPress}
         testID={`predict-next-event-content-${event.venueId}-${event.id}`}
       >
-        <EventCard.Header twClassName="gap-1">
-          <EventCard.Title twClassName="w-full">{event.title}</EventCard.Title>
+        <EventCard.Header className="gap-1">
+          <EventCard.Title className="w-full">{event.title}</EventCard.Title>
           {subtitle ? (
             <EventCard.Subtitle
               testID={`predict-next-event-subtitle-${event.id}`}
@@ -83,7 +83,7 @@ const DefaultStandardCard = ({
         </EventCard.Header>
       </EventCard.Pressable>
 
-      <EventCard.Body twClassName="gap-3">
+      <EventCard.Body className="gap-3">
         {isSingleMarket
           ? (['yes', 'no'] as const).map((side) => (
               <EventCard.OutcomeRow
@@ -243,7 +243,7 @@ const TrendingStandardCard = ({
 
   return (
     <EventCard.Root
-      twClassName="gap-3 py-4"
+      className="gap-3 py-4"
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
       <EventCard.HeaderRow testID={`predict-next-event-header-${event.id}`}>
@@ -265,8 +265,8 @@ const TrendingStandardCard = ({
         accessibilityRole="button"
         testID={`predict-next-event-content-${event.venueId}-${event.id}`}
       >
-        <EventCard.Header twClassName="gap-1 px-4">
-          <EventCard.Title twClassName="w-full">{event.title}</EventCard.Title>
+        <EventCard.Header className="gap-1 px-4">
+          <EventCard.Title className="w-full">{event.title}</EventCard.Title>
           {subtitle ? (
             <EventCard.Subtitle
               testID={`predict-next-event-subtitle-${event.id}`}
@@ -277,7 +277,7 @@ const TrendingStandardCard = ({
         </EventCard.Header>
       </EventCard.Pressable>
 
-      <EventCard.Body twClassName="gap-3 px-4 pt-1">
+      <EventCard.Body className="gap-3 px-4 pt-1">
         {rows.map(({ market, outcome }, index) => (
           <TrendingMarketRow
             key={market.id}

@@ -358,7 +358,7 @@ const KycPartnerTerms = ({
         <Box className="gap-4 border-t border-muted px-4 pb-2 pt-4">
           <SentenceWithLinks
             i18nKey="kyc.partner_terms.agreement"
-            twClassName="text-center"
+            className="text-center"
             testID={KycPartnerTermsSelectorsIDs.AGREEMENT}
             links={{
               termsAndConditions: {

@@ -363,25 +363,31 @@ describe('resolvePredictFeatureFlags', () => {
       expect(result.isMembershipFeeWaiverEnabled).toBe(false);
     });
 
-    it('returns true when the remote flag is enabled and the version gate passes', () => {
-      mockValidatedVersionGatedFeatureFlag.mockImplementation((flag) => {
-        if (
-          flag &&
-          typeof flag === 'object' &&
-          'enabled' in flag &&
-          'minimumVersion' in flag &&
-          !('leagues' in flag)
-        ) {
-          return (flag as { enabled: boolean }).enabled;
-        }
-        return undefined;
+    it('returns true when the remote flag is true', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: true,
+        },
       });
 
+      expect(result.isMembershipFeeWaiverEnabled).toBe(true);
+    });
+
+    it('returns false when the remote flag is false', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: false,
+        },
+      });
+
+      expect(result.isMembershipFeeWaiverEnabled).toBe(false);
+    });
+
+    it('returns true when the remote JSON flag has enabled set to true', () => {
       const result = resolvePredictFeatureFlags({
         remoteFeatureFlags: {
           predictSubscriptionFeeWaiverEnabled: {
             enabled: true,
-            minimumVersion: '1.0.0',
           },
         },
       });
@@ -389,26 +395,37 @@ describe('resolvePredictFeatureFlags', () => {
       expect(result.isMembershipFeeWaiverEnabled).toBe(true);
     });
 
-    it('returns false when the remote flag is disabled', () => {
-      mockValidatedVersionGatedFeatureFlag.mockImplementation((flag) => {
-        if (
-          flag &&
-          typeof flag === 'object' &&
-          'enabled' in flag &&
-          'minimumVersion' in flag &&
-          !('leagues' in flag)
-        ) {
-          return (flag as { enabled: boolean }).enabled;
-        }
-        return undefined;
-      });
-
+    it('returns false when the remote JSON flag has enabled set to false', () => {
       const result = resolvePredictFeatureFlags({
         remoteFeatureFlags: {
           predictSubscriptionFeeWaiverEnabled: {
             enabled: false,
-            minimumVersion: '1.0.0',
           },
+        },
+      });
+
+      expect(result.isMembershipFeeWaiverEnabled).toBe(false);
+    });
+
+    it('unwraps a progressive rollout wrapper for the remote JSON flag', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: {
+            name: 'rollout',
+            value: {
+              enabled: true,
+            },
+          },
+        },
+      });
+
+      expect(result.isMembershipFeeWaiverEnabled).toBe(true);
+    });
+
+    it('returns false when the remote flag value is malformed', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: 'false',
         },
       });
 
