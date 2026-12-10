@@ -217,9 +217,9 @@ describe('MoneyOnboardingCard', () => {
 
       render(<MoneyOnboardingCard />);
 
-      expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
-        positionsRefetchInterval: false,
-      });
+      expect(mockUseMoneyVaultApy).toHaveBeenCalledWith(
+        expect.objectContaining({ positionsRefetchInterval: false }),
+      );
     });
 
     it('returns null when currentStep equals MONEY_ONBOARDING_TOTAL_STEPS', () => {

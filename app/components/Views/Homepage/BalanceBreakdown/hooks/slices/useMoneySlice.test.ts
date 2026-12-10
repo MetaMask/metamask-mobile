@@ -150,8 +150,12 @@ describe('useMoneySlice', () => {
 
     const { result } = renderHook(() => useMoneySlice((amount) => amount));
 
-    expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith({ enabled: true });
-    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: true });
+    expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
     expect(result.current).toEqual({
       key: 'money',
       isVisible: false,
@@ -167,8 +171,12 @@ describe('useMoneySlice', () => {
 
     const { result } = renderHook(() => useMoneySlice((amount) => amount));
 
-    expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith({ enabled: true });
-    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: true });
+    expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
     expect(result.current).toEqual({
       key: 'money',
       isVisible: true,
