@@ -14,7 +14,7 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import { SecurityPrivacyViewSelectorsIDs } from '../../SecurityPrivacyView.testIds';
 import { HOW_TO_MANAGE_METRAMETRICS_SETTINGS } from '../../../../../../constants/urls';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import createStyles from '../../SecuritySettings.styles';
 import generateDeviceAnalyticsMetaData, {
   UserSettingsAnalyticsMetaData as generateUserSettingsAnalyticsMetaData,
@@ -61,7 +61,9 @@ const MetaMetricsAndDataCollectionSection: React.FC<
   const { colors } = theme;
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
   const [isOptOutSheetVisible, setIsOptOutSheetVisible] = useState(false);
-  const [isCheckingOptOut, setIsCheckingOptOut] = useState(false);
+  const [isUpdatingMarketingConsent, setIsUpdatingMarketingConsent] =
+    useState(false);
+  const isUpdatingMarketingConsentRef = useRef(false);
   const isSignedIn = useSelector(selectIsSignedIn);
   const dispatch = useDispatch();
   const isDataCollectionForMarketingEnabled = useSelector(
@@ -211,30 +213,37 @@ const MetaMetricsAndDataCollectionSection: React.FC<
   };
 
   const toggleDataCollectionForMarketing = async (value: boolean) => {
-    if (!value) {
-      // Disable the switch while the channels are read, so a second tap can't
-      // open the sheet or save the opt-out twice.
-      setIsCheckingOptOut(true);
-      const channelsOn = await hasMarketingNotificationsOn();
-      setIsCheckingOptOut(false);
-      if (channelsOn) {
-        setIsOptOutSheetVisible(true);
-        return;
-      }
-    }
-
-    try {
-      await Engine.controllerMessenger.call(
-        'MarketingConsentSyncService:setMarketingConsent',
-        value,
-      );
-    } catch (error) {
-      Logger.error(ensureError(error), 'Failed to save marketing consent');
+    if (isUpdatingMarketingConsentRef.current) {
       return;
     }
+    isUpdatingMarketingConsentRef.current = true;
+    setIsUpdatingMarketingConsent(true);
 
-    if (analyticsEnabled) {
-      addMarketingConsentToTraits(value);
+    try {
+      if (!value) {
+        const channelsOn = await hasMarketingNotificationsOn();
+        if (channelsOn) {
+          setIsOptOutSheetVisible(true);
+          return;
+        }
+      }
+
+      try {
+        await Engine.controllerMessenger.call(
+          'MarketingConsentSyncService:setMarketingConsent',
+          value,
+        );
+      } catch (error) {
+        Logger.error(ensureError(error), 'Failed to save marketing consent');
+        return;
+      }
+
+      if (analyticsEnabled) {
+        addMarketingConsentToTraits(value);
+      }
+    } finally {
+      isUpdatingMarketingConsentRef.current = false;
+      setIsUpdatingMarketingConsent(false);
     }
   };
 
@@ -301,7 +310,9 @@ const MetaMetricsAndDataCollectionSection: React.FC<
         </Text>
         <View style={styles.switchElement}>
           <Switch
-            disabled={!isBasicFunctionalityEnabled || isCheckingOptOut}
+            disabled={
+              !isBasicFunctionalityEnabled || isUpdatingMarketingConsent
+            }
             value={isDataCollectionForMarketingEnabled === true}
             onValueChange={toggleDataCollectionForMarketing}
             trackColor={{
