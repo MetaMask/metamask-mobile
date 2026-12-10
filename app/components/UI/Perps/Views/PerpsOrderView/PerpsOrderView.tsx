@@ -2267,14 +2267,14 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             return;
           }
 
+          const tpslProviderId = orderParams.providerId ?? orderVenueId;
           // Same venue as the order, or Core falls back to the default one.
           const tpslResult = await updatePositionTPSL({
             symbol: orderForm.asset,
-            providerId: orderVenueId,
             takeProfitPrice: orderForm.takeProfitPrice,
             stopLossPrice: orderForm.stopLossPrice,
-            ...(orderParams.providerId !== undefined
-              ? { providerId: orderParams.providerId }
+            ...(tpslProviderId !== undefined
+              ? { providerId: tpslProviderId }
               : {}),
           });
 
