@@ -141,18 +141,16 @@ export function CollectionView({ jumpTo }: Props) {
   }
 
   const header = (
-    <View className="px-2 pt-2">
-      <View>
-        <Text
-          variant={TextVariant.DisplayXl}
-          fontFamily={FontFamily.Hero}
-          testID={collectiblesTestIds.collectionValue}
-        >
-          {value}
-        </Text>
-      </View>
+    <View className="gap-3 px-2 pb-3 pt-2">
+      <Text
+        variant={TextVariant.DisplayXl}
+        fontFamily={FontFamily.Hero}
+        testID={collectiblesTestIds.collectionValue}
+      >
+        {value}
+      </Text>
 
-      <View className="flex-row items-center gap-2 pt-4">
+      <View className="flex-row items-center gap-2">
         <View className="min-w-0 flex-1">
           <TextFieldSearch
             value={query}
@@ -167,7 +165,7 @@ export function CollectionView({ jumpTo }: Props) {
       </View>
 
       {heldCategories.length > 0 ? (
-        <View className="flex-row items-center gap-2 pt-3">
+        <View className="flex-row items-center gap-2">
           <View className="min-w-0 flex-1">
             <PackCategoryFilter
               categories={heldCategories}
@@ -179,21 +177,19 @@ export function CollectionView({ jumpTo }: Props) {
         </View>
       ) : null}
 
-      <View className="py-3">
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.TextAlternative}
-          testID={collectiblesTestIds.collectionFilterSortLine}
-        >
-          {strings('collectibles.packs.filter_sort', {
-            filter: strings('collectibles.collection.item_count', {
-              count: visibleCards.length,
-              formattedCount: formatNumber(visibleCards.length),
-            }),
-            sort: strings('collectibles.collection.newest'),
-          })}
-        </Text>
-      </View>
+      <Text
+        variant={TextVariant.BodySm}
+        color={TextColor.TextAlternative}
+        testID={collectiblesTestIds.collectionFilterSortLine}
+      >
+        {strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.collection.item_count', {
+            count: visibleCards.length,
+            formattedCount: formatNumber(visibleCards.length),
+          }),
+          sort: strings('collectibles.collection.newest'),
+        })}
+      </Text>
     </View>
   );
 
