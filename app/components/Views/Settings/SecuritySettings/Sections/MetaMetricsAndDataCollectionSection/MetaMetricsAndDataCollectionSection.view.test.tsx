@@ -14,10 +14,14 @@ import {
   clearSeedlessAuthServerMocks,
   setupSeedlessAuthServerMocks,
 } from '../../../../../../../tests/component-view/api-mocking/seedless-onboarding';
+import { findTrackedEvent } from '../../../../../../../tests/component-view/helpers/analytics';
 import { renderSecuritySettingsMarketingSection } from '../../../../../../../tests/component-view/renderers/seedlessOnboarding';
 import { describeForPlatforms } from '../../../../../../../tests/component-view/platform';
 import { SecurityPrivacyViewSelectorsIDs } from '../../SecurityPrivacyView.testIds';
 import Routes from '../../../../../../constants/navigation/Routes';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { analytics } from '../../../../../../util/analytics/analytics';
+import { UserProfileProperty } from '../../../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import type { DeepPartial } from '../../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../../reducers';
 
@@ -101,7 +105,7 @@ describeForPlatforms(
     });
 
     it('stores consent without sending consent signals while MetaMetrics is off', async () => {
-      setupSeedlessAuthServerMocks({});
+      setupSeedlessAuthServerMocks();
       const screen = renderSecuritySettingsMarketingSection({
         dataCollectionForMarketing: false,
         overrides: {
@@ -133,7 +137,7 @@ describeForPlatforms(
     });
 
     it('sends the consent signal when MetaMetrics is on', async () => {
-      setupSeedlessAuthServerMocks({});
+      setupSeedlessAuthServerMocks();
       const screen = renderSecuritySettingsMarketingSection({
         dataCollectionForMarketing: false,
       });
