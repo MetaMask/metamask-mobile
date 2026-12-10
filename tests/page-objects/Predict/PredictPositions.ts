@@ -77,6 +77,7 @@ class PredictPositions {
     await Gestures.waitAndTap(Matchers.getElementByText(positionName), {
       elemDescription: `Predict Positions open position: ${positionName}`,
       timeout,
+      waitForInteractive: true,
     });
   }
 }

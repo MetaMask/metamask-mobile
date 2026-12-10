@@ -30,11 +30,9 @@ import {
 import { resolveE2EWaitTimeoutMs } from '../../framework/Constants.js';
 import ToastModal from '../../page-objects/wallet/ToastModal.js';
 import {
-  dismissToWalletHomePlaywright,
-  waitForWalletHomePlaywright,
-} from '../../flows/wallet.flow.js';
-import { openPredictHomeFromWallet } from '../../flows/predict.flow.js';
-import { PlatformDetector } from '../../framework/PlatformLocator.js';
+  openPredictPositionsFromWallet,
+  returnToWalletHomeFromPredictHome,
+} from '../../flows/predict.flow.js';
 /*
 Test Scenario: Cash out on open position - Spurs vs. Pelicans
   Verifies the cash out flow for a predictions position:
@@ -90,11 +88,9 @@ appiumTest.describe(SmokePredictions('Predictions'), () => {
           await loginForPredictTests();
           // Trade → Predict Home → Positions (L44) — avoid homepage
           // scrollAndTapPredictionsPosition (Android MMQA-2676 flake).
-          await openPredictHomeFromWallet({
-            description: 'Predict home should be visible before cash out',
+          await openPredictPositionsFromWallet({
+            homeDescription: 'Predict home should be visible before cash out',
           });
-          await PredictHome.tapPositions();
-          await PredictPositions.waitForScreenToDisplay();
           await PredictPositions.tapOpenPositionByName(positionDetails.name);
           await Assertions.expectElementToBeVisible(
             PredictDetailsPage.container,
@@ -149,15 +145,7 @@ appiumTest.describe(SmokePredictions('Predictions'), () => {
               'Predict home should be visible after verifying balance',
           });
 
-          await PredictHome.tapBackButton();
-          // Nested Predict chrome can linger on Android after home back (L50).
-          if (PlatformDetector.isAndroid()) {
-            await dismissToWalletHomePlaywright(
-              resolveE2EWaitTimeoutMs(30_000),
-            );
-          } else {
-            await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-          }
+          await returnToWalletHomeFromPredictHome();
           await TabBarComponent.tapActivity();
         },
       );
