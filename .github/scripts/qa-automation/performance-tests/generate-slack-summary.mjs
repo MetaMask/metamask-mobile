@@ -38,12 +38,12 @@ export function buildSlackMessage(summary, options = {}) {
   );
 
   let lines;
-  if (options.runCancelled) {
-    lines = ['🚫 Performance E2E: run was cancelled'];
-  } else if (options.runIncomplete) {
+  if (options.runIncomplete) {
     lines = [
       '⚠️ Performance E2E: a test job failed before its results were recorded',
     ];
+  } else if (options.runCancelled) {
+    lines = ['🚫 Performance E2E: run was cancelled'];
   } else if (failed.length === 0 && total === 0) {
     lines = ['⚠️ Performance E2E: no test results were recorded'];
   } else if (failed.length === 0) {
@@ -130,8 +130,8 @@ async function main() {
   let runCancelled = false;
   if (failed.length === 0) {
     const status = await getPerformanceRunStatus();
-    runCancelled = status.cancelled;
-    runIncomplete = !status.cancelled && status.failed;
+    runIncomplete = status.failed;
+    runCancelled = !status.failed && status.cancelled;
   }
   process.stdout.write(
     buildSlackMessage(summary, { runIncomplete, runCancelled, runUrl }),

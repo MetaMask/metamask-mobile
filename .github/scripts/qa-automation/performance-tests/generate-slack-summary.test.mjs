@@ -206,6 +206,20 @@ test('does not call a cancelled run a pass', () => {
   assert.doesNotMatch(text, /all .* tests passed/);
 });
 
+test('prioritizes job failure over cancellation when both flags are set', () => {
+  const text = buildSlackMessage(
+    { uniqueTests: 0, failedTestsStats: { failedTestsByTeam: {} } },
+    {
+      runIncomplete: true,
+      runCancelled: true,
+      runUrl: 'https://github.com/MetaMask/metamask-mobile/actions/runs/1',
+    },
+  );
+
+  assert.match(text, /a test job failed before its results were recorded/);
+  assert.doesNotMatch(text, /run was cancelled/);
+});
+
 test('does not call a zero-result run a pass', () => {
   const text = buildSlackMessage(
     { uniqueTests: 0, failedTestsStats: { failedTestsByTeam: {} } },

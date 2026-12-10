@@ -1,5 +1,9 @@
 import { test as perfTest } from '../../framework/fixtures/playwright';
-import { AppiumAssertions, Utilities } from '../../framework';
+import { AppiumAssertions, sleep } from '../../framework';
+import {
+  addOverheadSleep,
+  withImplicitWait,
+} from '../../framework/AppiumUtilities';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent';
 import SocialV1View from '../../page-objects/Social/SocialV1View';
 import SocialProfileOnboardingView from '../../page-objects/Social/SocialProfileOnboardingView';
@@ -21,7 +25,6 @@ import {
   System,
 } from '../../tags.performance.js';
 
-const ENTRY_STEP_PROBE_TIMEOUT_MS = 250;
 const ENTRY_STEP_POLL_INTERVAL_MS = 100;
 const ENTRY_STEP_TIMEOUT_MS = 15_000;
 
@@ -36,12 +39,24 @@ const isElementInHierarchy = async (
   }
 };
 
+const isElementDisplayedNow = async (
+  elem: Promise<Awaited<typeof SocialProfileOnboardingView.intro>>,
+): Promise<boolean> => {
+  try {
+    const resolved = await elem;
+    return await resolved.isVisible();
+  } catch {
+    return false;
+  }
+};
+
 type SocialOnboardingEntryStep = 'gate-sheet' | 'intro' | 'username';
 
 /**
  * Polls sequentially for the first Social profile onboarding surface using
- * non-recovering probes so no losing wait keeps polling or triggers guard
- * recovery mid-flow:
+ * 0ms-implicit-wait non-recovering probes and tracked poll sleeps so no losing
+ * wait keeps polling, triggers guard recovery mid-flow, or inflates
+ * `socialIntroTimer` with untracked probe waits:
  * - Variant B: `ProfileGateSheet` ("Create your Social profile" bottom sheet)
  * - Variant A (`skipIntro`): `USERNAME_STEP` ("Create your profile")
  * - Control: `INTRO`
@@ -49,8 +64,9 @@ type SocialOnboardingEntryStep = 'gate-sheet' | 'intro' | 'username';
 const waitForOnboardingEntryStep = async (
   includeGateSheet = true,
 ): Promise<SocialOnboardingEntryStep> =>
-  Utilities.executeWithRetry(
-    async () => {
+  withImplicitWait(0, async () => {
+    const deadline = Date.now() + ENTRY_STEP_TIMEOUT_MS;
+    while (Date.now() < deadline) {
       if (
         includeGateSheet &&
         (await isElementInHierarchy(
@@ -60,29 +76,25 @@ const waitForOnboardingEntryStep = async (
         return 'gate-sheet' as const;
       }
       if (
-        await Utilities.isElementVisible(
-          SocialProfileOnboardingView.usernameStep,
-          ENTRY_STEP_PROBE_TIMEOUT_MS,
-        )
+        await isElementDisplayedNow(SocialProfileOnboardingView.usernameStep)
       ) {
         return 'username' as const;
       }
-      if (
-        await Utilities.isElementVisible(
-          SocialProfileOnboardingView.intro,
-          ENTRY_STEP_PROBE_TIMEOUT_MS,
-        )
-      ) {
+      if (await isElementDisplayedNow(SocialProfileOnboardingView.intro)) {
         return 'intro' as const;
       }
-      throw new Error('Social profile onboarding entry step not visible yet');
-    },
-    {
-      timeout: ENTRY_STEP_TIMEOUT_MS,
-      interval: ENTRY_STEP_POLL_INTERVAL_MS,
-      description: 'Social profile onboarding entry step should be visible',
-    },
-  );
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        break;
+      }
+      const delay = Math.min(ENTRY_STEP_POLL_INTERVAL_MS, remaining);
+      addOverheadSleep(delay);
+      await sleep(delay);
+    }
+    throw new Error(
+      `Social profile onboarding entry step not visible within ${ENTRY_STEP_TIMEOUT_MS}ms`,
+    );
+  });
 
 /**
  * Create-new-wallet onboarding, then Social profile onboarding, against the

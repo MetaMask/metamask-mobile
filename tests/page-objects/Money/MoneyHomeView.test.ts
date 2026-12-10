@@ -209,4 +209,20 @@ describe('MoneyHomeView activity resolution', () => {
     );
     expect(Gestures.swipe).toHaveBeenCalledTimes(1);
   });
+
+  it('scrolls back to top until the balance is back in the hierarchy', async () => {
+    const existing = new Set<string>();
+    mockExistingById(existing);
+    let swipes = 0;
+    jest.mocked(Gestures.swipe).mockImplementation(async () => {
+      swipes += 1;
+      if (swipes >= 2) {
+        existing.add(MoneyBalanceSummaryTestIds.BALANCE);
+      }
+    });
+
+    await MoneyHomeView.scrollToTop();
+
+    expect(Gestures.swipe).toHaveBeenCalledTimes(2);
+  });
 });

@@ -169,8 +169,13 @@ class MoneyHomeView {
     });
   }
 
-  async scrollToTop(): Promise<void> {
-    await Gestures.swipe(this.scrollViewElement, 'down', { percentage: 0.8 });
+  async scrollToTop(maxSwipes = 3): Promise<void> {
+    for (let swipe = 0; swipe < maxSwipes; swipe += 1) {
+      if (await this.isElementExisting(this.balance)) {
+        return;
+      }
+      await Gestures.swipe(this.scrollViewElement, 'down', { percentage: 0.8 });
+    }
   }
 
   async verifyActivityItemLabelAndAmount(
