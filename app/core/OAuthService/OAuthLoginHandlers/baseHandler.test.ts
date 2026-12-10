@@ -107,6 +107,15 @@ describe('BaseLoginHandler', () => {
       expect(handler1.nonce.length).toBeGreaterThan(0);
       expect(handler1.nonce).not.toBe(handler2.nonce); // Each instance should have unique nonce
     });
+
+    it('uses a caller-supplied nonce when provided', () => {
+      const handler = new MockLoginHandler({
+        ...mockBaseHandlerParams,
+        nonce: 'caller-nonce',
+      });
+
+      expect(handler.nonce).toBe('caller-nonce');
+    });
   });
 
   describe('abstract properties', () => {

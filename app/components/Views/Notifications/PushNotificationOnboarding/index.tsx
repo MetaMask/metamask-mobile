@@ -15,6 +15,7 @@ import NotificationService, {
   canOsPromptForPushPermission,
   isPushPermissionPromptable,
 } from '../../../../util/notifications/services/NotificationService';
+import { requestPushPermissionWithAnalytics } from '../../../../util/notifications/utils/request-push-permission-with-analytics';
 import Logger from '../../../../util/Logger';
 import ExistingUserSheet from './ExistingUserSheet';
 import NewUserSheet from './NewUserSheet';
@@ -200,12 +201,11 @@ const PushNotificationOnboarding = ({
           didRouteToSystemSettings = true;
           await NotificationService.requestPushNotificationsPermission();
         } else if (isPromptable) {
-          trackOsPromptShown('push_permission');
-          nativePermissionEnabled = await requestPushPermission();
-          trackOsPromptResponse(
-            'push_permission',
-            nativePermissionEnabled ? 'allowed' : 'denied',
-          );
+          nativePermissionEnabled = await requestPushPermissionWithAnalytics({
+            requestPushPermission,
+            trackOsPromptShown,
+            trackOsPromptResponse,
+          });
         }
       }
       identifyPushNotificationsEnabled(nativePermissionEnabled).catch(
@@ -217,7 +217,7 @@ const PushNotificationOnboarding = ({
     } finally {
       dismissPrePrompt();
       onComplete('engage');
-      enableNotificationsInBackground(nativePermissionEnabled);
+      void enableNotificationsInBackground(nativePermissionEnabled);
     }
   }, [
     dismissPrePrompt,
@@ -254,7 +254,7 @@ const PushNotificationOnboarding = ({
     // otherwise later settings toggles no-op and Braze never gets notifications_*
     // attributes. Android < 13 with notifications on only ever sees this sheet.
     // Consent is recorded first, since marketing notifications follow it.
-    enableMarketingConsent()
+    void enableMarketingConsent()
       .catch(() => undefined)
       .then(async () => {
         await enableNotificationsInBackground(

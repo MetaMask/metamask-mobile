@@ -17,9 +17,14 @@ import Info from './info-root';
 import { contractDeploymentTransactionStateMock } from '../../__mocks__/contract-deployment-transaction-mock';
 import { useRefreshSmartTransactionsLiveness } from '../../../../hooks/useRefreshSmartTransactionsLiveness';
 import {
+  CHAIN_IDS,
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
+import useNavbar from '../../hooks/ui/useNavbar';
+import { useAddToken } from '../../hooks/tokens/useAddToken';
+import { POLYGON_PUSD } from '../../constants/predict';
+import { strings } from '../../../../../../locales/i18n';
 
 jest.mock('../../../../hooks/AssetPolling/AssetPollingProvider', () => ({
   AssetPollingProvider: () => null,
@@ -302,6 +307,57 @@ describe('Info', () => {
     });
 
     expect(getByTestId('custom-amount-info')).toBeOnTheScreen();
+  });
+
+  describe('Predict deposits', () => {
+    const buildPredictDepositConfirmation = (type: TransactionType) =>
+      ({
+        chainId: '0x2105',
+        id: 'predict-deposit-confirmation-id',
+        networkClientId: 'base-mainnet',
+        origin: 'metamask',
+        txParams: {
+          from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+          to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+          value: '0x0',
+        },
+        type,
+      }) as unknown as TransactionMeta;
+    const polygonPusdToken = expect.objectContaining({
+      chainId: CHAIN_IDS.POLYGON,
+      tokenAddress: POLYGON_PUSD.address,
+    });
+
+    beforeEach(() => {
+      jest.mocked(useNavbar).mockClear();
+      jest.mocked(useAddToken).mockClear();
+    });
+
+    it('renders PredictNextDepositInfo, not PredictDepositInfo, for a predictKalshiDeposit transaction', () => {
+      const { getByTestId } = renderWithProvider(<Info />, {
+        state: getAppStateForConfirmation(
+          buildPredictDepositConfirmation(TransactionType.predictKalshiDeposit),
+        ),
+      });
+
+      expect(getByTestId('custom-amount-info')).toBeOnTheScreen();
+      expect(useNavbar).toHaveBeenCalledWith(
+        strings('predict_next.deposit.title'),
+      );
+      // PredictNext tracks no deposit here, so it adds no token. The Legacy
+      // screen always adds Polygon pUSD.
+      expect(useAddToken).not.toHaveBeenCalled();
+    });
+
+    it('renders PredictDepositInfo for a predictDeposit transaction', () => {
+      renderWithProvider(<Info />, {
+        state: getAppStateForConfirmation(
+          buildPredictDepositConfirmation(TransactionType.predictDeposit),
+        ),
+      });
+
+      expect(useAddToken).toHaveBeenCalledWith(polygonPusdToken);
+    });
   });
 
   describe('useRefreshSmartTransactionsLiveness', () => {

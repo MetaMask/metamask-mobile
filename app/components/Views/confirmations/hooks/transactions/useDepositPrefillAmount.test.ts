@@ -233,12 +233,14 @@ function setupMocks(
 
 function runHook(options?: {
   autoSelectFiatPayment?: boolean;
+  disableDepositPrefill?: boolean;
   stableTokens?: Record<string, Json>;
 }) {
   return renderHookWithProvider(
     () =>
       useDepositPrefillAmount({
         autoSelectFiatPayment: options?.autoSelectFiatPayment,
+        disableDepositPrefill: options?.disableDepositPrefill,
       }),
     {
       state: options?.stableTokens
@@ -319,6 +321,72 @@ describe('useDepositPrefillAmount', () => {
         expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
       },
     );
+
+    it.each([
+      ['the default', { enabled: true }, {}],
+      [
+        'an override',
+        { enabled: false },
+        { [TransactionType.predictKalshiDeposit]: { enabled: true } },
+      ],
+    ])(
+      'returns disabled with disableDepositPrefill when %s prefill flag is on',
+      (_name, prefilledAmountDefault, prefilledAmountOverrides) => {
+        setupMocks({
+          prefilledAmountDefault,
+          prefilledAmountOverrides,
+          transactionMeta: makeTransactionMeta({
+            type: TransactionType.predictKalshiDeposit,
+            batchId: undefined,
+          }),
+        });
+
+        const { result } = runHook({ disableDepositPrefill: true });
+
+        expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      },
+    );
+
+    it('returns disabled for a Money Account deposit with disableDepositPrefill', () => {
+      setupMocks();
+      expect(runHook().result.current.status).not.toBe(
+        DepositPrefillStatus.Disabled,
+      );
+
+      const { result } = runHook({ disableDepositPrefill: true });
+
+      expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+    });
+
+    it('keeps the prefill flag for a PredictNext deposit without disableDepositPrefill', () => {
+      setupMocks({
+        prefilledAmountDefault: { enabled: true },
+        prefilledAmountOverrides: {},
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.predictKalshiDeposit,
+          batchId: undefined,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).not.toBe(DepositPrefillStatus.Disabled);
+    });
+
+    it('keeps the default prefill flag for a Predict deposit', () => {
+      setupMocks({
+        prefilledAmountDefault: { enabled: true },
+        prefilledAmountOverrides: {},
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.predictDeposit,
+          batchId: undefined,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).not.toBe(DepositPrefillStatus.Disabled);
+    });
 
     it('returns disabled for card intent even when treatment and flag enabled', () => {
       setupMocks({ depositIntent: 'card' });

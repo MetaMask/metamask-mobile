@@ -11,12 +11,6 @@ jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '99.0.0'),
 }));
 
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const React = jest.requireActual('react');
-  const ToastContext = React.createContext({ toastRef: null });
-  return { ToastContext, ToastVariants: { Icon: 'Icon' } };
-});
-
 jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: jest.fn(() => ({
     trackEvent: mockTrackEvent,
@@ -64,9 +58,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.credit_screen.expected_to_receive': 'Expected to receive',
       'card.credit_screen.to': 'To',
       'card.credit_screen.withdraw': 'Move funds',
-      'card.credit_screen.withdraw_to_money_account': 'Move to Money account',
+      'card.credit_screen.withdraw_to_money_account': 'Move to MetaMask Money',
       'card.credit_screen.withdraw_unavailable': 'Redemption unavailable',
-      'card.card_spending_limit.money_account_label': 'Money account',
+      'card.card_spending_limit.money_account_label': 'MetaMask Money',
       'card.credit_screen.funding_required.title': 'Set up Linea funding',
       'card.credit_screen.funding_required.description':
         'You need at least one approved funding source on Linea before redeeming credit.',
@@ -135,6 +129,7 @@ const createMockHookReturn = () => ({
     type: string;
   } | null,
   isLoading: false,
+  isFetchingWallet: false,
   error: null as Error | null,
   estimation: { wei: '1', eth: '0', price: '0.01', network: 'linea' } as {
     wei: string;
@@ -172,20 +167,13 @@ jest.mock('../../../../../selectors/accountsController', () => ({
 import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderScreen } from '../../../../../util/test/renderWithProvider';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 import CreditRedeem from './CreditRedeem';
 import { CreditRedeemSelectors } from './CreditRedeem.testIds';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 
-const CreditRedeemWithToast = () => (
-  <ToastContext.Provider value={{ toastRef: { current: null } }}>
-    <CreditRedeem />
-  </ToastContext.Provider>
-);
-
 function render() {
   return renderScreen(
-    CreditRedeemWithToast,
+    CreditRedeem,
     { name: 'CreditRedeem' },
     { state: { engine: { backgroundState } } },
   );
@@ -253,7 +241,7 @@ describe('CreditRedeem', () => {
 
     expect(
       screen.getByTestId(CreditRedeemSelectors.WITHDRAW_BUTTON),
-    ).toHaveTextContent('Move to Money account');
+    ).toHaveTextContent('Move to MetaMask Money');
   });
 
   it('shows "Move funds" when redeeming to a wallet (no Money account)', () => {
@@ -369,7 +357,7 @@ describe('CreditRedeem', () => {
 
       render();
 
-      expect(screen.getByText('Money account')).toBeOnTheScreen();
+      expect(screen.getByText('MetaMask Money')).toBeOnTheScreen();
       expect(
         screen.getByTestId(CreditRedeemSelectors.TO_ROW),
       ).toBeOnTheScreen();

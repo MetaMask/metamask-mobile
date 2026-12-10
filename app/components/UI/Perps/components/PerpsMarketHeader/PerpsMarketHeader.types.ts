@@ -59,8 +59,8 @@ export interface PerpsMarketHeaderProps {
    */
   enableModeHaptics?: boolean;
   /**
-   * Venue whose mark overlays the header's token logo. Callers
-   * gate this on the multi-provider flag.
+   * Venue the trade goes to. Defaults to `market.providerId`. The header
+   * only shows the badge in multi-provider mode.
    */
   providerId?: PerpsProviderType;
   /**

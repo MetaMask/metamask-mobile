@@ -467,6 +467,77 @@ describe('useTokenSelection', () => {
       expect(mockHandleSwitchTokens).not.toHaveBeenCalled();
     });
 
+    it('swaps when the picked token differs from the other token only by address casing', async () => {
+      const checksummedUsdc = createMockToken({
+        address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+        symbol: 'USDC',
+        chainId: '0x1',
+      });
+      const lowercaseUsdc = createMockToken({
+        ...checksummedUsdc,
+        address: checksummedUsdc.address.toLowerCase(),
+      });
+      const { result } = renderTokenSelectionHook(TokenSelectorType.Dest, {
+        sourceToken: checksummedUsdc,
+      });
+
+      await act(async () => {
+        await result.current.handleTokenPress(lowercaseUsdc);
+      });
+
+      expect(mockHandleSwitchTokens).toHaveBeenCalledWith(mockDestAmount);
+      expect(mockHandleSwitchTokensInner).toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        setDestToken(lowercaseUsdc),
+      );
+    });
+
+    it('selects the Money token as dest instead of swapping when the source is wallet mUSD', async () => {
+      const walletMusd = createMockToken({
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        chainId: '0x1',
+      });
+      const moneyToken = createMockToken({
+        ...walletMusd,
+        isMoneyToken: true,
+      });
+      const { result } = renderTokenSelectionHook(TokenSelectorType.Dest, {
+        sourceToken: walletMusd,
+      });
+
+      await act(async () => {
+        await result.current.handleTokenPress(moneyToken);
+      });
+
+      expect(mockHandleSwitchTokens).not.toHaveBeenCalled();
+      expect(mockDispatch).toHaveBeenCalledWith(setDestToken(moneyToken));
+    });
+
+    it('selects lowercase wallet mUSD as dest instead of swapping when the source is the Money token', async () => {
+      const moneyToken = createMockToken({
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        chainId: '0x1',
+        isMoneyToken: true,
+      });
+      const walletMusd = createMockToken({
+        address: moneyToken.address.toLowerCase(),
+        symbol: 'MUSD',
+        chainId: '0x1',
+      });
+      const { result } = renderTokenSelectionHook(TokenSelectorType.Dest, {
+        sourceToken: moneyToken,
+      });
+
+      await act(async () => {
+        await result.current.handleTokenPress(walletMusd);
+      });
+
+      expect(mockHandleSwitchTokens).not.toHaveBeenCalled();
+      expect(mockDispatch).toHaveBeenCalledWith(setDestToken(walletMusd));
+    });
+
     it('falls back to empty network configurations when selector returns undefined', async () => {
       const { result } = renderTokenSelectionHook(TokenSelectorType.Source, {
         networkConfigurations: undefined as unknown as Record<string, unknown>,

@@ -19,6 +19,11 @@ import {
   VBA_TEST_PIX_INSTRUCTIONS as pixInstructions,
   VBA_TEST_US_BANK_INSTRUCTIONS as usBankInstructions,
 } from '../../../../../../tests/component-view/fixtures/vba';
+import {
+  VBA_TEST_MUSD_ON_MONAD,
+  VBA_TEST_USDC_ON_ETHEREUM,
+  vbaTestBrlAbilities,
+} from '../../../../../../tests/component-view/presets/vba';
 import VbaDetails, { VbaDetailsSelectorsIDs } from './VbaDetails';
 import { VbaDepositDebugSelectorsIDs } from './VbaDepositDebugSheet';
 import { resetMusdAutorampSetupGuard } from './ensureMusdAutoramp';
@@ -319,7 +324,7 @@ describe('VbaDetails', () => {
         usd: { ach: 'Active', ach_thirdparty: 'Active' },
       },
       fiat_payout: {},
-      currencies: [],
+      currencies: [VBA_TEST_MUSD_ON_MONAD],
       blocking_abilities: {},
     });
     setAutoramps([{ ...approvedAutoramp }]);
@@ -1404,6 +1409,68 @@ describe('VbaDetails', () => {
       );
     });
     expect(mockCreateAutoramp).not.toHaveBeenCalled();
+  });
+
+  describe('when mUSD is not offered to the customer', () => {
+    beforeEach(() => {
+      setAutoramps([]);
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
+    });
+
+    it('opens the unavailable screen without creating or logging an error', async () => {
+      mockRefreshCustomerAbilities.mockResolvedValue(
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
+      );
+
+      renderWithProvider(<VbaDetails />);
+
+      await waitFor(() => {
+        expect(mockNavigateToVbaOnboardingDestination).toHaveBeenCalledWith(
+          expect.anything(),
+          'accountCreateUnavailable',
+          undefined,
+          undefined,
+          'BRL',
+        );
+      });
+      expect(mockCreateAutoramp).not.toHaveBeenCalled();
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('keeps waiting while the deposit rail is pending', async () => {
+      mockRefreshCustomerAbilities.mockResolvedValue(
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM], 'Pending'),
+      );
+
+      const { findByText } = renderWithProvider(<VbaDetails />);
+
+      expect(
+        await findByText(
+          strings('virtual_bank_account.creating_account.awaiting_provider'),
+        ),
+      ).toBeOnTheScreen();
+      expect(mockNavigateToVbaOnboardingDestination).not.toHaveBeenCalled();
+      expect(mockCreateAutoramp).not.toHaveBeenCalled();
+    });
+
+    it('creates the account on the next visit once mUSD is offered', async () => {
+      mockRefreshCustomerAbilities.mockResolvedValueOnce(
+        vbaTestBrlAbilities([VBA_TEST_USDC_ON_ETHEREUM]),
+      );
+      const firstVisit = renderWithProvider(<VbaDetails />);
+      await waitFor(() => {
+        expect(mockNavigateToVbaOnboardingDestination).toHaveBeenCalledTimes(1);
+      });
+      firstVisit.unmount();
+
+      renderWithProvider(<VbaDetails />);
+
+      await waitFor(() => {
+        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 
   it('keeps retryable setup failures retryable', async () => {

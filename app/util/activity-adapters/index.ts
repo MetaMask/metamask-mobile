@@ -9,12 +9,18 @@ export type {
   ActivityKind,
   PerpsOrderKind,
   PredictSettlementExtras,
+  PredictTradeExtras,
   Status,
   TokenAmount,
 } from './types';
 export {
   KALSHI_VENUE_CHAIN_ID,
+  PERPS_ACTIVITY_KINDS,
+  PERPS_FUNDING_KINDS,
+  PERPS_FUNDS_KINDS,
   PERPS_ORDER_KINDS,
+  PERPS_TRADE_KINDS,
+  isPerpsActivityKind,
   isPerpsOrderKind,
   isNftAssetType,
   isNftToken,
