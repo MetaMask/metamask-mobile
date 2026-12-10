@@ -13,6 +13,8 @@ export interface ResolveOtpQuoteInputsArgs {
   currency?: string;
   /** `assetId` route param forwarded to OtpCode. */
   assetId?: string;
+  /** Id of the headless session that owns this OTP flow, when headless. */
+  headlessSessionId?: string;
   /** Live headless session for this OTP flow, when there is one. */
   headlessSession?: HeadlessSession;
   /**
@@ -39,7 +41,10 @@ function isTerminalStatus(status: HeadlessSession['status']): boolean {
  * quote the user was looking at when authentication was triggered. Otherwise
  * the live headless session params are used, which are the values the consumer
  * requested the quote with. A session that already ended is not used because
- * its params describe a flow that is over.
+ * its params describe a flow that is over. In a headless flow (a
+ * `headlessSessionId` is set) a missing or ended session returns `null` even
+ * when the route params are complete, so a flow the consumer already closed
+ * never quotes.
  *
  * Returns `null` when neither source is complete, so the caller can fail
  * explicitly instead of quoting with guessed inputs.
@@ -51,9 +56,17 @@ export function resolveOtpQuoteInputs({
   amount,
   currency,
   assetId,
+  headlessSessionId,
   headlessSession,
   regionCurrency,
 }: ResolveOtpQuoteInputsArgs): OtpQuoteInputs | null {
+  if (
+    headlessSessionId &&
+    (!headlessSession || isTerminalStatus(headlessSession.status))
+  ) {
+    return null;
+  }
+
   if (amount && currency && assetId) {
     return { amount, currency, assetId };
   }
@@ -65,10 +78,12 @@ export function resolveOtpQuoteInputs({
   const sessionAmount = headlessSession.params.amount;
   const sessionAssetId = headlessSession.params.assetId;
   const sessionCurrency = headlessSession.params.currency ?? regionCurrency;
+  const numericAmount = Number(sessionAmount);
 
   if (
     sessionAmount == null ||
-    !(Number(sessionAmount) > 0) ||
+    !Number.isFinite(numericAmount) ||
+    numericAmount <= 0 ||
     !sessionAssetId ||
     !sessionCurrency
   ) {

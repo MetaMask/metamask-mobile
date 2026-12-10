@@ -694,6 +694,77 @@ describe('V2OtpCode', () => {
     expect(mockGetBuyQuote).not.toHaveBeenCalled();
   });
 
+  it('surfaces unexpectedError instead of quoting when a headless flow has complete route params but no session', async () => {
+    jest.useRealTimers();
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+      headlessSessionId: 'headless-buy-abc',
+    });
+    mockGetSession.mockReturnValue(undefined);
+    mockVerifyUserOtp.mockResolvedValue({
+      accessToken: 'otp-token',
+      ttl: 3600,
+    });
+    mockSetAuthToken.mockResolvedValue(true);
+
+    const { getByTestId } = renderWithTheme(<V2OtpCode />);
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('otp-code-input'), '123456');
+    });
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
+        headlessSessionId: 'headless-buy-abc',
+        nativeFlowError: 'deposit.buildQuote.unexpectedError',
+      });
+    });
+    expect(mockGetBuyQuote).not.toHaveBeenCalled();
+  });
+
+  it('surfaces unexpectedError without throwing when a live headless session has no payment method id and no quote', async () => {
+    jest.useRealTimers();
+    mockUseParams.mockReturnValue({
+      email: 'test@example.com',
+      stateToken: 'test-state-token',
+      amount: undefined,
+      currency: undefined,
+      assetId: undefined,
+      headlessSessionId: 'headless-buy-abc',
+    });
+    mockGetSession.mockReturnValue({
+      status: 'continued',
+      params: {
+        amount: 25,
+        currency: 'EUR',
+        assetId: 'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da',
+      },
+    });
+    mockVerifyUserOtp.mockResolvedValue({
+      accessToken: 'otp-token',
+      ttl: 3600,
+    });
+    mockSetAuthToken.mockResolvedValue(true);
+
+    const { getByTestId } = renderWithTheme(<V2OtpCode />);
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('otp-code-input'), '123456');
+    });
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
+        headlessSessionId: 'headless-buy-abc',
+        nativeFlowError: 'deposit.buildQuote.unexpectedError',
+      });
+    });
+    expect(mockGetBuyQuote).not.toHaveBeenCalled();
+  });
+
   it('does not fill a missing currency from the region outside a headless flow', async () => {
     jest.useRealTimers();
     mockUseParams.mockReturnValue({
@@ -731,6 +802,13 @@ describe('V2OtpCode', () => {
       currency: 'USD',
       assetId: 'eip155:1/erc20:0x123',
       headlessSessionId: 'headless-buy-abc',
+    });
+    mockGetSession.mockReturnValue({
+      status: 'continued',
+      params: {
+        paymentMethodId: '/payments/debit-credit-card',
+        quote: { quote: { paymentMethod: '/payments/debit-credit-card' } },
+      },
     });
 
     const mockToken = { accessToken: 'otp-token', ttl: 3600 };

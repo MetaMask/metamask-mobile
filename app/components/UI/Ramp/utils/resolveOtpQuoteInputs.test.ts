@@ -76,6 +76,64 @@ describe('resolveOtpQuoteInputs', () => {
     });
   });
 
+  it('returns the complete route params when the flow is not headless', () => {
+    const result = resolveOtpQuoteInputs({
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+
+    expect(result).toEqual({
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+  });
+
+  it('returns null for a headless flow whose session is gone even with complete route params', () => {
+    const result = resolveOtpQuoteInputs({
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+      headlessSessionId: 'headless-buy-abc',
+      headlessSession: undefined,
+      regionCurrency: 'GBP',
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it.each(['completed', 'cancelled', 'failed'] as const)(
+    'returns null for a headless flow with a %s session even with complete route params',
+    (status) => {
+      const result = resolveOtpQuoteInputs({
+        amount: '100',
+        currency: 'USD',
+        assetId: 'eip155:1/erc20:0x123',
+        headlessSessionId: 'headless-buy-abc',
+        headlessSession: createSession({}, status),
+      });
+
+      expect(result).toBeNull();
+    },
+  );
+
+  it('uses the complete route params for a headless flow with a live session', () => {
+    const result = resolveOtpQuoteInputs({
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+      headlessSessionId: 'headless-buy-abc',
+      headlessSession: createSession(),
+    });
+
+    expect(result).toEqual({
+      amount: '100',
+      currency: 'USD',
+      assetId: 'eip155:1/erc20:0x123',
+    });
+  });
+
   it('returns null without a headless session when route params are incomplete', () => {
     const result = resolveOtpQuoteInputs({
       amount: '100',
@@ -107,7 +165,7 @@ describe('resolveOtpQuoteInputs', () => {
     expect(result).toBeNull();
   });
 
-  it.each([0, -5, Number.NaN])(
+  it.each([0, -5, Number.NaN, Number.POSITIVE_INFINITY])(
     'returns null when the session amount is %s',
     (amount) => {
       const result = resolveOtpQuoteInputs({

@@ -305,21 +305,27 @@ const V2OtpCode = () => {
           amount,
           currency,
           assetId,
+          headlessSessionId,
           headlessSession,
           regionCurrency: userRegion?.country?.currency,
         });
-        // A headless session owns its payment method and chain, so they never
+        const isHeadless = Boolean(headlessSessionId);
+        // A headless flow owns its payment method and chain, so they never
         // fall back to controller selections that may belong to another flow.
-        const paymentMethod = headlessSession
-          ? (headlessSession.params.paymentMethodId ??
-            headlessSession.params.quote.quote.paymentMethod)
+        const paymentMethod = isHeadless
+          ? (headlessSession?.params.paymentMethodId ??
+            headlessSession?.params.quote?.quote?.paymentMethod ??
+            '')
           : (selectedPaymentMethod?.id ?? '');
         const quoteChainId =
-          (headlessSession
+          (isHeadless
             ? getChainIdFromAssetId(quoteInputs?.assetId ?? '')
             : selectedToken?.chainId) || '';
         const hasQuoteContext =
-          !headlessSession || (Boolean(quoteChainId) && Boolean(paymentMethod));
+          !isHeadless ||
+          (Boolean(headlessSession) &&
+            Boolean(quoteChainId) &&
+            Boolean(paymentMethod));
 
         if (quoteInputs && hasQuoteContext) {
           try {
