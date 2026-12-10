@@ -23965,6 +23965,14 @@
       "count": 5
     }
   },
+  "app/util/transactions/hooks/index.ts": {
+    "typescript/no-unnecessary-type-assertion": {
+      "count": 3
+    },
+    "typescript/promise-function-async": {
+      "count": 7
+    }
+  },
   "app/util/transactions/index.test.ts": {
     "typescript/await-thenable": {
       "count": 60
