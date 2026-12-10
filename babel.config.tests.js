@@ -117,6 +117,7 @@ const newOverrides = [
       // iOS Hermes liveness probe reads HERMES_CDP_ORIGIN at runtime
       'tests/llm-workflow/ios/hermes-health.ts',
       'app/core/apiEnv.ts',
+      'app/core/Engine/controllers/sentinel-api-service-init.test.ts',
       'app/core/coreBackendApiUrls.ts',
       'app/core/coreBackendApiUrls.test.ts',
       'app/core/Engine/controllers/rewards-controller/utils/rewards-api-url.ts',

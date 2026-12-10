@@ -25,7 +25,7 @@ import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
 const keyExtractor = (pack: ListedPack) => pack.code;
 
 export function PackListingsView() {
-  const { packs, categories, isPending } = usePacksCatalog();
+  const { packs, categories, isLoading } = usePacksCatalog();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
   const [searchQuery, setSearchQuery] = useState('');
@@ -40,7 +40,7 @@ export function PackListingsView() {
     ? packs.filter((pack) => pack.categoryId === activeCategoryId)
     : packs;
 
-  const isEmpty = !isPending && !packs.length;
+  const isEmpty = !isLoading && !packs.length;
 
   useAnnounce(isEmpty, strings('collectibles.packs.empty'));
 
@@ -50,7 +50,7 @@ export function PackListingsView() {
     </View>
   );
 
-  if (isPending) {
+  if (isLoading) {
     return <PackListingsSkeleton />;
   }
 

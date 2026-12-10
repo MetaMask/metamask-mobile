@@ -58,4 +58,13 @@ describe('getProfileGateSheetCopy', () => {
       },
     );
   });
+
+  it('uses generic profile creation wording for non-action triggers', () => {
+    expect(
+      getProfileGateSheetCopy(OnboardingTrigger.MY_PROFILE_AVATAR),
+    ).toEqual({
+      title: strings(`${PREFIX}.generic_title`),
+      description: strings(`${PREFIX}.generic_description`),
+    });
+  });
 });
