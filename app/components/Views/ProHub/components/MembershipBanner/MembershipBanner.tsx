@@ -65,7 +65,6 @@ const MembershipBanner = ({
       {membershipAlert ? (
         <BannerAlert
           severity={membershipAlert.severity}
-          startAccessory={null}
           title={strings(membershipAlert.titleKey, descriptionValues)}
           description={
             descriptionKey

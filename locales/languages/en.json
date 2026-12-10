@@ -159,6 +159,14 @@
       "title": "Wallet not supported",
       "message": "Hardware wallets aren't supported.\nSwitch wallets to continue."
     },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet. Switch to another account to continue."
+    },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one.",
+      "invalidated_message": "This deposit offer is no longer available. Tap the amount, then Continue to get a new one."
+    },
     "address_poisoning": {
       "title": "Address poisoning detected",
       "message": "This address closely resembles one you've used before. It may have been designed to trick you into sending funds to the wrong recipient.",
@@ -9887,10 +9895,10 @@
     },
     "settings": {
       "title": "2-step verification",
-      "description": "Adds protection to Money account transactions.",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "Manage",
-      "notice": "These methods add protection to Money account transactions. They can’t recover your wallet.",
-      "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "Add",
       "on": "On",
       "passkeys": "Passkeys",

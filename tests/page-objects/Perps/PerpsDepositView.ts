@@ -53,10 +53,10 @@ class PerpsDepositView {
     return Matchers.getElementByText('USDC');
   }
 
-  async expectLoaded(): Promise<void> {
+  async expectLoaded(timeout = 15000): Promise<void> {
     await Assertions.expectElementToBeVisible(this.keypad, {
       description: 'Deposit keyboard is visible',
-      timeout: 15000,
+      timeout,
     });
   }
 
