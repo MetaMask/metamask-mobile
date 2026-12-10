@@ -413,6 +413,26 @@ describe('VendorMfaStep', () => {
     expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
   });
 
+  it('returns to the code page when Start again is refused as too soon after the last code', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(
+      new KycApiError(409, 'conflict', 'vendor_account_conflict'),
+    );
+    flow.sendVendorMfaOtp.mockRejectedValue(
+      new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
+    );
+    const screen = render(SMS);
+    await settle();
+    typeCode(screen, '123456');
+    fireEvent.press(await screen.findByText('Start again'));
+    await settle();
+
+    expect(screen.queryByText('Start again')).toBeNull();
+    expect(
+      screen.getByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+    ).toBeOnTheScreen();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
   it('sends a Kalshi account that never finished signing up to Continue on Kalshi when the code cannot be sent', async () => {
     flow.sendVendorMfaOtp.mockRejectedValue(
       new KycApiError(409, 'unfinished', 'vendor_account_unfinished'),
