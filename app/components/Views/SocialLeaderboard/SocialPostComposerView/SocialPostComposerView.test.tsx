@@ -822,6 +822,7 @@ describe('SocialPostComposerView', () => {
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_submitted',
       expect.objectContaining({
+        asset: 'ETH',
         post_id: 'comment-1',
         author_trader_id: 'current-user',
         has_thesis: true,
@@ -1010,7 +1011,7 @@ describe('SocialPostComposerView', () => {
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_failed',
-      expect.objectContaining({ failure_reason: 'unknown' }),
+      expect.objectContaining({ asset: 'ETH', failure_reason: 'unknown' }),
     );
     expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
       expect.any(Error),
