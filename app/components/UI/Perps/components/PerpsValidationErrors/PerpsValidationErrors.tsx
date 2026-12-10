@@ -38,11 +38,7 @@ const PerpsValidationErrors: React.FC<PerpsValidationErrorsProps> = ({
   }
 
   return (
-    <Box
-      className={className}
-      testID={testID}
-      accessibilityLiveRegion="polite"
-    >
+    <Box className={className} testID={testID} accessibilityLiveRegion="polite">
       {messages.map((error) => (
         <HelpText
           key={error}

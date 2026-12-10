@@ -278,7 +278,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             containerClassName="px-4 mb-3"
           />
 
-          <SectionDivider className="mx-4 mt-3 mb-3" />
+          <SectionDivider className="mx-4 my-3" />
 
           <PerpsValidationErrors
             errors={displayedErrors}

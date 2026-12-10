@@ -5,6 +5,7 @@
 import '../../../../../../tests/component-view/mocks';
 import { createRouteParamsProbe } from '../../../../../../tests/component-view/render';
 
+import type { ComponentType } from 'react';
 import {
   act,
   cleanup,
