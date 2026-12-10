@@ -102,6 +102,11 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
     minimumVersion: '0.0.0',
   },
   nativeTabBarEnabled: true,
+  // EXPERIMENT ONLY (do not merge): A/B the Social V1 home that the
+  // 2026-12-01 registry sync (#40951) made the default. Android smoke specs
+  // that sit on wallet home got 50-70% slower from that commit on; this pin
+  // checks whether the legacy home brings them back to pre-Dec-7 timings.
+  socialAiTSA1122AbtestSocialBundleV1: 'control',
   // predictHomeRedesign stays at the prod value. Predict smoke waits for
   // predict-home-container, which only mounts when the redesign is enabled.
   cardUkMigration: {
