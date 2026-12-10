@@ -128,19 +128,8 @@ const selectKalshiBannerState = (state: RootState): KalshiBanner => {
 };
 
 /**
- * Asks kyc-api where Kalshi is right now and reports whether the answer is a
- * step-up. A funding screen can be opened long after the last Home focus, so
- * the cached step is not evidence about a refusal that just happened: the
- * caller reads the step at the moment it is refused.
- *
- * A failed read answers `false`. A refusal is not an identity refusal unless
- * kyc-api says so, and the caller falls back to its own error.
- *
- * @returns `true` when the freshly read step is `stepUp`.
- */
-/**
  * Whether the vendor status and reasons represent a step-up: a `retry` with
- * multiple reasons where `edd_required` is one of them.
+ * multiple unique reasons where `edd_required` is one of them.
  */
 export const isKalshiStepUp = (
   status: KycStepStatus | null | undefined,
@@ -151,6 +140,17 @@ export const isKalshiStepUp = (
   return status === 'retry' && unique.size > 1 && unique.has('edd_required');
 };
 
+/**
+ * Asks kyc-api where Kalshi is right now and reports whether the answer is a
+ * step-up. A funding screen can be opened long after the last Home focus, so
+ * the cached step is not evidence about a refusal that just happened: the
+ * caller reads the step at the moment it is refused.
+ *
+ * A failed read answers `false`. A refusal is not an identity refusal unless
+ * kyc-api says so, and the caller falls back to its own error.
+ *
+ * @returns `true` when the freshly read vendor status and reasons represent a step-up.
+ */
 export const readKalshiStepUpRequired = async (): Promise<boolean> => {
   const controller = Engine.context.VendorOnboardingController;
   try {
