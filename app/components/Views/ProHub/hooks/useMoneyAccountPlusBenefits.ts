@@ -228,14 +228,16 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     }
     const periodEndMs = plusSubscription.currentPeriodEnd
       ? Date.parse(plusSubscription.currentPeriodEnd)
-      : NaN;
+      : Number.NaN;
     if (Number.isNaN(periodEndMs)) {
       return false;
     }
     if (periodEndMs <= Date.now()) {
       return true;
     }
-    const benefitEndMs = benefitPeriodEnd ? Date.parse(benefitPeriodEnd) : NaN;
+    const benefitEndMs = benefitPeriodEnd
+      ? Date.parse(benefitPeriodEnd)
+      : Number.NaN;
     return !Number.isNaN(benefitEndMs) && benefitEndMs >= periodEndMs;
   })();
 
