@@ -13,6 +13,7 @@ import {
   getOrderBookPriceFormat,
   getOrderBookPriceValue,
   isSameOrderBookLevel,
+  getProOrderBookCadence,
 } from './orderBookGrouping';
 import type { OrderBookLevel } from '../hooks/stream/usePerpsLiveOrderBook';
 import type { OrderBookData } from '@metamask/perps-controller';
@@ -782,6 +783,24 @@ describe('isSameOrderBookLevel', () => {
       expect(isSameOrderBookLevel(level, { ...level, [field]: '9' })).toBe(
         false,
       );
+    },
+  );
+});
+
+describe('getProOrderBookCadence', () => {
+  it.each([
+    ['WIFI', 'LOW', 250, true],
+    [null, 'LOW', 250, true],
+    ['SLOW_CELLULAR', null, 500, true],
+    ['SLOW_CELLULAR', 'MID', 500, true],
+    ['SLOW_CELLULAR', 'LOW', 1000, false],
+  ] as const)(
+    'on %s with %s hardware updates every %i ms, animating: %s',
+    (networkTier, hardwareTier, throttleMs, animateDepth) => {
+      expect(getProOrderBookCadence({ hardwareTier, networkTier })).toEqual({
+        throttleMs,
+        animateDepth,
+      });
     },
   );
 });

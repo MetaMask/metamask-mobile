@@ -224,6 +224,12 @@ export const PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS = 1000;
  */
 export const PRO_ORDER_BOOK_THROTTLE_MS = 250;
 
+/** Pro order book throttle on a 2G or 3G connection. */
+export const PRO_ORDER_BOOK_SLOW_NETWORK_THROTTLE_MS = 500;
+
+/** Pro order book throttle on a 2G or 3G connection with low-end hardware. */
+export const PRO_ORDER_BOOK_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS = 1000;
+
 /** Cross margin summary throttle on a 2G or 3G connection. */
 export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_THROTTLE_MS = 3000;
 

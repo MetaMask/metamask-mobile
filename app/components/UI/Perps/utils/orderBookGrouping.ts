@@ -3,6 +3,15 @@ import {
   type OrderBookLevel,
 } from '@metamask/perps-controller';
 import { BigNumber } from 'bignumber.js';
+import type {
+  HardwareTier,
+  NetworkTier,
+} from '../../../../util/deviceCapability/types';
+import {
+  PRO_ORDER_BOOK_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS,
+  PRO_ORDER_BOOK_SLOW_NETWORK_THROTTLE_MS,
+  PRO_ORDER_BOOK_THROTTLE_MS,
+} from '../constants/perpsConfig';
 import {
   type FiatRangeConfig,
   formatPerpsFiat,
@@ -55,6 +64,38 @@ export function isSameOrderBookLevel(
       a.notional === b.notional &&
       a.totalNotional === b.totalNotional)
   );
+}
+
+/**
+ * Live ladder cadence from the UX matrix in
+ * `app/util/deviceCapability/README.md`. Only a 2G or 3G connection changes
+ * it: updates slow down, and low-end hardware also stops animating the depth
+ * bars. A `null` tier keeps the product default.
+ *
+ * @param tiers - Hardware and network tiers, read independently.
+ * @param tiers.hardwareTier - From `getHardwareTier()`.
+ * @param tiers.networkTier - From `useNetworkTier()`.
+ * @returns The book throttle and whether depth bars animate.
+ */
+export function getProOrderBookCadence({
+  hardwareTier,
+  networkTier,
+}: {
+  hardwareTier: HardwareTier | null;
+  networkTier: NetworkTier | null;
+}): { throttleMs: number; animateDepth: boolean } {
+  if (networkTier !== 'SLOW_CELLULAR') {
+    return { throttleMs: PRO_ORDER_BOOK_THROTTLE_MS, animateDepth: true };
+  }
+  return hardwareTier === 'LOW'
+    ? {
+        throttleMs: PRO_ORDER_BOOK_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS,
+        animateDepth: false,
+      }
+    : {
+        throttleMs: PRO_ORDER_BOOK_SLOW_NETWORK_THROTTLE_MS,
+        animateDepth: true,
+      };
 }
 
 /** Currency the metric column is denominated in. */

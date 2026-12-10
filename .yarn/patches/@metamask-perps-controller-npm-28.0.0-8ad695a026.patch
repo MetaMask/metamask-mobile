@@ -37,27 +37,6 @@ index 7f5e602df7251b91ae6561a095054489e2167c2d..542c8d34dfb2872db697967333081d6e
      subscribeToCandles(params) {
          // Explicit route: pinned to that venue — required when both venues list
          // the same symbol and the data must come from a specific one. A pinned
-diff --git a/dist/services/MarketDataService.js b/dist/services/MarketDataService.js
-index 6d6bfd9e8df3a6b36231aba274db0eef06423bf0..d64fc66e01c644abde22369cd5afc35cd8c8df82 100644
---- a/dist/services/MarketDataService.js
-+++ b/dist/services/MarketDataService.js
-@@ -1093,7 +1093,7 @@ export class MarketDataService {
-      * @returns The result of the operation.
-      */
-     async fetchHistoricalCandles(options) {
--        const { provider, symbol, interval, limit = 100, endTime, context, } = options;
-+        const { provider, symbol, interval, limit = 100, endTime, providerId, context, } = options;
-         const traceId = uuidv4();
-         let traceData;
-         try {
-@@ -1116,6 +1116,7 @@ export class MarketDataService {
-                 interval,
-                 limit,
-                 endTime,
-+                providerId,
-             });
-             traceData = { success: true };
-             return result;
 diff --git a/dist/providers/LighterProvider.js b/dist/providers/LighterProvider.js
 index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0e64acb3d 100644
 --- a/dist/providers/LighterProvider.js
@@ -189,38 +168,125 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
              try {
                  subscriber.callback(book);
              }
+diff --git a/dist/services/HyperLiquidSubscriptionService.js b/dist/services/HyperLiquidSubscriptionService.js
+index 400194f864cbb6c7658e920d07bc2780bcab1838..cdfc3e22ee25e153c4da67d3772707b12ddef4d4 100644
+--- a/dist/services/HyperLiquidSubscriptionService.js
++++ b/dist/services/HyperLiquidSubscriptionService.js
+@@ -5988,6 +5988,7 @@ export class HyperLiquidSubscriptionService {
+                 cachedPriceData: this.#cachedPriceData,
+                 createPriceUpdate: this.#createPriceUpdate.bind(this),
+                 notifySubscribers: this.#notifyAllPriceSubscribers.bind(this),
++                scopeToChangedQuote: true,
+             });
+         }, this.#failureOptions(subscriptionClient, [`prices:symbol:${symbol}`], 'ensureBboSubscription', () => this.#globalBboSubscriptions.delete(symbol)))
+             .then((sub) => {
+diff --git a/dist/services/MarketDataService.js b/dist/services/MarketDataService.js
+index 6d6bfd9e8df3a6b36231aba274db0eef06423bf0..d64fc66e01c644abde22369cd5afc35cd8c8df82 100644
+--- a/dist/services/MarketDataService.js
++++ b/dist/services/MarketDataService.js
+@@ -1093,7 +1093,7 @@ export class MarketDataService {
+      * @returns The result of the operation.
+      */
+     async fetchHistoricalCandles(options) {
+-        const { provider, symbol, interval, limit = 100, endTime, context, } = options;
++        const { provider, symbol, interval, limit = 100, endTime, providerId, context, } = options;
+         const traceId = uuidv4();
+         let traceData;
+         try {
+@@ -1116,6 +1116,7 @@ export class MarketDataService {
+                 interval,
+                 limit,
+                 endTime,
++                providerId,
+             });
+             traceData = { success: true };
+             return result;
 diff --git a/dist/utils/hyperLiquidOrderBookProcessor.js b/dist/utils/hyperLiquidOrderBookProcessor.js
-index 206398fe80e7d5987de69cf93f4689399a2bb540..1f05e7d164cfd7a976a820b7ba5d77fecaaa93dd 100644
+index 206398fe80e7d5987de69cf93f4689399a2bb540..dd119fe0eac67824467c184b2f742916106640e6 100644
 --- a/dist/utils/hyperLiquidOrderBookProcessor.js
 +++ b/dist/utils/hyperLiquidOrderBookProcessor.js
-@@ -59,20 +59,23 @@ export function processBboData(params) {
+@@ -7,7 +7,7 @@
+  * @param params - Processing parameters
+  */
+ export function processL2BookData(params) {
+-    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, } = params;
++    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote, } = params;
+     if (data?.coin !== symbol || !data?.levels) {
+         return;
+     }
+@@ -20,24 +20,7 @@ export function processL2BookData(params) {
      const bidPrice = bestBid ? parseFloat(bestBid.px) : 0;
      const askPrice = bestAsk ? parseFloat(bestAsk.px) : 0;
      const spread = bidPrice > 0 && askPrice > 0 ? (askPrice - bidPrice).toFixed(5) : undefined;
-+    // Notify only on a changed quote, and only that symbol's subscribers.
-+    const previous = orderBookCache.get(symbol);
-+    const isUnchanged = previous?.bestBid === bestBid?.px && previous?.bestAsk === bestAsk?.px && previous?.spread === spread;
+-    // Update order book cache
+-    orderBookCache.set(symbol, {
+-        bestBid: bestBid?.px,
+-        bestAsk: bestAsk?.px,
+-        spread,
+-        lastUpdated: Date.now(),
+-    });
+-    // Update cached price data with new order book data
+-    const currentCachedPrice = cachedPriceData?.get(symbol);
+-    if (!currentCachedPrice) {
+-        return;
+-    }
+-    const updatedPrice = createPriceUpdate(symbol, currentCachedPrice.price);
+-    // Ensure cache exists before setting
+-    if (cachedPriceData) {
+-        cachedPriceData.set(symbol, updatedPrice);
+-        notifySubscribers();
+-    }
++    publishQuote({ symbol, bestBid: bestBid?.px, bestAsk: bestAsk?.px, spread, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote });
+ }
+ /**
+  * Process BBO (best bid/offer) data and update caches
+@@ -48,7 +31,7 @@ export function processL2BookData(params) {
+  * @param params - The BBO processing parameters including symbol, data, and caches.
+  */
+ export function processBboData(params) {
+-    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, } = params;
++    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote, } = params;
+     if (data?.coin !== symbol || !Array.isArray(data?.bbo)) {
+         return;
+     }
+@@ -59,19 +42,34 @@ export function processBboData(params) {
+     const bidPrice = bestBid ? parseFloat(bestBid.px) : 0;
+     const askPrice = bestAsk ? parseFloat(bestAsk.px) : 0;
+     const spread = bidPrice > 0 && askPrice > 0 ? (askPrice - bidPrice).toFixed(5) : undefined;
++    publishQuote({ symbol, bestBid: bestBid?.px, bestAsk: bestAsk?.px, spread, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote });
++}/**
++ * Store a symbol's best bid/ask and publish it with the symbol's price. With
++ * scopeToChangedQuote, a quote equal to the published one is not published
++ * again and only this symbol's subscribers are notified.
++ */
++function publishQuote({ symbol, bestBid, bestAsk, spread, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote = false, }) {
      orderBookCache.set(symbol, {
-         bestBid: bestBid?.px,
-         bestAsk: bestAsk?.px,
+-        bestBid: bestBid?.px,
+-        bestAsk: bestAsk?.px,
++        bestBid,
++        bestAsk,
          spread,
          lastUpdated: Date.now(),
      });
--    const currentCachedPrice = cachedPriceData?.get(symbol);
+     const currentCachedPrice = cachedPriceData?.get(symbol);
 -    if (!currentCachedPrice) {
-+    if (isUnchanged) {
++    if (!currentCachedPrice || !cachedPriceData) {
          return;
      }
 -    const updatedPrice = createPriceUpdate(symbol, currentCachedPrice.price);
 -    if (cachedPriceData) {
 -        cachedPriceData.set(symbol, updatedPrice);
--        notifySubscribers();
-+    const currentCachedPrice = cachedPriceData?.get(symbol);
-+    if (!currentCachedPrice || !cachedPriceData) {
++    if (scopeToChangedQuote &&
++        currentCachedPrice.bestBid === bestBid &&
++        currentCachedPrice.bestAsk === bestAsk &&
++        currentCachedPrice.spread === spread) {
 +        return;
-     }
++    }
 +    cachedPriceData.set(symbol, createPriceUpdate(symbol, currentCachedPrice.price));
-+    notifySubscribers(new Set([symbol]));
++    if (scopeToChangedQuote) {
++        notifySubscribers(new Set([symbol]));
++    }
++    else {
+         notifySubscribers();
+     }
  }
- //# sourceMappingURL=hyperLiquidOrderBookProcessor.js.map
-\ No newline at end of file

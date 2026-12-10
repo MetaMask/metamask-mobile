@@ -2668,6 +2668,7 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
     symbol: string;
     providerId?: PerpsProviderType;
     callback: (update: PriceUpdate | undefined) => void;
+    onError?: (error: Error) => void;
   }): () => void {
     const focusChanged =
       this.currentSymbol !== params.symbol ||
@@ -2692,6 +2693,7 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
       symbols: [params.symbol],
       providerId: params.providerId,
       callback: params.callback,
+      onError: params.onError,
     });
 
     return () => {

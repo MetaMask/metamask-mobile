@@ -40,6 +40,42 @@ jest.mock('../../../../core/Engine', () => ({
   },
 }));
 
+// The stats read the shared focused-price channel. Route it to the mocked
+// controller subscription, filtered by venue as the channel does.
+jest.mock('../providers/PerpsStreamManager', () => {
+  // Stable like the provider's context value.
+  const stream = {
+    focusedPrice: {
+      subscribeToSymbol: ({
+        symbol,
+        providerId,
+        callback,
+      }: {
+        symbol: string;
+        providerId?: string;
+        callback: (update: unknown) => void;
+      }) =>
+        jest
+          .requireMock('../../../../core/Engine')
+          .context.PerpsController.subscribeToPrices({
+            symbols: [symbol],
+            includeMarketData: true,
+            callback: (updates: { symbol: string; providerId?: string }[]) =>
+              callback(
+                updates.find(
+                  (update) =>
+                    update.symbol === symbol &&
+                    (!providerId ||
+                      !update.providerId ||
+                      update.providerId === providerId),
+                ),
+              ),
+          }),
+    },
+  };
+  return { usePerpsStream: () => stream };
+});
+
 jest.mock('./usePerpsConnection', () => ({
   usePerpsConnection: jest.fn(() => ({ isInitialized: true })),
 }));

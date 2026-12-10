@@ -13,6 +13,7 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
+import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
 
 const mockHandleAddFunds = jest.fn();
@@ -143,6 +144,15 @@ describe('PerpsBalanceBottomSheet', () => {
       maintenanceMargin: undefined,
       accountLeverage: undefined,
       crossMarginUsage: undefined,
+    });
+  });
+
+  it('summarizes the cross margin of the venue it is given', () => {
+    renderSheet({ providerId: 'lighter' });
+
+    expect(usePerpsCrossMarginSummary).toHaveBeenCalledWith({
+      enabled: true,
+      providerId: 'lighter',
     });
   });
 

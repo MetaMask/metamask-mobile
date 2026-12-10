@@ -144,52 +144,25 @@ describe('usePerpsCrossMarginSummary', () => {
   });
 
   describe('aggregated account', () => {
-    const totals = {
-      spendableBalance: '0',
-      withdrawableBalance: '0',
-      marginUsed: '0',
-      unrealizedPnl: '0',
-      returnOnEquity: '0',
-    };
-    const hyperliquidState: AccountState = {
-      ...totals,
-      totalBalance: '1000',
-      spotCollateral: '0',
-      crossMarginSummary: {
-        accountValue: '1000',
-        maintenanceMargin: '630',
-        marginUsed: '730',
-        notional: '12500',
-      },
-    };
-    const aggregatedAccount: AccountState = {
-      ...totals,
-      totalBalance: '1500',
+    // Totals carry no venue margin; each venue keeps its own under providerStates.
+    const aggregateOf = (hyperliquid: AccountState): AccountState => ({
+      ...crossAccount,
+      crossMarginSummary: undefined,
       providerStates: {
         hyperliquid: {
           status: 'available',
-          state: hyperliquidState,
+          state: hyperliquid,
           providerId: 'hyperliquid',
         },
-        lighter: {
-          status: 'available',
-          state: { ...totals, totalBalance: '500' },
-          providerId: 'lighter',
-        },
       },
-    };
-    const lighterCrossPosition: Partial<Position> = {
-      symbol: 'BTC',
-      providerId: 'lighter',
-      leverage: { type: 'cross', value: 5 },
-    };
-
-    beforeEach(() => {
+    });
+    const givenAccount = (account: AccountState) =>
       mockUsePerpsLiveAccount.mockReturnValue({
-        account: aggregatedAccount,
+        account,
         isInitialLoading: false,
       });
-    });
+
+    beforeEach(() => givenAccount(aggregateOf(crossAccount)));
 
     it('summarizes the venue the caller names', () => {
       const { result } = renderHook(() =>
@@ -201,11 +174,9 @@ describe('usePerpsCrossMarginSummary', () => {
     });
 
     it('summarizes the venue orders route to by default', () => {
-      mockUseSelector.mockImplementation((selector: unknown) => {
-        if (selector === selectPerpsCrossMarginEnabledFlag) return true;
-        if (selector === selectPerpsOrderProvider) return 'hyperliquid';
-        return undefined;
-      });
+      mockUseSelector.mockImplementation((selector: unknown) =>
+        selector === selectPerpsOrderProvider ? 'hyperliquid' : true,
+      );
 
       const { result } = renderHook(() => usePerpsCrossMarginSummary());
 
@@ -213,29 +184,25 @@ describe('usePerpsCrossMarginSummary', () => {
     });
 
     it('ignores a cross position held on another venue', () => {
-      mockUsePerpsLiveAccount.mockReturnValue({
-        account: {
-          ...aggregatedAccount,
-          providerStates: {
-            hyperliquid: {
-              status: 'available',
-              state: {
-                ...hyperliquidState,
-                crossMarginSummary: {
-                  accountValue: '1000',
-                  maintenanceMargin: '0',
-                  marginUsed: '0',
-                  notional: '0',
-                },
-              },
-              providerId: 'hyperliquid',
-            },
+      givenAccount(
+        aggregateOf({
+          ...crossAccount,
+          crossMarginSummary: {
+            accountValue: '1000',
+            maintenanceMargin: '0',
+            marginUsed: '0',
+            notional: '0',
           },
-        },
-        isInitialLoading: false,
-      });
+        }),
+      );
       mockUsePerpsLivePositions.mockReturnValue({
-        positions: [lighterCrossPosition],
+        positions: [
+          {
+            symbol: 'BTC',
+            providerId: 'lighter',
+            leverage: { type: 'cross', value: 5 },
+          },
+        ],
       });
 
       const { result } = renderHook(() =>
