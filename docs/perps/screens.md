@@ -347,6 +347,7 @@ Code: `app/components/UI/Perps/Debug/HIP3DebugView.tsx`; `app/components/UI/Perp
 Behind `selectPerpsCrossMarginEnabledFlag`. With the flag off, cross positions keep the isolated presentation, except that the Pro position card always shows the venue's margin mode tag.
 
 - `usePerpsCrossMarginSummary` derives account ratio, maintenance margin, account leverage and cross margin usage from `AccountState.crossMarginSummary` and `spotCollateral` through Core `calculateAccountSummary`. The ratio tone is safe below 50%, warning up to 75% and danger above it (`CROSS_MARGIN_RATIO_*_THRESHOLD`).
+- Margin is per venue. In aggregated mode the totals carry no `crossMarginSummary`, so the hook reads `providerStates[venue].state` for its `providerId` option (the Pro market screens pass the market's venue) or, by default, the venue orders route to. Cross positions on other venues do not count as exposure.
 - The hook throttles its account and positions streams to `CROSS_MARGIN_SUMMARY_THROTTLE_MS`. On `SLOW_CELLULAR` it slows them to 3 s, or 5 s on `LOW` hardware. A `null` tier keeps the default.
 - Perps Home and the wallet homepage Perps section show `PerpsCrossMarginRatioBanner` when the tone is warning or danger. On Home, the available balance opens `PerpsBalanceBottomSheet`. The Pro header wallet icon opens the same sheet, which lists the four metrics with a tooltip on each label.
 - The Pro order form estimates the liquidation price of a new Cross order with `estimateCrossLiquidationPrice`, on Hyperliquid only. TAT-4668 moves it to Core.
