@@ -36,6 +36,7 @@ import {
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
+import { EventCardStandardTestIds } from '../EventCardStandard.testIds';
 
 export const EVENT_CARD_VISIBLE_MARKET_COUNT = 3;
 
@@ -407,6 +408,9 @@ const OutcomeRow = ({
         accessible={false}
         focusable={false}
         onPress={onPress}
+        testID={
+          testID ? EventCardStandardTestIds.outcomeContent(testID) : undefined
+        }
         style={tw.style(
           'min-w-0 flex-1 flex-row items-center gap-2 self-stretch',
         )}

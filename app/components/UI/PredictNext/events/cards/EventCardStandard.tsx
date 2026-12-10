@@ -16,6 +16,7 @@ import {
 } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
+import { EventCardStandardTestIds } from './EventCardStandard.testIds';
 import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
@@ -191,6 +192,7 @@ const TrendingMarketRow = ({
     outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
   );
   const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
+  const quoteTestId = `predict-next-outcome-${event.id}-${market.id}-yes`;
 
   return (
     <SharedOutcomeRow.Root
@@ -201,6 +203,7 @@ const TrendingMarketRow = ({
         accessible={false}
         focusable={false}
         onPress={onPress}
+        testID={EventCardStandardTestIds.outcomeContent(quoteTestId)}
         style={tw.style('min-w-0 flex-1 justify-center self-stretch')}
       >
         <Text
@@ -233,7 +236,7 @@ const TrendingMarketRow = ({
             price: price ?? strings('predict.market_groups.price_unavailable'),
           },
         )}
-        testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
+        testID={quoteTestId}
       />
     </SharedOutcomeRow.Root>
   );
@@ -265,6 +268,7 @@ const TrendingStandardCard = ({
         accessible={false}
         focusable={false}
         onPress={onPress}
+        testID={EventCardStandardTestIds.trendingHeaderContent(event.id)}
       >
         <EventCard.HeaderRow testID={`predict-next-event-header-${event.id}`}>
           <Text

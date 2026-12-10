@@ -21,6 +21,7 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { EventCardStandard } from './EventCardStandard';
+import { EventCardStandardTestIds } from './EventCardStandard.testIds';
 import { isEventLive } from './internal/isEventLive';
 
 jest.mock('./internal/isEventLive', () => {
@@ -554,19 +555,17 @@ describe('EventCardStandard', () => {
 
   describe('actions', () => {
     it.each([
-      ['outcome label', () => screen.getByText('Yes')],
       [
-        'price bar',
-        () => screen.getByTestId('predict-next-outcome-event-1-yes-bar'),
+        'outcome content',
+        EventCardStandardTestIds.outcomeContent(
+          'predict-next-outcome-event-1-yes',
+        ),
       ],
-      [
-        'card background',
-        () =>
-          screen.getByTestId('predict-next-event-kalshi-event-1-background'),
-      ],
+      ['price bar', 'predict-next-outcome-event-1-yes-bar'],
+      ['card background', 'predict-next-event-kalshi-event-1-background'],
     ] as const)(
       'opens the Event from the %s without ordering',
-      async (_, target) => {
+      async (_, testId) => {
         const onPress = jest.fn();
         const onOrder = jest.fn();
 
@@ -578,7 +577,7 @@ describe('EventCardStandard', () => {
           />,
         );
 
-        await userEvent.setup().press(target());
+        await userEvent.setup().press(screen.getByTestId(testId));
 
         expect(onPress).toHaveBeenCalledTimes(1);
         expect(onOrder).not.toHaveBeenCalled();
@@ -1184,15 +1183,29 @@ describe('EventCardStandard trending', () => {
       );
     });
 
-    it.each(['CULTURE', 'Album of the Year', 'Taylor Swift', 'Leads'])(
-      'opens the Event from "%s" without ordering',
-      async (label) => {
+    it.each([
+      [
+        'category header',
+        EventCardStandardTestIds.trendingHeaderContent(EVENT_ID),
+      ],
+      ['event header', `predict-next-event-content-kalshi-${EVENT_ID}`],
+      [
+        'first outcome row',
+        EventCardStandardTestIds.outcomeContent(priceTestId(SWIFT)),
+      ],
+      [
+        'second outcome row',
+        EventCardStandardTestIds.outcomeContent(priceTestId(EILISH)),
+      ],
+    ] as const)(
+      'opens the Event from the %s without ordering',
+      async (_, testId) => {
         const onPress = jest.fn();
         const onOrder = jest.fn();
 
         renderCard({ onPress, onOrder });
 
-        await userEvent.setup().press(screen.getByText(label));
+        await userEvent.setup().press(screen.getByTestId(testId));
 
         expect(onPress).toHaveBeenCalledTimes(1);
         expect(onOrder).not.toHaveBeenCalled();
