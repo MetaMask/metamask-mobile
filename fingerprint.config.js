@@ -199,9 +199,8 @@ const config = {
 
     // Release/branch bookkeeping (merges, syncs, changelog) - no native or OTA build step.
     '.github/workflows/create-release-draft.yml',
+    '.github/workflows/merge-my-pr.yml',
     '.github/workflows/merge-previous-release-branches.yml',
-    '.github/workflows/merge-stable-sync-pr.yml',
-    '.github/workflows/merge-stable-sync-release-pr.yml',
     '.github/workflows/merge-version-bump-pr.yml',
     '.github/workflows/nightly-temp-branch-sync.yml',
     '.github/workflows/release-branch-sync.yml',
