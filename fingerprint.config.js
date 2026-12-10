@@ -201,7 +201,6 @@ const config = {
     '.github/workflows/create-release-draft.yml',
     '.github/workflows/merge-my-pr.yml',
     '.github/workflows/merge-previous-release-branches.yml',
-    '.github/workflows/merge-version-bump-pr.yml',
     '.github/workflows/nightly-temp-branch-sync.yml',
     '.github/workflows/release-branch-sync.yml',
     '.github/workflows/stable-branch-sync.yml',
