@@ -921,10 +921,10 @@ describe('PredictDepositScreen', () => {
     await act(async () => {
       fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL));
     });
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
     await waitFor(() =>
       expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
     );
+    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
   });
 
   it('pays an open deposit the user continues, for its own amount', async () => {
@@ -1268,6 +1268,10 @@ describe('PredictDepositScreen', () => {
     await act(async () => {
       fireEvent.press(view.getByTestId(TestIds.ADD_FUNDS));
     });
+    await waitFor(() => expect(cancelDeposit).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.ADD_FUNDS)).toBeEnabled(),
+    );
     const [[, firstParams], [, secondParams]] = prepareDeposit.mock
       .calls as unknown as [string, { clientOperationId: string }][];
     expect(secondParams.clientOperationId).not.toBe(
