@@ -3652,6 +3652,7 @@ export const usePerpsProOrderForm = ({
 
         const tpslResult = await updatePositionTPSL({
           symbol: orderForm.asset,
+          providerId: market.providerId,
           takeProfitPrice: orderForm.takeProfitPrice,
           stopLossPrice: orderForm.stopLossPrice,
         });
