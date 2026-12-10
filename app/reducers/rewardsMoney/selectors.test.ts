@@ -268,16 +268,22 @@ describe('rewardsMoney selectors', () => {
       expect(canAcceptMoneyReferralInvite({ roles, user_type })).toBe(true);
     });
 
-    it.each<
-      [string, ReferralMeDto['roles'], ReferralMeDto['user_type'], boolean]
-    >([
-      ['a regular referrer', ['REFERRER'], 'REGULAR', true],
-      ['a KOL referrer', ['REFERRER'], 'KOL', false],
-      ['a referee', ['REFEREE'], 'REGULAR', false],
-      ['a dual-role regular user', ['REFERRER', 'REFEREE'], 'REGULAR', false],
-      ['a dual-role KOL', ['REFERRER', 'REFEREE'], 'KOL', false],
-    ])('for %s returns %s', (_label, roles, user_type, expected) => {
-      expect(canAcceptMoneyReferralInvite({ roles, user_type })).toBe(expected);
+    it('accepts an invite for a regular referrer', () => {
+      expect(
+        canAcceptMoneyReferralInvite({
+          roles: ['REFERRER'],
+          user_type: 'REGULAR',
+        }),
+      ).toBe(true);
+    });
+
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a KOL referrer', ['REFERRER'], 'KOL'],
+      ['a referee', ['REFEREE'], 'REGULAR'],
+      ['a dual-role regular user', ['REFERRER', 'REFEREE'], 'REGULAR'],
+      ['a dual-role KOL', ['REFERRER', 'REFEREE'], 'KOL'],
+    ])('refuses an invite for %s', (_label, roles, user_type) => {
+      expect(canAcceptMoneyReferralInvite({ roles, user_type })).toBe(false);
     });
   });
 
@@ -558,30 +564,11 @@ describe('rewardsMoney selectors', () => {
       expect(selectSettingsReferralAvailable(state)).toBe(false);
     });
 
-    it.each<
-      [string, ReferralMeDto['roles'], ReferralMeDto['user_type'], boolean]
-    >([
-      [
-        'a regular referrer shows the entry field',
-        ['REFERRER'],
-        'REGULAR',
-        true,
-      ],
-      ['a KOL referrer hides the section', ['REFERRER'], 'KOL', false],
-      [
-        'a dual-role regular user shows the read-only code',
-        ['REFERRER', 'REFEREE'],
-        'REGULAR',
-        true,
-      ],
-      [
-        'a dual-role KOL shows the read-only code',
-        ['REFERRER', 'REFEREE'],
-        'KOL',
-        true,
-      ],
-    ])('for %s returns %s', (_label, roles, user_type, expected) => {
-      const state = buildState({
+    const stateFor = (
+      roles: ReferralMeDto['roles'],
+      user_type: ReferralMeDto['user_type'],
+    ): ReturnType<typeof buildState> =>
+      buildState({
         [PROFILE_A]: {
           loading: false,
           error: false,
@@ -589,7 +576,28 @@ describe('rewardsMoney selectors', () => {
         },
       });
 
-      expect(selectSettingsReferralAvailable(state)).toBe(expected);
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a regular referrer, for the entry field', ['REFERRER'], 'REGULAR'],
+      [
+        'a dual-role regular user, for the read-only code',
+        ['REFERRER', 'REFEREE'],
+        'REGULAR',
+      ],
+      [
+        'a dual-role KOL, for the read-only code',
+        ['REFERRER', 'REFEREE'],
+        'KOL',
+      ],
+    ])('is available for %s', (_label, roles, user_type) => {
+      expect(selectSettingsReferralAvailable(stateFor(roles, user_type))).toBe(
+        true,
+      );
+    });
+
+    it('is unavailable for a KOL referrer', () => {
+      expect(
+        selectSettingsReferralAvailable(stateFor(['REFERRER'], 'KOL')),
+      ).toBe(false);
     });
 
     it('is unavailable when the device country is excluded', () => {

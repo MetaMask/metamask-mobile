@@ -329,11 +329,17 @@ describe('RewardsMoneyDashboard settings', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows settings without a subscription for a regular referrer, who can enter a code', async () => {
-    const { getByTestId } = await openDashboard({ persona: 'referrer' });
+  it('opens settings without a subscription for a regular referrer', async () => {
+    const { getByTestId, findByTestId } = await openDashboard({
+      persona: 'referrer',
+    });
+
+    fireEvent.press(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
+    );
 
     expect(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
+      await findByTestId(getRouteProbeTestId(Routes.REWARDS_SETTINGS_VIEW)),
     ).toBeOnTheScreen();
   });
 
