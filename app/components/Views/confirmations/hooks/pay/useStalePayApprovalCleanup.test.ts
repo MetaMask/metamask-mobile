@@ -398,4 +398,74 @@ describe('useStalePayApprovalCleanup', () => {
 
     expect(Engine.rejectPendingApproval).not.toHaveBeenCalled();
   });
+
+  it('preserves unapproved pay transactions while in Ramps Buy from CustomAmountBuy and rejects only after leaving confirmation', () => {
+    const depositTx = createTransactionMeta({
+      id: 'buy-flow-deposit',
+      type: TransactionType.perpsDeposit,
+    });
+    const { emitAppState, emitNavState } = setup({
+      routeName: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+      unapprovedTransactions: [depositTx],
+    });
+
+    renderHook(() => useStalePayApprovalCleanup());
+
+    emitNavState(Routes.RAMP.BUILD_QUOTE);
+    act(() => {
+      jest.runAllTimers();
+    });
+    emitNavState(Routes.RAMP.MODALS.PAYMENT_SELECTION);
+    emitAppState('background');
+    emitAppState('active');
+    emitNavState(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS);
+
+    expect(Engine.rejectPendingApproval).not.toHaveBeenCalled();
+
+    emitNavState(Routes.PERPS.MARKET_DETAILS);
+
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledTimes(1);
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+      'buy-flow-deposit',
+      expect.any(Error),
+      { ignoreMissing: true, logErrors: false },
+    );
+  });
+
+  it('preserves non-pay approvals such as dapp transactions when cleaning up stale pay approvals', () => {
+    const dappTx = createTransactionMeta({
+      id: 'dapp-contract-tx',
+      origin: 'https://app.uniswap.org',
+      type: TransactionType.contractInteraction,
+    });
+    const stalePayTx = createTransactionMeta({
+      id: 'stale-pay-tx',
+      type: TransactionType.perpsDeposit,
+    });
+    const { emitAppState, emitNavState } = setup({
+      routeName: Routes.WALLET.HOME,
+      unapprovedTransactions: [dappTx, stalePayTx],
+    });
+
+    renderHook(() => useStalePayApprovalCleanup());
+
+    act(() => {
+      jest.runAllTimers();
+    });
+    emitNavState(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS);
+    emitNavState(Routes.WALLET.HOME);
+    emitAppState('background');
+    emitAppState('active');
+
+    expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+      'stale-pay-tx',
+      expect.any(Error),
+      { ignoreMissing: true, logErrors: false },
+    );
+    expect(Engine.rejectPendingApproval).not.toHaveBeenCalledWith(
+      'dapp-contract-tx',
+      expect.anything(),
+      expect.anything(),
+    );
+  });
 });

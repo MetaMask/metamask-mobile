@@ -1,6 +1,14 @@
+import { ApprovalType } from '@metamask/controller-utils';
+import {
+  TransactionMeta,
+  TransactionStatus,
+  TransactionType,
+} from '@metamask/transaction-controller';
 import { renderHook } from '@testing-library/react-hooks';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { BackHandler } from 'react-native';
+import { useSelector } from 'react-redux';
+import { selectTransactionMetadataById } from '../../../../../selectors/transactionController';
 import Logger from '../../../../../util/Logger';
 import Device from '../../../../../util/device';
 import useApprovalRequest from '../useApprovalRequest';
@@ -9,9 +17,34 @@ import { useFullScreenConfirmation } from './useFullScreenConfirmation';
 import useClearConfirmationOnBackSwipe from './useClearConfirmationOnBackSwipe';
 import { useConfirmationContext } from '../../context/confirmation-context';
 
+function createTransactionMeta(
+  overrides: Partial<TransactionMeta> = {},
+): TransactionMeta {
+  return {
+    chainId: '0x1',
+    id: 'approval-1',
+    networkClientId: 'mainnet',
+    status: TransactionStatus.unapproved,
+    time: 1727282253048,
+    txParams: {
+      from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+    },
+    type: TransactionType.perpsDeposit,
+    ...overrides,
+  };
+}
+
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
   useRoute: jest.fn(),
+}));
+
+jest.mock('react-redux', () => ({
+  useSelector: jest.fn(),
+}));
+
+jest.mock('../../../../../selectors/transactionController', () => ({
+  selectTransactionMetadataById: jest.fn(),
 }));
 
 jest.mock('../useApprovalRequest', () => ({
@@ -59,8 +92,15 @@ describe('useClearConfirmationOnBackSwipe', () => {
     });
     (useRoute as jest.Mock).mockReturnValue({ params: {} });
     (useApprovalRequest as jest.Mock).mockReturnValue({
-      approvalRequest: { id: 'approval-1' },
+      approvalRequest: {
+        id: 'approval-1',
+        type: ApprovalType.Transaction,
+      },
     });
+    jest
+      .mocked(selectTransactionMetadataById)
+      .mockReturnValue(createTransactionMeta());
+    jest.mocked(useSelector).mockImplementation((selector) => selector({}));
 
     mockOnReject.mockResolvedValue(undefined);
     (useConfirmReject as jest.Mock).mockReturnValue({
@@ -226,6 +266,60 @@ describe('useClearConfirmationOnBackSwipe', () => {
       expect(mockOnReject).not.toHaveBeenCalled();
     });
 
+    it('does not reject a signature approval on unmount', () => {
+      (useFullScreenConfirmation as jest.Mock).mockReturnValue({
+        isFullScreenConfirmation: false,
+      });
+      (useRoute as jest.Mock).mockReturnValue({
+        params: { forceBottomSheet: true },
+      });
+      (useApprovalRequest as jest.Mock).mockReturnValue({
+        approvalRequest: {
+          id: 'signature-1',
+          type: ApprovalType.PersonalSign,
+        },
+      });
+      jest.mocked(selectTransactionMetadataById).mockReturnValue(undefined);
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).not.toHaveBeenCalled();
+    });
+
+    it('does not reject a non-pay dapp transaction on unmount', () => {
+      (useFullScreenConfirmation as jest.Mock).mockReturnValue({
+        isFullScreenConfirmation: false,
+      });
+      (useRoute as jest.Mock).mockReturnValue({
+        params: { forceBottomSheet: true },
+      });
+      jest.mocked(selectTransactionMetadataById).mockReturnValue(
+        createTransactionMeta({
+          id: 'dapp-tx-1',
+          type: TransactionType.contractInteraction,
+        }),
+      );
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).not.toHaveBeenCalled();
+    });
+
+    it('does not reject an already submitted pay transaction on unmount', () => {
+      jest.mocked(selectTransactionMetadataById).mockReturnValue(
+        createTransactionMeta({
+          status: TransactionStatus.submitted,
+        }),
+      );
+
+      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
+      unmount();
+
+      expect(mockOnReject).not.toHaveBeenCalled();
+    });
+
     it('does not reject on unmount when confirmation is submitting', () => {
       (useConfirmationContext as jest.Mock).mockReturnValue({
         mmPayRequestInProgressNavHandler: { current: false },
@@ -273,7 +367,10 @@ describe('useClearConfirmationOnBackSwipe', () => {
       expect(mockOnReject).toHaveBeenCalledTimes(1);
 
       (useApprovalRequest as jest.Mock).mockReturnValue({
-        approvalRequest: { id: 'approval-2' },
+        approvalRequest: {
+          id: 'approval-2',
+          type: ApprovalType.Transaction,
+        },
       });
       rerender();
 

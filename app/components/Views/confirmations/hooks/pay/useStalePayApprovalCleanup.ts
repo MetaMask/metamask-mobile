@@ -21,11 +21,21 @@ import {
 
 const log = createProjectLogger('stale-pay-approval-cleanup');
 
+type RouteTree = string | { readonly [key: string]: RouteTree };
+
+function collectRouteNames(node: RouteTree): string[] {
+  if (typeof node === 'string') {
+    return [node];
+  }
+  return Object.values(node).flatMap(collectRouteNames);
+}
+
 /**
  * Routes where a pending Pay confirmation is actively being reviewed or edited.
  * Leaving all of these indicates the user abandoned the confirmation flow.
  */
 const ACTIVE_CONFIRMATION_FLOW_ROUTES = new Set<string>([
+  ...collectRouteNames(Routes.RAMP),
   Routes.BRIDGE.HARDWARE_WALLETS_SWAPS,
   Routes.BRIDGE.HW_QR_SCANNER,
   Routes.CONFIRMATION_PAY_WITH_BOTTOM_SHEET,
