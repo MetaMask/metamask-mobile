@@ -185,6 +185,7 @@ describe('useTransactionsQuery', () => {
     });
 
     expect(fetchNextPage).toHaveBeenCalledTimes(3);
+    expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
   });
 
   it('stops paging when a fetch adds no page', async () => {

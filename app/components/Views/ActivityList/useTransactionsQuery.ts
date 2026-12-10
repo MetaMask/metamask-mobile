@@ -105,7 +105,8 @@ export const useTransactionsQuery = (filters?: {
           visibleItemCount < minVisibleItems;
           pagesFetched++
         ) {
-          const result = await fetchNextPage();
+          // Cancelling a running refresh would append older pages to stale data.
+          const result = await fetchNextPage({ cancelRefetch: false });
           const pages = result.data?.pages ?? [];
           const nextPageCount = pages.length;
           if (nextPageCount <= pageCount) {

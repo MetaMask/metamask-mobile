@@ -722,6 +722,34 @@ describe('ActivitySection', () => {
     });
   });
 
+  it('waits for a background refresh before filling the first screen', () => {
+    const mockFetchNextVisiblePage = jest.fn();
+    const queryResult = {
+      data: { pages: [{ data: [] }] },
+      hasNextPage: true,
+      isFetching: true,
+      isFetchingNextPage: false,
+      isError: false,
+      fetchNextVisiblePage: mockFetchNextVisiblePage,
+    };
+    mockUseTransactionsQuery.mockReturnValue(queryResult);
+    mockUseTokenTransactions.mockReturnValue(mockTransactionsResult());
+
+    const { rerender } = render(<ActivitySection token={token} />);
+
+    expect(mockFetchNextVisiblePage).not.toHaveBeenCalled();
+
+    mockUseTransactionsQuery.mockReturnValue({
+      ...queryResult,
+      isFetching: false,
+    });
+    rerender(<ActivitySection token={{ ...token }} />);
+
+    expect(mockFetchNextVisiblePage).toHaveBeenCalledWith({
+      minVisibleItems: 3,
+    });
+  });
+
   it('does not fetch next page after a failed fetch', () => {
     const { useTransactionsQuery } = jest.requireMock(
       '../../../../Views/ActivityList/useTransactionsQuery',

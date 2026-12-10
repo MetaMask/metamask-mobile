@@ -83,6 +83,7 @@ function useGroupedTokenActivity({
   const {
     data: apiEvmTransactions,
     hasNextPage,
+    isFetching,
     isFetchingNextPage,
     isLoading,
     isError,
@@ -200,13 +201,13 @@ function useGroupedTokenActivity({
   const mergedRowCount = countActivityRows(groupedActivity.groupedItems);
 
   useEffect(() => {
-    if (!autoFillKey || isLoading || !apiEvmTransactions) {
+    if (!autoFillKey || isFetching || !apiEvmTransactions) {
       return;
     }
     if (autoFilledKeyRef.current === autoFillKey) {
       return;
     }
-    if (isError || isFetchNextPageError || isFetchingNextPage) {
+    if (isError || isFetchNextPageError) {
       return;
     }
 
@@ -230,8 +231,7 @@ function useGroupedTokenActivity({
     tokenApiItems.length,
     mergedRowCount,
     hasNextPage,
-    isLoading,
-    isFetchingNextPage,
+    isFetching,
     isError,
     isFetchNextPageError,
     fetchNextVisiblePage,
