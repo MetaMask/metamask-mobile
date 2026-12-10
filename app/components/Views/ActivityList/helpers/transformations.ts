@@ -82,6 +82,23 @@ export function mapV5ActivityItem(transaction: V5TransactionRecord) {
   );
 }
 
+function getNativeAssetChainId(assetId: string): string | undefined {
+  const [chainId, assetReference] = assetId.split('/');
+  return assetReference?.startsWith('slip44:') ? chainId : undefined;
+}
+
+// The API can name a native by its symbol's coin type (AVAX: slip44:9000)
+// while the page uses the chain's (slip44:9005), so natives match by chain.
+function isSameAsset(id: string, assetId: CaipAssetType): boolean {
+  if (equalsIgnoreCase(id, assetId)) {
+    return true;
+  }
+  const nativeChainId = getNativeAssetChainId(assetId);
+  return (
+    nativeChainId !== undefined && getNativeAssetChainId(id) === nativeChainId
+  );
+}
+
 export function activityMatchesAssetId(
   item: ActivityListItem,
   assetId: CaipAssetType,
@@ -92,7 +109,7 @@ export function activityMatchesAssetId(
     'sourceToken' in data ? data.sourceToken?.assetId : undefined,
     'destinationToken' in data ? data.destinationToken?.assetId : undefined,
   ];
-  return tokenAssetIds.some((id) => id && equalsIgnoreCase(id, assetId));
+  return tokenAssetIds.some((id) => id && isSameAsset(id, assetId));
 }
 
 export function selectApiEvmTransactions({

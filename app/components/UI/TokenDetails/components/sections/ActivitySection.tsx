@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import { Box } from '@metamask/design-system-react-native';
 import type { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import NonEvmActivityRows from './NonEvmActivityRows';
 import ActivityRows from './ActivityRows';
@@ -105,16 +106,18 @@ const ActivitySection: React.FC<ActivitySectionProps> = ({
         // Use API item rendering if explicitly marked as API or no transaction found
         if (isApiItem || !transaction) {
           return (
-            <ActivityListItemRow
-              item={item}
-              index={index}
-              onPress={(pressedItem) => {
-                const detailsRoute = getActivityDetailsRoute(pressedItem);
-                if (detailsRoute) {
-                  navigation.navigate(Routes.ACTIVITY_DETAILS, detailsRoute);
-                }
-              }}
-            />
+            <Box className="px-4">
+              <ActivityListItemRow
+                item={item}
+                index={index}
+                onPress={(pressedItem) => {
+                  const detailsRoute = getActivityDetailsRoute(pressedItem);
+                  if (detailsRoute) {
+                    navigation.navigate(Routes.ACTIVITY_DETAILS, detailsRoute);
+                  }
+                }}
+              />
+            </Box>
           );
         }
 

@@ -324,5 +324,41 @@ describe('ActivityList transformations', () => {
         activityMatchesAssetId(activityWithDestToken, 'eip155:10/erc20:0xdest'),
       ).toBe(true);
     });
+
+    it.each([
+      ['eip155:43114/slip44:9005', 1],
+      ['eip155:43114/erc20:0xabc', 0],
+      ['eip155:1/slip44:60', 0],
+    ] as const)(
+      'keeps an API native AVAX receive on page asset %s: %i rows',
+      (pageAssetId, expectedRows) => {
+        const avaxReceive = buildV5TransactionRecord({
+          accountId: `eip155:43114:${address}`,
+          chainId: 'eip155:43114',
+          from: otherAddress,
+          to: address,
+          value: '1000000000000000000',
+          transactionCategory: 'STANDARD',
+          valueTransfers: [
+            {
+              assetClass: 'native',
+              from: otherAddress,
+              to: address,
+              assetId: 'eip155:43114/slip44:9005',
+              amount: '1000000000000000000',
+              decimal: 18,
+              symbol: 'AVAX',
+            },
+          ],
+        });
+
+        const result = selectApiEvmTransactions({
+          address,
+          assetId: pageAssetId,
+        })(buildV5Data([avaxReceive]));
+
+        expect(result.pages[0].data).toHaveLength(expectedRows);
+      },
+    );
   });
 });

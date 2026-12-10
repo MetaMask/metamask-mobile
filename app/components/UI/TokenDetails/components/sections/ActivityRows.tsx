@@ -63,6 +63,7 @@ interface GroupedTokenActivityResult {
   hasNextApiPage: boolean;
   isApiLoading: boolean;
   isFetchingNextApiPage: boolean;
+  isFetchNextApiPageError: boolean;
   fetchNextVisiblePage: (options?: {
     minVisibleItems?: number;
   }) => Promise<void | undefined>;
@@ -253,6 +254,7 @@ function useGroupedTokenActivity({
     hasNextApiPage: apiHistoryEnabled && Boolean(hasNextPage),
     isApiLoading: apiHistoryEnabled && (isLoading || isFetchingNextPage),
     isFetchingNextApiPage: apiHistoryEnabled && isFetchingNextPage,
+    isFetchNextApiPageError: apiHistoryEnabled && Boolean(isFetchNextPageError),
     fetchNextVisiblePage,
   };
 }
@@ -270,14 +272,21 @@ function useVisibleActivityRows(groupedItems: GroupedActivityListItem[]): {
   visibleItems: GroupedActivityListItem[];
   hasMore: boolean;
   visibleRowCount: number;
-  handleShowMore: () => void;
+  showRows: (rowCount: number) => void;
+  limitRows: (rowCount: number) => void;
 } {
   const [visibleRowCount, setVisibleRowCount] = useState(
     DEFAULT_INITIAL_VISIBLE_ROWS,
   );
 
-  const handleShowMore = useCallback(() => {
-    setVisibleRowCount((prev) => prev + ACTIVITY_EXPAND_STEP_ROWS);
+  const showRows = useCallback((rowCount: number) => {
+    setVisibleRowCount(rowCount);
+  }, []);
+
+  const limitRows = useCallback((rowCount: number) => {
+    setVisibleRowCount((prev) =>
+      Math.min(prev, Math.max(DEFAULT_INITIAL_VISIBLE_ROWS, rowCount)),
+    );
   }, []);
 
   const { visibleItems, hasMore } = useMemo(() => {
@@ -295,7 +304,7 @@ function useVisibleActivityRows(groupedItems: GroupedActivityListItem[]): {
     return { visibleItems: visibleGroupedItems, hasMore: hasHiddenRows };
   }, [groupedItems, visibleRowCount]);
 
-  return { visibleItems, hasMore, visibleRowCount, handleShowMore };
+  return { visibleItems, hasMore, visibleRowCount, showRows, limitRows };
 }
 
 export interface ActivityRowsProps {
@@ -347,6 +356,7 @@ const ActivityRows = ({
     hasNextApiPage,
     isApiLoading,
     isFetchingNextApiPage,
+    isFetchNextApiPageError,
     fetchNextVisiblePage,
   } = useGroupedTokenActivity({
     transactions: transactions ?? [],
@@ -368,32 +378,64 @@ const ActivityRows = ({
     visibleItems,
     hasMore: hasHiddenLoadedRows,
     visibleRowCount,
-    handleShowMore: revealMoreLoadedRows,
+    showRows,
+    limitRows,
   } = useVisibleActivityRows(finalGroupedItems);
 
-  const handleShowMore = useCallback(() => {
-    if (isSimpleMode) {
-      revealMoreLoadedRows();
+  const loadedRowCount = countActivityRows(finalGroupedItems);
+  const apiHistoryKey = caipAssetId ? `${selectedAddress}:${caipAssetId}` : '';
+  // The feed pages through the whole chain, so a round can find nothing for
+  // this token. Stop offering more once that happens.
+  const [exhaustedApiHistoryKey, setExhaustedApiHistoryKey] = useState('');
+  const isApiHistoryExhausted =
+    Boolean(apiHistoryKey) && exhaustedApiHistoryKey === apiHistoryKey;
+  const [finishedFetch, setFinishedFetch] = useState<{
+    rowCountBefore: number;
+    key: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!finishedFetch) {
       return;
     }
-    const nextVisibleRowCount = visibleRowCount + ACTIVITY_EXPAND_STEP_ROWS;
-    const loadedRowCount = countActivityRows(finalGroupedItems);
-    if (hasNextApiPage && loadedRowCount < nextVisibleRowCount) {
-      Promise.resolve(
-        fetchNextVisiblePage({
-          minVisibleItems:
-            apiItemCount + (nextVisibleRowCount - loadedRowCount),
-        }),
-      ).catch(() => undefined);
+    setFinishedFetch(null);
+    limitRows(loadedRowCount);
+    if (
+      loadedRowCount <= finishedFetch.rowCountBefore &&
+      !isFetchNextApiPageError
+    ) {
+      setExhaustedApiHistoryKey(finishedFetch.key);
     }
-    revealMoreLoadedRows();
+  }, [finishedFetch, loadedRowCount, isFetchNextApiPageError, limitRows]);
+
+  const handleShowMore = useCallback(() => {
+    const nextVisibleRowCount = visibleRowCount + ACTIVITY_EXPAND_STEP_ROWS;
+    if (
+      isSimpleMode ||
+      !hasNextApiPage ||
+      loadedRowCount >= nextVisibleRowCount
+    ) {
+      showRows(Math.min(nextVisibleRowCount, loadedRowCount));
+      return;
+    }
+    showRows(nextVisibleRowCount);
+    const rowCountBefore = loadedRowCount;
+    const key = apiHistoryKey;
+    Promise.resolve(
+      fetchNextVisiblePage({
+        minVisibleItems: apiItemCount + (nextVisibleRowCount - loadedRowCount),
+      }),
+    )
+      .finally(() => setFinishedFetch({ rowCountBefore, key }))
+      .catch(() => undefined);
   }, [
     isSimpleMode,
-    finalGroupedItems,
+    loadedRowCount,
     apiItemCount,
+    apiHistoryKey,
     fetchNextVisiblePage,
     hasNextApiPage,
-    revealMoreLoadedRows,
+    showRows,
     visibleRowCount,
   ]);
 
@@ -408,7 +450,8 @@ const ActivityRows = ({
     !isSimpleMode && isApiLoading && !isFetchingNextApiPage;
   const hasMore = isSimpleMode
     ? hasHiddenLoadedRows
-    : hasHiddenLoadedRows || (hasNextApiPage && !isInitialApiLoad);
+    : hasHiddenLoadedRows ||
+      (hasNextApiPage && !isInitialApiLoad && !isApiHistoryExhausted);
   const isLoadingOlderPages =
     !isSimpleMode &&
     isFetchingNextApiPage &&

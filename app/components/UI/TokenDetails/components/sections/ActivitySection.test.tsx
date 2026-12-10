@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { act, render, fireEvent } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -865,6 +865,60 @@ describe('ActivitySection', () => {
     expect(mockFetchNextVisiblePage).toHaveBeenLastCalledWith({
       minVisibleItems: 8,
     });
+  });
+
+  it('hides View more when a fetch round finds no rows for this token', async () => {
+    const queryResult = {
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: [apiReceive('0xOnlyOne')] }] },
+      hasNextPage: true,
+      fetchNextVisiblePage: jest.fn().mockResolvedValue(undefined),
+    };
+    mockUseTransactionsQuery.mockReturnValue(queryResult);
+
+    const { getByTestId, queryByTestId } = render(
+      <ActivitySection token={token} />,
+    );
+    await act(async () => {
+      fireEvent.press(getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID));
+    });
+
+    expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID)).toBeNull();
+    expect(getByTestId('mock-api-activity-item-0xOnlyOne')).toBeOnTheScreen();
+  });
+
+  it('reveals only the rows a fetch round added, never more than 5', async () => {
+    const receives = Array.from({ length: 12 }, (_, i) =>
+      apiReceive(`0xRow${i}`, (NOW - i) * 1000),
+    );
+    const withRows = (count: number) => ({
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: receives.slice(0, count) }] },
+      hasNextPage: true,
+      fetchNextVisiblePage: jest.fn(async () => {
+        mockUseTransactionsQuery.mockReturnValue(withRows(5));
+      }),
+    });
+    mockUseTransactionsQuery.mockReturnValue(withRows(3));
+
+    const { getByTestId, queryByTestId, rerender } = render(
+      <ActivitySection token={token} />,
+    );
+    await act(async () => {
+      fireEvent.press(getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID));
+    });
+
+    expect(getByTestId('mock-api-activity-item-0xRow4')).toBeOnTheScreen();
+    expect(
+      getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID),
+    ).toBeOnTheScreen();
+
+    // A later refresh brings more rows; the count stays where the tap left it.
+    mockUseTransactionsQuery.mockReturnValue(withRows(12));
+    rerender(<ActivitySection token={{ ...token }} />);
+
+    expect(getByTestId('mock-api-activity-item-0xRow4')).toBeOnTheScreen();
+    expect(queryByTestId('mock-api-activity-item-0xRow5')).toBeNull();
   });
 
   it('shows a loading indicator while the next API page is fetching', () => {
