@@ -202,7 +202,8 @@ const weightedApy = ({
  *
  * Status reflects whether funds have finished migrating after a subscribe or
  * lapse. The effective APY is always that of the vault holding the funds. When
- * funds are split, it is the USD-weighted average of the two vault APYs.
+ * funds are split during a downgrade, it is the USD-weighted average of the
+ * two vault APYs.
  *
  * @param params - Entitlement, positions, vault addresses, and vault APYs.
  * @returns Status, current vault kind, and effective APY decimal.
@@ -242,18 +243,11 @@ export const getMoneyVaultState = ({
   const inPremium = premiumUsd.gt(0);
 
   if (isEntitled) {
-    if (inBase) {
+    if (inBase && !inPremium) {
       return {
         status: MoneyVaultStatus.Upgrading,
         currentVault: MoneyVaultKind.Base,
-        effectiveApyDecimal: inPremium
-          ? weightedApy({
-              baseUsd,
-              premiumUsd,
-              baseApy: baseApyDecimal,
-              premiumApy: premiumApyDecimal,
-            })
-          : baseApyDecimal,
+        effectiveApyDecimal: baseApyDecimal,
         usesBaseApy: true,
       };
     }
