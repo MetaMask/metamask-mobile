@@ -12,6 +12,8 @@ const KIND_LABEL_KEY: Record<AccountsApiActivity['kind'], string> = {
   card: 'money.transaction.purchase',
   cashback: 'money.transaction.musd_back',
   refund: 'money.transaction.refund',
+  subscription: 'money.transaction.membership',
+  subscription_refund: 'money.transaction.membership_refund',
   bank_transfer: 'money.transaction.deposited',
 };
 
@@ -37,10 +39,13 @@ function resolveAccountsApiAmount(
   const isIncoming =
     activity.kind === 'cashback' ||
     activity.kind === 'refund' ||
+    activity.kind === 'subscription_refund' ||
     activity.kind === 'bank_transfer';
   const sign = isIncoming ? '+' : '-';
   const displayAmount =
-    activity.kind === 'card' || activity.kind === 'cashback'
+    activity.kind === 'card' ||
+    activity.kind === 'cashback' ||
+    activity.kind === 'subscription'
       ? activity.displayAmount
       : undefined;
   const usdValue =
@@ -105,24 +110,37 @@ export function accountsApiActivityDisplayInfo(
   const isIncoming =
     activity.kind === 'cashback' ||
     activity.kind === 'refund' ||
+    activity.kind === 'subscription_refund' ||
     activity.kind === 'bank_transfer';
   const { primaryAmount, dollarAmount, isAmountPending } =
     resolveAccountsApiAmount(activity);
   const displayAmount =
-    activity.kind === 'card' || activity.kind === 'cashback'
+    activity.kind === 'card' ||
+    activity.kind === 'cashback' ||
+    activity.kind === 'subscription'
       ? activity.displayAmount
       : undefined;
+
+  const isSubscription =
+    activity.kind === 'subscription' || activity.kind === 'subscription_refund';
 
   const base: MoneyTransactionDisplayInfo = {
     description:
       activity.kind === 'bank_transfer'
         ? strings('money.transaction.bank_transfer')
-        : strings('money.transaction.card'),
+        : isSubscription
+          ? strings('money.transaction.metamask')
+          : strings('money.transaction.card'),
     label: strings(KIND_LABEL_KEY[activity.kind]),
     primaryAmount,
     fiatAmount: activity.kind === 'card' ? '' : dollarAmount,
     isIncoming,
-    icon: activity.kind === 'bank_transfer' ? IconName.Add : IconName.Card,
+    icon:
+      activity.kind === 'bank_transfer'
+        ? IconName.Add
+        : isSubscription
+          ? IconName.Tag
+          : IconName.Card,
     status: 'confirmed',
     showPrimaryAmount:
       activity.kind === 'bank_transfer' || displayAmount !== undefined,

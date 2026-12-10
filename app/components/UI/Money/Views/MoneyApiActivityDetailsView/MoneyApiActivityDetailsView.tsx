@@ -93,6 +93,8 @@ const HERO_COPY_KEY: Record<AccountsApiActivity['kind'], string> = {
   card: 'money.api_activity_details.you_spent',
   cashback: 'money.api_activity_details.you_earned',
   refund: 'money.api_activity_details.you_were_refunded',
+  subscription: 'money.api_activity_details.you_paid',
+  subscription_refund: 'money.api_activity_details.you_were_refunded',
   bank_transfer: 'money.api_activity_details.you_deposited',
 };
 
@@ -624,11 +626,19 @@ function MoneyApiActivityDetailsContent({
 
           {isBankTransfer ? null : (
             <TransactionDetailsRow
-              label={strings('money.api_activity_details.received_from')}
+              label={strings(
+                activity.kind === 'subscription'
+                  ? 'money.api_activity_details.paid_to'
+                  : 'money.api_activity_details.received_from',
+              )}
             >
               <Name
                 type={NameType.EthereumAddress}
-                value={activity.receivedFrom}
+                value={
+                  activity.kind === 'subscription'
+                    ? activity.paidTo
+                    : activity.receivedFrom
+                }
                 variation={activity.chainId}
               />
             </TransactionDetailsRow>
