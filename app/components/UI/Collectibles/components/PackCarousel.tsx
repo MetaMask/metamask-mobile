@@ -35,11 +35,14 @@ import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
-import { usePopularPacks } from '../hooks/usePopularPacks';
-import type { AvailablePopularPack, PopularPack } from '../types/packs';
+import { useHomePacks } from '../hooks/useHomePacks';
+import type { HomePack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectorCryptUrl } from '../Collectibles.constants';
+import {
+  collectorCryptUrl,
+  homeCarouselPacksLimit,
+} from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
 
 export const slotRatio = 0.62;
@@ -50,7 +53,7 @@ export const springAnimation: CarouselAnimation = {
   damping: 42,
 };
 
-const keyExtractor = (pack: AvailablePopularPack) => pack.code;
+const keyExtractor = (pack: HomePack) => pack.code;
 
 export function PackCarouselItem({
   pack,
@@ -59,7 +62,7 @@ export function PackCarouselItem({
   shouldRenderArtwork,
   isLowHardware,
 }: {
-  pack: Pick<PopularPack, 'code' | 'name' | 'imageUrl'>;
+  pack: Pick<HomePack, 'code' | 'name' | 'imageUrl'>;
   onPress: () => void;
   isFocused: boolean;
   shouldRenderArtwork: boolean;
@@ -119,6 +122,9 @@ export function configurePanGesture(gesture: CarouselPanGesture) {
   gesture.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
 }
 
+export const carouselKeyFrom = (packs: Pick<HomePack, 'code'>[]) =>
+  packs.map(({ code }) => code).join();
+
 export const packIndexFromProgress = (progress: number, count: number) =>
   ((Math.round(progress) % count) + count) % count;
 
@@ -148,7 +154,7 @@ export function packWheelItemStyle(
 }
 
 interface Props {
-  packs: AvailablePopularPack[];
+  packs: HomePack[];
 }
 
 function PackCarouselContent({ packs }: Props) {
@@ -160,15 +166,19 @@ function PackCarouselContent({ packs }: Props) {
   const networkTier = useNetworkTier();
   const isLowHardware = hardwareTier === 'LOW';
   const carouselRef = useRef<CarouselRef>(null);
-  const [index, setIndex] = useState(0);
-  const pack = packs[index] ?? packs[0];
+  const [selectedCode, setSelectedCode] = useState<string>();
+
+  const index = Math.max(
+    packs.findIndex(({ code }) => code === selectedCode),
+    0,
+  );
+  const pack = packs[index];
+  const selectIndex = (nextIndex: number) =>
+    setSelectedCode(packs[nextIndex].code);
+
   const buySheetLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.buySheet,
-    params: {
-      packCode: pack.code,
-      name: pack.name,
-      priceUsd: pack.priceUsd,
-    },
+    params: { packType: pack.code },
   });
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
@@ -207,7 +217,7 @@ function PackCarouselContent({ packs }: Props) {
   const renderItem = ({
     item,
     index: itemIndex,
-  }: CarouselRenderItemInfo<AvailablePopularPack>) => (
+  }: CarouselRenderItemInfo<HomePack>) => (
     <PackCarouselItem
       pack={item}
       onPress={() => focusPack(itemIndex)}
@@ -223,21 +233,20 @@ function PackCarouselContent({ packs }: Props) {
   return (
     <View testID={collectiblesTestIds.packCarousel}>
       <Carousel
+        key={carouselKeyFrom(packs)}
         ref={carouselRef}
         data={packs}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        defaultIndex={index}
         loop
         itemSize={slot}
         itemAnimation={animateItem}
         animation={springAnimation}
-        onSnapToItem={setIndex}
-        onProgressChange={(progress) => {
-          const nextIndex = packIndexFromProgress(progress, packs.length);
-          setIndex((currentIndex) =>
-            currentIndex === nextIndex ? currentIndex : nextIndex,
-          );
-        }}
+        onSnapToItem={selectIndex}
+        onProgressChange={(progress) =>
+          selectIndex(packIndexFromProgress(progress, packs.length))
+        }
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
         testID={collectiblesTestIds.packCarouselCarousel}
@@ -256,10 +265,7 @@ function PackCarouselContent({ packs }: Props) {
           color={TextColor.TextAlternative}
           testID={collectiblesTestIds.packCarouselMeta}
         >
-          {strings('collectibles.carousel.category_tier', {
-            category: pack.category,
-            tier: pack.tier,
-          })}
+          {pack.subtitle}
         </Text>
       </View>
       <View className="px-4 pt-6">
@@ -307,7 +313,10 @@ function PackCarouselContent({ packs }: Props) {
 }
 
 export function PackCarousel() {
-  const { data: packs } = usePopularPacks();
+  const { data: packs } = useHomePacks({
+    availableOnly: true,
+    limit: homeCarouselPacksLimit,
+  });
 
   if (!packs?.length) {
     return null;

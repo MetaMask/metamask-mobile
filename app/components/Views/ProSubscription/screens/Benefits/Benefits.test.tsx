@@ -279,6 +279,23 @@ describe('Benefits', () => {
       expect(mockOnClose).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores the close button while the plan sheet is open', () => {
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CLOSE_BUTTON));
+
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('ignores the close button while checkout is submitting', () => {
+      mockStartSubscriptionState({ isSubmitting: true });
+      const { getByTestId } = renderBenefits();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CLOSE_BUTTON));
+
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
     it('does not show the plan sheet until Join Orange is pressed', () => {
       const { queryByTestId } = renderBenefits();
 
@@ -445,27 +462,31 @@ describe('Benefits', () => {
       });
       mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
       ).toHaveTextContent(
-        strings('pro_subscription.plans.trial', { days: '7' }),
+        strings('pro_subscription.plan_sheet.subtitle_trial', { days: '7' }),
       );
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.cta_trial', { days: '7' }),
+      );
 
       fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
 
       expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
       ).toHaveTextContent(
-        strings('pro_subscription.plans.trial', { days: '7' }),
+        strings('pro_subscription.plan_sheet.subtitle_trial', { days: '7' }),
       );
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.cta_trial', { days: '7' }),
+      );
     });
 
     it('keeps the plan cards hidden until the trial check has loaded', () => {
@@ -475,12 +496,12 @@ describe('Benefits', () => {
       });
       mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.PRICING_LOADING)).toBeOnTheScreen();
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
       expect(
         getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
       ).toHaveTextContent(strings('pro_subscription.pricing.loading'));
@@ -489,14 +510,32 @@ describe('Benefits', () => {
     it('hides trial copy when the user is not eligible', () => {
       mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { queryByTestId } = renderBenefitsWithSheet();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
-      ).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
+    });
+
+    it('hides trial subtitle and CTA when pricing has an error even with cached trial data', () => {
+      mockUseMoneyAccountPlusTrialEligibility.mockReturnValue({
+        isEligibleForTrial: true,
+        isLoading: false,
+      });
+      mockPricingState({ plusPricing: TRIAL_PRICING, hasError: true });
+
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      expect(getByTestId(BenefitsTestIds.PRICING_ERROR)).toBeOnTheScreen();
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
     });
   });
 

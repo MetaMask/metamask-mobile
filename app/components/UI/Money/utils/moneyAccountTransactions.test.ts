@@ -22,7 +22,7 @@ import {
 } from './moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -66,9 +66,15 @@ jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectMoneyAccounts: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/accountsController', () => ({
-  selectEvmAddress: jest.fn(),
-}));
+jest.mock(
+  '../../../../selectors/multichainAccounts/accountTreeController',
+  () => ({
+    ...jest.requireActual(
+      '../../../../selectors/multichainAccounts/accountTreeController',
+    ),
+    selectSelectedAccountGroupEvmInternalAccount: jest.fn(),
+  }),
+);
 
 jest.mock('../../../../selectors/transactionPayController', () => ({
   selectAccountOverrideAddressByTransactionId: jest.fn(),
@@ -547,7 +553,9 @@ describe('moneyAccountTransactions', () => {
     const mockSelectPrimaryMoneyAccount = jest.mocked(
       selectPrimaryMoneyAccount,
     );
-    const mockSelectEvmAddress = jest.mocked(selectEvmAddress);
+    const mockSelectEvmAccount = jest.mocked(
+      selectSelectedAccountGroupEvmInternalAccount,
+    ) as jest.Mock;
     const mockGetProviderByChainId = jest.mocked(getProviderByChainId);
     const mockSelectPaymentToken = jest.mocked(
       selectTransactionPaymentTokenByTransactionId,
@@ -576,7 +584,7 @@ describe('moneyAccountTransactions', () => {
       mockSelectPrimaryMoneyAccount.mockReturnValue({
         address: MOCK_MONEY_ACCOUNT_ADDRESS,
       } as ReturnType<typeof selectPrimaryMoneyAccount>);
-      mockSelectEvmAddress.mockReturnValue(MOCK_RECIPIENT);
+      mockSelectEvmAccount.mockReturnValue({ address: MOCK_RECIPIENT });
       mockSelectPaymentToken.mockReturnValue(undefined);
       mockGetProviderByChainId.mockReturnValue(
         MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
@@ -630,8 +638,8 @@ describe('moneyAccountTransactions', () => {
       expect(result).toEqual([]);
     });
 
-    it('returns empty array when recipient (selectEvmAddress) is missing', async () => {
-      mockSelectEvmAddress.mockReturnValue(undefined);
+    it('returns empty array when the selected account group has no EVM account', async () => {
+      mockSelectEvmAccount.mockReturnValue(null);
 
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
@@ -674,7 +682,7 @@ describe('moneyAccountTransactions', () => {
       );
     });
 
-    it('falls back to selectEvmAddress when recipientOverride is undefined', async () => {
+    it("falls back to the selected account group's EVM account when recipientOverride is undefined", async () => {
       const result = await updateMoneyAccountWithdrawTokenAmount(
         MOCK_TX_META,
         '1',
@@ -1092,6 +1100,9 @@ describe('moneyAccountTransactions', () => {
       selectPrimaryMoneyAccount,
     );
     const mockGetProvider = jest.mocked(getProviderByChainId);
+    const mockSelectEvmAccount = jest.mocked(
+      selectSelectedAccountGroupEvmInternalAccount,
+    ) as jest.Mock;
 
     const MOCK_MONEY_ACCOUNT_ADDRESS =
       '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as Hex;
@@ -1103,6 +1114,7 @@ describe('moneyAccountTransactions', () => {
       mockSelectPrimaryMoneyAccount.mockReturnValue({
         address: MOCK_MONEY_ACCOUNT_ADDRESS,
       } as ReturnType<typeof selectPrimaryMoneyAccount>);
+      mockSelectEvmAccount.mockReturnValue({ address: MOCK_RECIPIENT });
       mockGetProvider.mockReturnValue(
         MOCK_PROVIDER as ReturnType<typeof getProviderByChainId>,
       );
@@ -1139,6 +1151,29 @@ describe('moneyAccountTransactions', () => {
       expect(result[1].data?.toLowerCase()).toContain(
         MOCK_RECIPIENT.toLowerCase().slice(2),
       );
+    });
+
+    it("falls back to the selected account group's EVM account", async () => {
+      const result = await getMoneyAccountWithdrawTransactionsData(
+        MOCK_CHAIN_ID,
+        '1.0',
+      );
+
+      expect(result[1].data?.toLowerCase()).toContain(
+        MOCK_RECIPIENT.toLowerCase().slice(2),
+      );
+    });
+
+    it('returns [] when the selected account group has no EVM account', async () => {
+      mockSelectEvmAccount.mockReturnValue(null);
+
+      const result = await getMoneyAccountWithdrawTransactionsData(
+        MOCK_CHAIN_ID,
+        '1.0',
+      );
+
+      expect(result).toEqual([]);
+      expect(mockGetRate).not.toHaveBeenCalled();
     });
 
     it('returns [] when vault config is missing', async () => {
