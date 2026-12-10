@@ -128,10 +128,6 @@ export const bridgeControllerInit: MessengerClientInitFunction<
         );
       },
       traceFn: trace,
-      // AssetsController is now the sole source of truth for asset rates
-      // (the legacy TokenRatesController/CurrencyRateController have been
-      // removed).
-      getUseAssetsControllerForRates: () => true,
       getShouldFetchFirstQuoteImmediately: () =>
         selectFirstQuoteAbTestVariant(
           ReduxService.store.getState(),
