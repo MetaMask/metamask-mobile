@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Engine from '../../../../core/Engine';
 import {
   CandlePeriod,
   PERPS_CONSTANTS,
@@ -18,6 +17,7 @@ import {
 import { matchesPerpsProvider } from '../utils/marketUtils';
 import { usePerpsMarketContext } from './usePerpsMarketContext';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
+import { usePerpsStream } from '../providers/PerpsStreamManager';
 import Logger from '../../../../util/Logger';
 
 interface MarketStats {
@@ -57,6 +57,7 @@ export const usePerpsMarketStats = (
     isReady: isMarketContextReady,
     isConnectionInitialized,
   } = usePerpsMarketContext();
+  const stream = usePerpsStream();
   const marketStatsIdentity = `${symbol}|${providerId ?? ''}|${marketContextKey}`;
   const [marketData, setMarketData] = useState<MarketDataUpdate>({});
   const [marketDataSymbol, setMarketDataSymbol] = useState<string>();
@@ -102,7 +103,9 @@ export const usePerpsMarketStats = (
     providerId,
   });
 
-  // Subscribe to market data updates (funding, open interest, volume).
+  // Subscribe to market data updates (funding, open interest, volume) through
+  // the shared focused-price channel: the market screen already focuses this
+  // symbol there, so the stats add no venue subscription of their own.
   // Wait for the selected market context so an old provider cannot satisfy the
   // new generation during the reconnect window.
   useEffect(() => {
@@ -114,11 +117,11 @@ export const usePerpsMarketStats = (
     let lastMarketData: MarketDataUpdate | undefined;
     // The aggregated stream merges exchanges, so a symbol listed on several
     // exchanges must be matched to the one this market belongs to.
-    const findSymbol = (update: PriceUpdate) =>
-      update.symbol === symbol &&
+    const matchesMarket = (update: PriceUpdate | undefined) =>
+      update?.symbol === symbol &&
       matchesPerpsProvider(update.providerId, providerId);
 
-    const callback = (updates: PriceUpdate[]) => {
+    const callback = (update: PriceUpdate | undefined) => {
       if (
         !isActive ||
         !isMarketContextReadyRef.current ||
@@ -127,8 +130,7 @@ export const usePerpsMarketStats = (
       ) {
         return;
       }
-      const update = updates.find(findSymbol);
-      if (update) {
+      if (update && matchesMarket(update)) {
         // Price ticks arrive many times per second; mark this subscription
         // as resolved once instead of scheduling the same state on each tick.
         if (!hasResolvedSubscription) {
@@ -167,31 +169,28 @@ export const usePerpsMarketStats = (
       }
     };
 
-    const subscribeToMarketData = async () => {
-      try {
-        // Subscribe to enhanced price updates that include market data
-        unsubscribe = Engine.context.PerpsController.subscribeToPrices({
-          symbols: [symbol],
-          includeMarketData: true,
-          callback,
-        });
-      } catch (error) {
-        if (!isActive) return;
-        setMarketDataErrorContextKey(marketContextKey);
-        Logger.error(
-          error instanceof Error ? error : new Error(String(error)),
-          {
-            tags: { feature: PERPS_CONSTANTS.FeatureName },
-            context: {
-              name: 'usePerpsMarketStats.subscribeToMarketData',
-              data: { message: 'Error subscribing to Perps market data' },
-            },
-          },
-        );
-      }
+    const reportError = (error: unknown) => {
+      if (!isActive) return;
+      setMarketDataErrorContextKey(marketContextKey);
+      Logger.error(error instanceof Error ? error : new Error(String(error)), {
+        tags: { feature: PERPS_CONSTANTS.FeatureName },
+        context: {
+          name: 'usePerpsMarketStats.subscribeToMarketData',
+          data: { message: 'Error subscribing to Perps market data' },
+        },
+      });
     };
 
-    subscribeToMarketData();
+    try {
+      unsubscribe = stream.focusedPrice.subscribeToSymbol({
+        symbol,
+        providerId,
+        callback,
+        onError: reportError,
+      });
+    } catch (error) {
+      reportError(error);
+    }
 
     return () => {
       isActive = false;
@@ -205,6 +204,7 @@ export const usePerpsMarketStats = (
     marketContextKey,
     marketStatsIdentity,
     providerId,
+    stream,
     symbol,
   ]);
 

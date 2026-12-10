@@ -45,7 +45,8 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useHaptics } from '../../../../../../util/haptics';
 import { useTheme } from '../../../../../../util/theme';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
-import { PRO_ORDER_BOOK_THROTTLE_MS } from '../../../constants/perpsConfig';
+import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import {
   usePerpsLiveOrderBook,
   type OrderBookLevel,
@@ -71,6 +72,7 @@ import {
   getDepthWidth,
   getOrderBookPriceFormat,
   getOrderBookPriceValue,
+  getProOrderBookCadence,
   groupOrderBook,
   isSameOrderBookLevel,
   FAST_ORDER_BOOK_LEVELS,
@@ -151,6 +153,8 @@ interface OrderBookRowProps {
   onSelectPrice?: (price: string, size: string) => void;
   /** Side the order-book column is pinned to; mirrors the row when 'left'. */
   layout: PerpsProOrderBookPosition;
+  /** Whether depth bar changes animate (off on low-end, slow-network devices). */
+  animateDepth: boolean;
   testID: string;
 }
 
@@ -165,6 +169,7 @@ const OrderBookRow = ({
   priceFormat,
   onSelectPrice,
   layout,
+  animateDepth,
   testID,
 }: OrderBookRowProps) => {
   const isMirrored = layout === 'left';
@@ -182,13 +187,13 @@ const OrderBookRow = ({
   useEffect(() => {
     const animation = NativeAnimated.timing(depthScale, {
       toValue: depthWidth / 100,
-      duration: AnimationDuration.Fast,
+      duration: animateDepth ? AnimationDuration.Fast : 0,
       easing: Easing.inOut(Easing.quad),
       useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();
-  }, [depthWidth, depthScale]);
+  }, [animateDepth, depthWidth, depthScale]);
 
   const priceLabel = formatOrderBookPrice(level.price, priceFormat);
 
@@ -532,6 +537,14 @@ const PerpsProOrderBookPanel = ({
     viewModeAccessibilityValue = strings('perps.order_book.view_mode_asks');
   }
 
+  // UX matrix (app/util/deviceCapability/README.md): the tiers are read
+  // separately, and a `null` tier keeps the product default.
+  const networkTier = useNetworkTier();
+  const bookCadence = getProOrderBookCadence({
+    hardwareTier: getHardwareTier(),
+    networkTier,
+  });
+
   // Raw, full-precision book — mid price + spread (shared controller socket).
   const { orderBook: rawOrderBook, dataSymbol: rawOrderBookSymbol } =
     usePerpsLiveOrderBook({
@@ -542,7 +555,7 @@ const PerpsProOrderBookPanel = ({
       // Leave nSigFigs at default 5 / no mantissa so this stays full-precision
       // relative to the aggregated channel's coarser grouping.
       levels: ORDER_BOOK_AGGREGATED_LEVELS,
-      throttleMs: PRO_ORDER_BOOK_THROTTLE_MS,
+      throttleMs: bookCadence.throttleMs,
     });
 
   const midPriceValue = useMemo<number | null>(() => {
@@ -652,7 +665,7 @@ const PerpsProOrderBookPanel = ({
     levels: ORDER_BOOK_AGGREGATED_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
-    throttleMs: PRO_ORDER_BOOK_THROTTLE_MS,
+    throttleMs: bookCadence.throttleMs,
   });
 
   const grouped = useMemo(
@@ -960,6 +973,7 @@ const PerpsProOrderBookPanel = ({
                   priceFormat={priceFormat}
                   onSelectPrice={rowSelectPrice}
                   layout={orderBookPosition}
+                  animateDepth={bookCadence.animateDepth}
                   testID={`${testID}-ask-row-${index}`}
                 />
               ))}
@@ -1008,6 +1022,7 @@ const PerpsProOrderBookPanel = ({
                   priceFormat={priceFormat}
                   onSelectPrice={rowSelectPrice}
                   layout={orderBookPosition}
+                  animateDepth={bookCadence.animateDepth}
                   testID={`${testID}-bid-row-${index}`}
                 />
               ))}

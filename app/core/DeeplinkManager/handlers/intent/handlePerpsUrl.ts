@@ -246,36 +246,12 @@ interface ResolvedPerpsMarket {
 }
 
 /**
- * Venue for a deeplinked market. With several venues the details screen opens
- * the routing default; a market only another venue lists must name that venue,
- * or the screen subscribes to a market the default venue does not have.
- *
- * @param matches - Market list entries whose symbol matches the link.
- * @returns The listing venue, or undefined when the default venue lists it.
- */
-const pickMarketVenue = (
-  matches: { providerId?: PerpsProviderType }[],
-): PerpsProviderType | undefined => {
-  const defaultProvider = selectPerpsDefaultProvider(
-    ReduxService.store.getState(),
-  );
-  if (
-    matches.some(
-      ({ providerId }) => !providerId || providerId === defaultProvider,
-    )
-  ) {
-    return undefined;
-  }
-  return matches[0]?.providerId;
-};
-
-/**
- * Resolve a deeplink symbol to its canonical market symbol and, when needed,
- * its venue. Market symbols are case-sensitive (e.g. 'kPEPE', 'kLUNC'), so
- * match the market list case-insensitively: the preloaded list first,
- * otherwise a standalone fetch that works before Perps is initialized (e.g.
- * cold start). The fetch is skipped when the input already matches the
- * normalized symbol (e.g. 'BTC').
+ * Resolve a deeplink symbol to its canonical market symbol. Market symbols are
+ * case-sensitive (e.g. 'kPEPE', 'kLUNC'), so match the market list
+ * case-insensitively: the preloaded list first, otherwise a standalone fetch
+ * that works before Perps is initialized (e.g. cold start). The fetch is
+ * skipped when the input already matches the normalized symbol (e.g. 'BTC').
+ * The match also names its venue, so the market opens where it is listed.
  * Falls back to the normalized symbol (lowercase dex, uppercase asset) when
  * the fetch is skipped, fails, misses its deadline, or nothing matches;
  * PerpsMarketDetailsView matches case-insensitively once its markets load.
@@ -296,8 +272,19 @@ const resolvePerpsSymbol = async (
     if (matches.length === 0) {
       return undefined;
     }
-    const providerId = pickMarketVenue(matches);
-    return { symbol: matches[0].symbol, ...(providerId && { providerId }) };
+    // The details screen falls back to a fixed venue, not the saved default,
+    // so carry the venue of the row that is opened: the saved default's when
+    // it lists the market, otherwise the venue that does.
+    const defaultProvider = selectPerpsDefaultProvider(
+      ReduxService.store.getState(),
+    );
+    const market =
+      matches.find((match) => match.providerId === defaultProvider) ??
+      matches[0];
+    return {
+      symbol: market.symbol,
+      ...(market.providerId && { providerId: market.providerId }),
+    };
   };
 
   try {

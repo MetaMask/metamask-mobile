@@ -5000,6 +5000,31 @@ describe('PerpsStreamManager', () => {
       });
     });
 
+    it('serves every consumer of one market from a single subscription', () => {
+      const header = jest.fn();
+      const stats = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: header,
+      });
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: stats,
+      });
+
+      mockSubscribeToPrices.mock.calls[0][0].callback([
+        { symbol: 'BTC', price: '50000', funding: 0.01 },
+      ]);
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+      expect(header).toHaveBeenCalledWith(
+        expect.objectContaining({ funding: 0.01 }),
+      );
+      expect(stats).toHaveBeenCalledWith(
+        expect.objectContaining({ funding: 0.01 }),
+      );
+    });
+
     it('delivers a PriceUpdate for the subscribed symbol', () => {
       const callback = jest.fn();
 

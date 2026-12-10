@@ -627,7 +627,7 @@ describe('handlePerpsUrl', () => {
       );
     });
 
-    it('leaves the venue to the default when the default venue lists the market', async () => {
+    it('opens a market both venues list on the saved default venue', async () => {
       jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
       mockGetCachedMarketDataForActiveProvider.mockReturnValue([
         { symbol: 'BTC', providerId: 'lighter' },
@@ -636,7 +636,26 @@ describe('handlePerpsUrl', () => {
 
       await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=BTC' });
 
-      expect(getNavigatedMarket().providerId).toBeUndefined();
+      expect(getNavigatedMarket().providerId).toBe('hyperliquid');
+    });
+
+    it('keeps the venue of a Pro link when Lighter is the saved default', async () => {
+      jest.mocked(selectPerpsProModeEnabledFlag).mockReturnValue(true);
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('lighter');
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'LITE', providerId: 'lighter' },
+      ]);
+
+      await handlePerpsUrl({
+        perpsPath: 'perps?screen=asset&symbol=LITE&mode=pro',
+      });
+
+      const market = mockNavigate.mock.calls
+        .map((call) => call[1]?.params?.market)
+        .find(Boolean);
+      expect(market).toEqual(
+        expect.objectContaining({ symbol: 'LITE', providerId: 'lighter' }),
+      );
     });
 
     it('opens a fetched market only another venue lists on that venue', async () => {
