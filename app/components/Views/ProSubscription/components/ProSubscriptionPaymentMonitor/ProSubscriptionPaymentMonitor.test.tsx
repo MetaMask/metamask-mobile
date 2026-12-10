@@ -1,5 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
+import PaymentFailedSheet from '../PaymentFailedSheet';
+import { ProvisionalPaymentTransition } from '../../utils/proSubscriptionPaymentStatus';
 import ProSubscriptionPaymentMonitor from './ProSubscriptionPaymentMonitor';
 import { useProSubscriptionPaymentMonitor } from '../../hooks/useProSubscriptionPaymentMonitor';
 
@@ -12,8 +14,9 @@ jest.mock('../PaymentFailedSheet', () => {
   const { View } = jest.requireActual('react-native');
   return {
     __esModule: true,
-    default: () =>
+    default: jest.fn(() =>
       mockReact.createElement(View, { testID: 'payment-failed-sheet' }),
+    ),
   };
 });
 
@@ -25,7 +28,7 @@ describe('ProSubscriptionPaymentMonitor', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseProSubscriptionPaymentMonitor.mockReturnValue({
-      isPaymentFailedSheetOpen: false,
+      paymentFailedSheetTransition: null,
       closePaymentFailedSheet: jest.fn(),
     });
   });
@@ -42,14 +45,22 @@ describe('ProSubscriptionPaymentMonitor', () => {
     expect(toJSON()).toBeNull();
   });
 
-  it('renders the payment-failed sheet when the payment fails', () => {
+  it.each([
+    ProvisionalPaymentTransition.Failed,
+    ProvisionalPaymentTransition.Ended,
+  ])('renders the %s sheet variant and forwards onClose', (transition) => {
+    const closePaymentFailedSheet = jest.fn();
     mockUseProSubscriptionPaymentMonitor.mockReturnValue({
-      isPaymentFailedSheetOpen: true,
-      closePaymentFailedSheet: jest.fn(),
+      paymentFailedSheetTransition: transition,
+      closePaymentFailedSheet,
     });
 
     const { getByTestId } = render(<ProSubscriptionPaymentMonitor />);
 
     expect(getByTestId('payment-failed-sheet')).toBeOnTheScreen();
+    expect(jest.mocked(PaymentFailedSheet).mock.calls[0][0]).toEqual({
+      transition,
+      onClose: closePaymentFailedSheet,
+    });
   });
 });

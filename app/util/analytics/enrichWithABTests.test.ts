@@ -9,6 +9,7 @@ import { createActiveABTestAssignment } from './activeABTestAssignments';
 import { enrichWithABTests } from './enrichWithABTests';
 import { CHAIN_VALUE_ORDER_AB_KEY } from '../../components/UI/Bridge/components/BridgeTokenSelector/abTestConfig';
 import { SWAP_DISCOVERY_FEED_REVAMP_AB_KEY } from '../../components/UI/Bridge/components/SwapDiscoveryFeed/abTestConfig';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../components/UI/Bridge/utils/moneyAsDefaultDestinationAbTestConfig';
 import {
   PERPS_HEADER_AB_TEST_KEY,
   PERPS_SCREEN_VS_BOTTOM_SHEET_AB_TEST_KEY,
@@ -91,11 +92,16 @@ describe('enrichWithABTests', () => {
     const result = enrichWithABTests(event, {
       [SWAP_DISCOVERY_FEED_REVAMP_AB_KEY]: { name: 'empty' },
       [CHAIN_VALUE_ORDER_AB_KEY]: 'control',
+      [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: 'treatment',
     });
 
     expect(result.properties.active_ab_tests).toEqual([
       createActiveABTestAssignment(SWAP_DISCOVERY_FEED_REVAMP_AB_KEY, 'empty'),
       createActiveABTestAssignment(CHAIN_VALUE_ORDER_AB_KEY, 'control'),
+      createActiveABTestAssignment(
+        MONEY_AS_DEFAULT_DESTINATION_AB_KEY,
+        'treatment',
+      ),
     ]);
   });
 

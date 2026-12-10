@@ -267,12 +267,12 @@ const LIVE_ACTIVITY = [
  */
 const OnboardingTitle: React.FC<{
   children: React.ReactNode;
-  twClassName?: string;
-}> = ({ children, twClassName }) => (
-  <Box className={twClassName}>
+  className?: string;
+}> = ({ children, className }) => (
+  <Box className={className}>
     <MarketingMomentTitle
       variant={TextVariant.DisplayLg}
-      twClassName="w-full text-center"
+      className="w-full text-center"
     >
       {children}
     </MarketingMomentTitle>
@@ -298,7 +298,7 @@ const IntroTitleText: React.FC<{
 }> = ({ step, testID }) => (
   <MarketingMomentTitle
     variant={TextVariant.DisplayLg}
-    twClassName="w-full text-center"
+    className="w-full text-center"
     testID={testID}
   >
     {strings(INTRO_TITLE_KEYS[step])}
@@ -2023,7 +2023,7 @@ const SocialProfileOnboardingView: React.FC = () => {
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        twClassName="px-4"
+        className="px-4"
         title=""
         onBack={hasBackStep ? handleBack : undefined}
         onClose={handleClose}
@@ -2156,7 +2156,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                 >
                   {skipIntro && !fromGateSheet ? (
                     <Box>
-                      <OnboardingTitle twClassName="pt-4">
+                      <OnboardingTitle className="pt-4">
                         {strings(
                           'social_leaderboard.profile_onboarding.create_profile',
                         )}
@@ -2172,7 +2172,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                       </Text>
                     </Box>
                   ) : (
-                    <OnboardingTitle twClassName="pt-4 pb-5">
+                    <OnboardingTitle className="pb-5 pt-4">
                       {strings(
                         'social_leaderboard.profile_onboarding.claim_username',
                       )}
@@ -2321,7 +2321,7 @@ const SocialProfileOnboardingView: React.FC = () => {
 
               {step === 'avatar' ? (
                 <Box alignItems={BoxAlignItems.Center}>
-                  <OnboardingTitle twClassName="m-0.5 pt-3 pb-8">
+                  <OnboardingTitle className="m-0.5 pb-8 pt-3">
                     {strings(
                       'social_leaderboard.profile_onboarding.customize_avatar',
                     )}
@@ -2354,7 +2354,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                   className="flex-1"
                   testID={SocialProfileOnboardingSelectorsIDs.ACCOUNT_STEP}
                 >
-                  <OnboardingTitle twClassName="mx-0.5 mt-0.5 pt-3 px-3 pb-3">
+                  <OnboardingTitle className="mx-0.5 mt-0.5 p-3">
                     {strings(
                       'social_leaderboard.profile_onboarding.link_account',
                     )}
@@ -2394,7 +2394,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                   className="flex-1"
                   testID={SocialProfileOnboardingSelectorsIDs.READY_STEP}
                 >
-                  <OnboardingTitle twClassName="pt-2">
+                  <OnboardingTitle className="pt-2">
                     {strings(
                       'social_leaderboard.profile_onboarding.feed_awaits',
                     )}

@@ -27,6 +27,12 @@ export const SocialEvent = {
      */
     ACTION_BLOCKED: 'action_blocked',
     COPY_TRADE_SUBMITTED: 'copy_trade_submitted',
+    /**
+     * Modify or Close on a perp the viewer already holds. `direction` is the
+     * viewer's position, not the trader's.
+     */
+    POSITION_MODIFY_TAPPED: 'position_modify_tapped',
+    POSITION_CLOSE_TAPPED: 'position_close_tapped',
     POST_SUBMITTED: 'post_submitted',
     POST_FAILED: 'post_failed',
     SUBMIT_BLOCKED: 'submit_blocked',

@@ -126,7 +126,7 @@ const OtherBottomSheetContent = ({
       </Box>
 
       <FooterGlass
-        twClassName="mt-4 pb-6"
+        className="mt-4 pb-6"
         primaryButtonProps={{
           children: strings('onboarding_interest_questionnaire.done'),
           size: ButtonSize.Lg,

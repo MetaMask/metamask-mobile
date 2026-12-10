@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "まだトレーダーをフォローしていません。",
       "error_loading_followed": "フォローしているトレーダーを読み込めません。"
     },
-    "settings": {
-      "section_title": "トップトレーダー",
-      "show_account_on_leaderboard": "リーダーボードにアカウントを表示する",
-      "show_account_on_leaderboard_description": "1週間の利益額がランクインすると、トップトレーダーのリーダーボードに表示されます。"
-    },
     "follow": "フォロー",
     "following": "フォロー中",
     "share_link": {

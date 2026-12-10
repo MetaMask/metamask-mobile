@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Δεν ακολουθείτε ακόμη κανέναν trader.",
       "error_loading_followed": "Δεν είναι δυνατή η φόρτωση των traders που ακολουθείτε."
     },
-    "settings": {
-      "section_title": "Κορυφαίοι Traders",
-      "show_account_on_leaderboard": "Εμφάνιση λογαριασμού στον πίνακα κατάταξης",
-      "show_account_on_leaderboard_description": "Εμφάνιση στον πίνακα κατάταξης των κορυφαίων traders όταν η εβδομαδιαία σας απόδοση σας τοποθετεί εκεί."
-    },
     "follow": "Ακολουθήστε",
     "following": "Ακολουθείτε",
     "share_link": {
@@ -5970,9 +5965,14 @@
       },
       "add_funds": "Προσθήκη κεφαλαίων",
       "add_funds_shortfall": "Προσθέστε {{amount}} για να ολοκληρώσετε αυτήν την αγορά.",
+      "insufficient_funds": "Ανεπαρκές ποσό",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "Πρέπει να είστε τουλάχιστον 18 ετών για να πραγματοποιήσετε αγορές",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "price_details_title": "Λεπτομέρειες τιμής",
       "price_details_cta": "Κατανοητό",
       "price_details_packs": "Πακέτα",

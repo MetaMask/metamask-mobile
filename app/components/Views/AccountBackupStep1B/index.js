@@ -54,11 +54,11 @@ const explain_backup_seedphrase = require('../../../images/explain-backup-seedph
 const IMAGE_1_RATIO = 162.8 / 138;
 const IMG_PADDING = Device.isIphoneX() ? 100 : Device.isIphone5S() ? 180 : 220;
 
-const BodyXsText = ({ text, twClassName }) => (
+const BodyXsText = ({ text, className }) => (
   <Text
     variant={TextVariant.BodyXs}
     color={TextColor.TextDefault}
-    className={twClassName}
+    className={className}
   >
     {text}
   </Text>
@@ -66,16 +66,16 @@ const BodyXsText = ({ text, twClassName }) => (
 
 BodyXsText.propTypes = {
   text: PropTypes.string.isRequired,
-  twClassName: PropTypes.string,
+  className: PropTypes.string,
 };
 
-const BulletText = ({ text, twClassName }) => (
-  <BodyXsText text={`• ${text}`} twClassName={twClassName} />
+const BulletText = ({ text, className }) => (
+  <BodyXsText text={`• ${text}`} className={className} />
 );
 
 BulletText.propTypes = {
   text: PropTypes.string.isRequired,
-  twClassName: PropTypes.string,
+  className: PropTypes.string,
 };
 
 const AccountBackupStep1B = (props) => {
@@ -218,11 +218,11 @@ const AccountBackupStep1B = (props) => {
             </Text>
             <BodyXsText
               text={strings('account_backup_step_1B.manual_subtitle')}
-              twClassName="mb-5"
+              className="mb-5"
             />
             <BodyXsText
               text={strings('account_backup_step_1B.manual_security')}
-              twClassName="mb-2"
+              className="mb-2"
             />
             <Box flexDirection={BoxFlexDirection.Row} className="mb-5">
               <Box className="mr-0.5 h-1.5 w-8 bg-primary-default" />
@@ -234,22 +234,22 @@ const AccountBackupStep1B = (props) => {
             <BulletText text={strings('account_backup_step_1B.risks_2')} />
             <BulletText
               text={strings('account_backup_step_1B.risks_3')}
-              twClassName="mb-5"
+              className="mb-5"
             />
             <BodyXsText
               text={strings('account_backup_step_1B.other_options')}
-              twClassName="mb-5"
+              className="mb-5"
             />
             <BodyXsText text={strings('account_backup_step_1B.tips_title')} />
             <BulletText text={strings('account_backup_step_1B.tips_1')} />
             <BulletText text={strings('account_backup_step_1B.tips_2')} />
             <BulletText
               text={strings('account_backup_step_1B.tips_3')}
-              twClassName="mb-5"
+              className="mb-5"
             />
 
             <FooterGlass
-              twClassName="px-0"
+              className="px-0"
               primaryButtonProps={{
                 children: strings('account_backup_step_1B.cta_text'),
                 onPress: goNext,

@@ -121,9 +121,6 @@ describe('resolveProvisionalPaymentTransition', () => {
   });
 
   it.each([
-    SUBSCRIPTION_STATUSES.canceled,
-    SUBSCRIPTION_STATUSES.incomplete,
-    SUBSCRIPTION_STATUSES.incompleteExpired,
     SUBSCRIPTION_STATUSES.pastDue,
     SUBSCRIPTION_STATUSES.paused,
     SUBSCRIPTION_STATUSES.unpaid,
@@ -133,9 +130,14 @@ describe('resolveProvisionalPaymentTransition', () => {
     );
   });
 
-  it('returns failed when the provisional plan is gone', () => {
-    expect(resolveProvisionalPaymentTransition(undefined)).toBe(
-      ProvisionalPaymentTransition.Failed,
+  it.each([
+    SUBSCRIPTION_STATUSES.canceled,
+    SUBSCRIPTION_STATUSES.incomplete,
+    SUBSCRIPTION_STATUSES.incompleteExpired,
+    undefined,
+  ])('returns ended for status %s', (status) => {
+    expect(resolveProvisionalPaymentTransition(status)).toBe(
+      ProvisionalPaymentTransition.Ended,
     );
   });
 });

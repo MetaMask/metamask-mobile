@@ -35,7 +35,6 @@ const ButtonGlass = ({
   isGlass = true,
   variant = ButtonVariant.Secondary,
   containerStyle,
-  twClassName,
   className,
   ...props
 }: ButtonGlassProps) => {
@@ -51,7 +50,7 @@ const ButtonGlass = ({
       <Button
         {...props}
         variant={variant}
-        className={className ?? twClassName}
+        className={className}
         style={props.style ?? containerStyle}
       />
     );

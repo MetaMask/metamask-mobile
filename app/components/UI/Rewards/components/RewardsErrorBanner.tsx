@@ -43,7 +43,7 @@ const RewardsErrorBanner: React.FC<RewardsErrorBannerProps> = ({
     <Icon
       name={IconName.Error}
       size={IconSize.Xl}
-      twClassName="text-error-default"
+      className="text-error-default"
     />
 
     {/* Column 2: Content */}

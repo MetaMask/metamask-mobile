@@ -253,19 +253,6 @@ jest.mock('../../../../../core/Engine', () => {
   };
 });
 
-// Mock ToastContext to prevent context errors
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const actualReact = jest.requireActual('react');
-  return {
-    ToastContext: actualReact.createContext({
-      toastRef: { current: null },
-    }),
-    ToastVariants: {
-      Plain: 'plain',
-    },
-  };
-});
-
 const render = (
   account: InternalAccount = internalAccount1,
   networkName: string = 'Ethereum Mainnet',

@@ -1,5 +1,5 @@
 import React, { useState, type ReactNode } from 'react';
-import { Image, Linking, Pressable } from 'react-native';
+import { Image, Pressable } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -17,7 +17,6 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
-import { METAMASK_SUPPORT_URL } from '../../../../../../constants/urls';
 import {
   type KalshiBannerState,
   useKalshiBannerState,
@@ -28,8 +27,10 @@ import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVb
 import { useReduceMotionState } from '../../../../Money/hooks/useReduceMotion';
 import { PredictNextRoutes } from '../../../navigation/routes';
 import type { PredictNextStackParamList } from '../../../navigation/types';
+import type { VenueActionGuard } from '../../../venueRestrictions';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import cantVerifyArt from './assets/cant-verify-x.png';
+import { useVerificationCardAnalytics } from './useVerificationCardAnalytics';
 
 /** The size of the art slot. The art sits directly on the card, and anything larger is clipped. */
 const ART_SIZE = 72;
@@ -98,6 +99,14 @@ const VerifiedArt = () => {
  * the banner allows. Only the states the flow continues from are pressable.
  * Only the final states (can't verify, verified) can be dismissed.
  */
+const retryBannerConfig = (copyKey: string) => ({
+  art: IDENTITY_ART,
+  copyKey,
+  hasAction: true,
+  isPressable: true,
+  isDismissible: false,
+});
+
 const BANNER_STATE_CONFIG: Record<
   KalshiBannerState,
   {
@@ -122,13 +131,20 @@ const BANNER_STATE_CONFIG: Record<
     isPressable: true,
     isDismissible: false,
   },
-  stepUp: {
-    art: IDENTITY_ART,
-    copyKey: 'step_up',
-    hasAction: true,
-    isPressable: true,
-    isDismissible: false,
-  },
+  retryEdd: retryBannerConfig('retry_edd'),
+  retryDocumentRequired: retryBannerConfig('retry_document_required'),
+  retrySelfieRequired: retryBannerConfig('retry_selfie_required'),
+  retryDocumentOrSelfieRequired: retryBannerConfig(
+    'retry_document_or_selfie_required',
+  ),
+  retryPoaRequired: retryBannerConfig('retry_poa_required'),
+  retryDocumentResubmit: retryBannerConfig('retry_document_resubmit'),
+  retrySelfieResubmit: retryBannerConfig('retry_selfie_resubmit'),
+  retryPoaResubmit: retryBannerConfig('retry_poa_resubmit'),
+  retryInvalidPhone: retryBannerConfig('retry_invalid_phone'),
+  retryInvalidAddress: retryBannerConfig('retry_invalid_address'),
+  retryOther: retryBannerConfig('retry_other'),
+  retryMultiple: retryBannerConfig('retry_multiple'),
   verifying: {
     art: IDENTITY_ART,
     copyKey: 'verifying',
@@ -139,9 +155,9 @@ const BANNER_STATE_CONFIG: Record<
   cantVerify: {
     art: CANT_VERIFY_ART,
     copyKey: 'cant_verify',
-    hasAction: true,
-    // Learn more opens the support site; onboarding can't be restarted.
-    isPressable: true,
+    hasAction: false,
+    // Final rejection: dismiss only, no CTA.
+    isPressable: false,
     isDismissible: true,
   },
   verified: {
@@ -250,57 +266,73 @@ const BannerRow = ({
           onPress={onDismiss}
           size={ButtonIconSize.Sm}
           testID={PredictHomeTestIds.GET_STARTED_BANNER_DISMISS}
-          twClassName="absolute right-4 top-3"
+          className="absolute right-4 top-3"
         />
       ) : null}
     </Box>
   );
 };
 
-/** Opens MetaMask support, where the can't-verify card sends the user. */
-const openSupport = async (): Promise<void> => {
-  await Linking.openURL(METAMASK_SUPPORT_URL);
-};
-
 /**
- * Home's banner for the user's Kalshi account. It follows the vendor step and
- * status kyc-api reports: it invites the user in, resumes the flow, shows the
- * review is pending, that Kalshi can't verify them, or that their identity is
- * verified. The last two can be closed.
+ * Home's banner for the user's Kalshi account. It follows the vendor status
+ * and retry reasons kyc-api reports: it invites the user in, resumes the flow,
+ * shows granular retry prompts, shows when the review is pending, that Kalshi
+ * can't verify them, or that their identity is verified. The last two can be
+ * closed.
  *
  * Asks kyc-api each time the screen gains focus, so a user who finished on
  * another device, before a reinstall, or in the onboarding flow sees where
- * they really are.
+ * they really are. Continuing the onboarding goes through `setupGuard`, which
+ * shows the unavailable sheet instead where the Venue is blocked.
  */
-export const GetStartedBanner = () => {
-  const bannerState = useKalshiBannerState();
+export const GetStartedBanner = ({
+  setupGuard,
+}: {
+  setupGuard: Pick<VenueActionGuard, 'guard'>;
+}) => {
+  const { state: bannerState, reasonCount } = useKalshiBannerState();
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   // The banner the user closed on this visit. It stays hidden while kyc-api
   // reports the same state, and comes back if the state changes.
   const [dismissedState, setDismissedState] =
     useState<KalshiBannerState | null>(null);
+  const isShown = bannerState !== dismissedState;
+  const analytics = useVerificationCardAnalytics(bannerState, isShown);
 
-  if (bannerState === dismissedState) {
+  if (!isShown) {
     return null;
   }
 
   const config = BANNER_STATE_CONFIG[bannerState];
   const copyPath = `predict_next.get_started_banner.${config.copyKey}`;
-  const handlePress =
-    bannerState === 'cantVerify'
-      ? openSupport
-      : () => navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+  const description =
+    bannerState === 'retryMultiple'
+      ? strings(`${copyPath}.description`, { count: reasonCount ?? 0 })
+      : strings(`${copyPath}.description`);
+  // `started` rides the guarded action, so a user the Venue blocks never sends
+  // it: that path shows the unavailable sheet and sends `Predict Blocked`
+  // instead, and no onboarding follows to report a `returned`.
+  const openOnboarding = () => {
+    analytics.trackStarted();
+    navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
+  };
+  const handlePress = () => setupGuard.guard('setup', openOnboarding);
 
   return (
     <BannerRow
       art={config.art}
       title={strings(`${copyPath}.title`)}
-      description={strings(`${copyPath}.description`)}
+      description={description}
       actionLabel={config.hasAction ? strings(`${copyPath}.action`) : undefined}
       onPress={config.isPressable ? handlePress : undefined}
       onDismiss={
-        config.isDismissible ? () => setDismissedState(bannerState) : undefined
+        config.isDismissible
+          ? () => {
+              analytics.trackDismissed();
+              setDismissedState(bannerState);
+            }
+          : undefined
       }
     />
   );

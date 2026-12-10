@@ -193,7 +193,7 @@ const SocialPostAppealView: React.FC = () => {
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Start}
           gap={4}
-          twClassName="flex-1 px-4 pt-16"
+          className="flex-1 px-4 pt-16"
         >
           <AvatarIcon
             iconName={IconName.CheckBold}
@@ -204,7 +204,7 @@ const SocialPostAppealView: React.FC = () => {
             <Text
               variant={TextVariant.HeadingMd}
               accessibilityRole="header"
-              twClassName="text-center"
+              className="text-center"
               testID={SocialPostAppealViewSelectorsIDs.SUCCESS_TITLE}
             >
               {strings('social_leaderboard.post_appeal.success_title')}
@@ -212,7 +212,7 @@ const SocialPostAppealView: React.FC = () => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
               testID={SocialPostAppealViewSelectorsIDs.SUCCESS_DESCRIPTION}
             >
               {strings('social_leaderboard.post_appeal.success_description', {
@@ -221,7 +221,7 @@ const SocialPostAppealView: React.FC = () => {
             </Text>
           </Box>
         </Box>
-        <Box twClassName="px-4 pt-4 bg-default" style={footerStyle}>
+        <Box className="bg-default px-4 pt-4" style={footerStyle}>
           <Button
             variant={ButtonVariant.Primary}
             isFullWidth
@@ -353,7 +353,7 @@ const SocialPostAppealView: React.FC = () => {
             />
           ) : null}
         </ScrollView>
-        <Box twClassName="px-4 pt-4 bg-default" style={footerStyle}>
+        <Box className="bg-default px-4 pt-4" style={footerStyle}>
           <Button
             variant={ButtonVariant.Primary}
             isFullWidth

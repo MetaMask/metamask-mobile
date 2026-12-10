@@ -10,7 +10,6 @@ import {
 } from '@metamask/chain-agnostic-permission';
 import { createMultichainApiMethodMiddleware } from '../RPCMethods/utils';
 import Logger from '../../util/Logger';
-import { PermissionDoesNotExistError } from '@metamask/permission-controller';
 import {
   EthAccountType,
   SolAccountType,
@@ -310,7 +309,7 @@ const mockAccountTreeController = (accounts) => {
 };
 
 describe('BackgroundBridge', () => {
-  const { KeyringController, PermissionController } = Engine.context;
+  const { PermissionController } = Engine.context;
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -1773,20 +1772,6 @@ describe('BackgroundBridge', () => {
 
     afterEach(() => {
       PermissionController.getCaveat.mockReset();
-    });
-
-    it('does nothing if there is no CAIP-25 permission', () => {
-      const url = 'https://www.mock.io';
-      const bridge = setupBackgroundBridge(url);
-      bridge.multichainEngine = { emit: jest.fn() };
-
-      PermissionController.getCaveat.mockImplementation(() => {
-        throw new PermissionDoesNotExistError('clientId', 'endowment:caip25');
-      });
-
-      bridge.handleSessionChangedFromSelectedAccountGroupChanges();
-
-      expect(bridge.multichainEngine.emit).not.toHaveBeenCalled();
     });
 
     it('does nothing if getCaveat returns falsy', () => {

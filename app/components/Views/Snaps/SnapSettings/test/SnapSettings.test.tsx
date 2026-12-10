@@ -263,8 +263,7 @@ describe('SnapSettings with non keyring snap', () => {
     const { getAllByTestId, getByTestId } = renderWithProvider(
       <SnapSettings />,
       {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        state: initialState as any,
+        state: initialState,
         routeMessenger,
       },
     );
@@ -289,8 +288,7 @@ describe('SnapSettings with non keyring snap', () => {
     });
 
     const { getByTestId } = renderWithProvider(<SnapSettings />, {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      state: initialState as any,
+      state: initialState,
       routeMessenger,
     });
 
@@ -306,8 +304,7 @@ describe('SnapSettings with non keyring snap', () => {
     jest.spyOn(routeMessenger, 'call');
 
     const { getByTestId } = renderWithProvider(<SnapSettings />, {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      state: initialState as any,
+      state: initialState,
       routeMessenger,
     });
 
@@ -434,8 +431,7 @@ describe('SnapSettings with keyring snap', () => {
     });
 
     const { getByTestId } = renderWithProvider(<SnapSettings />, {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      state: initialStateWithKeyringSnap as any,
+      state: initialStateWithKeyringSnap,
       routeMessenger,
     });
 
@@ -458,8 +454,7 @@ describe('SnapSettings with keyring snap', () => {
     jest.spyOn(routeMessenger, 'call');
 
     const { getByTestId } = renderWithProvider(<SnapSettings />, {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      state: initialStateWithKeyringSnap as any,
+      state: initialStateWithKeyringSnap,
       routeMessenger,
     });
 

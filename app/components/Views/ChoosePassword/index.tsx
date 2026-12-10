@@ -598,14 +598,11 @@ const ChoosePassword = () => {
       }
 
       const accountType = reduxAccountType;
-      if (shouldShowQuestionnaire) {
-        navigation.navigate(Routes.ONBOARDING.INTEREST_QUESTIONNAIRE, {
-          onComplete: onContinueNavigation,
-          ...(accountType && { accountType }),
-        });
-      } else {
-        onContinueNavigation();
-      }
+      navigation.navigate(Routes.ONBOARDING.NOTIFICATION_PERMISSION, {
+        onComplete: onContinueNavigation,
+        shouldShowQuestionnaire,
+        ...(accountType && { accountType }),
+      });
     },
     [
       dispatch,
@@ -1119,7 +1116,7 @@ const ChoosePassword = () => {
             )}
 
             <FooterGlass
-              twClassName="px-0 w-full mt-auto py-2"
+              className="mt-auto w-full px-0 py-2"
               primaryButtonProps={{
                 children: strings('choose_password.create_password_cta'),
                 onPress: onPressCreate,

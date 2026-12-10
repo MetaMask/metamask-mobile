@@ -68,6 +68,7 @@ describe('resolveVenueCapabilities', () => {
           categories: [],
           searchSupported: true,
           screens: [],
+          restrictions: [],
         },
       });
     });
@@ -302,6 +303,7 @@ describe('resolveSurfaceFeeds', () => {
       categories: [],
       searchSupported: false,
       screens: [],
+      restrictions: [],
     },
   });
 

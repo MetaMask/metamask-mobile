@@ -3,6 +3,8 @@ import { Linking } from 'react-native';
 import { fireEvent, within } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyHowItWorksView from './MoneyHowItWorksView';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../utils/moneyPolling';
 import { MoneyHowItWorksViewTestIds } from './MoneyHowItWorksView.testIds';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
@@ -47,6 +49,10 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 48, bottom: 34, left: 0, right: 0 }),
 }));
 
+jest.mock('../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(() => 'WIFI'),
+}));
+
 describe('MoneyHowItWorksView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -76,6 +82,29 @@ describe('MoneyHowItWorksView', () => {
     expect(
       getByTestId(MoneyHowItWorksViewTestIds.DESCRIPTION_2),
     ).toBeOnTheScreen();
+  });
+
+  it('resumes APY polling with the existing deadline when returning to the FAQ tab', () => {
+    const { rerender } = renderWithProvider(
+      <TabSelectionContext.Provider value={false}>
+        <MoneyHowItWorksView />
+      </TabSelectionContext.Provider>,
+    );
+    expect(useMoneyVaultApy).toHaveBeenLastCalledWith({
+      baseVaultRefetchInterval: false,
+      positionsRefetchInterval: false,
+    });
+
+    rerender(
+      <TabSelectionContext.Provider value>
+        <MoneyHowItWorksView />
+      </TabSelectionContext.Provider>,
+    );
+
+    expect(useMoneyVaultApy).toHaveBeenLastCalledWith({
+      baseVaultRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+      positionsRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+    });
   });
 
   it('renders the Monad attribution as the third description paragraph', () => {
@@ -257,12 +286,9 @@ describe('MoneyHowItWorksView', () => {
 
     expect(openURLSpy).not.toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: AppConstants.CARD.CARD_FEES_URL,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: AppConstants.CARD.CARD_FEES_URL,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
   });
 

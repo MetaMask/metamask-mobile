@@ -113,10 +113,9 @@ import { scanCompleted, scanRequested } from '../redux/slices/qrKeyringScanner';
 import { perpsControllerInit } from './controllers/perps-controller';
 import { predictControllerInit } from './controllers/predict-controller';
 import {
-  packPartnerDataServiceInit,
   collectiblesApiDataServiceInit,
   collectiblesSocialApiDataServiceInit,
-} from '../../components/UI/Collectibles/services/data/collectibles-data-services-init';
+} from '../../components/UI/Collectibles/services/data-services/collectibles-data-services-init';
 import { collectiblesControllerInit } from './controllers/collectibles-controller';
 import {
   predictLiveDataServiceInit,
@@ -204,6 +203,20 @@ const samplePetnamesControllerInit: MessengerClientInitFunctionsByMessengerClien
     ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps sample feature dev tooling out of prod bundles
       require('../../features/SampleFeature/controllers/sample-petnames-controller-init')
         .samplePetnamesControllerInit
+    : () => ({ controller: undefined });
+
+/**
+ * Initializes the dev-only `WatchOnlyAccountService`. The literal env checks
+ * (the same gate as `isWatchOnlyAccountsBuildEnabled`) let Metro fold the
+ * condition, so release bundles do not include
+ * `@metamask/watch-only-account-service`.
+ */
+const watchOnlyAccountServiceInit: MessengerClientInitFunctionsByMessengerClientName['WatchOnlyAccountService'] =
+  process.env.METAMASK_ENVIRONMENT === 'dev' &&
+  process.env.MM_WATCH_ONLY_ACCOUNTS_ENABLED === 'true'
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the dev-only service out of prod bundles
+      require('./controllers/watch-only-account-service/watch-only-account-service-init')
+        .watchOnlyAccountServiceInit
     : () => ({ controller: undefined });
 
 /**
@@ -349,7 +362,6 @@ export class Engine {
         AssetsController: assetsControllerInit,
         PhishingController: phishingControllerInit,
         PredictController: predictControllerInit,
-        PackPartnerDataService: packPartnerDataServiceInit,
         CollectiblesApiDataService: collectiblesApiDataServiceInit,
         CollectiblesSocialApiDataService: collectiblesSocialApiDataServiceInit,
         CollectiblesController: collectiblesControllerInit,
@@ -396,6 +408,7 @@ export class Engine {
         MoneyAccountUpgradeController: moneyAccountUpgradeControllerInit,
         MoneyAccountLifecycleController: moneyAccountLifecycleControllerInit,
         MfaRecoveryController: mfaRecoveryControllerInit,
+        WatchOnlyAccountService: watchOnlyAccountServiceInit,
       },
       persistedState: initialState as EngineState,
       baseControllerMessenger: this.controllerMessenger,
@@ -642,7 +655,6 @@ export class Engine {
       NetworkEnablementController: networkEnablementController,
       PerpsController: perpsController,
       PredictController: predictController,
-      PackPartnerDataService: messengerClientsByName.PackPartnerDataService,
       CollectiblesApiDataService:
         messengerClientsByName.CollectiblesApiDataService,
       CollectiblesSocialApiDataService:
@@ -692,6 +704,13 @@ export class Engine {
       MoneyAccountLifecycleController:
         messengerClientsByName.MoneyAccountLifecycleController,
       MfaRecoveryController: messengerClientsByName.MfaRecoveryController,
+      // Only constructed in dev builds with the watch-only gate on.
+      ...(messengerClientsByName.WatchOnlyAccountService
+        ? {
+            WatchOnlyAccountService:
+              messengerClientsByName.WatchOnlyAccountService,
+          }
+        : {}),
     };
 
     const childControllers = Object.assign({}, this.context);
@@ -1464,8 +1483,25 @@ export class Engine {
     // Venue history, not the next person's choice.
     PredictVenueController.clearState();
 
-    // Collectibles:
-    CollectiblesController.clearState();
+    // Collectibles: attempt both cleanups even if either one fails.
+    try {
+      CollectiblesController.clearState();
+    } catch (error) {
+      Logger.error(
+        ensureError(error, 'Engine.resetState'),
+        'Engine: failed to clear Collectibles state',
+      );
+    }
+    try {
+      // Uses the injected StorageService directly, including after service teardown.
+      await this.context.CollectiblesApiDataService.clearCache();
+    } catch (error) {
+      // A Collectibles cleanup failure must not block wallet reset.
+      Logger.error(
+        ensureError(error, 'Engine.resetState'),
+        'Engine: failed to clear Collectibles cache',
+      );
+    }
   };
 
   removeAllListeners() {

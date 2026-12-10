@@ -204,7 +204,7 @@ export const StandardEventHeader = ({
       isGlass={isGlass}
       isFloating={false}
       includesTopInset
-      twClassName="min-h-14 h-auto bg-default justify-center"
+      className="h-auto min-h-14 justify-center bg-default"
       onBack={onBack}
       backButtonProps={{ testID: PredictEventScreenTestIds.BACK }}
       endButtonIconProps={eventHeaderEndButtons({ onRulesPress, onSharePress })}

@@ -2,7 +2,6 @@ import React, { useCallback } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -22,11 +21,13 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import { formatWholeUsd } from '../../ProHub.utils';
 import { MOCK_EARNED_DATA } from './Earned.constants';
 import { EarnedTestIds } from './Earned.testIds';
 import { useDigitTicker } from '../../hooks';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
-import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 
 interface BreakdownRowProps {
   title: string;
@@ -73,8 +74,10 @@ const BreakdownRow = ({
 const Earned = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { isGlassHeader } = useProHubDeviceProfile();
   const paidForItselfValue = useDigitTicker(MOCK_EARNED_DATA.paidForItself);
+  const { ratePercentFormatted: rate, ratePercent } =
+    useMoneyPremiumVaultRate();
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -93,7 +96,7 @@ const Earned = () => {
       <HeaderBaseGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        twClassName="px-4"
+        className="px-4"
         startButtonIconProps={{
           iconName: IconName.ArrowLeft,
           onPress: handleBack,
@@ -129,7 +132,11 @@ const Earned = () => {
         <Box className="gap-y-6">
           <BreakdownRow
             title={strings('pro_hub.earned.interest_title')}
-            subtitle={strings('pro_hub.earned.interest_subtitle')}
+            subtitle={
+              rate === undefined
+                ? strings('pro_hub.earned.interest_subtitle_unavailable')
+                : strings('pro_hub.earned.interest_subtitle', { rate })
+            }
             value={MOCK_EARNED_DATA.interest.amount}
             testID={EarnedTestIds.INTEREST_ROW}
           />
@@ -192,7 +199,12 @@ const Earned = () => {
               color={TextColor.TextAlternative}
               testID={EarnedTestIds.GROW_DESCRIPTION}
             >
-              {strings('pro_hub.earned.grow_description')}
+              {rate === undefined || ratePercent === undefined
+                ? strings('pro_hub.earned.grow_description_unavailable')
+                : strings('pro_hub.earned.grow_description', {
+                    rate,
+                    yearly: formatWholeUsd((ratePercent / 100) * 1000),
+                  })}
             </Text>
           </Box>
           <Button

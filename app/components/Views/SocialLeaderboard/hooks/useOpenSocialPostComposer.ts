@@ -1,18 +1,19 @@
-import { useCallback, useContext } from 'react';
+import React, { useCallback } from 'react';
+import {
+  IconAlert,
+  IconAlertSeverity,
+  IconSize,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import type { Position } from '@metamask/social-controllers';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName as ComponentLibraryIconName } from '../../../../component-library/components/Icons/Icon';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import { selectInternalAccounts } from '../../../../selectors/accountsController';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
-import { useTheme } from '../../../../util/theme';
 import {
   SocialEvent,
   useTrackSocialActionBlocked,
@@ -65,8 +66,6 @@ export const useOpenSocialPostComposer =
       SocialEvent.Screen.POST_COMPOSER,
     );
     const { profile } = useMyProfile();
-    const { toastRef } = useContext(ToastContext);
-    const { colors } = useTheme();
     const internalAccounts = useSelector(selectInternalAccounts);
     const selectedGroupAccounts = useSelector(
       selectSelectedAccountGroupInternalAccounts,
@@ -105,36 +104,24 @@ export const useOpenSocialPostComposer =
       }
 
       if (result.action === 'blocked') {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          iconName: ComponentLibraryIconName.Danger,
-          iconColor: colors.error.default,
-          labelOptions: [
-            {
-              label: strings(
-                'social_leaderboard.composer.linked_account_missing',
-              ),
-            },
-          ],
-          hasNoTimeout: false,
+        toast({
+          severity: ToastSeverity.Danger,
+          title: strings('social_leaderboard.composer.linked_account_missing'),
+          showCloseButton: false,
         });
         return;
       }
 
       if (result.showLinkedAccountToast) {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          iconName: ComponentLibraryIconName.Info,
-          iconColor: colors.primary.default,
-          labelOptions: [
-            {
-              label: strings(
-                'social_leaderboard.composer.showing_linked_account',
-                { account: result.accountLabel },
-              ),
-            },
-          ],
-          hasNoTimeout: false,
+        toast({
+          title: strings('social_leaderboard.composer.showing_linked_account', {
+            account: result.accountLabel,
+          }),
+          startAccessory: React.createElement(IconAlert, {
+            severity: IconAlertSeverity.Info,
+            size: IconSize.Lg,
+          }),
+          showCloseButton: false,
         });
       }
 
@@ -144,15 +131,12 @@ export const useOpenSocialPostComposer =
       }
       navigation.navigate(Routes.SOCIAL.POST_COMPOSER);
     }, [
-      colors.error.default,
-      colors.primary.default,
       internalAccounts,
       navigation,
       onBlocked,
       profile?.linkedAccountAddress,
       profile?.linkedAccountId,
       selectedGroupAccounts,
-      toastRef,
     ]);
 
     return { openComposer };

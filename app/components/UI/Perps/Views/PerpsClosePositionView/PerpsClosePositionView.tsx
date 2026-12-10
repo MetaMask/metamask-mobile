@@ -119,7 +119,7 @@ const PerpsClosePositionView: React.FC = () => {
             coin={position.symbol}
             direction={isLong ? 'short' : 'long'}
             notionalUsd={closeAmountUSDString}
-            containerTwClassName="px-4 mb-3"
+            containerClassName="px-4 mb-3"
           />
         ) : undefined
       }

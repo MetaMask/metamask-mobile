@@ -1,5 +1,8 @@
 import {
+  PERPS_FUNDING_KINDS,
+  PERPS_FUNDS_KINDS,
   PERPS_ORDER_KINDS,
+  PERPS_TRADE_KINDS,
   type ActivityKind,
 } from '../../../util/activity-adapters';
 import type { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activity';
@@ -38,28 +41,11 @@ export const PERPS_ACTIVITY_FILTER_KINDS: Record<
   PerpsActivityFilter,
   ReadonlySet<ActivityKind>
 > = {
-  [PerpsActivityFilter.Trades]: new Set<ActivityKind>([
-    'perpsOpenLong',
-    'perpsCloseLong',
-    'perpsCloseLongLiquidated',
-    'perpsCloseLongStopLoss',
-    'perpsCloseLongTakeProfit',
-    'perpsOpenShort',
-    'perpsCloseShort',
-    'perpsCloseShortLiquidated',
-    'perpsCloseShortStopLoss',
-    'perpsCloseShortTakeProfit',
-  ]),
+  [PerpsActivityFilter.Trades]: new Set<ActivityKind>(PERPS_TRADE_KINDS),
 
   [PerpsActivityFilter.Orders]: new Set<ActivityKind>(PERPS_ORDER_KINDS),
-  [PerpsActivityFilter.Fundings]: new Set<ActivityKind>([
-    'perpsPaidFundingFees',
-    'perpsReceivedFundingFees',
-  ]),
-  [PerpsActivityFilter.Deposits]: new Set<ActivityKind>([
-    'perpsAddFunds',
-    'perpsWithdraw',
-  ]),
+  [PerpsActivityFilter.Fundings]: new Set<ActivityKind>(PERPS_FUNDING_KINDS),
+  [PerpsActivityFilter.Deposits]: new Set<ActivityKind>(PERPS_FUNDS_KINDS),
 };
 
 // `Trades` is the default selection (per design).
@@ -70,8 +56,8 @@ export const PERPS_ACTIVITY_FILTER_ORDER: PerpsActivityFilter[] = [
   PerpsActivityFilter.Deposits,
 ];
 
-/** Derived from the sub-buckets so the two can never drift. */
-const PERPS_ACTIVITY_KINDS: ReadonlySet<ActivityKind> = new Set(
+/** Every perps kind, derived from the sub-buckets so the two can never drift. */
+const PERPS_SCREEN_ACTIVITY_KINDS: ReadonlySet<ActivityKind> = new Set(
   Object.values(PERPS_ACTIVITY_FILTER_KINDS).flatMap((kinds) => [...kinds]),
 );
 
@@ -118,7 +104,7 @@ export const ACTIVITY_TYPE_FILTER_KINDS: Record<
   // from the limit orders API instead.
   [ActivityTypeFilter.LimitOrders]: new Set<ActivityKind>([]),
   // Derived from the Perps sub-buckets — see PERPS_ACTIVITY_FILTER_KINDS.
-  [ActivityTypeFilter.Perps]: PERPS_ACTIVITY_KINDS,
+  [ActivityTypeFilter.Perps]: PERPS_SCREEN_ACTIVITY_KINDS,
   [ActivityTypeFilter.Predictions]: new Set<ActivityKind>([
     'predictionsAddFunds',
     'predictionsWithdrawFunds',

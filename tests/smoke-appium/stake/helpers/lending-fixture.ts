@@ -174,6 +174,23 @@ async function seedAethUsdcViaDeposit(
   }
 }
 
+/**
+ * Base fee applied to the first block mined on the fork. The Anvil fork starts
+ * from the latest mainnet block and inherits its live base fee, which can
+ * exceed the mocked gas API max fee (30 gwei) during congestion. Transactions
+ * priced below the base fee are never mined, so the approve/withdraw tx stays
+ * pending. Later blocks derive their base fee from this value (EIP-1559), and
+ * the near-empty fork blocks keep it low.
+ */
+const FORK_BASE_FEE_PER_GAS = 1_000_000_000n;
+
+async function pinForkBaseFee(node: AnvilManager): Promise<void> {
+  const { testClient } = node.getProvider();
+  await testClient.setNextBlockBaseFeePerGas({
+    baseFeePerGas: FORK_BASE_FEE_PER_GAS,
+  });
+}
+
 export async function createLendingFixture(
   node: AnvilManager,
   options: LendingFixtureOptions = {},
@@ -194,6 +211,8 @@ export async function createLendingFixture(
       depositAmount,
     );
   }
+
+  await pinForkBaseFee(node);
 
   const fixture = new FixtureBuilder()
     .withNetworkController({

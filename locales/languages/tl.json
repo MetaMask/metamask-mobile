@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Wala ka pang fina-follow na sinumang trader.",
       "error_loading_followed": "Hindi mai-load ang mga trader na fina-follow mo."
     },
-    "settings": {
-      "section_title": "Mga Nangungunang Trader",
-      "show_account_on_leaderboard": "Ipakita ang account sa leaderboard",
-      "show_account_on_leaderboard_description": "Lumabas sa leaderboard ng mga nangungunang trader kapag nasa rank ang kinita mo kada linggo."
-    },
     "follow": "I-follow",
     "following": "Following",
     "share_link": {

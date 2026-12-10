@@ -78,6 +78,7 @@ import type { DeepLinkModalParams } from '../../components/UI/DeepLinkModal/type
 import type { DeleteWalletModalParams } from '../../components/UI/DeleteWalletModal/DeleteWalletModal.types';
 import type { OptinMetricsRouteParams } from '../../components/UI/OptinMetrics/OptinMetrics.types';
 import type { OnboardingInterestQuestionnaireRouteParams } from '../../components/Views/OnboardingInterestQuestionnaire/OnboardingInterestQuestionnaire.types.ts';
+import type { OnboardingNotificationPermissionRouteParams } from '../../components/Views/OnboardingNotificationPermission/OnboardingNotificationPermission.types.ts';
 import type { OnboardingCryptoExperienceQuestionnaireRouteParams } from '../../components/Views/OnboardingCryptoExperienceQuestionnaire/OnboardingCryptoExperienceQuestionnaire.types.ts';
 import type { QRTabSwitcherParams } from '../../components/Views/QRTabSwitcher/QRTabSwitcher';
 import type {
@@ -284,7 +285,6 @@ import type {
   OptionsSheetParams,
   SelectSRPParams,
   SeedphraseModalParams,
-  TransactionDetailsSheetParams,
   ShowNftDisplayMediaParams,
   OriginSpamModalParams,
   RegionSelectorParams,
@@ -468,7 +468,6 @@ export type RootModalFlowParamList = {
   Pna25BottomSheet: undefined;
   ReturnToDappToast: ReturnToDappNotificationParams | undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
   ImportWalletTipSheet: undefined;
   SimpleWebview: WebviewStackParamList['SimpleWebview'];
 };
@@ -765,6 +764,7 @@ export type RootStackParamList = {
     | undefined;
   ChoosePassword: ChoosePasswordRouteParams | undefined;
   OptinMetrics: OptinMetricsRouteParams | undefined;
+  OnboardingNotificationPermission: OnboardingNotificationPermissionRouteParams;
   OnboardingInterestQuestionnaire: OnboardingInterestQuestionnaireRouteParams;
   OnboardingCryptoExperienceQuestionnaire: OnboardingCryptoExperienceQuestionnaireRouteParams;
   AccountAlreadyExists: AccountStatusParams | undefined;
@@ -865,7 +865,6 @@ export type RootStackParamList = {
   EligibilityFailedModal: undefined;
   UnsupportedRegionModal: undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
 
   // Multichain account details sheet routes
   MultichainAccountActions: MultichainAccountActionsParams | undefined;
@@ -1015,6 +1014,7 @@ export type RootStackParamList = {
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
   PerpsActivity: PerpsNavigationParamList['PerpsActivity'];
   PerpsOrderBook: PerpsNavigationParamList['PerpsOrderBook'];
+  PerpsSettings: PerpsNavigationParamList['PerpsSettings'];
   PerpsModals: PerpsNavigationParamList['PerpsModals'];
   PerpsClosePositionModals: PerpsNavigationParamList['PerpsClosePositionModals'];
   PerpsQuoteExpiredModal: undefined;
@@ -1023,7 +1023,6 @@ export type RootStackParamList = {
   PerpsCancelAllOrders: undefined;
   PerpsTooltip: undefined;
   PerpsCrossMarginWarning: undefined;
-  PerpsSelectProvider: PerpsNavigationParamList['PerpsSelectProvider'];
   PerpsPositionTransaction: PerpsNavigationParamList['PerpsPositionTransaction'];
   PerpsOrderTransaction: PerpsNavigationParamList['PerpsOrderTransaction'];
   PerpsFundingTransaction: PerpsNavigationParamList['PerpsFundingTransaction'];
@@ -1054,12 +1053,6 @@ export type RootStackParamList = {
          * OS denied permission. Shows a one-shot, auto-dismissing nudge banner
          * on the leaderboard with a CTA to open device settings. */
         showNotificationsBanner?: boolean;
-        /** Tab the Follow Trading surface should open on. Set by the homepage
-         * Top Traders entry points from the TSA-1042 landing A/B test; absent
-         * for every other entry point, which keeps the leaderboard landing. */
-        landingTab?: 'leaderboard' | 'feed';
-        /** Audience preselected on the Feed tab when `landingTab` is `feed`. */
-        landingFeedAudience?: 'all' | 'following';
       }
     | undefined;
   /**
@@ -1134,7 +1127,6 @@ export type RootStackParamList = {
   };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
-  SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
   SocialTraderPreviewSheet: { traderId: string; positionId?: string };
   SocialChartMarkersSheet: SocialMarkersBottomSheetParams;
@@ -1164,7 +1156,19 @@ export type RootStackParamList = {
   ProHub: { source?: string } | undefined;
   ProHubMembership: undefined;
   ProHubEarned: undefined;
+  /** Money sheets over Pro Hub. Same gateway as `MoneyModals`, at the root. */
+  ProHubMoneyModals:
+    | NavigatorScreenParams<MoneyModalsNavigationParamList>
+    | undefined;
   ProHubCancelMembership: undefined;
+  ProHubMembershipValue: undefined;
+  ProHubMoneyEarnings: undefined;
+  ProHubCardEarnings: undefined;
+  ProHubSwapsEarnings: undefined;
+  ProHubPredictEarnings: undefined;
+  ProHubPerpsEarnings: undefined;
+  ProHubPrioritySupport: undefined;
+  ProHubTransactionProtection: undefined;
 
   // Notification routes
   NotificationsView: undefined;

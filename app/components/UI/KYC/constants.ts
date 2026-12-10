@@ -27,6 +27,10 @@ export const SUMSUB_BIOMETRICS_CONSENT_URL =
 export const IDOS_TERMS_AND_CONDITIONS_URL =
   'https://www.idos.network/legal/user-agreement';
 
+/** Socure documents linked from the Kalshi biometric consent. */
+export const SOCURE_TERMS_OF_USE_URL =
+  'https://www.socure.com/docv-terms-of-use';
+export const SOCURE_PRIVACY_NOTICE_URL = 'https://www.socure.com/privacy-en';
 /** The identity-verification help article behind each "Learn more" link. */
 export const IDENTITY_VERIFICATION_LEARN_MORE_URL =
   'https://support.metamask.io/trade/identity-verification';

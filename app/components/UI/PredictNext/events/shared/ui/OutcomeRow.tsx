@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ViewProps } from 'react-native';
 import {
   Box,
   Button,
@@ -13,11 +14,17 @@ import {
 const Root = ({
   children,
   testID,
+  pointerEvents,
 }: {
   children: React.ReactNode;
   testID?: string;
+  pointerEvents?: ViewProps['pointerEvents'];
 }) => (
-  <Box className="flex-row items-center gap-3" testID={testID}>
+  <Box
+    className="flex-row items-center gap-3"
+    pointerEvents={pointerEvents}
+    testID={testID}
+  >
     {children}
   </Box>
 );
@@ -69,7 +76,7 @@ const Price = ({
   onPress,
   accessibilityLabel,
   testID,
-  twClassName = 'min-w-[64px] px-3',
+  className = 'min-w-[64px] px-3',
 }: {
   /** Formatted Ask Price; a dash when undefined. */
   price?: string;
@@ -79,7 +86,7 @@ const Price = ({
   accessibilityLabel?: string;
   testID?: string;
   /** The pill's size and padding; 48pt tall and at least 64pt wide when omitted. */
-  twClassName?: string;
+  className?: string;
 }) => (
   <Button
     testID={testID}
@@ -88,7 +95,7 @@ const Price = ({
     variant={ButtonVariant.Secondary}
     size={ButtonSize.Lg}
     onPress={onPress}
-    className={twClassName}
+    className={className}
   >
     <Text
       variant={TextVariant.BodyMd}

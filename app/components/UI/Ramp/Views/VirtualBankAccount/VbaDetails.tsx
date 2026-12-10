@@ -1049,13 +1049,13 @@ const VbaDetails = () => {
                     <Skeleton
                       width={96}
                       height={14}
-                      twClassName="rounded"
+                      className="rounded"
                       {...skeletonMotion}
                     />
                     <Skeleton
                       width="85%"
                       height={18}
-                      twClassName="rounded"
+                      className="rounded"
                       {...skeletonMotion}
                     />
                   </Box>
@@ -1065,7 +1065,7 @@ const VbaDetails = () => {
                   <Skeleton
                     width={32}
                     height={32}
-                    twClassName="rounded"
+                    className="rounded"
                     {...skeletonMotion}
                   />
                 }

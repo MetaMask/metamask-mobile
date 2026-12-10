@@ -11,15 +11,34 @@ import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
-import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
-import { renderPredictOrderFlow } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  createComponentViewQueryClient,
+  getRouteParamsProbeTestId,
+} from '../../../../../../tests/component-view/render';
+import {
+  renderPredictOrderFlow,
+  mockPayDepositLaunch,
+  renderPredictRoot,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import Routes from '../../../../../constants/navigation/Routes';
+import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
+import {
+  parsePredictLink,
+  resolvePredictLink,
+} from '../../navigation/entry/link';
+import { PredictVenueSelectorTestIds } from '../../venueSelection/PredictVenueSelector.testIds';
+import { PredictDepositScreenTestIds } from '../PredictDeposit/PredictDepositScreen.testIds';
+import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import cryptoUpDownLiveFeed from '../../contracts/v1/fixtures/crypto-up-down-live-feed.json';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import { parsePredictFeed } from '../../contracts/v1/marketData';
 import {
   composePredictNextOrderService,
   configurePredictNextCatalog,
+  configurePredictNextFeeds,
+  installPredictNextVenueProfile,
   makePredictNextEvent,
   makePredictNextPlayerPropsEvent,
   makePredictNextPosition,
@@ -57,6 +76,8 @@ import type {
   PredictPosition,
 } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
+import { TEST_VENUE_PROFILE_V2_RAW } from '../../../../../../tests/fixtures/predict/venueProfiles';
+import { VenueUnavailableSheetTestIds } from '../../venueRestrictions';
 
 // The provider resolves the Order workflow service from Engine.context, the
 // way the real Engine init composes it: the shared composer binds the
@@ -160,8 +181,13 @@ const stubFetch = (
   reply: (url: string, init?: RequestInit) => FetchReply,
   {
     commitDelayMs = 0,
+    commitGate,
     commit,
-  }: { commitDelayMs?: number; commit?: () => FetchReply } = {},
+  }: {
+    commitDelayMs?: number;
+    commitGate?: Promise<void>;
+    commit?: () => FetchReply;
+  } = {},
 ) => {
   const quotes = new Map<string, number>();
   fetchMock.mockImplementation(async (url, init) => {
@@ -171,7 +197,9 @@ const stubFetch = (
     const isCommitPost = COMMIT_URL.test(String(url));
     const isCommit =
       isCommitPost || (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
-    if (isCommit && commitDelayMs > 0) {
+    if (isCommit && commitGate) {
+      await commitGate;
+    } else if (isCommit && commitDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, commitDelayMs));
     }
     const previewId = String(url).match(/\/orders\/([^/]+)\/commit$/u)?.[1];
@@ -309,7 +337,7 @@ const BuyOrderProbe = ({
   return (
     <Button
       testID={PROBE_BUTTON}
-      onPress={() => openBuyOrder(event, market, outcome)}
+      onPress={() => openBuyOrder(event, market, outcome, 'event_market_card')}
     >
       <Text>Open order flow</Text>
     </Button>
@@ -325,7 +353,10 @@ const CashOutProbe = ({
 }) => {
   const { openCashOut } = usePredictOrderFlow();
   return (
-    <Button testID={PROBE_BUTTON} onPress={() => openCashOut(position, event)}>
+    <Button
+      testID={PROBE_BUTTON}
+      onPress={() => openCashOut(position, event, 'event_position_card')}
+    >
       <Text>Open order flow</Text>
     </Button>
   );
@@ -481,6 +512,7 @@ const stubEchoingPreview = () => {
 };
 
 describe('PredictOrderFlow', () => {
+  let launchFixture: ReturnType<typeof mockPayDepositLaunch> | undefined;
   beforeEach(() => {
     fetchMock.mockClear();
     resetPredictNextCatalog();
@@ -491,6 +523,8 @@ describe('PredictOrderFlow', () => {
   });
 
   afterEach(() => {
+    launchFixture?.restore();
+    launchFixture = undefined;
     // Background observation must not outlive its test.
     (
       Engine.context as unknown as { PredictOrderService: PredictOrderService }
@@ -559,6 +593,311 @@ describe('PredictOrderFlow', () => {
       ).not.toBeOnTheScreen();
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  describe('Venue location rules', () => {
+    const PORTUGAL = { country: 'PT' };
+
+    const openIn = (
+      Component: React.ComponentType,
+      geolocation?: { country: string; region?: string },
+    ) => {
+      renderPredictOrderFlow(Component, { geolocation });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    };
+
+    const blockedEvents = (trackEvent: jest.SpyInstance) =>
+      trackEvent.mock.calls.filter(
+        ([event]) => event.name === MetaMetricsEvents.PREDICT_BLOCKED.category,
+      );
+
+    it('opens the unavailable sheet instead of a buy outside the allowed countries, and reports it once', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(BuyProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          VenueUnavailableSheetTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(blockedEvents(trackEvent)).toEqual([
+        [
+          expect.objectContaining({
+            // Through the seam, so the shared properties ride along; assert
+            // the blocked-action ones, not the whole bag.
+            properties: expect.objectContaining({
+              venue: 'kalshi',
+              predict_implementation: 'next',
+              block_reason: 'geo_blocked',
+              error_code: 'GEO_BLOCKED',
+              attempted_action: 'buy',
+              resolution_offered: 'none',
+            }),
+          }),
+        ],
+      ]);
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(VenueUnavailableSheetTestIds.CLOSE));
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).not.toBeOnTheScreen(),
+      );
+      expect(blockedEvents(trackEvent)).toHaveLength(1);
+    });
+
+    it('still opens a Cash Out there', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      openIn(SellProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(VenueUnavailableSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(blockedEvents(trackEvent)).toEqual([]);
+    });
+
+    it.each([
+      ['a user in the US', { country: 'US', region: 'CA' }],
+      ['an unknown location', undefined],
+    ])('opens the buy for %s', async (_, geolocation) => {
+      openIn(BuyProbe, geolocation);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    describe('a Category rule', () => {
+      const MICHIGAN = { country: 'US', region: 'MI' };
+      const CryptoBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'crypto' }} />
+      );
+      const SportsBuyProbe = () => (
+        <BuyOrderProbe event={{ ...orderEvent, category: 'sports' }} />
+      );
+      const TechBuyProbe = () => (
+        <BuyOrderProbe
+          event={{ ...orderEvent, category: 'science-and-technology' }}
+        />
+      );
+
+      beforeEach(() => {
+        configurePredictNextCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          restrictions: [
+            { effect: 'allow', country: 'US' },
+            {
+              effect: 'deny',
+              country: 'US',
+              region: 'US-MI',
+              categories: ['crypto', 'science-and-technology'],
+            },
+          ],
+        });
+      });
+
+      it('opens the unavailable sheet, naming the Category, for a buy in that Category', async () => {
+        const trackEvent = jest.spyOn(analytics, 'trackEvent');
+        openIn(CryptoBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Crypto markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.SHEET),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toHaveLength(1);
+      });
+
+      it('formats kebab-case Event Categories without hyphens in the unavailable sheet', async () => {
+        openIn(TechBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            VenueUnavailableSheetTestIds.DESCRIPTION,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toHaveTextContent(
+          "Science and technology markets on Kalshi aren't available in your region. You can still cash out your positions and withdraw your funds.",
+        );
+      });
+
+      it('opens the buy for another Category', async () => {
+        openIn(SportsBuyProbe, MICHIGAN);
+
+        expect(
+          await screen.findByTestId(
+            PredictOrderFlowTestIds.SHEET,
+            {},
+            SHEET_LOAD,
+          ),
+        ).toBeOnTheScreen();
+      });
+    });
+
+    it('opens the buy when the catalog has no restrictions', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        restrictions: [],
+      });
+      openIn(BuyProbe, PORTUGAL);
+
+      expect(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SHEET,
+          {},
+          SHEET_LOAD,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the unavailable sheet from Add funds if the Venue becomes blocked while the sheet is open', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({
+        status: 422,
+        body: {
+          code: 'insufficient_balance',
+          message: 'Estimated total debit exceeds the available balance.',
+        },
+      }));
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      const addFunds = await screen.findByTestId(
+        PredictOrderFlowTestIds.ADD_FUNDS,
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(addFunds);
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(`route-${Routes.PREDICT.ROOT}-params`),
+        ).not.toBeOnTheScreen();
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                block_reason: 'insufficient_balance',
+                attempted_action: 'buy',
+                resolution_offered: 'deposit',
+              }),
+            }),
+          ],
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                block_reason: 'geo_blocked',
+                attempted_action: 'deposit',
+                resolution_offered: 'none',
+              }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
+    });
+
+    it('stops the Buy at the tap when the Venue becomes blocked after the sheet opened', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubFetch(() => ({ body: makePreview() }));
+      const commit = jest.spyOn(
+        Engine.context.PredictOrderService,
+        'commitPreview',
+      );
+      const view = renderPredictOrderFlow(BuyProbe, {
+        geolocation: { country: 'US', region: 'CA' },
+      });
+      fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+      await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+      typeAmount('20');
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeEnabled(),
+      );
+
+      const engine = Engine as unknown as { state: Record<string, unknown> };
+      const originalEngineState = engine.state;
+      try {
+        act(() => {
+          engine.state = {
+            ...engine.state,
+            GeolocationController: {
+              location: 'PT',
+              country: 'PT',
+              region: null,
+              status: 'complete',
+            },
+          };
+          view.store.dispatch(updateBgState({ key: 'GeolocationController' }));
+        });
+
+        fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+        expect(
+          await screen.findByTestId(VenueUnavailableSheetTestIds.SHEET),
+        ).toBeOnTheScreen();
+        expect(commit).not.toHaveBeenCalled();
+        expect(commitCalls()).toHaveLength(0);
+        expect(blockedEvents(trackEvent)).toEqual([
+          [
+            expect.objectContaining({
+              properties: expect.objectContaining({ attempted_action: 'buy' }),
+            }),
+          ],
+        ]);
+      } finally {
+        engine.state = originalEngineState;
+      }
+    }, 30000);
   });
 
   /** Drives a buy to a Buy the user can tap: type the amount and wait for
@@ -1690,10 +2029,30 @@ describe('PredictOrderFlow', () => {
         message: 'Estimated total debit exceeds the available balance.',
       },
     }));
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
     renderPredictOrderFlow(BuyProbe);
     fireEvent.press(screen.getByTestId(PROBE_BUTTON));
     await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
     typeAmount('20');
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+    // Another amount refused the same way is the same attempt.
+    replaceAmount('20', '25');
+    await waitFor(() => expect(requestedAmounts()).toHaveLength(2));
+    await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS);
+
+    const blocked = trackEvent.mock.calls.filter(
+      ([event]) => event.name === MetaMetricsEvents.PREDICT_BLOCKED.category,
+    );
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0][0].properties).toMatchObject({
+      venue: 'kalshi',
+      predict_implementation: 'next',
+      block_reason: 'insufficient_balance',
+      error_code: 'INSUFFICIENT_BALANCE',
+      attempted_action: 'buy',
+      resolution_offered: 'deposit',
+      predict_component: 'order_sheet',
+    });
 
     fireEvent.press(
       await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
@@ -1704,10 +2063,127 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent(
       JSON.stringify({
         screen: 'PredictNextDeposit',
-        params: { venueId: 'kalshi' },
+        params: {
+          venueId: 'kalshi',
+          sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
+        },
       }),
     );
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+  });
+
+  it('opens the MetaMask Pay deposit screen through the Predict root from Add funds for a production catalog', async () => {
+    launchFixture = mockPayDepositLaunch('tx-order-deposit');
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    renderPredictOrderFlow(BuyProbe);
+    fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+
+    fireEvent.press(
+      await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteParamsProbeTestId(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          ),
+        ),
+      ).toHaveTextContent(JSON.stringify({ loader: 'customAmount' })),
+    );
+    await waitFor(() => {
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: BASE_DEPOSIT_NETWORK.usdc.address,
+          value: '0x0',
+        }),
+        expect.objectContaining({
+          networkClientId: 'base-mainnet',
+          type: 'predictKalshiDeposit',
+        }),
+      );
+    });
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+    launchFixture.expectSingleLaunch();
+  });
+
+  it('keeps the visit entry through Add funds in the PredictNext stack', async () => {
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    configurePredictNextFeeds();
+    const shareLink = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderPredictRoot({
+      predictConfig: {
+        enabled: true,
+        venues: { polymarket: { enabled: true }, kalshi: { enabled: true } },
+        venueSelection: { enabled: true },
+      },
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: shareLink.navigation.params as Record<string, unknown>,
+    });
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      {},
+      SHEET_LOAD,
+    );
+    fireEvent.press(
+      within(card).getByTestId(PredictHomeTestIds.gameQuote('nfl-1', 'away')),
+    );
+    await view.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+    fireEvent.press(await view.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS));
+    fireEvent.press(
+      await view.findByTestId(PredictDepositScreenTestIds.BACK, {}, SHEET_LOAD),
+    );
+    await view.findByTestId(PredictHomeTestIds.SEARCH);
+
+    fireEvent.press(
+      await view.findByTestId(PredictVenueSelectorTestIds.BUTTON),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await view.findByTestId(
+          PredictVenueSelectorTestIds.option('polymarket'),
+        ),
+      );
+    });
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+        properties: expect.objectContaining({
+          selected_venue: 'polymarket',
+          entry_point: 'deeplink',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+        }),
+      }),
+    );
   });
 
   it('offers no Add funds under an insufficient_balance quote while the Kalshi catalog omits deposit', async () => {
@@ -2053,7 +2529,7 @@ describe('PredictOrderFlow', () => {
     expect(commitCalls()).toHaveLength(1);
   }, 30000);
 
-  it('commits the signed venue order with the approved previewId and renders the full Fill receipt with the reported execution values', async () => {
+  it('commits the signed order and omits Fee and Spent when neither charge is reported', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await buyOrder();
@@ -2090,14 +2566,12 @@ describe('PredictOrderFlow', () => {
       screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
     ).toHaveTextContent('43');
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
-    ).toHaveTextContent('$20.86');
-    expect(
       screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_FILL_PRICE),
     ).toHaveTextContent('46.5¢');
-    expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
-      '$0.86',
-    );
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+    ).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.FEE)).toBeNull();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
     ).toHaveTextContent('$43.00');
@@ -2109,6 +2583,68 @@ describe('PredictOrderFlow', () => {
     await waitFor(() =>
       expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull(),
     );
+  }, 30000);
+
+  it.each([
+    // A 7¢ fee plus the exact $5.99107 fill cost rounds to $6.06, not $6.07.
+    [
+      'a reported debit with a cent-exact fee',
+      { actualDebit: '6.06' },
+      '$6.06',
+    ],
+    // The API's $0.07404 fee rounds to $0.07, but the debit rounds to $6.07.
+    ['a reported debit with a rounded fee', { actualDebit: '6.07' }, '$6.07'],
+  ])(
+    'renders a fractional buy receipt with %s',
+    async (_name, debit, expectedSpent) => {
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => ({
+          body: makeReceipt({
+            quotedContracts: 12.34,
+            filledContracts: '12.34',
+            averageFillPrice: '0.4855',
+            actualSpend: '5.99',
+            fee: '0.20',
+            chargedFee: '0.07',
+            payoutExposure: '12.34',
+            ...debit,
+          }),
+        }),
+      });
+
+      await buyOrder();
+
+      await waitFor(() => {
+        // The displayed 48.6¢ would give a $6.00 fill cost instead of $5.99.
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.AVERAGE_FILL_PRICE),
+        ).toHaveTextContent('48.6¢');
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.FEE),
+        ).toHaveTextContent('$0.07');
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+        ).toHaveTextContent(expectedSpent);
+      });
+    },
+    30000,
+  );
+
+  it('shows the charged fee without a Spent row when the debit is not reported', async () => {
+    stubFetch(() => ({ body: makePreview() }), {
+      commit: () => ({ body: makeReceipt({ chargedFee: '0.43' }) }),
+    });
+
+    await buyOrder();
+
+    await waitFor(() => {
+      expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
+        '$0.43',
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+      ).toBeNull();
+    });
   }, 30000);
 
   it('locks the submit while committing: repeated taps do nothing', async () => {
@@ -2138,6 +2674,8 @@ describe('PredictOrderFlow', () => {
           actualSpend: '5.83',
           averageFillPrice: '0.4855',
           fee: '0.23',
+          actualDebit: '5.94',
+          chargedFee: '0.11',
           payoutExposure: '12.00',
         }),
       }),
@@ -2156,7 +2694,7 @@ describe('PredictOrderFlow', () => {
     expect(screen.getByText(/remaining 31 were canceled/)).toBeOnTheScreen();
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
-    ).toHaveTextContent('$5.83');
+    ).toHaveTextContent('$5.94');
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
     ).toHaveTextContent('$12.00');
@@ -2266,79 +2804,305 @@ describe('PredictOrderFlow', () => {
     expect(observeCalls().length).toBeGreaterThan(0);
   }, 30000);
 
-  it('keeps an ambiguous Buy on the buy sheet with observe-only Keep checking', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    announce.mockClear();
-    stubFetch(() => ({ body: makePreview() }), {
-      commit: () => ({
-        status: 500,
-        body: {},
-      }),
-    });
-    const commit = jest.spyOn(
-      Engine.context.PredictOrderService,
-      'commitPreview',
-    );
+  describe('a Buy whose Commit answer is lost', () => {
+    const UNKNOWN_OUTCOME_COPY =
+      'Order outcome could not be confirmed. Check your activity or contact support.';
 
-    await buyOrder();
+    /** The commit POST fails without an answer; each later read of the
+     * operation gets the next reply, and the last one repeats. */
+    const stubLostCommit = (...reads: FetchReply[]) => {
+      let calls = 0;
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => {
+          calls += 1;
+          return calls === 1
+            ? { status: 500, body: {} }
+            : (reads[Math.min(calls - 2, reads.length - 1)] ?? {
+                status: 500,
+                body: {},
+              });
+        },
+      });
+    };
 
-    await waitFor(() =>
+    it('settles on the filled receipt from one immediate read, never showing an error', async () => {
+      stubLostCommit({ body: makeReceipt() });
+      const commit = jest.spyOn(
+        Engine.context.PredictOrderService,
+        'commitPreview',
+      );
+
+      await buyOrder();
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(commitCalls()).toHaveLength(1);
+      expect(observeCalls()).toHaveLength(1);
+      // The read carries no approval, so it can never sign a second Commit.
+      expect(commit).toHaveBeenLastCalledWith(
+        KALSHI_VENUE_ID,
+        'b3c2a1d0-1111-4222-8333-444455556666',
+      );
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(screen.queryByText(UNKNOWN_OUTCOME_COPY)).toBeNull();
+    }, 30000);
+
+    it('shows the order as still confirming, not as an error, while the immediate read cannot answer', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      announce.mockClear();
+      stubLostCommit({ status: 500, body: {} });
+
+      await buyOrder();
+
+      const reconciling = await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
       expect(
-        screen.getByTestId(PredictOrderFlowTestIds.ERROR),
-      ).toBeOnTheScreen(),
-    );
-    expect(screen.getByTestId(PredictOrderFlowTestIds.ERROR)).toHaveProp(
-      'accessibilityRole',
-      'alert',
-    );
-    expect(
-      screen.getByText(
-        'Order outcome could not be confirmed. Check your activity or contact support.',
-      ),
-    ).toBeOnTheScreen();
-    expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith(
-      'Order outcome could not be confirmed. Check your activity or contact support.',
-    );
-    // No second Buy, no re-quote and no amount edit: the order is observed.
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
-    expect(
-      screen.queryByTestId(PredictOrderFlowTestIds.KEYPAD),
-    ).not.toBeOnTheScreen();
+        within(reconciling).getByText(
+          strings('predict_next.order_receipt.reconciling_title'),
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(screen.queryByText(UNKNOWN_OUTCOME_COPY)).toBeNull();
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.reconciling_title'),
+      );
+      // The order is observed: no second Buy, no re-quote, no amount edit,
+      // and leaving is always possible.
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+      ).toBeNull();
+      expect(screen.getByTestId(PredictOrderFlowTestIds.DONE)).toBeEnabled();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      ).toBeEnabled();
+      expect(commitCalls()).toHaveLength(1);
+      expect(observeCalls()).toHaveLength(1);
+      expect(previewCalls()).toHaveLength(1);
+    }, 30000);
 
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING));
-    await waitFor(() => expect(observeCalls().length).toBeGreaterThan(0));
-    expect(commitCalls()).toHaveLength(1);
-    expect(previewCalls()).toHaveLength(1);
-    // The observation carries no approval.
-    expect(commit).toHaveBeenLastCalledWith(
-      KALSHI_VENUE_ID,
-      'b3c2a1d0-1111-4222-8333-444455556666',
-    );
-  }, 30000);
+    it('moves to the receipt once Keep checking reads it', async () => {
+      stubLostCommit({ status: 500, body: {} }, { body: makeReceipt() });
 
-  it('moves an ambiguous Buy to its receipt once Keep checking reads it', async () => {
-    let commits = 0;
-    stubFetch(() => ({ body: makePreview() }), {
-      commit: () => {
-        commits += 1;
-        return commits === 1
-          ? { status: 500, body: {} }
-          : { body: makeReceipt() };
-      },
-    });
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
 
-    await buyOrder();
-    await screen.findByTestId(PredictOrderFlowTestIds.KEEP_CHECKING);
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
+      expect(commitCalls()).toHaveLength(1);
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+    }, 30000);
 
-    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING));
+    it('restarts the background recovery from Keep checking and reports a failed read without waiting for it', async () => {
+      stubLostCommit({ status: 500, body: {} });
+      // A recovery round that never finishes: the check must not wait on it.
+      const refresh = jest
+        .spyOn(Engine.context.PredictOrderService, 'refreshRecovery')
+        .mockReturnValue(new Promise<void>(() => undefined));
 
-    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
-    expect(commitCalls()).toHaveLength(1);
-    expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
-  }, 30000);
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+        ).toHaveTextContent(strings('predict_next.order_receipt.check_failed')),
+      );
+      expect(refresh).toHaveBeenCalledWith(KALSHI_VENUE_ID);
+      expect(observeCalls()).toHaveLength(2);
+      expect(commitCalls()).toHaveLength(1);
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+    }, 30000);
+
+    it('stays still confirming when the immediate read reports the order submitted', async () => {
+      stubLostCommit({ body: makeUnresolvedReceipt('submitted') });
+
+      await buyOrder();
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.ORDER_NOT_PLACED),
+      ).toBeNull();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      ).toBeEnabled();
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('moves from still confirming to not placed once a check past expiry finds no order', async () => {
+      const realNow = Date.now.bind(Date);
+      stubLostCommit({
+        status: 404,
+        body: {
+          code: 'operation_not_found',
+          message: 'Order operation not found.',
+        },
+      });
+
+      await buyOrder();
+
+      // Before the preview's expiry a missing operation proves nothing.
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.ORDER_NOT_PLACED),
+      ).toBeNull();
+
+      jest.spyOn(Date, 'now').mockImplementation(() => realNow() + 120_000);
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.ORDER_NOT_PLACED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        screen.queryByTestId(PredictOrderFlowTestIds.CHECK_FAILED),
+      ).toBeNull();
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('never shows quote expiry while the Commit is in flight', async () => {
+      let expiresAt = 0;
+      let releaseCommit: (() => void) | undefined;
+      const commitGate = new Promise<void>((resolve) => {
+        releaseCommit = resolve;
+      });
+      stubFetch(
+        () => {
+          expiresAt = Date.now() + 4000;
+          return {
+            body: makePreview({ expiresAt: new Date(expiresAt).toISOString() }),
+          };
+        },
+        { commitGate },
+      );
+
+      try {
+        await buyOrder();
+
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.SUBMITTING,
+          {},
+          SHEET_LOAD,
+        );
+        await waitFor(
+          () => expect(Date.now()).toBeGreaterThan(expiresAt + 500),
+          {
+            // Outlasts the quote's own expiry timer, armed when the quote landed,
+            // while the Commit is held in flight until released.
+            timeout: 7000,
+          },
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.SUBMITTING),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED),
+        ).toBeNull();
+      } finally {
+        releaseCommit?.();
+      }
+    }, 30000);
+
+    it('settles an unconfirmed sheet when the background observation finds the fill', async () => {
+      Engine.context.PredictOrderService.destroy();
+      (Engine.context as Record<string, unknown>).PredictOrderService =
+        composeOrderService(undefined, { backgroundObservationDelaysMs: [50] });
+      stubLostCommit({ status: 500, body: {} }, { body: makeReceipt() });
+
+      await buyOrder();
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+
+    it('says the order was not placed when reconciliation proves it never reached the venue', async () => {
+      const realNow = Date.now.bind(Date);
+      let calls = 0;
+      stubFetch(() => ({ body: makePreview() }), {
+        commit: () => {
+          calls += 1;
+          if (calls === 1) {
+            // The read lands after the preview's expiry and grace, the only
+            // time a missing operation proves nothing was placed.
+            jest
+              .spyOn(Date, 'now')
+              .mockImplementation(() => realNow() + 120_000);
+            return { status: 500, body: {} };
+          }
+          return {
+            status: 404,
+            body: {
+              code: 'operation_not_found',
+              message: 'Order operation not found.',
+            },
+          };
+        },
+      });
+
+      await buyOrder();
+
+      const notPlaced = await screen.findByTestId(
+        PredictOrderFlowTestIds.ORDER_NOT_PLACED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(
+        within(notPlaced).getByText(
+          strings('predict_next.order_notification.not_placed_title'),
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.EXPIRED)).toBeNull();
+      expect(commitCalls()).toHaveLength(1);
+
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REQUOTE));
+      await waitFor(() => expect(previewCalls()).toHaveLength(2));
+      expect(commitCalls()).toHaveLength(1);
+    }, 30000);
+  });
 
   it('shows manual review without a submit or re-quote action', async () => {
     stubFetch(() => ({ body: makePreview() }), {
@@ -2479,15 +3243,15 @@ describe('PredictOrderFlow', () => {
         ).toBeEnabled(),
       );
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      // The response was lost: the Commit is ambiguous.
-      await screen.findByTestId(PredictOrderFlowTestIds.ERROR);
+      // The response was lost and the immediate read failed too.
+      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING);
       expect(commitCalls()).toHaveLength(1);
 
       moveActiveVenueToPolymarket(view);
 
       // Still shown, but a stale sheet cannot initiate an observation.
       expect(
-        screen.getByTestId(PredictOrderFlowTestIds.ERROR),
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.VENUE_CHANGED),
@@ -2529,11 +3293,7 @@ describe('PredictOrderFlow', () => {
 
     await buyOrder();
 
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.ERROR),
-      ).toBeOnTheScreen(),
-    );
+    await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING);
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
     ).toBeOnTheScreen();
@@ -2800,21 +3560,28 @@ describe('PredictOrderFlow', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('enters whole contracts only: no decimal key and no leading zeros', async () => {
+    it('enters hundredths with a decimal key, where a leading zero only starts a fraction', async () => {
       stubEchoingSellPreview();
 
       await openSheet(SellProbe);
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
 
       expect(
-        screen.queryByTestId(PredictOrderFlowTestIds.KEYPAD_KEY('.')),
-      ).toBeNull();
+        screen.getByTestId(PredictOrderFlowTestIds.KEYPAD_KEY('.')),
+      ).toBeOnTheScreen();
       pressKeypadKey('0');
       pressKeypadKey('7');
       pressKeypadKey('5');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('75');
+      ).toHaveTextContent('0');
+      pressKeypadKey('.');
+      pressKeypadKey('7');
+      pressKeypadKey('5');
+      pressKeypadKey('5');
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+      ).toHaveTextContent('0.75');
     });
 
     it('sends the sell intent with whole contracts to the preview route', async () => {
@@ -2839,19 +3606,19 @@ describe('PredictOrderFlow', () => {
       });
     });
 
-    it('sets quick-sell chips to floored whole contracts: 25%, 50%, and Max', async () => {
+    it('sets quick-sell chips to counts floored to hundredths: 25%, 50%, and Max', async () => {
       stubEchoingSellPreview();
 
       await openSheet(SellProbe);
       pressQuickContract('quarter');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('18');
+      ).toHaveTextContent('18.75');
 
       pressQuickContract('half');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('37');
+      ).toHaveTextContent('37.5');
 
       pressQuickContract('max');
       expect(
@@ -2873,11 +3640,12 @@ describe('PredictOrderFlow', () => {
       });
     });
 
-    it('disables fraction chips that floor below one contract, keeping Max', async () => {
+    it("disables fraction chips below the profile's minimum, keeping Max", async () => {
       stubEchoingSellPreview();
 
-      // 3 contracts: 25% floors to 0, which would only trigger the
-      // minimum-count error, so it is disabled; Max always stays available.
+      // 3 contracts: 25% is 0.75, below the v1 profile's one-contract
+      // minimum, so it would only trigger the minimum-count error and is
+      // disabled; Max always stays available.
       await openSheet(sellProbeWithMax(3));
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('quarter')),
@@ -2971,9 +3739,193 @@ describe('PredictOrderFlow', () => {
         await screen.findByTestId(
           PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR,
         ),
-      ).toHaveTextContent('Enter at least 1 share.');
+      ).toHaveTextContent('Enter a share count of at least 1.');
       expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeDisabled();
       expect(previewCalls()).toHaveLength(0);
+    });
+
+    describe('a fractional Position (PRED-1664)', () => {
+      const fractionalPosition =
+        (shares: string): React.ComponentType =>
+        () => (
+          <CashOutProbe
+            position={{ ...sellPosition, shares: shares as PredictAmount }}
+          />
+        );
+
+      /** Echoes the requested count, as predict-api does for a deep book. */
+      const stubFractionalSell = () =>
+        stubFetch(
+          (_url, init) => {
+            const { contracts } = JSON.parse(
+              typeof init?.body === 'string' ? init.body : '{}',
+            ) as { contracts: string };
+            return {
+              body: makePredictNextSellPreview({
+                requestedContracts: Number(contracts),
+                estimatedContracts: Number(contracts),
+              }),
+            };
+          },
+          { commit: () => ({ body: makePredictNextSellReceipt() }) },
+        );
+
+      const enteredCount = () =>
+        screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT);
+
+      const expectCashOutEnabled = async () =>
+        waitFor(() =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+          ).toBeEnabled(),
+        );
+
+      it('states the exact holding and sets it with Max, then signs every hundredth', async () => {
+        stubFractionalSell();
+
+        await openSheet(fractionalPosition('6.45'));
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
+        ).toHaveTextContent('You hold 6.45 shares');
+        pressQuickContract('max');
+        expect(enteredCount()).toHaveTextContent('6.45');
+        await expectCashOutEnabled();
+        fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+        await waitFor(() => expect(commitCalls()).toHaveLength(1));
+        expect(previewCalls()[0]?.body).toMatchObject({ contracts: '6.45' });
+        expect(commitCalls()[0]?.body).toMatchObject({
+          count: '6.45',
+          side: 'ask',
+          reduce_only: true,
+        });
+      });
+
+      it('keeps one whole contract as the minimum until the signing rules are read', async () => {
+        stubFractionalSell();
+        jest
+          .spyOn(Engine.context.PredictOrderService, 'getMinimumSellContracts')
+          .mockReturnValue(new Promise(() => undefined));
+
+        await openSheet(fractionalPosition('2'));
+        typeContracts('0.5');
+
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR),
+          ).toHaveTextContent('Enter a share count of at least 1.'),
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('quarter')),
+        ).toBeDisabled();
+        expect(previewCalls()).toHaveLength(0);
+      });
+
+      it('names the profile minimum when the profile signs whole contracts only', async () => {
+        stubFractionalSell();
+
+        await openSheet(fractionalPosition('0.45'));
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
+        ).toHaveTextContent('You hold 0.45 shares');
+        pressQuickContract('max');
+
+        expect(enteredCount()).toHaveTextContent('0.45');
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR),
+          ).toHaveTextContent('Enter a share count of at least 1.'),
+        );
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+        ).toBeDisabled();
+        expect(previewCalls()).toHaveLength(0);
+      });
+
+      describe('under a profile whose count minimum is 0.01', () => {
+        beforeEach(() => {
+          installPredictNextVenueProfile(TEST_VENUE_PROFILE_V2_RAW);
+        });
+
+        it('enables fraction chips at counts below one contract', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('0.45'));
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.QUICK_CONTRACT('quarter'),
+              ),
+            ).toBeEnabled(),
+          );
+          pressQuickContract('quarter');
+          expect(enteredCount()).toHaveTextContent('0.11');
+          pressQuickContract('half');
+          expect(enteredCount()).toHaveTextContent('0.22');
+        });
+
+        it('disables a fraction chip whose count floors to zero', async () => {
+          stubFractionalSell();
+
+          // 25% of 0.03 is 0.0075, which floors to 0; 50% is 0.01.
+          await openSheet(fractionalPosition('0.03'));
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(
+                PredictOrderFlowTestIds.QUICK_CONTRACT('half'),
+              ),
+            ).toBeEnabled(),
+          );
+          expect(
+            screen.getByTestId(
+              PredictOrderFlowTestIds.QUICK_CONTRACT('quarter'),
+            ),
+          ).toBeDisabled();
+        });
+
+        it('cashes out a Position below one contract in full', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('0.45'));
+          pressQuickContract('max');
+          await expectCashOutEnabled();
+          fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+          await waitFor(() => expect(commitCalls()).toHaveLength(1));
+          expect(previewCalls()[0]?.body).toMatchObject({ contracts: '0.45' });
+          expect(commitCalls()[0]?.body).toMatchObject({ count: '0.45' });
+        });
+
+        it('types 0 then . then 5 as a 0.5-share sell, never 5', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('6.45'));
+          typeContracts('0.5');
+          expect(enteredCount()).toHaveTextContent('0.5');
+          await expectCashOutEnabled();
+          fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+          await waitFor(() => expect(commitCalls()).toHaveLength(1));
+          expect(previewCalls()).toHaveLength(1);
+          expect(previewCalls()[0]?.body).toMatchObject({ contracts: '0.5' });
+          expect(commitCalls()[0]?.body).toMatchObject({ count: '0.50' });
+        });
+
+        it('keeps 0 then 5 at 0 instead of a five-share sell', async () => {
+          stubFractionalSell();
+
+          await openSheet(fractionalPosition('6.45'));
+          typeContracts('05');
+
+          expect(enteredCount()).toHaveTextContent('0');
+          await waitFor(() =>
+            expect(
+              screen.getByTestId(PredictOrderFlowTestIds.CONTRACTS_INPUT_ERROR),
+            ).toHaveTextContent('Enter a share count of at least 0.01.'),
+          );
+          expect(previewCalls()).toHaveLength(0);
+        });
+      });
     });
 
     it('surfaces the backend over-sell error as a product state', async () => {
@@ -3263,7 +4215,7 @@ describe('PredictOrderFlow', () => {
       30000,
     );
 
-    it('keeps an ambiguous Cash Out on the sheet with observe-only Keep checking', async () => {
+    it('settles an ambiguous Cash Out on its receipt from one immediate read', async () => {
       let commits = 0;
       stubFetch(() => ({ body: makePredictNextSellPreview() }), {
         commit: () => {
@@ -3280,25 +4232,13 @@ describe('PredictOrderFlow', () => {
 
       await cashOut();
 
-      expect(
-        await screen.findByTestId(PredictOrderFlowTestIds.ERROR),
-      ).toHaveTextContent(
-        'Order outcome could not be confirmed. Check your activity or contact support.',
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_FILLED,
+        {},
+        SHEET_LOAD,
       );
-      // No second Cash out, no re-quote and no count edit: the order is
-      // observed.
-      expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
-      expect(screen.queryByTestId(PredictOrderFlowTestIds.REFRESH)).toBeNull();
-      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
-      expect(
-        screen.queryByTestId(PredictOrderFlowTestIds.KEYPAD),
-      ).not.toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
-      );
-      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
-      expect(observeCalls().length).toBeGreaterThan(0);
+      expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
+      expect(observeCalls()).toHaveLength(1);
       expect(commitCalls()).toHaveLength(1);
       expect(previewCalls()).toHaveLength(1);
       expect(commit).toHaveBeenLastCalledWith(
@@ -3374,7 +4314,7 @@ describe('PredictOrderFlow', () => {
 
       expect(screen.queryByTestId(PredictOrderFlowTestIds.ERROR)).toBeNull();
       await waitFor(() => expect(previewCalls()).toHaveLength(3));
-      expect(previewCalls()[2]?.body).toMatchObject({ contracts: '37' });
+      expect(previewCalls()[2]?.body).toMatchObject({ contracts: '37.5' });
       await waitFor(() =>
         expect(
           screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
@@ -3610,7 +4550,7 @@ describe('PredictOrderFlow', () => {
       );
     }, 30000);
 
-    it('falls back to Position catalog context and floors fractional shares when opened without a live Event', async () => {
+    it('falls back to Position catalog context and keeps fractional shares when opened without a live Event', async () => {
       stubEchoingSellPreview();
       const contextPosition = makePredictNextPosition({
         venueId: KALSHI_VENUE_ID,
@@ -3630,7 +4570,9 @@ describe('PredictOrderFlow', () => {
         return (
           <Button
             testID={PROBE_BUTTON}
-            onPress={() => openCashOut(contextPosition)}
+            onPress={() =>
+              openCashOut(contextPosition, undefined, 'event_position_card')
+            }
           >
             <Text>Open order flow</Text>
           </Button>
@@ -3645,7 +4587,7 @@ describe('PredictOrderFlow', () => {
       ).toHaveTextContent('Yes · Rhamondre Stevenson · 60+', { exact: true });
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 12 shares');
+      ).toHaveTextContent('You hold 12.9 shares');
     });
   });
 });

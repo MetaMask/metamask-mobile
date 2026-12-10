@@ -3,7 +3,7 @@ import { HttpError } from '@metamask/controller-utils';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', '10.0.2.2'];
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** Resolve the configured server before requesting a wallet access token. */
+/** Resolve the configured server before requesting a caller access token. */
 export function apiBaseUrl(value: string): string {
   let url: URL;
   try {
@@ -83,6 +83,13 @@ export function createCollectiblesRequest(
         );
       }
       return (await response.json()) as Result;
+    } catch (error) {
+      if (controller.signal.aborted && !signal?.aborted) {
+        throw Object.assign(new Error('Collectibles API request timed out'), {
+          name: 'TimeoutError',
+        });
+      }
+      throw error;
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener('abort', abort);

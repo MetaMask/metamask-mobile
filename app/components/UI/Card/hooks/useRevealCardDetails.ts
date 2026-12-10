@@ -11,7 +11,7 @@ import {
 } from '../../../../selectors/cardController';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import Routes from '../../../../constants/navigation/Routes';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { CardActions, withCardProvider } from '../util/metrics';
 import { withBiometricAuth } from '../util/withBiometricAuth';
 import useAuthentication from '../../../../core/Authentication/hooks/useAuthentication';
@@ -33,6 +33,7 @@ export function useRevealCardDetails({
   capabilities,
 }: UseRevealCardDetailsParams) {
   const navigation = useNavigation<AppNavigationProp>();
+  const networkTier = useNetworkTier();
   const isAuthenticated = useSelector(selectIsCardAuthenticated);
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -44,6 +45,7 @@ export function useRevealCardDetails({
     isImageLoading: isCardDetailsImageLoading,
     onImageLoad: onCardDetailsImageLoad,
     imageUrl: cardDetailsImageUrl,
+    hostedPageUrl: cardDetailsHostedPageUrl,
     clearImageUrl: clearCardDetailsImageUrl,
   } = useCardDetailsToken();
 
@@ -112,7 +114,19 @@ export function useRevealCardDetails({
     );
   }, [trackEvent, createEventBuilder, activeProviderId]);
 
+  // True when offline. Call before biometrics so the prompt and view event never run.
+  const rejectOfflineCardDetailsReveal = useCallback(() => {
+    if (networkTier !== 'NONE') {
+      return false;
+    }
+    showCardDetailsErrorToast();
+    return true;
+  }, [networkTier, showCardDetailsErrorToast]);
+
   const fetchAndShowCardDetails = useCallback(async () => {
+    if (rejectOfflineCardDetailsReveal()) {
+      return;
+    }
     trackViewDetails();
     try {
       await fetchCardDetailsToken(cardType);
@@ -124,6 +138,7 @@ export function useRevealCardDetails({
     showCardDetailsErrorToast,
     cardType,
     trackViewDetails,
+    rejectOfflineCardDetailsReveal,
   ]);
 
   const fetchAndShowSensitiveDetails = useCallback(async () => {
@@ -140,7 +155,8 @@ export function useRevealCardDetails({
     }
   }, [showCardDetailsErrorToast, trackViewDetails]);
 
-  const isDetailsVisible = Boolean(cardSensitiveDetails || cardDetailsImageUrl);
+  const detailsUrl = cardDetailsImageUrl ?? cardDetailsHostedPageUrl;
+  const isDetailsVisible = Boolean(cardSensitiveDetails || detailsUrl);
   const isDetailsLoading =
     isSensitiveDetailsLoading ||
     isCardDetailsLoading ||
@@ -164,6 +180,10 @@ export function useRevealCardDetails({
       return;
     }
 
+    if (rejectOfflineCardDetailsReveal()) {
+      return;
+    }
+
     await withBiometricAuth({
       reauthenticate,
       navigation,
@@ -178,6 +198,7 @@ export function useRevealCardDetails({
     navigation,
     fetchAndShowSensitiveDetails,
     fetchAndShowCardDetails,
+    rejectOfflineCardDetailsReveal,
   ]);
 
   const hideCardDetails = useCallback(() => {
@@ -208,8 +229,11 @@ export function useRevealCardDetails({
     }
 
     if (isCardDetailsLoading || isCardDetailsImageLoading) return;
-    if (cardDetailsImageUrl) {
+    if (cardDetailsImageUrl ?? cardDetailsHostedPageUrl) {
       hideCardDetails();
+      return;
+    }
+    if (rejectOfflineCardDetailsReveal()) {
       return;
     }
     await withBiometricAuth({
@@ -227,6 +251,8 @@ export function useRevealCardDetails({
     isCardDetailsLoading,
     isCardDetailsImageLoading,
     cardDetailsImageUrl,
+    cardDetailsHostedPageUrl,
+    rejectOfflineCardDetailsReveal,
     reauthenticate,
     fetchAndShowCardDetails,
     navigation,
@@ -237,6 +263,7 @@ export function useRevealCardDetails({
     isCardDetailsImageLoading,
     onCardDetailsImageLoad,
     cardDetailsImageUrl,
+    cardDetailsHostedPageUrl,
     onCardDetailsImageError,
     cardSensitiveDetails,
     isSensitiveDetailsLoading,

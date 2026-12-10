@@ -357,6 +357,21 @@ describe('Predict API canonical Activity parser', () => {
     expect(parsePredictActivityPage(input)).toEqual(input);
   });
 
+  it('preserves the buy debit and charged fee alongside the legacy Activity amounts', () => {
+    const input = pageOf([
+      createTrade({
+        action: 'buy',
+        realizedPnl: undefined,
+        amount: '2.00',
+        fee: '0.06',
+        actualDebit: '1.98',
+        chargedFee: '0.04',
+      }),
+    ]);
+
+    expect(parsePredictActivityPage(input)).toEqual(input);
+  });
+
   it('parses a Settlement without context and with zero proceeds', () => {
     const [, settlement] = parsePredictActivityPage(
       sellBuyAndSettlement.activity,
@@ -489,6 +504,8 @@ describe('Predict API canonical Activity parser', () => {
     ['an out-of-range price', { price: '1.5' }],
     ['a missing timestamp', { timestamp: undefined }],
     ['a realized PnL on a buy', { action: 'buy' }],
+    ['a buy debit on a sell', { actualDebit: '1.98' }],
+    ['a buy charged fee on a sell', { chargedFee: '0.04' }],
   ])('rejects a trade with %s', (_name, overrides) => {
     expect(() =>
       parsePredictActivityPage(pageOf([createTrade(overrides)])),

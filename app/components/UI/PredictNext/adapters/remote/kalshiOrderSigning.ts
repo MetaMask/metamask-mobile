@@ -1,5 +1,6 @@
 import BigNumber from 'bignumber.js';
 import type {
+  PredictAmount,
   PredictOrderPreview,
   PredictOrderPreviewParams,
 } from '../../types';
@@ -71,12 +72,42 @@ export const loadFeeCeilingCentsPerContract = async (): Promise<
     : undefined;
 };
 
-/** Kalshi's smallest order. */
-const MINIMUM_CONTRACTS = 1;
+/** The smallest count the profile lets the phone sign, from the shape of
+ * `create_order.count`: `"1"` while the profile says whole contracts only,
+ * `"0.01"` once a fractional Position below one contract can be sold.
+ * Undefined when no validated profile is available, so nothing is sized
+ * against a guess. */
+export const loadMinimumOrderContracts = async (): Promise<
+  PredictAmount | undefined
+> => {
+  let profile: SigningProfile | undefined;
+  try {
+    profile = (await ensureVenueProfile())?.profile;
+  } catch {
+    return undefined;
+  }
+  const payload = profile?.payloads.create_order;
+  if (payload?.kind !== 'http-rfc9421') {
+    return undefined;
+  }
+  const count = payload.body?.json.find(({ key }) => key === 'count')?.value;
+  const min =
+    count && 'shape' in count && count.shape?.kind === 'decimal'
+      ? count.shape.min
+      : undefined;
+  return min !== undefined && new BigNumber(min).isGreaterThan(0)
+    ? (new BigNumber(min).toString() as PredictAmount)
+    : undefined;
+};
 
-/** At least one contract, within safe integers, in hundredths at most. */
+/** A buy quotes at least one contract; that is the API's floor, not the
+ * profile's. */
+const MINIMUM_BUY_CONTRACTS = 1;
+
+/** Above zero, within safe integers, in hundredths at most. The profile's
+ * `count` shape decides the smallest count that can be signed. */
 const isSignableCount = (contracts: number): boolean =>
-  contracts >= MINIMUM_CONTRACTS &&
+  contracts > 0 &&
   contracts <= Number.MAX_SAFE_INTEGER &&
   (new BigNumber(contracts).decimalPlaces() ?? Infinity) <= 2;
 
@@ -160,7 +191,7 @@ export const kalshiOrderSigningInput = (
       quotedContracts,
       params.fractionalTradingEnabled === true,
     );
-    if (contracts.isLessThan(MINIMUM_CONTRACTS)) {
+    if (contracts.isLessThan(MINIMUM_BUY_CONTRACTS)) {
       return undefined;
     }
     return {
@@ -170,13 +201,13 @@ export const kalshiOrderSigningInput = (
   }
   if (
     params.action !== 'sell' ||
-    !/^[1-9]\d*$/u.test(params.contracts) ||
-    Number(params.contracts) !== quotedContracts
+    !/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/u.test(params.contracts) ||
+    !new BigNumber(params.contracts).isEqualTo(quotedContracts)
   ) {
     return undefined;
   }
   return {
     inputs: { ...inputs, contracts: params.contracts },
-    values: { count: quotedContracts.toFixed(2), price },
+    values: { count: new BigNumber(quotedContracts).toFixed(2), price },
   };
 };

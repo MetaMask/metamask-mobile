@@ -170,7 +170,7 @@ const OpenHeader: React.FC<PositionCardHeaderProps> = (props) => {
             {symbol}
           </Text>
           {tagLabel ? (
-            <Tag severity={tagSeverity} twClassName="shrink-0">
+            <Tag severity={tagSeverity} className="shrink-0">
               {tagLabel}
             </Tag>
           ) : null}

@@ -20,8 +20,14 @@ import {
 } from '../../Predict/Predict.testIds';
 import type { PredictConfig } from '../config/predictConfig';
 import type { PredictConfiguredVenue } from '../implementation';
+import { parsePredictLink, resolvePredictLink } from '../navigation/entry/link';
+import type { PredictVenueId } from '../types';
 import { PredictHomeTestIds } from '../views/PredictHome/PredictHome.testIds';
 import { PredictVenueSelectorTestIds } from './PredictVenueSelector.testIds';
+import {
+  holdResolvedVenueChange,
+  takeResolvedVenueChange,
+} from '../analytics/venueSelectionChange';
 
 const BOTH_VENUES: PredictConfig = {
   enabled: true,
@@ -31,6 +37,8 @@ const BOTH_VENUES: PredictConfig = {
   },
   venueSelection: { enabled: true },
 };
+
+const KALSHI_VENUE_ID = 'kalshi' as PredictVenueId;
 
 /** A non-US session: Polymarket (the legacy home) is the regional default. */
 const POLYMARKET_SESSION = {
@@ -116,6 +124,7 @@ describe('PredictVenueSelectorButton', () => {
   });
 
   afterEach(() => {
+    takeResolvedVenueChange();
     engine.state = originalEngineState;
     jest.restoreAllMocks();
   });
@@ -148,16 +157,21 @@ describe('PredictVenueSelectorButton', () => {
     expect(storedPreference(view)).toBe('kalshi');
     expect(trackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
         properties: expect.objectContaining({
-          settings_group: 'predict',
-          settings_type: 'venue_selection',
-          old_value: 'polymarket',
-          new_value: 'kalshi',
+          previous_venue: 'polymarket',
+          selected_venue: 'kalshi',
+          selection_reason: 'preference',
+          had_prior_preference: false,
+          venue: 'kalshi',
+          // Chosen on the Polymarket home.
+          predict_implementation: 'legacy',
         }),
       }),
     );
 
+    // Search shows once the Kalshi catalog is read, which holds its environment.
+    await view.findByTestId(PredictHomeTestIds.SEARCH);
     await openPicker(view);
     expect(isMarked(view, 'kalshi')).toBe(true);
     await act(async () => {
@@ -169,6 +183,185 @@ describe('PredictVenueSelectorButton', () => {
     expect(await findLegacyHome(view)).toBeOnTheScreen();
     expect(view.queryByTestId(PredictHomeTestIds.HOME)).not.toBeOnTheScreen();
     expect(storedPreference(view)).toBe('polymarket');
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+        properties: {
+          previous_venue: 'kalshi',
+          selected_venue: 'polymarket',
+          selection_reason: 'preference',
+          had_prior_preference: true,
+          venue: 'polymarket',
+          // Chosen on the Kalshi home: the PredictNext visit's properties.
+          predict_implementation: 'next',
+          account_readiness: 'unknown',
+          entry_point: 'venue_picker',
+          attribution_source: 'organic',
+          predict_screen: 'predict_home',
+          predict_component: 'venue_picker',
+          predict_session_id: expect.any(String),
+          venue_environment: 'production',
+        },
+      }),
+    );
+    expect(trackEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.SETTINGS_UPDATED.category,
+      }),
+    );
+    const selectionEvents = trackEvent.mock.calls.filter(
+      ([event]) =>
+        event.name ===
+        MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+    );
+    // One per switch: the remount after each sends no duplicate.
+    expect(selectionEvents).toHaveLength(2);
+  });
+
+  it('keeps the link a visit opened with on the PredictNext home', async () => {
+    const link = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared&utm_campaign=nfl',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderRoot({
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: link.navigation.params as Record<string, unknown>,
+    });
+    await findNextHome(view);
+
+    await chooseVenue(view, 'polymarket');
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+        properties: expect.objectContaining({
+          selected_venue: 'polymarket',
+          venue: 'polymarket',
+          predict_implementation: 'next',
+          entry_point: 'deeplink',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+          utm_campaign: 'nfl',
+          predict_screen: 'predict_home',
+        }),
+      }),
+    );
+  });
+
+  it('sends nothing when the Active Venue is chosen again', async () => {
+    const link = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared&utm_campaign=nfl',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderRoot({
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: link.navigation.params as Record<string, unknown>,
+    });
+    await findNextHome(view);
+    await chooseVenue(view, 'kalshi');
+    await findNextHome(view);
+
+    expect(trackEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+      }),
+    );
+    trackEvent.mockClear();
+
+    await chooseVenue(view, 'polymarket');
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+        properties: expect.objectContaining({
+          selected_venue: 'polymarket',
+          had_prior_preference: true,
+          entry_point: 'venue_picker',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+          utm_campaign: 'nfl',
+        }),
+      }),
+    );
+  });
+
+  it('reports a Venue the app picked once, inside the visit a link opened', async () => {
+    holdResolvedVenueChange({
+      previous_venue: 'polymarket',
+      selected_venue: 'kalshi',
+      selection_reason: 'geolocation',
+      had_prior_preference: false,
+    });
+    const link = resolvePredictLink(
+      parsePredictLink({
+        predictPath: '?venue=kalshi&utm_source=user_shared&utm_campaign=nfl',
+        origin: 'deeplink',
+      }),
+      { status: 'ready', implementation: 'next', venueId: KALSHI_VENUE_ID },
+    );
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderRoot({
+      venueState: {
+        sessionDefault: { venue: 'kalshi', source: 'geolocation' },
+      },
+      entryParams: link.navigation.params as Record<string, unknown>,
+    });
+    await findNextHome(view);
+
+    const selectionEvents = trackEvent.mock.calls.filter(
+      ([event]) =>
+        event.name ===
+        MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+    );
+    expect(selectionEvents).toHaveLength(1);
+    expect(selectionEvents[0][0].properties).toMatchObject({
+      selected_venue: 'kalshi',
+      selection_reason: 'geolocation',
+      venue: 'kalshi',
+      predict_implementation: 'next',
+      entry_point: 'deeplink',
+      attribution_source: 'share',
+      utm_source: 'user_shared',
+      predict_screen: 'predict_home',
+    });
+  });
+
+  it('reports a Venue the app picked on the legacy home', async () => {
+    holdResolvedVenueChange({
+      previous_venue: 'kalshi',
+      selected_venue: 'polymarket',
+      selection_reason: 'geolocation',
+      had_prior_preference: false,
+    });
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderRoot();
+    await findLegacyHome(view);
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+        properties: {
+          previous_venue: 'kalshi',
+          selected_venue: 'polymarket',
+          selection_reason: 'geolocation',
+          had_prior_preference: false,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
+        },
+      }),
+    );
   });
 
   it('places the picker next to search on the redesigned legacy home', async () => {

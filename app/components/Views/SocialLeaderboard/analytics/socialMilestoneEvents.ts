@@ -90,6 +90,7 @@ export type SocialMilestoneEmission =
       properties: {
         composer_entry?: SocialComposerEntry;
         trade_type?: SocialTradeType;
+        asset?: string;
         has_gif?: boolean;
         source?: SocialEventSource;
         post_id?: string;
@@ -354,6 +355,7 @@ const getInteractionMilestones = (
           properties: definedOnly({
             composer_entry: properties.composer_entry,
             trade_type: properties.trade_type,
+            asset: properties.asset,
             has_gif: properties.has_gif,
             source: properties.source,
             post_id: properties.post_id,

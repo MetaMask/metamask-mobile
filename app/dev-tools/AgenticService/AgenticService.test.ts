@@ -1118,10 +1118,63 @@ describe('AgenticService.install', () => {
         routes: [{ key: 'onboarding-sheet' }, { key: 'terms-webview' }],
       } as unknown as ReturnType<typeof mockNavRef.getRootState>);
 
-      bridge().showStep({ id: 'run 1/1', intent: 'Terms of use' });
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Terms of use',
+      });
 
+      expect(result).toEqual({ ok: true, placement: 'bottom' });
       expect(mockEmit).toHaveBeenLastCalledWith(
         expect.objectContaining({ placement: 'bottom' }),
+      );
+    });
+
+    it('honors an explicit top placement even when no bottom sheet is shown', () => {
+      installFiberHook(makeFiber({}));
+
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Capture bottom list rows unobstructed',
+        placement: 'top',
+      });
+
+      expect(result).toEqual({ ok: true, placement: 'top' });
+      expect(mockEmit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ placement: 'top' }),
+      );
+    });
+
+    it('honors an explicit bottom placement even when a bottom sheet is shown', () => {
+      installFiberHook(
+        makeFiber({ child: makeFiber({ type: DesignSystemBottomSheet }) }),
+      );
+
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Keep HUD at bottom for top-banner capture',
+        placement: 'bottom',
+      });
+
+      expect(result).toEqual({ ok: true, placement: 'bottom' });
+      expect(mockEmit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ placement: 'bottom' }),
+      );
+    });
+
+    it('falls back to bottom-sheet auto placement when placement is invalid at runtime', () => {
+      installFiberHook(
+        makeFiber({ child: makeFiber({ type: DesignSystemBottomSheet }) }),
+      );
+
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Fallback on unknown placement',
+        placement: 'middle' as 'top',
+      });
+
+      expect(result).toEqual({ ok: true, placement: 'top' });
+      expect(mockEmit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ placement: 'top' }),
       );
     });
 

@@ -1,6 +1,7 @@
 import { Assertions, Gestures, Matchers, Utilities } from '../framework';
 import { computeProLimitPriceForPercentPreset } from '../helpers/perps/perps-smoke-helpers';
 import { PerpsOrderViewSelectorsIDs } from '../../app/components/UI/Perps/Perps.testIds';
+import { PostTradeShareBottomSheetSelectorsIDs } from '../../app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/PostTradeShareBottomSheet.testIds';
 import PerpsHomeView from '../page-objects/Perps/PerpsHomeView';
 import PerpsMarketDetailsView from '../page-objects/Perps/PerpsMarketDetailsView';
 import PerpsMarketListView from '../page-objects/Perps/PerpsMarketListView';
@@ -126,6 +127,31 @@ export const dismissPerpsNotificationTooltipIfPresent =
       // Tooltip shown but dismiss failed — leave for caller / next attempt.
     }
   };
+
+/**
+ * Social V1 opens the post-trade share sheet ("Order complete") over market
+ * details after a market order fills. Close it so the test continues on
+ * market details.
+ */
+export const dismissPostTradeShareSheetIfPresent = async (): Promise<void> => {
+  // Probe the close button: a probe on the sheet container did not find the
+  // open sheet on the Android emulator.
+  const closeButton = Matchers.getElementByID(
+    PostTradeShareBottomSheetSelectorsIDs.CLOSE_BUTTON,
+  );
+  if (
+    !(await Utilities.isElementVisible(closeButton, PERPS_OPTIONAL_UI_PROBE_MS))
+  ) {
+    return;
+  }
+  await Gestures.waitAndTap(closeButton, {
+    elemDescription: 'Post-trade share sheet close button',
+  });
+  await Assertions.expectElementToNotBeVisible(
+    Matchers.getElementByID(PostTradeShareBottomSheetSelectorsIDs.CLOSE_BUTTON),
+    { description: 'Post-trade share sheet should close' },
+  );
+};
 
 /**
  * Checks if the position is open by checking if the close button is visible.
@@ -299,6 +325,20 @@ export const placeLimitOrderAtPreset = async (
   await PerpsMarketDetailsView.expectCompactOpenOrderVisible({ direction });
 };
 
+/**
+ * Taps Place order on the order screen, closes the optional post-order sheets
+ * and waits for market details to show the open position.
+ */
+export const placeOrderAndWaitForOpenPosition = async (): Promise<void> => {
+  await PerpsOrderView.tapPlaceOrderButton();
+  // The share sheet sits over the notification tooltip; a tooltip tap while
+  // the sheet is open can land on the sheet and open Activity instead.
+  await dismissPostTradeShareSheetIfPresent();
+  await dismissPerpsNotificationTooltipIfPresent();
+  await PerpsMarketDetailsView.waitForScreenReady();
+  await PerpsMarketDetailsView.expectClosePositionButtonVisible();
+};
+
 export const openPosition = async (
   symbol: string,
   direction: PerpsPositionDirection,
@@ -307,14 +347,11 @@ export const openPosition = async (
   // Wait for order screen + fees row before tap
   await waitForOrderScreenVisible();
   await PerpsOrderView.waitForFeesReady();
-  await PerpsOrderView.tapPlaceOrderButton();
-  await dismissPerpsNotificationTooltipIfPresent();
-  await PerpsMarketDetailsView.waitForScreenReady();
-  await PerpsMarketDetailsView.expectClosePositionButtonVisible();
+  await placeOrderAndWaitForOpenPosition();
 };
 
 /**
- * From Perps home (Lite mode), switches to Pro mode and waits for the Pro view.
+ * From a Lite market screen, switches to Pro mode and waits for the Pro view.
  * Handles the optional mode-selection bottom sheet confirmation.
  */
 export const switchToPerpsProMode = async (): Promise<void> => {

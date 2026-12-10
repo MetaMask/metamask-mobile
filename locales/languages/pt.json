@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Você ainda não está seguindo nenhum trader.",
       "error_loading_followed": "Não foi possível carregar os traders que você segue."
     },
-    "settings": {
-      "section_title": "Principais traders",
-      "show_account_on_leaderboard": "Mostrar conta na tabela de classificação",
-      "show_account_on_leaderboard_description": "Apareça no ranking dos melhores traders quando seus ganhos semanais alcançarem uma posição de destaque."
-    },
     "follow": "Seguir",
     "following": "Seguindo",
     "share_link": {
@@ -5970,9 +5965,14 @@
       },
       "add_funds": "Adicionar fundos",
       "add_funds_shortfall": "Adicione {{amount}} para concluir esta compra.",
+      "insufficient_funds": "Fundos insuficientes",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "É necessário ter 18 anos ou mais para comprar",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "price_details_title": "Detalhes do preço",
       "price_details_cta": "Entendi",
       "price_details_packs": "Pacotes",

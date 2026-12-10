@@ -26,10 +26,25 @@ const eventId = indexFrames.snapshot.index.eventId as PredictEntityId;
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
   readyState = 0;
+  onopen: (() => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onclose: ((event?: { code?: number }) => void) | null = null;
   onerror: (() => void) | null = null;
-  send = jest.fn();
+  /** Every frame the client sent, in order, including `auth`. */
+  readonly sent: string[] = [];
+  /**
+   * Frames the gateway closes a socket for: anything sent before `welcome`
+   * other than one leading `auth` frame.
+   */
+  readonly violations: string[] = [];
+  welcomed = false;
+  send = jest.fn((data: string) => {
+    const { type } = JSON.parse(data) as { type?: unknown };
+    if (!this.welcomed && (this.sent.length > 0 || type !== 'auth')) {
+      this.violations.push(data);
+    }
+    this.sent.push(data);
+  });
   close = jest.fn(() => {
     this.readyState = 3;
     this.onclose?.();
@@ -42,11 +57,20 @@ class MockWebSocket {
     MockWebSocket.instances.push(this);
   }
 
+  /**
+   * Opens the socket and lets the client send its `auth` frame. `send` then
+   * holds only what follows; `sent` keeps every frame.
+   */
   open(): void {
     this.readyState = 1;
+    this.onopen?.();
+    this.send.mockClear();
   }
 
   message(value: unknown): void {
+    if ((value as { type?: unknown } | null)?.type === 'welcome') {
+      this.welcomed = true;
+    }
     this.onmessage?.({ data: JSON.stringify(value) } as MessageEvent);
   }
 }
@@ -107,6 +131,9 @@ describe('PredictLiveDataClient index topic', () => {
   });
 
   afterEach(() => {
+    MockWebSocket.instances.forEach((socket) =>
+      expect(socket.violations).toEqual([]),
+    );
     jest.useRealTimers();
     jest.restoreAllMocks();
   });

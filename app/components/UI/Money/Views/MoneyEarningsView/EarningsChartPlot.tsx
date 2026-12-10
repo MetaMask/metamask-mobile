@@ -71,7 +71,7 @@ const EarningsBar = ({
   return (
     <AnimatedBox
       testID={testID}
-      twClassName="w-1/2 max-w-7 bg-text-default"
+      className="w-1/2 max-w-7 bg-text-default"
       style={[
         tw.style({ height: shouldAnimate ? 0 : barHeight }),
         animatedStyle,

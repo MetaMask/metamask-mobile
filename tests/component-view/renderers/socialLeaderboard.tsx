@@ -6,7 +6,6 @@
  * - renderTopTradersViewWithRoutes – leaderboard + extra registered routes (use for navigation assertions)
  * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
  * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
- * - renderSettingsTopTradersSection – privacy toggle in SecuritySettings
  * - renderSocialMarkersBottomSheet – trades behind a tapped chart avatar marker
  */
 
@@ -33,8 +32,6 @@ import {
   SOCIAL_ONBOARDING_AB_KEY,
   SocialOnboardingVariant,
 } from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding/abTestConfig';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import SettingsTopTradersSection from '../../../app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import TopTradersSection from '../../../app/components/Views/Homepage/Sections/TopTraders/TopTradersSection';
 import {
@@ -605,10 +602,6 @@ export function renderSocialProfileOnboarding(
   );
 }
 
-// ---------------------------------------------------------------------------
-// Settings TopTradersSection – privacy opt-in/out toggle
-// ---------------------------------------------------------------------------
-
 /**
  * Renders the TSA-1925 Variant B gate sheet as a screen, with the tapped
  * action in `initialParams`. Registers `extraRoutes` for navigation assertions.
@@ -668,13 +661,6 @@ export function renderSocialV1ViewWithRoutes(
   );
 }
 
-/**
- * Renders the Security & Privacy `TopTradersSection` toggle in isolation.
- *
- * The component reads feature flags and `settings.showAccountOnLeaderboard`
- * from Redux, and calls Engine.controllerMessenger for opt-in/opt-out.
- * No external API mock is required; the default Engine mock is sufficient.
- */
 export const gifPickerSheetHarness = {
   onSelect: jest.fn(),
   onClose: jest.fn(),
@@ -749,20 +735,5 @@ export function renderSocialMarkersBottomSheet(
       ...extraRoutes,
     ],
     { state: builder.build() },
-  );
-}
-
-export function renderSettingsTopTradersSection(
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  return renderComponentViewScreen(
-    SettingsTopTradersSection as unknown as React.ComponentType,
-    { name: 'SettingsTopTradersSection' },
-    { state },
   );
 }

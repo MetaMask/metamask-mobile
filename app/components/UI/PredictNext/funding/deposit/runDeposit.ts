@@ -118,6 +118,7 @@ const DEFINITIVE_PREPARE_ERRORS: readonly PredictErrorCode[] = [
   PredictErrorCode.DEPOSIT_FAILED,
   PredictErrorCode.DEPOSIT_MISMATCH,
   PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
+  PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
 ];
 
 /**
@@ -304,12 +305,13 @@ export const payDeposit = async (
     deposit.operationId,
     plan,
   );
-  const existingFromDeps = deps.findExistingTransfer?.({
+  const lookup = {
     operationId: deposit.operationId,
     from: deps.from,
     plan,
     createdAt: deposit.createdAt,
-  });
+  };
+  const existingFromDeps = deps.findExistingTransfer?.(lookup);
   const existing: ExistingDepositTransfer | undefined =
     existingFromDeps ??
     (recorded ? { kind: 'submitted', transfer: recorded } : undefined);
@@ -375,6 +377,10 @@ export const payDeposit = async (
         });
       }
     } catch (error) {
+      // A pending transfer can become an uncertain publish while we wait.
+      if (deps.findExistingTransfer?.(lookup)?.kind === 'dispatched') {
+        return { kind: 'in_progress', deposit };
+      }
       await cancelQuietly(deps, deposit);
       if (deps.isUserRejection(error)) {
         return { kind: 'rejected' };

@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Bạn chưa theo dõi nhà giao dịch nào.",
       "error_loading_followed": "Không thể tải các nhà giao dịch mà bạn theo dõi."
     },
-    "settings": {
-      "section_title": "Nhà giao dịch hàng đầu",
-      "show_account_on_leaderboard": "Hiển thị tài khoản trên bảng xếp hạng",
-      "show_account_on_leaderboard_description": "Xuất hiện trên bảng xếp hạng những nhà giao dịch hàng đầu khi lợi nhuận hằng tuần của bạn đạt thứ hạng."
-    },
     "follow": "Theo dõi",
     "following": "Đang theo dõi",
     "share_link": {

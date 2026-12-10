@@ -418,7 +418,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
         isGlass={isBrandRefresh}
         isFloating={false}
         includesTopInset
-        twClassName="h-auto min-h-14 justify-center bg-default"
+        className="h-auto min-h-14 justify-center bg-default"
         onBack={handleBack}
         backButtonProps={{
           testID: PerpsOrderBookViewSelectorsIDs.BACK_BUTTON,

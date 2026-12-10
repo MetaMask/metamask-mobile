@@ -32,10 +32,15 @@ export interface PayDepositSession {
   deposit?: PredictDepositOperation;
   /** The deposit's checked Funding Plan, set once the transfer pays it. */
   plan?: PredictFundingPlan;
+  /** Add funds rejected the last plan. A successful Continue clears this. */
+  planInvalidated?: boolean;
 }
 
 export type PayDepositSessionUpdate = Partial<
-  Pick<PayDepositSession, 'clientOperation' | 'deposit' | 'plan'>
+  Pick<
+    PayDepositSession,
+    'clientOperation' | 'deposit' | 'plan' | 'planInvalidated'
+  >
 >;
 
 const sessions = new Map<string, PayDepositSession>();
@@ -56,6 +61,10 @@ export const getPayDepositSession = (
   transactionId: string | undefined,
 ): PayDepositSession | undefined =>
   transactionId === undefined ? undefined : sessions.get(transactionId);
+
+export const listPayDepositSessions = (): PayDepositSession[] => [
+  ...sessions.values(),
+];
 
 /** Replaces the session with an updated copy, so subscribers see a new
  * snapshot. Answers nothing once the session is gone. */

@@ -53,6 +53,10 @@ interface UseDepositFlowOptions {
   fundingWallet: PredictHex | undefined;
   /** How often to read a new deposit while its address is prepared. */
   addressPollIntervalMs: number;
+  /** Called once a transfer that pays the plan went out, before it is
+   * reported, so a step sent here comes before any status the report
+   * answers. */
+  onTransferSent?: () => void;
 }
 
 const logError = (error: unknown, message: string): void => {
@@ -111,8 +115,11 @@ export const useDepositFlow = ({
   environment,
   fundingWallet,
   addressPollIntervalMs,
+  onTransferSent,
 }: UseDepositFlowOptions) => {
   const store = useStore<RootState>();
+  const onTransferSentRef = useRef(onTransferSent);
+  onTransferSentRef.current = onTransferSent;
   const { navigateToConfirmation } = useConfirmNavigation();
   const [isWorking, setIsWorking] = useState(false);
   const isMountedRef = useRef(true);
@@ -274,6 +281,7 @@ export const useDepositFlow = ({
           { venueId, operationId, from: sender, plan },
           transfer,
         );
+        onTransferSentRef.current?.();
       },
       onTransferReported: ({ operationId, from: sender, plan }) => {
         clearSessionDepositTransfer({

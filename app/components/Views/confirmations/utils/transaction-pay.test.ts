@@ -96,9 +96,13 @@ describe('Transaction Pay Utils', () => {
   });
 
   describe('getRequiredBalance', () => {
-    it('returns value if transaction type is perps deposit', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsLighterDepositAndOrder,
+    ])('returns value if transaction type is %s', (type) => {
       const transactionMeta = {
-        type: TransactionType.perpsDeposit,
+        type,
       } as TransactionMeta;
 
       expect(getRequiredBalance(transactionMeta)).toBe(PERPS_MINIMUM_DEPOSIT);
@@ -112,13 +116,16 @@ describe('Transaction Pay Utils', () => {
       expect(getRequiredBalance(transactionMeta)).toBe(PREDICT_MINIMUM_DEPOSIT);
     });
 
-    it('returns undefined if unsupported transaction type', () => {
-      const transactionMeta = {
-        type: TransactionType.simpleSend,
-      } as TransactionMeta;
+    it.each([TransactionType.simpleSend, TransactionType.perpsDepositAndOrder])(
+      'returns undefined if transaction type is %s',
+      (type) => {
+        const transactionMeta = {
+          type,
+        } as TransactionMeta;
 
-      expect(getRequiredBalance(transactionMeta)).toBeUndefined();
-    });
+        expect(getRequiredBalance(transactionMeta)).toBeUndefined();
+      },
+    );
   });
 
   describe('getTokenTransferData', () => {
@@ -536,6 +543,203 @@ describe('Transaction Pay Utils', () => {
         expect(result).toHaveLength(1);
         expect(result[0].disabled).toBe(false);
         expect(result[0].disabledMessage).toBeUndefined();
+      });
+    });
+
+    describe('minimumUsableTokenBalance', () => {
+      it('marks token as disabled when fiat balance is below minimumUsableTokenBalance', () => {
+        const dustToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '0.001',
+          fiat: { balance: 0.005 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          tokens: [dustToken],
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(1);
+        expect(result[0].disabled).toBe(true);
+        expect(result[0].disabledMessage).toBe(
+          strings('pay_with_modal.balance_too_low'),
+        );
+      });
+
+      it('uses balanceInSelectedCurrencyAmount when present to evaluate dust threshold', () => {
+        const dustToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '0.001',
+          balanceInSelectedCurrencyAmount: 0.009,
+          fiat: { balance: 1.5 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          tokens: [dustToken],
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(1);
+        expect(result[0].disabled).toBe(true);
+        expect(result[0].disabledMessage).toBe(
+          strings('pay_with_modal.balance_too_low'),
+        );
+      });
+
+      it('keeps token enabled when balance equals or exceeds minimumUsableTokenBalance', () => {
+        const exactToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '0.01',
+          fiat: { balance: 0.01 },
+        } as AssetType;
+        const fundedToken = {
+          ...TOKEN_MOCK,
+          balance: '1',
+          fiat: { balance: 10 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          tokens: [exactToken, fundedToken],
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(2);
+        expect(result[0].disabled).toBe(false);
+        expect(result[0].disabledMessage).toBeUndefined();
+        expect(result[1].disabled).toBe(false);
+        expect(result[1].disabledMessage).toBeUndefined();
+      });
+
+      it('keeps token enabled when minimumUsableTokenBalance is 0', () => {
+        const dustToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '0.001',
+          fiat: { balance: 0.005 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          tokens: [dustToken],
+          minimumUsableTokenBalance: 0,
+        });
+
+        expect(result).toHaveLength(1);
+        expect(result[0].disabled).toBe(false);
+        expect(result[0].disabledMessage).toBeUndefined();
+      });
+
+      it('keeps token enabled when fiat value is missing', () => {
+        const unpricedToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '10',
+          balanceInSelectedCurrencyAmount: undefined,
+          fiat: undefined,
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          tokens: [unpricedToken],
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(1);
+        expect(result[0].disabled).toBe(false);
+        expect(result[0].disabledMessage).toBeUndefined();
+      });
+
+      it('keeps currently selected dust payToken in list and marks it disabled', () => {
+        const dustSelectedToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '0.001',
+          fiat: { balance: 0.005 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          payToken: buildPaymentTokenMock({
+            address: ERC20_TOKEN_MOCK.address,
+            chainId: ERC20_TOKEN_MOCK.chainId as Hex,
+          }),
+          tokens: [dustSelectedToken],
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(1);
+        expect(result[0].isSelected).toBe(true);
+        expect(result[0].disabled).toBe(true);
+        expect(result[0].disabledMessage).toBe(
+          strings('pay_with_modal.balance_too_low'),
+        );
+      });
+
+      it('keeps dust required token in list and marks it disabled', () => {
+        const dustRequiredToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '0.001',
+          fiat: { balance: 0.005 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          requiredTokens: [
+            {
+              address: ERC20_TOKEN_MOCK.address as Hex,
+              chainId: ERC20_TOKEN_MOCK.chainId as Hex,
+              skipIfBalance: false,
+            } as TransactionPayRequiredToken,
+          ],
+          tokens: [dustRequiredToken],
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(1);
+        expect(result[0].disabled).toBe(true);
+        expect(result[0].disabledMessage).toBe(
+          strings('pay_with_modal.balance_too_low'),
+        );
+      });
+
+      it('prefers not_supported over balance_too_low when token is both blocked and dust', () => {
+        const blockedDustToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '0.001',
+          fiat: { balance: 0.005 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          tokens: [blockedDustToken],
+          blockedTokens: {
+            chainIds: [ERC20_TOKEN_MOCK.chainId as string],
+            tokens: [],
+          },
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(1);
+        expect(result[0].disabled).toBe(true);
+        expect(result[0].disabledMessage).toBe(
+          strings('pay_with_modal.not_supported'),
+        );
+      });
+
+      it('sorts dust tokens to the bottom of the list', () => {
+        const dustToken = {
+          ...TOKEN_MOCK,
+          balance: '0.001',
+          fiat: { balance: 0.005 },
+        } as AssetType;
+        const usableToken = {
+          ...ERC20_TOKEN_MOCK,
+          balance: '5',
+          fiat: { balance: 5 },
+        } as AssetType;
+
+        const result = getAvailableTokens({
+          tokens: [dustToken, usableToken],
+          minimumUsableTokenBalance: 0.01,
+        });
+
+        expect(result).toHaveLength(2);
+        expect(result[0].address).toBe(usableToken.address);
+        expect(result[0].disabled).toBe(false);
+        expect(result[1].address).toBe(dustToken.address);
+        expect(result[1].disabled).toBe(true);
       });
     });
   });
@@ -982,7 +1186,9 @@ describe('Transaction Pay Utils', () => {
 
     it.each([
       TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
       TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
     ] as const)(
@@ -1072,6 +1278,20 @@ describe('Transaction Pay Utils', () => {
       updateFiatPaymentMock.mock.calls[0][0].callback(fp);
 
       expect(fp.selectedPaymentMethodId).toBeUndefined();
+    });
+
+    it('preserves isMaxAmount when switching to Money Account', () => {
+      applyMoneyAccountOverride(
+        TRANSACTION_ID,
+        MONEY_ADDRESS,
+        buildTransactionMeta(TransactionType.predictDeposit),
+      );
+
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls[0][1](config);
+
+      expect(config.paymentOverride).toBe(PaymentOverride.MoneyAccount);
+      expect(config.isMaxAmount).toBe(true);
     });
   });
 

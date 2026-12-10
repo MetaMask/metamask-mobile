@@ -87,14 +87,14 @@ describe('SocialFeedLiveButton', () => {
     const button = getButton();
     expect(button.props.startIconName).toBe(IconName.Pause);
     expect(button.props.textProps).toEqual({
-      twClassName: TextColor.TextMuted,
+      className: TextColor.TextMuted,
     });
     expect(button.props.startIconProps).toEqual({
-      twClassName: TextColor.TextMuted,
+      className: TextColor.TextMuted,
     });
     const icon = getIcon();
     expect(icon.props.name).toBe(IconName.Pause);
-    expect(icon.props.twClassName).toContain(TextColor.TextMuted);
+    expect(icon.props.className).toContain(TextColor.TextMuted);
   });
 
   it('pauses with a selection haptic', () => {

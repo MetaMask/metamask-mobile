@@ -4,7 +4,6 @@ export const MoneyMfaTestIds = {
   INTRO: 'money-mfa-intro',
   INTRO_BUTTON: 'money-mfa-intro-button',
   SETTING_UP_BANNER: 'money-mfa-setting-up-banner',
-  SETTING_UP_BANNER_CLOSE: 'money-mfa-setting-up-banner-close',
   FAILED_BANNER: 'money-mfa-failed-banner',
   FAILED_BANNER_RETRY: 'money-mfa-failed-banner-retry',
   SIGNING_IN_BANNER: 'money-mfa-signing-in-banner',

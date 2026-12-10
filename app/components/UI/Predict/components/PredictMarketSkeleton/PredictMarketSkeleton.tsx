@@ -25,12 +25,12 @@ const PredictMarketSkeleton: React.FC<PredictMarketSkeletonProps> = ({
   return (
     <Box
       testID={testID}
-      twClassName={`bg-section rounded-xl ${isCarousel ? 'p-4 h-full' : 'p-4 mb-3'}`}
+      className={`rounded-xl bg-section ${isCarousel ? 'h-full p-4' : 'mb-3 p-4'}`}
     >
       {/* Header: Circle Avatar + Title Bar */}
       <Box
         flexDirection={BoxFlexDirection.Row}
-        twClassName={`items-center gap-4 ${isCarousel ? 'mb-3' : 'mb-4'}`}
+        className={`items-center gap-4 ${isCarousel ? 'mb-3' : 'mb-4'}`}
       >
         {/* Circle Avatar - 40x40 */}
         <Skeleton

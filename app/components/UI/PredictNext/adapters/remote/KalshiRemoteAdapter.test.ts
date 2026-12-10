@@ -149,8 +149,23 @@ describe('KalshiRemoteAdapter', () => {
     await expect(adapter.marketData.fetchVenueCatalog()).resolves.toEqual({
       ...catalog,
       screens: [],
+      restrictions: [],
     });
     expect(client.fetchVenueCatalog).toHaveBeenCalledWith('kalshi', undefined);
+  });
+
+  it('serves the location rules the API catalog lists', async () => {
+    client.fetchVenueCatalog.mockResolvedValue({
+      venueId: 'kalshi',
+      actions: ['buy'],
+      feeds: {},
+      searchSupported: true,
+      restrictions: [{ effect: 'allow', country: 'US' }],
+    });
+
+    await expect(adapter.marketData.fetchVenueCatalog()).resolves.toMatchObject(
+      { restrictions: [{ effect: 'allow', country: 'US' }] },
+    );
   });
 
   it('keeps withdraw when the deployment advertises it', async () => {

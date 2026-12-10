@@ -1,7 +1,9 @@
 import {
   STATUS,
   budgetStatus,
+  buildSlackBlocks,
   buildSlackMessage,
+  fewHeavySpans,
 } from './swaps-performance-budgets.mjs';
 
 const result = (
@@ -37,6 +39,30 @@ describe('budgetStatus', () => {
     expect(status(9000, 399)).toBe(STATUS.NOT_EVALUABLE);
     expect(status(9000, 4176, false)).toBe(STATUS.NOT_EVALUABLE);
     expect(status(null, 0)).toBe(STATUS.NOT_EVALUABLE);
+    const heavy = { n: 37, share: 0.85 };
+    expect(
+      budgetStatus({ p90: 1870, n: 1393, fullScan: true, heavy }, 1685),
+    ).toBe(STATUS.NOT_EVALUABLE);
+  });
+});
+
+describe('fewHeavySpans', () => {
+  it('flags a small sample-rate group carrying over 10% of the weight', () => {
+    expect(
+      fewHeavySpans([
+        { 'count_sample()': 37, 'count()': 7400 },
+        { 'count_sample()': 1356, 'count()': 1356 },
+      ]),
+    ).toEqual({ n: 37, share: expect.closeTo(0.845, 3) });
+    expect(
+      fewHeavySpans([
+        { 'count_sample()': 513, 'count()': 513 },
+        { 'count_sample()': 1, 'count()': 200 },
+      ]),
+    ).toEqual({ n: 1, share: expect.closeTo(0.28, 2) });
+    expect(
+      fewHeavySpans([{ 'count_sample()': 2642, 'count()': 88067 }]),
+    ).toBeUndefined();
   });
 });
 
@@ -94,5 +120,21 @@ describe('buildSlackMessage', () => {
       ':white_check_mark: <https://example.com/explore|Swap View Loaded>: 4,000ms / 5,000ms (80%) · n=4,176',
     ]);
     expect(message).toMatch(/Triage within 2 business days/);
+  });
+});
+
+describe('buildSlackBlocks', () => {
+  it('splits into verdict, one block per client group, and footer', () => {
+    const message = buildSlackMessage(
+      [
+        result('Mobile Swap Quote Fetch', STATUS.BREACH, { p90: 5300, n: 4176 }),
+        result('Extension Swap Quote Fetch', STATUS.OK, { p90: 2500, n: 671 }),
+      ],
+      options,
+    );
+    const texts = buildSlackBlocks(message).map((block) => block.text.text);
+    expect(texts).toHaveLength(4);
+    expect(texts.join('\n\n')).toBe(message);
+    expect(texts[3]).toMatch(/^Triage[\s\S]*Run log>$/);
   });
 });

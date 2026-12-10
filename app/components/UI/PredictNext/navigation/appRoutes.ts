@@ -4,6 +4,7 @@ import type {
   PredictNavigationParamList,
   PredictStackParamList,
 } from '../../Predict/types/navigation';
+import type { PredictVisitEntry } from '../analytics/visitEntry';
 import type { PredictNextStackParamList } from './types';
 
 /**
@@ -15,6 +16,15 @@ import type { PredictNextStackParamList } from './types';
 export type PredictRootScreenParamList = PredictStackParamList &
   PredictNextStackParamList;
 
+/** How the visit started; PredictNext targets set it on the `Predict` route. */
+export interface PredictRootEntryParams {
+  predictEntry?: PredictVisitEntry;
+}
+
+/** What the `Predict` root route is opened with. */
+export type PredictRootParams =
+  NavigatorScreenParams<PredictRootScreenParamList> & PredictRootEntryParams;
+
 /**
  * The routes Predict registers on the app's root navigator, owned by
  * PredictNext. `NavigationService` types take Predict's entries from here.
@@ -23,7 +33,7 @@ export type PredictRootScreenParamList = PredictStackParamList &
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type PredictAppRouteParamList = {
-  Predict: NavigatorScreenParams<PredictRootScreenParamList> | undefined;
+  Predict: PredictRootParams | undefined;
   PredictMarketList: PredictNavigationParamList['PredictMarketList'];
   PredictFeed: PredictNavigationParamList['PredictFeed'];
   PredictMarketDetails: PredictNavigationParamList['PredictMarketDetails'];

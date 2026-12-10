@@ -282,7 +282,7 @@ const PositionRowComponent: React.FC<PositionRowProps> = ({
                     ? TagSeverity.Success
                     : TagSeverity.Danger
                 }
-                twClassName="shrink-0"
+                className="shrink-0"
                 testID={`position-row-perp-tag-${position.tokenSymbol}`}
               >
                 {[

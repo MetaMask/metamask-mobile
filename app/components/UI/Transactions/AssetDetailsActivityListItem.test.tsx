@@ -223,6 +223,7 @@ describe('AssetDetailsActivityListItem', () => {
     expect(navigation.navigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:1',
       txIdentifier: 'tx-unsubmitted',
+      activityKind: 'send',
     });
   });
 

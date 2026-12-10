@@ -1,4 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { openSharedPositionOnProfile } from '../../../../core/DeeplinkManager/handlers/legacy/socialPositionSheetDeeplink';
 import { RewardsMoneyHttpError } from '../../../../core/Engine/controllers/rewards-money-controller/services';
@@ -11,7 +12,7 @@ import {
 } from './pendingSocialPreviewTarget';
 import { useOpenPendingSocialPreviewTarget } from './useOpenPendingSocialPreviewTarget';
 
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
 const mockAddProperties = jest.fn();
 const mockDispatch = jest.fn();
 const mockRegisterReferee = jest.fn<
@@ -24,20 +25,11 @@ jest.mock('react-redux', () => ({
   useDispatch: () => mockDispatch,
 }));
 
-jest.mock('../../../../component-library/components/Toast', () => {
-  const ReactActual = jest.requireActual('react');
-  const actual = jest.requireActual(
-    '../../../../component-library/components/Toast',
-  );
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
   return {
     ...actual,
-    ToastContext: ReactActual.createContext({
-      toastRef: {
-        current: {
-          showToast: (...args: unknown[]) => mockShowToast(...args),
-        },
-      },
-    }),
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
   };
 });
 
@@ -52,12 +44,6 @@ jest.mock(
 
 jest.mock('../navigation/navigateToSocialV1Profile', () => ({
   navigateToSocialV1Profile: jest.fn(),
-}));
-
-jest.mock('../../../../util/theme', () => ({
-  useTheme: () => ({
-    colors: { error: { default: 'red' }, success: { default: 'green' } },
-  }),
 }));
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics', () => ({
@@ -85,16 +71,11 @@ describe('useOpenPendingSocialPreviewTarget', () => {
 
   const expectFailureToast = (description: string) =>
     waitFor(() =>
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [
-            expect.objectContaining({
-              label: strings(
-                'social_leaderboard.trader_preview.referral_failed',
-              ),
-            }),
-          ],
-          descriptionOptions: { description },
+          severity: ToastSeverity.Danger,
+          title: strings('social_leaderboard.trader_preview.referral_failed'),
+          description,
         }),
       ),
     );
@@ -175,15 +156,10 @@ describe('useOpenPendingSocialPreviewTarget', () => {
 
     expect(mockRegisterReferee).toHaveBeenCalledWith('code1234');
     await waitFor(() =>
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [
-            {
-              label: strings(
-                'social_leaderboard.trader_preview.referral_accepted',
-              ),
-            },
-          ],
+          severity: ToastSeverity.Success,
+          title: strings('social_leaderboard.trader_preview.referral_accepted'),
         }),
       ),
     );

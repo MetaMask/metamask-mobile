@@ -259,7 +259,7 @@ function NetworkFeeRow({
             <Skeleton
               width={NETWORK_FEE_VALUES_SKELETON_WIDTH}
               height={NETWORK_FEE_SKELETON_HEIGHT}
-              twClassName="rounded-lg"
+              className="rounded-lg"
               testID={
                 BatchSellFinalReviewModalSelectorsIDs.NETWORK_FEE_VALUES_SKELETON
               }

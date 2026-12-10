@@ -4,7 +4,6 @@ const mockNavigate = jest.fn();
 const mockAddListener = jest.fn();
 const mockSetParams = jest.fn();
 const mockSubmitDelegation = jest.fn();
-const mockShowToast = jest.fn();
 const mockDispatch = jest.fn();
 const mockUseFocusEffect = jest.fn();
 const mockNavigationDispatch = jest.fn();
@@ -182,24 +181,6 @@ jest.mock('../../../../../util/theme', () => {
   };
 });
 
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: jest.fn(),
-  },
-};
-
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const React = jest.requireActual('react');
-  const ToastContext = React.createContext({ toastRef: null });
-  return {
-    ToastContext,
-    ToastVariants: {
-      Icon: 'Icon',
-    },
-  };
-});
-
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: (key: string, params?: Record<string, unknown>) => {
     const strings: { [key: string]: string } = {
@@ -225,9 +206,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_spending_limit.load_error':
         'Unable to load tokens. Please try again.',
       'card.card_spending_limit.retry': 'Try again',
-      'card.card_spending_limit.money_account_label': 'Money account',
+      'card.card_spending_limit.money_account_label': 'MetaMask Money',
       'card.card_spending_limit.money_account_token_symbol': 'mUSD',
-      'card.card_spending_limit.use_money_account_cta': 'Use Money account',
+      'card.card_spending_limit.use_money_account_cta': 'Use MetaMask Money',
       'card.card_spending_limit.spend_and_earn_title': 'Spend your crypto',
       'card.card_spending_limit.spend_and_earn_description_prefix':
         'Link your balance to your card and spend it anywhere. Plus, earn up to ',
@@ -310,7 +291,6 @@ import SpendingLimit from './SpendingLimit';
 import { renderScreen } from '../../../../../util/test/renderWithProvider';
 import { useCardDelegation } from '../../hooks/useCardDelegation';
 import Logger from '../../../../../util/Logger';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 import useSpendingLimitData from '../../hooks/useSpendingLimitData';
 import useSpendingLimit from '../../hooks/useSpendingLimit';
 import { useCardHomeData } from '../../hooks/useCardHomeData';
@@ -345,15 +325,8 @@ const mockRoute: MockRoute = {
 };
 
 describe('SpendingLimit Component', () => {
-  // Wrapper component to provide ToastContext
-  const SpendingLimitWithToast = (props: { route?: MockRoute }) => (
-    <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-      <SpendingLimit route={props.route} />
-    </ToastContext.Provider>
-  );
-
   const render = (route: MockRoute = mockRoute) => {
-    const Component = () => <SpendingLimitWithToast route={route} />;
+    const Component = () => <SpendingLimit route={route} />;
     return renderScreen(
       Component,
       {
@@ -1383,7 +1356,7 @@ describe('SpendingLimit Component', () => {
       mountWithMoneyAccount();
 
       expect(screen.getByTestId('account-row-money-account')).toBeOnTheScreen();
-      expect(screen.getByText('Money account')).toBeOnTheScreen();
+      expect(screen.getByText('MetaMask Money')).toBeOnTheScreen();
     });
 
     it('renders the account row as a pressable (non-locked) row showing Money Account on onboarding-like flows', () => {

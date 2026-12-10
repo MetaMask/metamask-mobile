@@ -29,11 +29,9 @@ describe('InviteTermsLink', () => {
     fireEvent.press(getByTestId('terms-link'));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: link.url,
-        timestamp: expect.any(Number),
-      },
+      newTabUrl: link.url,
+      timestamp: expect.any(Number),
+      fromRewards: true,
     });
   });
 

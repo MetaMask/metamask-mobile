@@ -674,6 +674,8 @@ describe('PredictionsSection', () => {
             surface: 'predict',
             variant: 'treatment',
             active_ab_tests: predictEmptyStateTreatmentActiveAbTests,
+            venue: 'polymarket',
+            predict_implementation: 'legacy',
           },
         });
       });
@@ -815,6 +817,8 @@ describe('PredictionsSection', () => {
           cta_name: 'browse_category',
           category_name: 'sports',
           active_ab_tests: predictEmptyStateTreatmentActiveAbTests,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
         },
       });
     });
@@ -847,6 +851,8 @@ describe('PredictionsSection', () => {
           cta_name: 'browse_category',
           category_name: 'sports',
           active_ab_tests: predictEmptyStateTreatmentActiveAbTests,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
         },
       });
     });

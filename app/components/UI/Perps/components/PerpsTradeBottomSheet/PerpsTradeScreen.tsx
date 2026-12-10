@@ -535,7 +535,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
           // respond.
           {...(showAmountWarning
             ? {
-                twClassName: 'opacity-50',
+                className: 'opacity-50',
                 pointerEvents: 'none' as const,
                 accessibilityElementsHidden: true,
                 importantForAccessibility: 'no-hide-descendants' as const,
@@ -770,6 +770,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                       <PerpsMarginModeTag
                         marginMode={marginMode}
                         testID={PerpsTradeSheetSelectorsIDs.MARGIN_MODE_TAG}
+                        className="self-center"
                       />
                       <Icon
                         name={IconName.Info}
@@ -864,7 +865,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                     coin={asset}
                     direction={direction}
                     notionalUsd={amount}
-                    twClassName="mt-2"
+                    className="mt-2"
                   />
                 ) : null}
               </>

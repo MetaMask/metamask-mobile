@@ -355,7 +355,7 @@ export const SecurityTab: React.FC<SecurityTabProps> = ({
         <SecurityAttribution
           fetchedMinutesAgo={fetchedMinutesAgo}
           testID={SecurityTabSelectors.SCAN_META}
-          twClassName="pt-2"
+          className="pt-2"
           onPress={handleExplainAttribution}
         />
       </Box>

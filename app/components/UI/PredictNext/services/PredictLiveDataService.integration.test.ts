@@ -146,8 +146,31 @@ describe('PredictNext live-data subscriptions', () => {
   });
 
   afterEach(() => {
+    harnesses.forEach((harness) =>
+      harness.sockets.forEach((socket) =>
+        expect(socket.violations).toEqual([]),
+      ),
+    );
     harnesses.splice(0).forEach((harness) => harness.destroy());
     jest.useRealTimers();
+  });
+
+  it('authenticates with the bearer token in the first frame, not the URL', async () => {
+    const harness = buildHarness();
+
+    watch(harness, 'event-1');
+    await settle();
+    const socket = harness.sockets[0];
+    socket.open();
+
+    expect(socket.url).not.toContain('token');
+    expect(socket.auth).toEqual([{ type: 'auth', token: 'test-bearer-token' }]);
+    expect(socket.sent).toEqual([]);
+
+    socket.welcome();
+    await settle();
+
+    expect(socket.subscribedIds('market')).toEqual(marketIds('event-1'));
   });
 
   it('subscribes and unsubscribes Feed cards as they scroll in and out', async () => {

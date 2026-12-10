@@ -24,21 +24,21 @@ const ErrorStateContent = ({
   descriptionTestID,
   illustrationTestID,
 }: ErrorStateContentProps): React.ReactElement => (
-  <Box alignItems={BoxAlignItems.Center} gap={6} twClassName="w-full">
+  <Box alignItems={BoxAlignItems.Center} gap={6} className="w-full">
     <Box
       alignItems={BoxAlignItems.Center}
-      twClassName="w-full"
+      className="w-full"
       testID={illustrationTestID}
     >
       <FailureImage name="error-state-failure" />
     </Box>
-    <Box alignItems={BoxAlignItems.Center} gap={1} twClassName="w-full">
+    <Box alignItems={BoxAlignItems.Center} gap={1} className="w-full">
       {typeof title === 'string' ? (
         <Text
           variant={TextVariant.HeadingLg}
           fontWeight={FontWeight.Bold}
           color={TextColor.TextDefault}
-          twClassName="text-center"
+          className="text-center"
           testID={titleTestID}
         >
           {title}
@@ -53,7 +53,7 @@ const ErrorStateContent = ({
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
           testID={descriptionTestID}
         >
           {description}

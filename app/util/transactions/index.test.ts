@@ -1057,6 +1057,17 @@ describe('Transactions utils :: getActionKey', () => {
 
     expect(result).toBe(strings('transactions.sent_tokens'));
   });
+
+  it('returns the predict deposit label for predictKalshiDeposit', async () => {
+    await expect(
+      getActionKey(
+        { type: TransactionType.predictKalshiDeposit },
+        MOCK_ADDRESS1,
+        undefined,
+        MOCK_CHAIN_ID,
+      ),
+    ).resolves.toBe(strings('transactions.tx_review_predict_deposit'));
+  });
 });
 
 describe('Transactions utils :: generateTxWithNewTokenAllowance', () => {
@@ -1707,6 +1718,7 @@ describe('Transactions utils :: getTransactionActionKey', () => {
     TransactionType.perpsDeposit,
     TransactionType.perpsWithdraw,
     TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
     TransactionType.moneyAccountDeposit,
     TransactionType.moneyAccountWithdraw,
   ])('returns transaction type if type is %s', async (type) => {

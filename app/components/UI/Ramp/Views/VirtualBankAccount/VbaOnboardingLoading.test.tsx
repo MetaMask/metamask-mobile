@@ -76,10 +76,21 @@ const mockShouldShowVbaSplash = jest.mocked(shouldShowVbaSplash);
 
 const mockUseScreenPerformance = jest.mocked(useScreenPerformance);
 
-const pending = () =>
-  new Promise<Awaited<ReturnType<typeof resolveVbaOnboarding>>>(
-    () => undefined,
+type ResolveVbaOnboardingResult = Awaited<
+  ReturnType<typeof resolveVbaOnboarding>
+>;
+
+const pending = () => new Promise<ResolveVbaOnboardingResult>(() => undefined);
+
+const deferredResolve = () => {
+  let resolve: (value: ResolveVbaOnboardingResult) => void = () => undefined;
+  mockResolve.mockReturnValue(
+    new Promise<ResolveVbaOnboardingResult>((r) => {
+      resolve = r;
+    }),
   );
+  return (value: ResolveVbaOnboardingResult) => resolve(value);
+};
 
 const renderLoading = (
   screen: React.ReactElement = <VbaOnboardingLoading />,
@@ -230,16 +241,7 @@ describe('VbaOnboardingLoading', () => {
   });
 
   it('does not navigate when the screen unmounts before hydrate resolves', async () => {
-    let finish: (
-      value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
-    ) => void = () => undefined;
-    mockResolve.mockReturnValue(
-      new Promise<Awaited<ReturnType<typeof resolveVbaOnboarding>>>(
-        (resolve) => {
-          finish = resolve;
-        },
-      ),
-    );
+    const finish = deferredResolve();
 
     const { unmount } = renderLoading();
     unmount();
@@ -257,16 +259,7 @@ describe('VbaOnboardingLoading', () => {
   });
 
   it('does not navigate when the screen loses focus before hydrate resolves', async () => {
-    let finish: (
-      value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
-    ) => void = () => undefined;
-    mockResolve.mockReturnValue(
-      new Promise<Awaited<ReturnType<typeof resolveVbaOnboarding>>>(
-        (resolve) => {
-          finish = resolve;
-        },
-      ),
-    );
+    const finish = deferredResolve();
 
     renderLoading();
     mockIsFocused.mockReturnValue(false);
@@ -433,21 +426,14 @@ describe('VbaOnboardingLoading', () => {
     });
 
     it('navigates once status resolves when Get started was tapped early', async () => {
-      let resolvePending: (
-        value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
-      ) => void = () => undefined;
-      mockResolve.mockReturnValue(
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        }),
-      );
+      const finish = deferredResolve();
       const { getByTestId } = renderLoading();
 
       fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
       expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
       expect(getByTestId(VbaSplashSelectorsIDs.CTA_SPINNER)).toBeOnTheScreen();
 
-      resolvePending(readyVendorTerms);
+      finish(readyVendorTerms);
 
       await waitFor(() => {
         expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalledTimes(1);
@@ -459,14 +445,7 @@ describe('VbaOnboardingLoading', () => {
     });
 
     it('routes an existing customer with no local record from the splash once status resolves', async () => {
-      let finish: (
-        value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
-      ) => void = () => undefined;
-      mockResolve.mockReturnValue(
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-      );
+      const finish = deferredResolve();
       const { getByTestId, queryByTestId } = renderLoading();
       expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
 
@@ -555,59 +534,44 @@ describe('VbaOnboardingLoading', () => {
       expect(getByTestId(VbaSplashSelectorsIDs.CONTAINER)).toBeOnTheScreen();
     });
 
-    it('does not open vendor terms when Not now is pressed after Get started while status is loading', async () => {
-      let resolvePending: (
-        value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
-      ) => void = () => undefined;
-      mockResolve.mockReturnValue(
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        }),
-      );
-      const { getByTestId, queryByTestId } = renderLoading();
+    it.each([
+      ['after Get started while status is loading', true, readyVendorTerms],
+      [
+        'before a direct destination resolves',
+        false,
+        {
+          status: 'ready' as const,
+          destinationId: 'complete' as const,
+          snapshot: { ...EMPTY_VBA_ONBOARDING_SNAPSHOT },
+        },
+      ],
+    ])(
+      'does not navigate when Not now is pressed %s',
+      async (_label, pressCtaFirst, resolvedValue) => {
+        const finish = deferredResolve();
+        const { getByTestId, queryByTestId } = renderLoading();
 
-      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
-      expect(getByTestId(VbaSplashSelectorsIDs.CTA_SPINNER)).toBeOnTheScreen();
+        if (pressCtaFirst) {
+          fireEvent.press(getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON));
+          expect(
+            getByTestId(VbaSplashSelectorsIDs.CTA_SPINNER),
+          ).toBeOnTheScreen();
+        }
 
-      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(
-        queryByTestId(VbaSplashSelectorsIDs.CTA_SPINNER),
-      ).not.toBeOnTheScreen();
+        fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+        expect(
+          queryByTestId(VbaSplashSelectorsIDs.CTA_SPINNER),
+        ).not.toBeOnTheScreen();
 
-      resolvePending(readyVendorTerms);
+        finish(resolvedValue);
 
-      await waitFor(() => {
-        expect(mockResolve).toHaveBeenCalledTimes(1);
-      });
-      expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
-      expect(mockNavigateToDestination).not.toHaveBeenCalled();
-    });
-
-    it('does not navigate when Not now is pressed before a direct destination resolves', async () => {
-      let resolvePending: (
-        value: Awaited<ReturnType<typeof resolveVbaOnboarding>>,
-      ) => void = () => undefined;
-      mockResolve.mockReturnValue(
-        new Promise((resolve) => {
-          resolvePending = resolve;
-        }),
-      );
-      const { getByTestId } = renderLoading();
-
-      fireEvent.press(getByTestId(VbaSplashSelectorsIDs.DISMISS_BUTTON));
-
-      resolvePending({
-        status: 'ready',
-        destinationId: 'complete',
-        snapshot: { ...EMPTY_VBA_ONBOARDING_SNAPSHOT },
-      });
-
-      await waitFor(() => {
-        expect(mockResolve).toHaveBeenCalledTimes(1);
-      });
-      expect(mockNavigateToDestination).not.toHaveBeenCalled();
-      expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
-    });
+        await waitFor(() => {
+          expect(mockResolve).toHaveBeenCalledTimes(1);
+        });
+        expect(mockOpenAsOnlyOnboardingRoute).not.toHaveBeenCalled();
+        expect(mockNavigateToDestination).not.toHaveBeenCalled();
+      },
+    );
   });
 });

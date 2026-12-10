@@ -115,16 +115,16 @@ describe('swapQuoteFetchTrace', () => {
   it.each([
     [
       {
-        swapsSWAPS5043AbtestFirstQuoteFlush: { name: 'treatment' },
         swapsSWAPS5347AbtestImmediateFirstQuoteFetch: { name: 'treatment' },
         swapsSWAPS5348AbtestYieldAfterFirstQuote: { name: 'treatment' },
         swapsAbtestConnectionWarmup: { name: 'treatment' },
+        swapsAbtestSelectAssetInputCache: { name: 'treatment' },
       },
       'treatment',
     ],
     [{}, 'control'],
   ])(
-    'annotates the trace with first_quote_flush_variant for flags %j',
+    'annotates the trace with the first quote A/B variants for flags %j',
     (flags, variant) => {
       mockRemoteFeatureFlags = flags;
 
@@ -133,10 +133,10 @@ describe('swapQuoteFetchTrace', () => {
       expect(annotateTraceByRequest).toHaveBeenCalledWith(
         { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
         {
-          first_quote_flush_variant: variant,
           immediate_first_quote_fetch_variant: variant,
           yield_after_first_quote_variant: variant,
           connection_warmup_variant: variant,
+          select_asset_input_cache_variant: variant,
           is_first_fetch: true,
         },
       );
@@ -184,10 +184,10 @@ describe('swapQuoteFetchTrace', () => {
     expect(annotateTraceByRequest).toHaveBeenCalledWith(
       { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
       {
-        first_quote_flush_variant: 'control',
         immediate_first_quote_fetch_variant: 'control',
         yield_after_first_quote_variant: 'control',
         connection_warmup_variant: 'control',
+        select_asset_input_cache_variant: 'control',
         is_first_fetch: true,
       },
     );

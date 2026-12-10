@@ -6,7 +6,10 @@ import {
   validateSigningProfile,
   type SigningProfile,
 } from './venueSigningProfiles';
-import { TEST_VENUE_PROFILE_RAW } from '../../../../../tests/fixtures/predict/venueProfiles';
+import {
+  TEST_VENUE_PROFILE_RAW,
+  TEST_VENUE_PROFILE_V2_RAW,
+} from '../../../../../tests/fixtures/predict/venueProfiles';
 
 const bundled = (): SigningProfile => {
   const profile = validateSigningProfile(JSON.parse(TEST_VENUE_PROFILE_RAW));
@@ -397,6 +400,39 @@ describe('applyVenueProfileCeiling', () => {
   it('admits the bundled profile', () => {
     expect(applyVenueProfileCeiling(bundled())).toEqual({ ok: true });
   });
+
+  it('admits a profile whose count minimum is the venue granularity, 0.01 (PRED-1664)', () => {
+    const profile = validateSigningProfile(
+      JSON.parse(TEST_VENUE_PROFILE_V2_RAW),
+    );
+
+    expect(profile?.version).toBe(2);
+    expect(applyVenueProfileCeiling(profile as SigningProfile)).toEqual({
+      ok: true,
+    });
+  });
+
+  it.each(['0', '0.001', '0.5', '2', '-1'])(
+    'refuses a count minimum of %p',
+    (min) => {
+      const profile: HostileProfile = JSON.parse(TEST_VENUE_PROFILE_RAW);
+      const count = profile.payloads.create_order.body.json.find(
+        (entry) => entry.key === 'count',
+      );
+      if (!count) {
+        throw new Error('fixture count missing');
+      }
+      count.value = {
+        value: 'count',
+        shape: { kind: 'decimal', scale: 2, min },
+      };
+
+      expect(applyVenueProfileCeiling(malformed(profile))).toEqual({
+        ok: false,
+        reason: 'invalid_body_contract',
+      });
+    },
+  );
 
   it.each(hostileVariants)('refuses $name', ({ mutate, reason }) => {
     const profile: HostileProfile = JSON.parse(TEST_VENUE_PROFILE_RAW);

@@ -1,50 +1,34 @@
-import React from 'react';
 import { Platform, Share, type ShareContent } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
-import { IconName } from '../../../../../../component-library/components/Icons/Icon';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../../component-library/components/Toast';
-import type { ToastRef } from '../../../../../../component-library/components/Toast/Toast.types';
-import { mockTheme, ThemeContext } from '../../../../../../util/theme';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { parsePredictLink } from '../../../navigation/entry/link/parsePredictLink';
 import type { PredictEntityId, PredictVenueId } from '../../../types';
 import {
-  buildEventShareCopiedToastOptions,
   buildPredictEventShareUrl,
   COPY_TO_PASTEBOARD_ACTIVITY,
   usePredictNextEventShare,
 } from './usePredictNextEventShare';
 
+const mockTrackEvent = jest.fn();
+jest.mock('../../../analytics', () => ({
+  usePredictAnalytics: () => ({
+    trackEvent: mockTrackEvent,
+    capture: () => ({ trackEvent: mockTrackEvent }),
+  }),
+}));
+
 const VENUE_ID = 'kalshi' as PredictVenueId;
 const EVENT_ID = 'KXNFLGAME-26DEC01-ARICAR' as PredictEntityId;
+
+const mockToast = jest.mocked(toast);
 
 const renderShareHook = ({
   venueId = VENUE_ID,
   eventId = EVENT_ID,
-  toastRef,
 }: {
   venueId?: PredictVenueId;
   eventId?: PredictEntityId;
-  toastRef?: React.RefObject<ToastRef | null>;
-} = {}) =>
-  renderHook(() => usePredictNextEventShare({ venueId, eventId }), {
-    wrapper: ({
-      children,
-    }: {
-      children: React.ReactNode;
-    }): React.ReactElement =>
-      React.createElement(
-        ThemeContext.Provider,
-        { value: mockTheme },
-        React.createElement(
-          ToastContext.Provider,
-          { value: { toastRef } },
-          children,
-        ),
-      ),
-  });
+} = {}) => renderHook(() => usePredictNextEventShare({ venueId, eventId }));
 
 describe('buildPredictEventShareUrl', () => {
   it('builds the PredictNext Event deep link with venue, event, and utm_source', () => {
@@ -82,25 +66,8 @@ describe('buildPredictEventShareUrl', () => {
           eventId: EVENT_ID,
         },
         entryPoint: 'deeplink_user_shared',
+        link: { origin: 'deeplink', utmSource: 'user_shared' },
       },
-    });
-  });
-});
-
-describe('buildEventShareCopiedToastOptions', () => {
-  it('builds the icon toast payload for clipboard copy confirmation', () => {
-    const options = buildEventShareCopiedToastOptions({
-      label: 'Copied to clipboard',
-      successColor: mockTheme.colors.success.default,
-    });
-
-    expect(options).toEqual({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label: 'Copied to clipboard', isBold: true }],
-      iconName: IconName.Confirmation,
-      backgroundColor: 'transparent',
-      iconColor: mockTheme.colors.success.default,
-      hasNoTimeout: false,
     });
   });
 });
@@ -122,6 +89,7 @@ describe('usePredictNextEventShare', () => {
   let shareSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    mockToast.mockClear();
     shareSpy = jest.spyOn(Share, 'share');
   });
 
@@ -133,11 +101,7 @@ describe('usePredictNextEventShare', () => {
   it('sends the URL as a separate item from the message on iOS', async () => {
     setPlatformOS('ios');
     shareSpy.mockResolvedValue({ action: Share.dismissedAction });
-    const showToast = jest.fn();
-    const toastRef = {
-      current: { showToast, closeToast: jest.fn() },
-    };
-    const { result } = renderShareHook({ toastRef });
+    const { result } = renderShareHook();
     const expectedUrl = buildPredictEventShareUrl(VENUE_ID, EVENT_ID);
 
     await act(async () => {
@@ -156,17 +120,13 @@ describe('usePredictNextEventShare', () => {
     const [payload] = shareSpy.mock.calls[0] as [ShareContent];
     expect(payload.message).not.toContain(expectedUrl);
     expect(countUrlOccurrences(payload, expectedUrl)).toBe(1);
-    expect(showToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('passes message with url and omits url field on Android so the URL appears once', async () => {
     setPlatformOS('android');
     shareSpy.mockResolvedValue({ action: Share.sharedAction });
-    const showToast = jest.fn();
-    const toastRef = {
-      current: { showToast, closeToast: jest.fn() },
-    };
-    const { result } = renderShareHook({ toastRef });
+    const { result } = renderShareHook();
     const expectedUrl = buildPredictEventShareUrl(VENUE_ID, EVENT_ID);
 
     await act(async () => {
@@ -184,7 +144,7 @@ describe('usePredictNextEventShare', () => {
     const [payload] = shareSpy.mock.calls[0] as [ShareContent];
     expect(payload).not.toHaveProperty('url');
     expect(countUrlOccurrences(payload, expectedUrl)).toBe(1);
-    expect(showToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('shows the copied-to-clipboard toast on iOS CopyToPasteboard completion', async () => {
@@ -192,25 +152,19 @@ describe('usePredictNextEventShare', () => {
       action: Share.sharedAction,
       activityType: COPY_TO_PASTEBOARD_ACTIVITY,
     });
-    const showToast = jest.fn();
-    const toastRef = {
-      current: { showToast, closeToast: jest.fn() },
-    };
-    const { result } = renderShareHook({ toastRef });
+    const { result } = renderShareHook();
 
     await act(async () => {
       result.current.handleSharePress();
       await Promise.resolve();
     });
 
-    expect(showToast).toHaveBeenCalledTimes(1);
-    expect(showToast).toHaveBeenCalledWith({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label: 'Copied to clipboard', isBold: true }],
-      iconName: IconName.Confirmation,
-      backgroundColor: 'transparent',
-      iconColor: mockTheme.colors.success.default,
+    expect(mockToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledWith({
+      title: 'Copied to clipboard',
+      severity: ToastSeverity.Success,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
   });
 
@@ -219,11 +173,7 @@ describe('usePredictNextEventShare', () => {
       action: Share.sharedAction,
       activityType: 'com.apple.UIKit.activity.Message',
     });
-    const showToast = jest.fn();
-    const toastRef = {
-      current: { showToast, closeToast: jest.fn() },
-    };
-    const { result } = renderShareHook({ toastRef });
+    const { result } = renderShareHook();
 
     await act(async () => {
       result.current.handleSharePress();
@@ -231,16 +181,12 @@ describe('usePredictNextEventShare', () => {
     });
 
     expect(shareSpy).toHaveBeenCalledTimes(1);
-    expect(showToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('swallows Share.share rejections without showing a toast', async () => {
     shareSpy.mockRejectedValue(new Error('Share unavailable'));
-    const showToast = jest.fn();
-    const toastRef = {
-      current: { showToast, closeToast: jest.fn() },
-    };
-    const { result } = renderShareHook({ toastRef });
+    const { result } = renderShareHook();
 
     await act(async () => {
       result.current.handleSharePress();
@@ -248,25 +194,71 @@ describe('usePredictNextEventShare', () => {
     });
 
     expect(shareSpy).toHaveBeenCalledTimes(1);
-    expect(showToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
-  it('completes without throwing when toastRef is null or missing on clipboard copy', async () => {
-    shareSpy.mockResolvedValue({
-      action: Share.sharedAction,
-      activityType: COPY_TO_PASTEBOARD_ACTIVITY,
-    });
-    const { result: withNullRef } = renderShareHook({
-      toastRef: { current: null },
-    });
-    const { result: withoutRef } = renderShareHook({ toastRef: undefined });
+  describe('Predict Share', () => {
+    const shareEvent = (properties: Record<string, unknown>) => [
+      expect.objectContaining({ category: 'Predict Share' }),
+      { share_type: 'event', event_id: EVENT_ID, ...properties },
+    ];
 
-    await act(async () => {
-      withNullRef.current.handleSharePress();
-      withoutRef.current.handleSharePress();
-      await Promise.resolve();
+    const press = async () => {
+      const { result } = renderShareHook();
+      await act(async () => {
+        result.current.handleSharePress();
+        await Promise.resolve();
+      });
+    };
+
+    beforeEach(() => mockTrackEvent.mockClear());
+
+    it('reports initiated, then succeeded with the channel the phone reports', async () => {
+      shareSpy.mockResolvedValue({
+        action: Share.sharedAction,
+        activityType: 'com.apple.UIKit.activity.Message',
+      });
+
+      await press();
+
+      expect(mockTrackEvent.mock.calls).toEqual([
+        shareEvent({ status: 'initiated', share_channel: undefined }),
+        shareEvent({
+          status: 'succeeded',
+          share_channel: 'com.apple.UIKit.activity.Message',
+        }),
+      ]);
     });
 
-    expect(shareSpy).toHaveBeenCalledTimes(2);
+    it('reports failed when the share sheet fails', async () => {
+      shareSpy.mockRejectedValue(new Error('Share unavailable'));
+
+      await press();
+
+      expect(mockTrackEvent.mock.calls).toEqual([
+        shareEvent({ status: 'initiated', share_channel: undefined }),
+        shareEvent({ status: 'failed', share_channel: undefined }),
+      ]);
+    });
+
+    it('reports only initiated when the user dismisses the sheet', async () => {
+      shareSpy.mockResolvedValue({ action: Share.dismissedAction });
+
+      await press();
+
+      expect(mockTrackEvent.mock.calls).toEqual([
+        shareEvent({ status: 'initiated', share_channel: undefined }),
+      ]);
+    });
+
+    it('never sends the shared text or link', async () => {
+      shareSpy.mockResolvedValue({ action: Share.sharedAction });
+
+      await press();
+
+      expect(JSON.stringify(mockTrackEvent.mock.calls)).not.toContain(
+        'link.metamask.io',
+      );
+    });
   });
 });

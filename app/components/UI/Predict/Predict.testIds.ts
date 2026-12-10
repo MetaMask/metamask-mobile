@@ -229,6 +229,7 @@ export const PredictCryptoUpDownDetailsSelectorsIDs = {
   TITLE_SECTION: 'predict-crypto-up-down-details-title-section',
   PRICE_SUMMARY: 'predict-crypto-up-down-details-price-summary',
   MARKET_BREAK: 'predict-crypto-up-down-details-market-break',
+  ACTIONS_CONTAINER: 'predict-crypto-up-down-details-actions-container',
   TWAP_INFO_BUTTON: 'predict-crypto-up-down-details-twap-info-button',
   TWAP_INFO_SHEET: 'predict-crypto-up-down-details-twap-info-sheet',
 } as const;
@@ -356,7 +357,8 @@ export const PredictUnavailableSelectorsIDs = {
 } as const;
 
 export const PredictConnectionErrorSelectorsIDs = {
-  TITLE_TEXT: enContent.predict.error.title,
+  // Regex avoids the XPath text lookup, which cannot handle the apostrophe in the title.
+  TITLE_TEXT: /Couldn.t connect to Predictions/,
   DESCRIPTION_TEXT: enContent.predict.error.description,
   RETRY_TEXT: enContent.predict.error.retry,
 } as const;

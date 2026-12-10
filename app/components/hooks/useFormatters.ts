@@ -1,7 +1,20 @@
 import { createFormatters, type Formatters } from '@metamask/client-utils';
 import I18n from '../../../locales/i18n';
 
-export const getLocaleLanguageCode = () => I18n.locale.split('-')[0];
+const FALLBACK_LOCALE = 'en';
+
+/**
+ * The locale for numbers and dates: the app language, or English when the app
+ * has no translation for it. Text falls back the same way, so a device set to
+ * an unsupported language (Persian, say) never shows Persian digits on English
+ * screens.
+ */
+export const getAppLocale = (): string =>
+  I18n.translations?.[I18n.locale.split('-')[0]]
+    ? I18n.locale
+    : FALLBACK_LOCALE;
+
+export const getLocaleLanguageCode = () => getAppLocale().split('-')[0];
 
 const formattersByLocale = new Map<string, Formatters>();
 
@@ -9,7 +22,7 @@ const formattersByLocale = new Map<string, Formatters>();
  * Returns formatters memoized per locale. Safe to call outside React; prefer
  * {@link useFormatters} in components.
  *
- * @param locale - Defaults to the app language ("es"). Pass `I18n.locale` to keep the region's number layout ("es-MX").
+ * @param locale - Defaults to the app language ("es"). Pass `getAppLocale()` to keep the region's number layout ("es-MX").
  */
 export function getFormatters(
   locale: string = getLocaleLanguageCode(),

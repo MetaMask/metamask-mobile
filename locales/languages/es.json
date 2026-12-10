@@ -1918,11 +1918,6 @@
       "traders_you_follow_empty": "Aún no estás siguiendo a ningún trader.",
       "error_loading_followed": "No se pudieron cargar los traders que sigues."
     },
-    "settings": {
-      "section_title": "Traders principales",
-      "show_account_on_leaderboard": "Mostrar cuenta en la clasificación",
-      "show_account_on_leaderboard_description": "Aparece en la clasificación de los mejores traders cuando tus ganancias semanales sean suficientes."
-    },
     "follow": "Seguir",
     "following": "Siguiendo",
     "share_link": {

@@ -22,8 +22,8 @@ import {
   FLOATING_FILLED_ICON_BY_TAB_BAR_ICON_KEY,
   TAB_BAR_FLOATING_HEIGHT,
   TAB_BAR_FLOATING_MIN_BOTTOM_PADDING,
-  TAB_BAR_FLOATING_TEST_IDS,
 } from './TabBarFloating.constants';
+import { TAB_BAR_FLOATING_TEST_IDS } from './TabBarFloating.testIds';
 import {
   TabBarIconKey,
   ExtendedBottomTabDescriptor,

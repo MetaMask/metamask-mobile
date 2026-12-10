@@ -9,7 +9,7 @@ import type {
   MfaReason,
 } from '../../../../../util/identity/mfa/engine/types';
 import { MfaFlowSelectorsIDs } from '../../Mfa.testIds';
-import CodeStep from './CodeStep';
+import CodeStep, { type CodeStepOverridesProps } from './CodeStep';
 import EmailEntryStep from './EmailEntryStep';
 import FailureStep from './FailureStep';
 import IntroStep from './IntroStep';
@@ -34,6 +34,7 @@ const buildState = <Step extends MfaFlowStep>(
   state: {
     step,
     busy: false,
+    canGoBack: false,
     progress: { current: 1, total: 1 },
     ...extra,
   },
@@ -442,6 +443,7 @@ describe('CodeStep', () => {
     step: MfaFlowStep,
     extra: Partial<MfaFlowState> = {},
     onAction = jest.fn(),
+    overrides?: CodeStepOverridesProps,
   ) => {
     const props = buildState(step, extra);
     return {
@@ -452,6 +454,7 @@ describe('CodeStep', () => {
           state={props.state}
           reason={reason}
           onAction={onAction}
+          overrides={overrides}
         />,
       ),
     };
@@ -663,8 +666,22 @@ describe('CodeStep', () => {
     );
   });
 
-  it('shows no Paste button for email codes', () => {
-    const { queryByTestId } = renderCode(otp(true));
+  it('pastes an email code with the Paste button and submits it', async () => {
+    jest.spyOn(Clipboard, 'getString').mockResolvedValue('654 321');
+    const { onAction, getByTestId } = renderCode(otp(true));
+
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON));
+
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith({
+        type: 'submitCode',
+        code: '654321',
+      }),
+    );
+  });
+
+  it('shows no Paste button before the code was sent', () => {
+    const { queryByTestId } = renderCode(otp(false));
 
     expect(queryByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON)).toBeNull();
   });
@@ -835,6 +852,99 @@ describe('CodeStep', () => {
     const { getByText } = renderCode(totpCode, { error });
 
     expect(getByText(message)).toBeOnTheScreen();
+  });
+
+  describe('overrides', () => {
+    it('replaces the title and the description', () => {
+      const { getByText, queryByText } = renderCode(otp(true), {}, jest.fn(), {
+        title: 'Partner title',
+        description: 'Partner description',
+      });
+
+      expect(getByText('Partner title')).toBeOnTheScreen();
+      expect(getByText('Partner description')).toBeOnTheScreen();
+      expect(queryByText(/We sent a 6-digit code/u)).toBeNull();
+    });
+
+    it('keeps the MFA copy when the partner passes none', () => {
+      const { getByText } = renderCode(otp(true), {}, jest.fn(), {});
+
+      expect(
+        getByText(
+          'We sent a 6-digit code to a•••@b.co. Enter it below to verify your email.',
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the partner error message instead of the MFA one', () => {
+      const { getByText, queryByText } = renderCode(
+        otp(true),
+        { error: 'invalid_code' },
+        jest.fn(),
+        { errorMessage: 'Partner says no' },
+      );
+
+      expect(getByText('Partner says no')).toBeOnTheScreen();
+      expect(queryByText('This code isn’t correct. Try again')).toBeNull();
+    });
+
+    it('reads the partner error out to screen readers', () => {
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+
+      renderCode(otp(true), { error: 'invalid_code' }, jest.fn(), {
+        errorMessage: 'Partner says no',
+      });
+
+      expect(announce).toHaveBeenCalledWith('Partner says no');
+      announce.mockRestore();
+    });
+
+    it('hides the partner error once the user types again', () => {
+      const { getByTestId, queryByText } = renderCode(
+        otp(true),
+        { error: 'invalid_code' },
+        jest.fn(),
+        { errorMessage: 'Partner says no' },
+      );
+
+      fireEvent.changeText(getByTestId(MfaFlowSelectorsIDs.CODE_INPUT), '1');
+
+      expect(queryByText('Partner says no')).toBeNull();
+    });
+
+    it('shows the partner action under the resend button', () => {
+      const onPress = jest.fn();
+      const { getByTestId } = renderCode(otp(true), {}, jest.fn(), {
+        secondaryAction: { label: 'Do the other thing', onPress },
+      });
+
+      fireEvent.press(
+        getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      );
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables the partner action while a send or check is in flight', () => {
+      const onPress = jest.fn();
+      const { getByTestId } = renderCode(otp(true), { busy: true }, jest.fn(), {
+        secondaryAction: { label: 'Do the other thing', onPress },
+      });
+
+      expect(
+        getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeDisabled();
+    });
+
+    it('shows no partner action by default', () => {
+      const { queryByTestId } = renderCode(otp(true));
+
+      expect(
+        queryByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeNull();
+    });
   });
 });
 

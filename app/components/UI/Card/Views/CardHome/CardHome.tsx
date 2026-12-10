@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import {
   Image,
+  Platform,
   RefreshControl,
   ScrollView,
   useWindowDimensions,
@@ -32,6 +33,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
 import { useApplePaySplashPrompt } from '../ApplePaySplash/useApplePaySplashPrompt';
+import { useApplePayUnavailable } from '../../hooks/useApplePayUnavailable';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconName } from '../../../../../component-library/components/Icons/Icon';
@@ -307,9 +309,19 @@ const CardHome = () => {
   const isBlocked = data?.card?.status === CardStatus.BLOCKED;
 
   const platformWallet = getWalletTypeForPlatform();
+  // Apple Pay is not available in every Card region; in those regions iOS
+  // has no wallet to set up at all. Gate on the same country wallet
+  // provisioning resolves against (`walletProvisioning.countryCode`), not the
+  // selected onboarding country, so the gate agrees with the provisioning
+  // flag when the two signals differ. See `useApplePayUnavailable`.
+  const applePayUnavailable = useApplePayUnavailable(
+    data?.walletProvisioning?.countryCode,
+  );
+  const applePayUnavailableOnIos = applePayUnavailable && Platform.OS === 'ios';
   const platformWalletSupported =
     platformWallet === 'apple_wallet'
-      ? capabilities?.pushProvisioning?.applePay === true
+      ? capabilities?.pushProvisioning?.applePay === true &&
+        !applePayUnavailableOnIos
       : capabilities?.pushProvisioning?.googlePay === true;
   const {
     initiateProvisioning,
@@ -321,12 +333,16 @@ const CardHome = () => {
     canOpenInWallet,
     openInWallet,
     walletEntry,
-  } = useCardWalletProvisioning(data, { platformWalletSupported });
+  } = useCardWalletProvisioning(data, {
+    platformWalletSupported,
+    walletAvailable: !applePayUnavailableOnIos,
+  });
   useApplePaySplashPrompt({
     canAddToWallet,
     isPushProvisioningLoading,
     countryCode: data?.walletProvisioning?.countryCode,
     cardProcessor: data?.walletProvisioning?.cardProcessor,
+    applePayUnavailable,
   });
   const pendingDevicesLabel = formatPendingDevices(pendingVerificationDevices);
   const handleOpenInWallet = useCallback(() => {
@@ -866,7 +882,7 @@ const CardHome = () => {
       accessibilityLabel: strings('card.card_home.more_button_label'),
       testID: CardHomeSelectors.MORE_BUTTON,
       // Matches MoneyHeader: the default press fill covers the glass capsule.
-      twClassName: 'bg-transparent',
+      className: 'bg-transparent',
     }),
     [],
   );
@@ -895,7 +911,9 @@ const CardHome = () => {
     !hasSetupActions &&
     effectiveActions.some((a) => a.type === 'add_funds');
   const isCardDetailsVisible =
-    (!!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails) &&
+    (!!actions.cardDetailsImageUrl ||
+      !!actions.cardDetailsHostedPageUrl ||
+      !!actions.cardSensitiveDetails) &&
     isAuthenticated;
   const isFreezeLoading =
     actions.freeze.isPending || actions.unfreeze.isPending;
@@ -908,7 +926,8 @@ const CardHome = () => {
     actions.isCardDetailsLoading ||
     actions.isSensitiveDetailsLoading ||
     Boolean(actions.cardSensitiveDetails) ||
-    Boolean(actions.cardDetailsImageUrl);
+    Boolean(actions.cardDetailsImageUrl) ||
+    Boolean(actions.cardDetailsHostedPageUrl);
 
   // Offline: no Rive, on every hardware tier. A low-end phone on a slow
   // cell connection skips it too. An unknown network keeps the animation.
@@ -1215,6 +1234,7 @@ const CardHome = () => {
                 actions.isSensitiveDetailsLoading
               }
               cardDetailsImageUrl={actions.cardDetailsImageUrl}
+              cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
               isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
               onImageLoad={actions.onCardDetailsImageLoad}
               onImageError={actions.onCardDetailsImageError}
@@ -1246,6 +1266,7 @@ const CardHome = () => {
           actions.isCardDetailsLoading || actions.isSensitiveDetailsLoading
         }
         cardDetailsImageUrl={actions.cardDetailsImageUrl}
+        cardDetailsHostedPageUrl={actions.cardDetailsHostedPageUrl}
         isCardDetailsImageLoading={actions.isCardDetailsImageLoading}
         onImageLoad={actions.onCardDetailsImageLoad}
         onImageError={actions.onCardDetailsImageError}
@@ -1622,6 +1643,7 @@ const CardHome = () => {
                   }
                   showHowToUseApplePay={isCardInWallet && !canAddToWallet}
                   onHowToUseApplePay={actions.howToUseApplePayAction}
+                  applePayUnavailable={applePayUnavailable}
                   showUnlinkMoneyAccount={canUnlinkMoneyAccount}
                   onUnlinkMoneyAccount={() =>
                     actions.unlinkMoneyAccountAction(
@@ -1653,7 +1675,9 @@ const CardHome = () => {
 
             <CardScreenshotDeterrent
               enabled={
-                !!actions.cardDetailsImageUrl || !!actions.cardSensitiveDetails
+                !!actions.cardDetailsImageUrl ||
+                !!actions.cardDetailsHostedPageUrl ||
+                !!actions.cardSensitiveDetails
               }
             />
           </>

@@ -3,14 +3,10 @@ import React, {
   useState,
   useCallback,
   useRef,
-  useContext,
   useMemo,
 } from 'react';
 import { Alert, Animated, Dimensions, Keyboard, TextInput } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   KeyboardAwareScrollView,
@@ -74,6 +70,8 @@ import {
   TextField,
   TextVariant,
   TitleStandard,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Authentication } from '../../../core';
@@ -89,12 +87,6 @@ import { useOnboardingLoadingStallTracker } from '../../../util/onboarding/hooks
 import { ONBOARDING_LOADING_STALL_SCREEN } from '../../../util/onboarding/onboardingLoadingStallTracking';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { selectWalletSetupCompletedAttributionAnalyticsProps } from '../../../selectors/attribution';
-import { ToastContext } from '../../../component-library/components/Toast/Toast.context';
-import { ToastVariants } from '../../../component-library/components/Toast/Toast.types';
-import {
-  IconName as ToastIconName,
-  IconColor as ToastIconColor,
-} from '../../../component-library/components/Icons/Icon';
 import { SRP_LENGTHS, SPACE_CHAR, PASSCODE_NOT_SET_ERROR } from './constant';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import {
@@ -115,7 +107,7 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import SrpInputGrid, { SrpInputGridRef } from '../../UI/SrpInputGrid';
 import SrpWordSuggestions from '../../UI/SrpWordSuggestions';
-import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
+import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
 import {
   selectQrSyncImportMnemonic,
   selectQrSyncImportSummary,
@@ -255,12 +247,11 @@ const ImportFromSecretRecoveryPhrase = () => {
   );
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const { top: safeAreaTop, bottom: safeAreaBottom } = useSafeAreaInsets();
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
 
-  const { toastRef } = useContext(ToastContext);
   const passwordSetupAttemptTraceCtxRef = useRef<TraceContext | null>(null);
 
   const [password, setPassword] = useState('');
@@ -535,14 +526,11 @@ const ImportFromSecretRecoveryPhrase = () => {
       .filter((item) => item !== '');
     const phrase = trimmedWords.join(SPACE_CHAR);
     if (!SRP_LENGTHS.includes(trimmedWords.length)) {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('import_from_seed.seed_phrase_length_error') },
-        ],
+      toast({
+        title: strings('import_from_seed.seed_phrase_length_error'),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        iconName: ToastIconName.Error,
-        iconColor: ToastIconColor.Error,
+        showCloseButton: false,
       });
       return false;
     }
@@ -721,17 +709,48 @@ const ImportFromSecretRecoveryPhrase = () => {
         },
       ],
     });
+    const optinMetricsParams = {
+      accountType: AccountType.Imported,
+      successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+    };
     endTrace({ name: TraceName.OnboardingSRPAccountImportTime });
     endTrace({ name: TraceName.OnboardingExistingSrpImport });
     endTrace({ name: TraceName.OnboardingJourneyOverall });
 
-    if (isMetricsEnabled()) {
+    // QR sync opens Import SRP on AppFlow (alongside AddDevice / scanner).
+    // OptinMetrics and SuccessFlow live under OnboardingNav, so resetting this
+    // navigator to those names is a no-op and leaves the password screen up.
+    if (isQrSyncImport) {
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: Routes.ONBOARDING.ROOT_NAV,
+            params: {
+              screen: Routes.ONBOARDING.NAV,
+              params: isMetricsEnabled()
+                ? {
+                    screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                    params: {
+                      screen: Routes.ONBOARDING.SUCCESS,
+                      params: {
+                        successFlow:
+                          ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                      },
+                    },
+                  }
+                : {
+                    screen: Routes.ONBOARDING.OPTIN_METRICS,
+                    params: optinMetricsParams,
+                  },
+            },
+          },
+        ],
+      });
+    } else if (isMetricsEnabled()) {
       navigation.dispatch(resetAction);
     } else {
-      navigation.navigate('OptinMetrics', {
-        accountType: AccountType.Imported,
-        successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
-      });
+      navigation.navigate('OptinMetrics', optinMetricsParams);
     }
   };
 
@@ -842,7 +861,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                         'import_from_seed.enter_your_secret_recovery_phrase',
                       )}
                     </Text>
-                    {!isAddDeviceSyncEnabled && (
+                    {!isQrSyncEnabled && (
                       <ButtonIcon
                         iconName={IconName.Info}
                         iconProps={{
@@ -991,12 +1010,15 @@ const ImportFromSecretRecoveryPhrase = () => {
           )}
         </Animated.View>
       </KeyboardAwareScrollView>
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
-        style={tw.style('w-full bg-default')}
+      {/*
+        Figma QR-sync import summary: 16px below the CTA, then the home-
+        indicator inset (WalletRecoveryPassword uses the same pattern).
+      */}
+      <Box
+        className="w-full bg-default pt-2"
+        style={{ paddingBottom: safeAreaBottom + 16 }}
       >
         <FooterGlass
-          twClassName="py-2"
           primaryButtonProps={
             currentStep === 1
               ? {
@@ -1028,7 +1050,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                   }
           }
         />
-      </SafeAreaView>
+      </Box>
       {currentStep === 0 && isKeyboardVisible && (
         <KeyboardStickyView
           offset={{ closed: 0, opened: 0 }}

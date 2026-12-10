@@ -105,7 +105,7 @@ const GRADIENT_END = { x: 0.5, y: 1 };
 // pill, so it takes the button text color.
 const SPINNER_PROPS = {
   spinnerIconProps: {
-    twClassName: `text-[${VBA_SPLASH_THEME.buttonText}]`,
+    className: `text-[${VBA_SPLASH_THEME.buttonText}]`,
     testID: VbaSplashSelectorsIDs.CTA_SPINNER,
   },
 };

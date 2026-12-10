@@ -67,6 +67,15 @@ concurrency:
 
 permissions: {}
 
+# Coverage is only consumed on pull_request and push runs: the coverage merge,
+# SonarCloud and Codecov jobs are all gated on
+# github.event_name != 'merge_group' (MMQA-2679), so merge queue runs skip the
+# expensive collection. The Jest jobs append $JEST_COVERAGE_FLAG, empty except
+# on merge_group, where Jest's --coverage=false overrides jest.config.js
+# collectCoverage and the yarn scripts' --coverage.
+env:
+  JEST_COVERAGE_FLAG: ${{ github.event_name == 'merge_group' && '--coverage=false' || '' }}
+
 jobs:
   get_requirements:
     name: Get workflow and job requirements
@@ -460,7 +469,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: yarn
+          package-manager-cache: false
       - name: Install Yarn dependencies with retry
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
         with:
@@ -1088,6 +1097,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      pages: write
     uses: ./.github/workflows/deploy-platform-api-docs.yml
 
   # Warms the Namespace cache volume before test shards run. On non-Namespace
@@ -1198,14 +1208,18 @@ jobs:
       # in sync with the length of matrix.shard
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
+        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
         env:
           NODE_OPTIONS: --max_old_space_size=12288
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-unit-${{ matrix.shard }}.json
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-unit-${{ matrix.shard }}.json
+          fi
           cp tests/results/unit-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/unit-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
@@ -1510,6 +1524,7 @@ jobs:
         run: |
           yarn test:view:ci \
             --shard=${{ matrix.shard }}/6 \
+            ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
         env:
@@ -1518,7 +1533,11 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-cv-${{ matrix.shard }}.json
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-cv-${{ matrix.shard }}.json
+          fi
           cp tests/results/cv-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/cv-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
@@ -1698,6 +1717,7 @@ jobs:
         run: |
           yarn test:integration:ci \
             --shard=${{ matrix.shard }}/2 \
+            ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json
         env:
@@ -1706,7 +1726,11 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-integration-${{ matrix.shard }}.json
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-integration-${{ matrix.shard }}.json
+          fi
           cp tests/results/integration-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/integration-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json

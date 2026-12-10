@@ -1,8 +1,12 @@
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { addBreadcrumb } from '@sentry/react-native';
 import Logger from '../../../../util/Logger';
-import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
+import {
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import { useUnrealizedPnL } from './useUnrealizedPnL';
 import { UnrealizedPnL } from '../types';
 
@@ -28,6 +32,12 @@ jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
   },
 }));
 
+// Edge blocks are reported as breadcrumbs behind `analytics.isEnabled()`, which
+// lazily requires the real Engine and its whole controller graph.
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => true) },
+}));
+
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PredictController: {
@@ -51,7 +61,7 @@ jest.mock('../../../../core/Engine', () => ({
 
 const createWrapper = () => {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { gcTime: 0, retry: false } },
   });
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
@@ -67,6 +77,10 @@ describe('useUnrealizedPnL', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
   });
 
   it('does not fetch when enabled is false', () => {
@@ -168,6 +182,9 @@ describe('useUnrealizedPnL', () => {
     });
 
     expect(loggerErrorSpy).not.toHaveBeenCalled();
+    expect(addBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'predict.network' }),
+    );
     loggerErrorSpy.mockRestore();
   });
 });

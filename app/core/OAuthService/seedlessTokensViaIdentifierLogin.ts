@@ -45,10 +45,10 @@ export interface IdentifierLoginTokens {
   userId: string;
   accountName?: string;
   /**
-   * Key-bound session from the same login, without `seedlessAuthData`. Meant
-   * for `MfaRecoveryController.getRecoverySecret` once recovery with MFA
-   * factors is wired; social login does not use it yet. It holds ephemeral
-   * private keys and expires minutes after login, so do not persist it.
+   * Key-bound session from the same login, without `seedlessAuthData`. Used
+   * for `MfaRecoveryController.getRecoverySecret` reads through the identifier
+   * session cache. It holds ephemeral private keys and expires minutes after
+   * login, so do not persist it.
    */
   recoverySession: Omit<IdentifierSession, 'seedlessAuthData'>;
 }

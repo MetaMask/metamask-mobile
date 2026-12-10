@@ -1,4 +1,9 @@
-import { TransactionStatus } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  TransactionType,
+} from '@metamask/transaction-controller';
+import { makeDepositTransferTx } from './testUtils';
+import { findMatchingDepositTransaction } from './reconcileDepositTransfer';
 import {
   BASE_DEPOSIT_NETWORK,
   BASE_SEPOLIA_DEPOSIT_NETWORK,
@@ -601,6 +606,45 @@ describe('payDeposit', () => {
     expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
   });
 
+  it('keeps the deposit open across a lost publish response and a second payment attempt', async () => {
+    const deposit = awaitingTransfer();
+    const { deps, funding, executor } = setup();
+    const tx = makeDepositTransferTx(deposit, {
+      type: TransactionType.predictKalshiDeposit,
+      hash: undefined,
+      status: TransactionStatus.signed,
+      rawTx: '0x02f8',
+    });
+    deps.findExistingTransfer = (query) => {
+      const match = findMatchingDepositTransaction({
+        ...query,
+        transactions: [tx],
+      });
+      return match?.kind === 'pending'
+        ? {
+            kind: 'pending',
+            status: tx.status,
+            wait: async () => {
+              tx.status = TransactionStatus.failed;
+              throw new Error('Publish response lost');
+            },
+          }
+        : match;
+    };
+
+    await expect(payDeposit(deps, deposit, AMOUNT)).resolves.toEqual({
+      kind: 'in_progress',
+      deposit,
+    });
+    await expect(payDeposit(deps, deposit, AMOUNT)).resolves.toEqual({
+      kind: 'in_progress',
+      deposit,
+    });
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+  });
+
   it('refuses and cancels an unapproved pending transfer when the plan has two minutes or less left', async () => {
     const deposit = awaitingTransfer({
       planExpiresAt: '2026-11-13T12:01:30.000Z',
@@ -694,6 +738,7 @@ describe('canReuseClientOperationId', () => {
     PredictErrorCode.DEPOSIT_FAILED,
     PredictErrorCode.DEPOSIT_MISMATCH,
     PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
+    PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
   ])('makes a new ID after a prepare refused with %s', (code) => {
     expect(canReuseClientOperationId(failedPrepare(code))).toBe(false);
   });

@@ -374,6 +374,30 @@ export interface PredictVenueHome {
   sections: readonly PredictHomeSection[];
 }
 
+/**
+ * One location rule of a Venue catalog's `restrictions`. A rule matches a
+ * location when the countries are equal and, if the rule has a `region`, the
+ * regions are equal. See `venueRestrictions/evaluateVenueRestrictions.ts` for
+ * how rules combine.
+ */
+export type PredictVenueRestriction =
+  | {
+      /** Allow rules cover whole countries only. */
+      effect: 'allow';
+      /** ISO 3166-1 alpha-2, upper case: `US`. */
+      country: string;
+    }
+  | {
+      effect: 'deny';
+      country: string;
+      /** ISO 3166-2, upper case, prefixed by `country`: `US-UT`. Absent means
+       * the whole country. */
+      region?: string;
+      /** Event Category IDs the rule blocks. Absent means every Market of
+       * the Venue. Never empty. */
+      categories?: readonly string[];
+    };
+
 /** The support part of a Venue descriptor: the wire shape of the Venue
  * catalog (`GET /v1/venues/{venueId}/catalog`). */
 export interface PredictVenueCatalog {
@@ -391,6 +415,9 @@ export interface PredictVenueCatalog {
   /** PredictNext Home's sections. Undefined when the catalog serves no
    * usable `home`, and Home then shows no Feed sections. */
   home?: PredictVenueHome;
+  /** Where the Venue can be traded, in catalog order. Empty when the
+   * catalog serves none, and then no location is blocked. */
+  restrictions: readonly PredictVenueRestriction[];
 }
 
 export interface PredictBalance {
@@ -582,7 +609,7 @@ interface PredictOrderReceiptBase {
   venueOrderId: string | null;
   /** Average fill price in [0, 1]; null until the Venue reports fills. */
   averageFillPrice: PredictDecimal | null;
-  /** Fees charged for the fills; null until the Venue reports fills. */
+  /** Legacy fee for the fills; null until the Venue reports fills. */
   fee: PredictAmount | null;
 }
 
@@ -593,8 +620,12 @@ export interface PredictBuyOrderReceipt extends PredictOrderReceiptBase {
   requestedMaxSpend: PredictAmount;
   /** Contracts actually filled; null until the Venue reports fills. */
   filledContracts: PredictAmount | null;
-  /** Total debit actually incurred; null until the Venue reports fills. */
+  /** Fill cost before fees; null until the Venue reports fills. */
   actualSpend: PredictAmount | null;
+  /** Full debit including the charged fee; absent without the unrounded fill cost or fee. */
+  actualDebit?: PredictAmount;
+  /** Fee charged by the venue, when known. */
+  chargedFee?: PredictAmount;
   /** Settlement value of the filled contracts; null for zero fills. */
   payoutExposure: PredictAmount | null;
 }
@@ -639,9 +670,13 @@ export type PredictWithdrawMode = 'fixed' | 'sweep_all';
 export type PredictWithdrawNetwork = 'base';
 
 /** Where the payout destination came from: the sandbox wallet this client
- * registered during demo setup, or a binding the Venue itself reported. A
+ * registered during demo setup, the wallet the user registered with the
+ * venue during production setup, or a binding the Venue itself reported. A
  * destination is always read-only; the phone never supplies one. */
-export type PredictWithdrawDestinationSource = 'configured_demo' | 'venue';
+export type PredictWithdrawDestinationSource =
+  | 'configured_demo'
+  | 'venue'
+  | 'registered';
 
 export interface PredictWithdrawDestination {
   address: string;
@@ -832,10 +867,13 @@ export interface PredictTradeEntry extends PredictActivityEntryBase {
   action: 'buy' | 'sell';
   /** Fee-exclusive VWAP of the Order's Fills. */
   price: PredictDecimal;
-  /** Balance movement: a buy's debit including the fee, a sell's credit net
-   * of it. */
+  /** A buy's fill cost plus the legacy fee, or a sell's proceeds net of it. */
   amount: PredictAmount;
   fee: PredictAmount;
+  /** Buy only: full debit against the venue balance, when known. */
+  actualDebit?: PredictAmount;
+  /** Buy only: fee charged by the venue, when known. */
+  chargedFee?: PredictAmount;
   /** Sells only: `amount` minus the cost basis of the sold shares. Absent on
    * buys, and when that cost basis cannot be established. */
   realizedPnl?: PredictSignedAmount;
@@ -897,6 +935,9 @@ export type PredictDepositStatus =
 /** A `0x`-prefixed EVM address or transaction hash. */
 export type PredictHex = `0x${string}`;
 
+/** An unknown wire value is kept distinct from a missing signature type. */
+export type PredictDepositSignatureType = 'JWT' | 'unsupported';
+
 /**
  * The Funding Plan: send exactly `amount` of the token at `tokenContract` on
  * `chainId` to `depositAddress` before `planExpiresAt`. Typed fields only,
@@ -910,6 +951,11 @@ export interface PredictFundingPlan {
   amount: PredictAmount;
   depositAddress: PredictHex;
   planExpiresAt: PredictTimestamp;
+  /** The venue's deposit ID, not Predict's operation ID. */
+  venueDepositId?: string | null;
+  /** The compact JWS for this destination, unchanged from the venue. */
+  signature?: string | null;
+  signatureType?: PredictDepositSignatureType | null;
 }
 
 /**

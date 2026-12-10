@@ -8,13 +8,11 @@ import {
 } from '@testing-library/react-native';
 import React, { useCallback } from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
-import { Text } from '@metamask/design-system-react-native';
+import { Text, toast } from '@metamask/design-system-react-native';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { SafeAreaProvider, Metrics } from 'react-native-safe-area-context';
 import type { ReactTestInstance } from 'react-test-renderer';
-import { ButtonVariants } from '../../../../../component-library/components/Buttons/Button';
 import Engine from '../../../../../core/Engine';
-import ToastService from '../../../../../core/ToastService';
 import {
   clearPostTradeShareSession,
   getPostTradeShareSession,
@@ -526,11 +524,18 @@ jest.mock(
   }),
 );
 
+const mockRejectOnLeave = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../../../Views/confirmations/hooks/useConfirmActions', () => ({
   useConfirmActions: jest.fn(() => ({
     onConfirm: jest.fn(),
-    onReject: jest.fn().mockResolvedValue(undefined),
+    onReject: mockRejectOnLeave,
   })),
+}));
+
+const mockUseInitPerpsPaymentToken = jest.fn();
+jest.mock('./useInitPerpsPaymentToken', () => ({
+  useInitPerpsPaymentToken: (...args: unknown[]) =>
+    mockUseInitPerpsPaymentToken(...args),
 }));
 
 const mockRejectBeforeForm = jest.fn().mockResolvedValue(undefined);
@@ -1177,6 +1182,7 @@ jest.mock('../../hooks/usePerpsMaxSlippage', () => ({
 // Test setup
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
+const mockNavDispatch = jest.fn();
 const mockParentGoBack = jest.fn();
 const mockParentCanGoBack = jest.fn(() => true);
 
@@ -1498,6 +1504,7 @@ describe('PerpsOrderView', () => {
     (useNavigation as jest.Mock).mockReturnValue({
       navigate: mockNavigate,
       goBack: mockGoBack,
+      dispatch: mockNavDispatch,
       getParent: () => ({
         canGoBack: mockParentCanGoBack,
         goBack: mockParentGoBack,
@@ -1623,6 +1630,144 @@ describe('PerpsOrderView', () => {
       data: { success: false, reason: 'dismissed_before_interactive' },
     });
     expect(mockRejectBeforeForm).toHaveBeenCalledWith(undefined, true);
+  });
+
+  describe('venue-balance order (Lighter)', () => {
+    it('does not reject an unrelated approval when dismissed before the form mounts', () => {
+      jest.mocked(global.requestAnimationFrame).mockImplementation(() => 1);
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      const { unmount } = render(<PerpsOrderView />, { wrapper: TestWrapper });
+      unmount();
+
+      expect(mockRejectBeforeForm).not.toHaveBeenCalled();
+    });
+
+    it('skips pay-token setup, Money Account selection and approval rejection', () => {
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      const { unmount } = render(<PerpsOrderView />, { wrapper: TestWrapper });
+      unmount();
+
+      expect(mockUseInitPerpsPaymentToken).toHaveBeenCalledWith(
+        expect.any(String),
+        { disabled: true },
+      );
+      expect(mockUseMoneyAccountDepositAndOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ disable: true }),
+      );
+      expect(mockRejectOnLeave).not.toHaveBeenCalled();
+    });
+
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'validates the order against the %s venue',
+      (providerId) => {
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(usePerpsOrderValidation).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'quotes fees and liquidation price on the %s venue',
+      (providerId) => {
+        const { usePerpsOrderFees } = jest.requireMock<{
+          usePerpsOrderFees: jest.Mock;
+        }>('../../hooks');
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(usePerpsOrderFees).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+        expect(usePerpsLiquidationPrice).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
+    it('reads market data for the order venue', () => {
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+      expect(usePerpsMarketData).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: 'lighter' }),
+      );
+    });
+
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'routes the placed order to the %s venue',
+      async (providerId) => {
+        useTradeSheetRoute({ providerId, useBottomSheet: false });
+        const mockPlaceOrder = jest.fn().mockResolvedValue({ success: true });
+        (usePerpsOrderExecution as jest.Mock).mockReturnValue({
+          placeOrder: mockPlaceOrder,
+          isPlacing: false,
+        });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+        const placeOrderButton = await screen.findByTestId(
+          PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
+        );
+        await act(async () => {
+          fireEvent.press(placeOrderButton);
+        });
+
+        await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalled());
+        expect(mockPlaceOrder).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
+    it.each([
+      ['lighter', false],
+      ['hyperliquid', true],
+    ] as const)(
+      'with an unrelated pending transaction, %s shows Pay with: %s',
+      (providerId, showsPayWith) => {
+        mockTradeWithAnyTokenEnabled = true;
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(getMockTradeScreenProps().showPayWith).toBe(showsPayWith);
+      },
+    );
+
+    it('does not bind or prefill an unrelated pending transaction', () => {
+      const { useTransactionCustomAmount } = jest.requireMock<{
+        useTransactionCustomAmount: jest.Mock;
+      }>(
+        '../../../../Views/confirmations/hooks/transactions/useTransactionCustomAmount',
+      );
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+      expect(useTransactionCustomAmount).toHaveBeenCalledWith(
+        expect.objectContaining({ disableDepositPrefill: true }),
+      );
+    });
+
+    it('keeps pay-token setup and approval rejection for HyperLiquid', () => {
+      useTradeSheetRoute({ providerId: 'hyperliquid' });
+
+      const { unmount } = render(<PerpsOrderView />, { wrapper: TestWrapper });
+      unmount();
+
+      expect(mockUseInitPerpsPaymentToken).toHaveBeenCalledWith(
+        expect.any(String),
+        { disabled: false },
+      );
+      expect(mockRejectOnLeave).toHaveBeenCalledWith(undefined, true);
+    });
   });
 
   it('keeps the order view span open across re-renders before data is ready', () => {
@@ -2358,6 +2503,29 @@ describe('PerpsOrderView', () => {
     await act(async () => resolveOrder({ success: true }));
   });
 
+  it('returns to the market page on the exchange the order went to', async () => {
+    const placeOrder = jest.fn().mockResolvedValue({ success: true });
+    (usePerpsOrderExecution as jest.Mock).mockReturnValue({
+      placeOrder,
+      isPlacing: false,
+      error: undefined,
+    });
+    useTradeSheetRoute({ providerId: 'lighter' });
+    render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+    await act(async () => {
+      await getMockTradeScreenProps().onSubmit();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PERPS.ROOT,
+      expect.objectContaining({
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({ providerId: 'lighter' }),
+      }),
+    );
+  });
+
   it('dismisses the Trade sheet back to the presenting screen when stayOnCurrentScreen is set', async () => {
     const placeOrder = jest.fn().mockResolvedValue({ success: true });
     (usePerpsOrderExecution as jest.Mock).mockReturnValue({
@@ -2581,24 +2749,19 @@ describe('PerpsOrderView', () => {
     const flushAsync = () =>
       new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-    // The deposit tracker and the order view share the ToastService ref.
-    const closeToast = jest.fn();
     beforeEach(() => {
-      closeToast.mockClear();
+      jest.mocked(toast.dismiss).mockClear();
       clearPostTradeShareSession();
-      ToastService.toastRef = {
-        current: { closeToast },
-      } as unknown as typeof ToastService.toastRef;
     });
     afterEach(() => {
       clearPostTradeShareSession();
-      ToastService.resetForTesting();
     });
 
     const arrangeDepositFlow = (options?: {
       validationPending?: boolean;
       stayOnCurrentScreen?: boolean;
       copyTradeOrigin?: { commentId: string; asset: string };
+      routeParams?: Record<string, unknown>;
     }) => {
       mockTradeWithAnyTokenEnabled = true;
       mockUseIsPerpsBalanceSelected.mockReturnValue(false);
@@ -2652,6 +2815,7 @@ describe('PerpsOrderView', () => {
       });
 
       useTradeSheetRoute({
+        ...options?.routeParams,
         ...(options?.stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
         ...(options?.copyTradeOrigin
           ? { copyTradeOrigin: options.copyTradeOrigin }
@@ -2704,6 +2868,24 @@ describe('PerpsOrderView', () => {
       expect(onConfirm).toHaveBeenCalledTimes(1);
       expect(handleDepositConfirm).toHaveBeenCalledTimes(1);
       expect(placeOrder).not.toHaveBeenCalled();
+    });
+
+    it('returns to the market on the exchange the order went to after a deposit from token details', async () => {
+      const { submit, settleConfirm } = arrangeDepositFlow({
+        routeParams: { fromTokenDetails: true, providerId: 'hyperliquid' },
+      });
+
+      await submit();
+      await settleConfirm();
+
+      expect(mockNavDispatch).toHaveBeenCalledTimes(1);
+      const action = mockNavDispatch.mock.calls[0][0];
+      expect(action.payload.routes[0]).toEqual(
+        expect.objectContaining({
+          name: Routes.PERPS.MARKET_DETAILS,
+          params: expect.objectContaining({ providerId: 'hyperliquid' }),
+        }),
+      );
     });
 
     it('releases the lock after a failed confirmation so the trader can retry', async () => {
@@ -2910,7 +3092,7 @@ describe('PerpsOrderView', () => {
 
       expect(placeOrder).toHaveBeenCalledTimes(1);
       expect(getPostTradeShareSession()?.product).toBe('perps');
-      expect(closeToast).toHaveBeenCalledTimes(1);
+      expect(toast.dismiss).toHaveBeenCalledTimes(1);
       expect(
         toasts.PerpsToastOptions.orderManagement.market.submitted,
       ).not.toHaveBeenCalled();
@@ -2930,7 +3112,7 @@ describe('PerpsOrderView', () => {
       expect(
         toasts.PerpsToastOptions.orderManagement.market.submitted,
       ).toHaveBeenCalledTimes(1);
-      expect(closeToast).not.toHaveBeenCalled();
+      expect(toast.dismiss).not.toHaveBeenCalled();
     });
 
     // Confirming deletes the approval request, which unmounts this view while
@@ -7860,7 +8042,6 @@ describe('PerpsOrderView', () => {
 
     afterEach(() => {
       clearPostTradeShareSession();
-      ToastService.resetForTesting();
       mockCanShareCopyTrade.mockReturnValue(true);
       applyDefaultHookMocks();
     });
@@ -7939,10 +8120,7 @@ describe('PerpsOrderView', () => {
     });
 
     it('does not close any toast when a copied market order opens the share sheet outside a deposit', async () => {
-      const closeToast = jest.fn();
-      ToastService.toastRef = {
-        current: { closeToast },
-      } as unknown as typeof ToastService.toastRef;
+      jest.mocked(toast.dismiss).mockClear();
       (usePerpsOrderExecution as jest.Mock).mockReturnValue({
         placeOrder: jest.fn().mockResolvedValue({ success: true }),
         isPlacing: false,
@@ -7958,7 +8136,7 @@ describe('PerpsOrderView', () => {
       });
 
       expect(getPostTradeShareSession()?.status).toBe('pending');
-      expect(closeToast).not.toHaveBeenCalled();
+      expect(toast.dismiss).not.toHaveBeenCalled();
     });
 
     it('keeps the normal toasts for a copied market order below $10 position size', async () => {
@@ -8231,12 +8409,11 @@ describe('PerpsOrderView', () => {
       await fill();
 
       const toast = showToast.mock.calls.at(-1)?.[0];
-      expect(toast.closeButtonOptions.variant).toBe(ButtonVariants.Link);
-      expect(toast.closeButtonOptions.label).toBe(
+      expect(toast.actionButtonLabel).toBe(
         'social_leaderboard.post_trade_share.post_to_feed',
       );
 
-      toast.closeButtonOptions.onPress();
+      toast.actionButtonOnPress();
 
       expect(openPostTradeComposer).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -8315,7 +8492,7 @@ describe('PerpsOrderView', () => {
 
       expect(showToast).toHaveBeenCalled();
       expect(
-        showToast.mock.calls.at(-1)?.[0]?.closeButtonOptions,
+        showToast.mock.calls.at(-1)?.[0]?.actionButtonLabel,
       ).toBeUndefined();
     });
   });

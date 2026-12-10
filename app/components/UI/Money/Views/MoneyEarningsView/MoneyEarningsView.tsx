@@ -151,7 +151,7 @@ const MoneyEarningsView = (): React.ReactElement => {
         </Box>
       ) : null}
       {activeTab === 'apy' ? (
-        <Box testID={MoneyEarningsViewTestIds.APY_PANEL} twClassName="flex-1">
+        <Box testID={MoneyEarningsViewTestIds.APY_PANEL} className="flex-1">
           <ApyTab
             animationsEnabled={animationsEnabled}
             isScreenTransitionComplete={isScreenTransitionComplete}

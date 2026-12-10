@@ -19,6 +19,8 @@ import {
   setDestToken,
   setSourceToken,
 } from '../../../../../core/redux/slices/bridge';
+import { updateBgState } from '../../../../../core/redux/slices/engine';
+import { selectSourceWalletAddress } from '../../../../../selectors/bridge';
 import { Hex } from '@metamask/utils';
 import type { BridgeRouteParams } from '../../hooks/useSwapBridgeNavigation';
 import { createBridgeTestState } from '../../testUtils';
@@ -51,7 +53,7 @@ import { useABTest } from '../../../../../hooks/useABTest';
 import { Button } from '@metamask/design-system-react-native';
 import { FEATURE_FLAG_NAME } from '../../../../../selectors/featureFlagController/rwa';
 import { BridgeSessionProvider } from '../../providers/BridgeSessionProvider';
-import { BridgeTabKey } from './BridgeView.constants';
+import { BridgeTabKey, DEBOUNCE_WAIT } from './BridgeView.constants';
 import BridgeViewContent from '.';
 import { OrdersTabsSelectorsIDs } from '../../components/OrdersTabs/OrdersTabs.testIds';
 
@@ -291,6 +293,10 @@ jest.mock('../../hooks/useLatestBalance', () => ({
   }),
 }));
 
+jest.mock('../../hooks/useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
+}));
+
 jest.mock('../../hooks/useBridgeQuoteData', () => ({
   useBridgeQuoteData: jest
     .fn()
@@ -341,6 +347,21 @@ jest.mock('../../hooks/useBridgeQuoteData/BridgeQuoteDataContext', () => {
 jest.mock('../../../../../util/address', () => ({
   ...jest.requireActual('../../../../../util/address'),
   isHardwareAccount: jest.fn(),
+}));
+
+jest.mock('../../../../../core/HardwareWallet', () => ({
+  useHardwareWallet: () => ({
+    ensureDeviceReady: jest.fn(),
+    setPendingOperationAddress: jest.fn(),
+    showHardwareWalletError: jest.fn(),
+  }),
+  isUserCancellation: jest.fn(
+    (err: unknown) => err instanceof Error && err.name === 'UserCancellation',
+  ),
+}));
+
+jest.mock('../../../../../core/HardwareWallet/helpers', () => ({
+  getDeviceIdForAddress: jest.fn(),
 }));
 
 jest.mock('../../../HardwareWallet/Swaps/useHwConnectionMonitoring', () => ({
@@ -1618,6 +1639,96 @@ describe('BridgeView', () => {
       });
     });
 
+    describe('get new quote from the footer', () => {
+      // Fake timers also replace the frozen global Date.now mock, which would
+      // otherwise keep lodash debounce from ever firing.
+      beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00.000Z') });
+        jest
+          .mocked(selectSourceWalletAddress)
+          .mockReturnValue('0x1234567890123456789012345678901234567890');
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+        jest.mocked(selectSourceWalletAddress).mockReset();
+        delete (Engine as { state?: unknown }).state;
+      });
+
+      it('requests a new quote after the reset hides the footer', async () => {
+        const testState = createBridgeTestState({
+          bridgeControllerOverrides: {
+            quotesLoadingStatus: RequestStatus.FETCHED,
+            quotes: [mockQuoteWithMetadata],
+            quotesLastFetched: Date.now(),
+          },
+          bridgeReducerOverrides: {
+            sourceAmount: '1.0',
+          },
+        });
+        let quoteData = {
+          ...mockUseBridgeQuoteData,
+          isLoading: false,
+          activeQuote: mockQuoteWithMetadata,
+          isExpired: true,
+          willRefresh: false,
+          needsNewQuote: true,
+        };
+        jest
+          .mocked(useBridgeQuoteData as unknown as jest.Mock)
+          .mockImplementation(() => quoteData);
+        const updateBridgeQuoteRequestParams = jest.mocked(
+          Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+        );
+
+        const rendered = renderScreen(
+          BridgeView,
+          { name: Routes.BRIDGE.ROOT },
+          { state: testState },
+        );
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalled();
+        updateBridgeQuoteRequestParams.mockClear();
+
+        fireEvent.press(
+          rendered.getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+        );
+        expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
+
+        // The cleared controller state reaches Redux: nothing is expired,
+        // loading or quoted, so the footer renders nothing.
+        quoteData = {
+          ...quoteData,
+          activeQuote: null as unknown as typeof mockQuoteWithMetadata,
+          isExpired: false,
+          needsNewQuote: false,
+        };
+        Object.assign(Engine, {
+          state: {
+            BridgeController: createBridgeTestState({
+              bridgeControllerOverrides: {
+                quotes: [],
+                quotesLastFetched: null,
+              },
+            }).engine.backgroundState.BridgeController,
+          },
+        });
+        act(() => {
+          rendered.store.dispatch(updateBgState({ key: 'BridgeController' }));
+        });
+        expect(
+          rendered.queryByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+        ).not.toBeOnTheScreen();
+
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('does not navigate to QuoteExpiredModal when quote expires with refresh', async () => {
       jest
         .mocked(useBridgeQuoteData as unknown as jest.Mock)
@@ -2543,11 +2654,7 @@ describe('BridgeView', () => {
     it('disables submit when wallet address is not available', async () => {
       const mockQuote = mockQuoteWithMetadata;
 
-      // Mock selectSourceWalletAddress to return undefined
-      const { selectSourceWalletAddress } = jest.requireMock(
-        '../../../../../selectors/bridge',
-      );
-      selectSourceWalletAddress.mockReturnValueOnce(undefined);
+      jest.mocked(selectSourceWalletAddress).mockReturnValueOnce(undefined);
 
       const testState = createBridgeTestState({
         bridgeControllerOverrides: {
@@ -2586,9 +2693,9 @@ describe('BridgeView', () => {
       });
 
       // Restore the mock for other tests
-      selectSourceWalletAddress.mockReturnValue(
-        '0x1234567890123456789012345678901234567890',
-      );
+      jest
+        .mocked(selectSourceWalletAddress)
+        .mockReturnValue('0x1234567890123456789012345678901234567890');
     });
   });
 

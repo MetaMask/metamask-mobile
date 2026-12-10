@@ -231,6 +231,8 @@ export const getPerpsMarketRowItemSelector = {
     `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-badge`,
   addButton: (symbol: string) =>
     `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-add-button`,
+  removeButton: (symbol: string) =>
+    `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-remove-button`,
 };
 
 // ========================================
@@ -296,7 +298,9 @@ export const PerpsAmountDisplaySelectorsIDs = {
 // ========================================
 
 export const PerpsHomeViewSelectorsIDs = {
+  SETTINGS_BUTTON: 'perps-home-settings-button',
   AVAILABLE_BALANCE_BUTTON: 'perps-home-available-balance-button',
+  BALANCE_BUTTON: 'perps-home-balance-button',
   AVAILABLE_BALANCE_CHEVRON: 'perps-home-available-balance-chevron',
   CROSS_MARGIN_RATIO_BANNER: 'perps-home-cross-margin-ratio-banner',
   SUPPORT_BUTTON: 'perps-home-support-button',
@@ -933,16 +937,6 @@ export const PerpsTestnetToggleSelectorsIDs = {
 };
 
 // ========================================
-// PERPS PROVIDER TOGGLE SELECTORS
-// ========================================
-
-export const PerpsProviderToggleSelectorsIDs = {
-  ROOT: 'perps-provider-toggle-root',
-  SWITCH: 'perps-provider-toggle-switch',
-  LOADING_INDICATOR: 'perps-provider-toggle-loading-indicator',
-};
-
-// ========================================
 // PERPS TRANSACTION SELECTORS
 // ========================================
 
@@ -1033,6 +1027,22 @@ export const PerpsBalanceBottomSheetSelectorsIDs = {
   CROSS_MARGIN_USAGE_VALUE:
     'perps-balance-bottom-sheet-cross-margin-usage-value',
 };
+
+/** Per-exchange row of the balance breakdown sheet, keyed by provider id. */
+export const getPerpsBalanceVenueSelector = {
+  row: (providerId: string) => `perps-balance-venue-row-${providerId}`,
+  defaultTag: (providerId: string) =>
+    `perps-balance-venue-default-${providerId}`,
+  balance: (providerId: string) => `perps-balance-venue-balance-${providerId}`,
+  error: (providerId: string) => `perps-balance-venue-error-${providerId}`,
+  withdraw: (providerId: string) =>
+    `perps-balance-venue-withdraw-${providerId}`,
+  deposit: (providerId: string) => `perps-balance-venue-deposit-${providerId}`,
+};
+
+/** Venue badge on the Perps home position card at `index`. */
+export const getPerpsHomePositionCardVenueBadgeSelector = (index: number) =>
+  `${PerpsHomeViewSelectorsIDs.POSITION_CARD}-${index}-logo-venue-badge`;
 
 /** Tappable label of a cross margin summary row, keyed by its tooltip key. */
 export const getPerpsCrossMarginSummaryLabelSelector = (tooltipKey: string) =>
@@ -1566,7 +1576,6 @@ export const PerpsFlipPositionConfirmSheetSelectorsIDs = {
 // ========================================
 
 export const PerpsModeToggleSelectorsIDs = {
-  CONTAINER: 'perps-mode-toggle',
   LITE_SEGMENT: 'perps-mode-toggle-lite',
   PRO_SEGMENT: 'perps-mode-toggle-pro',
 } as const;
@@ -1581,11 +1590,6 @@ export const PerpsModeSelectionBottomSheetSelectorsIDs = {
   PRO_ICON: 'perps-mode-selection-pro-icon',
   PRO_ICON_TILE: 'perps-mode-selection-pro-icon-tile',
   SELECTED_INDICATOR: 'perps-mode-selection-selected-indicator',
-} as const;
-
-export const PerpsSelectProviderViewSelectorsIDs = {
-  SHEET: 'perps-select-provider-sheet',
-  CLOSE_BUTTON: 'perps-select-provider-sheet-close-button',
 } as const;
 
 export const PerpsTooltipViewSelectorsIDs = {

@@ -127,7 +127,7 @@ const StatColumn = ({
       {label}
     </Text>
     {isLoading ? (
-      <Skeleton hideChildren autoPlay={animate} twClassName="rounded-md">
+      <Skeleton hideChildren autoPlay={animate} className="rounded-md">
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {PLACEHOLDER_VALUE}
         </Text>
@@ -289,7 +289,7 @@ const ReferralCodeRow = ({
     <Skeleton
       hideChildren
       autoPlay={animate}
-      twClassName="w-full rounded-2xl"
+      className="w-full rounded-2xl"
       testID={TraderPreviewSheetSelectorsIDs.REFERRAL_CODE_SKELETON}
     >
       <Box className={REFERRAL_ROW_CLASS}>
@@ -492,7 +492,7 @@ const TraderPreviewSheet = () => {
             ) : (
               <Skeleton
                 autoPlay={animateSkeletons}
-                twClassName="w-14 h-14 rounded-full"
+                className="size-14 rounded-full"
                 testID={TraderPreviewSheetSelectorsIDs.HEADER_SKELETON}
               />
             )}
@@ -533,7 +533,7 @@ const TraderPreviewSheet = () => {
               <Skeleton
                 hideChildren
                 autoPlay={animateSkeletons}
-                twClassName="rounded-lg"
+                className="rounded-lg"
               >
                 <Text variant={TextVariant.HeadingLg}>
                   {PLACEHOLDER_HANDLE}
@@ -555,7 +555,7 @@ const TraderPreviewSheet = () => {
                 <Skeleton
                   hideChildren
                   autoPlay={animateSkeletons}
-                  twClassName="rounded-md"
+                  className="rounded-md"
                   testID={TraderPreviewSheetSelectorsIDs.STATS_LINE_SKELETON}
                 >
                   <Text
@@ -593,7 +593,7 @@ const TraderPreviewSheet = () => {
               ) : sharedPosition.isLoading ? (
                 <Skeleton
                   autoPlay={animateSkeletons}
-                  twClassName="w-full h-56 rounded-2xl"
+                  className="h-56 w-full rounded-2xl"
                   testID={TraderPreviewSheetSelectorsIDs.POSITION_CARD_SKELETON}
                 />
               ) : null}
@@ -612,7 +612,7 @@ const TraderPreviewSheet = () => {
       </SocialFeedSurfaceProvider>
 
       <BottomSheetFooter
-        twClassName="pb-4"
+        className="pb-4"
         primaryButtonProps={{
           children: strings('social_leaderboard.trader_preview.join'),
           size: ButtonSize.Lg,

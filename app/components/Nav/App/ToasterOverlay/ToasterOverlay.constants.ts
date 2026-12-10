@@ -23,3 +23,6 @@ export const TOAST_OVERLAY_AUTO_DISMISS_MS =
 
 export const TOASTER_FULL_WINDOW_OVERLAY_TEST_ID =
   'toaster-full-window-overlay';
+
+/** Root of the design-system toast. Only mounted while a toast is showing. */
+export const TOASTER_TOAST_TEST_ID = 'toaster-toast';

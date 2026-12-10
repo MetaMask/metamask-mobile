@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import RebateBanner, { REBATE_BANNER_TEST_ID } from './RebateBanner';
 
@@ -32,7 +33,7 @@ describe('RebateBanner', () => {
       <RebateBanner
         rebatePercent={5}
         testID="perps-rebate-banner"
-        twClassName="mb-3"
+        className="mb-3"
       />,
     );
 

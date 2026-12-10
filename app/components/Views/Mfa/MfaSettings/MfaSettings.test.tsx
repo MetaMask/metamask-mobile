@@ -7,9 +7,17 @@ import { MfaFlowError } from '../../../../util/identity/mfa/engine/errors';
 import { startMfaFlow } from '../../../../util/identity/mfa/engine/activeFlow';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { MfaSettingsSelectorsIDs } from '../Mfa.testIds';
 import MfaSettings from './MfaSettings';
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -30,40 +38,29 @@ jest.mock('../../../../util/identity/mfa/bindings', () => ({
 
 const mockStartMfaFlow = jest.mocked(startMfaFlow);
 const mockAdapter = jest.mocked(mobileMfaControllerAdapter);
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
 
 const renderSettings = (
   enrolledCredentials: EnrolledCredential[] = [],
   seedlessVault?: string,
 ) =>
-  renderWithProvider(
-    <ToastContext.Provider
-      value={{
-        toastRef: {
-          current: { showToast: mockShowToast, closeToast: jest.fn() },
-        },
-      }}
-    >
-      <MfaSettings />
-    </ToastContext.Provider>,
-    {
-      state: {
-        engine: {
-          backgroundState: {
-            ...backgroundState,
-            SeedlessOnboardingController: {
-              ...backgroundState.SeedlessOnboardingController,
-              vault: seedlessVault,
-            },
-            AuthenticationController: {
-              ...backgroundState.AuthenticationController,
-              enrolledCredentials,
-            },
+  renderWithProvider(<MfaSettings />, {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          SeedlessOnboardingController: {
+            ...backgroundState.SeedlessOnboardingController,
+            vault: seedlessVault,
+          },
+          AuthenticationController: {
+            ...backgroundState.AuthenticationController,
+            enrolledCredentials,
           },
         },
       },
     },
-  );
+  });
 
 const mockAllMethods = ['passkey', 'totp', 'email_otp'];
 const mockEmailOnly = ['email_otp'];
@@ -101,12 +98,12 @@ describe('MfaSettings', () => {
   it('says what the methods protect for each kind of wallet', () => {
     expect(
       renderSettings([]).getByText(
-        'These methods add protection to Money account transactions. They can’t recover your wallet.',
+        'These methods add protection to MetaMask Money transactions. They can’t recover your wallet.',
       ),
     ).toBeOnTheScreen();
     expect(
       renderSettings([], 'vault').getByText(
-        'These methods add protection to Money account transactions and to recovering your wallet.',
+        'These methods add protection to MetaMask Money transactions and to recovering your wallet.',
       ),
     ).toBeOnTheScreen();
   });
@@ -128,9 +125,10 @@ describe('MfaSettings', () => {
         reason: { operation: 'settings.addEmail' },
       }),
     );
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Email verified' }],
+        severity: ToastSeverity.Success,
+        title: 'Email verified',
       }),
     );
   });
@@ -267,9 +265,10 @@ describe('MfaSettings', () => {
         reason: { operation: 'settings.addPasskey' },
       }),
     );
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Passkey added' }],
+        severity: ToastSeverity.Success,
+        title: 'Passkey added',
       }),
     );
   });
@@ -323,9 +322,10 @@ describe('MfaSettings', () => {
         reason: { operation: 'settings.addAuthenticatorApp' },
       }),
     );
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Authenticator app added' }],
+        severity: ToastSeverity.Success,
+        title: 'Authenticator app added',
       }),
     );
   });

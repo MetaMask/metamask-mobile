@@ -21,11 +21,9 @@ import Routes from '../../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../../reducers';
 import {
   isCopyTradingOnly,
-  refereeMoneySections,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
-  type MoneyDashboardPersona,
 } from '../../../../../../reducers/rewardsMoney/selectors';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { selectRewardsSubscriptionId } from '../../../../../../selectors/rewards';
@@ -280,7 +278,7 @@ const HistorySection: React.FC<{
           actionButtonProps={{
             variant: ButtonVariant.Primary,
             size: ButtonSize.Lg,
-            twClassName: 'mt-3 self-stretch',
+            className: 'mt-3 self-stretch',
             testID: `${WAYS_TO_EARN_TAB_TEST_IDS.HISTORY_EMPTY}-action`,
           }}
           onAction={onEmptyAction}
@@ -320,7 +318,7 @@ const HistorySection: React.FC<{
         <RewardsEarningsBanners
           summary={bannerSummary}
           localizedText={localizedText}
-          twClassName="mb-4"
+          className="mb-4"
         />
         {body}
       </Box>
@@ -337,7 +335,6 @@ type NextStepRowKey = EarnActionRowKey | typeof NEXT_STEP_CAMPAIGN_KEY;
 
 interface WaysToEarnTabProps {
   profileId: string;
-  persona: MoneyDashboardPersona;
   /** Opens the share code sheet the dashboard owns. */
   onOpenShareCode: () => void;
   /** Switches the dashboard to its Campaigns tab. */
@@ -346,7 +343,6 @@ interface WaysToEarnTabProps {
 
 const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
   profileId,
-  persona,
   onOpenShareCode,
   onOpenCampaigns,
 }) => {
@@ -565,12 +561,9 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     campaignRows = [optInActionRow(localizedText)];
   }
   const nextStepRows: EarnActionRow<NextStepRowKey>[] = [
-    ...earnActionRows(
-      persona,
-      localizedText,
-      refereeMoneySections(roles),
-      socialEnabled,
-    ).filter((row) => row.key !== 'referrals' || canShareCode),
+    ...earnActionRows(roles ?? [], localizedText, socialEnabled).filter(
+      (row) => row.key !== 'referrals' || canShareCode,
+    ),
     ...campaignRows,
   ];
 

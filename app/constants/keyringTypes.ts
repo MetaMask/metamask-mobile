@@ -23,6 +23,15 @@ export const MONEY_KEYRING_TYPES: string[] = [
   ExtendedKeyringTypes.mpcMoney,
 ];
 
+/**
+ * Keyring types whose signing requires multi-factor authentication. Must
+ * match `KEYRING_TYPES_REQUIRING_MFA` in `@metamask/transaction-pay-controller`
+ * (not exported). The SRP-derived `Money Keyring` signs locally, so is absent.
+ */
+export const KEYRING_TYPES_REQUIRING_MFA: string[] = [
+  ExtendedKeyringTypes.mpcMoney,
+];
+
 export enum HardwareDeviceTypes {
   LEDGER = 'Ledger',
   QR = 'QR Hardware',

@@ -178,7 +178,7 @@ const PerpsOrderHeader: React.FC<PerpsOrderHeaderProps> = ({
       isGlass={isBrandRefresh}
       isFloating={false}
       includesTopInset
-      twClassName="h-auto min-h-14 justify-center bg-default pr-4"
+      className="h-auto min-h-14 justify-center bg-default pr-4"
       testID={PerpsOrderHeaderSelectorsIDs.HEADER}
       onBack={handleBack}
       backButtonProps={{

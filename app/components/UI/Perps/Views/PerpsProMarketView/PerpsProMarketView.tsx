@@ -291,11 +291,15 @@ const PerpsProMarketView = ({
     useRoute<RouteProp<PerpsStackParamList, 'PerpsMarketDetails'>>();
   const routeMarket = route.params?.market;
   const activeProvider = useSelector(selectPerpsProvider);
-  const routeProviderId =
-    routeMarket?.providerId ??
-    (activeProvider === 'aggregated'
+  const defaultRouteProviderId =
+    activeProvider === 'aggregated'
       ? PROVIDER_CONFIG.DefaultProvider
-      : activeProvider);
+      : activeProvider;
+  const routeMarketProviderId =
+    routeMarket?.providerId ?? defaultRouteProviderId;
+  // An entry point that holds a specific exchange (e.g. a position card)
+  // passes it explicitly; it wins over the row's own exchange.
+  const routeProviderId = route.params?.providerId ?? routeMarketProviderId;
   const source = route.params?.source;
   const sourceSection = route.params?.source_section;
   const buttonLocation = route.params?.button_location;
@@ -307,9 +311,12 @@ const PerpsProMarketView = ({
   // market data without `maxLeverage` — fetch the full markets list to
   // enrich it, same as PerpsMarketDetailsView (Lite). Skipped entirely once
   // the route already has a properly formatted value (e.g. "40x").
+  // When the entry point asks for another exchange than the routed row, the
+  // row is not the one to show, so the markets list is needed to find it.
   const hasFormattedMaxLeverage =
     typeof routeMarket?.maxLeverage === 'string' &&
-    routeMarket.maxLeverage.endsWith('x');
+    routeMarket.maxLeverage.endsWith('x') &&
+    routeProviderId === routeMarketProviderId;
   const {
     markets,
     isLoading: areMarketsLoading,
@@ -381,6 +388,9 @@ const PerpsProMarketView = ({
         source: PERPS_EVENT_VALUE.SOURCE.POSITION_TAB,
         source_section: panelSourceSection,
         direction: undefined,
+        // Same reason as `direction`: an entry-point exchange must not pin
+        // the next row to the wrong exchange.
+        providerId: nextMarket.providerId,
       });
     },
     [
@@ -482,6 +492,7 @@ const PerpsProMarketView = ({
     isAdvancedChartEnabled,
     marketContextKey,
     isMarketContextReady,
+    providerId: market?.providerId,
   });
   const {
     account,
@@ -768,11 +779,13 @@ const PerpsProMarketView = ({
           )}
           <PerpsProChartPanel
             symbol={market.symbol}
+            providerId={market.providerId}
             selectedCandlePeriod={selectedCandlePeriod}
             isAdvancedChartEnabled={isAdvancedChartEnabled}
             configuredChartLibrary={configuredChartLibrary}
             effectiveChartLibrary={effectiveChartLibrary}
             marketContextKey={marketContextKey}
+            chartContextKey={chartContextKey}
             isMarketContextReady={isMarketContextReady}
             onCandlePeriodChange={handleProCandlePeriodChange}
             onMorePress={() => setIsMoreCandlePeriodsVisible(true)}

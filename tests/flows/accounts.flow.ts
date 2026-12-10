@@ -141,8 +141,27 @@ export const addContact = async (
   await ContactsView.expectContactIsVisible(name);
 };
 
-export const disableContactSyncViaSettings = async (): Promise<void> => {
-  await TabBarComponent.tapSettings();
+/**
+ * Disables contact sync in Settings → Backup and Sync and returns to the Account Menu.
+ *
+ * @param options - Navigation options.
+ * @param options.alreadyOnAccountMenu - When true, opens Settings directly from
+ * the currently open Account Menu instead of navigating via the Wallet tab bar.
+ */
+export const disableContactSyncViaSettings = async (
+  options: { alreadyOnAccountMenu?: boolean } = {},
+): Promise<void> => {
+  // Prefer Account Menu → Settings when already on the menu so we do not
+  // dismiss to wallet and pay for a second Android tapAccountsMenu (hamburger
+  // re-open can burn ~1m and starve the later soft-reload Contacts open).
+  if (options.alreadyOnAccountMenu) {
+    await AccountMenu.tapSettings();
+    await Assertions.expectElementToBeVisible(SettingsView.title, {
+      description: 'Settings should be visible from Account Menu',
+    });
+  } else {
+    await TabBarComponent.tapSettings();
+  }
   await Assertions.expectElementToBeVisible(
     SettingsView.backupAndSyncSectionButton,
     { description: 'Backup and Sync section should be visible in Settings' },
@@ -155,6 +174,9 @@ export const disableContactSyncViaSettings = async (): Promise<void> => {
   await BackupAndSyncView.toggleContactSync();
   await CommonView.tapBackButton();
   await SettingsView.tapBackButton();
+  // Leave the Account Menu open so callers can tap Contacts without another
+  // wallet → hamburger round-trip. (disableAccountSyncViaSettings dismisses
+  // the menu because its callers reopen the account list from wallet home.)
 };
 
 export const disableAccountSyncViaSettings = async (): Promise<void> => {

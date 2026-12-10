@@ -289,7 +289,7 @@ const FollowingView: React.FC<FollowingViewProps> = ({
         isFilterActive={isFilterActive}
         filterTestID={SocialV1ViewSelectorsIDs.FOLLOWING_FILTER_BUTTON}
         testID={SocialV1ViewSelectorsIDs.FOLLOWING_FILTER_BAR}
-        twClassName="px-4 pt-4 pb-2"
+        className="px-4 pb-2 pt-4"
       >
         <FeedSortFilterSelector value={feedSort} onPress={openSortSheet} />
       </SocialTabFilterBar>

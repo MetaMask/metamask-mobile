@@ -13,15 +13,7 @@ jest.mock('./util', () => ({
 const mockedCaptureException = jest.mocked(captureException);
 const mockedEnsureValidState = jest.mocked(ensureValidState);
 
-interface TestState {
-  engine: {
-    backgroundState: Record<string, unknown>;
-  };
-}
-
-const createState = (
-  profileMetricsState: Record<string, unknown>,
-): TestState => ({
+const createState = (profileMetricsState: Record<string, unknown>) => ({
   engine: {
     backgroundState: {
       ProfileMetricsController: profileMetricsState,

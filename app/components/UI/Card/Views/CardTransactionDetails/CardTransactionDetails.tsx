@@ -261,7 +261,7 @@ const CardTransactionDetails = () => {
           isFloating={false}
           title={strings('card.transactions.details_title')}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
         <Box className="flex-1 items-center justify-center px-8">

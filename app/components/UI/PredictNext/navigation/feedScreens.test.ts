@@ -57,6 +57,7 @@ const readyCapabilities = (
     categories: [],
     searchSupported: false,
     screens,
+    restrictions: [],
   },
 });
 
@@ -133,8 +134,18 @@ describe('feedScreens', () => {
         title: 'Sports',
         selectionLabel: 'NFL',
         tabs: [
-          { id: 'games', label: 'Games', feedId: 'venue-nfl-games' },
-          { id: 'props', label: 'Props', feedId: 'venue-nfl-props' },
+          {
+            id: 'games',
+            label: 'Games',
+            feedKey: 'nfl-games',
+            feedId: 'venue-nfl-games',
+          },
+          {
+            id: 'props',
+            label: 'Props',
+            feedKey: 'nfl-props',
+            feedId: 'venue-nfl-props',
+          },
         ],
       });
     });
@@ -151,9 +162,24 @@ describe('feedScreens', () => {
       expect(result?.title).toBe('Politics');
       expect(result?.selectionLabel).toBeUndefined();
       expect(result?.tabs).toEqual([
-        { id: 'trump', label: 'Trump', feedId: 'politics-trump' },
-        { id: 'congress', label: 'Congress', feedId: 'politics-congress' },
-        { id: 'iran', label: 'Iran', feedId: 'politics-iran' },
+        {
+          id: 'trump',
+          label: 'Trump',
+          feedKey: 'politics-trump',
+          feedId: 'politics-trump',
+        },
+        {
+          id: 'congress',
+          label: 'Congress',
+          feedKey: 'politics-congress',
+          feedId: 'politics-congress',
+        },
+        {
+          id: 'iran',
+          label: 'Iran',
+          feedKey: 'politics-iran',
+          feedId: 'politics-iran',
+        },
       ]);
     });
 
@@ -182,11 +208,28 @@ describe('feedScreens', () => {
         id: 'sports-basketball-nba',
         title: 'Basketball',
         selectionLabel: 'NBA',
-        tabs: [{ id: 'games', label: 'Matchups', feedId: 'venue-nba-games' }],
+        tabs: [
+          {
+            id: 'games',
+            label: 'Matchups',
+            feedKey: 'nba-games',
+            feedId: 'venue-nba-games',
+          },
+        ],
       });
       expect(getFeedScreen(SPORTS_FEED_SCREEN_ID, capabilities)?.tabs).toEqual([
-        { id: 'nfl', label: 'NFL', feedId: 'venue-nfl-games' },
-        { id: 'nba', label: 'NBA', feedId: 'venue-nba-games' },
+        {
+          id: 'nfl',
+          label: 'NFL',
+          feedKey: 'nfl-games',
+          feedId: 'venue-nfl-games',
+        },
+        {
+          id: 'nba',
+          label: 'NBA',
+          feedKey: 'nba-games',
+          feedId: 'venue-nba-games',
+        },
       ]);
     });
 
@@ -196,7 +239,12 @@ describe('feedScreens', () => {
       const result = getFeedScreen(NFL_FEED_SCREEN_ID, capabilities);
 
       expect(result?.tabs).toEqual([
-        { id: 'props', label: 'Props', feedId: 'venue-props' },
+        {
+          id: 'props',
+          label: 'Props',
+          feedKey: 'nfl-props',
+          feedId: 'venue-props',
+        },
       ]);
     });
 
@@ -239,8 +287,18 @@ describe('feedScreens', () => {
 
   describe('getFeedScreenTab', () => {
     const tabs: FeedScreenTab[] = [
-      { id: 'games', label: 'Games', feedId: 'nfl-games' as PredictFeedId },
-      { id: 'props', label: 'Props', feedId: 'nfl-props' as PredictFeedId },
+      {
+        id: 'games',
+        label: 'Games',
+        feedKey: 'nfl-games',
+        feedId: 'nfl-games' as PredictFeedId,
+      },
+      {
+        id: 'props',
+        label: 'Props',
+        feedKey: 'nfl-props',
+        feedId: 'nfl-props' as PredictFeedId,
+      },
     ];
 
     it('returns the selected tab', () => {

@@ -139,18 +139,18 @@ const TokenSkeleton = () => (
     className="min-h-[72px] w-full px-4 py-3"
   >
     <Box className="relative">
-      <Skeleton width={40} height={40} twClassName="rounded-full" />
+      <Skeleton width={40} height={40} className="rounded-full" />
       <Skeleton
         width={20}
         height={20}
-        twClassName="absolute -bottom-1 -right-1 rounded-full"
+        className="absolute -bottom-1 -right-1 rounded-full"
       />
     </Box>
     <Box className="ml-4 flex-1 justify-center">
-      <Skeleton width={160} height={20} twClassName="rounded-md" />
-      <Skeleton width={64} height={16} twClassName="mt-1 rounded-md" />
+      <Skeleton width={160} height={20} className="rounded-md" />
+      <Skeleton width={64} height={16} className="mt-1 rounded-md" />
     </Box>
-    <Skeleton width={22} height={22} twClassName="ml-3 rounded-full" />
+    <Skeleton width={22} height={22} className="ml-3 rounded-full" />
   </Box>
 );
 

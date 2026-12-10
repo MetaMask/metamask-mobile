@@ -308,9 +308,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
       <Box className="rounded-xl bg-background-default" testID={cardTestID}>
         <SectionHeader
           title={sectionTitle}
-          titleWrapperProps={
-            onSharePress ? { twClassName: 'w-full' } : undefined
-          }
+          titleWrapperProps={onSharePress ? { className: 'w-full' } : undefined}
           testID={PerpsPositionCardSelectorsIDs.HEADER}
         />
 

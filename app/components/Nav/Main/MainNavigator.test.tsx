@@ -35,6 +35,11 @@ jest.mock('../../../hooks/useNetworkTier', () => ({
   useNetworkTier: jest.fn(() => 'WIFI'),
 }));
 
+jest.mock('../../../contexts/TabSelectionContext', () => ({
+  ...jest.requireActual('../../../contexts/TabSelectionContext'),
+  useIsTabRouteSelected: jest.fn(() => true),
+}));
+
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackNavigator: jest.fn().mockReturnValue({
     Navigator: 'Navigator',
@@ -84,10 +89,6 @@ jest.mock('@react-navigation/bottom-tabs/unstable', () => {
 let mockIsNativeTabBar = false;
 jest.mock('./HomeTabs/useIsNativeTabBar', () => ({
   useIsNativeTabBar: () => mockIsNativeTabBar,
-}));
-
-jest.mock('./HomeTabs/useCanOpenSocialTabDirectly', () => ({
-  useCanOpenSocialTabDirectly: () => false,
 }));
 
 const mockUseSocialTabNewBadge = jest.fn(() => ({
@@ -1068,7 +1069,6 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.PROFILE,
         Routes.SOCIAL.POSITION,
-        Routes.SOCIAL.ONBOARDING,
       ]);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
@@ -2328,9 +2328,6 @@ describe('MainNavigator', () => {
         Routes.MONEY.ROOT,
         Routes.SOCIAL.TAB,
       ]);
-      expect(rootStackScreenNames(container)).toContain(
-        Routes.SOCIAL.ONBOARDING,
-      );
       expect(
         renderedTabBar(renderHomeTabs(container, state)).props.trailingAction,
       ).toBe('trade');

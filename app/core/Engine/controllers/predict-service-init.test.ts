@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   Messenger,
   MOCK_ANY_NAMESPACE,
@@ -35,6 +35,7 @@ import {
   type PredictTimestamp,
 } from '../../../components/UI/PredictNext/types';
 import { KALSHI_VENUE_ID } from '../../../components/UI/PredictNext/adapters/remote/KalshiRemoteAdapter';
+import { PredictApiReadClient } from '../../../components/UI/PredictNext/adapters/remote/PredictApiReadClient';
 import { PredictLiveDataClient } from '../../../components/UI/PredictNext/adapters/remote/PredictLiveDataClient';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
 import {
@@ -76,6 +77,21 @@ jest.mock(
       ...actual,
       PredictLiveDataClient: jest.fn(
         (options: unknown) => new actual.PredictLiveDataClient(options),
+      ),
+    };
+  },
+);
+
+jest.mock(
+  '../../../components/UI/PredictNext/adapters/remote/PredictApiReadClient',
+  () => {
+    const actual = jest.requireActual(
+      '../../../components/UI/PredictNext/adapters/remote/PredictApiReadClient',
+    );
+    return {
+      ...actual,
+      PredictApiReadClient: jest.fn(
+        (options: unknown) => new actual.PredictApiReadClient(options),
       ),
     };
   },
@@ -731,5 +747,75 @@ describe('Predict service initialization', () => {
       'PredictLiveDataService:indexReleased',
     ]);
     controller.destroy();
+  });
+
+  describe('client context for the Predict API', () => {
+    // Jest defaults to iOS: run as Android so a hard-coded 'ios' fails.
+    const jestPlatform = Platform.OS;
+    beforeAll(() => {
+      Platform.OS = 'android';
+    });
+    afterAll(() => {
+      Platform.OS = jestPlatform;
+    });
+    const buildRequest = (namespace: string, initMessenger: unknown) => {
+      const rootMessenger = new Messenger<MockAnyNamespace, never, never>({
+        namespace: MOCK_ANY_NAMESPACE,
+      });
+      return {
+        ...buildMessengerClientInitRequestMock(
+          rootMessenger as unknown as RootExtendedMessenger,
+        ),
+        controllerMessenger: new Messenger({
+          namespace,
+          parent: rootMessenger,
+        }),
+        initMessenger,
+        getState: jest.fn(() => activeVenueState('kalshi')),
+      } as unknown;
+    };
+    // Every client the init built, not only the last one.
+    const allOptions = () =>
+      jest.mocked(PredictApiReadClient).mock.calls.map(([options]) => options);
+    const lifecycleMessenger = () => ({
+      // Answers both sync getters and the async bearer token.
+      call: jest.fn((action: string): unknown => {
+        if (action === 'KeyringController:getState') {
+          return { isUnlocked: false };
+        }
+        if (action === 'AuthenticationController:getState') {
+          return { isSignedIn: false };
+        }
+        return Promise.resolve('test-bearer-token');
+      }),
+      subscribe: jest.fn(),
+      unsubscribe: jest.fn(),
+    });
+
+    it.each([
+      ['market data', predictMarketDataServiceInit, 'PredictMarketDataService'],
+      ['portfolio', predictPortfolioServiceInit, 'PredictPortfolioService'],
+      ['funding', predictFundingServiceInit, 'PredictFundingService'],
+      ['order', predictOrderServiceInit, 'PredictOrderService'],
+    ] as const)(
+      'passes the platform to the %s client',
+      (_name, init, namespace) => {
+        jest.mocked(PredictApiReadClient).mockClear();
+
+        const { controller } = (
+          init as unknown as (request: unknown) => {
+            controller: { destroy: () => void };
+          }
+        )(buildRequest(namespace, lifecycleMessenger()));
+
+        expect(allOptions()).not.toHaveLength(0);
+        expect(
+          allOptions().every(
+            ({ clientPlatform }) => clientPlatform === 'android',
+          ),
+        ).toBe(true);
+        controller.destroy();
+      },
+    );
   });
 });

@@ -57,6 +57,7 @@ import {
   limitAssetAmountDecimals,
   resolveTypedCloseAssetAmount,
 } from '../utils/assetAmountInput';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 import { resolveOracleReferencePrice } from '../utils/orderUtils';
 import { toPerpsEntryAttribution } from '../utils/perpsAnalyticsAttribution';
 import {
@@ -368,9 +369,7 @@ export function usePerpsClosePositionForm(
       livePositions.find(
         (p) =>
           p.symbol === position.symbol &&
-          (!p.providerId ||
-            !position.providerId ||
-            p.providerId === position.providerId),
+          matchesPerpsProvider(p.providerId, position.providerId),
       ),
     [livePositions, position.symbol, position.providerId],
   );

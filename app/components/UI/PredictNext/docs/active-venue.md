@@ -46,6 +46,66 @@ To hide Predict for every user, turn off `predictTradingEnabled` and also either
 
 Account Readiness, Venue Status (`useVenueStatus`), and Venue Capabilities (`useVenueCapabilities`) stay separate and are never folded into `selectPredictAvailability`.
 
+## Kalshi deposit-signing keys
+
+Use the same `predictConfig` JSON shape in each LaunchDarkly environment. Merge
+these fields into that environment's existing flag value; keep its rollout
+settings. For dev, add this under `venues.kalshi`:
+
+```json
+{
+  "aud": "<observed demo ISV admin ID from PRED-1666>",
+  "allowedKeys": [
+    {
+      "kid": "kalshi-demo-isv-deposit-2026-12",
+      "alg": "ES256",
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "<x from Kalshi's demo JWK>",
+      "y": "<y from Kalshi's demo JWK>",
+      "thumbprint": "ajhCN8jm2akqTB5zopY3diEt3V_3VtlMHhjzKiBGXEI",
+      "revoked": false
+    }
+  ]
+}
+```
+
+Luís must replace the placeholders with Kalshi's demo coordinates from Slack
+and the observed demo audience from PRED-1666. Kalshi did not give the demo key
+an expiry. In UAT and production, use the following under `venues.kalshi` and
+omit `aud` until Kalshi confirms the key and audience for each environment
+(PRED-1698 for the audience). Do not reuse demo values there.
+
+```json
+{
+  "allowedKeys": []
+}
+```
+
+| Field                    | Meaning                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aud`                    | Expected Kalshi ISV admin ID in the JWS. A nonblank string preserved as supplied for exact comparison.                                            |
+| `allowedKeys`            | Public keys for deposit responses. Omit it or use `[]` when no keys are available. Two keys can overlap during rotation.                          |
+| `kid`                    | Required nonblank JWK key ID from Kalshi's JWS protected header. If multiple otherwise valid keys use the same `kid`, mobile drops them all.      |
+| `alg`, `kty`, `crv`      | Required literals: `ES256`, `EC`, `P-256`.                                                                                                        |
+| `x`, `y`                 | Required 32-byte coordinates in canonical unpadded base64url. They must form a point on P-256.                                                    |
+| `thumbprint`             | Required RFC 7638 SHA-256 thumbprint in unpadded base64url. Mobile recomputes it from `crv`, `kty`, `x`, and `y` and drops the key on a mismatch. |
+| `notBefore`, `expiresAt` | Optional ISO 8601 UTC timestamps with at most millisecond precision. The start is inclusive and must precede the exclusive expiry.                |
+| `revoked`                | Required boolean. `true` removes the key once the device receives the flag update, regardless of its time window.                                 |
+
+Mobile drops malformed keys individually and strips fields outside the schema.
+The selector returns `unverified` before flags load or when it cannot supply
+both a usable key and an audience. PRED-1669 must refuse the deposit on any
+`unverified` result. This change does not verify signatures or change deposits
+or transfers.
+
+The flag cannot change the Predict API host. The host comes from build-time
+configuration, and the API must never accept a client-supplied deposit
+destination. The address comes from the funding plan on that host. An attacker
+who can edit the flag would still have to rewrite that API response to
+redirect a deposit. [ADR-0006](./adr/0006-kalshi-deposit-response-keys.md)
+records this decision and the limits of revocation with a cached flag snapshot.
+
 ## Consumers
 
 - `selectActiveVenue` and `useActiveVenue()` return `{ status: 'resolving' }` or `{ status: 'ready', venue, source, ignoredPreference? }`.
@@ -69,7 +129,11 @@ The picker only writes the preference. Availability, Account Readiness, eligibil
 
 The module imports nothing from legacy `Predict/`. Legacy headers import it from `PredictNext/venueSelection`, not from `PredictNext/index.ts`, because the entry point exports `PredictRoot`, which imports the legacy stack and would close a dependency cycle.
 
-A venue selection currently fires the generic `SETTINGS_UPDATED` analytics event (`settings_group: 'predict'`, `settings_type: 'venue_selection'`, `old_value`, `new_value`) until dedicated venue-selection analytics events are defined.
+**Analytics.** Choosing a different Venue in the picker sends `Predict Venue Selection Changed` with `selection_reason: preference` when the user taps it: the event records the choice, not whether resolution then honored it. Re-choosing the Active Venue sends nothing, and so does the remount after a switch. A Venue the app picks on its own (a new session's regional default, a rollout or kill-switch change, a stored choice that stops applying) is detected in `predictVenueControllerInit`, which compares each resolution with `lastActiveVenue`, and is held until the next Predict visit reports it, so an unchanged relaunch sends nothing and a wallet user who never opens Predict is not counted. The mapping from `ActiveVenueSource` to `selection_reason` is in `analytics/venueSelectionChange.ts`.
+
+The held change lives in memory only. `recordActiveVenue` persists `lastActiveVenue` straight away, but the event waits for a Predict visit, so an app killed before that visit never sends it: a change the app resolved silently is undercounted by exactly those runs, and a first-run `geolocation` event in particular can be lost that way. Holding it in persisted state would fix the count, at the cost of storing an event. `destroy()` and `clearState()` drop any held change, so one person's change is never sent under the next person's wallet.
+
+**Venue Unavailable.** `Predict Venue Unavailable` is sent by the component that renders the unavailable state, once per mounted view for each distinct report. One Home view can send two: a region-blocked balance (`geo_blocked`, from `BalanceUnavailableInRegion`) and a catalog that failed or supports no section (`catalog_unavailable`, `no_supported_sections`, from `HomeSectionsStatus`) are independent sections of the screen and both states are true when both happen. `unavailable_reason` keeps them apart, so count unavailable Home views per reason rather than adding the two into one.
 
 ## Order operations across a Venue change
 

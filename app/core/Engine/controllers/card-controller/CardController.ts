@@ -68,6 +68,7 @@ import {
   type CardHomeData,
   type CardInitiateAuthOptions,
   type CardProviderCapabilities,
+  type CardDetailsView,
   type CardSecureView,
   type CardSecureViewParams,
   type CardSensitiveDetails,
@@ -1094,6 +1095,30 @@ export class CardController extends BaseController<
     );
   }
 
+  /** Profile the card-link bearer names now; undefined when there is no bearer. */
+  async #currentProfileId(): Promise<string | undefined> {
+    try {
+      return profileIdFromBearer(
+        await this.messenger.call('AuthenticationController:getBearerToken'),
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** True when the provider session was signed in under the current profile. */
+  async #sessionIsCurrentProfile(provider: CardProviderId): Promise<boolean> {
+    try {
+      const [tokens, profileId] = await Promise.all([
+        CardTokenStore.get(provider),
+        this.#currentProfileId(),
+      ]);
+      return Boolean(profileId) && tokens?.profileId === profileId;
+    } catch {
+      return false;
+    }
+  }
+
   async #storedCardholderId(
     provider: CardProviderId,
   ): Promise<string | undefined> {
@@ -1211,6 +1236,15 @@ export class CardController extends BaseController<
           body.walletProof = walletProof;
         }
       }
+      // The provider session is per device, not per profile: after a wallet
+      // reset it can outlive the profile it was signed in under. Send its
+      // cardholder id only with a wallet proof or for that same profile.
+      const sessionIsThisProfile =
+        body.providerCardholderId !== undefined &&
+        (await this.#sessionIsCurrentProfile(provider));
+      if (!body.walletProof && !sessionIsThisProfile) {
+        delete body.providerCardholderId;
+      }
 
       const put = (payload: CardLinkWriteBody) =>
         this.#withCardLinkBearer((token) =>
@@ -1228,6 +1262,9 @@ export class CardController extends BaseController<
           throw error;
         }
         const { walletProof: _walletProof, ...unverified } = body;
+        if (!sessionIsThisProfile) {
+          delete unverified.providerCardholderId;
+        }
         link = await put(unverified);
       }
       if (generation === this.#cardLinksGeneration) {
@@ -2204,8 +2241,12 @@ export class CardController extends BaseController<
 
     if (result.done && result.tokenSet) {
       const { tokenSet } = result;
+      const profileId = await this.#currentProfileId();
 
-      const stored = await CardTokenStore.set(pid, tokenSet);
+      const stored = await CardTokenStore.set(
+        pid,
+        profileId ? { ...tokenSet, profileId } : tokenSet,
+      );
       if (!stored) {
         Logger.error(new Error('Token store write failed after auth'), {
           tags: { feature: 'card', provider: pid },
@@ -2520,6 +2561,7 @@ export class CardController extends BaseController<
           refreshed.providerUserId ??
           tokens.providerUserId ??
           tokens.cardholderAccountId,
+        profileId: tokens.profileId,
       };
       await CardTokenStore.set(pid, fresh);
       this.#markAuthenticatedWithLocation(
@@ -2759,7 +2801,7 @@ export class CardController extends BaseController<
 
   async getCardDetailsView(
     params: CardSecureViewParams,
-  ): Promise<CardSecureView> {
+  ): Promise<CardDetailsView> {
     const provider = this.getActiveProvider();
     const getCardDetailsView = provider.getCardDetailsView?.bind(provider);
     if (!getCardDetailsView) {

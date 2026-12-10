@@ -132,9 +132,12 @@ import { useHomeTabDefinitions } from './HomeTabs/useHomeTabDefinitions';
 import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
-import { useCanOpenSocialTabDirectly } from './HomeTabs/useCanOpenSocialTabDirectly';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
 import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
+import {
+  TabSelectionContext,
+  useIsTabRouteSelected,
+} from '../../../contexts/TabSelectionContext';
 import {
   TAB_BAR_VISIBLE_STYLE,
   toJsTabOptions,
@@ -208,7 +211,6 @@ import {
 import { PredictRoot, selectPredictAvailability } from '../../UI/PredictNext';
 import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
 import { CollectiblesLayout } from '../../UI/Collectibles/routes/CollectiblesLayout';
-import { BuySheet as CollectiblesBuySheet } from '../../UI/Collectibles/routes/BuySheet';
 import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
 import { TrendingQuickBuySheetProvider } from '../../UI/Trending/contexts';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
@@ -235,7 +237,6 @@ import {
   TraderProfileView,
   TraderPositionView,
   PositionDetailsSheet,
-  SocialLeaderboardOnboarding,
   SocialProfileOnboardingView,
   TradingSignalsSetupBottomSheet,
   TraderPreviewSheet,
@@ -387,6 +388,7 @@ const WalletTabStackFlow = () => {
 };
 
 const WalletTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
   const { normalizedRoute } = useHomeTabFlatParamsBridge({
     route,
     navigation,
@@ -395,8 +397,19 @@ const WalletTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
 
   return (
     <NavigationRouteContext.Provider value={normalizedRoute}>
-      <WalletTabStackFlow />
+      <TabSelectionContext.Provider value={isTabSelected}>
+        <WalletTabStackFlow />
+      </TabSelectionContext.Provider>
     </NavigationRouteContext.Provider>
+  );
+};
+
+const MoneyTabHomeHost = ({ route }: HomeTabHostProps) => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
+  return (
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <MoneyTabScreenStack />
+    </TabSelectionContext.Provider>
   );
 };
 
@@ -764,7 +777,7 @@ const HOME_TAB_COMPONENTS = {
   explore: ExploreFeed,
   browser: BrowserTabHomeHost,
   activity: TransactionsHomeUnmountOnTabBlur,
-  money: MoneyTabScreenStack,
+  money: MoneyTabHomeHost,
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
   // every return rebuilt the screen. Data refreshes on focus instead.
   rewards: RewardsHome,
@@ -811,8 +824,6 @@ const HomeTabs = () => {
     (homeNavBarConfig.isSocialTabAllowed && isSocialTabEnabled);
   const isSocialV1Enabled = homeNavBarConfig.isSocialHeader;
   const { showSocialTabNewBadge } = useSocialTabNewBadge(isSocialV1Enabled);
-  const canOpenSocialTabDirectly =
-    useCanOpenSocialTabDirectly(isSocialV1Enabled);
   // Same TSA-1122 destination as the homepage Top Traders carousel: V1 for
   // treatment, legacy V0 for control. Exposure is recorded when the surface
   // itself mounts, not when the tab slot is registered.
@@ -837,7 +848,6 @@ const HomeTabs = () => {
       isMoneyAccountVisible,
       showSocialTab,
       isSocialV1Enabled,
-      canOpenSocialTabDirectly,
       showSocialTabNewBadge,
       trackMoneyTabPress,
     });
@@ -1600,13 +1610,6 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isCollectiblesEnabled && (
-        <NativeStack.Screen
-          name={collectiblesRoutes.buySheet}
-          component={CollectiblesBuySheet}
-          options={transparentModalStackOptions}
-        />
-      )}
       {(isMarketInsightsEnabled || isMarketInsightsPerpsEnabled) && (
         <NativeStack.Screen
           name={Routes.MARKET_INSIGHTS.VIEW}
@@ -1727,10 +1730,6 @@ const MainNavigator = () => {
             <NativeStack.Screen
               name={Routes.SOCIAL.POSITION}
               component={TraderPositionView}
-            />
-            <NativeStack.Screen
-              name={Routes.SOCIAL.ONBOARDING}
-              component={SocialLeaderboardOnboarding}
             />
           </NativeStack.Group>
           <NativeStack.Screen

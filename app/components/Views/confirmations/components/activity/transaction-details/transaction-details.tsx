@@ -134,7 +134,12 @@ function getTitle(
     return strings('transaction_details.title.predict_claim');
   }
 
-  if (hasTransactionType(transactionMeta, [TransactionType.predictDeposit])) {
+  if (
+    hasTransactionType(transactionMeta, [
+      TransactionType.predictDeposit,
+      TransactionType.predictKalshiDeposit,
+    ])
+  ) {
     return strings('transaction_details.title.predict_deposit');
   }
 

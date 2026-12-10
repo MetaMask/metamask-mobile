@@ -21,6 +21,17 @@ describe('useIsPriceDeviatedAboveThreshold', () => {
     jest.clearAllMocks();
   });
 
+  it('reads the price of the given exchange', () => {
+    mockUsePerpsPrices.mockReturnValue({});
+
+    renderHook(() => useIsPriceDeviatedAboveThreshold('BTC', 'lighter'));
+
+    expect(mockUsePerpsPrices).toHaveBeenCalledWith(
+      ['BTC'],
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
+  });
+
   it('returns isDeviatedAboveThreshold true when deviation exceeds threshold', () => {
     // Threshold is 0.1 (10%), so 11% deviation should trigger
     // Spot price: 100, Perps price: 111 (11% above)

@@ -4,9 +4,7 @@ import {
 } from '@metamask/snaps-rpc-methods';
 import { RestrictedMethods } from './constants';
 import {
-  caip25CaveatBuilder,
   Caip25CaveatType,
-  caip25EndowmentBuilder,
   createCaip25Caveat,
 } from '@metamask/chain-agnostic-permission';
 
@@ -46,38 +44,10 @@ export const CaveatFactories = Object.freeze({
 /**
  * Gets the specifications for all caveats that will be recognized by the
  * PermissionController.
- *
- * @param {{
- * listAccounts: () => import('@metamask/keyring-api').InternalAccount[],
- * findNetworkClientIdByChainId: (chainId: `0x${string}`) => string,
- * isNonEvmScopeSupported: (scope: import('@metamask/chain-agnostic-permission').InternalScopeString) => import('@metamask/utils').Json | unknown
- * getNonEvmAccountAddresses: (scope: import('@metamask/chain-agnostic-permission').InternalScopeString) => import('@metamask/utils').CaipAccountId[] | unknown,
- * }} options - Options bag.
  */
-export const getCaveatSpecifications = ({
-  listAccounts,
-  findNetworkClientIdByChainId,
-  isNonEvmScopeSupported,
-  getNonEvmAccountAddresses,
-}) => ({
-  [Caip25CaveatType]: caip25CaveatBuilder({
-    listAccounts,
-    findNetworkClientIdByChainId,
-    isNonEvmScopeSupported,
-    getNonEvmAccountAddresses,
-  }),
+export const getCaveatSpecifications = () => ({
   ...snapsCaveatsSpecifications,
   ...snapsEndowmentCaveatSpecifications,
-});
-
-/**
- * Gets the specifications for all permissions that will be recognized by the
- * PermissionController.
- *
- */
-export const getPermissionSpecifications = () => ({
-  [caip25EndowmentBuilder.targetName]:
-    caip25EndowmentBuilder.specificationBuilder({}),
 });
 
 /**

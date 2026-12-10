@@ -50,6 +50,7 @@ describe('parsePredictVenueCatalog', () => {
       categories: [],
       searchSupported: true,
       screens: [],
+      restrictions: [],
     });
     expect(result.environment).toBeUndefined();
   });
@@ -124,6 +125,7 @@ describe('parsePredictVenueCatalog', () => {
       categories: ['nfl-props', 'nfl-games'],
       searchSupported: true,
       screens: [],
+      restrictions: [],
     });
     expect(Logger.log).toHaveBeenCalledWith(
       '[PredictNext] Dropped 3 Venue catalog Categories for kalshi',
@@ -225,6 +227,7 @@ describe('parsePredictVenueCatalog', () => {
       categories: [],
       searchSupported: false,
       screens: [],
+      restrictions: [],
     });
   });
 
@@ -884,6 +887,127 @@ describe('parsePredictVenueCatalog', () => {
           ...droppedLog(['feed-8', 'feed-9'], 'Trending source'),
         );
       });
+    });
+  });
+
+  describe('restrictions', () => {
+    const parseRestrictions = (restrictions: unknown) =>
+      parsePredictVenueCatalog(createCatalog({ restrictions }), venueId)
+        .restrictions;
+
+    it('parses no rules when the field is missing', () => {
+      expect(parseRestrictions(undefined)).toEqual([]);
+      expect(Logger.log).not.toHaveBeenCalled();
+    });
+
+    it('parses the first-release Kalshi rule', () => {
+      expect(parseRestrictions([{ effect: 'allow', country: 'US' }])).toEqual([
+        { effect: 'allow', country: 'US' },
+      ]);
+    });
+
+    it('parses region and category rules in catalog order', () => {
+      const restrictions = parseRestrictions([
+        { effect: 'allow', country: 'US' },
+        { effect: 'deny', country: 'US', region: 'US-UT' },
+        {
+          effect: 'deny',
+          country: 'US',
+          region: 'US-MI',
+          categories: ['sports', 'sports'],
+        },
+      ]);
+
+      expect(restrictions).toEqual([
+        { effect: 'allow', country: 'US' },
+        { effect: 'deny', country: 'US', region: 'US-UT' },
+        {
+          effect: 'deny',
+          country: 'US',
+          region: 'US-MI',
+          categories: ['sports'],
+        },
+      ]);
+      expect(Logger.log).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an unknown effect', { effect: 'block', country: 'US' }],
+      ['a lower-case country', { effect: 'deny', country: 'us' }],
+      ['a three-letter country', { effect: 'deny', country: 'USA' }],
+      ['a missing country', { effect: 'deny' }],
+      [
+        'a region without its prefix',
+        { effect: 'deny', country: 'US', region: 'UT' },
+      ],
+      [
+        'a region in another country',
+        { effect: 'deny', country: 'US', region: 'CA-ON' },
+      ],
+      [
+        'a lower-case region',
+        { effect: 'deny', country: 'US', region: 'us-ut' },
+      ],
+      [
+        'an allow rule with categories',
+        { effect: 'allow', country: 'US', categories: ['sports'] },
+      ],
+      ['empty categories', { effect: 'deny', country: 'US', categories: [] }],
+      [
+        'a non-string category',
+        { effect: 'deny', country: 'US', categories: ['sports', 7] },
+      ],
+      ['a non-object rule', 'allow US'],
+      [
+        'a deny rule with a field it does not know',
+        { effect: 'deny', country: 'US', region: 'US-NY', minAge: 21 },
+      ],
+    ])('skips %s and keeps the other rules', (_, rule) => {
+      const restrictions = parseRestrictions([
+        rule,
+        { effect: 'deny', country: 'PT' },
+      ]);
+
+      expect(restrictions).toEqual([{ effect: 'deny', country: 'PT' }]);
+      expect(Logger.log).toHaveBeenCalledWith(
+        '[PredictNext] Dropped 1 Venue catalog restriction for kalshi',
+        { dropped: [rule] },
+      );
+    });
+
+    it.each([
+      ['with a region', { effect: 'allow', country: 'US', region: 'US-CA' }],
+      ['with a lower-case country', { effect: 'allow', country: 'usa' }],
+      [
+        'with a field it does not know',
+        { effect: 'allow', country: 'US', x: 1 },
+      ],
+    ])(
+      'drops every allow rule, and keeps the deny rules, when an allow rule %s is unreadable',
+      (_, rule) => {
+        const restrictions = parseRestrictions([
+          { effect: 'allow', country: 'US' },
+          rule,
+          { effect: 'deny', country: 'PT' },
+        ]);
+
+        expect(restrictions).toEqual([{ effect: 'deny', country: 'PT' }]);
+        expect(Logger.log).toHaveBeenCalledWith(
+          '[PredictNext] Dropped 1 Venue catalog restriction for kalshi',
+          { dropped: [rule] },
+        );
+      },
+    );
+
+    it('parses no rules, and keeps the catalog, when the field is not an array', () => {
+      const result = parsePredictVenueCatalog(
+        createCatalog({ restrictions: { effect: 'allow', country: 'US' } }),
+        venueId,
+      );
+
+      expect(result.restrictions).toEqual([]);
+      expect(result.actions).toEqual(['buy', 'sell']);
+      expect(Logger.log).toHaveBeenCalledTimes(1);
     });
   });
 

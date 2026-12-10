@@ -4,6 +4,7 @@ import { screen, fireEvent, act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import useSectionViewportVisible from '../../hooks/useSectionViewportVisible';
 import PerpsSection from './PerpsSection';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics/MetaMetrics.events';
 import {
@@ -1044,6 +1045,24 @@ describe('PerpsSection', () => {
     });
   });
 
+  it('opens the market on the exchange that holds the position', () => {
+    usePerpsLivePositions.mockReturnValue({
+      positions: [makePosition({ providerId: 'lighter' })],
+      isInitialLoading: false,
+    });
+
+    renderWithProvider(
+      <PerpsSection sectionIndex={0} totalSectionsLoaded={1} />,
+    );
+
+    fireEvent.press(screen.getByTestId('perps-position-row-BTC'));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+      screen: Routes.PERPS.MARKET_DETAILS,
+      params: expect.objectContaining({ providerId: 'lighter' }),
+    });
+  });
+
   it('falls back to partial market when market is unavailable', () => {
     usePerpsLivePositions.mockReturnValue({
       positions: [makePosition()],
@@ -1248,6 +1267,34 @@ describe('PerpsSection', () => {
         hideTpSl: true,
         throttleMs: 0,
       }),
+    );
+  });
+
+  it('stops live mark-price PnL updates while another tab is selected', () => {
+    const { rerender } = renderWithProvider(
+      <TabSelectionContext.Provider value>
+        <PerpsSection sectionIndex={0} totalSectionsLoaded={1} />
+      </TabSelectionContext.Provider>,
+    );
+
+    rerender(
+      <TabSelectionContext.Provider value={false}>
+        <PerpsSection sectionIndex={0} totalSectionsLoaded={1} />
+      </TabSelectionContext.Provider>,
+    );
+
+    expect(usePerpsLivePositions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ useLivePnl: false }),
+    );
+
+    rerender(
+      <TabSelectionContext.Provider value>
+        <PerpsSection sectionIndex={0} totalSectionsLoaded={1} />
+      </TabSelectionContext.Provider>,
+    );
+
+    expect(usePerpsLivePositions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ useLivePnl: true }),
     );
   });
 

@@ -46,6 +46,7 @@ import { getPredictHomepageUnrealizedPnlRowState } from './utils/getPredictHomep
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { PredictEventProperties } from '../constants/eventNames';
+import { withLegacyPredictVenue } from '../utils/legacyVenueAnalytics';
 import {
   PredictPositionsEmptyStateVariant,
   type PredictEmptyStateCtaName,
@@ -86,11 +87,13 @@ const usePredictEmptyStateAnalytics = ({
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.PREDICT_EMPTY_STATE_VIEWED)
-        .addProperties({
-          [PredictEventProperties.SURFACE]: 'predict',
-          [PredictEventProperties.VARIANT]: variantName,
-          [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
-        })
+        .addProperties(
+          withLegacyPredictVenue({
+            [PredictEventProperties.SURFACE]: 'predict',
+            [PredictEventProperties.VARIANT]: variantName,
+            [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
+          }),
+        )
         .build(),
     );
     viewedAssignmentRef.current = assignmentKey;
@@ -115,13 +118,15 @@ const usePredictEmptyStateAnalytics = ({
 
       trackEvent(
         createEventBuilder(MetaMetricsEvents.PREDICT_EMPTY_STATE_CTA_CLICKED)
-          .addProperties({
-            [PredictEventProperties.CTA_NAME]: ctaName,
-            ...(categoryName && {
-              [PredictEventProperties.CATEGORY_NAME]: categoryName,
+          .addProperties(
+            withLegacyPredictVenue({
+              [PredictEventProperties.CTA_NAME]: ctaName,
+              ...(categoryName && {
+                [PredictEventProperties.CATEGORY_NAME]: categoryName,
+              }),
+              [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
             }),
-            [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
-          })
+          )
           .build(),
       );
     },

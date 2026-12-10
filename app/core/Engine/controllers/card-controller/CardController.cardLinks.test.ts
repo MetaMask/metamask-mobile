@@ -64,6 +64,14 @@ const apiError = (status: number, body: unknown = '') =>
     typeof body === 'string' ? body : JSON.stringify(body),
   );
 
+/** A card-link bearer whose `sub` is the given profile. */
+const bearerFor = (profileId: string) =>
+  `e30.${Buffer.from(JSON.stringify({ sub: profileId })).toString('base64url')}.sig`;
+const SESSION_PROFILE = 'profile-1';
+const SESSION_BEARER = bearerFor(SESSION_PROFILE);
+/** Bearer `setup` hands out unless a test passes its own. */
+let defaultBearer = 'token-1';
+
 interface Setup {
   flagEnabled?: boolean;
   basicFunctionality?: boolean;
@@ -79,7 +87,7 @@ function setup({
   flagEnabled = true,
   basicFunctionality = true,
   state = {},
-  getBearerToken = jest.fn().mockResolvedValue('token-1'),
+  getBearerToken = jest.fn().mockResolvedValue(defaultBearer),
   signPersonalMessage = jest.fn().mockResolvedValue(undefined),
   keyrings = [{ type: 'HD Key Tree', accounts: [SELECTED_ADDRESS] }],
   provider = {},
@@ -669,13 +677,16 @@ describe('CardController card links', () => {
       location: 'international',
       cardholderAccountId: 'holder-1',
       accountAddress: SELECTED_ADDRESS,
+      profileId: SESSION_PROFILE,
     };
 
     beforeEach(() => {
+      defaultBearer = SESSION_BEARER;
       jest.spyOn(CardTokenStore, 'get').mockResolvedValue(storedTokens);
     });
 
     afterEach(() => {
+      defaultBearer = 'token-1';
       jest.restoreAllMocks();
     });
 
@@ -694,7 +705,7 @@ describe('CardController card links', () => {
           providerCardholderId: 'holder-1',
           linkedAccountRef: refFor(SELECTED_ADDRESS),
         },
-        'token-1',
+        SESSION_BEARER,
       );
       expect(mockTrackEvent.mock.calls[0][0].properties).toStrictEqual({
         provider: 'baanx',
@@ -724,7 +735,7 @@ describe('CardController card links', () => {
           providerCardholderId: 'holder-1',
           linkedAccountRef: refFor(SELECTED_ADDRESS),
         },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -748,7 +759,7 @@ describe('CardController card links', () => {
           providerCardholderId: 'holder-1',
           linkedAccountRef: refFor(SELECTED_ADDRESS),
         },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -767,7 +778,7 @@ describe('CardController card links', () => {
       expect(cardService.putCardLink).toHaveBeenCalledWith(
         'baanx',
         { status: 'active', providerCardholderId: 'holder-1' },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -791,7 +802,7 @@ describe('CardController card links', () => {
       expect(cardService.putCardLink).toHaveBeenCalledWith(
         'baanx',
         { status: 'active', providerCardholderId: 'holder-1' },
-        'token-1',
+        SESSION_BEARER,
       );
       expect(mockTrackEvent.mock.calls[0][0].properties).toStrictEqual({
         provider: 'baanx',
@@ -817,7 +828,7 @@ describe('CardController card links', () => {
           providerCardholderId: 'holder-1',
           linkedAccountRef: refFor(SELECTED_ADDRESS),
         },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -933,7 +944,7 @@ describe('CardController card links', () => {
           providerCardholderId: 'holder-1',
           linkedAccountRef: refFor(SELECTED_ADDRESS),
         },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -985,13 +996,16 @@ describe('CardController card links', () => {
       location: 'international',
       cardholderAccountId: 'holder-1',
       accountAddress: SELECTED_ADDRESS,
+      profileId: SESSION_PROFILE,
     };
 
     beforeEach(() => {
+      defaultBearer = SESSION_BEARER;
       jest.spyOn(CardTokenStore, 'get').mockResolvedValue(storedTokens);
     });
 
     afterEach(() => {
+      defaultBearer = 'token-1';
       jest.restoreAllMocks();
     });
 
@@ -1015,7 +1029,7 @@ describe('CardController card links', () => {
       expect(cardService.putCardLink).toHaveBeenCalledWith(
         'immersve',
         { status: 'active', providerCardholderId: 'holder-1' },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -1039,7 +1053,7 @@ describe('CardController card links', () => {
       expect(cardService.putCardLink).toHaveBeenCalledWith(
         'immersve',
         { status: 'active', providerCardholderId: 'holder-1' },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -1080,8 +1094,16 @@ describe('CardController card links', () => {
   });
 
   describe('milestone writes', () => {
+    /** The card session was signed in under the profile the bearer names. */
+    const ownSession = (tokens: Record<string, unknown> = {}) => {
+      jest
+        .spyOn(CardTokenStore, 'get')
+        .mockResolvedValue({ ...tokens, profileId: SESSION_PROFILE } as never);
+      return { getBearerToken: jest.fn().mockResolvedValue(SESSION_BEARER) };
+    };
+
     it('records Immersve onboarding with providerCardholderId and linkedAccountRef', async () => {
-      const { controller, cardService } = setup();
+      const { controller, cardService } = setup(ownSession());
 
       await controller.recordProviderOnboardingStarted({
         provider: 'immersve',
@@ -1096,17 +1118,16 @@ describe('CardController card links', () => {
           providerCardholderId: 'chacc-1',
           linkedAccountRef: refFor(SELECTED_ADDRESS),
         },
-        'token-1',
+        SESSION_BEARER,
       );
       const [, body] = cardService.putCardLink.mock.calls[0];
       expect(body).not.toHaveProperty('cardholderId');
     });
 
     it('reads the cardholder ID from the token store when none is given', async () => {
-      const { controller, cardService } = setup();
-      jest
-        .spyOn(CardTokenStore, 'get')
-        .mockResolvedValue({ cardholderAccountId: 'chacc-stored' } as never);
+      const { controller, cardService } = setup(
+        ownSession({ cardholderAccountId: 'chacc-stored' }),
+      );
 
       await controller.recordProviderOnboardingStarted({
         provider: 'immersve',
@@ -1574,7 +1595,7 @@ describe('CardController card links', () => {
     });
 
     it('records activation with the address and cardholder ID', async () => {
-      const { controller, cardService } = setup();
+      const { controller, cardService } = setup(ownSession());
 
       await controller.recordCardActivated({
         provider: 'immersve',
@@ -1589,7 +1610,7 @@ describe('CardController card links', () => {
           providerCardholderId: 'chacc-1',
           linkedAccountRef: refFor(SELECTED_ADDRESS),
         },
-        'token-1',
+        SESSION_BEARER,
       );
     });
 
@@ -1668,7 +1689,7 @@ describe('CardController card links', () => {
     });
 
     it('omits an empty field and sends one of exactly 128 characters', async () => {
-      const { controller, cardService } = setup();
+      const { controller, cardService } = setup(ownSession());
 
       await controller.recordProviderOnboardingStarted({
         provider: 'immersve',
@@ -2300,6 +2321,128 @@ describe('CardController card links', () => {
       expect(cardService.putCardLink.mock.calls[0][1]).not.toHaveProperty(
         'walletProof',
       );
+    });
+  });
+
+  describe('cardholder id from a session signed in under another profile', () => {
+    const signature = `0x${'ab'.repeat(65)}`;
+    const session = (profileId?: string) =>
+      jest.spyOn(CardTokenStore, 'get').mockResolvedValue({
+        accessToken: 'at',
+        accessTokenExpiresAt: Date.now() + 60_000,
+        location: 'international',
+        cardholderAccountId: 'holder-1',
+        ...(profileId ? { profileId } : {}),
+      });
+    const bodies = (cardService: { putCardLink: jest.Mock }) =>
+      cardService.putCardLink.mock.calls.map(([, body]) => body);
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('omits the cardholder id without a wallet proof', async () => {
+      session('profile-old');
+      const { controller, cardService } = setup({
+        getBearerToken: jest.fn().mockResolvedValue(SESSION_BEARER),
+      });
+
+      await controller.recordCardActivated({ provider: 'immersve' });
+
+      expect(bodies(cardService)).toStrictEqual([{ status: 'active' }]);
+    });
+
+    it('omits the cardholder id when the session has no profile tag', async () => {
+      session();
+      const { controller, cardService } = setup({
+        getBearerToken: jest.fn().mockResolvedValue(SESSION_BEARER),
+      });
+
+      await controller.recordCardActivated({ provider: 'immersve' });
+
+      expect(bodies(cardService)).toStrictEqual([{ status: 'active' }]);
+    });
+
+    it('omits the cardholder id when there is no bearer to compare', async () => {
+      session(SESSION_PROFILE);
+      const { controller, cardService } = setup({
+        getBearerToken: jest
+          .fn()
+          .mockRejectedValueOnce(new Error('signed out'))
+          .mockResolvedValue(SESSION_BEARER),
+      });
+
+      await controller.recordCardActivated({ provider: 'immersve' });
+
+      expect(bodies(cardService)[0]).not.toHaveProperty('providerCardholderId');
+    });
+
+    it('keeps the cardholder id when a wallet proof is attached', async () => {
+      session('profile-old');
+      const { controller, cardService } = setup({
+        getBearerToken: jest.fn().mockResolvedValue(SESSION_BEARER),
+        signPersonalMessage: jest.fn().mockResolvedValue(signature),
+      });
+
+      await controller.recordProviderOnboardingStarted({
+        provider: 'immersve',
+        address: SELECTED_ADDRESS,
+      });
+
+      expect(bodies(cardService)[0]).toMatchObject({
+        providerCardholderId: 'holder-1',
+        walletProof: expect.objectContaining({ signature }),
+      });
+    });
+
+    it('drops the cardholder id with a rejected proof when retrying', async () => {
+      session('profile-old');
+      const { controller, cardService } = setup({
+        getBearerToken: jest.fn().mockResolvedValue(SESSION_BEARER),
+        signPersonalMessage: jest.fn().mockResolvedValue(signature),
+      });
+      cardService.putCardLink
+        .mockRejectedValueOnce(apiError(400))
+        .mockImplementationOnce(async (providerId, body) =>
+          link({
+            provider: providerId,
+            status: body.status as CardLink['status'],
+          }),
+        );
+
+      await controller.recordProviderOnboardingStarted({
+        provider: 'immersve',
+        address: SELECTED_ADDRESS,
+      });
+
+      expect(bodies(cardService)[1]).not.toHaveProperty('walletProof');
+      expect(bodies(cardService)[1]).not.toHaveProperty('providerCardholderId');
+    });
+
+    it("keeps the cardholder id on the retry for the session's own profile", async () => {
+      session(SESSION_PROFILE);
+      const { controller, cardService } = setup({
+        getBearerToken: jest.fn().mockResolvedValue(SESSION_BEARER),
+        signPersonalMessage: jest.fn().mockResolvedValue(signature),
+      });
+      cardService.putCardLink
+        .mockRejectedValueOnce(apiError(400))
+        .mockImplementationOnce(async (providerId, body) =>
+          link({
+            provider: providerId,
+            status: body.status as CardLink['status'],
+          }),
+        );
+
+      await controller.recordProviderOnboardingStarted({
+        provider: 'immersve',
+        address: SELECTED_ADDRESS,
+      });
+
+      expect(bodies(cardService)[1]).toMatchObject({
+        providerCardholderId: 'holder-1',
+      });
+      expect(bodies(cardService)[1]).not.toHaveProperty('walletProof');
     });
   });
 });

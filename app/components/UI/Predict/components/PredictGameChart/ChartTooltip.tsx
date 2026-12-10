@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Circle, G, Line, Text as SvgText } from 'react-native-svg';
 import dayjs from 'dayjs';
 import { useTheme } from '../../../../../util/theme';
+import { formatPercentage } from '../../utils/format';
 import { ChartTooltipProps } from './PredictGameChart.types';
 import {
   CHART_HEIGHT,
@@ -143,7 +144,7 @@ const ChartTooltip: React.FC<ChartTooltipProps> = ({
               fontSize={FONT_SIZE_VALUE}
               fontWeight="700"
             >
-              {`${pos.value.toFixed(0)}%`}
+              {formatPercentage(Number(pos.value.toFixed(0)))}
             </SvgText>
           </G>
         );

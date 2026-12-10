@@ -1,14 +1,16 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent, waitFor } from '@testing-library/react-native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { strings } from '../../../../../../../locales/i18n';
-import { METAMASK_SUPPORT_URL } from '../../../../../../constants/urls';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { PredictNextRoutes } from '../../../navigation/routes';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { resetPredictAccountSetupForTesting } from '../../../analytics/accountSetup';
+import { resetPredictSessionForTesting } from '../../../analytics/predictSession';
 import { GetStartedBanner } from './GetStartedBanner';
 
 const mockNavigate = jest.fn();
@@ -28,8 +30,22 @@ jest.mock('../../../../../../util/Logger', () => ({
   default: { log: jest.fn(), error: jest.fn() },
 }));
 
+const mockTrackEvent = jest.fn();
+
+// The analytics seam is covered on its own; here only the card's own
+// properties matter.
+jest.mock('../../../analytics', () => ({
+  ...jest.requireActual('../../../analytics'),
+  usePredictAnalytics: () => ({
+    trackEvent: mockTrackEvent,
+    capture: jest.fn(),
+  }),
+}));
+
 jest.mock('../../../../../../core/Engine', () => ({
-  context: { VendorOnboardingController: { refreshStep: jest.fn() } },
+  context: {
+    VendorOnboardingController: { refreshStep: jest.fn(), state: undefined },
+  },
 }));
 
 // The Rive hero needs a navigator and the native runtime.
@@ -40,27 +56,45 @@ jest.mock(
 
 const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
+const controller = Engine.context.VendorOnboardingController as unknown as {
+  state?: {
+    vendors: Record<
+      string,
+      { step: KycStepObject; status: KycStepStatus; reasons?: string[] }
+    >;
+  };
+};
 
-const render = (step?: KycStep | null, status: KycStepStatus | null = 'none') =>
-  renderWithProvider(<GetStartedBanner />, {
+const runAction = (_: string, action: () => void) => action();
+const mockGuard = jest.fn(runAction);
+
+const render = (status?: KycStepStatus | null, reasons: string[] = []) =>
+  renderWithProvider(<GetStartedBanner setupGuard={{ guard: mockGuard }} />, {
     state: {
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: step ? { kalshi: { step, status } } : {},
+            vendors: status ? { kalshi: { status, reasons } } : {},
           },
         },
       },
     },
   });
 
-const copy = (key: string, field: 'title' | 'description' | 'action') =>
-  strings(`predict_next.get_started_banner.${key}.${field}`);
+const copy = (
+  key: string,
+  field: 'title' | 'description' | 'action',
+  params?: Record<string, string | number>,
+) => strings(`predict_next.get_started_banner.${key}.${field}`, params);
 
 describe('GetStartedBanner', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    refreshStep.mockResolvedValue('terms');
+    resetPredictAccountSetupForTesting();
+    resetPredictSessionForTesting();
+    controller.state = undefined;
+    mockGuard.mockImplementation(runAction);
+    refreshStep.mockResolvedValue({ id: 'terms' });
   });
 
   it('asks kyc-api for the step when it shows', async () => {
@@ -69,21 +103,22 @@ describe('GetStartedBanner', () => {
     await waitFor(() =>
       expect(refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
     );
-    expect(refreshStep).toHaveBeenCalledTimes(1);
+    // The card and its analytics both make the plain read, which the
+    // controller joins to the one in flight: kyc-api is asked once.
+    for (const call of refreshStep.mock.calls) {
+      expect(call).toEqual([{ vendor: 'kalshi' }]);
+    }
   });
 
-  it.each([undefined, 'mfa', 'terms'] as const)(
-    'invites the user to get started while the step is %s',
-    (step) => {
-      const screen = render(step);
+  it('invites the user to get started when no session has started', () => {
+    const screen = render();
 
-      expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
-      expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
-    },
-  );
+    expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
+    expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
+  });
 
   it('opens Kalshi onboarding from the get-started card', () => {
-    const screen = render('mfa');
+    const screen = render();
 
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
 
@@ -92,8 +127,28 @@ describe('GetStartedBanner', () => {
     );
   });
 
+  it('continues onboarding through the setup guard, which may hold it back', () => {
+    mockGuard.mockImplementation(() => undefined);
+    const screen = render('none');
+
+    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+
+    expect(mockGuard).toHaveBeenCalledWith('setup', expect.any(Function));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('does not guard the support link of the can-not-verify card', () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const screen = render('rejected');
+
+    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+
+    expect(mockGuard).not.toHaveBeenCalled();
+    openURL.mockRestore();
+  });
+
   it('resumes onboarding from the need-more-info card', () => {
-    const screen = render('kalshi_phone_link');
+    const screen = render('none');
 
     expect(screen.getByText(copy('need_more_info', 'title'))).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
@@ -103,17 +158,50 @@ describe('GetStartedBanner', () => {
     );
   });
 
-  it('asks for more info when Kalshi wants another identity check', () => {
-    const screen = render('sumsub', 'retry');
+  it.each([
+    [['edd_required'], 'retry_edd'],
+    [['document_required'], 'retry_document_required'],
+    [['selfie_required'], 'retry_selfie_required'],
+    [
+      ['document_required', 'selfie_required'],
+      'retry_document_or_selfie_required',
+    ],
+    [['poa_required'], 'retry_poa_required'],
+    [['document_resubmit'], 'retry_document_resubmit'],
+    [['selfie_resubmit'], 'retry_selfie_resubmit'],
+    [['poa_resubmit'], 'retry_poa_resubmit'],
+    [['invalid_phone'], 'retry_invalid_phone'],
+    [['invalid_address'], 'retry_invalid_address'],
+    [['other'], 'retry_other'],
+    [[], 'retry_other'],
+  ] as const)(
+    'shows the granular retry banner for reasons %s',
+    (reasons, copyKey) => {
+      const screen = render('retry', [...reasons]);
 
-    expect(screen.getByText(copy('step_up', 'title'))).toBeOnTheScreen();
+      expect(screen.getByText(copy(copyKey, 'title'))).toBeOnTheScreen();
+      expect(screen.getByText(copy(copyKey, 'description'))).toBeOnTheScreen();
+      expect(screen.getByText(copy(copyKey, 'action'))).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+      ).toBeNull();
+    },
+  );
+
+  it('shows the multi-item retry banner with the reason count', () => {
+    const screen = render('retry', ['document_resubmit', 'selfie_resubmit']);
+
+    expect(screen.getByText(copy('retry_multiple', 'title'))).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
-    ).toBeNull();
+      screen.getByText(copy('retry_multiple', 'description', { count: 2 })),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(copy('retry_multiple', 'action')),
+    ).toBeOnTheScreen();
   });
 
   it('shows the review as pending and static', () => {
-    const screen = render('decision', 'pending');
+    const screen = render('pending');
 
     expect(screen.getByText(copy('verifying', 'title'))).toBeOnTheScreen();
     expect(
@@ -124,27 +212,22 @@ describe('GetStartedBanner', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('opens support from the can-not-verify card', () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    const screen = render('decision', 'rejected');
+  it('shows the can-not-verify card as static regardless of failure code', () => {
+    const screen = render('rejected', ['document_expired']);
 
     expect(screen.getByText(copy('cant_verify', 'title'))).toBeOnTheScreen();
-    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+    expect(
+      screen.getByText(copy('cant_verify', 'description')),
+    ).toBeOnTheScreen();
 
-    expect(openURL).toHaveBeenCalledWith(METAMASK_SUPPORT_URL);
+    fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
     expect(mockNavigate).not.toHaveBeenCalled();
-    openURL.mockRestore();
   });
 
-  it.each([
-    [undefined, 'none'],
-    ['kalshi_email_link', 'none'],
-    ['sumsub', 'retry'],
-    ['decision', 'pending'],
-  ] as const)(
-    'never offers a close button (step %s, status %s)',
-    (step, status) => {
-      const screen = render(step, status);
+  it.each([undefined, 'none', 'retry', 'pending'] as const)(
+    'never offers a close button (status %s)',
+    (status) => {
+      const screen = render(status);
 
       expect(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
@@ -156,7 +239,7 @@ describe('GetStartedBanner', () => {
   );
 
   it('offers a close button on the can-not-verify card and hides it when closed', () => {
-    const screen = render('decision', 'rejected');
+    const screen = render('rejected');
 
     fireEvent.press(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
@@ -168,7 +251,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('confirms the identity is verified, without an action', () => {
-    const screen = render('decision', 'approved');
+    const screen = render('approved');
 
     expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
     expect(screen.getByText(copy('verified', 'description'))).toBeOnTheScreen();
@@ -178,7 +261,7 @@ describe('GetStartedBanner', () => {
   });
 
   it('offers a close button on the verified card and hides it when closed', () => {
-    const screen = render('decision', 'approved');
+    const screen = render('approved');
 
     fireEvent.press(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
@@ -197,5 +280,285 @@ describe('GetStartedBanner', () => {
     expect(
       screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
     ).toBeOnTheScreen();
+  });
+
+  describe('Predict Account Setup', () => {
+    const renderWithStep = (
+      step?: KycStepObject['id'],
+      status?: KycStepStatus | null,
+      reasons: string[] = [],
+    ) =>
+      renderWithProvider(
+        <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+        {
+          state: {
+            engine: {
+              backgroundState: {
+                VendorOnboardingController: {
+                  vendors:
+                    step || status
+                      ? {
+                          kalshi: {
+                            ...(step ? { step: { id: step } } : {}),
+                            ...(status ? { status } : {}),
+                            reasons,
+                          },
+                        }
+                      : {},
+                },
+              },
+            },
+          },
+        },
+      );
+
+    const setupEvents = () =>
+      mockTrackEvent.mock.calls.filter(
+        ([event]) => event === MetaMetricsEvents.PREDICT_ACCOUNT_SETUP,
+      );
+
+    const setupEvent = (status: string) =>
+      setupEvents().find(([, properties]) => properties.status === status)?.[1];
+
+    it.each([
+      [undefined, undefined, [], 'get_started'],
+      ['kalshi_phone_link', 'none', [], 'need_more_info'],
+      ['sumsub', 'retry', ['document_resubmit'], 'need_more_info'],
+      ['sumsub', 'retry', ['edd_required', 'poa_required'], 'step_up'],
+      ['decision', 'pending', [], 'verifying'],
+      ['decision', 'rejected', [], 'cant_verify'],
+      ['decision', 'approved', [], 'verified'],
+    ] as const)(
+      'reports the %s card shown once kyc-api answers as %s',
+      async (step, status, reasons, bannerState) => {
+        renderWithStep(step, status, [...reasons]);
+
+        await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
+        expect(setupEvent('prompted')).toEqual({
+          status: 'prompted',
+          banner_state: bannerState,
+          trigger_action: 'get_started_banner',
+          kyc_flow_id: expect.any(String),
+        });
+      },
+    );
+
+    it('waits for Redux to hold the answer the controller has', async () => {
+      // kyc-api answered a rejection; Redux still shows the earlier step,
+      // so account_readiness would describe the old card.
+      controller.state = {
+        vendors: { kalshi: { step: { id: 'decision' }, status: 'rejected' } },
+      };
+      renderWithStep('mfa');
+
+      await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+      await act(async () => undefined);
+
+      expect(setupEvents()).toHaveLength(0);
+    });
+
+    it('waits for Redux to hold the reasons the controller has', async () => {
+      // A SumSub retry kept its step and status, but kyc-api changed the
+      // reasons. Redux still shows the earlier reasons, which would report
+      // need_more_info before step_up.
+      controller.state = {
+        vendors: {
+          kalshi: {
+            step: { id: 'sumsub' },
+            status: 'retry',
+            reasons: ['edd_required', 'poa_required'],
+          },
+        },
+      };
+      renderWithStep('sumsub', 'retry', ['document_resubmit']);
+
+      await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+      await act(async () => undefined);
+
+      expect(setupEvents()).toHaveLength(0);
+    });
+
+    it('reports the card when the same reasons arrive in another order', async () => {
+      controller.state = {
+        vendors: {
+          kalshi: {
+            step: { id: 'sumsub' },
+            status: 'retry',
+            reasons: ['poa_required', 'edd_required'],
+          },
+        },
+      };
+      renderWithStep('sumsub', 'retry', ['edd_required', 'poa_required']);
+
+      await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
+      expect(setupEvent('prompted')).toMatchObject({
+        banner_state: 'step_up',
+      });
+    });
+
+    it('does not report the card before kyc-api answers', async () => {
+      refreshStep.mockReturnValue(new Promise(() => undefined));
+      renderWithStep('mfa');
+
+      await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+      expect(setupEvents()).toHaveLength(0);
+    });
+
+    it('reports the same card state once per visit', async () => {
+      const first = renderWithStep('mfa');
+      await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
+      first.unmount();
+
+      renderWithStep('mfa');
+      await waitFor(() => expect(refreshStep).toHaveBeenCalledTimes(4));
+
+      expect(setupEvents()).toHaveLength(1);
+    });
+
+    it('reports a new card state with the same kyc_flow_id', async () => {
+      const first = renderWithStep('mfa');
+      await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
+      first.unmount();
+
+      renderWithStep('decision', 'pending');
+
+      await waitFor(() => expect(setupEvents()).toHaveLength(2));
+      const [[, getStarted], [, verifying]] = setupEvents();
+      expect(verifying.banner_state).toBe('verifying');
+      expect(verifying.kyc_flow_id).toBe(getStarted.kyc_flow_id);
+    });
+
+    it('reports the tap that opens the onboarding, step-up included', () => {
+      const screen = renderWithStep('sumsub', 'retry', [
+        'edd_required',
+        'poa_required',
+      ]);
+
+      fireEvent.press(
+        screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+      );
+
+      expect(setupEvent('started')).toEqual({
+        status: 'started',
+        banner_state: 'step_up',
+        trigger_action: 'get_started_banner',
+        kyc_flow_id: expect.any(String),
+      });
+    });
+
+    it('does not report a start from the can-not-verify card, which is static', () => {
+      const screen = renderWithStep('decision', 'rejected');
+
+      fireEvent.press(
+        screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+      );
+
+      expect(setupEvent('started')).toBeUndefined();
+    });
+
+    it.each([
+      ['rejected', 'cant_verify'],
+      ['approved', 'verified'],
+    ] as const)('reports the %s card closed', (status, bannerState) => {
+      const screen = renderWithStep('decision', status);
+
+      fireEvent.press(
+        screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+      );
+
+      expect(setupEvent('dismissed')).toEqual({
+        status: 'dismissed',
+        banner_state: bannerState,
+        trigger_action: 'get_started_banner',
+        kyc_flow_id: expect.any(String),
+      });
+    });
+
+    it.each([
+      ['decision', 'approved', 'approved'],
+      ['decision', 'pending', 'pending'],
+      ['decision', 'rejected', 'not_approved'],
+      // Left before a decision: no result.
+      ['sumsub', 'none', undefined],
+      ['sumsub', 'retry', undefined],
+    ] as const)(
+      'reports the return to Home at %s %s with kyc_result %s',
+      async (step, status, kycResult) => {
+        const left = renderWithStep('mfa');
+        fireEvent.press(
+          left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+        );
+        const flowId = setupEvent('started')?.kyc_flow_id;
+        left.unmount();
+
+        renderWithStep(step, status);
+
+        await waitFor(() => expect(setupEvent('returned')).toBeDefined());
+        expect(setupEvent('returned')).toEqual({
+          status: 'returned',
+          trigger_action: 'get_started_banner',
+          kyc_flow_id: flowId,
+          kyc_result: kycResult,
+        });
+      },
+    );
+
+    it('reports the return with its own kyc_flow_id when the visit ended while away', async () => {
+      const left = renderWithStep('mfa');
+      fireEvent.press(left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+      const flowId = setupEvent('started')?.kyc_flow_id;
+      left.unmount();
+      // More than 30 minutes in the background on the onboarding.
+      resetPredictSessionForTesting();
+
+      renderWithStep('decision', 'pending');
+
+      await waitFor(() => expect(setupEvent('returned')).toBeDefined());
+      expect(setupEvent('returned')?.kyc_flow_id).toBe(flowId);
+      // The new visit's prompt has its own id.
+      await waitFor(() =>
+        expect(
+          setupEvents().find(
+            ([, properties]) =>
+              properties.status === 'prompted' &&
+              properties.banner_state === 'verifying',
+          )?.[1].kyc_flow_id,
+        ).not.toBe(flowId),
+      );
+    });
+
+    it('reports the return once, not on every later focus', async () => {
+      const left = renderWithStep('mfa');
+      fireEvent.press(left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
+      left.unmount();
+      const back = renderWithStep('decision', 'pending');
+      await waitFor(() => expect(setupEvent('returned')).toBeDefined());
+      back.unmount();
+
+      renderWithStep('decision', 'pending');
+      await waitFor(() => expect(refreshStep).toHaveBeenCalledTimes(6));
+
+      expect(
+        setupEvents().filter(
+          ([, properties]) => properties.status === 'returned',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('never sends KYC reasons or identity details', async () => {
+      const screen = renderWithStep('decision', 'rejected');
+      await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
+      fireEvent.press(
+        screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+      );
+
+      for (const [, properties] of setupEvents()) {
+        expect(Object.keys(properties).sort()).toEqual(
+          expect.arrayContaining(['kyc_flow_id', 'status', 'trigger_action']),
+        );
+        expect(properties).not.toHaveProperty('reasons');
+        expect(properties).not.toHaveProperty('failure_reason');
+      }
+    });
   });
 });

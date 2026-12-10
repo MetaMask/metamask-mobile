@@ -116,7 +116,7 @@ const MyProfilePerformanceStats: React.FC<MyProfilePerformanceStatsProps> = ({
               >
                 <DottedUnderline
                   color={colors.text.default}
-                  twClassName="self-start"
+                  className="self-start"
                 >
                   <Text
                     variant={TextVariant.BodySm}

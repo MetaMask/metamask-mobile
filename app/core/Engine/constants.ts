@@ -32,7 +32,6 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'KycService',
   'QrSyncProvisioningService',
   'SocialService',
-  'PackPartnerDataService',
   'CollectiblesApiDataService',
   'CollectiblesSocialApiDataService',
   'SocialRealtimeService',
@@ -51,6 +50,7 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'RecurringOrdersDataService',
   'LimitOrdersDataService',
   'SentinelFeeTokensDataService',
+  'WatchOnlyAccountService',
 ] as const;
 
 export const BACKGROUND_STATE_CHANGE_EVENT_NAMES = [

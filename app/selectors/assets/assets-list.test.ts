@@ -22,6 +22,7 @@ import {
   selectSortedAssetsBySelectedAccountGroup,
   selectSortedAssetsBySelectedAccountGroupForChainIds,
   selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance,
+  selectStakedAssets,
   selectTronSpecialAssetsBySelectedAccountGroup,
 } from './assets-list';
 import { NETWORKS_CHAIN_ID } from '../../constants/network';
@@ -1808,6 +1809,20 @@ describe('selectAsset', () => {
     });
   });
 
+  it('formats the balance and fiat balance in English when the app has no translation for the device language', () => {
+    mockI18n.locale = 'fa-IR';
+    const state = mockState();
+    const result = selectAsset(state, {
+      address: '0x0000000000000000000000000000000000000000',
+      chainId: '0x1',
+      isStaked: false,
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({ balance: '10', balanceFiat: '$24,000.00' }),
+    );
+  });
+
   it('returns formatted staked evm native asset based on filter criteria', () => {
     const state = mockState();
     const result = selectAsset(state, {
@@ -2105,6 +2120,72 @@ describe('selectAsset', () => {
 
         expect(result?.balanceFiat).toBe('$24,000.00');
         expect(result?.balanceFiat).not.toContain('US$');
+      },
+    );
+  });
+
+  describe('input selector caching A/B test', () => {
+    const withInputCacheVariant = (variant?: string) => {
+      const state = mockState();
+      if (!variant) {
+        return state;
+      }
+      return {
+        ...state,
+        engine: {
+          backgroundState: {
+            ...state.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                swapsAbtestSelectAssetInputCache: { name: variant },
+              },
+            },
+          },
+        },
+        settings: { ...state.settings, basicFunctionalityEnabled: true },
+      } as unknown as RootState;
+    };
+
+    it.each([
+      [
+        'selectAssetsBySelectedAccountGroup',
+        'treatment',
+        1,
+        selectAssetsBySelectedAccountGroup,
+      ],
+      ['selectStakedAssets', 'treatment', 1, selectStakedAssets],
+      [
+        'selectAssetsBySelectedAccountGroup',
+        'control',
+        2,
+        selectAssetsBySelectedAccountGroup,
+      ],
+      ['selectStakedAssets', 'control', 2, selectStakedAssets],
+      [
+        'selectAssetsBySelectedAccountGroup',
+        undefined,
+        2,
+        selectAssetsBySelectedAccountGroup,
+      ],
+      ['selectStakedAssets', undefined, 2, selectStakedAssets],
+    ])(
+      '%s with variant %s evaluates its inputs %d time(s) for different params on the same state',
+      (_name, variant, expected, inputSelector) => {
+        const state = withInputCacheVariant(variant);
+        inputSelector.resetDependencyRecomputations();
+
+        selectAsset(state, {
+          address: '0x0000000000000000000000000000000000000000',
+          chainId: '0x1',
+          isStaked: false,
+        });
+        selectAsset(state, {
+          address: '0x0000000000000000000000000000000000000000',
+          chainId: '0x1',
+          isStaked: true,
+        });
+
+        expect(inputSelector.dependencyRecomputations()).toBe(expected);
       },
     );
   });

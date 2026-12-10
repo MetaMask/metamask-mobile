@@ -37,7 +37,7 @@ interface OrderQuickAmountsProps {
   /** The smallest quotable amount: a chip below it is disabled. */
   minimumAmount: number;
   /** Sets the entered amount to the pressed fraction chip's value. */
-  onSetAmount: (amount: BigNumber) => void;
+  onSetAmount: (amount: BigNumber, preset: '25' | '50' | '75') => void;
   /** Sets the entered amount to the whole balance. The amount is the
    * maximum spend fees included, so the quote's debit fits within it. */
   onMax: () => void;
@@ -73,7 +73,7 @@ export const OrderQuickAmounts = ({
           isDisabled={isDisabled || isBelowMinimum(fraction)}
           onPress={() =>
             balance !== undefined &&
-            onSetAmount(fractionOfBalance(balance, fraction))
+            onSetAmount(fractionOfBalance(balance, fraction), key)
           }
           className="h-12 min-w-0 flex-1 rounded-full"
         >

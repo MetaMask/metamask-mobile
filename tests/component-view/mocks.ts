@@ -116,6 +116,7 @@ jest.mock('../../app/core/Engine', () => {
         state: {
           securityAlertsEnabled: true,
         },
+        setAdvancedGasFee: jest.fn(),
         setDismissSmartAccountSuggestionEnabled: jest.fn(),
         setSmartTransactionsOptInStatus: jest.fn(),
         setTokenNetworkFilter() {
@@ -461,10 +462,19 @@ jest.mock('../../app/core/Engine', () => {
         addTransactionBatch: jest.fn().mockResolvedValue({}),
         getTransactions: jest.fn().mockReturnValue([]),
         updateEditableParams: jest.fn(),
+        updateTransactionGasFees: jest.fn(),
         updateIncomingTransactions: jest.fn().mockResolvedValue(undefined),
         getNonceLock: jest
           .fn()
           .mockResolvedValue({ nextNonce: 0, releaseLock: jest.fn() }),
+      },
+      TransactionPayController: {
+        state: {
+          transactionData: {},
+        },
+        setTransactionConfig: jest.fn(),
+        updatePaymentToken: jest.fn(),
+        updateFiatPayment: jest.fn(),
       },
       NetworkController: {
         state: { networksMetadata: {}, networkConfigurationsByChainId: {} },

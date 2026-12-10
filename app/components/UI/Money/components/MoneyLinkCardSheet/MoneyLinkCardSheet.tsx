@@ -284,7 +284,7 @@ const MoneyLinkCardSheet = () => {
             onPress: handleConfirm,
             testID: MoneyLinkCardSheetTestIds.CTA_BUTTON,
           }}
-          twClassName="px-4 pt-4 pb-6"
+          className="px-4 pb-6 pt-4"
         />
       </MoneySheetEntrance>
     </BottomSheet>

@@ -64,7 +64,7 @@ export const HomeHeaderActions = ({
 
   return (
     <CapsuleGlass
-      twClassName="gap-1 px-2"
+      className="gap-1 px-2"
       testID={PredictHomeTestIds.HEADER_ACTIONS}
     >
       <PredictVenueSelectorButton variant="glass-group" />

@@ -15,8 +15,9 @@ import {
 import { typography } from '@metamask/design-tokens';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
+import { useTrackVenueUnavailable } from '../../../analytics/useVenueEvents';
 import { PredictError, PredictErrorCode } from '../../../errors';
-import type { PredictPortfolioSummary } from '../../../types';
+import type { PredictPortfolioSummary, PredictVenueId } from '../../../types';
 import {
   formatUnrealizedPnl,
   formatUsdAmount,
@@ -89,12 +90,38 @@ const hasOpenPositions = (
     : summary.unrealizedPnlPercent !== undefined;
 
 /**
+ * In place of the balance when the Venue can't be used in the user's region.
+ * Showing it is what reports the Venue unavailable: a Home view that renders
+ * it sends one `Predict Venue Unavailable`, whatever decided the block.
+ */
+export const BalanceUnavailableInRegion = ({
+  venueId,
+}: {
+  venueId: PredictVenueId;
+}) => {
+  useTrackVenueUnavailable({
+    venueId,
+    reason: 'geo_blocked',
+    attemptedAction: 'browse',
+  });
+  return (
+    <Text
+      variant={TextVariant.BodyMd}
+      testID={PredictHomeTestIds.BALANCE_GEO_BLOCKED}
+    >
+      {strings('predict_next.unavailable_in_region')}
+    </Text>
+  );
+};
+
+/**
  * The portfolio's total value, and while Positions are open a line with
  * their unrealized PnL and the available balance. A Summary failure shows at
  * once; a loaded Summary waits for the open Positions count, so the line
  * never appears late and moves the actions.
  */
 export const BalanceSummary = ({
+  venueId,
   summary,
   isLoading,
   error,
@@ -102,6 +129,7 @@ export const BalanceSummary = ({
   openPositions,
   depositStatus,
 }: {
+  venueId: PredictVenueId;
   summary?: PredictPortfolioSummary;
   isLoading: boolean;
   error: Error | null;
@@ -121,14 +149,7 @@ export const BalanceSummary = ({
     error instanceof PredictError &&
     error.code === PredictErrorCode.GEO_BLOCKED
   ) {
-    return (
-      <Text
-        variant={TextVariant.BodyMd}
-        testID={PredictHomeTestIds.BALANCE_GEO_BLOCKED}
-      >
-        {strings('predict_next.unavailable_in_region')}
-      </Text>
-    );
+    return <BalanceUnavailableInRegion venueId={venueId} />;
   }
 
   if (!summary && error) {

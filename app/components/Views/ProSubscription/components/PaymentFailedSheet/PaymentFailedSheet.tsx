@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Modal, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FullWindowOverlay } from 'react-native-screens';
@@ -7,6 +7,7 @@ import {
   BottomSheetFooter,
   Box,
   ButtonSize,
+  ButtonsAlignment,
   Icon,
   IconColor,
   IconName,
@@ -21,6 +22,7 @@ import { strings } from '../../../../../../locales/i18n';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../../core/NavigationService';
+import { navigateToSupportConsent } from '../../../../../util/support';
 import {
   NotificationMoment,
   playNotification,
@@ -30,13 +32,31 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
+import {
+  ProvisionalPaymentTransition,
+  type PaymentFailedSheetTransition,
+} from '../../utils/proSubscriptionPaymentStatus';
+
+const COPY = {
+  [ProvisionalPaymentTransition.Failed]: {
+    title: 'pro_subscription.payment.failed_title',
+    body: 'pro_subscription.payment.failed_body',
+    action: 'pro_subscription.payment.try_again',
+  },
+  [ProvisionalPaymentTransition.Ended]: {
+    title: 'pro_subscription.payment.ended_title',
+    body: 'pro_subscription.payment.ended_body',
+    action: 'pro_subscription.payment.join_again',
+  },
+} as const;
+
 interface PaymentFailedSheetProps {
+  transition: PaymentFailedSheetTransition;
   onClose: () => void;
 }
 
 /**
  * Shown when a provisional membership payment does not complete.
- * Try again opens the Money Account add-funds sheet.
  *
  * The monitor lives inside Main, and a processing checkout replaces onto
  * Pro Hub above that screen. iOS draws this sheet in its own window; Android
@@ -44,53 +64,73 @@ interface PaymentFailedSheetProps {
  * The parent mounts this component only while the sheet is open, so the iOS
  * overlay is not left up over the app accessibility tree.
  */
-const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
+const PaymentFailedSheet = ({
+  transition,
+  onClose,
+}: PaymentFailedSheetProps) => {
+  const copy = COPY[transition];
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
-  const tryAgainRef = useRef(false);
+  const isClosingRef = useRef(false);
+  // The close callback runs after the dismiss animation, with the transition
+  // from the tap. This ref holds the latest one, so a plan that ends mid-dismiss
+  // skips Add money. Layout effect updates it before that callback can run.
+  const latestTransitionRef = useRef(transition);
+
+  useLayoutEffect(() => {
+    latestTransitionRef.current = transition;
+  }, [transition]);
 
   useEffect(() => {
     playNotification(NotificationMoment.Error).catch(() => undefined);
   }, []);
 
   const closeSheet = useCallback(
-    (openAddMoney: boolean) => {
-      sheetRef.current?.onCloseBottomSheet(() => {
+    (afterClose?: () => void) => {
+      const sheet = sheetRef.current;
+      if (isClosingRef.current || !sheet) {
+        return;
+      }
+      isClosingRef.current = true;
+      sheet.onCloseBottomSheet(() => {
         onClose();
-        if (!openAddMoney) {
-          return;
+        if (latestTransitionRef.current === transition) {
+          afterClose?.();
         }
-        NavigationService.navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-          screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
-        });
       });
     },
-    [onClose],
+    [onClose, transition],
   );
 
-  const handleClose = useCallback(() => {
-    tryAgainRef.current = false;
-    closeSheet(false);
-  }, [closeSheet]);
+  const handleClose = useCallback(() => closeSheet(), [closeSheet]);
 
   const handleTryAgain = useCallback(() => {
-    if (tryAgainRef.current) {
-      return;
-    }
-    tryAgainRef.current = true;
-    closeSheet(true);
-  }, [closeSheet]);
+    closeSheet(() => {
+      if (transition === ProvisionalPaymentTransition.Ended) {
+        NavigationService.navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT);
+        return;
+      }
+      NavigationService.navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+      });
+    });
+  }, [closeSheet, transition]);
 
-  const primaryButtonProps = useMemo(
-    () => ({
-      children: strings('pro_subscription.payment.try_again'),
-      onPress: handleTryAgain,
-      testID: PaymentFailedSheetTestIds.TRY_AGAIN,
-      size: ButtonSize.Lg,
-    }),
-    [handleTryAgain],
-  );
+  const handleContactSupport = useCallback(() => {
+    closeSheet(() => {
+      navigateToSupportConsent(NavigationService.navigation, (url) => {
+        NavigationService.navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+          screen: Routes.WEBVIEW.SIMPLE,
+          params: {
+            url,
+            title: strings('app_settings.contact_support'),
+            isModal: false,
+          },
+        });
+      });
+    });
+  }, [closeSheet]);
 
   const sheet = (
     <ModalSafeAreaProvider>
@@ -118,7 +158,7 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
                 variant={TextVariant.HeadingSm}
                 testID={PaymentFailedSheetTestIds.TITLE}
               >
-                {strings('pro_subscription.payment.failed_title')}
+                {strings(copy.title)}
               </Text>
             </Box>
           </BottomSheetHeaderGlass>
@@ -128,11 +168,27 @@ const PaymentFailedSheet = ({ onClose }: PaymentFailedSheetProps) => {
               color={TextColor.TextAlternative}
               testID={PaymentFailedSheetTestIds.BODY}
             >
-              {strings('pro_subscription.payment.failed_body')}
+              {strings(copy.body)}
             </Text>
           </Box>
           <BottomSheetFooter
-            primaryButtonProps={primaryButtonProps}
+            buttonsAlignment={ButtonsAlignment.Vertical}
+            primaryButtonProps={{
+              children: strings(copy.action),
+              onPress: handleTryAgain,
+              testID: PaymentFailedSheetTestIds.TRY_AGAIN,
+              size: ButtonSize.Lg,
+            }}
+            secondaryButtonProps={
+              transition === ProvisionalPaymentTransition.Ended
+                ? {
+                    children: strings('pro_hub.membership.contact_support'),
+                    onPress: handleContactSupport,
+                    testID: PaymentFailedSheetTestIds.CONTACT_SUPPORT,
+                    size: ButtonSize.Lg,
+                  }
+                : undefined
+            }
             className="pt-6"
           />
         </BottomSheet>

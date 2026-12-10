@@ -374,19 +374,5 @@ describe('HeaderBase', () => {
         StyleSheet.flatten(getByTestId('header-base-test-id').props.style),
       ).toEqual(expect.objectContaining({ marginTop: 16 }));
     });
-
-    it('lets className win over the deprecated twClassName', () => {
-      const { getByTestId } = render(
-        <HeaderBase
-          testID="header-base-test-id"
-          twClassName="mt-1 pt-2"
-          className="mt-4"
-        />,
-      );
-
-      expect(
-        StyleSheet.flatten(getByTestId('header-base-test-id').props.style),
-      ).toEqual(expect.objectContaining({ marginTop: 16, paddingTop: 8 }));
-    });
   });
 });

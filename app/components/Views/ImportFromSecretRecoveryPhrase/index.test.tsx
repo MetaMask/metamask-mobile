@@ -25,11 +25,8 @@ import { BIOMETRY_TYPE } from 'react-native-keychain';
 import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import { Alert, InteractionManager, StyleSheet } from 'react-native';
 import { SRP_LENGTHS } from './constant';
-import { ToastVariants } from '../../../component-library/components/Toast/Toast.types';
-import {
-  IconName as ToastIconName,
-  IconColor as ToastIconColor,
-} from '../../../component-library/components/Icons/Icon';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { FeatureFlagNames } from '../../../constants/featureFlags';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { QRTabSwitcherScreens } from '../QRTabSwitcher';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -46,6 +43,10 @@ import {
 import type { Span } from '@sentry/core';
 import { defaultQrSyncControllerState } from '../../../core/QrSync/QrSyncController';
 import { createMockRouteMessenger } from '../../../util/test/mock-route-messenger';
+import {
+  AccountType,
+  ONBOARDING_SUCCESS_FLOW,
+} from '../../../constants/onboarding';
 
 const mockQrSyncResetState = jest.fn();
 
@@ -123,21 +124,6 @@ jest.mock('../../../util/trace', () => ({
   endTrace: jest.fn(),
   getTraceContext: jest.fn(),
 }));
-
-const mockShowToast = jest.fn();
-jest.mock('../../../component-library/components/Toast/Toast.context', () => {
-  const ReactActual = jest.requireActual('react');
-  return {
-    ToastContext: ReactActual.createContext({
-      toastRef: {
-        current: {
-          showToast: (...args: unknown[]) => mockShowToast(...args),
-          closeToast: jest.fn(),
-        },
-      },
-    }),
-  };
-});
 
 const mockCaptureException = jest.fn();
 jest.mock('@sentry/react-native', () => ({
@@ -545,14 +531,11 @@ describe('ImportFromSecretRecoveryPhrase', () => {
         fireEvent.press(continueButton);
       });
 
-      expect(mockShowToast).toHaveBeenCalledWith({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('import_from_seed.seed_phrase_length_error') },
-        ],
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('import_from_seed.seed_phrase_length_error'),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        iconName: ToastIconName.Error,
-        iconColor: ToastIconColor.Error,
+        showCloseButton: false,
       });
 
       includesSpy.mockRestore();
@@ -1491,14 +1474,14 @@ describe('ImportFromSecretRecoveryPhrase', () => {
     it('opens the QR scanner when the scan button is pressed and add-device sync is enabled', () => {
       const mockNavigate = jest.fn();
       const Stack = createNativeStackNavigator();
-      const stateWithAddDeviceSync = {
+      const stateWithQrSync = {
         ...initialState,
         engine: {
           backgroundState: {
             ...initialState.engine.backgroundState,
             RemoteFeatureFlagController: {
               remoteFeatureFlags: {
-                addDeviceSyncEnabled: true,
+                [FeatureFlagNames.qrSyncEnabled]: true,
               },
             },
           },
@@ -1518,7 +1501,7 @@ describe('ImportFromSecretRecoveryPhrase', () => {
             </Stack.Screen>
           </Stack.Navigator>
         </NavigationContainer>,
-        { state: stateWithAddDeviceSync },
+        { state: stateWithQrSync },
         false,
       );
 
@@ -1843,6 +1826,128 @@ describe('ImportFromSecretRecoveryPhrase', () => {
       });
 
       expect(mockQrSyncResetState).not.toHaveBeenCalled();
+    });
+
+    const renderQrSyncPasswordStep = (mockReset: jest.Mock) => {
+      const Stack = createNativeStackNavigator();
+      return renderWithProvider(
+        <NavigationContainer>
+          <Stack.Navigator>
+            <Stack.Screen
+              name={Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE}
+              initialParams={{ qrSyncImport: true }}
+            >
+              {({ navigation }) => {
+                jest.spyOn(navigation, 'reset').mockImplementation(mockReset);
+                return <ImportFromSecretRecoveryPhrase />;
+              }}
+            </Stack.Screen>
+          </Stack.Navigator>
+        </NavigationContainer>,
+        { state: qrSyncImportState },
+        false,
+      );
+    };
+
+    const completeQrSyncPasswordImport = async (
+      getByTestId: RenderAPI['getByTestId'],
+    ) => {
+      await waitFor(() => {
+        expect(
+          getByTestId(ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.press(
+        getByTestId(
+          ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+        ),
+      );
+      await waitFor(() => {
+        expect(
+          getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        ).toBeOnTheScreen();
+      });
+
+      fireEvent.changeText(
+        getByTestId(ChoosePasswordSelectorsIDs.NEW_PASSWORD_INPUT_ID),
+        'StrongPass123!',
+      );
+      fireEvent.changeText(
+        getByTestId(ChoosePasswordSelectorsIDs.CONFIRM_PASSWORD_INPUT_ID),
+        'StrongPass123!',
+      );
+
+      jest
+        .spyOn(Authentication, 'componentAuthenticationType')
+        .mockResolvedValueOnce({
+          currentAuthType: AUTHENTICATION_TYPE.BIOMETRIC,
+          availableBiometryType: BIOMETRY_TYPE.FACE_ID,
+        });
+      jest.spyOn(Authentication, 'newWalletAndRestore').mockResolvedValueOnce();
+      await submitPasswordAndConfirmWarning(getByTestId);
+    };
+
+    it('resets AppFlow to OptinMetrics after QR sync password when metrics are disabled', async () => {
+      mockIsEnabled.mockReturnValue(false);
+      const mockReset = jest.fn();
+      const { getByTestId } = renderQrSyncPasswordStep(mockReset);
+
+      await completeQrSyncPasswordImport(getByTestId);
+
+      await waitFor(() => {
+        expect(mockReset).toHaveBeenCalledWith({
+          index: 0,
+          routes: [
+            {
+              name: Routes.ONBOARDING.ROOT_NAV,
+              params: {
+                screen: Routes.ONBOARDING.NAV,
+                params: {
+                  screen: Routes.ONBOARDING.OPTIN_METRICS,
+                  params: {
+                    accountType: AccountType.Imported,
+                    successFlow:
+                      ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                  },
+                },
+              },
+            },
+          ],
+        });
+      });
+    });
+
+    it('resets AppFlow to SuccessFlow after QR sync password when metrics are enabled', async () => {
+      mockIsEnabled.mockReturnValue(true);
+      const mockReset = jest.fn();
+      const { getByTestId } = renderQrSyncPasswordStep(mockReset);
+
+      await completeQrSyncPasswordImport(getByTestId);
+
+      await waitFor(() => {
+        expect(mockReset).toHaveBeenCalledWith({
+          index: 0,
+          routes: [
+            {
+              name: Routes.ONBOARDING.ROOT_NAV,
+              params: {
+                screen: Routes.ONBOARDING.NAV,
+                params: {
+                  screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                  params: {
+                    screen: Routes.ONBOARDING.SUCCESS,
+                    params: {
+                      successFlow:
+                        ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        });
+      });
     });
   });
 

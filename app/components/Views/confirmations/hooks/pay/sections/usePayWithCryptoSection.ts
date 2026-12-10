@@ -50,7 +50,10 @@ import { useClearPaymentOverride } from './useClearPaymentOverride';
 import { PayWithBottomSheetIDs } from '../../../ConfirmationView.testIds';
 import { selectEvmAssetIdEncoder } from '../../../../../../selectors/assets/assets-controller';
 import { isSameAssetId } from '../../../../../../util/transactions/payment-token';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+} from '../../../constants/confirmations';
 
 interface PayWithCryptoSectionParams {
   preferredPaymentToken?: SetPayTokenRequest;
@@ -104,10 +107,10 @@ export function usePayWithCryptoSection(): PayWithSectionConfig | null {
       : undefined,
   });
   const isPerpsBalanceSelected = useIsPerpsBalanceSelected();
-  const isPerpsDepositAndOrder = hasTransactionType(transactionMeta, [
-    TransactionType.perpsDepositAndOrder,
-    TransactionType.perpsLighterDepositAndOrder,
-  ]);
+  const isPerpsDepositAndOrder = hasTransactionType(
+    transactionMeta,
+    PERPS_DEPOSIT_AND_ORDER_TYPES,
+  );
   const isPredictDepositAndOrder = hasTransactionType(transactionMeta, [
     TransactionType.predictDepositAndOrder,
   ]);

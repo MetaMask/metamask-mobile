@@ -88,6 +88,7 @@ const EarnPageHeader: React.FC<EarnPageHeaderProps> = ({
         funnelRefreshing={funnelRefreshing}
         onRetry={retry}
         onRetryFunnel={onRetryFunnel}
+        showTrailingDivider={showHistoryTitle}
       />
       {showHistoryTitle ? (
         <SectionHeader
@@ -100,7 +101,7 @@ const EarnPageHeader: React.FC<EarnPageHeaderProps> = ({
         summary={summary.data}
         localizedText={localizedText}
         scope={{ branch, family }}
-        twClassName="px-4 pb-4"
+        className="px-4 pb-4"
       />
     </>
   );

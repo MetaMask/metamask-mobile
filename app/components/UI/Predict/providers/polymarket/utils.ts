@@ -2066,33 +2066,58 @@ export const mergeChildEventsIntoParent = (
 };
 
 /**
- * Per-share prices Polymarket's UMA adapter settles a market at: 1 for the
- * winning outcome, 0 for a loser, 0.5 for each side of a 50/50 push. Any other
- * `curPrice` on a `redeemable` position is a stale last-traded price.
+ * Per-share prices a binary or 50/50 settle pays: 1 for the winning outcome
+ * and 0.5 for each side of a push. Last Fair Market Price (LFMP) settles pay
+ * any price in between, so on their own these prices cannot tell a partial
+ * payout from a stale last-traded price.
  */
 const SETTLED_PAYOUT_PRICES: readonly number[] = [0.5, 1];
+
+/**
+ * Smallest partial payout worth a claim CTA: the Claim button shows two
+ * decimals, so anything lower would render as `Claim $0.00`.
+ */
+const MIN_PARTIAL_PAYOUT_VALUE = 0.01;
+
+interface PredictPositionStatusInput {
+  claimable: boolean;
+  cashPnl: number;
+  currentValue: number;
+  curPrice: number;
+  settledLoss?: boolean;
+}
+
+/**
+ * A redeemable position below break-even at a price other than 0.5 or 1:
+ * either an LFMP partial payout or a loser whose price has not settled yet.
+ * Only the Data API's `REDEEMABLE_LOST` cohort (`settledLoss`) tells them
+ * apart.
+ */
+export const isPartialPayoutCandidate = ({
+  claimable,
+  cashPnl,
+  currentValue,
+  curPrice,
+}: PredictPositionStatusInput): boolean =>
+  claimable &&
+  cashPnl <= 0 &&
+  currentValue >= MIN_PARTIAL_PAYOUT_VALUE &&
+  !SETTLED_PAYOUT_PRICES.includes(curPrice);
 
 /**
  * Polymarket marks every position in a resolved market `redeemable`, losers
  * included (they redeem for nothing), and flips that flag before it re-pins
  * `curPrice` to the payout. For a few minutes a loser can still carry its last
  * traded price (0.0005 and 0.005 observed in the wild) and a small positive
- * `currentValue`. P&L decides WON. Below break-even, only a settled payout
- * price proves there is something to claim: that makes a push bought above
- * 50c REDEEMABLE rather than LOST without handing a claim CTA to a loser whose
- * price has not settled yet.
+ * `currentValue`. P&L decides WON. Below break-even, a settled 0.5 or 1 price
+ * proves there is something to claim (a push bought above 50c, a winner
+ * dragged below cost by fees). Any other price is claimable only when the
+ * position is confirmed outside the `REDEEMABLE_LOST` cohort: that keeps LFMP
+ * partial payouts claimable without handing a claim CTA to a loser whose price
+ * has not settled yet.
  */
-export const getPredictPositionStatus = ({
-  claimable,
-  cashPnl,
-  currentValue,
-  curPrice,
-}: {
-  claimable: boolean;
-  cashPnl: number;
-  currentValue: number;
-  curPrice: number;
-}) => {
+export const getPredictPositionStatus = (input: PredictPositionStatusInput) => {
+  const { claimable, cashPnl, currentValue, curPrice, settledLoss } = input;
   if (!claimable) {
     return PredictPositionStatus.OPEN;
   }
@@ -2100,6 +2125,9 @@ export const getPredictPositionStatus = ({
     return PredictPositionStatus.WON;
   }
   if (currentValue > 0 && SETTLED_PAYOUT_PRICES.includes(curPrice)) {
+    return PredictPositionStatus.REDEEMABLE;
+  }
+  if (settledLoss === false && isPartialPayoutCandidate(input)) {
     return PredictPositionStatus.REDEEMABLE;
   }
   return PredictPositionStatus.LOST;
@@ -2167,6 +2195,7 @@ export const parsePolymarketPositions = async ({
         cashPnl: position.cashPnl,
         currentValue: position.currentValue,
         curPrice: position.curPrice,
+        settledLoss: position.settledLoss,
       }),
       realizedPnl: position.realizedPnl,
       percentPnl: position.percentPnl,

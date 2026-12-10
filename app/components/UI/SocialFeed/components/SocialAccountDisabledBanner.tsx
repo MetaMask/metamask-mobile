@@ -16,7 +16,7 @@ export const SOCIAL_SUPPORT_EMAIL = 'support@metamask.io';
 
 interface SocialAccountDisabledBannerProps {
   /** Classes for the wrapper, which only renders while the viewer is banned. */
-  twClassName?: string;
+  className?: string;
 }
 
 /**
@@ -25,7 +25,7 @@ interface SocialAccountDisabledBannerProps {
  */
 const SocialAccountDisabledBanner: React.FC<
   SocialAccountDisabledBannerProps
-> = ({ twClassName }) => {
+> = ({ className }) => {
   const { isBanned, reason } = useSocialModerationStatus();
   const handleContactSupport = useOpenSocialSupport();
 
@@ -34,7 +34,7 @@ const SocialAccountDisabledBanner: React.FC<
   }
 
   return (
-    <Box className={twClassName}>
+    <Box className={className}>
       <BannerAlert
         severity={BannerAlertSeverity.Danger}
         title={strings('social_leaderboard.account_disabled.title')}

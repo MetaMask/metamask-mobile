@@ -169,7 +169,7 @@ const CardHomeStatusView = ({
           title={
             <Animated.View style={[tw.style('w-full'), titleStyle]}>
               <MarketingMomentTitle
-                twClassName="w-full text-center"
+                className="w-full text-center"
                 testID={CardHomeStatusViewSelectors.TITLE}
               >
                 {title}
