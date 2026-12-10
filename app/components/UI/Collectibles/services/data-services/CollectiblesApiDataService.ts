@@ -684,7 +684,8 @@ export class CollectiblesApiDataService extends BaseDataService<
       const existing = this.#queryCache.find(filters);
       if (existing?.state.data !== undefined) return;
 
-      const cards = result.collection;
+      const { collection } = result;
+      const cards = { ...collection, categories: collection.categories ?? [] };
       if (existing) {
         // A concurrent online refresh may already be in flight.
         existing.setData(cards, { updatedAt: result.updatedAt, manual: true });

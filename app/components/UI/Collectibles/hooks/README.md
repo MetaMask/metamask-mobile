@@ -29,6 +29,12 @@ Use `useOpenedPacks` for public openings or greatest hits, and the wallet
 and card hooks for ownership, balance and statistics. Keep supported endpoint
 hooks even when their replacement screen is not connected yet.
 
+`useCollectiblesWalletCards(address, filters)` returns matching `items` plus the
+wallet's unfiltered `totalInsuredValue` and `categories`. Categories use the pack
+catalogue's order and include only categories represented in the wallet. Older
+offline snapshots retain their cards and balance and show an empty category list
+until the next online refresh.
+
 `providers/pack-partner/hooks/` exposes current operations and purchase commands,
 without localized feedback or toasts.
 

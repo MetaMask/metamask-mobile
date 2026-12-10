@@ -1,5 +1,6 @@
 import type {
   ApiCard,
+  CatalogueCategory,
   WalletCards,
   WalletCardBalance,
 } from './CollectiblesApiCard.schema';
@@ -105,12 +106,7 @@ export type PackCatalogueRequest = CollectiblesListFilters &
     order?: 'asc' | 'desc';
   };
 
-export interface CatalogueCategory {
-  id: string;
-  name: string;
-  /** MetaMask popularity rank, lowest first: Pokémon first, Others last. */
-  sortOrder: number;
-}
+export type { CatalogueCategory };
 
 /** Price band of one rarity, in base units. */
 export interface ApiTierRange {
