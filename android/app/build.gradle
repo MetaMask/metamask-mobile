@@ -333,41 +333,45 @@ android {
           prod {
             dimension "version"
             applicationId "io.metamask"
-            // Use appropriate signing config based on environment
-            def env = System.getenv("METAMASK_ENVIRONMENT")
-            def isE2E = System.getenv("E2E")
+            // Use appropriate signing config based on environment (skipped when CI splits compile from sign)
+            if (System.getenv("SKIP_SIGNING") != "true") {
+              def env = System.getenv("METAMASK_ENVIRONMENT")
+              def isE2E = System.getenv("E2E")
 
-            if (env == 'exp') {
-                signingConfig signingConfigs.mainExp
-            } else if (env == 'test') {
-                signingConfig signingConfigs.mainTest
-            } else if (env == 'e2e') {
-                signingConfig signingConfigs.mainE2e
-            } else if (env == 'production') {
-                signingConfig signingConfigs.mainProd
-            } else if (env == 'rc') {
-                signingConfig signingConfigs.mainRc
-            } else if (env == 'beta') {
-                signingConfig signingConfigs.mainBeta
-            } else if (env == 'dev') {
-                signingConfig signingConfigs.mainDev
-            } else {
-                signingConfig signingConfigs.mainProd
+              if (env == 'exp') {
+                  signingConfig signingConfigs.mainExp
+              } else if (env == 'test') {
+                  signingConfig signingConfigs.mainTest
+              } else if (env == 'e2e') {
+                  signingConfig signingConfigs.mainE2e
+              } else if (env == 'production') {
+                  signingConfig signingConfigs.mainProd
+              } else if (env == 'rc') {
+                  signingConfig signingConfigs.mainRc
+              } else if (env == 'beta') {
+                  signingConfig signingConfigs.mainBeta
+              } else if (env == 'dev') {
+                  signingConfig signingConfigs.mainDev
+              } else {
+                  signingConfig signingConfigs.mainProd
+              }
             }
           }
           flask {
             dimension "version"
             applicationIdSuffix ".flask"
             applicationId "io.metamask"
-            // Use the appropriate signing config based on environment
-            if (System.getenv("METAMASK_ENVIRONMENT") == 'test') {
-              signingConfig signingConfigs.flaskTest
-            } else if (System.getenv("METAMASK_ENVIRONMENT") == 'e2e') {
-              signingConfig signingConfigs.flaskE2e
-            } else if (System.getenv("METAMASK_ENVIRONMENT") == 'production')  {
-              signingConfig signingConfigs.flaskProd
-            } else if (System.getenv("METAMASK_ENVIRONMENT") == 'dev') {
-              signingConfig signingConfigs.flaskDev
+            // Use the appropriate signing config based on environment (skipped when CI splits compile from sign)
+            if (System.getenv("SKIP_SIGNING") != "true") {
+              if (System.getenv("METAMASK_ENVIRONMENT") == 'test') {
+                signingConfig signingConfigs.flaskTest
+              } else if (System.getenv("METAMASK_ENVIRONMENT") == 'e2e') {
+                signingConfig signingConfigs.flaskE2e
+              } else if (System.getenv("METAMASK_ENVIRONMENT") == 'production')  {
+                signingConfig signingConfigs.flaskProd
+              } else if (System.getenv("METAMASK_ENVIRONMENT") == 'dev') {
+                signingConfig signingConfigs.flaskDev
+              }
             }
           }
     }
