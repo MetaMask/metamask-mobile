@@ -9895,10 +9895,10 @@
     },
     "settings": {
       "title": "2-step verification",
-      "description": "Adds protection to Money account transactions.",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "Manage",
-      "notice": "These methods add protection to Money account transactions. They can’t recover your wallet.",
-      "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "Add",
       "on": "On",
       "passkeys": "Passkeys",
