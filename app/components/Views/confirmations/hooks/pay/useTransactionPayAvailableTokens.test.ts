@@ -48,12 +48,13 @@ describe('useTransactionPayAvailableTokens', () => {
   );
 
   const defaultPayTokensFlags: MetaMaskPayTokensFlags = {
-    preferredTokens: { default: [], overrides: {} },
     blockedTokens: {
       default: { chainIds: [], tokens: [] },
       overrides: {},
     },
     minimumRequiredTokenBalance: 0,
+    minimumUsableTokenBalance: 0,
+    preferredTokens: { default: [], overrides: {} },
   };
 
   beforeEach(() => {
@@ -163,6 +164,40 @@ describe('useTransactionPayAvailableTokens', () => {
     expect(getAvailableTokens).toHaveBeenCalledWith(
       expect.objectContaining({
         blockedTokens: defaultBlocked,
+      }),
+    );
+  });
+
+  it('passes minimumUsableTokenBalance to getAvailableTokens for non-withdraw flows', () => {
+    selectMetaMaskPayTokensFlagsMock.mockReturnValue({
+      ...defaultPayTokensFlags,
+      minimumUsableTokenBalance: 0.01,
+    });
+
+    renderHookWithProvider(useTransactionPayAvailableTokens);
+
+    expect(getAvailableTokens).toHaveBeenCalledWith(
+      expect.objectContaining({
+        minimumUsableTokenBalance: 0.01,
+      }),
+    );
+  });
+
+  it('passes 0 for minimumUsableTokenBalance on post-quote withdraw flows', () => {
+    selectMetaMaskPayTokensFlagsMock.mockReturnValue({
+      ...defaultPayTokensFlags,
+      minimumUsableTokenBalance: 0.01,
+    });
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictWithdraw,
+    } as ReturnType<typeof useTransactionMetadataRequest>);
+
+    renderHookWithProvider(useTransactionPayAvailableTokens);
+
+    expect(getAvailableTokens).toHaveBeenCalledWith(
+      expect.objectContaining({
+        minimumUsableTokenBalance: 0,
       }),
     );
   });

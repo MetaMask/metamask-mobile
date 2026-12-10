@@ -1043,7 +1043,7 @@ describe('AssetSelectionBottomSheet', () => {
         delegationSettings,
       });
 
-      expect(getByText('Money account')).toBeOnTheScreen();
+      expect(getByText('MetaMask Money')).toBeOnTheScreen();
       expect(queryByText(/0xaa\.\.\./)).not.toBeOnTheScreen();
     });
 
@@ -1077,7 +1077,7 @@ describe('AssetSelectionBottomSheet', () => {
         delegationSettings,
       });
 
-      expect(getByText('Money account')).toBeOnTheScreen();
+      expect(getByText('MetaMask Money')).toBeOnTheScreen();
       expect(getByText(/0x1234\.\.\./)).toBeOnTheScreen();
     });
   });

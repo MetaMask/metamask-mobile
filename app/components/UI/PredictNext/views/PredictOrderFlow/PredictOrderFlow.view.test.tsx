@@ -11,12 +11,17 @@ import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
-import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
+import {
+  createComponentViewQueryClient,
+  getRouteParamsProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import {
   renderPredictOrderFlow,
+  mockPayDepositLaunch,
   renderPredictRoot,
 } from '../../../../../../tests/component-view/renderers/predictNext';
 import Routes from '../../../../../constants/navigation/Routes';
+import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import {
@@ -507,6 +512,7 @@ const stubEchoingPreview = () => {
 };
 
 describe('PredictOrderFlow', () => {
+  let launchFixture: ReturnType<typeof mockPayDepositLaunch> | undefined;
   beforeEach(() => {
     fetchMock.mockClear();
     resetPredictNextCatalog();
@@ -517,6 +523,8 @@ describe('PredictOrderFlow', () => {
   });
 
   afterEach(() => {
+    launchFixture?.restore();
+    launchFixture = undefined;
     // Background observation must not outlive its test.
     (
       Engine.context as unknown as { PredictOrderService: PredictOrderService }
@@ -2058,10 +2066,56 @@ describe('PredictOrderFlow', () => {
         params: {
           venueId: 'kalshi',
           sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
         },
       }),
     );
     expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+  });
+
+  it('opens the MetaMask Pay deposit screen through the Predict root from Add funds for a production catalog', async () => {
+    launchFixture = mockPayDepositLaunch('tx-order-deposit');
+    stubFetch(() => ({
+      status: 422,
+      body: {
+        code: 'insufficient_balance',
+        message: 'Estimated total debit exceeds the available balance.',
+      },
+    }));
+    renderPredictOrderFlow(BuyProbe);
+    fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+    typeAmount('20');
+
+    fireEvent.press(
+      await screen.findByTestId(PredictOrderFlowTestIds.ADD_FUNDS),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteParamsProbeTestId(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          ),
+        ),
+      ).toHaveTextContent(JSON.stringify({ loader: 'customAmount' })),
+    );
+    await waitFor(() => {
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: BASE_DEPOSIT_NETWORK.usdc.address,
+          value: '0x0',
+        }),
+        expect.objectContaining({
+          networkClientId: 'base-mainnet',
+          type: 'predictKalshiDeposit',
+        }),
+      );
+    });
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+    launchFixture.expectSingleLaunch();
   });
 
   it('keeps the visit entry through Add funds in the PredictNext stack', async () => {

@@ -125,6 +125,19 @@ export const showDepositFailedToast = ({
   announce(title, description);
 };
 
+/** A previous approval is still pending; no deposit has started. */
+export const showDepositApprovalTimeoutToast = (): void => {
+  const title = strings('predict_next.deposit.approval_timeout');
+  const description = strings('predict_next.deposit.finish_approval');
+  toast({
+    title,
+    description,
+    severity: ToastSeverity.Danger,
+    showCloseButton: true,
+  });
+  announce(title, description);
+};
+
 /**
  * Neutral toast for a transfer whose outcome is not known yet, for example
  * when the wallet stops tracking a submitted transaction. It offers Track and

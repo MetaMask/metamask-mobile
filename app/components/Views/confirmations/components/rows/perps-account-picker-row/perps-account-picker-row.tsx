@@ -14,7 +14,7 @@ import Logger from '../../../../../../util/Logger';
 import { useParams } from '../../../../../../util/navigation/navUtils';
 import { addTransaction } from '../../../../../../util/transaction-controller';
 import { strings } from '../../../../../../../locales/i18n';
-import { formatPerpsBalance } from '../../../../../UI/Perps/utils/formatUtils';
+import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { PerpsAccountPickerSelectorsIDs } from '../../../ConfirmationView.testIds';
 import {
   usePerpsSubAccounts,
@@ -26,14 +26,15 @@ import {
 } from '../../confirm/confirm-component';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { AccountPickerRowContent } from '../account-picker-row';
-
-const formatBalance = (account: SubAccountInfo): string =>
-  formatPerpsBalance(account.totalBalance);
+import { toPerpsFiatAmount } from '../usePerpsProviderBalance';
 
 const PerpsAccountPickerRowContent: React.FC = () => {
   const dispatch = useDispatch();
   const transactionMeta = useTransactionMetadataRequest();
   const { subAccounts, selectedSubAccount } = usePerpsSubAccounts();
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
+  const formatBalance = (account: SubAccountInfo): string =>
+    formatFiat(toPerpsFiatAmount(account.totalBalance));
   const storedRecipientSwitchCount = useSelector((state: RootState) => {
     const count = transactionMeta?.id
       ? state?.confirmationMetrics?.metricsById?.[transactionMeta.id]
