@@ -1,15 +1,12 @@
-import type { UseQueryResult } from '@tanstack/react-query';
-import { useCollectiblesApiQuery } from './useCollectiblesApiQuery';
-import type {
-  CollectiblesApiRequest,
-  CollectiblesApiResult,
-  CollectiblesQueryOptions,
-} from './collectiblesApiQuery.types';
+import { useQuery } from '@metamask/react-data-query';
+import type { OpenedPacksRequest } from '../../services/clients/CollectiblesApi.types';
+import { openedPacksQuery } from '../../services/data-services/collectiblesQueryKeys';
+import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 
-/** Read `getPacks` unchanged. Callers choose API filters and presentation. */
 export function useOpenedPacks(
-  request: CollectiblesApiRequest<'getPacks'>,
-  options: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
-): UseQueryResult<CollectiblesApiResult<'getPacks'>> {
-  return useCollectiblesApiQuery('getPacks', request, options);
+  request: OpenedPacksRequest,
+  { enabled = true } = {},
+) {
+  const options = useCollectiblesQueryOptions(enabled);
+  return useQuery({ ...openedPacksQuery(request), ...options });
 }

@@ -5,15 +5,16 @@ import {
 import type { Draft } from '@reduxjs/toolkit';
 import type { QueryKey } from '@metamask/base-data-service';
 import Logger from '../../../../../util/Logger';
-import { collectiblesQueryFamilies } from '../../services/data-services/collectiblesQueryPolicies';
+import {
+  buybackOfferQuery,
+  cardQuery,
+  walletCardsBalanceQuery,
+  walletCardsQuery,
+} from '../../services/data-services/collectiblesQueryKeys';
 import type {
   CollectiblesApiCommands,
   PackPartnerReceipt,
 } from '../../services/clients/CollectiblesApi.types';
-import {
-  COLLECTIBLES_API_SCOPE,
-  type CollectiblesApiScope,
-} from '../../services/clients/collectiblesApiScope';
 import { PACK_PARTNER_TIMINGS } from './constants/packPartner';
 import {
   type PackPartnerError,
@@ -47,7 +48,6 @@ export interface PackPartnerProviderOptions {
   ) => void;
   requestSnap: SnapRequestFn;
   invalidateQueries?: (queryKey: QueryKey) => Promise<void>;
-  apiScope?: CollectiblesApiScope;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -57,6 +57,12 @@ const openPending = (): PackPartnerError =>
 const salePending = (): PackPartnerError =>
   createPackPartnerError({ code: 'SALE_PENDING', retryable: true });
 const runKey = (address: string, id: string): string => address + ':' + id;
+function walletReads(address: string) {
+  return [
+    walletCardsQuery({ address }).queryKey,
+    walletCardsBalanceQuery(address).queryKey,
+  ];
+}
 const RECOVERABLE_STATUSES = new Set<PackPartnerPackOperation['status']>([
   'submitted',
   'paid',
@@ -70,7 +76,6 @@ const RECOVERABLE_STATUSES = new Set<PackPartnerPackOperation['status']>([
 export class PackPartnerProvider {
   readonly #api: CollectiblesApiCommands;
   readonly #opts: PackPartnerProviderOptions;
-  readonly #apiScope: CollectiblesApiScope;
   readonly #now: () => number;
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #packRuns = new Map<string, Promise<PackPartnerCard | undefined>>();
@@ -85,7 +90,6 @@ export class PackPartnerProvider {
   ) {
     this.#api = api;
     this.#opts = options;
-    this.#apiScope = options.apiScope ?? COLLECTIBLES_API_SCOPE;
     this.#now = options.now ?? Date.now;
     this.#sleep =
       options.sleep ??
@@ -440,9 +444,11 @@ export class PackPartnerProvider {
       }
     });
     if (receipt.status === 'confirmed')
-      this.#refreshReads(
-        collectiblesQueryFamilies.sold(this.#apiScope, address, cardId),
-      );
+      this.#refreshReads([
+        ...walletReads(address),
+        buybackOfferQuery(cardId).queryKey,
+        cardQuery({ cardId }).queryKey,
+      ]);
   }
   // oxlint-disable-next-line typescript/promise-function-async -- Concurrent callers receive the same in-flight promise.
   sellCard({
@@ -548,9 +554,7 @@ export class PackPartnerProvider {
           status: 'opened',
           turboPayoutAmount: result.amount,
         });
-        this.#refreshReads(
-          collectiblesQueryFamilies.opened(this.#apiScope, address),
-        );
+        this.#refreshReads(walletReads(address));
         return undefined;
       }
       const { metadata: _metadata, ...details } = await this.#api.getCard(
@@ -565,9 +569,7 @@ export class PackPartnerProvider {
         result: card,
         cardId: card.cardId,
       });
-      this.#refreshReads(
-        collectiblesQueryFamilies.opened(this.#apiScope, address),
-      );
+      this.#refreshReads(walletReads(address));
       return card;
     } catch (error) {
       const failure = toPackPartnerError(error);

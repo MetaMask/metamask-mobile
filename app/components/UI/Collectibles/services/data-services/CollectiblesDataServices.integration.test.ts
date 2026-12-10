@@ -4,11 +4,15 @@ import { Messenger } from '@metamask/messenger';
 import { createUIQueryClient } from '@metamask/react-data-query';
 import { createDeferredPromise } from '@metamask/utils';
 import { CollectiblesApiDataService } from './CollectiblesApiDataService';
-import { collectiblesQueryKeys } from './collectiblesQueryKeys';
+import {
+  buybackOfferQuery,
+  cardQuery,
+  packTypeStatsQuery,
+  packTypesQuery,
+  walletPacksQuery,
+} from './collectiblesQueryKeys';
 import { MockCollectiblesApiClient } from '../clients/MockCollectiblesApiClient';
 import { COLLECTIBLES_API_SCOPE } from '../clients/collectiblesApiScope';
-import { collectiblesQueryFamilies } from './collectiblesQueryPolicies';
-import { collectiblesQueryScope } from './collectiblesQueryScope';
 
 /** Real messenger, BaseDataService and UI proxy; only unavailable backend clients are mocked. */
 describe('Collectibles data service integration', () => {
@@ -67,36 +71,28 @@ describe('Collectibles data service integration', () => {
     expect(results).toEqual([{ status: 'rejected', reason: failure }]);
   });
 
-  it('shares the background query between UI and direct reads and isolates account/environment keys', async () => {
+  it('shares the background query between UI and direct reads', async () => {
     const { collectiblesApi, api, ui } = setup();
     const read = jest.spyOn(collectiblesApi, 'getPackTypeStats');
     const request = { packType: 'pack_partner:pokemon_25' };
-    const viewer = { address: 'alice' };
-    const scope = collectiblesQueryScope(viewer);
-    const key = collectiblesQueryKeys.api('getPackTypeStats', scope, request);
+    const { queryKey } = packTypeStatsQuery(request);
 
     const [uiResult, serviceResult] = await Promise.all([
-      ui.query({ queryKey: key }),
-      api.getPackTypeStats(scope, request),
+      ui.query({ queryKey }),
+      api.getPackTypeStats(COLLECTIBLES_API_SCOPE, request),
     ]);
     expect(uiResult).toEqual(serviceResult);
     expect(read).toHaveBeenCalledTimes(1);
 
-    await api.getPackTypeStats(collectiblesQueryScope(), request);
-    await api.getPackTypeStats(
-      collectiblesQueryScope(viewer, 'other-api'),
-      request,
-    );
-    expect(read).toHaveBeenCalledTimes(3);
-    await ui.invalidateQueries({ queryKey: key });
-    await api.getPackTypeStats(scope, request);
-    expect(read).toHaveBeenCalledTimes(4);
+    await ui.invalidateQueries({ queryKey });
+    await api.getPackTypeStats(COLLECTIBLES_API_SCOPE, request);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('isolates requested wallets within the shared public cache', async () => {
     const { collectiblesApi, api } = setup();
     const read = jest.spyOn(collectiblesApi, 'getWalletStats');
-    const scope = collectiblesQueryScope();
+    const scope = COLLECTIBLES_API_SCOPE;
 
     await api.getWalletStats(scope, { address: 'alice' });
     await api.getWalletStats(scope, { address: 'bob' });
@@ -125,9 +121,10 @@ describe('Collectibles data service integration', () => {
       .mockResolvedValue({ ...card, buyback: { status: 'unavailable' } });
 
     await Promise.all(
-      collectiblesQueryFamilies
-        .offerChanged(scope, card.cardId)
-        .map(async (queryKey) => api.invalidateQueries({ queryKey })),
+      [
+        buybackOfferQuery(card.cardId).queryKey,
+        cardQuery({ cardId: card.cardId }).queryKey,
+      ].map(async (queryKey) => api.invalidateQueries({ queryKey })),
     );
 
     expect(await api.getBuybackOffer(scope, { cardId: card.cardId })).toEqual({
@@ -151,7 +148,7 @@ describe('Collectibles data service integration', () => {
   it('refreshes the Pokédex and summary for the same wallet group', async () => {
     const { api, collectiblesApi } = setup();
     const accounts = [{ namespace: 'solana' as const, address: 'wallet' }];
-    const scope = collectiblesQueryScope(accounts[0]);
+    const scope = COLLECTIBLES_API_SCOPE;
     const pokedexRequest = { accounts, generation: 1 };
     const [dex, stats] = await Promise.all([
       api.getWalletsPokedex(scope, pokedexRequest),
@@ -228,11 +225,7 @@ describe('Collectibles data service integration', () => {
     const result = await ui.query<
       Awaited<ReturnType<CollectiblesApiDataService['getPackTypes']>>
     >({
-      queryKey: collectiblesQueryKeys.api(
-        'getPackTypes',
-        'devnet:public',
-        request,
-      ),
+      queryKey: packTypesQuery(request).queryKey,
     });
 
     expect(read).toHaveBeenCalledWith(request);
@@ -264,11 +257,7 @@ describe('Collectibles data service integration', () => {
       nextCursor: 'older',
     });
     read.mockResolvedValueOnce({ items: [], nextCursor: null });
-    const key = collectiblesQueryKeys.api(
-      'getWalletPacks',
-      'devnet:viewer',
-      request,
-    );
+    const key = walletPacksQuery(request).queryKey;
 
     const observer = new InfiniteQueryObserver(ui, {
       queryKey: key,

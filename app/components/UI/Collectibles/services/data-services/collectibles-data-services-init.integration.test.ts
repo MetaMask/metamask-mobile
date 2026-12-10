@@ -120,7 +120,7 @@ describe('collectiblesApiDataServiceInit', () => {
 
       await rootMessenger.call(
         'CollectiblesApiDataService:getPackTypeStats',
-        `${COLLECTIBLES_API_SCOPE}:public`,
+        COLLECTIBLES_API_SCOPE,
         { packType: 'pack_partner:pokemon_25' },
       );
 
@@ -157,7 +157,7 @@ describe('collectiblesApiDataServiceInit', () => {
 
     const read = rootMessenger.call(
       'CollectiblesApiDataService:getPackTypeStats',
-      `${COLLECTIBLES_API_SCOPE}:public`,
+      COLLECTIBLES_API_SCOPE,
       { packType: 'pack_partner:pokemon_25' },
     );
 

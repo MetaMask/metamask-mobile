@@ -9,7 +9,7 @@ import {
   type CollectiblesApiScope,
 } from '../clients/collectiblesApiScope';
 import type { WalletCards } from '../clients/CollectiblesApiCard.schema';
-import { collectiblesQueryKeys } from './collectiblesQueryKeys';
+import { walletCardsQuery } from './collectiblesQueryKeys';
 
 const ENVIRONMENT = COLLECTIBLES_API_SCOPE;
 const OTHER_ENVIRONMENT: CollectiblesApiScope = 'another-server';
@@ -73,9 +73,7 @@ describe('Collectibles collection persistence', () => {
   it('shares one owned collection read between observers on forced refresh', async () => {
     const harness = setup();
     harness.fetchMock.mockResolvedValue(cardsResponse());
-    const queryKey = collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
-      address: ADDRESS,
-    });
+    const queryKey = walletCardsQuery({ address: ADDRESS }).queryKey;
     const firstObserver = new QueryObserver<WalletCards>(harness.ui, {
       queryKey,
     });
@@ -121,9 +119,7 @@ describe('Collectibles collection persistence', () => {
     const restarted = setup(storage);
 
     const restored = await restarted.ui.query<WalletCards>({
-      queryKey: collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
-        address: ADDRESS,
-      }),
+      queryKey: walletCardsQuery({ address: ADDRESS }).queryKey,
       networkMode: 'always',
     });
 
@@ -248,9 +244,7 @@ describe('Collectibles collection persistence', () => {
     const restarted = setup(storage);
     restarted.fetchMock.mockReturnValue(refreshed.promise);
     const observer = new QueryObserver<WalletCards>(restarted.ui, {
-      queryKey: collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
-        address: ADDRESS,
-      }),
+      queryKey: walletCardsQuery({ address: ADDRESS }).queryKey,
       networkMode: 'always',
     });
     const visibleCardIds: string[][] = [];
@@ -282,9 +276,7 @@ describe('Collectibles collection persistence', () => {
     await first.service.getWalletCards(ENVIRONMENT, { address: ADDRESS });
 
     await first.service.invalidateQueries({
-      queryKey: collectiblesQueryKeys.api('getWalletCards', ENVIRONMENT, {
-        address: ADDRESS,
-      }),
+      queryKey: walletCardsQuery({ address: ADDRESS }).queryKey,
     });
     await flush();
     first.cleanup();

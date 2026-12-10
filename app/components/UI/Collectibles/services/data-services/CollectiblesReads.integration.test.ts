@@ -3,7 +3,7 @@ import { buildCollectiblesPersistenceHarness } from '../../testUtils/collectible
 import { COLLECTIBLES_API_SCOPE as environment } from '../clients/collectiblesApiScope';
 import fixture from '../clients/fixtures/devnet.json';
 import type { PackCatalogueRequest } from '../clients/CollectiblesApi.types';
-import { collectiblesQueryKeys } from './collectiblesQueryKeys';
+import { packTypeQuery } from './collectiblesQueryKeys';
 import { catalogueStaleTime } from '../../Collectibles.constants';
 
 const response = (body: unknown, status = 200): Response =>
@@ -242,18 +242,6 @@ describe('Collectibles reads through the unified data service', () => {
       expect(h.fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('fetches a pack independently for another API', async () => {
-      h.fetchMock
-        .mockResolvedValueOnce(response(catalogue))
-        .mockResolvedValueOnce(response(refreshed));
-      await h.service.getPackTypes(environment, { sort: 'price' });
-
-      const detail = await h.service.getPackType('other-api', request);
-
-      expect(detail).toEqual(refreshed);
-      expect(h.fetchMock).toHaveBeenCalledTimes(2);
-    });
-
     it('fetches an invalidated detail even after another catalogue response', async () => {
       h.fetchMock
         .mockResolvedValueOnce(response(pack))
@@ -261,11 +249,7 @@ describe('Collectibles reads through the unified data service', () => {
         .mockResolvedValueOnce(response(refreshed));
       await h.service.getPackType(environment, request);
       await h.service.invalidateQueries({
-        queryKey: collectiblesQueryKeys.api(
-          'getPackType',
-          environment,
-          request,
-        ),
+        queryKey: packTypeQuery(request.packType).queryKey,
         refetchType: 'none',
       });
       jest.advanceTimersByTime(1);
