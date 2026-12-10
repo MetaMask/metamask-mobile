@@ -77,12 +77,14 @@ export interface MoneyAccountPlusBenefits {
 const toPausedBenefitsSnapshot = (
   response: SubscriptionBenefitsResponse,
 ): SubscriptionBenefitsState | null => {
-  if (!response.billingPeriodId) {
+  const periodId = response.benefitPeriodId;
+  if (!periodId) {
     return null;
   }
 
   return {
-    billingPeriodId: response.billingPeriodId,
+    billingPeriodId: periodId,
+    benefitPeriodId: periodId,
     benefitPeriodEnd: response.benefitPeriodEnd,
     ...response.products,
   };

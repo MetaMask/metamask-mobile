@@ -109,6 +109,7 @@ const BENEFITS: SubscriptionBenefitsState = {
 
 const PAUSED_BENEFITS_RESPONSE = {
   eligible: false,
+  benefitPeriodId: BENEFITS.billingPeriodId,
   billingPeriodId: BENEFITS.billingPeriodId,
   benefitPeriodEnd: BENEFITS.benefitPeriodEnd,
   products: {
@@ -306,6 +307,7 @@ describe('useMoneyAccountPlusBenefits', () => {
   it('hides member pricing when a paused membership has no benefit window', async () => {
     mockGetPausedBenefits.mockResolvedValue({
       eligible: false,
+      benefitPeriodId: null,
       billingPeriodId: null,
       products: {
         swaps: {
