@@ -3,15 +3,11 @@ import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
-  AvatarIcon,
-  AvatarIconSeverity,
   Box,
   BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
-  ListItem,
-  ListItemVariant,
   Text,
   TextColor,
   TextVariant,
@@ -34,8 +30,7 @@ interface KalshiStatusScreenProps {
 
 /**
  * Full-screen status view for Kalshi retry and rejected outcomes: hero artwork,
- * centered title and body, optional numbered checklist for multiple retry
- * reasons, primary CTA, and optional secondary CTA.
+ * centered title and body, primary CTA, and optional secondary CTA.
  */
 const KalshiStatusScreen = ({
   content,
@@ -45,9 +40,6 @@ const KalshiStatusScreen = ({
 }: KalshiStatusScreenProps) => {
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
-  const hasChecklist = Boolean(
-    content.checklist && content.checklist.length > 0,
-  );
 
   return (
     <Box className="flex-1 bg-default">
@@ -66,11 +58,7 @@ const KalshiStatusScreen = ({
           contentContainerStyle={tw.style('flex-grow pb-4')}
           testID={KalshiOnboardingTestIds.CONTAINER}
         >
-          <Box
-            className={
-              hasChecklist ? 'px-4 pb-4 pt-6' : 'flex-1 justify-center px-4'
-            }
-          >
+          <Box className="flex-1 justify-center px-4">
             <TitleStandard
               topAccessory={
                 <KalshiStatusHero
@@ -101,29 +89,6 @@ const KalshiStatusScreen = ({
               }}
             />
           </Box>
-          {content.checklist ? (
-            <Box>
-              {content.checklist.map((item, index) => (
-                <ListItem
-                  key={item.code}
-                  variant={ListItemVariant.TwoLines}
-                  avatar={
-                    <AvatarIcon
-                      iconName={item.icon}
-                      severity={AvatarIconSeverity.Neutral}
-                    />
-                  }
-                  title={`${index + 1}. ${strings(item.titleKey)}`}
-                  description={
-                    item.descriptionKey
-                      ? strings(item.descriptionKey)
-                      : undefined
-                  }
-                  testID={`${KalshiOnboardingTestIds.CHECKLIST_ITEM}-${item.code}`}
-                />
-              ))}
-            </Box>
-          ) : null}
         </ScrollView>
         <Box className="gap-2 p-4">
           <Button

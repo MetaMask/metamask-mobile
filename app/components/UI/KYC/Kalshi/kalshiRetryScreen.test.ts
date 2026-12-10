@@ -1,4 +1,3 @@
-import { IconName } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import {
   getKalshiRejectedScreenContent,
@@ -16,7 +15,6 @@ describe('getKalshiRejectedScreenContent', () => {
     );
     expect(strings(content.primaryLabelKey)).toBe('Got it');
     expect(content.secondaryLabelKey).toBeUndefined();
-    expect(content.checklist).toBeUndefined();
   });
 });
 
@@ -136,77 +134,28 @@ describe('getKalshiRetryScreenContent', () => {
       expect(
         content.secondaryLabelKey ? strings(content.secondaryLabelKey) : null,
       ).toBe('Not now');
-      expect(content.checklist).toBeUndefined();
     },
   );
 
-  it('builds a checklist for multiple resubmit reasons (row 11)', () => {
-    const content = getKalshiRetryScreenContent([
-      'document_resubmit',
-      'selfie_resubmit',
-    ]);
+  it.each([
+    [['document_resubmit', 'selfie_resubmit']],
+    [['document_required', 'poa_required']],
+    [['edd_required', 'document_resubmit', 'invalid_phone']],
+    [['unknown_a', 'unknown_b']],
+  ] as const)(
+    'shows the generic retry message for multiple reasons %s',
+    (reasons) => {
+      const content = getKalshiRetryScreenContent(reasons);
 
-    expect(content.art).toBe('idScan');
-    expect(strings(content.titleKey)).toBe('Let’s fix a few details');
-    expect(strings(content.bodyKey)).toBe('Fix these to finish verifying.');
-    expect(strings(content.primaryLabelKey)).toBe('Continue');
-    expect(
-      content.secondaryLabelKey ? strings(content.secondaryLabelKey) : null,
-    ).toBe('Not now');
-    expect(content.checklist).toHaveLength(2);
-    expect(content.checklist?.[0]).toMatchObject({
-      code: 'document_resubmit',
-      icon: IconName.Card,
-    });
-    expect(strings(content.checklist?.[0].titleKey ?? '')).toBe(
-      'Retake your ID photo',
-    );
-    expect(strings(content.checklist?.[0].descriptionKey ?? '')).toBe(
-      'Show all four corners in good light.',
-    );
-    expect(content.checklist?.[1]).toMatchObject({
-      code: 'selfie_resubmit',
-      icon: IconName.FaceId,
-    });
-    expect(strings(content.checklist?.[1].titleKey ?? '')).toBe(
-      'Redo your face scan',
-    );
-  });
-
-  it('uses "A few more steps to verify" when every multi-item reason is a step-up', () => {
-    const content = getKalshiRetryScreenContent([
-      'document_required',
-      'poa_required',
-    ]);
-
-    expect(strings(content.titleKey)).toBe('A few more steps to verify');
-    expect(content.checklist?.map((item) => item.code)).toEqual([
-      'document_required',
-      'poa_required',
-    ]);
-  });
-
-  it('drops edd_required from multi-item checklists', () => {
-    const content = getKalshiRetryScreenContent([
-      'edd_required',
-      'document_resubmit',
-      'invalid_phone',
-    ]);
-
-    expect(content.checklist?.map((item) => item.code)).toEqual([
-      'document_resubmit',
-      'invalid_phone',
-    ]);
-    expect(content.checklist?.[1].descriptionKey).toBeUndefined();
-  });
-
-  it('falls back to generic retry when multiple reasons have no known checklist items', () => {
-    const content = getKalshiRetryScreenContent(['unknown_a', 'unknown_b']);
-
-    expect(strings(content.titleKey)).toBe('Let’s fix a few details');
-    expect(strings(content.bodyKey)).toBe(
-      'Something didn’t go through. Start verification again.',
-    );
-    expect(content.checklist).toBeUndefined();
-  });
+      expect(content.art).toBe('idScan');
+      expect(strings(content.titleKey)).toBe('Let’s fix a few details');
+      expect(strings(content.bodyKey)).toBe(
+        'Something didn’t go through. Start verification again.',
+      );
+      expect(strings(content.primaryLabelKey)).toBe('Try again');
+      expect(
+        content.secondaryLabelKey ? strings(content.secondaryLabelKey) : null,
+      ).toBe('Not now');
+    },
+  );
 });

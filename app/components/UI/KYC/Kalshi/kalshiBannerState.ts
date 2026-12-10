@@ -138,6 +138,17 @@ const selectKalshiBannerState = (state: RootState): KalshiBanner => {
  *
  * @returns `true` when the freshly read step is `stepUp`.
  */
+/**
+ * Whether the vendor status and reasons represent a step-up: a `retry` with
+ * multiple reasons where `edd_required` is one of them.
+ */
+export const isKalshiStepUp = (
+  status: KycStepStatus | null | undefined,
+  reasons?: readonly string[] | null,
+): boolean =>
+  status === 'retry' &&
+  Boolean(reasons && reasons.length > 1 && reasons.includes('edd_required'));
+
 export const readKalshiStepUpRequired = async (): Promise<boolean> => {
   const controller = Engine.context.VendorOnboardingController;
   try {
@@ -149,12 +160,7 @@ export const readKalshiStepUpRequired = async (): Promise<boolean> => {
     return false;
   }
   const vendor = controller.state.vendors?.[KALSHI_KYC_VENDOR.id];
-  // that defines a step-up: retry with multiple reasons, and edd_required is one of them
-  return (
-    vendor?.status === 'retry' &&
-    vendor?.reasons?.length > 1 &&
-    vendor.reasons.includes('edd_required')
-  );
+  return isKalshiStepUp(vendor?.status, vendor?.reasons);
 };
 
 /**

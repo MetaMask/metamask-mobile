@@ -70,7 +70,7 @@ describe('KalshiStatusScreen', () => {
     expect(onSecondary).toHaveBeenCalledTimes(1);
   });
 
-  it('renders numbered checklist items for multi-reason retry screens', () => {
+  it('renders the generic retry message for multi-reason retry screens', () => {
     const screen = renderWithProvider(
       <KalshiStatusScreen
         content={getKalshiRetryScreenContent([
@@ -85,12 +85,9 @@ describe('KalshiStatusScreen', () => {
 
     expect(screen.getByText('Let’s fix a few details')).toBeOnTheScreen();
     expect(
-      screen.getByText('Fix these to finish verifying.'),
+      screen.getByText('Something didn’t go through. Start verification again.'),
     ).toBeOnTheScreen();
-    expect(screen.getByText('1. Retake your ID photo')).toBeOnTheScreen();
-    expect(
-      screen.getByText('Show all four corners in good light.'),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('2. Check your phone number')).toBeOnTheScreen();
+    expect(screen.getByText('Try again')).toBeOnTheScreen();
+    expect(screen.getByText('Not now')).toBeOnTheScreen();
   });
 });

@@ -317,11 +317,7 @@ export const GetStartedBanner = ({
     analytics.trackStarted();
     navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
   };
-  // Can't verify opens support, not the KYC onboarding: no `started`.
-  const handlePress =
-    bannerState === 'cantVerify'
-      ? openSupport
-      : () => setupGuard.guard('setup', openOnboarding);
+  const handlePress = () => setupGuard.guard('setup', openOnboarding);
 
   return (
     <BannerRow
@@ -329,11 +325,7 @@ export const GetStartedBanner = ({
       title={strings(`${copyPath}.title`)}
       description={description}
       actionLabel={config.hasAction ? strings(`${copyPath}.action`) : undefined}
-      onPress={
-        config.isPressable
-          ? () => navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING)
-          : undefined
-      }
+      onPress={config.isPressable ? handlePress : undefined}
       onDismiss={
         config.isDismissible
           ? () => {

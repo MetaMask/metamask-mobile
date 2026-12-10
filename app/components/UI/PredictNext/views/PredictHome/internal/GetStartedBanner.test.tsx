@@ -280,6 +280,32 @@ describe('GetStartedBanner', () => {
   });
 
   describe('Predict Account Setup', () => {
+    const renderWithStep = (
+      step?: KycStepObject['id'],
+      status?: KycStepStatus | null,
+      reasons: string[] = [],
+    ) =>
+      renderWithProvider(<GetStartedBanner setupGuard={{ guard: mockGuard }} />, {
+        state: {
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors:
+                  step || status
+                    ? {
+                        kalshi: {
+                          ...(step ? { step: { id: step } } : {}),
+                          ...(status ? { status } : {}),
+                          reasons,
+                        },
+                      }
+                    : {},
+              },
+            },
+          },
+        },
+      });
+
     const setupEvents = () =>
       mockTrackEvent.mock.calls.filter(
         ([event]) => event === MetaMetricsEvents.PREDICT_ACCOUNT_SETUP,
@@ -289,16 +315,17 @@ describe('GetStartedBanner', () => {
       setupEvents().find(([, properties]) => properties.status === status)?.[1];
 
     it.each([
-      [undefined, 'none', 'get_started'],
-      ['kalshi_phone_link', 'none', 'need_more_info'],
-      ['sumsub', 'retry', 'step_up'],
-      ['decision', 'pending', 'verifying'],
-      ['decision', 'rejected', 'cant_verify'],
-      ['decision', 'approved', 'verified'],
+      [undefined, undefined, [], 'get_started'],
+      ['kalshi_phone_link', 'none', [], 'need_more_info'],
+      ['sumsub', 'retry', ['document_resubmit'], 'need_more_info'],
+      ['sumsub', 'retry', ['edd_required', 'poa_required'], 'step_up'],
+      ['decision', 'pending', [], 'verifying'],
+      ['decision', 'rejected', [], 'cant_verify'],
+      ['decision', 'approved', [], 'verified'],
     ] as const)(
       'reports the %s card shown once kyc-api answers as %s',
-      async (step, status, bannerState) => {
-        render(step, status);
+      async (step, status, reasons, bannerState) => {
+        renderWithStep(step, status, [...reasons]);
 
         await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
         expect(setupEvent('prompted')).toEqual({
@@ -316,7 +343,7 @@ describe('GetStartedBanner', () => {
       controller.state = {
         vendors: { kalshi: { step: { id: 'decision' }, status: 'rejected' } },
       };
-      render('mfa');
+      renderWithStep('mfa');
 
       await waitFor(() => expect(refreshStep).toHaveBeenCalled());
       await act(async () => undefined);
@@ -326,29 +353,29 @@ describe('GetStartedBanner', () => {
 
     it('does not report the card before kyc-api answers', async () => {
       refreshStep.mockReturnValue(new Promise(() => undefined));
-      render('mfa');
+      renderWithStep('mfa');
 
       await waitFor(() => expect(refreshStep).toHaveBeenCalled());
       expect(setupEvents()).toHaveLength(0);
     });
 
     it('reports the same card state once per visit', async () => {
-      const first = render('mfa');
+      const first = renderWithStep('mfa');
       await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
       first.unmount();
 
-      render('mfa');
+      renderWithStep('mfa');
       await waitFor(() => expect(refreshStep).toHaveBeenCalledTimes(4));
 
       expect(setupEvents()).toHaveLength(1);
     });
 
     it('reports a new card state with the same kyc_flow_id', async () => {
-      const first = render('mfa');
+      const first = renderWithStep('mfa');
       await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
       first.unmount();
 
-      render('decision', 'pending');
+      renderWithStep('decision', 'pending');
 
       await waitFor(() => expect(setupEvents()).toHaveLength(2));
       const [[, getStarted], [, verifying]] = setupEvents();
@@ -357,7 +384,10 @@ describe('GetStartedBanner', () => {
     });
 
     it('reports the tap that opens the onboarding, step-up included', () => {
-      const screen = render('sumsub', 'retry');
+      const screen = renderWithStep('sumsub', 'retry', [
+        'edd_required',
+        'poa_required',
+      ]);
 
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
@@ -371,23 +401,21 @@ describe('GetStartedBanner', () => {
       });
     });
 
-    it('does not report a start from the can-not-verify card, which opens support', () => {
-      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-      const screen = render('decision', 'rejected');
+    it('does not report a start from the can-not-verify card, which is static', () => {
+      const screen = renderWithStep('decision', 'rejected');
 
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
       );
 
       expect(setupEvent('started')).toBeUndefined();
-      openURL.mockRestore();
     });
 
     it.each([
       ['rejected', 'cant_verify'],
       ['approved', 'verified'],
     ] as const)('reports the %s card closed', (status, bannerState) => {
-      const screen = render('decision', status);
+      const screen = renderWithStep('decision', status);
 
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
@@ -411,14 +439,14 @@ describe('GetStartedBanner', () => {
     ] as const)(
       'reports the return to Home at %s %s with kyc_result %s',
       async (step, status, kycResult) => {
-        const left = render('mfa');
+        const left = renderWithStep('mfa');
         fireEvent.press(
           left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
         );
         const flowId = setupEvent('started')?.kyc_flow_id;
         left.unmount();
 
-        render(step, status);
+        renderWithStep(step, status);
 
         await waitFor(() => expect(setupEvent('returned')).toBeDefined());
         expect(setupEvent('returned')).toEqual({
@@ -431,14 +459,14 @@ describe('GetStartedBanner', () => {
     );
 
     it('reports the return with its own kyc_flow_id when the visit ended while away', async () => {
-      const left = render('mfa');
+      const left = renderWithStep('mfa');
       fireEvent.press(left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
       const flowId = setupEvent('started')?.kyc_flow_id;
       left.unmount();
       // More than 30 minutes in the background on the onboarding.
       resetPredictSessionForTesting();
 
-      render('decision', 'pending');
+      renderWithStep('decision', 'pending');
 
       await waitFor(() => expect(setupEvent('returned')).toBeDefined());
       expect(setupEvent('returned')?.kyc_flow_id).toBe(flowId);
@@ -455,14 +483,14 @@ describe('GetStartedBanner', () => {
     });
 
     it('reports the return once, not on every later focus', async () => {
-      const left = render('mfa');
+      const left = renderWithStep('mfa');
       fireEvent.press(left.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
       left.unmount();
-      const back = render('decision', 'pending');
+      const back = renderWithStep('decision', 'pending');
       await waitFor(() => expect(setupEvent('returned')).toBeDefined());
       back.unmount();
 
-      render('decision', 'pending');
+      renderWithStep('decision', 'pending');
       await waitFor(() => expect(refreshStep).toHaveBeenCalledTimes(6));
 
       expect(
@@ -473,7 +501,7 @@ describe('GetStartedBanner', () => {
     });
 
     it('never sends KYC reasons or identity details', async () => {
-      const screen = render('decision', 'rejected');
+      const screen = renderWithStep('decision', 'rejected');
       await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),

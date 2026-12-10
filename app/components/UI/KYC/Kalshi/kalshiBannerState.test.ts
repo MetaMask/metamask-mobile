@@ -94,7 +94,11 @@ describe('readKalshiStepUpRequired', () => {
 
   it('reads the step from kyc-api instead of trusting a cached answer', async () => {
     expect(mockVendors.kalshi).toBeUndefined();
-    mockVendors.kalshi = { step: { id: 'mfa' }, status: 'retry' };
+    mockVendors.kalshi = {
+      step: { id: 'mfa' },
+      status: 'retry',
+      reasons: ['edd_required', 'poa_required'],
+    };
 
     await expect(readKalshiStepUpRequired()).resolves.toBe(true);
     expect(mockRefreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });

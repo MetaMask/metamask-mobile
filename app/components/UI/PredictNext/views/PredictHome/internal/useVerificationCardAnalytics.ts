@@ -10,10 +10,10 @@ import { KALSHI_KYC_VENDOR } from '../../../../KYC/vendors/kalshi';
 import { usePredictAnalytics } from '../../../analytics';
 import {
   claimPredictBannerPrompt,
+  getPredictBannerState,
   getPredictKycFlowId,
   getPredictKycResult,
   markPredictKycStarted,
-  PREDICT_BANNER_STATE,
   takePredictKycReturn,
   type PredictAccountSetupStatus,
 } from '../../../analytics/accountSetup';
@@ -21,6 +21,7 @@ import {
 interface KycStepRead {
   step?: KycStepObject | null;
   status?: KycStepStatus | null;
+  reasons?: readonly string[] | null;
 }
 
 /** The step kyc-api last answered, as the controller holds it. */
@@ -133,7 +134,11 @@ export const useVerificationCardAnalytics = (
     if (!isShown) {
       return;
     }
-    const shownState = PREDICT_BANNER_STATE[bannerState];
+    const shownState = getPredictBannerState(
+      bannerState,
+      reduxKyc?.status,
+      reduxKyc?.reasons,
+    );
     if (claimPredictBannerPrompt(shownState)) {
       track('prompted', { banner_state: shownState });
     }
@@ -141,12 +146,22 @@ export const useVerificationCardAnalytics = (
 
   return {
     trackStarted: () => {
-      const shownState = PREDICT_BANNER_STATE[bannerState];
+      const shownState = getPredictBannerState(
+        bannerState,
+        reduxKyc?.status,
+        reduxKyc?.reasons,
+      );
       track('started', { banner_state: shownState });
       markPredictKycStarted(shownState, getPredictKycFlowId());
     },
     trackDismissed: () => {
-      track('dismissed', { banner_state: PREDICT_BANNER_STATE[bannerState] });
+      track('dismissed', {
+        banner_state: getPredictBannerState(
+          bannerState,
+          reduxKyc?.status,
+          reduxKyc?.reasons,
+        ),
+      });
     },
   };
 };

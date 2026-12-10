@@ -1,13 +1,4 @@
-import { IconName } from '@metamask/design-system-react-native';
-
 export type KalshiStatusHeroArt = 'idScan' | 'cantVerify';
-
-export interface KalshiChecklistItem {
-  code: string;
-  icon: IconName;
-  titleKey: string;
-  descriptionKey?: string;
-}
 
 export interface KalshiStatusScreenContent {
   art: KalshiStatusHeroArt;
@@ -15,13 +6,10 @@ export interface KalshiStatusScreenContent {
   bodyKey: string;
   primaryLabelKey: string;
   secondaryLabelKey?: string;
-  checklist?: KalshiChecklistItem[];
 }
 
 const TITLE_ONE_MORE_STEP =
   'kyc.kalshi_onboarding.status_screen.titles.one_more_step';
-const TITLE_A_FEW_MORE_STEPS =
-  'kyc.kalshi_onboarding.status_screen.titles.a_few_more_steps';
 const TITLE_FIX_DETAILS =
   'kyc.kalshi_onboarding.status_screen.titles.fix_details';
 const TITLE_REJECTED = 'kyc.kalshi_onboarding.status_screen.titles.rejected';
@@ -36,12 +24,6 @@ const ACTION_CHECK_DETAILS =
 const ACTION_UPLOAD_DOCUMENT =
   'kyc.kalshi_onboarding.status_screen.actions.upload_document';
 const ACTION_GOT_IT = 'kyc.kalshi_onboarding.status_screen.actions.got_it';
-
-const STEP_UP_REASONS = new Set([
-  'document_required',
-  'selfie_required',
-  'poa_required',
-]);
 
 const GENERIC_RETRY_CONTENT: KalshiStatusScreenContent = {
   art: 'idScan',
@@ -118,63 +100,6 @@ const SINGLE_RETRY_CONTENT: Record<string, KalshiStatusScreenContent> = {
   other: GENERIC_RETRY_CONTENT,
 };
 
-const CHECKLIST_ITEMS: Record<string, Omit<KalshiChecklistItem, 'code'>> = {
-  document_required: {
-    icon: IconName.Card,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.document_required_title',
-    descriptionKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.document_required_description',
-  },
-  document_resubmit: {
-    icon: IconName.Card,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.document_resubmit_title',
-    descriptionKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.document_resubmit_description',
-  },
-  selfie_required: {
-    icon: IconName.FaceId,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.selfie_required_title',
-    descriptionKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.selfie_required_description',
-  },
-  selfie_resubmit: {
-    icon: IconName.FaceId,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.selfie_resubmit_title',
-    descriptionKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.selfie_resubmit_description',
-  },
-  invalid_phone: {
-    icon: IconName.Card,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.invalid_phone_title',
-  },
-  invalid_address: {
-    icon: IconName.Card,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.invalid_address_title',
-    descriptionKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.invalid_address_description',
-  },
-  poa_required: {
-    icon: IconName.Card,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.poa_required_title',
-    descriptionKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.poa_required_description',
-  },
-  poa_resubmit: {
-    icon: IconName.Card,
-    titleKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.poa_resubmit_title',
-    descriptionKey:
-      'kyc.kalshi_onboarding.status_screen.checklist.poa_resubmit_description',
-  },
-};
-
 const REJECTED_SCREEN_CONTENT: KalshiStatusScreenContent = {
   art: 'cantVerify',
   titleKey: TITLE_REJECTED,
@@ -195,7 +120,7 @@ export const getKalshiRejectedScreenContent = (): KalshiStatusScreenContent =>
  * Maps retry reasons from kyc-api to the Kalshi retry screen content.
  *
  * @param reasons - Retry reasons returned by VendorOnboardingController.
- * @returns The retry screen content (single-reason prompt or multi-item checklist).
+ * @returns The retry screen content.
  */
 export const getKalshiRetryScreenContent = (
   reasons?: readonly string[] | null,
@@ -233,27 +158,5 @@ export const getKalshiRetryScreenContent = (
     };
   }
 
-  const checklist = actionableReasons
-    .map((code) => {
-      const item = CHECKLIST_ITEMS[code];
-      return item ? { code, ...item } : null;
-    })
-    .filter((item): item is KalshiChecklistItem => item !== null);
-
-  if (checklist.length === 0) {
-    return GENERIC_RETRY_CONTENT;
-  }
-
-  const allStepUps = actionableReasons.every((code) =>
-    STEP_UP_REASONS.has(code),
-  );
-
-  return {
-    art: 'idScan',
-    titleKey: allStepUps ? TITLE_A_FEW_MORE_STEPS : TITLE_FIX_DETAILS,
-    bodyKey: 'kyc.kalshi_onboarding.status_screen.bodies.checklist_intro',
-    primaryLabelKey: ACTION_CONTINUE,
-    secondaryLabelKey: ACTION_NOT_NOW,
-    checklist,
-  };
+  return GENERIC_RETRY_CONTENT;
 };
