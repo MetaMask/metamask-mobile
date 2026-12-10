@@ -38,9 +38,9 @@ const mockPack = {
 let mockHasPack = false;
 
 jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackType',
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
   () => ({
-    useCollectiblesPackType: () => ({
+    usePackType: () => ({
       data: {
         packType: mockPack.code,
         name: mockPack.name,

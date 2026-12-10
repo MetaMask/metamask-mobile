@@ -3,7 +3,7 @@ import { createEngineStateHarness } from '../../../../../../tests/component-view
 import { useCollectiblesCardStats } from './useCollectiblesCardStats';
 import { useCollectiblesPack } from './useCollectiblesPack';
 import { usePackCategories } from './usePackCategories';
-import { useCollectiblesPackType } from './useCollectiblesPackType';
+import { usePackType } from './usePackType';
 import { useCollectiblesPackTypeStats } from './useCollectiblesPackTypeStats';
 import { usePackTypes } from './usePackTypes';
 import { useCollectiblesWalletCardsBalance } from './useCollectiblesWalletCardsBalance';
@@ -189,8 +189,8 @@ const readCases = [
     request: { packType: 'pack_partner:onepiece_50' },
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof useCollectiblesPackType> =>
-      useCollectiblesPackType('pack_partner:onepiece_50', options),
+    ): ReturnType<typeof usePackType> =>
+      usePackType('pack_partner:onepiece_50', options),
   },
   {
     method: 'getPackTypeStats',

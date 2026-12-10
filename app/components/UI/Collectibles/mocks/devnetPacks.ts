@@ -1,5 +1,5 @@
 import devnetFixture from '../services/clients/fixtures/devnet.json';
-import { USDC_DECIMALS } from '../providers/pack-partner/constants/packPartner';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 
 export const devnetPacks = devnetFixture.catalogue.items;
 
@@ -13,6 +13,6 @@ export function devnetPack(packType: string) {
     code: pack.packType,
     name: pack.name,
     category: pack.category,
-    priceUsd: Number(pack.price) / 10 ** USDC_DECIMALS,
+    priceUsd: usdFromBaseUnits(pack.price),
   };
 }

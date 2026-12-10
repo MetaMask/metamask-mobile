@@ -17,7 +17,7 @@ specialized hooks.
 
 Use `usePackTypes` for the ranked catalogue. Each item contains
 `{ pack, stats }`. A catalogue read also populates the detail cache for the same
-API source. For five minutes from that request, `useCollectiblesPackType(packType)`
+API source. For five minutes from that request, `usePackType(packType)`
 can read the pack without a detail GET, regardless of the catalogue's filters or
 reporting window. A cold or stale detail reads the individual pack type from the API.
 

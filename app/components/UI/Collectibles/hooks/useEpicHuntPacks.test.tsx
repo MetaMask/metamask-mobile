@@ -1,29 +1,33 @@
 import { renderHook } from '@testing-library/react-native';
 import type { PackCatalogue } from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
-import { createPack } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { useEpicHuntPacks } from '#app/components/UI/Collectibles/hooks/useEpicHuntPacks';
 
 let mockResult: { data?: PackCatalogue; isPending: boolean };
+const mockUsePackTypes = jest.fn();
 
 jest.mock(
   '#app/components/UI/Collectibles/hooks/collectibles-api/usePackTypes',
   () => ({
-    usePackTypes: () => mockResult,
+    usePackTypes: (request: unknown) => {
+      mockUsePackTypes(request);
+      return mockResult;
+    },
   }),
 );
 
-const pack = createPack({
-  packType: 'pack_partner:pokemon_50',
-  odds: { common: 0.8, uncommon: 0.15, rare: 0.04, epic: 0.01 },
-  pulledSinceLastEpic: 32,
-  epicDelta: -68,
-  epicRatio: 0.32,
-});
+const item = createPackTypeItem(
+  {
+    packType: 'pack_partner:pokemon_50',
+    odds: { common: 0.8, uncommon: 0.15, rare: 0.04, epic: 0.01 },
+  },
+  { pulledSinceLastEpic: 32, epicDelta: -68, epicRatio: 0.32 },
+);
 
 const catalogue: PackCatalogue = {
   from: '2026-12-01T00:00:00.000Z',
   to: '2026-12-08T00:00:00.000Z',
-  items: [pack],
+  items: [item],
   categories: [],
 };
 
@@ -58,14 +62,23 @@ describe('useEpicHuntPacks', () => {
     expect(result.current.data[0].ratio).toBe(0.32);
   });
 
-  it('ranks packs by Epic ratio, cheaper first on a tie', () => {
+  it('reads packs ranked by the API Epic ratio over the past 7 days', () => {
+    renderHook(() => useEpicHuntPacks());
+
+    expect(mockUsePackTypes).toHaveBeenCalledWith({
+      sort: 'epicRatio',
+      order: 'desc',
+      window: '7d',
+    });
+  });
+
+  it('keeps the API order', () => {
     mockResult = {
       data: {
         ...catalogue,
         items: [
-          { ...pack, packType: 'low', epicRatio: 0.1 },
-          { ...pack, packType: 'pricey', epicRatio: 0.5, price: '50000000' },
-          { ...pack, packType: 'cheap', epicRatio: 0.5, price: '25000000' },
+          { ...item, pack: { ...item.pack, packType: 'low' } },
+          { ...item, pack: { ...item.pack, packType: 'high' } },
         ],
       },
       isPending: false,
@@ -73,9 +86,8 @@ describe('useEpicHuntPacks', () => {
     const { result } = renderHook(() => useEpicHuntPacks());
 
     expect(result.current.data.map(({ code }) => code)).toEqual([
-      'cheap',
-      'pricey',
       'low',
+      'high',
     ]);
   });
 
@@ -84,8 +96,8 @@ describe('useEpicHuntPacks', () => {
       data: {
         ...catalogue,
         items: Array.from({ length: 12 }, (_, index) => ({
-          ...pack,
-          packType: `pack-${index}`,
+          ...item,
+          pack: { ...item.pack, packType: `pack-${index}` },
         })),
       },
       isPending: false,
@@ -96,13 +108,16 @@ describe('useEpicHuntPacks', () => {
   });
 
   it.each([
-    ['without an Epic ratio', { epicRatio: null }],
-    ['without an Epic delta', { epicDelta: null }],
-    ['without a pulls since last Epic count', { pulledSinceLastEpic: null }],
-    ['that is sold out', { availableCount: 0 }],
+    ['without an Epic ratio', { stats: { ...item.stats, epicRatio: null } }],
+    ['without an Epic delta', { stats: { ...item.stats, epicDelta: null } }],
+    [
+      'without a pulls since last Epic count',
+      { stats: { ...item.stats, pulledSinceLastEpic: null } },
+    ],
+    ['that is sold out', { pack: { ...item.pack, availableCount: 0 } }],
   ])('skips a pack %s', (_label, overrides) => {
     mockResult = {
-      data: { ...catalogue, items: [{ ...pack, ...overrides }] },
+      data: { ...catalogue, items: [{ ...item, ...overrides }] },
       isPending: false,
     };
     const { result } = renderHook(() => useEpicHuntPacks());

@@ -36,7 +36,7 @@ import { getHardwareTier } from '../../../../util/deviceCapability';
 import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
 import { usePopularPacks } from '../hooks/usePopularPacks';
-import type { AvailablePopularPack, PopularPack } from '../types/packs';
+import type { HomePack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { collectorCryptUrl } from '../Collectibles.constants';
@@ -50,7 +50,7 @@ export const springAnimation: CarouselAnimation = {
   damping: 42,
 };
 
-const keyExtractor = (pack: AvailablePopularPack) => pack.code;
+const keyExtractor = (pack: HomePack) => pack.code;
 
 export function PackCarouselItem({
   pack,
@@ -59,7 +59,7 @@ export function PackCarouselItem({
   shouldRenderArtwork,
   isLowHardware,
 }: {
-  pack: Pick<PopularPack, 'code' | 'name' | 'imageUrl'>;
+  pack: Pick<HomePack, 'code' | 'name' | 'imageUrl'>;
   onPress: () => void;
   isFocused: boolean;
   shouldRenderArtwork: boolean;
@@ -148,7 +148,7 @@ export function packWheelItemStyle(
 }
 
 interface Props {
-  packs: AvailablePopularPack[];
+  packs: HomePack[];
 }
 
 function PackCarouselContent({ packs }: Props) {
@@ -203,7 +203,7 @@ function PackCarouselContent({ packs }: Props) {
   const renderItem = ({
     item,
     index: itemIndex,
-  }: CarouselRenderItemInfo<AvailablePopularPack>) => (
+  }: CarouselRenderItemInfo<HomePack>) => (
     <PackCarouselItem
       pack={item}
       onPress={() => focusPack(itemIndex)}
@@ -252,10 +252,7 @@ function PackCarouselContent({ packs }: Props) {
           color={TextColor.TextAlternative}
           testID={collectiblesTestIds.packCarouselMeta}
         >
-          {strings('collectibles.carousel.category_tier', {
-            category: pack.category,
-            tier: pack.tier,
-          })}
+          {pack.subtitle}
         </Text>
       </View>
       <View className="px-4 pt-6">

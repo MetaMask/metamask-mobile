@@ -1,11 +1,8 @@
 import { usePackTypes } from './collectibles-api/usePackTypes';
 import { usePackCategories } from './collectibles-api/usePackCategories';
 import { buildPacksCatalog } from '../utils/packsCatalog';
-import {
-  catalogPackFrom,
-  featuredPackTypesRequest,
-  packCategoryMappingFrom,
-} from '../utils/packTypes';
+import { featuredPackTypesRequest } from '../Collectibles.constants';
+import { catalogPackFrom, packCategoryMappingFrom } from '../utils/packTypes';
 
 export function usePacksCatalog() {
   const { data: catalogue, isPending } = usePackTypes(featuredPackTypesRequest);

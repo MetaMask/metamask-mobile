@@ -1,21 +1,26 @@
-import type { PackCategories } from '../services/clients/CollectiblesApi.types';
+import type {
+  PackCatalogue,
+  PackCategories,
+} from '../services/clients/CollectiblesApi.types';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
-import type { CollectiblesPack } from '../types/collectibles';
 
-export const featuredPackTypesRequest = { sort: 'featured' } as const;
+type PackTypeItem = PackCatalogue['items'][number];
 
-export const catalogPackFrom = (pack: CollectiblesPack) => ({
-  code: pack.packType,
-  name: pack.name,
-  openedCount: pack.openedCount,
-  priceUsd: usdFromBaseUnits(pack.price),
-  isMachineOpen: pack.availableCount !== 0,
-  imageUrl: pack.imageUrl ?? undefined,
+export const isPackAvailable = ({ pack }: PackTypeItem) =>
+  pack.availableCount !== 0;
+
+export const catalogPackFrom = (item: PackTypeItem) => ({
+  code: item.pack.packType,
+  name: item.pack.name,
+  openedCount: item.stats.openedCount,
+  priceUsd: usdFromBaseUnits(item.pack.price),
+  isMachineOpen: isPackAvailable(item),
+  imageUrl: item.pack.imageUrl ?? undefined,
 });
 
-export const homePackFrom = (pack: CollectiblesPack) => ({
-  ...catalogPackFrom(pack),
-  subtitle: pack.category,
+export const homePackFrom = (item: PackTypeItem) => ({
+  ...catalogPackFrom(item),
+  subtitle: item.pack.category,
   imageContentFit: 'cover' as const,
 });
 

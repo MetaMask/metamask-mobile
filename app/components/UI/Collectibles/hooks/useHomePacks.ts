@@ -1,5 +1,6 @@
 import { usePackTypes } from './collectibles-api/usePackTypes';
-import { featuredPackTypesRequest, homePackFrom } from '../utils/packTypes';
+import { featuredPackTypesRequest } from '../Collectibles.constants';
+import { homePackFrom } from '../utils/packTypes';
 
 export function useHomePacks() {
   const query = usePackTypes(featuredPackTypesRequest);

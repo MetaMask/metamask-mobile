@@ -3,7 +3,7 @@ import type {
   PackCatalogue,
   PackCategories,
 } from '#app/components/UI/Collectibles/services/clients/CollectiblesApi.types';
-import { createPack } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { usePacksCatalog } from '#app/components/UI/Collectibles/hooks/usePacksCatalog';
 
 let mockResult: { data?: PackCatalogue; isPending: boolean };
@@ -23,13 +23,13 @@ jest.mock(
   }),
 );
 
-const pokemonPack = createPack({
+const pokemonPack = createPackTypeItem({
   packType: 'pack_partner:pokemon_50',
   categoryId: 'pokemon',
   price: '50000000',
   imageUrl: 'https://example.com/pokemon.png',
 });
-const otherPack = createPack({
+const otherPack = createPackTypeItem({
   external_id: 'other_25',
   packType: 'pack_partner:other_25',
   categoryId: 'others',
@@ -102,7 +102,12 @@ describe('usePacksCatalog', () => {
 
   it('hides packs that are sold out', () => {
     mockResult = {
-      data: { ...catalogue, items: [{ ...pokemonPack, availableCount: 0 }] },
+      data: {
+        ...catalogue,
+        items: [
+          { ...pokemonPack, pack: { ...pokemonPack.pack, availableCount: 0 } },
+        ],
+      },
       isPending: false,
     };
     const { result } = renderHook(() => usePacksCatalog());

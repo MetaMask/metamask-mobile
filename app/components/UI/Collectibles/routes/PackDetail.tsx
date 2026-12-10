@@ -45,7 +45,7 @@ import { usePackTypes } from '../hooks/collectibles-api/usePackTypes';
 import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
-import { featuredPackTypesRequest } from '../utils/packTypes';
+import { featuredPackTypesRequest } from '../Collectibles.constants';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import type { HomePack } from '../types/packs';
 import {
