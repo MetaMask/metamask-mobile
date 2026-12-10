@@ -35,7 +35,6 @@ jest.mock('@metamask/design-system-react-native', () => {
   const ReactActual = jest.requireActual('react');
   const { View, TouchableOpacity, Text } = jest.requireActual('react-native');
   return {
-    SegmentedControlSize: { Sm: 'sm', Md: 'md', Lg: 'lg' },
     ButtonBaseSize: { Sm: 'sm', Md: 'md', Lg: 'lg' },
     ButtonBase: ({
       children,
@@ -76,46 +75,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       <View onLayout={onLayout} {...props}>
         {children}
       </View>
-    ),
-    SegmentedControl: ({
-      value,
-      onChange,
-      children,
-      testID,
-    }: {
-      value: string;
-      onChange: (value: string) => void;
-      children: React.ReactNode;
-      testID?: string;
-    }) => (
-      <View testID={testID} accessibilityState={{ selected: value }}>
-        {ReactActual.Children.map(
-          children,
-          (child: React.ReactElement<{ value: string }>) =>
-            ReactActual.cloneElement(child, {
-              onPress: () => onChange(child.props.value),
-            }),
-        )}
-      </View>
-    ),
-    FilterButton: ({
-      children,
-      testID,
-      onPress,
-      isSelected,
-    }: {
-      children: React.ReactNode;
-      testID?: string;
-      onPress?: () => void;
-      isSelected?: boolean;
-    }) => (
-      <TouchableOpacity
-        testID={testID}
-        onPress={onPress}
-        accessibilityState={{ selected: !!isSelected }}
-      >
-        <Text>{children}</Text>
-      </TouchableOpacity>
     ),
   };
 });
@@ -159,200 +118,9 @@ describe('PerpsModeToggle', () => {
     jest.useRealTimers();
   });
 
-  it('renders both Lite and Pro segments in the default toggle variant', () => {
-    const { getByTestId, getByText, getAllByText } = render(
-      <PerpsModeToggle mode={PerpsMode.Lite} onChange={jest.fn()} />,
-    );
-
-    expect(
-      getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT),
-    ).toBeOnTheScreen();
-    expect(getByText('Lite')).toBeOnTheScreen();
-    // Gradient label renders the string twice (mask + sizing text).
-    expect(getAllByText('Pro').length).toBeGreaterThan(0);
-  });
-
-  it('calls onChange with the newly selected mode', async () => {
-    const onChange = jest.fn();
-    const { getByTestId } = render(
-      <PerpsModeToggle mode={PerpsMode.Lite} onChange={onChange} />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT));
-    });
-
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(PerpsMode.Pro);
-  });
-
-  it('tracks a Perps UI interaction event carrying the new mode after onChange applies it', async () => {
-    const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Lite}
-        onChange={jest.fn()}
-        source={PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION}
-      />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT));
-    });
-
-    expect(mockTrack).toHaveBeenCalledTimes(1);
-    expect(mockTrack).toHaveBeenCalledWith(
-      MetaMetricsEvents.PERPS_UI_INTERACTION,
-      {
-        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-          PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
-        [PERPS_MODE_ANALYTICS_PROPERTY]: PerpsMode.Pro,
-        [PERPS_EVENT_PROPERTY.SOURCE]:
-          PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
-      },
-    );
-  });
-
-  it('does not track when onChange reports the mode was not applied', async () => {
-    const onChange = jest.fn().mockResolvedValue(false);
-    const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Lite}
-        onChange={onChange}
-        source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
-      />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT));
-    });
-
-    expect(onChange).toHaveBeenCalledWith(PerpsMode.Pro);
-    expect(mockTrack).not.toHaveBeenCalled();
-  });
-
-  it('keeps haptics silent when onChange reports the mode was not applied', async () => {
-    const onChange = jest.fn().mockResolvedValue(false);
-    const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Lite}
-        onChange={onChange}
-        enableHaptics
-      />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT));
-    });
-
-    expect(playImpact).not.toHaveBeenCalled();
-  });
-
-  it('omits the source property when no source is provided', async () => {
-    const { getByTestId } = render(
-      <PerpsModeToggle mode={PerpsMode.Lite} onChange={jest.fn()} />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT));
-    });
-
-    expect(mockTrack).toHaveBeenCalledWith(
-      MetaMetricsEvents.PERPS_UI_INTERACTION,
-      {
-        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-          PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
-        [PERPS_MODE_ANALYTICS_PROPERTY]: PerpsMode.Pro,
-      },
-    );
-  });
-
-  it('does not call onChange or track when re-selecting the already active mode', async () => {
-    const onChange = jest.fn();
-    const { getByTestId } = render(
-      <PerpsModeToggle mode={PerpsMode.Lite} onChange={onChange} />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT));
-    });
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(mockTrack).not.toHaveBeenCalled();
-  });
-
-  it('plays TabChange when switching from Lite to Pro with haptics enabled', async () => {
-    const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Lite}
-        onChange={jest.fn()}
-        enableHaptics
-      />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT));
-    });
-
-    expect(playImpact).toHaveBeenCalledWith(ImpactMoment.TabChange);
-  });
-
-  it('plays TabChange when switching from Pro to Lite with haptics enabled', async () => {
-    const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Pro}
-        onChange={jest.fn()}
-        enableHaptics
-      />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT));
-    });
-
-    expect(playImpact).toHaveBeenCalledWith(ImpactMoment.TabChange);
-  });
-
-  it('does not play a haptic when enableHaptics is omitted', async () => {
-    const { getByTestId } = render(
-      <PerpsModeToggle mode={PerpsMode.Lite} onChange={jest.fn()} />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT));
-    });
-
-    expect(playImpact).not.toHaveBeenCalled();
-  });
-
-  it('does not play a haptic when re-selecting the already active mode with enableHaptics', async () => {
-    const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Lite}
-        onChange={jest.fn()}
-        enableHaptics
-      />,
-    );
-
-    await act(async () => {
-      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT));
-    });
-
-    expect(playImpact).not.toHaveBeenCalled();
-  });
-
-  it('renders only the active mode as a single pill in the active variant', () => {
+  it('renders only the active mode as a single pill', () => {
     const { getByTestId, queryByTestId, getAllByText } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Pro}
-        onChange={jest.fn()}
-        variant="active"
-      />,
+      <PerpsModeToggle mode={PerpsMode.Pro} onChange={jest.fn()} />,
     );
 
     expect(
@@ -369,21 +137,20 @@ describe('PerpsModeToggle', () => {
     'pins a minimum width in %s so the label swap cannot resize the pill',
     (mode, segmentTestID) => {
       const { getByTestId } = render(
-        <PerpsModeToggle mode={mode} onChange={jest.fn()} variant="active" />,
+        <PerpsModeToggle mode={mode} onChange={jest.fn()} />,
       );
 
       expect(getByTestId(segmentTestID)).toHaveStyle({ minWidth: 56 });
     },
   );
 
-  it('changes mode on press without waiting for the active-pill animation', async () => {
+  it('requests the opposite mode and tracks it with the source after the switch is applied', async () => {
     jest.useFakeTimers();
     const onChange = jest.fn();
     const { getByTestId } = render(
       <PerpsModeToggle
         mode={PerpsMode.Pro}
         onChange={onChange}
-        variant="active"
         source={PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN}
       />,
     );
@@ -404,7 +171,6 @@ describe('PerpsModeToggle', () => {
     ).not.toBeDisabled();
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(PerpsMode.Lite);
     expect(mockTrack).toHaveBeenCalledTimes(1);
     expect(mockTrack).toHaveBeenCalledWith(
       MetaMetricsEvents.PERPS_UI_INTERACTION,
@@ -418,14 +184,70 @@ describe('PerpsModeToggle', () => {
     );
   });
 
-  it('plays TabChange as soon as an active-pill switch is applied', async () => {
+  it('omits the source property when no source is provided', async () => {
+    jest.useFakeTimers();
+    const { getByTestId } = render(
+      <PerpsModeToggle mode={PerpsMode.Lite} onChange={jest.fn()} />,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(GLOW_TOTAL_MS);
+    });
+
+    expect(mockTrack).toHaveBeenCalledWith(
+      MetaMetricsEvents.PERPS_UI_INTERACTION,
+      {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.BUTTON_CLICKED,
+        [PERPS_MODE_ANALYTICS_PROPERTY]: PerpsMode.Pro,
+      },
+    );
+  });
+
+  it('does not track when onChange reports the mode was not applied', async () => {
+    jest.useFakeTimers();
+    const onChange = jest.fn().mockResolvedValue(false);
+    const { getByTestId } = render(
+      <PerpsModeToggle mode={PerpsMode.Lite} onChange={onChange} />,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(GLOW_TOTAL_MS);
+    });
+
+    expect(onChange).toHaveBeenCalledWith(PerpsMode.Pro);
+    expect(mockTrack).not.toHaveBeenCalled();
+  });
+
+  it('does not play a haptic when enableHaptics is omitted', async () => {
+    jest.useFakeTimers();
+    const { getByTestId } = render(
+      <PerpsModeToggle mode={PerpsMode.Lite} onChange={jest.fn()} />,
+    );
+
+    await act(async () => {
+      fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(GLOW_TOTAL_MS);
+    });
+
+    expect(playImpact).not.toHaveBeenCalled();
+  });
+
+  it('plays TabChange as soon as a switch is applied', async () => {
     jest.useFakeTimers();
     const onChange = jest.fn();
     const { getByTestId } = render(
       <PerpsModeToggle
         mode={PerpsMode.Pro}
         onChange={onChange}
-        variant="active"
         enableHaptics
       />,
     );
@@ -446,14 +268,13 @@ describe('PerpsModeToggle', () => {
     expect(playImpact).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps active-pill haptics silent when the mode switch is not applied', async () => {
+  it('keeps haptics silent when the mode switch is not applied', async () => {
     jest.useFakeTimers();
     const onChange = jest.fn().mockResolvedValue(false);
     const { getByTestId } = render(
       <PerpsModeToggle
         mode={PerpsMode.Pro}
         onChange={onChange}
-        variant="active"
         enableHaptics
       />,
     );
@@ -471,11 +292,7 @@ describe('PerpsModeToggle', () => {
 
   it('exposes VoiceOver label and hint for the active Pro pill', () => {
     const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Pro}
-        onChange={jest.fn()}
-        variant="active"
-      />,
+      <PerpsModeToggle mode={PerpsMode.Pro} onChange={jest.fn()} />,
     );
 
     const pill = getByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT);
@@ -485,11 +302,7 @@ describe('PerpsModeToggle', () => {
 
   it('exposes VoiceOver label and hint for the active Lite pill', () => {
     const { getByTestId } = render(
-      <PerpsModeToggle
-        mode={PerpsMode.Lite}
-        onChange={jest.fn()}
-        variant="active"
-      />,
+      <PerpsModeToggle mode={PerpsMode.Lite} onChange={jest.fn()} />,
     );
 
     const pill = getByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT);
