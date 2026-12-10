@@ -1098,7 +1098,10 @@ const PerpsProPositionsPanel = ({
       .abs()
       .toString();
     const statusLabel = getChaseStatusLabel(order);
-    const price = getValidPerpsPrice(order.restingPrice);
+    const price =
+      !isHistoryOrder && order.restingOrderId === null
+        ? null
+        : getValidPerpsPrice(order.restingPrice);
     const restingPrice =
       price !== null
         ? formatPerpsFiat(price, {

@@ -1148,6 +1148,35 @@ describe('PerpsProPositionsPanel', () => {
     ).toBeOnTheScreen();
   });
 
+  it('does not display the Lighter arrival price as a resting limit price', () => {
+    mockUsePerpsChaseOrders.mockReturnValue({
+      ...emptyChaseState,
+      hasLiveChaseOrders: true,
+      chaseOrders: [
+        {
+          ...chaseOrder,
+          providerId: 'lighter',
+          restingOrderId: null,
+          restingPrice: chaseOrder.arrivalPrice,
+          distanceChasedBps: 0,
+          repricings: 0,
+        },
+      ],
+    });
+    renderPanel();
+
+    fireEvent.press(
+      screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL_TAB_CHASE,
+      ),
+    );
+
+    expect(
+      screen.getByText(PERPS_CONSTANTS.FallbackPriceDisplay),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('$99.25')).not.toBeOnTheScreen();
+  });
+
   it('counts Chase rows after ticker and side filters', () => {
     mockUsePerpsChaseOrders.mockReturnValue({
       chaseOrders: [
