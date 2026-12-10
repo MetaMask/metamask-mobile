@@ -513,7 +513,18 @@ function deleteMatchingMapEntries<T>(
 interface OptInStatusEntry {
   ois: boolean;
   sid: string | null;
+  /**
+   * True when the address was invalidated (opt-in, reset, env switch, ...)
+   * after the request started, so the payload may predate newer state.
+   */
+  stale: boolean;
 }
+
+/**
+ * How many times `getOptInStatus` re-reads addresses whose in-flight read was
+ * invalidated before it settled.
+ */
+const MAX_OPT_IN_STATUS_STALE_RETRIES = 1;
 
 /**
  * Per-address bookkeeping for `getOptInStatus`, following the
@@ -1966,6 +1977,13 @@ export class RewardsController extends BaseController<
    * @returns Promise<OptInStatusDto> - The opt-in status response
    */
   async getOptInStatus(params: OptInStatusInputDto): Promise<OptInStatusDto> {
+    return this.#readOptInStatus(params, MAX_OPT_IN_STATUS_STALE_RETRIES);
+  }
+
+  async #readOptInStatus(
+    params: OptInStatusInputDto,
+    staleRetriesLeft: number,
+  ): Promise<OptInStatusDto> {
     const rewardsEnabled = this.isRewardsFeatureEnabled();
     if (!rewardsEnabled) {
       // Return empty arrays when feature flag is disabled
@@ -2018,7 +2036,7 @@ export class RewardsController extends BaseController<
           }
           entryPromisesByKey.set(
             key,
-            Promise.resolve({ ois: false, sid: null }),
+            Promise.resolve({ ois: false, sid: null, stale: false }),
           );
           addressesToFetch.push(address);
           keysToFetch.push(key);
@@ -2116,6 +2134,8 @@ export class RewardsController extends BaseController<
                   index < freshResponse.sids.length
                     ? freshResponse.sids[index]
                     : null,
+                stale:
+                  trackers.generation.get(key) !== requestGenerations.get(key),
               }))
               .finally(() => {
                 if (trackers.inFlight.get(key) === entryPromise) {
@@ -2136,6 +2156,30 @@ export class RewardsController extends BaseController<
               ) as Promise<OptInStatusEntry>,
           ),
         );
+
+        // A mutation (opt-in, reset, env switch, ...) landed while the shared
+        // read was in flight. The state write was already skipped; also avoid
+        // handing the outdated payload to callers that act on it.
+        const staleIndexes = freshEntries.flatMap((entry, index) =>
+          entry.stale ? [index] : [],
+        );
+        if (staleIndexes.length > 0 && staleRetriesLeft > 0) {
+          const reread = await this.#readOptInStatus(
+            {
+              addresses: staleIndexes.map(
+                (index) => addressesNeedingFresh[index],
+              ),
+            },
+            staleRetriesLeft - 1,
+          );
+          staleIndexes.forEach((entryIndex, rereadIndex) => {
+            freshEntries[entryIndex] = {
+              ois: reread.ois[rereadIndex],
+              sid: reread.sids[rereadIndex] ?? null,
+              stale: false,
+            };
+          });
+        }
       }
 
       // Combine cached and fresh results in the correct order

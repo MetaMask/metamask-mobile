@@ -15922,7 +15922,7 @@ describe('RewardsController', () => {
       expect(retried).toEqual({ ois: [true], sids: ['sub_123'] });
     });
 
-    it('discards stale in-flight state writes when resetState runs before the read resolves', async () => {
+    it('re-reads instead of returning a stale payload when resetState runs before the read resolves', async () => {
       const mockAccounts: InternalAccount[] = [
         {
           address: '0x123',
@@ -15938,7 +15938,9 @@ describe('RewardsController', () => {
           methods: [],
         },
       ];
-      let resolveOis: (value: OptInStatusDto) => void = (): void => undefined;
+      let resolveStaleOis: (value: OptInStatusDto) => void = (): void =>
+        undefined;
+      let oisCallCount = 0;
 
       (mockMessenger.call as jest.Mock).mockImplementation(
         (method: string): unknown => {
@@ -15946,9 +15948,13 @@ describe('RewardsController', () => {
             return mockAccounts;
           }
           if (method === 'RewardsDataService:getOptInStatus') {
-            return new Promise<OptInStatusDto>((resolve) => {
-              resolveOis = resolve;
-            });
+            oisCallCount += 1;
+            if (oisCallCount === 1) {
+              return new Promise<OptInStatusDto>((resolve) => {
+                resolveStaleOis = resolve;
+              });
+            }
+            return Promise.resolve({ ois: [false], sids: [null] });
           }
           return undefined;
         },
@@ -15957,13 +15963,18 @@ describe('RewardsController', () => {
       const inFlightRead = controller.getOptInStatus({ addresses: ['0x123'] });
       controller.resetState();
 
-      resolveOis({ ois: [true], sids: ['stale_sub'] });
-      await inFlightRead;
+      resolveStaleOis({ ois: [true], sids: ['stale_sub'] });
+      const result = await inFlightRead;
 
-      expect(controller.state.accounts).toEqual({});
+      expect(result).toEqual({ ois: [false], sids: [null] });
+      expect(oisCallCount).toBe(2);
+      expect(controller.state.accounts['eip155:1:0x123']).toMatchObject({
+        hasOptedIn: false,
+        subscriptionId: null,
+      });
     });
 
-    it('discards stale in-flight OIS false write when optIn completes first', async () => {
+    it('keeps the opted-in state and returns it when optIn completes before a stale false read resolves', async () => {
       const account: InternalAccount = {
         address: '0x123',
         type: 'eip155:eoa',
@@ -16011,7 +16022,10 @@ describe('RewardsController', () => {
       await controller.optIn([account]);
 
       resolveOis({ ois: [false], sids: [null] });
-      await inFlightRead;
+      const result = await inFlightRead;
+
+      expect(result.ois).toEqual([true]);
+      expect(result.sids).toEqual(['sub-new']);
 
       expect(controller.state.accounts['eip155:1:0x123']).toMatchObject({
         hasOptedIn: true,
