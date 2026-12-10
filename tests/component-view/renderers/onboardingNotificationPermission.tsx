@@ -30,6 +30,10 @@ export function renderOnboardingNotificationPermission({
       security: { dataCollectionForMarketing: hasMarketingConsent },
       engine: {
         backgroundState: {
+          AnalyticsController: {
+            optedInToMarketing: hasMarketingConsent,
+            marketingConsentDecisionMade: hasMarketingConsent,
+          },
           KeyringController: { isUnlocked },
           AuthenticationController: { isSignedIn },
           ...(isSocialLogin && {
