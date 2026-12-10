@@ -53,6 +53,8 @@ interface HomeTrendingSectionProps {
   ) => void;
   /** Reports the section's frame within the scroll content. */
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** Called when the user pages the carousel to another card. */
+  onPageChange?: (page: number) => void;
 }
 
 const TrendingCardSkeleton = () => (
@@ -81,6 +83,7 @@ const HomeTrendingSectionComponent = ({
   onOpenEvent,
   onOrder,
   onLayout,
+  onPageChange,
 }: HomeTrendingSectionProps) => {
   // The carousel takes a mutable array.
   const data = useMemo(() => [...events], [events]);
@@ -144,6 +147,7 @@ const HomeTrendingSectionComponent = ({
         cardWidth={CARD_WIDTH}
         gap={CARD_GAP}
         renderFooter={renderFooter}
+        onPageChange={onPageChange}
         testID={PredictHomeTestIds.HOME_TRENDING_CAROUSEL}
       />
     </Box>

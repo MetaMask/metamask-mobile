@@ -78,6 +78,7 @@ import type { DeepLinkModalParams } from '../../components/UI/DeepLinkModal/type
 import type { DeleteWalletModalParams } from '../../components/UI/DeleteWalletModal/DeleteWalletModal.types';
 import type { OptinMetricsRouteParams } from '../../components/UI/OptinMetrics/OptinMetrics.types';
 import type { OnboardingInterestQuestionnaireRouteParams } from '../../components/Views/OnboardingInterestQuestionnaire/OnboardingInterestQuestionnaire.types.ts';
+import type { OnboardingNotificationPermissionRouteParams } from '../../components/Views/OnboardingNotificationPermission/OnboardingNotificationPermission.types.ts';
 import type { OnboardingCryptoExperienceQuestionnaireRouteParams } from '../../components/Views/OnboardingCryptoExperienceQuestionnaire/OnboardingCryptoExperienceQuestionnaire.types.ts';
 import type { QRTabSwitcherParams } from '../../components/Views/QRTabSwitcher/QRTabSwitcher';
 import type {
@@ -284,7 +285,6 @@ import type {
   OptionsSheetParams,
   SelectSRPParams,
   SeedphraseModalParams,
-  TransactionDetailsSheetParams,
   ShowNftDisplayMediaParams,
   OriginSpamModalParams,
   RegionSelectorParams,
@@ -468,7 +468,6 @@ export type RootModalFlowParamList = {
   Pna25BottomSheet: undefined;
   ReturnToDappToast: ReturnToDappNotificationParams | undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
   ImportWalletTipSheet: undefined;
   SimpleWebview: WebviewStackParamList['SimpleWebview'];
 };
@@ -765,6 +764,7 @@ export type RootStackParamList = {
     | undefined;
   ChoosePassword: ChoosePasswordRouteParams | undefined;
   OptinMetrics: OptinMetricsRouteParams | undefined;
+  OnboardingNotificationPermission: OnboardingNotificationPermissionRouteParams;
   OnboardingInterestQuestionnaire: OnboardingInterestQuestionnaireRouteParams;
   OnboardingCryptoExperienceQuestionnaire: OnboardingCryptoExperienceQuestionnaireRouteParams;
   AccountAlreadyExists: AccountStatusParams | undefined;
@@ -865,7 +865,6 @@ export type RootStackParamList = {
   EligibilityFailedModal: undefined;
   UnsupportedRegionModal: undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
-  TransactionDetailsSheet: TransactionDetailsSheetParams | undefined;
 
   // Multichain account details sheet routes
   MultichainAccountActions: MultichainAccountActionsParams | undefined;
@@ -1015,6 +1014,7 @@ export type RootStackParamList = {
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
   PerpsActivity: PerpsNavigationParamList['PerpsActivity'];
   PerpsOrderBook: PerpsNavigationParamList['PerpsOrderBook'];
+  PerpsSettings: PerpsNavigationParamList['PerpsSettings'];
   PerpsModals: PerpsNavigationParamList['PerpsModals'];
   PerpsClosePositionModals: PerpsNavigationParamList['PerpsClosePositionModals'];
   PerpsQuoteExpiredModal: undefined;
@@ -1087,8 +1087,23 @@ export type RootStackParamList = {
          * as `onboarding_trigger` and never changes the flow.
          */
         trigger?: SocialOnboardingTrigger;
+        /**
+         * Set when the contextual gate sheet (TSA-1925, Variant B) sent the
+         * user here. `path` is the choice made on the sheet: onboarding opens
+         * on the username step, or starts X sign-in straight away. Going back
+         * from X returns to the sheet.
+         */
+        entry?: 'gate_sheet';
+        path?: 'manual' | 'x';
+        /** The trader the tapped action targets, to reopen the sheet. */
+        targetUsername?: string;
       }
     | undefined;
+  SocialProfileGateSheet: {
+    trigger: SocialOnboardingTrigger;
+    /** Handle without the `@`. Worded generically when absent. */
+    targetUsername?: string;
+  };
   MyProfileView: SocialV1ProfileViewParams | undefined;
   SocialV1ProfileView: SocialV1ProfileViewParams | undefined;
   FollowConnectionsView: {
@@ -1118,7 +1133,6 @@ export type RootStackParamList = {
   };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
-  SocialLeaderboardOnboarding: { returnToTab?: boolean } | undefined;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
   SocialTraderPreviewSheet: { traderId: string; positionId?: string };
   SocialChartMarkersSheet: SocialMarkersBottomSheetParams;
@@ -1148,7 +1162,19 @@ export type RootStackParamList = {
   ProHub: { source?: string } | undefined;
   ProHubMembership: undefined;
   ProHubEarned: undefined;
+  /** Money sheets over Pro Hub. Same gateway as `MoneyModals`, at the root. */
+  ProHubMoneyModals:
+    | NavigatorScreenParams<MoneyModalsNavigationParamList>
+    | undefined;
   ProHubCancelMembership: undefined;
+  ProHubMembershipValue: undefined;
+  ProHubMoneyEarnings: undefined;
+  ProHubCardEarnings: undefined;
+  ProHubSwapsEarnings: undefined;
+  ProHubPredictEarnings: undefined;
+  ProHubPerpsEarnings: undefined;
+  ProHubPrioritySupport: undefined;
+  ProHubTransactionProtection: undefined;
 
   // Notification routes
   NotificationsView: undefined;

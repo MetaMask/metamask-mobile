@@ -59,6 +59,7 @@ import {
 import { STEPPER_IDS } from '../../hooks/useOnboardingStep';
 import { selectOnboardingStepperProgress } from '../../../../../reducers/user/selectors';
 import {
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
@@ -252,6 +253,7 @@ const MoneyHomeView = () => {
   // session GET.
   const vbaHomeCard = useVbaHomeCard();
   useVbaHomeCardRefresh();
+  useVbaAccountDiscovery();
   const {
     isEligible: isVbaEligible,
     isLoading: isVbaEligibilityLoading,
@@ -598,13 +600,18 @@ const MoneyHomeView = () => {
     new BigNumber(totalFiatRaw).abs().gte(DUST_THRESHOLD);
   const isFunded = hasSpendableBalance || activityItems.length > 0;
 
+  // Providers without a verification status never resolve card state, so card
+  // home data settling is what makes the card mode final for them.
+  const isCardModeResolved = reportsVerificationStatus
+    ? isCardStateResolved
+    : isCardHomeDataResolved;
   // Keep the last settled sections while balances reload so the layout doesn't jump.
   const isLayoutLoading =
     isBalanceLoading ||
     isCryptoBalanceLoading ||
     isActivitySettling ||
     isVbaEligibilityLoading ||
-    !isCardStateResolved;
+    !isCardModeResolved;
   const homeCardVariant =
     'variant' in liveHomeCard ? liveHomeCard.variant : undefined;
   const stableLiveHomeCard = useMemo(

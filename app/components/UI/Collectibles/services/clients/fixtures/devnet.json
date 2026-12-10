@@ -2,145 +2,157 @@
   "catalogue": {
     "items": [
       {
-        "packType": "pack_partner:pokemon_25",
-        "external_id": "pokemon_25",
-        "categoryId": "pokemon",
-        "category": "Pokémon",
-        "code": "pokemon_25",
-        "name": "Starter Pokémon Gacha Pack",
-        "shortName": "PKMN 25",
-        "price": "25000000",
-        "priceAmount": "25000000",
-        "instantBuybackPercent": 85,
-        "maxValue": "500000000",
-        "menuOrder": 4,
-        "odds": {
-          "common": 0.75,
-          "uncommon": 0.2,
-          "rare": 0.04,
-          "epic": 0.01
+        "pack": {
+          "packType": "pack_partner:pokemon_25",
+          "external_id": "pokemon_25",
+          "categoryId": "pokemon",
+          "category": "Pokémon",
+          "code": "pokemon_25",
+          "name": "Starter Pokémon Gacha Pack",
+          "shortName": "PKMN 25",
+          "price": "25000000",
+          "priceAmount": "25000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "500000000",
+          "menuOrder": 4,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "13000000",
+              "end": "30000000"
+            },
+            "uncommon": {
+              "start": "30000000",
+              "end": "55000000"
+            },
+            "rare": {
+              "start": "55000000",
+              "end": "125000000"
+            },
+            "epic": {
+              "start": "125000000",
+              "end": "500000000"
+            }
+          },
+          "expectedValue": "27595468",
+          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_25.webp",
+          "availableCount": null,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
-        "tierRanges": {
-          "common": {
-            "start": "13000000",
-            "end": "30000000"
-          },
-          "uncommon": {
-            "start": "30000000",
-            "end": "55000000"
-          },
-          "rare": {
-            "start": "55000000",
-            "end": "125000000"
-          },
-          "epic": {
-            "start": "125000000",
-            "end": "500000000"
-          }
-        },
-        "expectedValue": "27595468",
-        "openedCount": 3,
-        "volumeUsd": "25000000",
-        "pulledSinceLastEpic": 6,
-        "epicRatio": 0.06,
-        "epicDelta": -94,
-        "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_25.webp",
-        "availableCount": null,
-        "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        "stats": {
+          "openedCount": 3,
+          "volumeUsd": "25000000",
+          "pulledSinceLastEpic": 6,
+          "epicRatio": 0.06,
+          "epicDelta": -94
+        }
       },
       {
-        "packType": "pack_partner:pokemon_50",
-        "external_id": "pokemon_50",
-        "categoryId": "pokemon",
-        "category": "Pokémon",
-        "code": "pokemon_50",
-        "name": "Elite Pokémon Gacha Pack",
-        "shortName": "PKMN 50",
-        "price": "50000000",
-        "priceAmount": "50000000",
-        "instantBuybackPercent": 85,
-        "maxValue": "5001000000",
-        "menuOrder": 9,
-        "odds": {
-          "common": 0.8,
-          "uncommon": 0.15,
-          "rare": 0.04,
-          "epic": 0.01
+        "pack": {
+          "packType": "pack_partner:pokemon_50",
+          "external_id": "pokemon_50",
+          "categoryId": "pokemon",
+          "category": "Pokémon",
+          "code": "pokemon_50",
+          "name": "Elite Pokémon Gacha Pack",
+          "shortName": "PKMN 50",
+          "price": "50000000",
+          "priceAmount": "50000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "5001000000",
+          "menuOrder": 9,
+          "odds": {
+            "common": 0.8,
+            "uncommon": 0.15,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "30000000",
+              "end": "60000000"
+            },
+            "uncommon": {
+              "start": "60000000",
+              "end": "110000000"
+            },
+            "rare": {
+              "start": "110000000",
+              "end": "250000000"
+            },
+            "epic": {
+              "start": "250000000",
+              "end": "5001000000"
+            }
+          },
+          "expectedValue": "54799590",
+          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_50.webp",
+          "availableCount": null,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
-        "tierRanges": {
-          "common": {
-            "start": "30000000",
-            "end": "60000000"
-          },
-          "uncommon": {
-            "start": "60000000",
-            "end": "110000000"
-          },
-          "rare": {
-            "start": "110000000",
-            "end": "250000000"
-          },
-          "epic": {
-            "start": "250000000",
-            "end": "5001000000"
-          }
-        },
-        "expectedValue": "54799590",
-        "openedCount": 3,
-        "volumeUsd": "0",
-        "pulledSinceLastEpic": 60,
-        "epicRatio": 0.6,
-        "epicDelta": -40,
-        "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_50.webp",
-        "availableCount": null,
-        "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        "stats": {
+          "openedCount": 3,
+          "volumeUsd": "0",
+          "pulledSinceLastEpic": 60,
+          "epicRatio": 0.6,
+          "epicDelta": -40
+        }
       },
       {
-        "packType": "pack_partner:onepiece_50",
-        "external_id": "onepiece_50",
-        "categoryId": "one-piece",
-        "category": "One Piece",
-        "code": "onepiece_50",
-        "name": "One Piece 50",
-        "shortName": "One Piece 50",
-        "price": "50000000",
-        "priceAmount": "50000000",
-        "instantBuybackPercent": 85,
-        "maxValue": "5001000000",
-        "menuOrder": null,
-        "odds": {
-          "common": 0.75,
-          "uncommon": 0.2,
-          "rare": 0.04,
-          "epic": 0.01
+        "pack": {
+          "packType": "pack_partner:onepiece_50",
+          "external_id": "onepiece_50",
+          "categoryId": "one-piece",
+          "category": "One Piece",
+          "code": "onepiece_50",
+          "name": "One Piece 50",
+          "shortName": "One Piece 50",
+          "price": "50000000",
+          "priceAmount": "50000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "5001000000",
+          "menuOrder": null,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "25000000",
+              "end": "50000000"
+            },
+            "uncommon": {
+              "start": "50000000",
+              "end": "100000000"
+            },
+            "rare": {
+              "start": "100000000",
+              "end": "250000000"
+            },
+            "epic": {
+              "start": "250000000",
+              "end": "5001000000"
+            }
+          },
+          "expectedValue": "62110739",
+          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/onepiece_50.webp",
+          "availableCount": null,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
-        "tierRanges": {
-          "common": {
-            "start": "25000000",
-            "end": "50000000"
-          },
-          "uncommon": {
-            "start": "50000000",
-            "end": "100000000"
-          },
-          "rare": {
-            "start": "100000000",
-            "end": "250000000"
-          },
-          "epic": {
-            "start": "250000000",
-            "end": "5001000000"
-          }
-        },
-        "expectedValue": "62110739",
-        "openedCount": 1,
-        "volumeUsd": "0",
-        "pulledSinceLastEpic": 4,
-        "epicRatio": 0.04,
-        "epicDelta": -96,
-        "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/onepiece_50.webp",
-        "availableCount": null,
-        "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        "stats": {
+          "openedCount": 1,
+          "volumeUsd": "0",
+          "pulledSinceLastEpic": 4,
+          "epicRatio": 0.04,
+          "epicDelta": -96
+        }
       }
     ],
     "categories": [
@@ -159,14 +171,72 @@
     "to": "2026-11-26T19:08:03.882Z"
   },
   "packStats": {
-    "openedLast7d": 3,
-    "rarityCounts24h": {
-      "common": 1,
-      "uncommon": 0,
-      "rare": 1,
-      "epic": 1
+    "byType": {
+      "pack_partner:pokemon_25": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 3,
+        "volumeUsd": "25000000",
+        "pulledSinceLastEpic": 6,
+        "epicRatio": 0.06,
+        "epicDelta": -94,
+        "openedLast7d": 3,
+        "rarityCounts24h": {
+          "common": 1,
+          "uncommon": 0,
+          "rare": 1,
+          "epic": 1
+        }
+      },
+      "pack_partner:pokemon_50": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 3,
+        "volumeUsd": "0",
+        "pulledSinceLastEpic": 60,
+        "epicRatio": 0.6,
+        "epicDelta": -40,
+        "openedLast7d": 3,
+        "rarityCounts24h": {
+          "common": 0,
+          "uncommon": 0,
+          "rare": 0,
+          "epic": 0
+        }
+      },
+      "pack_partner:onepiece_50": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1,
+        "volumeUsd": "0",
+        "pulledSinceLastEpic": 4,
+        "epicRatio": 0.04,
+        "epicDelta": -96,
+        "openedLast7d": 1,
+        "rarityCounts24h": {
+          "common": 0,
+          "uncommon": 0,
+          "rare": 0,
+          "epic": 1
+        }
+      }
     },
-    "pulledSinceLastEpic": 6
+    "empty": {
+      "from": "2026-11-19T19:08:03.882Z",
+      "to": "2026-11-26T19:08:03.882Z",
+      "openedCount": 0,
+      "volumeUsd": "0",
+      "pulledSinceLastEpic": null,
+      "epicDelta": null,
+      "epicRatio": null,
+      "openedLast7d": 0,
+      "rarityCounts24h": {
+        "common": 0,
+        "uncommon": 0,
+        "rare": 0,
+        "epic": 0
+      }
+    }
   },
   "cardStats": {
     "lastOpening": null

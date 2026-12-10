@@ -36,6 +36,7 @@ import {
 import styleSheet from './PerpsOrderDetailsView.styles';
 import { PerpsOrderDetailsViewSelectorsIDs } from '../../Perps.testIds';
 import PerpsTokenLogo from '../../components/PerpsTokenLogo';
+import { usePerpsVenueBadgeProviderId } from '../../hooks/usePerpsVenueBadgeProviderId';
 import {
   formatPerpsFiat,
   formatPositionSize,
@@ -67,6 +68,7 @@ const PerpsOrderDetailsView: React.FC = () => {
   const route =
     useRoute<RouteProp<{ params: OrderDetailsRouteParams }, 'params'>>();
   const { order } = route.params ?? {};
+  const venueBadgeProviderId = usePerpsVenueBadgeProviderId(order?.providerId);
   const { styles } = useStyles(styleSheet, {});
   const bottomSafeAreaInset = useBottomSafeAreaInset();
   const { cancelOrder } = usePerpsTrading();
@@ -382,7 +384,11 @@ const PerpsOrderDetailsView: React.FC = () => {
         {/* Header Section */}
         <View style={styles.headerSection}>
           <View style={styles.assetLogoContainer}>
-            <PerpsTokenLogo symbol={order.symbol} size={48} />
+            <PerpsTokenLogo
+              symbol={order.symbol}
+              size={48}
+              providerId={venueBadgeProviderId}
+            />
           </View>
           <Text variant={TextVariant.HeadingLg} style={styles.assetName}>
             {displaySymbol}

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import type { RootState } from '../../../../reducers';
@@ -19,41 +19,39 @@ export type KalshiBannerState =
   | 'verified';
 
 /**
- * Maps where kyc-api says the user is to the banner to show.
+ * Maps the status kyc-api reports to the banner to show.
  *
- * - No step yet, `mfa` or `terms`: the entry banner. The user has not given
- * any identity details yet.
- * - Email or phone link, or SumSub for the first time: resume the flow.
- * - SumSub with status `retry`: Kalshi asks for another identity check.
- * - `decision`: approved is verified, rejected can't verify, anything else is
- * still under review.
+ * - `retry` on any step but `decision`: Kalshi asks for another
+ * identity check
+ * - No status yet (`null` or unset): no session has been started, so the
+ * entry banner.
+ * - `none`: a session has started and the user has not finished it, so resume.
+ * - `retry`: Kalshi asks for another identity check.
+ * - `pending`: the review is under way.
+ * - `approved`: verified.
+ * - `rejected`: Kalshi can't verify the user.
  *
  * @param step - The vendor step from the onboarding controller.
- * @param status - The step's status from the onboarding controller.
+ * @param status - The status from the onboarding controller.
  * @returns The banner state.
  */
 export const getKalshiBannerState = (
-  step: KycStep | null | undefined,
+  step: KycStepObject | null | undefined,
   status: KycStepStatus | null | undefined,
 ): KalshiBannerState => {
-  switch (step) {
-    case 'kalshi_email_link':
-    case 'kalshi_phone_link':
+  if (step != null && status === 'retry' && step.id !== 'decision') {
+    return 'stepUp';
+  }
+  switch (status) {
+    case 'none':
+    case 'retry':
       return 'needMoreInfo';
-    case 'sumsub':
-      return status === 'retry' ? 'stepUp' : 'needMoreInfo';
-    // kyc-api never sends `error`; it is the client's fallback for a step it
-    // does not know. The onboarding screen offers "Check again" for it, so
-    // the banner sends the user back in rather than calling them rejected.
-    case 'error':
-      return 'needMoreInfo';
-    case 'decision':
-      if (status === 'approved') {
-        return 'verified';
-      }
-      return status === 'rejected' ? 'cantVerify' : 'verifying';
-    case 'mfa':
-    case 'terms':
+    case 'pending':
+      return 'verifying';
+    case 'approved':
+      return 'verified';
+    case 'rejected':
+      return 'cantVerify';
     default:
       return 'getStarted';
   }
@@ -65,6 +63,31 @@ const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
       KALSHI_KYC_VENDOR.id
     ];
   return getKalshiBannerState(vendor?.step, vendor?.status);
+};
+
+/**
+ * Asks kyc-api where Kalshi is right now and reports whether the answer is a
+ * step-up. A funding screen can be opened long after the last Home focus, so
+ * the cached step is not evidence about a refusal that just happened: the
+ * caller reads the step at the moment it is refused.
+ *
+ * A failed read answers `false`. A refusal is not an identity refusal unless
+ * kyc-api says so, and the caller falls back to its own error.
+ *
+ * @returns `true` when the freshly read step is `stepUp`.
+ */
+export const readKalshiStepUpRequired = async (): Promise<boolean> => {
+  const controller = Engine.context.VendorOnboardingController;
+  try {
+    await controller.refreshStep({ vendor: KALSHI_KYC_VENDOR.id });
+  } catch (error) {
+    Logger.error(error as Error, {
+      tags: { feature: KALSHI_KYC_VENDOR.loggerFeature },
+    });
+    return false;
+  }
+  const vendor = controller.state.vendors?.[KALSHI_KYC_VENDOR.id];
+  return getKalshiBannerState(vendor?.step, vendor?.status) === 'stepUp';
 };
 
 /**

@@ -416,6 +416,8 @@ export function buildPerpsIntegrationHarness(
       request: jest.fn().mockResolvedValue([DEFAULT_USER_ADDRESS]),
     }),
     getUserAddress: jest.fn().mockReturnValue(DEFAULT_USER_ADDRESS),
+    // The pre-dispatch fence refuses a write when this differs from the signer.
+    getAccountStreamAddress: jest.fn().mockReturnValue(DEFAULT_USER_ADDRESS),
     getUserAddressWithDefault: jest
       .fn()
       .mockResolvedValue(DEFAULT_USER_ADDRESS),
@@ -471,6 +473,15 @@ export function buildPerpsIntegrationHarness(
     getCachedOpenOrdersForDex: jest.fn().mockReturnValue(null),
     getCachedActiveTwapOrders: jest.fn().mockReturnValue(null),
     getCachedActiveAssetLeverage: jest.fn().mockReturnValue(null),
+    // No live leverage frame, so the provider writes leverage before ordering.
+    getLiveActiveAssetLeverage: jest.fn().mockReturnValue(null),
+    hasPostSettlementActiveAssetLeverageConflict: jest
+      .fn()
+      .mockReturnValue(false),
+    beginActiveAssetLeverageWrite: jest.fn().mockReturnValue(jest.fn()),
+    // No ack context, so a resting order waits for the next orders snapshot.
+    captureOrderAckContext: jest.fn().mockReturnValue(undefined),
+    reconcileRestingOrderAck: jest.fn(),
     getFreshCrossMarginContext: jest.fn().mockReturnValue(null),
     getOrdersCacheIfInitialized: jest.fn().mockReturnValue(null),
     // `null` is the uninitialized-cache signal, not an empty result.

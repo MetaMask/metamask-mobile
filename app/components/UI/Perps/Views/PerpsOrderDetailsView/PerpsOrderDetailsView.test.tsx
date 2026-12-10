@@ -94,6 +94,10 @@ jest.mock('../../../../../../locales/i18n', () => ({
 
 jest.mock('../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 
+jest.mock('../../hooks/usePerpsVenueBadgeProviderId', () => ({
+  usePerpsVenueBadgeProviderId: jest.fn((id?: string) => id),
+}));
+
 jest.mock('../../utils/formatUtils', () => ({
   formatPerpsFiat: jest.fn((value) => `$${value.toFixed(2)}`),
   formatPositionSize: jest.fn((value) => value.toFixed(4)),
@@ -193,6 +197,16 @@ describe('PerpsOrderDetailsView', () => {
     render(<PerpsOrderDetailsView />);
 
     expect(screen.getByText('BTC')).toBeOnTheScreen();
+  });
+
+  it('passes the order venue to the token logo for the badge', () => {
+    mockRouteParams = { order: { ...mockOrder, providerId: 'lighter' } };
+
+    render(<PerpsOrderDetailsView />);
+
+    expect(
+      screen.UNSAFE_getByType('PerpsTokenLogo' as never).props.providerId,
+    ).toBe('lighter');
   });
 
   it('strips DEX prefix from visible asset symbol while preserving raw symbol for cancellation', async () => {

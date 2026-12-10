@@ -198,20 +198,30 @@ describe('parsePredictOrderPreview', () => {
     ).toThrow();
   });
 
-  it('rejects a non-integer or non-positive sell contract count', () => {
+  it('accepts fractional sell counts in hundredths (PRED-1664)', () => {
+    expect(
+      parsePredictOrderPreview({
+        ...validSellPreview,
+        requestedContracts: 0.45,
+        estimatedContracts: 0.45,
+      }),
+    ).toMatchObject({ requestedContracts: 0.45, estimatedContracts: 0.45 });
+  });
+
+  it('rejects a non-positive sell contract count or one finer than hundredths', () => {
     expect(() =>
       parsePredictOrderPreview({ ...validSellPreview, requestedContracts: 0 }),
     ).toThrow();
     expect(() =>
       parsePredictOrderPreview({
         ...validSellPreview,
-        requestedContracts: 7.5,
+        requestedContracts: 7.555,
       }),
     ).toThrow();
     expect(() =>
       parsePredictOrderPreview({
         ...validSellPreview,
-        estimatedContracts: 70.5,
+        estimatedContracts: 70.005,
       }),
     ).toThrow();
   });
@@ -308,6 +318,16 @@ describe('parsePredictOrderReceipt', () => {
       fee: '0.20',
       payoutExposure: '10.00',
     });
+  });
+
+  it('preserves a charged fee without adding an absent debit to a buy receipt', () => {
+    const receipt = parsePredictOrderReceipt({
+      ...validReceipt,
+      chargedFee: '0.07',
+    });
+
+    expect(receipt).toMatchObject({ action: 'buy', chargedFee: '0.07' });
+    expect(receipt).not.toHaveProperty('actualDebit');
   });
 
   it('defaults an absent action to the buy variant and normalizes it', () => {

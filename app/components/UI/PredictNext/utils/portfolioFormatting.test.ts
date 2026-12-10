@@ -1,3 +1,4 @@
+import I18n from '../../../../../locales/i18n';
 import {
   formatActivityDate,
   formatActivityTimestamp,
@@ -12,6 +13,12 @@ import {
 } from './portfolioFormatting';
 
 describe('PredictNext portfolio formatting', () => {
+  const originalLocale = I18n.locale;
+
+  afterEach(() => {
+    I18n.locale = originalLocale;
+  });
+
   it.each([
     ['0', '$0.00'],
     ['41.25', '$41.25'],
@@ -36,6 +43,7 @@ describe('PredictNext portfolio formatting', () => {
     ['-24.05', '-24.05%'],
     ['0', '0.00%'],
     ['55.275', '+55.28%'],
+    ['4900', '+4900.00%'],
   ])('formats percent %s as %s', (input, expected) => {
     expect(formatSignedPercent(input)).toBe(expected);
   });
@@ -62,9 +70,31 @@ describe('PredictNext portfolio formatting', () => {
     ).toBe(expected);
   });
 
+  it('formats amounts, signs and percents in the app language', () => {
+    I18n.locale = 'de';
+
+    expect(formatUsdAmount('1250.45')).toBe('1.250,45\u00a0$');
+    expect(formatSignedUsdAmount('41.5')).toBe('+41,50\u00a0$');
+    expect(formatSignedUsdAmount('-2.5')).toBe('-2,50\u00a0$');
+    expect(formatSignedPercent('7.85')).toBe('+7,85\u00a0%');
+    expect(formatSignedPercent('0')).toBe('0,00\u00a0%');
+  });
+
+  it('formats Activity dates in the app language, not the device locale', () => {
+    I18n.locale = 'de';
+    const timestamp = '2026-08-27T12:00:00.000Z';
+    const expected = new Intl.DateTimeFormat('de', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }).format(new Date(timestamp));
+
+    expect(formatActivityDate(timestamp)).toBe(expected);
+  });
+
   it('formats a calendar date for the Activity archive horizon', () => {
     const timestamp = '2026-08-27T00:00:00.000Z';
-    const expected = new Intl.DateTimeFormat(undefined, {
+    const expected = new Intl.DateTimeFormat(I18n.locale, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -100,7 +130,7 @@ describe('PredictNext portfolio formatting', () => {
 
   it('formats an Activity timestamp for display', () => {
     const timestamp = '2026-09-01T12:00:00.000Z';
-    const expected = new Intl.DateTimeFormat(undefined, {
+    const expected = new Intl.DateTimeFormat(I18n.locale, {
       month: 'short',
       day: 'numeric',
       hour: 'numeric',

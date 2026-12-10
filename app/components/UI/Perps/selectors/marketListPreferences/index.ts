@@ -16,17 +16,11 @@ const VALID_MARKET_TYPE_FILTERS = new Set<MarketTypeFilter>([
 export interface PerpsMarketListPreferences {
   marketTypeFilter: MarketTypeFilter;
   showFavoritesOnly: boolean;
-  /**
-   * Persisted venue filter for the markets list (TAT-4407). Undefined means
-   * all available venues.
-   */
-  selectedProviderIds?: PerpsProviderType[];
 }
 
 const DEFAULT_MARKET_LIST_PREFERENCES: PerpsMarketListPreferences = {
   marketTypeFilter: 'all',
   showFavoritesOnly: false,
-  selectedProviderIds: undefined,
 };
 
 const selectSettings = (state: RootState) => state.settings;
@@ -47,9 +41,6 @@ const selectPerpsMarketListPreferencesRaw = createSelector(
         ? preferences.marketTypeFilter
         : DEFAULT_MARKET_LIST_PREFERENCES.marketTypeFilter,
       showFavoritesOnly: preferences?.showFavoritesOnly === true,
-      selectedProviderIds: Array.isArray(preferences?.selectedProviderIds)
-        ? (preferences.selectedProviderIds as PerpsProviderType[])
-        : undefined,
     };
   },
 );
@@ -58,9 +49,8 @@ export const selectPerpsMarketListPreferences =
   selectPerpsMarketListPreferencesRaw;
 
 /**
- * Venues that are actually usable right now. A venue the app no longer enables
- * (for example Lighter disabled by flag) must not let a stale saved choice
- * hide every market, so the effective filter below intersects with this list.
+ * Venues that are actually usable right now (for example Lighter is only
+ * available when its flag is on).
  */
 export const selectLighterEnabled = createSelector(
   (state: RootState) => state,
@@ -71,23 +61,4 @@ export const selectAvailableProviderIds = createSelector(
   selectLighterEnabled,
   (lighterEnabled): PerpsProviderType[] =>
     lighterEnabled ? ['hyperliquid', 'lighter'] : ['hyperliquid'],
-);
-
-/**
- * Effective venue filter for the markets list (TAT-4407): the saved ids
- * intersected with the currently available venues; if that leaves nothing,
- * all available venues. The result always has at least one venue. Applies to
- * the markets list only — positions and orders always show every provider.
- */
-export const selectEffectivePerpsVenueFilter = createSelector(
-  selectPerpsMarketListPreferencesRaw,
-  selectAvailableProviderIds,
-  (preferences, availableProviderIds): PerpsProviderType[] => {
-    const saved = preferences.selectedProviderIds;
-    if (!saved || saved.length === 0) {
-      return availableProviderIds;
-    }
-    const effective = saved.filter((id) => availableProviderIds.includes(id));
-    return effective.length > 0 ? effective : availableProviderIds;
-  },
 );

@@ -1,6 +1,9 @@
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import fixture from '../services/clients/fixtures/devnet.json';
-import type { OpenedPack } from '../services/clients/CollectiblesApi.types';
+import type {
+  CataloguePackStats,
+  OpenedPack,
+} from '../services/clients/CollectiblesApi.types';
 import { MAINNET_ASSET } from './settlement';
 import { SolAccountType, SolScope } from '@metamask/keyring-api';
 import { createMockSnapInternalAccount } from '../../../../util/test/accountsControllerTestUtils';
@@ -29,14 +32,10 @@ export const MOCK_ACCOUNT: CollectiblesWalletAccount = {
 export const createPack = (
   overrides: Partial<CollectiblesPack> = {},
 ): CollectiblesPack => ({
+  code: overrides.external_id ?? 'pokemon_50',
   external_id: 'pokemon_50',
   packType: 'pack_partner:' + (overrides.external_id ?? 'pokemon_50'),
   categoryId: 'pokemon',
-  openedCount: 0,
-  volumeUsd: null,
-  epicDelta: null,
-  epicRatio: null,
-  pulledSinceLastEpic: null,
   name: 'Elite Pokemon Pack',
   shortName: 'PKMN 50',
   assetId: MAINNET_ASSET,
@@ -48,6 +47,22 @@ export const createPack = (
   maxValue: '1500000000',
   menuOrder: 1,
   ...overrides,
+});
+
+/** Catalogue item fixture: `createPack` with empty activity stats. */
+export const createPackTypeItem = (
+  pack: Partial<CollectiblesPack> = {},
+  stats: Partial<CataloguePackStats> = {},
+) => ({
+  pack: createPack(pack),
+  stats: {
+    openedCount: 0,
+    volumeUsd: null,
+    epicDelta: null,
+    epicRatio: null,
+    pulledSinceLastEpic: null,
+    ...stats,
+  },
 });
 
 /** Owned card fixture, buyback unknown, no image. */

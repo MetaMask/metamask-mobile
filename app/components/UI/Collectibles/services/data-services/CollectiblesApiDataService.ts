@@ -1,3 +1,4 @@
+import type { AuthenticationController } from '@metamask/profile-sync-controller';
 import {
   BaseDataService,
   createServicePolicy,
@@ -17,6 +18,7 @@ import {
   partialMatchKey,
   onlineManager,
   QueryCache,
+  type QueryFunctionContext,
   type InvalidateOptions,
   type InvalidateQueryFilters,
 } from '@tanstack/query-core';
@@ -72,6 +74,8 @@ const ownedCardsStorageKey = (
  * so a brief API outage never blocks a screen for long.
  */
 const CIRCUIT_BREAK_DURATION = 30_000;
+
+const DEFAULT_READ_FRESHNESS_MS = 10_000;
 
 /** Bound on the remembered read keys that invalidation refreshes. */
 const MAX_READ_KEYS = 128;
@@ -131,6 +135,7 @@ type Method =
   | 'getPack'
   | 'getWalletStats'
   | 'getWalletLeaderboard'
+  | 'getPackType'
   | 'getPackTypeStats'
   | 'getPacks'
   | 'getWalletPacks'
@@ -153,7 +158,8 @@ export type CollectiblesApiDataServiceActions =
 export type CollectiblesApiDataServiceEvents = DataServiceEvents<typeof NAME>;
 export type CollectiblesApiDataServiceMessenger = Messenger<
   typeof NAME,
-  CollectiblesApiDataServiceActions,
+  | CollectiblesApiDataServiceActions
+  | AuthenticationController.AuthenticationControllerGetBearerTokenAction,
   CollectiblesApiDataServiceEvents
 >;
 
@@ -269,6 +275,10 @@ export class CollectiblesApiDataService extends BaseDataService<
       this.getPackTypes.bind(this),
     );
     messenger.registerActionHandler(
+      'CollectiblesApiDataService:getPackType',
+      this.getPackType.bind(this),
+    );
+    messenger.registerActionHandler(
       'CollectiblesApiDataService:getPackTypeStats',
       this.getPackTypeStats.bind(this),
     );
@@ -335,6 +345,19 @@ export class CollectiblesApiDataService extends BaseDataService<
       scope,
       request,
       async () => this.#client.getWalletLeaderboard(request),
+    );
+  }
+
+  async getPackType(
+    scope: string,
+    request: Request<'getPackType'>,
+  ): Promise<Result<'getPackType'>> {
+    return this.#fetchApiRead(
+      'getPackType',
+      scope,
+      request,
+      async () => this.#client.getPackType(request),
+      { staleTime: 5 * 60_000 },
     );
   }
 
@@ -418,7 +441,29 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackTypes',
       scope,
       request,
-      async () => this.#client.getPackTypes(request),
+      async ({ client, signal }) => {
+        const requestedAt = Date.now();
+        const catalogue = await this.#client.getPackTypes(request);
+        if (signal.aborted) return catalogue;
+        for (const { pack } of catalogue.items) {
+          const key = collectiblesQueryKeys.api('getPackType', scope, {
+            packType: pack.packType,
+          });
+          const detail = client.getQueryState(key);
+          // A delayed list must not overwrite a newer or invalidated detail read.
+          if (
+            detail &&
+            (detail.fetchStatus !== 'idle' ||
+              detail.isInvalidated ||
+              detail.dataUpdatedAt >= requestedAt ||
+              detail.errorUpdatedAt >= requestedAt)
+          ) {
+            continue;
+          }
+          client.setQueryData(key, pack, { updatedAt: requestedAt });
+        }
+        return catalogue;
+      },
       { staleTime: 0, gcTime: 0 },
     );
   }
@@ -427,17 +472,19 @@ export class CollectiblesApiDataService extends BaseDataService<
     method: Key,
     scope: string,
     request: Request<Key>,
-    readEndpoint: () => Promise<Result<Key>>,
+    readEndpoint: (context: QueryFunctionContext) => Promise<Result<Key>>,
     options: { staleTime?: number; gcTime?: number } = {},
   ): Promise<Result<Key>> {
     const queryKey = collectiblesQueryKeys.api(method, scope, request);
     this.#rememberRead(queryKey);
     return this.fetchQuery<Json & Result<Key>>({
       queryKey,
-      staleTime: 10_000,
+      staleTime: DEFAULT_READ_FRESHNESS_MS,
       ...options,
-      queryFn: async ({ signal }) =>
-        this.#read(method, signal, readEndpoint) as Promise<Json & Result<Key>>,
+      queryFn: async (context) =>
+        this.#read(method, context.signal, async () =>
+          readEndpoint(context),
+        ) as Promise<Json & Result<Key>>,
     });
   }
 
@@ -519,17 +566,16 @@ export class CollectiblesApiDataService extends BaseDataService<
     filters?: CollectiblesListFilters,
   ): Promise<WalletCards> {
     this.#assertApiScope(apiScope);
+    const descriptor = collectiblesQueryPolicies.getWalletCards(
+      apiScope,
+      address,
+      filters,
+    );
     if (filters?.text || filters?.category) {
-      const queryKey = [
-        'CollectiblesApiDataService:getWalletCards',
-        apiScope,
-        address,
-        { ...filters },
-      ] as const;
-      this.#rememberRead(queryKey);
+      this.#rememberRead(descriptor.queryKey);
       return this.fetchQuery({
-        queryKey,
-        staleTime: 30_000,
+        queryKey: descriptor.queryKey,
+        staleTime: descriptor.staleTime,
         queryFn: async ({ signal }) =>
           this.#read('getWalletCards', signal, async () =>
             this.#client.getWalletCards(address, signal, filters),
@@ -537,10 +583,6 @@ export class CollectiblesApiDataService extends BaseDataService<
       });
     }
     const generation = this.#cacheGeneration;
-    const descriptor = collectiblesQueryPolicies.getWalletCards(
-      apiScope,
-      address,
-    );
     const storageKey = ownedCardsStorageKey(apiScope, address);
     this.#rememberRead(descriptor.queryKey);
     let query = this.#queryCache.find({
@@ -670,16 +712,15 @@ export class CollectiblesApiDataService extends BaseDataService<
     includeOffer?: boolean,
   ): Promise<ApiCard> {
     this.#assertApiScope(apiScope);
-    const queryKey = [
-      'CollectiblesApiDataService:getCard',
+    const descriptor = collectiblesQueryPolicies.getCard(
       apiScope,
       cardId,
-      includeOffer ?? false,
-    ] as const;
-    this.#rememberRead(queryKey);
+      includeOffer,
+    );
+    this.#rememberRead(descriptor.queryKey);
     return this.fetchQuery({
-      queryKey,
-      staleTime: 30_000,
+      queryKey: descriptor.queryKey,
+      staleTime: descriptor.staleTime,
       queryFn: async ({ signal }) =>
         this.#read('getCard', signal, async () =>
           this.#client.getCard(cardId, includeOffer),
@@ -693,15 +734,14 @@ export class CollectiblesApiDataService extends BaseDataService<
     address: string,
   ): Promise<WalletCardBalance> {
     this.#assertApiScope(apiScope);
-    const queryKey = [
-      'CollectiblesApiDataService:getWalletCardsBalance',
+    const descriptor = collectiblesQueryPolicies.getWalletCardsBalance(
       apiScope,
       address,
-    ] as const;
-    this.#rememberRead(queryKey);
+    );
+    this.#rememberRead(descriptor.queryKey);
     return this.fetchQuery({
-      queryKey,
-      staleTime: 30_000,
+      queryKey: descriptor.queryKey,
+      staleTime: descriptor.staleTime,
       queryFn: async ({ signal }) => {
         if (onlineManager.isOnline())
           return this.#read('getWalletCardsBalance', signal, async () =>
@@ -937,6 +977,8 @@ export class CollectiblesApiDataService extends BaseDataService<
           argument ?? '',
           queryKey[3] as boolean | undefined,
         );
+      case `${NAME}:getPackType`:
+        return this.getPackType(apiScope, request as Request<'getPackType'>);
       case `${NAME}:getPackTypeStats`:
         return this.getPackTypeStats(
           apiScope,

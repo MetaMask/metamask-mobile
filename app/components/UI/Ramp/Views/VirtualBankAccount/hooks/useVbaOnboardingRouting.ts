@@ -4,6 +4,7 @@ import {
   StackActions,
   useNavigation,
   type NavigationState,
+  type NavigatorScreenParams,
   type PartialState,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
@@ -12,9 +13,17 @@ import ReduxService from '../../../../../../core/redux';
 import Logger from '../../../../../../util/Logger';
 import {
   findUsableVbaAutoramp,
+  selectRampsControllerState,
   selectSelectedVbaWalletAddress,
 } from '../../../../../../selectors/rampsController';
 import type { RootState } from '../../../../../../reducers';
+import { selectVbaSplashSeen } from '../../../../../../reducers/user/selectors';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
+import {
+  selectKycProviderFlowStatus,
+  selectKycSessionStatus,
+  selectKycVendorDisclaimersAccepted,
+} from '../../../../../../selectors/kycController';
 import Routes from '../../../../../../constants/navigation/Routes';
 import {
   getVbaDestinationForSnapshot,
@@ -25,6 +34,7 @@ import { recordVbaOnboardingSnapshot } from '../vbaAnalytics';
 import {
   getVbaVendorTermsAcceptance,
   hasAcceptedVbaVendorTerms,
+  hasAcceptedVbaVendorTermsSync,
 } from '../vbaVendorTermsStorage';
 import {
   VBA_DEFAULT_CALLER_ROUTE,
@@ -214,6 +224,18 @@ export const openAsOnlyOnboardingRoute = (
     }
     current = parent;
   }
+
+  // No parent navigator holds the VBA routes. The caller is a root screen, such
+  // as the Money sheet over Pro Hub, and the main stack is a child of the root.
+  // Navigating by name reaches the child and opens onboarding as a new route.
+  navigation.navigate(
+    Routes.RAMP.VBA_ONBOARDING,
+    {
+      screen,
+      ...(params === undefined ? {} : { params }),
+    } as NavigatorScreenParams<VbaOnboardingParamList>,
+    { pop: true },
+  );
 };
 
 /**
@@ -252,6 +274,10 @@ export const openCompletedVbaAccount = (
     }
     current = parent;
   }
+
+  // The caller is a root screen with no parent that holds the VBA routes.
+  // Navigate by name so the main stack, a child of the root, opens the details.
+  navigation.navigate(Routes.RAMP.VBA_DETAILS, undefined, { pop: true });
 };
 
 /**
@@ -345,6 +371,59 @@ export const openVbaEntry = (
   openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.LOADING, params);
 };
 
+const hasStartedVbaKyc = (state: RootState): boolean => {
+  if (
+    selectKycSessionStatus(state) !== null ||
+    selectKycProviderFlowStatus(state) !== 'not_started'
+  ) {
+    return true;
+  }
+  const vendorDisclaimers = selectKycVendorDisclaimersAccepted(state);
+  return Boolean(vendorDisclaimers?.moonpay ?? vendorDisclaimers?.iron);
+};
+
+// Not scoped to the Money wallet: any autoramp or registration means this
+// profile already went through onboarding.
+const hasVbaAccountRecord = (state: RootState): boolean => {
+  const rampsState = selectRampsControllerState(state);
+  return Boolean(
+    rampsState?.autoramps?.length ||
+      rampsState?.moneyAccountWalletRegistrations?.length,
+  );
+};
+
+// Before a KYC session exists, accepted vendor terms are only in local storage.
+const hasAcceptedVbaVendorTermsLocally = (state: RootState): boolean => {
+  const walletAddress = selectSelectedVbaWalletAddress(state);
+  return Boolean(walletAddress && hasAcceptedVbaVendorTermsSync(walletAddress));
+};
+
+/**
+ * Whether the first-time splash comes before vendor terms for the given Redux
+ * state: the user has not seen it and nothing persisted shows accepted vendor
+ * terms, a started KYC, or an existing account. Users with an account made
+ * before the splash existed have not seen it, so these records keep it from
+ * flashing before their details.
+ */
+export const shouldShowVbaSplashForState = (state: RootState): boolean =>
+  !selectVbaSplashSeen(state) &&
+  !hasStartedVbaKyc(state) &&
+  !hasVbaAccountRecord(state) &&
+  !hasAcceptedVbaVendorTermsLocally(state);
+
+/**
+ * Whether the first-time splash comes before vendor terms, reading the global
+ * Redux store.
+ */
+export const shouldShowVbaSplash = (): boolean =>
+  shouldShowVbaSplashForState(ReduxService.store.getState());
+
+/** First-time users see the splash before vendor terms. */
+const getVendorTermsEntryRoute = (): VbaOnboardingScreenName =>
+  shouldShowVbaSplash()
+    ? VbaOnboardingRoutes.SPLASH
+    : VbaOnboardingRoutes.VENDOR_TERMS;
+
 export const navigateToVbaOnboardingDestination = (
   navigation: AppNavigationProp,
   destinationId: VbaOnboardingDestinationId,
@@ -388,8 +467,12 @@ export const navigateToVbaOnboardingDestination = (
     return;
   }
 
+  if (destinationId === 'vendorTerms') {
+    openAsOnlyOnboardingRoute(navigation, getVendorTermsEntryRoute());
+    return;
+  }
+
   const screen = {
-    vendorTerms: VbaOnboardingRoutes.VENDOR_TERMS,
     email: VbaOnboardingRoutes.EMAIL,
     kycPending: VbaOnboardingRoutes.KYC_PENDING,
     kycRejected: VbaOnboardingRoutes.KYC_REJECTED,
@@ -586,19 +669,28 @@ export const resolveVbaOnboarding = async (
           walletAddress,
         ),
       );
-    if (
+    const isSetupUnavailable =
       funnelDestination === 'identityVerified' &&
-      (await isAccountSetupUnavailable(walletAddress, snapshot, source))
+      (await isAccountSetupUnavailable(walletAddress, snapshot, source));
+    let destinationId: VbaOnboardingDestinationId = funnelDestination;
+    if (isSetupUnavailable) {
+      destinationId = ACCOUNT_CREATE_ERROR_DESTINATION.unavailable;
+    } else if (hasExistingAccount) {
+      destinationId = 'complete';
+    }
+    // A device with no local KYC or account record cannot know before this
+    // that the user is past vendor terms. Marking the splash seen here keeps
+    // it from showing on their next entry.
+    if (
+      destinationId !== 'vendorTerms' &&
+      destinationId !== 'error' &&
+      !selectVbaSplashSeen(ReduxService.store.getState())
     ) {
-      return {
-        status: 'ready',
-        destinationId: ACCOUNT_CREATE_ERROR_DESTINATION.unavailable,
-        snapshot,
-      };
+      ReduxService.store.dispatch(setVbaSplashSeen(true));
     }
     return {
       status: 'ready',
-      destinationId: hasExistingAccount ? 'complete' : funnelDestination,
+      destinationId,
       snapshot,
     };
   } catch (error) {

@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Carregando",
+    "splash": {
+      "title": "Transferências bancárias\n disponíveis aqui",
+      "description": "Obtenha os dados da conta e transfira dinheiro do seu banco diretamente para sua conta Money da MetaMask.",
+      "cta": "Começar",
+      "dismiss": "Agora não"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Conta bancária",
       "title": "Adicione fundos usando sua conta bancária",
@@ -1870,11 +1876,6 @@
       "traders_you_follow_desc": "Escolha sobre quem você receberá notificações",
       "traders_you_follow_empty": "Você ainda não está seguindo nenhum trader.",
       "error_loading_followed": "Não foi possível carregar os traders que você segue."
-    },
-    "settings": {
-      "section_title": "Principais traders",
-      "show_account_on_leaderboard": "Mostrar conta na tabela de classificação",
-      "show_account_on_leaderboard_description": "Apareça no ranking dos melhores traders quando seus ganhos semanais alcançarem uma posição de destaque."
     },
     "follow": "Seguir",
     "following": "Seguindo",
@@ -5807,9 +5808,10 @@
       },
       "add_funds": "Adicionar fundos",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "insufficient_funds": "Insufficient funds",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "age_disclaimer": "You must be 18 or older to purchase",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",

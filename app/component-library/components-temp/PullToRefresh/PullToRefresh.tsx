@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import {
   AccessibilityInfo,
+  Platform,
   RefreshControl,
   ScrollView,
   type NativeScrollEvent,
@@ -18,8 +19,11 @@ import {
 } from 'react-native';
 import { type Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  type SharedValue,
+  useAnimatedRef,
   useAnimatedStyle,
   useReducedMotion,
+  useScrollOffset,
   useSharedValue,
   withSpring,
   withTiming,
@@ -59,23 +63,49 @@ const FallbackNavigationContext = createContext<
 >(undefined);
 const SafeNavigationContext = NavigationContext ?? FallbackNavigationContext;
 
-const PullToRefreshScrollGestureContext = createContext<ReturnType<
-  typeof Gesture.Native
-> | null>(null);
+interface PullToRefreshScrollContextValue {
+  scrollViewNativeGesture: ReturnType<typeof Gesture.Native>;
+  internalScrollY?: SharedValue<number>;
+}
+
+const PullToRefreshScrollContext =
+  createContext<PullToRefreshScrollContextValue | null>(null);
 
 const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
   (props, ref) => {
-    const scrollViewNativeGesture = useContext(
-      PullToRefreshScrollGestureContext,
+    const scrollContext = useContext(PullToRefreshScrollContext);
+    const animatedScrollRef = useAnimatedRef<ScrollView>();
+
+    // Track scroll offset directly on the UI thread when the caller does not
+    // supply an external Reanimated `scrollY` shared value. This avoids JS
+    // `onScroll` throttle lag when scrolling back to the top in one drag.
+    useScrollOffset(
+      scrollContext?.internalScrollY ? animatedScrollRef : null,
+      scrollContext?.internalScrollY,
     );
 
-    if (!scrollViewNativeGesture) {
-      return <ScrollView ref={ref} {...props} />;
+    const mergedRef = useCallback(
+      (node: ScrollView | null) => {
+        if (typeof animatedScrollRef === 'function') {
+          animatedScrollRef(node);
+        }
+
+        if (typeof ref === 'function') {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [animatedScrollRef, ref],
+    );
+
+    if (!scrollContext?.scrollViewNativeGesture) {
+      return <ScrollView ref={mergedRef} {...props} />;
     }
 
     return (
-      <GestureDetector gesture={scrollViewNativeGesture}>
-        <ScrollView ref={ref} {...props} />
+      <GestureDetector gesture={scrollContext.scrollViewNativeGesture}>
+        <ScrollView ref={mergedRef} {...props} />
       </GestureDetector>
     );
   },
@@ -86,6 +116,10 @@ PullToRefreshScrollComponent.displayName = 'PullToRefreshScrollComponent';
 const renderPullToRefreshScrollComponent = (
   props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
 ) => <PullToRefreshScrollComponent {...props} />;
+
+interface RefreshAttempt {
+  mode: 'rive' | 'native';
+}
 
 /**
  * Container-agnostic pull-to-refresh primitive that drives the Fox Rive
@@ -148,20 +182,22 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
-  const shouldUseRive =
-    isActive &&
-    isScreenFocused &&
+  const isRiveEligible =
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&
     !(hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR');
+
+  const shouldUseRive = isActive && isScreenFocused && isRiveEligible;
 
   const previousRefreshingRef = useRef(refreshing);
   const refreshAnnouncementStateRef = useRef<'idle' | 'refreshing'>(
     refreshing ? 'refreshing' : 'idle',
   );
   const screenReaderEnabledRef = useRef(false);
-  const pullRefreshCommittedRef = useRef(false);
+  const activeRefreshRef = useRef<RefreshAttempt | null>(null);
+  const [controlledAttempt, setControlledAttempt] =
+    useState<RefreshAttempt | null>(null);
   const outroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previousTopScrollOffsetRef = useRef(topScrollOffset);
 
@@ -202,6 +238,7 @@ const PullToRefresh = ({
   const {
     canRenderRive,
     bindingReady,
+    hasRiveError,
     instance,
     riveFile,
     riveReadyShared,
@@ -291,79 +328,135 @@ const PullToRefresh = ({
     refreshLock,
   ]);
 
-  useEffect(() => cancelOutroTimer, [cancelOutroTimer]);
+  useEffect(
+    () => () => {
+      activeRefreshRef.current = null;
+      cancelOutroTimer();
+    },
+    [cancelOutroTimer],
+  );
 
   const resetRivePull = useCallback(() => {
     writeRivePulling(false);
     writeRiveProgress(0);
   }, [writeRiveProgress, writeRivePulling]);
 
-  const completeFailedRefresh = useCallback(() => {
+  const finishRiveRefresh = useCallback(() => {
     refreshingShared.value = false;
     writeRiveRefreshing(false);
     writeRiveProgress(0);
-    announceRefreshComplete();
-    startOutroLock();
+    if (riveViewRef || refreshCommitRequested.value) {
+      startOutroLock();
+    }
   }, [
-    announceRefreshComplete,
+    refreshCommitRequested,
     refreshingShared,
+    riveViewRef,
     startOutroLock,
     writeRiveProgress,
     writeRiveRefreshing,
   ]);
 
-  const commitRefresh = useCallback(() => {
-    if (refreshingShared.value || refreshLock.value) {
-      return;
-    }
-
-    refreshingShared.value = true;
-    pullRefreshCommittedRef.current = true;
-    pullDistance.value = withTiming(refreshHoldDistance, {
-      duration: 200,
-    });
-    writeRiveRefreshing(true);
-    writeRivePulling(false);
-    announceRefreshStart();
-    fireImpact(ImpactMoment.PullToRefresh);
-
-    try {
-      const refreshResult = onRefresh();
-      if (refreshResult && typeof refreshResult.then === 'function') {
-        refreshResult.catch(completeFailedRefresh);
+  const finishAttempt = useCallback(
+    (attempt: RefreshAttempt) => {
+      if (activeRefreshRef.current !== attempt) {
+        return;
       }
-    } catch (error) {
-      Logger.error(error as Error, 'PullToRefresh: refresh failed to start');
-      completeFailedRefresh();
-    }
-  }, [
-    completeFailedRefresh,
-    onRefresh,
-    pullDistance,
-    refreshHoldDistance,
-    refreshLock,
-    refreshingShared,
-    announceRefreshStart,
-    writeRivePulling,
-    writeRiveRefreshing,
-  ]);
+
+      activeRefreshRef.current = null;
+      if (previousRefreshingRef.current) {
+        // A controlled refresh is still visible. Its falling edge will retract
+        // the indicator, but it cannot finish an in-flight handler.
+        return;
+      }
+
+      if (attempt.mode === 'rive') {
+        finishRiveRefresh();
+      } else {
+        refreshingShared.value = false;
+      }
+      announceRefreshComplete();
+    },
+    [announceRefreshComplete, finishRiveRefresh, refreshingShared],
+  );
+
+  const startRefresh = useCallback(
+    (mode: RefreshAttempt['mode']): void => {
+      if (
+        activeRefreshRef.current ||
+        (mode === 'rive' && (refreshingShared.value || refreshLock.value))
+      ) {
+        return;
+      }
+
+      const attempt: RefreshAttempt = { mode };
+      activeRefreshRef.current = attempt;
+      refreshingShared.value = true;
+
+      if (mode === 'rive') {
+        pullDistance.value = withTiming(refreshHoldDistance, {
+          duration: 200,
+        });
+        writeRiveRefreshing(true);
+        writeRivePulling(false);
+      }
+      fireImpact(ImpactMoment.PullToRefresh);
+
+      try {
+        const result = onRefresh();
+        if (result) {
+          announceRefreshStart();
+          const finish = () => finishAttempt(attempt);
+          result.then(finish, finish);
+          return;
+        }
+        // Reconcile void handlers after React commits the caller's prop update,
+        // even if the handler never made refreshing true.
+        setControlledAttempt(attempt);
+      } catch (error) {
+        Logger.error(error as Error, 'PullToRefresh: refresh failed to start');
+        finishAttempt(attempt);
+      }
+    },
+    [
+      announceRefreshStart,
+      finishAttempt,
+      onRefresh,
+      pullDistance,
+      refreshHoldDistance,
+      refreshLock,
+      refreshingShared,
+      writeRivePulling,
+      writeRiveRefreshing,
+    ],
+  );
+
+  const commitRefresh = useCallback(() => {
+    startRefresh('rive');
+  }, [startRefresh]);
 
   useEffect(() => {
-    refreshingShared.value = refreshing;
     const wasRefreshing = previousRefreshingRef.current;
     previousRefreshingRef.current = refreshing;
+    const attempt = activeRefreshRef.current;
 
-    if (refreshing && !wasRefreshing) {
-      announceRefreshStart();
-    } else if (!refreshing && wasRefreshing) {
-      announceRefreshComplete();
-    }
-
-    if (!riveViewRef) {
+    if (attempt) {
+      if (attempt === controlledAttempt) {
+        if (refreshing) {
+          announceRefreshStart();
+        } else {
+          finishAttempt(attempt);
+        }
+      }
       return;
     }
 
-    if (refreshing) {
+    refreshingShared.value = refreshing;
+    if (refreshing && !wasRefreshing) {
+      announceRefreshStart();
+    }
+
+    if (refreshing && riveViewRef) {
       cancelOutroTimer();
       refreshLock.value = false;
       indicatorOutroActive.value = false;
@@ -373,20 +466,19 @@ const PullToRefresh = ({
       });
       writeRivePulling(false);
       writeRiveRefreshing(true);
-      if (!pullRefreshCommittedRef.current) {
-        writeRiveProgress(0);
-      }
-      pullRefreshCommittedRef.current = false;
-    } else if (wasRefreshing) {
-      writeRiveRefreshing(false);
       writeRiveProgress(0);
-      startOutroLock();
+    } else if (wasRefreshing && !refreshing) {
+      finishRiveRefresh();
+      announceRefreshComplete();
     }
   }, [
     refreshing,
     announceRefreshComplete,
     announceRefreshStart,
     cancelOutroTimer,
+    controlledAttempt,
+    finishAttempt,
+    finishRiveRefresh,
     indicatorOutroActive,
     pullDistance,
     refreshCommitRequested,
@@ -394,7 +486,6 @@ const PullToRefresh = ({
     refreshingShared,
     riveViewRef,
     refreshLock,
-    startOutroLock,
     writeRiveProgress,
     writeRivePulling,
     writeRiveRefreshing,
@@ -484,30 +575,23 @@ const PullToRefresh = ({
     [callerOnAccessibilityAction, commitRefresh, useCustomGesture],
   );
 
-  const fallbackRefreshControl = useCustomGesture ? undefined : (
+  // Keep the same ScrollView subtree when fallback eligibility changes. On
+  // Android honors `enabled`; iOS needs bouncing disabled whenever the
+  // native control is inactive, including before Rive binds and on blur.
+  const nativeRefreshEnabled =
+    isActive && isScreenFocused && (!isRiveEligible || hasRiveError);
+
+  const fallbackRefreshControl = (
     <RefreshControl
+      enabled={nativeRefreshEnabled}
       progressViewOffset={refreshControlTopInset}
-      refreshing={refreshing}
-      onRefresh={() => {
-        announceRefreshStart();
-        try {
-          const refreshResult = onRefresh();
-          if (refreshResult && typeof refreshResult.then === 'function') {
-            refreshResult
-              .then(announceRefreshComplete)
-              .catch(announceRefreshComplete);
-          }
-        } catch (error) {
-          Logger.error(
-            error as Error,
-            'PullToRefresh: refresh failed to start',
-          );
-          announceRefreshComplete();
-        }
-      }}
-      tintColor={colors.icon.default}
+      refreshing={nativeRefreshEnabled && refreshing}
+      onRefresh={
+        nativeRefreshEnabled ? () => startRefresh('native') : undefined
+      }
+      tintColor={nativeRefreshEnabled ? colors.icon.default : 'transparent'}
       colors={[colors.primary.default]}
-      testID={PullToRefreshTestIds.FALLBACK}
+      testID={nativeRefreshEnabled ? PullToRefreshTestIds.FALLBACK : undefined}
     />
   );
 
@@ -515,15 +599,26 @@ const PullToRefresh = ({
     ...(externalScrollY
       ? {}
       : { onScroll: handleScroll, scrollEventThrottle: 16 }),
-    bounces: useCustomGesture ? false : bounces,
+    bounces:
+      useCustomGesture || (Platform.OS === 'ios' && !nativeRefreshEnabled)
+        ? false
+        : bounces,
     overScrollMode: useCustomGesture ? 'never' : overScrollMode,
     accessibilityActions,
     accessibilityState,
     onAccessibilityAction: handleAccessibilityAction,
   };
 
+  const scrollComponentContextValue = useMemo<PullToRefreshScrollContextValue>(
+    () => ({
+      scrollViewNativeGesture,
+      internalScrollY: externalScrollY ? undefined : internalScrollY,
+    }),
+    [externalScrollY, internalScrollY, scrollViewNativeGesture],
+  );
+
   return (
-    <PullToRefreshScrollGestureContext.Provider value={scrollViewNativeGesture}>
+    <PullToRefreshScrollContext.Provider value={scrollComponentContextValue}>
       <Animated.View style={tw.style('flex-1')}>
         <Animated.View style={[tw.style('flex-1'), contentAnimatedStyle]}>
           <GestureDetector gesture={combinedGesture}>
@@ -551,7 +646,7 @@ const PullToRefresh = ({
           />
         ) : null}
       </Animated.View>
-    </PullToRefreshScrollGestureContext.Provider>
+    </PullToRefreshScrollContext.Provider>
   );
 };
 

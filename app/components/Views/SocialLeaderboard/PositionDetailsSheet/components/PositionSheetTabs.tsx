@@ -126,7 +126,8 @@ const PositionSheetTabs: React.FC<PositionSheetTabsProps> = ({
       </Box>
     );
 
-  // Fills sit under a day header, so each row only needs the clock time.
+  // Each fill carries its full date, so a row reads on its own when the sheet
+  // is scrolled under its day header.
   const renderTransactions = () =>
     transactionDays.map((day) => (
       <Box key={day.dayKey}>
@@ -148,6 +149,7 @@ const PositionSheetTabs: React.FC<PositionSheetTabsProps> = ({
             trade={trade}
             action={trade.action}
             showValueAvatar
+            showFullDate
           />
         ))}
       </Box>

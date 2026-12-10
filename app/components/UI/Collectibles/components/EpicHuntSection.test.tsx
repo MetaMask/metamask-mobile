@@ -87,11 +87,7 @@ describe('EpicHuntSection', () => {
 
     expect(
       await screen.findByText(
-        `buy sheet: ${JSON.stringify({
-          packCode: pack.code,
-          name: pack.name,
-          priceUsd: pack.priceUsd,
-        })}`,
+        `buy sheet: ${JSON.stringify({ packType: pack.code })}`,
       ),
     ).toBeOnTheScreen();
   });
@@ -149,7 +145,7 @@ describe('EpicHuntSection', () => {
       ['at_average', '0'],
       ['just_past_average', '+1'],
       ['well_past_average', '+6'],
-      ['far_past_average', '+16'],
+      ['far_past_average', '+50'],
     ]) {
       expect(
         screen.getByText(strings(`collectibles.epic_hunt.${label}`)),

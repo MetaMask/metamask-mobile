@@ -146,6 +146,7 @@ const styleSheet = (params: { theme: Theme }) => {
       isolation: 'isolate',
     },
     contentScroll: { flex: 1 },
+    scrollArea: { flex: 1 },
     pinnedTabBar: {
       position: 'absolute',
       top: 0,
@@ -519,7 +520,12 @@ const TokenDetails: React.FC<{
     useTokenDetailsFeedCopyTrade();
   const topHolders = securityData?.financialStats?.topHolders;
   const { tabConfigOrder, showFeedTab, showHoldersTab } =
-    useTokenDetailsSocialTabs({ caip19AssetId, orderAssetChainId, topHolders });
+    useTokenDetailsSocialTabs({
+      caip19AssetId,
+      orderAssetChainId,
+      topHolders,
+      symbol: token.symbol,
+    });
   const tabs = useMemo<TokenDetailsV1TabKey[]>(() => {
     const visibleTabs = tabConfigOrder.filter((tab) => {
       if (tab === 'feed') return showFeedTab;
@@ -977,36 +983,38 @@ const TokenDetails: React.FC<{
         />
 
         <PriceChartProvider>
-          <PriceChartContext.Consumer>
-            {({ isChartBeingTouched }) => (
-              <ScrollView
-                ref={scrollViewRef}
-                style={styles.contentScroll}
-                contentContainerStyle={{ paddingBottom: footerHeight }}
-                onScroll={onScroll}
-                onLayout={handleScrollLayout}
-                scrollEnabled={!isChartBeingTouched}
-                scrollEventThrottle={16}
-                showsVerticalScrollIndicator={false}
-                testID={ActivitiesViewSelectorsIDs.CONTAINER}
-              >
-                {overviewContent}
-              </ScrollView>
-            )}
-          </PriceChartContext.Consumer>
-          <Animated.View
-            style={[styles.pinnedTabBar, pinnedTabBar.pinnedStyle]}
-            {...pinnedTabBar.pinnedProps}
-            testID={TokenDetailsIds.pinnedTabBarOverlay}
-          >
-            <TokenDetailsV1TabBar
-              activeTab={selectedTab}
-              onTabPress={handleTabPress}
-              tabs={tabs}
-              topInset={headerInset}
-              isPinnedCopy
-            />
-          </Animated.View>
+          <View style={styles.scrollArea}>
+            <PriceChartContext.Consumer>
+              {({ isChartBeingTouched }) => (
+                <ScrollView
+                  ref={scrollViewRef}
+                  style={styles.contentScroll}
+                  contentContainerStyle={{ paddingBottom: footerHeight }}
+                  onScroll={onScroll}
+                  onLayout={handleScrollLayout}
+                  scrollEnabled={!isChartBeingTouched}
+                  scrollEventThrottle={16}
+                  showsVerticalScrollIndicator={false}
+                  testID={ActivitiesViewSelectorsIDs.CONTAINER}
+                >
+                  {overviewContent}
+                </ScrollView>
+              )}
+            </PriceChartContext.Consumer>
+            <Animated.View
+              style={[styles.pinnedTabBar, pinnedTabBar.pinnedStyle]}
+              {...pinnedTabBar.pinnedProps}
+              testID={TokenDetailsIds.pinnedTabBarOverlay}
+            >
+              <TokenDetailsV1TabBar
+                activeTab={selectedTab}
+                onTabPress={handleTabPress}
+                tabs={tabs}
+                topInset={headerInset}
+                isPinnedCopy
+              />
+            </Animated.View>
+          </View>
         </PriceChartProvider>
       </View>
       {/* Outside the isolated content, so its sheets open above the glass header. */}
