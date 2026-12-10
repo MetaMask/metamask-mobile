@@ -162,13 +162,11 @@ export function CollectionView({ jumpTo }: Props) {
 
       {heldCategories.length > 0 ? (
         <View className="flex-row items-center gap-2">
-          <View className="min-w-0 flex-1">
-            <PackCategoryFilter
-              categories={heldCategories}
-              selectedId={activeCategoryId}
-              onSelect={setSelectedCategoryId}
-            />
-          </View>
+          <PackCategoryFilter
+            categories={heldCategories}
+            selectedId={activeCategoryId}
+            onSelect={setSelectedCategoryId}
+          />
           {filterButton}
         </View>
       ) : null}
