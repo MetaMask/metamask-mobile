@@ -22,6 +22,7 @@ import PerpsHomeView from '../Views/PerpsHomeView/PerpsHomeView';
 import PerpsSettingsView from '../Views/PerpsSettingsView';
 import PerpsMarketDetailsRouter from '../Views/PerpsMarketDetailsRouter';
 import PerpsBalanceOrderView from '../Views/PerpsBalanceOrderView';
+import PerpsOrderView from '../Views/PerpsOrderView';
 import PerpsMarketListView from '../Views/PerpsMarketListView';
 import PerpsRedirect from '../Views/PerpsRedirect';
 import PerpsOrderRedirect from '../Views/PerpsOrderRedirect';
@@ -226,6 +227,31 @@ export const getTpslOptions = (
         headerShown: false,
       };
 
+const PerpsConfirmationSheetProviders = ({
+  children,
+  withAlerts = true,
+}: {
+  children: React.ReactElement;
+  /** Alerts read the pending approval, so approval-less sheets must skip them. */
+  withAlerts?: boolean;
+}) => {
+  const content = (
+    <QRHardwareContextProvider>{children}</QRHardwareContextProvider>
+  );
+
+  return (
+    <ConfirmationContextProvider>
+      <ConfirmationAssetPollingProvider>
+        {withAlerts ? (
+          <PerpsConfirmationAlerts>{content}</PerpsConfirmationAlerts>
+        ) : (
+          content
+        )}
+      </ConfirmationAssetPollingProvider>
+    </ConfirmationContextProvider>
+  );
+};
+
 const PerpsConfirmScreen = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { params } =
@@ -249,15 +275,9 @@ const PerpsConfirmScreen = () => {
 
   if (params?.useBottomSheet) {
     return (
-      <ConfirmationContextProvider>
-        <ConfirmationAssetPollingProvider>
-          <PerpsConfirmationAlerts>
-            <QRHardwareContextProvider>
-              <ConfirmationInfo />
-            </QRHardwareContextProvider>
-          </PerpsConfirmationAlerts>
-        </ConfirmationAssetPollingProvider>
-      </ConfirmationContextProvider>
+      <PerpsConfirmationSheetProviders>
+        <ConfirmationInfo />
+      </PerpsConfirmationSheetProviders>
     );
   }
 
@@ -285,6 +305,24 @@ const PerpsConfirmScreen = () => {
     <NavigationContext.Provider value={noHeaderNavigation}>
       <Confirm disableSafeArea />
     </NavigationContext.Provider>
+  );
+};
+
+/**
+ * `BALANCE_ORDER` follows the screen-vs-sheet experiment like the other
+ * conversions: the sheet arm mounts the shared Trade sheet (no deposit
+ * transaction), the screen arm keeps the full-screen venue-balance order.
+ */
+export const PerpsBalanceOrderRouter = () => {
+  const { params } =
+    useRoute<RouteProp<PerpsNavigationParamList, 'PerpsBalanceOrder'>>();
+
+  return params?.useBottomSheet ? (
+    <PerpsConfirmationSheetProviders withAlerts={false}>
+      <PerpsOrderView />
+    </PerpsConfirmationSheetProviders>
+  ) : (
+    <PerpsBalanceOrderView />
   );
 };
 
@@ -416,6 +454,28 @@ const PerpsModalStack = () => {
             component={PerpsOrderRedirect}
           />
           <ModalStack.Screen
+            name={Routes.PERPS.BALANCE_ORDER}
+            component={PerpsBalanceOrderRouter}
+            options={({ route }) =>
+              getPerpsConversionScreenOptions(
+                Boolean(
+                  (
+                    route.params as
+                      | PerpsNavigationParamList['PerpsBalanceOrder']
+                      | undefined
+                  )?.useBottomSheet,
+                ),
+                {
+                  // The full screen undoes this stack's transparent,
+                  // unanimated defaults to match the Perps stack.
+                  presentation: 'card',
+                  animation: 'default',
+                  contentStyle: { backgroundColor: colors.background.default },
+                },
+              )
+            }
+          />
+          <ModalStack.Screen
             name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
             component={PerpsConfirmScreen}
             options={({ route }) =>
@@ -545,8 +605,13 @@ const PerpsScreenStack = () => {
               {/* Withdrawal flow screens */}
               <Stack.Screen
                 name={Routes.PERPS.BALANCE_ORDER}
-                component={PerpsBalanceOrderView}
-                options={{ headerShown: false }}
+                component={PerpsBalanceOrderRouter}
+                options={({ route }) =>
+                  getPerpsConversionScreenOptions(
+                    Boolean(route.params?.useBottomSheet),
+                    { headerShown: false },
+                  )
+                }
               />
               <Stack.Screen
                 name={Routes.PERPS.WITHDRAW}
