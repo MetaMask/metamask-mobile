@@ -573,8 +573,8 @@ describe('PredictionsSection', () => {
         expect(screen.getByText('Test Position 1')).toBeOnTheScreen();
       });
 
-      expect(screen.getByText('$95.04')).toBeOnTheScreen();
-      expect(screen.getByText('850.4%')).toBeOnTheScreen();
+      expect(screen.getByText('$99')).toBeOnTheScreen();
+      expect(screen.getByText('890%')).toBeOnTheScreen();
       expect(screen.queryByText('$12')).not.toBeOnTheScreen();
     });
 

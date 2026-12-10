@@ -9,25 +9,10 @@ import {
   PredictMarketStatus,
   PredictPositionStatus,
   Recurrence,
-  Side,
 } from '../../types';
-import { usePredictOrderPreview } from '../../hooks/usePredictOrderPreview';
 import { PredictMarketDetailsSelectorsIDs } from '../../Predict.testIds';
 
 import { POLYMARKET_PROVIDER_ID } from '../../providers/polymarket/constants';
-
-jest.mock('../../selectors/featureFlags', () => {
-  const feeCollection = {
-    enabled: true,
-    metamaskFee: 0.02,
-    providerFee: 0.02,
-  };
-
-  return {
-    ...jest.requireActual('../../selectors/featureFlags'),
-    selectPredictFeeCollectionFlag: jest.fn(() => feeCollection),
-  };
-});
 
 jest.mock('../../../../../../locales/i18n', () => ({
   locale: 'en',
@@ -52,7 +37,6 @@ jest.mock('@react-navigation/native', () => {
   return {
     ...actualNav,
     useNavigation: () => ({ navigate: jest.fn() }),
-    useIsFocused: () => true,
   };
 });
 
@@ -66,8 +50,10 @@ jest.mock('../../hooks/usePredictPositions', () => ({
   })),
 }));
 
+const mockUsePredictOrderPreview = jest.fn();
 jest.mock('../../hooks/usePredictOrderPreview', () => ({
-  usePredictOrderPreview: jest.fn(),
+  usePredictOrderPreview: (...args: unknown[]) =>
+    mockUsePredictOrderPreview(...args),
 }));
 
 const mockOnCashOut = jest.fn();
@@ -156,7 +142,6 @@ const renderComponent = (
   overrides?: Partial<PredictPositionType>,
   marketOverrides?: Partial<PredictMarket>,
   marketStatus: PredictMarketStatus = PredictMarketStatus.OPEN,
-  previewOverrides?: { minAmountReceived?: number; error?: string | null },
   privacyMode = false,
 ) => {
   const position: PredictPositionType = {
@@ -167,39 +152,6 @@ const renderComponent = (
     ...baseMarket,
     ...marketOverrides,
   } as PredictMarket;
-
-  // Update preview mock if custom values provided
-  if (previewOverrides) {
-    const mockUsePredictOrderPreviewFn =
-      usePredictOrderPreview as jest.MockedFunction<
-        typeof usePredictOrderPreview
-      >;
-    const hasPreview =
-      !previewOverrides.error && previewOverrides.minAmountReceived !== null;
-    mockUsePredictOrderPreviewFn.mockReturnValue({
-      preview: hasPreview
-        ? {
-            marketId: position.marketId,
-            outcomeId: position.outcomeId,
-            outcomeTokenId: position.outcomeTokenId,
-            timestamp: Date.now(),
-            side: Side.SELL,
-            sharePrice: 0,
-            maxAmountSpent: 0,
-            minAmountReceived:
-              previewOverrides.minAmountReceived ?? position.currentValue,
-            slippage: 0,
-            tickSize: 0,
-            minOrderSize: 0,
-            negRisk: false,
-          }
-        : null,
-      error: previewOverrides.error ?? null,
-      isCalculating: false,
-      isLoading: false,
-      refetchPreview: jest.fn(),
-    });
-  }
 
   return renderWithProvider(
     <PredictPositionDetail
@@ -212,34 +164,9 @@ const renderComponent = (
 };
 
 describe('PredictPositionDetail', () => {
-  const mockUsePredictOrderPreviewFn =
-    usePredictOrderPreview as jest.MockedFunction<
-      typeof usePredictOrderPreview
-    >;
-
   beforeEach(() => {
     jest.useFakeTimers();
     mockOnCashOut.mockClear();
-    mockUsePredictOrderPreviewFn.mockReturnValue({
-      preview: {
-        marketId: basePosition.marketId,
-        outcomeId: basePosition.outcomeId,
-        outcomeTokenId: basePosition.outcomeTokenId,
-        timestamp: Date.now(),
-        side: Side.SELL,
-        sharePrice: 0,
-        maxAmountSpent: 0,
-        minAmountReceived: basePosition.currentValue,
-        slippage: 0,
-        tickSize: 0,
-        minOrderSize: 0,
-        negRisk: false,
-      },
-      error: null,
-      isCalculating: false,
-      isLoading: false,
-      refetchPreview: jest.fn(),
-    });
   });
 
   afterEach(() => {
@@ -261,7 +188,7 @@ describe('PredictPositionDetail', () => {
   });
 
   it('hides open position monetary values when privacy mode is enabled', () => {
-    renderComponent(undefined, undefined, undefined, undefined, true);
+    renderComponent(undefined, undefined, undefined, true);
 
     expect(screen.queryByText('$123.45 on Yes to win $10')).toBeNull();
     expect(screen.queryByText('$129.93')).toBeNull();
@@ -271,22 +198,30 @@ describe('PredictPositionDetail', () => {
   });
 
   it.each([
-    { minAmountReceived: 80, initialValue: 100, expected: '-20%' },
-    { minAmountReceived: 100, initialValue: 100, expected: '0%' },
-    { minAmountReceived: 110, initialValue: 100, expected: '10%' },
+    { currentValue: 80, initialValue: 100, expected: '-20%' },
+    { currentValue: 100, initialValue: 100, expected: '0%' },
+    { currentValue: 110, initialValue: 100, expected: '10%' },
   ])(
-    'formats derived percent PnL from net proceeds for minAmountReceived $minAmountReceived',
-    ({ minAmountReceived, initialValue, expected }) => {
-      renderComponent(
-        { initialValue, currentValue: minAmountReceived },
-        undefined,
-        undefined,
-        { minAmountReceived },
-      );
+    'formats percent PnL excluding fees for currentValue $currentValue',
+    ({ currentValue, initialValue, expected }) => {
+      renderComponent({ initialValue, currentValue });
 
       expect(screen.getByText(expected)).toBeOnTheScreen();
     },
   );
+
+  it('shows an unmoved position at its gross value with 0% PnL', () => {
+    renderComponent({ initialValue: 25, currentValue: 25 });
+
+    expect(screen.getByText('$25')).toBeOnTheScreen();
+    expect(screen.getByText('0%')).toBeOnTheScreen();
+  });
+
+  it('does not fetch a SELL order preview', () => {
+    renderComponent();
+
+    expect(mockUsePredictOrderPreview).not.toHaveBeenCalled();
+  });
 
   it('renders initial value line and avgPrice cents', () => {
     renderComponent({
@@ -308,7 +243,6 @@ describe('PredictPositionDetail', () => {
       { percentPnl: 12.34, currentValue: 500 },
       { status: 'closed' },
       PredictMarketStatus.CLOSED,
-      { minAmountReceived: 400 },
     );
 
     expect(screen.getByText('Won $500')).toBeOnTheScreen();
@@ -321,7 +255,6 @@ describe('PredictPositionDetail', () => {
       { percentPnl: 12.34, currentValue: 500 },
       { status: 'closed' },
       PredictMarketStatus.CLOSED,
-      { minAmountReceived: 500 },
       true,
     );
 
@@ -334,7 +267,6 @@ describe('PredictPositionDetail', () => {
       { percentPnl: 0, initialValue: 321.09, currentValue: 0 },
       { status: 'closed' },
       PredictMarketStatus.CLOSED,
-      { minAmountReceived: 0 },
     );
 
     expect(screen.getByText('Lost $321.09')).toBeOnTheScreen();
@@ -349,71 +281,6 @@ describe('PredictPositionDetail', () => {
     expect(mockOnCashOut).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'pos-1' }),
     );
-  });
-
-  describe('preview loading and error states', () => {
-    it('shows skeleton for current value when preview is null', () => {
-      mockUsePredictOrderPreviewFn.mockReturnValue({
-        preview: null,
-        error: null,
-        isCalculating: true,
-        isLoading: true,
-        refetchPreview: jest.fn(),
-      });
-
-      renderComponent();
-
-      expect(screen.queryByText('$129.93')).toBeNull();
-      expect(screen.queryByText('5.25%')).toBeNull();
-    });
-
-    it('shows skeleton for percent PnL when preview is null', () => {
-      mockUsePredictOrderPreviewFn.mockReturnValue({
-        preview: null,
-        error: null,
-        isCalculating: true,
-        isLoading: true,
-        refetchPreview: jest.fn(),
-      });
-
-      renderComponent();
-
-      expect(screen.queryByText('5.25%')).toBeNull();
-    });
-
-    it('falls back to estimated net value when preview has error', () => {
-      mockUsePredictOrderPreviewFn.mockReturnValue({
-        preview: null,
-        error: 'Failed to fetch preview',
-        isCalculating: false,
-        isLoading: false,
-        refetchPreview: jest.fn(),
-      });
-
-      renderComponent({ currentValue: 150, initialValue: 100 });
-
-      expect(screen.getByText('$144')).toBeOnTheScreen();
-      expect(screen.getByText('44%')).toBeOnTheScreen();
-    });
-
-    it('calculates PnL from estimated net value when preview has error', () => {
-      mockUsePredictOrderPreviewFn.mockReturnValue({
-        preview: null,
-        error: 'Network error',
-        isCalculating: false,
-        isLoading: false,
-        refetchPreview: jest.fn(),
-      });
-
-      renderComponent({
-        currentValue: 95,
-        initialValue: 100,
-        percentPnl: -5,
-      });
-
-      expect(screen.getByText('$91.20')).toBeOnTheScreen();
-      expect(screen.getByText('-8.8%')).toBeOnTheScreen();
-    });
   });
 
   describe('optimistic updates UI', () => {

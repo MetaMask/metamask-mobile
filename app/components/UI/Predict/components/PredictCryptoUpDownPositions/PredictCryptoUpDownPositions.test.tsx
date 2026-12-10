@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import {
@@ -11,8 +11,6 @@ import {
   PredictMarketStatus,
   PredictPositionStatus,
   Recurrence,
-  Side,
-  type OrderPreview,
   type PredictMarket,
   type PredictPosition,
 } from '../../types';
@@ -20,7 +18,6 @@ import { PredictEventValues } from '../../constants/eventNames';
 import { usePredictActionGuard } from '../../hooks/usePredictActionGuard';
 import { usePredictCashOut } from '../../hooks/usePredictCashOut';
 import { usePredictClaim } from '../../hooks/usePredictClaim';
-import { usePredictOrderPreview } from '../../hooks/usePredictOrderPreview';
 import PredictCryptoUpDownPosition from './PredictCryptoUpDownPosition';
 import PredictCryptoUpDownPositions from './PredictCryptoUpDownPositions';
 
@@ -32,7 +29,6 @@ jest.mock('@metamask/design-system-twrnc-preset', () => ({
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(),
   useNavigation: jest.fn(),
 }));
 
@@ -48,26 +44,12 @@ jest.mock('../../hooks/usePredictClaim', () => ({
   usePredictClaim: jest.fn(),
 }));
 
+const mockUsePredictOrderPreview = jest.fn();
 jest.mock('../../hooks/usePredictOrderPreview', () => ({
-  usePredictOrderPreview: jest.fn(),
+  usePredictOrderPreview: (...args: unknown[]) =>
+    mockUsePredictOrderPreview(...args),
 }));
 
-jest.mock('../../selectors/featureFlags', () => {
-  const feeCollection = {
-    enabled: true,
-    metamaskFee: 0.02,
-    providerFee: 0.02,
-  };
-
-  return {
-    ...jest.requireActual('../../selectors/featureFlags'),
-    selectPredictFeeCollectionFlag: jest.fn(() => feeCollection),
-  };
-});
-
-const mockUseIsFocused = useIsFocused as jest.MockedFunction<
-  typeof useIsFocused
->;
 const mockUseNavigation = useNavigation as jest.MockedFunction<
   typeof useNavigation
 >;
@@ -80,8 +62,6 @@ const mockUsePredictCashOut = usePredictCashOut as jest.MockedFunction<
 const mockUsePredictClaim = usePredictClaim as jest.MockedFunction<
   typeof usePredictClaim
 >;
-const mockUsePredictOrderPreview =
-  usePredictOrderPreview as jest.MockedFunction<typeof usePredictOrderPreview>;
 
 const mockOnCashOut = jest.fn();
 const mockClaim = jest.fn();
@@ -158,24 +138,6 @@ const createPosition = (
   ...overrides,
 });
 
-const createOrderPreview = (
-  overrides: Partial<OrderPreview> = {},
-): OrderPreview => ({
-  marketId: 'market-1',
-  outcomeId: 'outcome-1',
-  outcomeTokenId: 'up-token',
-  timestamp: 1000,
-  side: Side.SELL,
-  sharePrice: 0.5,
-  maxAmountSpent: 10,
-  minAmountReceived: 142.5,
-  slippage: 0.01,
-  tickSize: 0.01,
-  minOrderSize: 1,
-  negRisk: false,
-  ...overrides,
-});
-
 const renderPosition = ({
   market = createMarket(),
   marketStatus = PredictMarketStatus.OPEN,
@@ -197,7 +159,6 @@ const renderPosition = ({
 describe('PredictCryptoUpDownPosition', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseIsFocused.mockReturnValue(true);
     mockUseNavigation.mockReturnValue(mockNavigation);
     mockExecuteGuardedAction.mockImplementation((callback) => callback());
     mockUsePredictActionGuard.mockReturnValue({
@@ -209,25 +170,11 @@ describe('PredictCryptoUpDownPosition', () => {
       claim: mockClaim,
       isClaimPending: false,
     });
-    mockUsePredictOrderPreview.mockReturnValue({
-      preview: null,
-      isCalculating: false,
-      isLoading: false,
-      refetchPreview: jest.fn(),
-      error: null,
-    });
   });
 
-  it('renders open position value from sell preview and wires cash out action', () => {
+  it('renders open position PnL excluding fees and wires cash out action', () => {
     const position = createPosition();
     const market = createMarket();
-    mockUsePredictOrderPreview.mockReturnValue({
-      preview: createOrderPreview({ minAmountReceived: 142.5 }),
-      isCalculating: false,
-      isLoading: false,
-      refetchPreview: jest.fn(),
-      error: null,
-    });
 
     renderPosition({ market, position });
 
@@ -238,15 +185,8 @@ describe('PredictCryptoUpDownPosition', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText('Up')).toBeOnTheScreen();
     expect(screen.getByText(/Entry 45/u)).toBeOnTheScreen();
-    expect(screen.getByText('+$42.50')).toBeOnTheScreen();
-    expect(mockUsePredictOrderPreview).toHaveBeenCalledWith({
-      marketId: position.marketId,
-      outcomeId: position.outcomeId,
-      outcomeTokenId: position.outcomeTokenId,
-      side: Side.SELL,
-      size: position.size,
-      autoRefreshTimeout: 5000,
-    });
+    expect(screen.getByText('+$30')).toBeOnTheScreen();
+    expect(mockUsePredictOrderPreview).not.toHaveBeenCalled();
 
     fireEvent.press(
       screen.getByTestId(
@@ -257,23 +197,25 @@ describe('PredictCryptoUpDownPosition', () => {
     expect(mockOnCashOut).toHaveBeenCalledWith(position);
   });
 
-  it('renders negative open position value without auto refresh when screen is unfocused', () => {
+  it('renders negative open position PnL excluding fees', () => {
     const position = createPosition({
       id: 'position-negative',
       currentValue: 75,
       outcomeTokenId: 'down-token',
     });
-    mockUseIsFocused.mockReturnValue(false);
 
     renderPosition({ position });
 
     expect(screen.getByText('Down')).toBeOnTheScreen();
-    expect(screen.getByText('-$28')).toBeOnTheScreen();
-    expect(mockUsePredictOrderPreview).toHaveBeenCalledWith(
-      expect.objectContaining({
-        autoRefreshTimeout: undefined,
-      }),
-    );
+    expect(screen.getByText('-$25')).toBeOnTheScreen();
+  });
+
+  it('renders zero PnL for an open position whose price has not moved', () => {
+    const position = createPosition({ currentValue: 100, initialValue: 100 });
+
+    renderPosition({ position });
+
+    expect(screen.getByText('+$0')).toBeOnTheScreen();
   });
 
   it('disables cash out button and hides stale value for optimistic open position', () => {
@@ -413,7 +355,6 @@ describe('PredictCryptoUpDownPosition', () => {
 describe('PredictCryptoUpDownPositions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseIsFocused.mockReturnValue(true);
     mockUseNavigation.mockReturnValue(mockNavigation);
     mockExecuteGuardedAction.mockImplementation((callback) => callback());
     mockUsePredictActionGuard.mockReturnValue({
@@ -424,13 +365,6 @@ describe('PredictCryptoUpDownPositions', () => {
     mockUsePredictClaim.mockReturnValue({
       claim: mockClaim,
       isClaimPending: false,
-    });
-    mockUsePredictOrderPreview.mockReturnValue({
-      preview: null,
-      isCalculating: false,
-      isLoading: false,
-      refetchPreview: jest.fn(),
-      error: null,
     });
   });
 

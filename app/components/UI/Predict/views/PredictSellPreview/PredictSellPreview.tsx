@@ -280,7 +280,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     percentPnl,
   } = getPredictPositionDisplay({
     initialValue,
-    netValue,
+    value: netValue,
   });
   const currentPrice = preview?.sharePrice ?? 0;
   const { avgPrice } = position;

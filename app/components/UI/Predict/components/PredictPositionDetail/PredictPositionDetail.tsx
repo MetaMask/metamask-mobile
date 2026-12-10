@@ -5,7 +5,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useIsFocused } from '@react-navigation/native';
 import React from 'react';
 import { Image } from 'expo-image';
 import { useSelector } from 'react-redux';
@@ -29,15 +28,9 @@ import {
   PredictMarket,
   PredictMarketStatus,
   PredictPosition as PredictPositionType,
-  Side,
 } from '../../types';
 import { formatPercentage, formatPrice } from '../../utils/format';
-import {
-  getPredictPositionDisplay,
-  getPredictPositionNetValue,
-} from '../../utils/orders';
-import { selectPredictFeeCollectionFlag } from '../../selectors/featureFlags';
-import { usePredictOrderPreview } from '../../hooks/usePredictOrderPreview';
+import { getPredictPositionDisplay } from '../../utils/orders';
 import { usePredictCashOut } from '../../hooks/usePredictCashOut';
 
 interface PredictPositionProps {
@@ -46,8 +39,6 @@ interface PredictPositionProps {
   marketStatus: PredictMarketStatus;
 }
 
-const AUTO_REFRESH_TIMEOUT = 5000;
-
 const PredictPosition: React.FC<PredictPositionProps> = ({
   position,
   market,
@@ -55,7 +46,6 @@ const PredictPosition: React.FC<PredictPositionProps> = ({
 }: PredictPositionProps) => {
   const tw = useTailwind();
   const privacyMode = useSelector(selectPrivacyMode);
-  const feeCollection = useSelector(selectPredictFeeCollectionFlag);
 
   const { icon, initialValue, outcome, title, optimistic, size } = position;
   const { onCashOut } = usePredictCashOut({
@@ -63,32 +53,9 @@ const PredictPosition: React.FC<PredictPositionProps> = ({
     callerName: 'PredictPositionDetail',
   });
 
-  // Only auto-refresh when the screen is focused to avoid duplicate fetches
-  const isFocused = useIsFocused();
-
-  const autoRefreshTimeout =
-    isFocused && marketStatus === PredictMarketStatus.OPEN
-      ? AUTO_REFRESH_TIMEOUT
-      : undefined;
-
-  const { preview, isLoading: isPreviewLoading } = usePredictOrderPreview({
-    marketId: position.marketId,
-    outcomeId: position.outcomeId,
-    outcomeTokenId: position.outcomeTokenId,
-    side: Side.SELL,
-    size: position.size,
-    autoRefreshTimeout,
-  });
-
-  const netValue = getPredictPositionNetValue({
-    sellable: marketStatus === PredictMarketStatus.OPEN,
-    grossValue: position.currentValue,
-    preview,
-    feeCollection,
-  });
   const { value: currentValue, percentPnl } = getPredictPositionDisplay({
     initialValue,
-    netValue,
+    value: position.currentValue,
   });
 
   const groupItemTitle = market?.outcomes.find(
@@ -105,8 +72,7 @@ const PredictPosition: React.FC<PredictPositionProps> = ({
 
   const renderValueText = () => {
     if (marketStatus === PredictMarketStatus.OPEN) {
-      // Show skeleton for optimistic positions or while preview is loading
-      if (optimistic || isPreviewLoading) {
+      if (optimistic) {
         return <Skeleton width={70} height={20} />;
       }
       return (
@@ -188,7 +154,7 @@ const PredictPosition: React.FC<PredictPositionProps> = ({
         <Box className="ml-auto shrink-0 items-end justify-end">
           {renderValueText()}
           {marketStatus === PredictMarketStatus.OPEN &&
-            (optimistic || isPreviewLoading ? (
+            (optimistic ? (
               <Skeleton width={55} height={16} style={tw.style('mt-1')} />
             ) : (
               <SensitiveText
