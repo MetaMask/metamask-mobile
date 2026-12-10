@@ -549,6 +549,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     handlePercentageAmount,
     handleMaxAmount,
     maxPossibleAmount,
+    isMaxAmountKnown,
     balanceForValidation: spendableBalance,
     perpsAvailableToTrade,
     isAvailableToTradeLoading,
@@ -1810,15 +1811,20 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     const currentAmount = parseFloat(orderForm.amount || '0');
 
     // If user-entered amount exceeds the max purchasable with current balance/leverage,
-    // snap it down to the maximum once input is closed. An unknown balance has
-    // no max yet.
-    if (spendableBalance !== undefined && currentAmount > maxPossibleAmount) {
+    // snap it down to the maximum once input is closed. An unknown balance or
+    // fee quote has no max yet.
+    if (
+      spendableBalance !== undefined &&
+      isMaxAmountKnown &&
+      currentAmount > maxPossibleAmount
+    ) {
       commitAmount(String(maxPossibleAmount));
     }
   }, [
     isInputFocused,
     orderForm.amount,
     maxPossibleAmount,
+    isMaxAmountKnown,
     commitAmount,
     spendableBalance,
   ]);

@@ -5,33 +5,29 @@ import type {
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
-import {
-  MARGIN_LIMITS_MAX_RETRIES,
-  MARGIN_LIMITS_SETTLED_BALANCE_STEP_USD,
-} from '../constants/perpsConfig';
-import { useRetryOnPriceTick } from './useRetryOnPriceTick';
 
 interface UsePerpsMarginAdjustmentLimitsParams {
   symbol: string;
   providerId?: PerpsProviderType;
   /** Selected account and network; another one drops the last limits. */
   contextKey: string;
-  /** Size, entry, leverage and collateral of the position; not its PnL. */
+  /**
+   * Size, entry, leverage and collateral of the position; not its PnL. Only
+   * reopens a stream that failed to open.
+   */
   positionKey: string;
-  /** Account equity net of unrealized PnL: moves with deposits, not prices. */
-  settledBalance: number | undefined;
-  /** Moves with every price update; retries a failed read. */
-  priceTick: number | undefined;
   enabled: boolean;
 }
 
 /**
- * The margin the venue lets an isolated position take in and release. Core
- * reads the venue on every call, so limits are read when the form opens and
- * when the position or the settled balance changes, never on a timer. A failed
- * read is retried on later price frames, a bounded number of times.
+ * The margin the venue lets an isolated position take in and release, from
+ * Core's `subscribeToMarginAdjustmentLimits`. Core derives the limits from the
+ * venue's live account and position streams and delivers each change, so the
+ * client neither polls nor re-reads on price frames. A provider without the
+ * stream reports `unavailable`/`provider`. A stream that could not open is
+ * reopened when the position changes.
  *
- * @param params - Position, account context and refresh inputs.
+ * @param params - Position, account context and stream inputs.
  * @returns The last limits for this position, or undefined before the first.
  */
 export const usePerpsMarginAdjustmentLimits = ({
@@ -39,8 +35,6 @@ export const usePerpsMarginAdjustmentLimits = ({
   providerId,
   contextKey,
   positionKey,
-  settledBalance,
-  priceTick,
   enabled,
 }: UsePerpsMarginAdjustmentLimitsParams):
   | MarginAdjustmentLimits
@@ -50,63 +44,49 @@ export const usePerpsMarginAdjustmentLimits = ({
     targetKey: string;
     limits: MarginAdjustmentLimits;
   }>();
+  // A stream that failed to open is reopened once the position changes; a
+  // healthy stream is never reopened for a position update.
+  const [failed, setFailed] = useState<{
+    targetKey: string;
+    positionKey: string;
+  }>();
+  const [openCount, setOpenCount] = useState(0);
+  const positionKeyRef = useRef(positionKey);
+  positionKeyRef.current = positionKey;
 
-  // Total and PnL can arrive from different frames, so ignore small steps.
-  const settledRef = useRef<number | undefined>(undefined);
-  if (
-    settledBalance !== undefined &&
-    (settledRef.current === undefined ||
-      Math.abs(settledBalance - settledRef.current) >=
-        MARGIN_LIMITS_SETTLED_BALANCE_STEP_USD)
-  ) {
-    settledRef.current = settledBalance;
-  }
-  const settledStep = settledRef.current;
-
-  const isRetryable =
-    enabled &&
-    result?.targetKey === targetKey &&
-    result.limits.status === 'unavailable' &&
-    result.limits.reason === 'account_unknown';
-  const retryCount = useRef(0);
-  const lastAttempt = useRef(0);
-  const attempt = useRetryOnPriceTick(
-    isRetryable && retryCount.current < MARGIN_LIMITS_MAX_RETRIES,
-    priceTick,
-  );
+  useEffect(() => {
+    if (failed?.targetKey === targetKey && failed.positionKey !== positionKey) {
+      setFailed(undefined);
+      setOpenCount((count) => count + 1);
+    }
+  }, [failed, targetKey, positionKey]);
 
   useEffect(() => {
     if (!enabled || !symbol) {
       return undefined;
     }
     let isCurrent = true;
-    retryCount.current =
-      attempt === lastAttempt.current ? 0 : retryCount.current + 1;
-    lastAttempt.current = attempt;
-    Engine.context.PerpsController.getMarginAdjustmentLimits({
-      symbol,
-      providerId,
-    })
-      .then((limits) => {
-        if (isCurrent) {
-          setResult({ targetKey, limits });
-        }
-      })
-      .catch((error) => {
-        DevLogger.log('Margin adjustment limits unavailable:', error);
+    const unsubscribe =
+      Engine.context.PerpsController.subscribeToMarginAdjustmentLimits({
+        symbol,
+        ...(providerId ? { providerId } : {}),
+        callback: (limits) => {
+          if (isCurrent) {
+            setResult({ targetKey, limits });
+          }
+        },
+        onError: (error) => {
+          DevLogger.log('Margin adjustment limits stream failed:', error);
+          if (isCurrent) {
+            setFailed({ targetKey, positionKey: positionKeyRef.current });
+          }
+        },
       });
     return () => {
       isCurrent = false;
+      unsubscribe();
     };
-  }, [
-    enabled,
-    symbol,
-    providerId,
-    targetKey,
-    positionKey,
-    settledStep,
-    attempt,
-  ]);
+  }, [enabled, symbol, providerId, targetKey, openCount]);
 
   return enabled && result?.targetKey === targetKey ? result.limits : undefined;
 };

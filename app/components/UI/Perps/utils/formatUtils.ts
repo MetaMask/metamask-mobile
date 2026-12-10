@@ -31,6 +31,7 @@ import {
   formatPerpsCompact as formatPerpsCompactEnUs,
   formatPerpsDuration as formatPerpsDurationEnUs,
   formatPerpsFiat as formatPerpsFiatEnUs,
+  formatPerpsUsdInput,
   formatPerpsOrderBookPrice as formatPerpsOrderBookPriceEnUs,
   formatPnl as formatPnlEnUs,
   formatPositionSize as formatPositionSizeEnUs,
@@ -82,36 +83,6 @@ export const formatPercentage = (
       ? { decimals: decimalsOrOptions }
       : decimalsOrOptions),
   });
-
-/**
- * A %RoE at the position precision whose sign agrees with the loss/profit
- * colour rendered with it. `formatPercentage` shows a value that rounds to zero
- * as `+0.0%`; when `isLoss` (the colour is the loss colour) and the value is not
- * positive, it keeps a minus (`-0.0%`) so it agrees with e.g. `-$0.01` beside it.
- * An unknown value renders the shared placeholder.
- */
-export const formatRoePercentage = (
-  value: number | undefined,
-  isLoss: boolean,
-): string => {
-  const percentage = formatPercentage(
-    value,
-    PERPS_DISPLAY_PRECISION.RoePercent,
-  );
-  if (
-    value === undefined ||
-    !isLoss ||
-    value > 0 ||
-    percentage.startsWith('-')
-  ) {
-    return percentage;
-  }
-  const unsigned = formatPercentage(value, {
-    decimals: PERPS_DISPLAY_PRECISION.RoePercent,
-    sign: 'never',
-  });
-  return `-${unsigned}`;
-};
 
 /** Core `formatPositionFunding` in the app language. */
 export const formatPositionFunding = (value: PerpsDisplayValue): string =>
@@ -1402,45 +1373,30 @@ export const formatDateSection = (timestamp: number): string => {
 };
 
 /**
+ * Most digits a limit price draft keeps: Core's `formatPerpsUsdInput` ceiling,
+ * so a price at `MaxPriceDecimals` is never cut short.
+ */
+const LIMIT_PRICE_DRAFT_MAX_DIGITS = 15;
+
+/**
  * Formats a limit price for display while preserving in-progress input — a
  * trailing "." or trailing zeros after the decimal survive, which
- * `formatPerpsFiat` alone would collapse. The draft follows the app locale's
- * decimal separator and currency placement; the stored price stays canonical.
+ * `formatPerpsFiat` alone would collapse. Core's `formatPerpsUsdInput` masks
+ * the draft in the app language; it has no currency symbol, so the draft takes
+ * the place of the amount in a Core-formatted price (`$1`, `1 $`). The stored
+ * price stays canonical.
  */
 export const formatLimitPriceInput = (price: string): string => {
   if (!price || price === '0') {
     return '';
   }
 
-  const isTrailingDecimal = price.endsWith('.');
-  const typedDecimals = Math.min(
-    price.split('.')[1]?.length || 0,
-    DECIMAL_PRECISION_CONFIG.MaxPriceDecimals,
-  );
-  // A trailing "." has no digit to format: format one placeholder decimal and
-  // drop that digit below, so the separator lands where the locale puts it.
-  const formatted = formatPerpsFiat(isTrailingDecimal ? `${price}0` : price, {
-    ranges: [
-      {
-        condition: () => true,
-        threshold: 0.00000001,
-        maximumDecimals: DECIMAL_PRECISION_CONFIG.MaxPriceDecimals,
-        minimumDecimals: isTrailingDecimal ? 1 : typedDecimals,
-      },
-    ],
-    stripTrailingZeros: false,
+  const { display } = formatPerpsUsdInput(price, {
+    formatters: getFormatters(),
+    source: 'value',
+    decimals: DECIMAL_PRECISION_CONFIG.MaxPriceDecimals,
+    maxDigits: LIMIT_PRICE_DRAFT_MAX_DIGITS,
   });
-
-  if (!isTrailingDecimal) {
-    return formatted;
-  }
-
-  const { decimal } = getPerpsLocaleSeparators();
-  const placeholder = `${decimal}${getPerpsLocaleGrouping().localizedDigits[0]}`;
-  const placeholderIndex = formatted.lastIndexOf(placeholder);
-  return placeholderIndex === -1
-    ? formatted
-    : `${formatted.slice(0, placeholderIndex + decimal.length)}${formatted.slice(
-        placeholderIndex + placeholder.length,
-      )}`;
+  const one = getPerpsLocaleGrouping().localizedDigits[1];
+  return formatPerpsFiat(1, { decimals: 0 }).replace(one, display);
 };

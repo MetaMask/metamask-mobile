@@ -1,12 +1,16 @@
 import React from 'react';
-import { PERPS_CONSTANTS, type MarginMode } from '@metamask/perps-controller';
+import {
+  PERPS_CONSTANTS,
+  type MarginMode,
+  PERPS_DISPLAY_PRECISION,
+} from '@metamask/perps-controller';
 import {
   KeyValueRow,
   KeyValueRowVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import { PerpsClosePositionBottomSheetSelectorsIDs } from '../../../Perps.testIds';
-import { formatRoePercentage } from '../../../utils/formatUtils';
+import { formatPercentage } from '../../../utils/formatUtils';
 import PerpsMarginModeTag from '../../../components/PerpsMarginModeTag';
 import {
   formatCloseSummaryFiat,
@@ -114,7 +118,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
             ? PERPS_CONSTANTS.FallbackDataDisplay
             : `${formatSignedCloseSummaryFiat(pnl)}${
                 roePercentage !== undefined
-                  ? ` (${formatRoePercentage(roePercentage, pnl < 0)})`
+                  ? ` (${formatPercentage(roePercentage, PERPS_DISPLAY_PRECISION.RoePercent)})`
                   : ''
               }`
         }

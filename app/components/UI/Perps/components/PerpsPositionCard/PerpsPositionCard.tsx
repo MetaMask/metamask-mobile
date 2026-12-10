@@ -40,17 +40,18 @@ import {
   PERPS_CONSTANTS,
   type Order,
   type Position,
+  PERPS_DISPLAY_PRECISION,
 } from '@metamask/perps-controller';
 import {
   formatLeverage,
   formatPerpsFiat,
   formatPnl,
-  formatRoePercentage,
   formatPositionSize,
   formatPositionFunding,
   formatPositionTriggerSummary,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
+  formatPercentage,
 } from '../../utils/formatUtils';
 import {
   getDisplayedPositionMargin,
@@ -148,7 +149,6 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
   // Undefined while the venue has not reported it; the label then shows the
   // shared placeholder instead of a formatted zero.
   const roePercentage = parsePositionRoePercentage(position.returnOnEquity);
-  const roe = roePercentage ?? 0;
 
   const fundingSinceOpen = position.cumulativeFunding?.sinceOpen;
   const fundingDirection = getPositionFundingDirection(fundingSinceOpen);
@@ -358,7 +358,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
                 color={
                   privacyMode || roePercentage === undefined
                     ? TextColor.TextDefault
-                    : roe >= 0
+                    : roePercentage >= 0
                       ? TextColor.SuccessDefault
                       : TextColor.ErrorDefault
                 }
@@ -366,7 +366,10 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
                 isHidden={privacyMode}
                 length={SensitiveTextLength.Short}
               >
-                {formatRoePercentage(roePercentage, roe < 0)}
+                {formatPercentage(
+                  roePercentage,
+                  PERPS_DISPLAY_PRECISION.RoePercent,
+                )}
               </SensitiveText>
             </Card>
           </Box>

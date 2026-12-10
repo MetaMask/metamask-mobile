@@ -1,6 +1,7 @@
 import type {
   AssetRoute,
   PerpsOrderCapabilities,
+  SubscribeMarginAdjustmentLimitsParams,
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import { resetMarginModeControllerMocks as resetSharedMarginModeControllerMocks } from '../../../../../tests/component-view/helpers/perpsMarginModeTestHelpers';
@@ -32,9 +33,12 @@ export function installPerpsViewControllerMocks(): void {
     string,
     unknown
   >;
-  controller.getMarginAdjustmentLimits = jest
-    .fn()
-    .mockResolvedValue({ status: 'unavailable', reason: 'provider' });
+  controller.subscribeToMarginAdjustmentLimits = jest.fn(
+    ({ callback }: SubscribeMarginAdjustmentLimitsParams) => {
+      callback({ status: 'unavailable', reason: 'provider' });
+      return () => undefined;
+    },
+  );
   jest
     .mocked(Engine.context.PerpsController)
     .getWithdrawalRoutes.mockReturnValue([arbitrumWithdrawalRoute]);

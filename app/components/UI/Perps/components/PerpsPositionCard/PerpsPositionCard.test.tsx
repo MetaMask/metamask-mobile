@@ -490,8 +490,8 @@ describe('PerpsPositionCard', () => {
       expect(returnValue).toHaveTextContent(/\+1,250\.0%/); // ROE is 12.5 * 100 = 1250%, at RoE precision
     });
 
-    it('keeps the minus on a losing Return that rounds to zero', () => {
-      // Arrange - RoE -0.004% rounds to 0.0% beside a -$0.01 P&L
+    it('shows a losing Return that rounds to zero as Core formats it', () => {
+      // Arrange - RoE -0.004% rounds to 0.0% beside a -$0.01 P&L; Core never shows -0.0%
       const nearZeroLoss = {
         ...mockPosition,
         unrealizedPnl: '-0.01',
@@ -504,7 +504,7 @@ describe('PerpsPositionCard', () => {
       // Assert
       expect(
         screen.getByTestId(PerpsPositionCardSelectorsIDs.RETURN_VALUE),
-      ).toHaveTextContent('-0.0%');
+      ).toHaveTextContent('+0.0%');
     });
 
     it('handles missing PnL percentage data', () => {

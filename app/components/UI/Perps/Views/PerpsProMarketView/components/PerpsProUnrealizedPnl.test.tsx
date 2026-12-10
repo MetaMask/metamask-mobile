@@ -32,7 +32,7 @@ describe('PerpsProUnrealizedPnl', () => {
     expect(screen.getByText('Close all')).toBeOnTheScreen();
   });
 
-  it('keeps the minus when a loss rounds to zero percent', () => {
+  it('shows a loss that rounds to zero percent as Core formats it', () => {
     render(
       <PerpsProUnrealizedPnl
         unrealizedPnl="-0.01"
@@ -41,7 +41,7 @@ describe('PerpsProUnrealizedPnl', () => {
       />,
     );
 
-    expect(screen.getByText('-$0.01 (-0.0%)')).toBeOnTheScreen();
+    expect(screen.getByText('-$0.01 (+0.0%)')).toBeOnTheScreen();
   });
 
   it('renders the placeholder when the aggregate is unknown', () => {

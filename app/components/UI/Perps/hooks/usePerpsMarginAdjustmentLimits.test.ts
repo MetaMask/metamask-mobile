@@ -1,7 +1,9 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type { MarginAdjustmentLimits } from '@metamask/perps-controller';
+import type {
+  MarginAdjustmentLimits,
+  SubscribeMarginAdjustmentLimitsParams,
+} from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
-import { MARGIN_LIMITS_MAX_RETRIES } from '../constants/perpsConfig';
 import { usePerpsMarginAdjustmentLimits } from './usePerpsMarginAdjustmentLimits';
 
 jest.mock('../../../../core/Engine', () => ({
@@ -13,7 +15,12 @@ jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
   default: { log: jest.fn() },
 }));
 
-const mockGetLimits = jest.fn<Promise<MarginAdjustmentLimits>, [unknown]>();
+const mockUnsubscribe = jest.fn();
+const mockSubscribe = jest.fn<
+  () => void,
+  [SubscribeMarginAdjustmentLimitsParams]
+>();
+const mockGetLimits = jest.fn();
 const limits: MarginAdjustmentLimits = {
   status: 'available',
   maxAdd: '315.35',
@@ -24,128 +31,115 @@ const props = {
   providerId: 'hyperliquid' as const,
   contextKey: '0xa|testnet',
   positionKey: '1|50000|10|500.00',
-  settledBalance: 1000 as number | undefined,
-  priceTick: 1 as number | undefined,
   enabled: true,
 };
 const render = (overrides: Partial<typeof props> = {}) =>
   renderHook((hookProps) => usePerpsMarginAdjustmentLimits(hookProps), {
     initialProps: { ...props, ...overrides },
   });
-const flush = async () => act(async () => undefined);
+const lastSubscription = (): SubscribeMarginAdjustmentLimitsParams => {
+  const { calls } = mockSubscribe.mock;
+  return calls[calls.length - 1][0];
+};
 
 describe('usePerpsMarginAdjustmentLimits', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
-    mockGetLimits.mockReset().mockResolvedValue(limits);
+    mockUnsubscribe.mockReset();
+    mockGetLimits.mockReset();
+    mockSubscribe.mockReset().mockReturnValue(mockUnsubscribe);
     Object.assign(Engine.context.PerpsController, {
+      subscribeToMarginAdjustmentLimits: mockSubscribe,
       getMarginAdjustmentLimits: mockGetLimits,
     });
   });
 
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('reads the limits for the position when the form opens', async () => {
+  it('subscribes to the limits stream for the position and returns each delivery', () => {
     const { result } = render();
     expect(result.current).toBeUndefined();
-
-    await flush();
-
-    expect(mockGetLimits).toHaveBeenCalledTimes(1);
-    expect(mockGetLimits).toHaveBeenCalledWith({
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(lastSubscription()).toMatchObject({
       symbol: 'BTC',
       providerId: 'hyperliquid',
     });
+
+    act(() => lastSubscription().callback(limits));
+    expect(result.current).toEqual(limits);
+
+    const updated: MarginAdjustmentLimits = { ...limits, maxRemove: '20' };
+    act(() => lastSubscription().callback(updated));
+    expect(result.current).toEqual(updated);
+    expect(mockGetLimits).not.toHaveBeenCalled();
+  });
+
+  it('keeps one stream across position updates while it is healthy', () => {
+    const { rerender } = render();
+    act(() => lastSubscription().callback(limits));
+
+    rerender({ ...props, positionKey: '1|50000|10|550.00' });
+    rerender({ ...props, positionKey: '2|50000|10|550.00' });
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(mockUnsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('reopens a stream that failed to open when the position changes', () => {
+    const { result, rerender } = render();
+    act(() => lastSubscription().onError?.(new Error('closed')));
+    expect(result.current).toBeUndefined();
+
+    rerender({ ...props, positionKey: '1|50000|10|550.00' });
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(2);
+    act(() => lastSubscription().callback(limits));
     expect(result.current).toEqual(limits);
   });
 
-  it('does not read again for renders or balance noise, only for real changes', async () => {
-    const { rerender } = render();
-    await flush();
-
-    rerender({ ...props, settledBalance: 1000.4 });
-    rerender({ ...props, settledBalance: 999.7 });
-    await flush();
-    act(() => {
-      jest.advanceTimersByTime(60_000);
-    });
-    expect(mockGetLimits).toHaveBeenCalledTimes(1);
-
-    // A deposit.
-    rerender({ ...props, settledBalance: 1050 });
-    await flush();
-    expect(mockGetLimits).toHaveBeenCalledTimes(2);
-
-    // A margin change.
-    rerender({
-      ...props,
-      settledBalance: 1050,
-      positionKey: '1|50000|10|550.00',
-    });
-    await flush();
-    expect(mockGetLimits).toHaveBeenCalledTimes(3);
-  });
-
-  it('drops the limits of another account', async () => {
+  it('drops the limits of another account and resubscribes', () => {
     const { result, rerender } = render();
-    await flush();
-    mockGetLimits.mockReturnValue(new Promise(() => undefined));
+    act(() => lastSubscription().callback(limits));
 
     rerender({ ...props, contextKey: '0xb|testnet' });
 
     expect(result.current).toBeUndefined();
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    expect(mockSubscribe).toHaveBeenCalledTimes(2);
   });
 
-  it('retries an unknown account on price frames only, a bounded number of times', async () => {
-    mockGetLimits.mockResolvedValue({
-      status: 'unavailable',
-      reason: 'account_unknown',
-    });
-    const { rerender } = render();
-    await flush();
-    act(() => {
-      jest.advanceTimersByTime(60_000);
-    });
-    expect(mockGetLimits).toHaveBeenCalledTimes(1);
-
-    for (let tick = 2; tick < MARGIN_LIMITS_MAX_RETRIES + 6; tick += 1) {
-      rerender({ ...props, priceTick: tick });
-      await flush();
-    }
-
-    expect(mockGetLimits).toHaveBeenCalledTimes(MARGIN_LIMITS_MAX_RETRIES + 1);
-
-    // A new position state starts over.
-    rerender({ ...props, priceTick: 99, positionKey: 'changed' });
-    await flush();
-    expect(mockGetLimits).toHaveBeenCalledTimes(MARGIN_LIMITS_MAX_RETRIES + 2);
-  });
-
-  it('does not retry a provider without limits', async () => {
-    mockGetLimits.mockResolvedValue({
-      status: 'unavailable',
-      reason: 'provider',
-    });
+  it('ignores a delivery from a closed stream', () => {
     const { result, rerender } = render();
-    await flush();
-    rerender({ ...props, priceTick: 2 });
-    rerender({ ...props, priceTick: 3 });
-    await flush();
+    const closed = lastSubscription();
+    rerender({ ...props, contextKey: '0xb|testnet' });
 
-    expect(mockGetLimits).toHaveBeenCalledTimes(1);
+    act(() => closed.callback(limits));
+
+    expect(result.current).toBeUndefined();
+  });
+
+  it('returns a provider without the stream as unavailable', () => {
+    const { result } = render();
+    act(() =>
+      lastSubscription().callback({
+        status: 'unavailable',
+        reason: 'provider',
+      }),
+    );
+
     expect(result.current).toEqual({
       status: 'unavailable',
       reason: 'provider',
     });
   });
 
-  it('reads nothing while disabled', async () => {
+  it('subscribes to nothing while disabled', () => {
     const { result } = render({ enabled: false });
-    await flush();
 
-    expect(mockGetLimits).not.toHaveBeenCalled();
+    expect(mockSubscribe).not.toHaveBeenCalled();
     expect(result.current).toBeUndefined();
+  });
+
+  it('unsubscribes on unmount', () => {
+    const { unmount } = render();
+    unmount();
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
   });
 });

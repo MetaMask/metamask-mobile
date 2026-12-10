@@ -263,6 +263,7 @@ const mockDefaultUsePerpsOrderForm = () => ({
   handleMaxAmount: jest.fn(),
   optimizeOrderAmount: jest.fn(),
   maxPossibleAmount: 1000,
+  isMaxAmountKnown: true,
   setEstimatedFeeRate: jest.fn(),
   balanceForValidation: 1000,
   calculations: {
@@ -3509,6 +3510,7 @@ describe('PerpsOrderView', () => {
     handleMinAmount: jest.fn(),
     optimizeOrderAmount: jest.fn(),
     maxPossibleAmount: 1000,
+    isMaxAmountKnown: true,
     setEstimatedFeeRate: jest.fn(),
     balanceForValidation: 1000,
     perpsAvailableToTrade: 1000,

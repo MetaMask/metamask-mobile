@@ -97,8 +97,8 @@ interface PerpsAdjustMarginBottomSheetProps {
 interface SubmittedEstimate {
   price: number | undefined;
   distance: string | undefined;
-  currentMargin: number;
-  nextMargin: number;
+  currentMargin: number | undefined;
+  nextMargin: number | undefined;
 }
 
 const floorUsd = (value: number) => Math.floor(value * 100) / 100;
