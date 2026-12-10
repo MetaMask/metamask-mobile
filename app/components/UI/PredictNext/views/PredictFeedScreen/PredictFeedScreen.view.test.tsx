@@ -12,7 +12,13 @@ import {
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
-import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  userEvent,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { lightTheme } from '@metamask/design-tokens';
 import {
   type PredictDecimal,
@@ -315,21 +321,23 @@ describe('Politics Feed Screen', () => {
     },
   );
 
-  it('opens the Event screen from a Politics card', async () => {
+  it('opens the Event screen from a Politics card outcome label', async () => {
     const view = renderPredictFeedScreen({
       venueId: KALSHI_VENUE_ID,
       feedScreenId: POLITICS_FEED_SCREEN_ID,
     });
 
-    fireEvent.press(
-      await view.findByTestId(
-        PredictHomeTestIds.eventContent(KALSHI_VENUE_ID, trumpEvent.id),
-      ),
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
     );
 
-    expect(
-      await view.findByTestId(PredictEventScreenTestIds.VIEW),
-    ).toBeOnTheScreen();
+    await userEvent.setup().press(within(card).getByText('Yes'));
+
+    await waitFor(() => {
+      expect(
+        view.getByTestId(PredictEventScreenTestIds.VIEW),
+      ).toBeOnTheScreen();
+    });
   });
 
   it('omits the Trump tab when the Venue lacks its Feed key', async () => {
