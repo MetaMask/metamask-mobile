@@ -6,10 +6,6 @@ name: Nightly Build
 #
 # rc depends on exp within each platform stream to ensure the external version
 # service produces sequential numbers (N for exp, N+1 for rc).
-#
-# Environments listed with `internal` in the builds.yml `distribution` map also build the
-# side-by-side MetaMask Internal app, in parallel and from the same build number. iOS does
-# this inside build-and-upload-to-testflight.yml; Android uses the *-internal jobs below.
 
 on:
   schedule:
@@ -85,28 +81,6 @@ jobs:
       runner_provider: ${{ inputs.runner_provider }}
     secrets: inherit
 
-  resolve-app-distribution:
-    uses: ./.github/workflows/resolve-app-distribution.yml
-    with:
-      source_branch: main
-
-  android-exp-internal:
-    name: Nightly Android exp (MetaMask Internal)
-    needs: [android-exp-generate, resolve-app-distribution]
-    if: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'exp') }}
-    permissions:
-      contents: read
-      id-token: write # AWS OIDC for code signing in build.yml
-    uses: ./.github/workflows/build.yml
-    with:
-      build_name: main-exp-internal
-      platform: android
-      source_branch: main
-      build_number: ${{ needs.android-exp-generate.outputs.build-version }}
-      build_attribution: nightly
-      runner_provider: ${{ inputs.runner_provider }}
-    secrets: inherit
-
   android-rc-generate:
     needs: [android-exp]
     permissions:
@@ -122,23 +96,6 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       build_name: main-rc
-      platform: android
-      source_branch: main
-      build_number: ${{ needs.android-rc-generate.outputs.build-version }}
-      build_attribution: nightly
-      runner_provider: ${{ inputs.runner_provider }}
-    secrets: inherit
-
-  android-rc-internal:
-    name: Nightly Android rc (MetaMask Internal)
-    needs: [android-rc-generate, resolve-app-distribution]
-    if: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'rc') }}
-    permissions:
-      contents: read
-      id-token: write # AWS OIDC for code signing in build.yml
-    uses: ./.github/workflows/build.yml
-    with:
-      build_name: main-rc-internal
       platform: android
       source_branch: main
       build_number: ${{ needs.android-rc-generate.outputs.build-version }}

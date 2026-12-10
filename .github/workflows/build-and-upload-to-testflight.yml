@@ -2,10 +2,6 @@ name: Build and upload to TestFlight
 
 # Summary metadata is passed from build.yml outputs (no second checkout for version parsing).
 #
-# Each environment can also upload to the side-by-side MetaMask Internal app
-# (io.metamask.MetaMask-Internal, builds.yml main-<env>-internal). The `app` input picks the
-# apps; the default follows the builds.yml `distribution` map at source_branch. Both apps build
-# in parallel from the same build number, so uploading to both adds no wall-clock time.
 on:
   workflow_call:
     inputs:
@@ -17,13 +13,6 @@ on:
         description: 'Build environment / track (dev, exp, beta, rc)'
         required: true
         type: string
-      app:
-        description: >-
-          Which apps to build and upload: distribution (follow builds.yml `distribution`),
-          main, internal, or both.
-        required: false
-        type: string
-        default: distribution
       testflight_group:
         description: 'TestFlight external testing group'
         required: false
@@ -51,13 +40,13 @@ on:
     outputs:
       built_commit_sha:
         description: 'Resolved commit SHA at source_branch after the iOS build succeeded; from build.yml built_commit_sha output'
-        value: ${{ jobs.build.outputs.built_commit_sha || jobs.build-internal.outputs.built_commit_sha }}
+        value: ${{ jobs.build.outputs.built_commit_sha }}
       semantic_version:
         description: 'package.json version at the built commit; from build.yml semantic_version output'
-        value: ${{ jobs.build.outputs.semantic_version || jobs.build-internal.outputs.semantic_version }}
+        value: ${{ jobs.build.outputs.semantic_version }}
       ios_version_code:
         description: 'ios/MetaMask.xcodeproj/project.pbxproj CURRENT_PROJECT_VERSION at the built commit; from build.yml ios_version_code output'
-        value: ${{ jobs.build.outputs.ios_version_code || jobs.build-internal.outputs.ios_version_code }}
+        value: ${{ jobs.build.outputs.ios_version_code }}
   workflow_dispatch:
     inputs:
       source_branch:
@@ -75,16 +64,6 @@ on:
           - beta
           - rc
         default: rc
-      app:
-        description: 'Apps to upload to: distribution follows builds.yml `distribution`; internal is MetaMask Internal'
-        required: false
-        type: choice
-        options:
-          - distribution
-          - main
-          - internal
-          - both
-        default: distribution
       testflight_group:
         description: 'TestFlight external testing group'
         required: true
@@ -130,14 +109,8 @@ jobs:
       id-token: write # AWS OIDC for the build number service in generate-build-version.yml
     uses: ./.github/workflows/generate-build-version.yml
 
-  resolve-app-distribution:
-    uses: ./.github/workflows/resolve-app-distribution.yml
-    with:
-      source_branch: ${{ inputs.source_branch }}
-
   build:
     name: Build iOS (${{ inputs.environment }})
-    if: ${{ inputs.app != 'internal' }}
     needs: [generate-build-version]
     permissions:
       contents: read
@@ -170,46 +143,5 @@ jobs:
       build_version: ${{ needs.build.outputs.semantic_version }}
       build_number: ${{ needs.build.outputs.ios_version_code }}
       distribute_external: ${{ inputs.distribute_external }}
-      runner_provider: ${{ inputs.runner_provider }}
-    secrets: inherit
-
-  # MetaMask Internal: same commit and build number as the main build, built in parallel.
-  build-internal:
-    name: Build iOS MetaMask Internal (${{ inputs.environment }})
-    if: >-
-      inputs.app == 'internal' || inputs.app == 'both' ||
-      (inputs.app == 'distribution' &&
-       contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), inputs.environment))
-    needs: [generate-build-version, resolve-app-distribution]
-    permissions:
-      contents: read
-      id-token: write # AWS OIDC for code signing in build.yml
-    uses: ./.github/workflows/build.yml
-    with:
-      # Must stay in sync with upload-ios-testflight-internal's build_name (artifact ios-ipa-{build_name}).
-      build_name: main-${{ inputs.environment }}-internal
-      platform: ios
-      source_branch: ${{ inputs.source_branch }}
-      build_number: ${{ needs.generate-build-version.outputs.build-version }}
-      build_attribution: ${{ inputs.build_attribution }}
-      runner_provider: ${{ inputs.runner_provider }}
-    secrets: inherit
-
-  upload-ios-testflight-internal:
-    needs: [build-internal]
-    permissions:
-      contents: read
-      id-token: write # AWS OIDC for the TestFlight upload in upload-to-testflight.yml
-    uses: ./.github/workflows/upload-to-testflight.yml
-    with:
-      environment: ${{ inputs.environment }}
-      testflight_group: ${{ inputs.testflight_group || 'MetaMask BETA & Release Candidates' }}
-      source_branch: ${{ inputs.source_branch }}
-      build_name: main-${{ inputs.environment }}-internal
-      build_commit_sha: ${{ needs.build-internal.outputs.built_commit_sha }}
-      build_version: ${{ needs.build-internal.outputs.semantic_version }}
-      build_number: ${{ needs.build-internal.outputs.ios_version_code }}
-      # The MetaMask Internal App Store Connect app has no external groups; builds reach its internal testers.
-      distribute_external: false
       runner_provider: ${{ inputs.runner_provider }}
     secrets: inherit
