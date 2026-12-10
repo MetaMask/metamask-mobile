@@ -9,9 +9,9 @@ import {
   IconSize,
   Text,
   TextColor,
+  TextFieldSearch,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -25,10 +25,10 @@ import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
 const keyExtractor = (pack: ListedPack) => pack.code;
 
 export function PackListingsView() {
-  const tw = useTailwind();
-  const { packs, categories, isPending } = usePacksCatalog();
+  const { packs, categories, isLoading } = usePacksCatalog();
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
+  const [searchQuery, setSearchQuery] = useState('');
 
   const activeCategoryId = categories.some(
     (category) => category.id === selectedCategoryId,
@@ -40,7 +40,7 @@ export function PackListingsView() {
     ? packs.filter((pack) => pack.categoryId === activeCategoryId)
     : packs;
 
-  const isEmpty = !isPending && !packs.length;
+  const isEmpty = !isLoading && !packs.length;
 
   useAnnounce(isEmpty, strings('collectibles.packs.empty'));
 
@@ -50,7 +50,7 @@ export function PackListingsView() {
     </View>
   );
 
-  if (isPending) {
+  if (isLoading) {
     return <PackListingsSkeleton />;
   }
 
@@ -77,44 +77,51 @@ export function PackListingsView() {
   }
 
   return (
-    <View className="flex-1 pt-2" testID={collectiblesTestIds.packsView}>
-      <PackCategoryFilter
-        categories={categories}
-        selectedId={activeCategoryId}
-        onSelect={setSelectedCategoryId}
+    <View
+      className="flex-1 gap-2 px-4 pt-2"
+      testID={collectiblesTestIds.packsView}
+    >
+      <TextFieldSearch
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder={strings('collectibles.packs.search_placeholder')}
+        inputAccessibilityLabel={strings(
+          'collectibles.packs.search_placeholder',
+        )}
+        onPressClearButton={() => setSearchQuery('')}
       />
 
-      <View className="flex-row items-center justify-between pl-4 pr-2 pt-2">
-        <Text
-          variant={TextVariant.BodyXs}
-          color={TextColor.TextAlternative}
-          testID={collectiblesTestIds.packsFilterSortLine}
-        >
-          {strings('collectibles.packs.filter_sort', {
-            filter: strings('collectibles.packs.all_prices'),
-            sort: strings('collectibles.packs.lowest_price'),
-          })}
-        </Text>
-        <View className="flex-row">
-          <ButtonIcon
-            iconName={IconName.Filter}
-            accessibilityLabel={strings('collectibles.packs.filter')}
-            testID={collectiblesTestIds.packsFilterButton}
-          />
-          <ButtonIcon
-            iconName={IconName.SwapVertical}
-            accessibilityLabel={strings('collectibles.packs.sort')}
-            testID={collectiblesTestIds.packsSortButton}
-          />
-        </View>
+      <View className="flex-row items-center gap-2">
+        <PackCategoryFilter
+          categories={categories}
+          selectedId={activeCategoryId}
+          onSelect={setSelectedCategoryId}
+        />
+        <ButtonIcon
+          iconName={IconName.Customize}
+          accessibilityLabel={`${strings('collectibles.packs.filter')}, ${strings('collectibles.packs.sort')}`}
+          testID={collectiblesTestIds.packsFilterSortButton}
+        />
       </View>
+
+      <Text
+        variant={TextVariant.BodyXs}
+        color={TextColor.TextAlternative}
+        testID={collectiblesTestIds.packsFilterSortLine}
+      >
+        {strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.packs.pack_count', {
+            count: visiblePacks.length,
+          }),
+          sort: strings('collectibles.packs.lowest_price'),
+        })}
+      </Text>
 
       <FlashList
         data={visiblePacks}
         numColumns={2}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
         testID={collectiblesTestIds.packsGrid}
       />
     </View>

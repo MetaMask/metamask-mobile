@@ -19,7 +19,7 @@ name: Jest GitHub-hosted benchmark
 #   JEST_GITHUB_BENCHMARK         `off` disables it; anything else, or unset,
 #                                 runs it. A repo secret with the same name is
 #                                 read when the variable is unset.
-#   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `10/6`.
+#   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `16/10`.
 on:
   push:
     branches: [main, 'release/*']
@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
     inputs:
       shards:
-        description: 'Shard counts as unit/view (empty uses JEST_GITHUB_BENCHMARK_SHARDS, then 10/6)'
+        description: 'Shard counts as unit/view (empty uses JEST_GITHUB_BENCHMARK_SHARDS, then 16/10)'
         required: false
         type: string
         default: ''
@@ -81,7 +81,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           MODE: ${{ vars.JEST_GITHUB_BENCHMARK || secrets.JEST_GITHUB_BENCHMARK || 'on' }}
-          SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '10/6' }}
+          SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '16/10' }}
         run: |
           set -euo pipefail
           run=true
@@ -193,7 +193,9 @@ jobs:
         continue-on-error: true
         env:
           NODE_OPTIONS: --max_old_space_size=12288
-        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
+        # Differs from ci.yml: the 4-vCPU runners push some tests past Jest's 5 s
+        # default. Component view and integration tests already use 30 s.
+        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --testTimeout=30000 --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
       - name: Rename coverage report and extract test count for this shard
         if: ${{ steps.jest.outcome == 'success' }}
         shell: bash

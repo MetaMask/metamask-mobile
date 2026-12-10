@@ -26,7 +26,7 @@ const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
 
 /** The real Predict root on the PredictNext Home, at a Kalshi KYC step. */
-const renderHomeAt = (step: KycStep, status: KycStepStatus) =>
+const renderHomeAt = (step: KycStep, status: KycStepStatus | null) =>
   renderPredictRoot({
     predictConfig: KALSHI_ONLY,
     state: initialStatePredict()
@@ -40,7 +40,7 @@ const renderHomeAt = (step: KycStep, status: KycStepStatus) =>
               sessionDefault: { venue: 'kalshi', source: 'geolocation' },
             },
             VendorOnboardingController: {
-              vendors: { kalshi: { step, status } },
+              vendors: { kalshi: { step: { id: step }, status } },
             },
           },
         },
@@ -78,7 +78,7 @@ describe('PredictHome verification card analytics', () => {
   // The banner has shown the wrong state before: the event names the card
   // rendered, and its account_readiness comes from the one shared mapping.
   it.each([
-    ['terms', 'none', 'get_started', 'setup_required'],
+    ['terms', null, 'get_started', 'setup_required'],
     ['kalshi_phone_link', 'none', 'need_more_info', 'setup_in_progress'],
     ['sumsub', 'retry', 'step_up', 'setup_in_progress'],
     ['decision', 'pending', 'verifying', 'setup_in_progress'],
@@ -111,7 +111,7 @@ describe('PredictHome verification card analytics', () => {
 
   it('reports the tap into the KYC onboarding with the prompt kyc_flow_id', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
-    const view = renderHomeAt('terms', 'none');
+    const view = renderHomeAt('terms', null);
     await waitFor(() => expect(setupEvents(trackEvent)).toHaveLength(1));
 
     fireEvent.press(view.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
@@ -140,7 +140,7 @@ describe('PredictHome verification card analytics', () => {
       engine.state = {
         ...engine.state,
         VendorOnboardingController: {
-          vendors: { kalshi: { step: 'decision', status: 'pending' } },
+          vendors: { kalshi: { step: { id: 'decision' }, status: 'pending' } },
         },
       };
       view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));

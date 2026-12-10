@@ -17,7 +17,7 @@ import SkipAccountSecurityModal from '../../page-objects/Onboarding/SkipAccountS
 import MetaMetricsOptInView from '../../page-objects/Onboarding/MetaMetricsOptInView.js';
 import {
   closePredictModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
 } from '../../flows/wallet.flow.js';
 import { withImplicitWait } from '../../framework/AppiumUtilities.js';
@@ -94,7 +94,7 @@ test.describe(`${Performance} ${System} ${PerformanceOnboarding} ${PerformanceAc
         MetaMetricsOptInView.screenTitle,
       );
       await MetaMetricsOptInView.tapAgreeButton();
-      await dismissOnboardingInterestQuestionnaire();
+      await dismissPostMetricsOnboardingSteps();
       await dismissPushNotificationExistingUserSheet();
       await closePredictModal();
       await dismissProtectWalletModalIfPresent();

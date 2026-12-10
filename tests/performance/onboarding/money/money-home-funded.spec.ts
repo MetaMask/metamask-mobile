@@ -30,10 +30,19 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
         { ios: 60_000, android: 15_600 },
         currentDeviceDetails.platform,
       );
+      // Report-only until a TestMu baseline exists.
+      const activityTimer = new TimerHelper(
+        'Time since the user taps Money tab until activity content is visible',
+        undefined,
+        currentDeviceDetails.platform,
+      );
+      // Overlaps the existing tap-to-content timer; keep it out of the total.
+      activityTimer.includeInTotal = false;
 
       await enableHermesAppProfiling();
       // Best practice: action before measure() with assertions inside measure();
       await TabBarComponent.tapMoney();
+      const moneyHomeOpenedAt = Date.now();
 
       // Measure data load times.
       await timer.measure(async () => {
@@ -42,13 +51,18 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
         await MoneyHomeView.waitForApyLoaded();
       });
 
+      // Polled after the other sections, so this is an upper bound until an in-app probe exists.
+      await activityTimer.measureFrom(moneyHomeOpenedAt, async () => {
+        await MoneyHomeView.waitForActivityLoaded();
+      });
+
       // Only include data fetching assertions in measure().
       // Each assertion carries overhead and can inflate results.
       await MoneyHomeView.expectOnboardingCardTitleVisible();
       await MoneyHomeView.expectSendButtonEnabled();
       await MoneyHomeView.expectEarningsSectionVisible();
 
-      performanceTracker.addTimers(timer);
+      performanceTracker.addTimers(timer, activityTimer);
     },
   );
 });

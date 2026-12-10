@@ -1,3 +1,4 @@
+import { HttpError } from '@metamask/controller-utils';
 import { SolScope } from '@metamask/keyring-api';
 import type { ApiCard } from './CollectiblesApiCard.schema';
 import type {
@@ -5,6 +6,8 @@ import type {
   OpenedPack,
 } from './CollectiblesApi.types';
 import fixture from './fixtures/devnet.json';
+
+const packStats = new Map(Object.entries(fixture.packStats.byType));
 
 const offlineOpening: Awaited<ReturnType<CollectiblesApiClient['open']>> = {
   packId: 'demo',
@@ -82,10 +85,24 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     return fixture.catalogue;
   }
 
-  async getPackTypeStats(
-    _request: Parameters<CollectiblesApiClient['getPackTypeStats']>[0],
-  ): ReturnType<CollectiblesApiClient['getPackTypeStats']> {
-    return fixture.packStats;
+  async getPackType({
+    packType,
+  }: Parameters<CollectiblesApiClient['getPackType']>[0]): ReturnType<
+    CollectiblesApiClient['getPackType']
+  > {
+    const item = fixture.catalogue.items.find(
+      ({ pack }) => pack.packType === packType,
+    );
+    if (!item) throw new HttpError(404, 'Pack type not found');
+    return item.pack;
+  }
+
+  async getPackTypeStats({
+    packType,
+  }: Parameters<CollectiblesApiClient['getPackTypeStats']>[0]): ReturnType<
+    CollectiblesApiClient['getPackTypeStats']
+  > {
+    return packStats.get(packType) ?? fixture.packStats.empty;
   }
 
   async getPacks(

@@ -48,3 +48,7 @@ export {
   MINIMUM_DEPOSIT_USD,
 } from './deposit/checkDepositPlan';
 export { toUsdcBaseUnits } from './deposit/usdcTransfer';
+export {
+  verifyKalshiDepositSignature,
+  type KalshiDepositSignatureVerification,
+} from './deposit/verifyKalshiDepositSignature';

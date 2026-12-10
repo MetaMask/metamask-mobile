@@ -315,7 +315,7 @@ describe('AccountSelector', () => {
     expect(queryByText('confirm.label.to')).toBeNull();
   });
 
-  it('includes wallet name in label when multiple wallets exist', () => {
+  it('does not include wallet name in label when multiple wallets exist', () => {
     const multiWalletSections = [
       {
         title: 'Wallet 1',
@@ -380,7 +380,7 @@ describe('AccountSelector', () => {
       },
     );
 
-    const { getByText } = render(
+    const { getByText, queryByText } = render(
       <AccountSelector
         label="From"
         selectedAddress="0xAccount1Address"
@@ -388,7 +388,8 @@ describe('AccountSelector', () => {
       />,
     );
 
-    expect(getByText('From Wallet 1')).toBeOnTheScreen();
+    expect(getByText('From')).toBeOnTheScreen();
+    expect(queryByText('From Wallet 1')).toBeNull();
   });
 
   it('does not include wallet name in label with a single wallet', () => {

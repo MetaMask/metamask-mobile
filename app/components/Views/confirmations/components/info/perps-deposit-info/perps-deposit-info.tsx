@@ -18,6 +18,18 @@ import {
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { isLighterAccountCreationDeposit } from '../../../temp-lighter/lighter-usdc-deposit';
 
+const MainnetUsdcRegistration = (): null => {
+  useAddToken({
+    chainId: CHAIN_IDS.MAINNET,
+    decimals: MAINNET_USDC.decimals,
+    name: MAINNET_USDC.name,
+    symbol: MAINNET_USDC.symbol,
+    tokenAddress: MAINNET_USDC.address,
+  });
+
+  return null;
+};
+
 export function PerpsDepositInfo() {
   const { payWithOption } = useParams<ConfirmationParams>({});
   const transactionMeta = useTransactionMetadataRequest();
@@ -37,18 +49,16 @@ export function PerpsDepositInfo() {
     tokenAddress: ARBITRUM_USDC.address,
   });
 
-  useAddToken({
-    chainId: CHAIN_IDS.MAINNET,
-    decimals: MAINNET_USDC.decimals,
-    enabled: transactionMeta?.chainId === CHAIN_IDS.MAINNET,
-    name: MAINNET_USDC.name,
-    symbol: MAINNET_USDC.symbol,
-    tokenAddress: MAINNET_USDC.address,
-  });
-
   // The first deposit into Lighter creates the account, so it offers 90%
   // instead of Max for every token.
   const hasMax = !isLighterAccountCreationDeposit(transactionMeta);
 
-  return <CustomAmountInfo currency={PERPS_CURRENCY} hasMax={hasMax} />;
+  return (
+    <>
+      {transactionMeta?.chainId === CHAIN_IDS.MAINNET && (
+        <MainnetUsdcRegistration />
+      )}
+      <CustomAmountInfo currency={PERPS_CURRENCY} hasMax={hasMax} />
+    </>
+  );
 }

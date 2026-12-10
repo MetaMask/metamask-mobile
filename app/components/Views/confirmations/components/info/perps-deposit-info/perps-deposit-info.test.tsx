@@ -88,14 +88,13 @@ describe('PerpsDepositInfo', () => {
     expect(mockUseAddToken).toHaveBeenCalledWith({
       chainId: CHAIN_IDS.MAINNET,
       decimals: MAINNET_USDC.decimals,
-      enabled: true,
       name: MAINNET_USDC.name,
       symbol: MAINNET_USDC.symbol,
       tokenAddress: MAINNET_USDC.address,
     });
   });
 
-  it('disables mainnet USDC registration when the transaction does not target mainnet', () => {
+  it('does not register mainnet USDC when the transaction does not target mainnet', () => {
     mockUseTransactionMetadataRequest.mockReturnValue({
       chainId: CHAIN_IDS.ARBITRUM,
       type: TransactionType.perpsDeposit,
@@ -104,14 +103,10 @@ describe('PerpsDepositInfo', () => {
 
     render(<PerpsDepositInfo />);
 
-    expect(mockUseAddToken).toHaveBeenCalledWith({
-      chainId: CHAIN_IDS.MAINNET,
-      decimals: MAINNET_USDC.decimals,
-      enabled: false,
-      name: MAINNET_USDC.name,
-      symbol: MAINNET_USDC.symbol,
-      tokenAddress: MAINNET_USDC.address,
-    });
+    expect(mockUseAddToken).toHaveBeenCalledTimes(1);
+    expect(mockUseAddToken).not.toHaveBeenCalledWith(
+      expect.objectContaining({ chainId: CHAIN_IDS.MAINNET }),
+    );
   });
 
   it('renders CustomAmountInfo with perps currency', () => {

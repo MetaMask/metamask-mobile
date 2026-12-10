@@ -44,7 +44,6 @@ const NAME_MOCK = 'Test Token';
 
 async function runHook({
   assetsPrice,
-  enabled,
   existingTokens,
 }: {
   assetsPrice?: Record<
@@ -56,7 +55,6 @@ async function runHook({
       usdPrice: number;
     }
   >;
-  enabled?: boolean;
   existingTokens?: Partial<Token>[];
 } = {}) {
   (selectTokensByChainIdAndAddress as unknown as jest.Mock).mockReturnValue(
@@ -68,7 +66,6 @@ async function runHook({
       useAddToken({
         chainId: CHAIN_ID_MOCK,
         decimals: DECIMALS_MOCK,
-        enabled,
         name: NAME_MOCK,
         symbol: SYMBOL_MOCK,
         tokenAddress: TOKEN_ADDRESS_MOCK,
@@ -164,13 +161,6 @@ describe('useAddToken', () => {
     expect(mockSyncAssetsPrices).toHaveBeenCalledWith([
       `eip155:1/erc20:${TOKEN_ADDRESS_MOCK}`,
     ]);
-  });
-
-  it('does not add token or sync price when disabled', async () => {
-    await runHook({ enabled: false });
-
-    expect(mockAddCustomAsset).not.toHaveBeenCalled();
-    expect(mockSyncAssetsPrices).not.toHaveBeenCalled();
   });
 
   it('does not call addCustomAsset when there is no selected EVM account', async () => {
