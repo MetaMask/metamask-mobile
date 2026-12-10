@@ -2,7 +2,11 @@ import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import Engine from '../../../core/Engine';
 import { selectOnboardingAccountType } from '../../../selectors/onboarding';
+import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
+import OAuthService from '../../../core/OAuthService/OAuthService';
+import { ensureError } from '../../errorUtils';
+import Logger from '../../Logger';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../analytics/AnalyticsEventBuilder';
 import { analytics } from '../../analytics/analytics';
@@ -17,6 +21,9 @@ export function useEnableMarketingConsent({
 }: UseEnableMarketingConsentOptions) {
   const hasMarketingConsent = useSelector(
     selectDataCollectionForMarketingEnabled,
+  );
+  const isSeedlessOnboardingLoginFlow = useSelector(
+    selectSeedlessOnboardingLoginFlow,
   );
   const accountType = useSelector(selectOnboardingAccountType);
 
@@ -51,7 +58,21 @@ export function useEnableMarketingConsent({
           .build(),
       );
     }
-  }, [accountType, hasMarketingConsent, metricsOptInLocation]);
+
+    if (isSeedlessOnboardingLoginFlow) {
+      // Social-login wallets also store marketing opt-in server-side so the
+      // auth service can create the HubSpot contact for email marketing.
+      // A failed sync keeps the local decision; only reads are dropped.
+      OAuthService.updateMarketingOptInStatus(true).catch((error) => {
+        Logger.error(ensureError(error));
+      });
+    }
+  }, [
+    accountType,
+    hasMarketingConsent,
+    isSeedlessOnboardingLoginFlow,
+    metricsOptInLocation,
+  ]);
 
   return { enableMarketingConsent };
 }

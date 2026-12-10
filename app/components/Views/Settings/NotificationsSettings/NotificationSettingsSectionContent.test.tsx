@@ -21,6 +21,7 @@ import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEvent
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
+import OAuthService from '../../../../core/OAuthService/OAuthService';
 import { updateBgState } from '../../../../core/redux/slices/engine';
 import type {
   NotificationPreferences,
@@ -37,6 +38,9 @@ const mockEngineState: {
   AnalyticsController?: ReturnType<
     typeof analyticsControllerWithMarketingConsent
   >;
+  SeedlessOnboardingController?: {
+    vault?: string;
+  };
 } = {};
 jest.mock('../../../../core/Engine', () => ({
   controllerMessenger: {
@@ -44,6 +48,13 @@ jest.mock('../../../../core/Engine', () => ({
   },
   get state() {
     return mockEngineState;
+  },
+}));
+
+jest.mock('../../../../core/OAuthService/OAuthService', () => ({
+  __esModule: true,
+  default: {
+    updateMarketingOptInStatus: jest.fn(),
   },
 }));
 
@@ -153,19 +164,43 @@ const renderContent = (
   props: Partial<
     React.ComponentProps<typeof NotificationSettingsSectionContent>
   > = {},
-  { hasMarketingConsent = false }: { hasMarketingConsent?: boolean } = {},
-) =>
-  renderWithProvider(
+  {
+    hasMarketingConsent = false,
+    isSeedlessOnboardingLoginFlow = false,
+  }: {
+    hasMarketingConsent?: boolean;
+    isSeedlessOnboardingLoginFlow?: boolean;
+  } = {},
+) => {
+  const baseEngine = engineWithMarketingConsent(hasMarketingConsent);
+  return renderWithProvider(
     <NotificationSettingsSectionContent type="priceAlerts" {...props} />,
-    { state: { engine: engineWithMarketingConsent(hasMarketingConsent) } },
+    {
+      state: {
+        engine: {
+          ...baseEngine,
+          backgroundState: {
+            ...baseEngine.backgroundState,
+            SeedlessOnboardingController: {
+              vault: isSeedlessOnboardingLoginFlow ? 'vault' : undefined,
+            },
+          },
+        },
+      },
+    },
   );
+};
 
 describe('NotificationSettingsSectionContent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     delete mockEngineState.AnalyticsController;
+    delete mockEngineState.SeedlessOnboardingController;
     mockUpdateSectionChannel.mockResolvedValue(undefined);
     mockMessengerCall.mockResolvedValue(undefined);
+    jest
+      .mocked(OAuthService.updateMarketingOptInStatus)
+      .mockResolvedValue(undefined);
     mockIsAnalyticsEnabled.mockReturnValue(true);
     mockHasEnabledAccount = true;
     mockIsPushPermissionMissing = false;
@@ -735,6 +770,120 @@ describe('NotificationSettingsSectionContent', () => {
         false,
       );
       expect(mockMessengerCall).not.toHaveBeenCalled();
+    });
+
+    it('syncs opt-in to the OAuth backend only after confirming the sheet for social login users', async () => {
+      renderContent(
+        { type: 'marketing' },
+        { isSeedlessOnboardingLoginFlow: true },
+      );
+
+      await act(async () => {
+        fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
+      });
+
+      expect(
+        screen.getByTestId(MARKETING_CONSENT_SHEET_TEST_ID),
+      ).toBeOnTheScreen();
+      expect(OAuthService.updateMarketingOptInStatus).not.toHaveBeenCalled();
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-confirm`),
+        );
+      });
+
+      await waitFor(() => {
+        expect(mockUpdateSectionChannel).toHaveBeenCalledTimes(1);
+      });
+      expect(mockMessengerCall).toHaveBeenCalledWith(
+        SET_MARKETING_CONSENT_ACTION,
+        true,
+      );
+      expect(OAuthService.updateMarketingOptInStatus).toHaveBeenCalledTimes(1);
+      expect(OAuthService.updateMarketingOptInStatus).toHaveBeenCalledWith(
+        true,
+      );
+    });
+
+    it('does not sync to the OAuth backend for non-social-login users or when AUS fails', async () => {
+      await turnMarketingChannelOn(PUSH_TOGGLE);
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-confirm`),
+        );
+      });
+      await waitFor(() => {
+        expect(mockUpdateSectionChannel).toHaveBeenCalledTimes(1);
+      });
+      expect(OAuthService.updateMarketingOptInStatus).not.toHaveBeenCalled();
+
+      jest.clearAllMocks();
+      mockMessengerCall.mockRejectedValueOnce(new Error('AUS error'));
+      renderContent(
+        { type: 'marketing' },
+        { isSeedlessOnboardingLoginFlow: true },
+      );
+
+      await act(async () => {
+        fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
+      });
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-confirm`),
+        );
+      });
+
+      expect(
+        await screen.findByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-error`),
+      ).toBeOnTheScreen();
+      expect(OAuthService.updateMarketingOptInStatus).not.toHaveBeenCalled();
+    });
+
+    it('closes the sheet, turns on the channel, and logs when the OAuth backend sync fails', async () => {
+      const syncError = new Error('sync failed');
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockResolvedValue(undefined);
+      jest
+        .mocked(OAuthService.updateMarketingOptInStatus)
+        .mockRejectedValueOnce(syncError);
+      try {
+        renderContent(
+          { type: 'marketing' },
+          { isSeedlessOnboardingLoginFlow: true },
+        );
+
+        await act(async () => {
+          fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
+        });
+        await act(async () => {
+          fireEvent.press(
+            screen.getByTestId(`${MARKETING_CONSENT_SHEET_TEST_ID}-confirm`),
+          );
+        });
+
+        await waitFor(() => {
+          expect(mockUpdateSectionChannel).toHaveBeenCalledWith(
+            'marketing',
+            'pushNotificationsEnabled',
+            true,
+          );
+          expect(loggerErrorSpy).toHaveBeenCalledWith(syncError);
+        });
+        expect(
+          screen.queryByTestId(MARKETING_CONSENT_SHEET_TEST_ID),
+        ).not.toBeOnTheScreen();
+        expect(mockMessengerCall).toHaveBeenCalledWith(
+          SET_MARKETING_CONSENT_ACTION,
+          true,
+        );
+        expect(mockIdentify).toHaveBeenCalledWith({
+          has_marketing_consent: true,
+        });
+      } finally {
+        loggerErrorSpy.mockRestore();
+      }
     });
   });
   describe('push permission warning', () => {

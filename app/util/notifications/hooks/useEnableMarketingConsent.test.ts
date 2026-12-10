@@ -1,5 +1,7 @@
 import { act } from '@testing-library/react-native';
 
+import OAuthService from '../../../core/OAuthService/OAuthService';
+import Logger from '../../Logger';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { AccountType } from '../../../constants/onboarding';
 import { UserProfileProperty } from '../../metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
@@ -24,12 +26,21 @@ jest.mock('../../analytics/analytics', () => ({
   },
 }));
 
+jest.mock('../../../core/OAuthService/OAuthService', () => ({
+  __esModule: true,
+  default: {
+    updateMarketingOptInStatus: jest.fn(),
+  },
+}));
+
 const renderUseEnableMarketingConsent = ({
   accountType = AccountType.MetamaskGoogle,
   hasMarketingConsent = false,
+  isSeedlessOnboardingLoginFlow = false,
 }: {
   accountType?: AccountType;
   hasMarketingConsent?: boolean;
+  isSeedlessOnboardingLoginFlow?: boolean;
 } = {}) =>
   renderHookWithProvider(
     () =>
@@ -42,6 +53,9 @@ const renderUseEnableMarketingConsent = ({
           backgroundState: {
             AnalyticsController:
               analyticsControllerWithMarketingConsent(hasMarketingConsent),
+            SeedlessOnboardingController: {
+              vault: isSeedlessOnboardingLoginFlow ? 'vault' : undefined,
+            },
           },
         },
         onboarding: {
@@ -52,11 +66,21 @@ const renderUseEnableMarketingConsent = ({
   );
 
 describe('useEnableMarketingConsent', () => {
+  let loggerErrorSpy: jest.SpyInstance;
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockMessengerCall.mockResolvedValue(undefined);
     jest.mocked(analytics.isEnabled).mockReturnValue(false);
     jest.mocked(analytics.optIn).mockResolvedValue(undefined);
+    jest
+      .mocked(OAuthService.updateMarketingOptInStatus)
+      .mockResolvedValue(undefined);
+    loggerErrorSpy = jest.spyOn(Logger, 'error').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    loggerErrorSpy.mockRestore();
   });
 
   it('records marketing consent when MetaMetrics is off, without turning MetaMetrics on and without sending signals', async () => {
@@ -141,10 +165,12 @@ describe('useEnableMarketingConsent', () => {
     );
   });
 
-  it('does not send analytics signals when saving marketing consent fails', async () => {
+  it('does not send analytics signals or sync to OAuth when saving marketing consent fails', async () => {
     mockMessengerCall.mockRejectedValueOnce(new Error('AUS error'));
     jest.mocked(analytics.isEnabled).mockReturnValue(true);
-    const { result } = renderUseEnableMarketingConsent();
+    const { result } = renderUseEnableMarketingConsent({
+      isSeedlessOnboardingLoginFlow: true,
+    });
 
     await expect(
       act(async () => {
@@ -154,6 +180,7 @@ describe('useEnableMarketingConsent', () => {
 
     expect(analytics.identify).not.toHaveBeenCalled();
     expect(analytics.trackEvent).not.toHaveBeenCalled();
+    expect(OAuthService.updateMarketingOptInStatus).not.toHaveBeenCalled();
   });
 
   it('does nothing when marketing consent is already enabled', async () => {
@@ -169,5 +196,51 @@ describe('useEnableMarketingConsent', () => {
     expect(mockMessengerCall).not.toHaveBeenCalled();
     expect(analytics.identify).not.toHaveBeenCalled();
     expect(analytics.trackEvent).not.toHaveBeenCalled();
+    expect(OAuthService.updateMarketingOptInStatus).not.toHaveBeenCalled();
+  });
+
+  it('stores marketing consent locally and posts it to the OAuth backend for seedless users', async () => {
+    jest.mocked(analytics.isEnabled).mockReturnValue(true);
+    const { result } = renderUseEnableMarketingConsent({
+      isSeedlessOnboardingLoginFlow: true,
+    });
+
+    await act(async () => {
+      await result.current.enableMarketingConsent();
+    });
+
+    expect(mockMessengerCall).toHaveBeenCalledWith(
+      'MarketingConsentSyncService:setMarketingConsent',
+      true,
+    );
+    expect(analytics.identify).toHaveBeenCalledWith({
+      [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
+    });
+    expect(OAuthService.updateMarketingOptInStatus).toHaveBeenCalledTimes(1);
+    expect(OAuthService.updateMarketingOptInStatus).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps the local marketing consent and logs when the OAuth backend sync fails', async () => {
+    jest.mocked(analytics.isEnabled).mockReturnValue(true);
+    const syncError = new Error('sync failed');
+    jest
+      .mocked(OAuthService.updateMarketingOptInStatus)
+      .mockRejectedValue(syncError);
+    const { result } = renderUseEnableMarketingConsent({
+      isSeedlessOnboardingLoginFlow: true,
+    });
+
+    await act(async () => {
+      await result.current.enableMarketingConsent();
+    });
+
+    expect(mockMessengerCall).toHaveBeenCalledWith(
+      'MarketingConsentSyncService:setMarketingConsent',
+      true,
+    );
+    expect(analytics.identify).toHaveBeenCalledWith({
+      [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
+    });
+    expect(loggerErrorSpy).toHaveBeenCalledWith(syncError);
   });
 });

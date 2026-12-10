@@ -30,16 +30,20 @@
  *     and clear attribution when consent is revoked
  *   - A real Redux store built from the real `security`, `engine`, and
  *     `attribution` reducers
+ *   - `OAuthService` singleton — `updateMarketingOptInStatus` (real fetch +
+ *     token handling for social-login HubSpot contact sync alongside AUS)
  *
  * MOCKED (the I/O boundary + documented app-shell glue — never real network):
  *   - `platformAdapter` — Segment/Braze HTTP delivery, the controller's
  *     network boundary
+ *   - `global fetch` — the auth-server marketing opt-in POST API
  *   - `AuthenticatedUserStorageService` messenger actions
  *     (`invalidateQueries`, `getMarketingConsent`, `putMarketingConsent`,
  *     `getNotificationPreferences`, `putNotificationPreferences`)
  *   - `AuthenticationController:getState` and `KeyringController:getState`
  *     messenger actions
  *   - `app/core/Engine/Engine` (+ its index re-export) — Engine shim:
+ *     `context.SeedlessOnboardingController.getAccessToken` (OAuth token I/O),
  *     `controllerMessenger`, `state` (the Engine state read behind
  *     `analytics.isEnabled()` and `updateBgState`)
  *   - `app/store` — the app store singleton is not constructible in jest;
@@ -94,6 +98,11 @@ import securityReducer, {
   initialState as securityInitialState,
 } from '../../../../app/reducers/security';
 import { SecuritySettingsState } from '../../../../app/actions/security/state';
+import OAuthService from '../../../../app/core/OAuthService/OAuthService';
+import {
+  AuthServerUrl,
+  AUTH_SERVER_MARKETING_OPT_IN_PATH,
+} from '../../../../app/core/OAuthService/OAuthLoginHandlers/constants';
 import type { AnalyticsHelper } from '../../../../app/util/analytics/analytics';
 
 type WatchMarketingAttributionOnConsentChange =
@@ -109,7 +118,12 @@ type MarketingConsentHarnessRootMessenger = Messenger<
   any
 >;
 
+interface SeedlessOnboardingContextShim {
+  getAccessToken: jest.Mock;
+}
+
 interface MarketingConsentEngineShim {
+  context: Record<string, SeedlessOnboardingContextShim>;
   controllerMessenger: MarketingConsentHarnessRootMessenger | null;
   analyticsController: AnalyticsController | null;
   readonly state: Record<string, unknown>;
@@ -121,6 +135,11 @@ interface MarketingConsentEngineShim {
  * build that is under test.
  */
 const mockEngineShim: MarketingConsentEngineShim = {
+  context: {
+    SeedlessOnboardingController: {
+      getAccessToken: jest.fn(),
+    },
+  },
   controllerMessenger: null,
   analyticsController: null,
   get state() {
@@ -138,6 +157,9 @@ const mockStoreHolder: { store: MarketingConsentStore | null } = {
 jest.mock('../../../../app/core/Engine/Engine', () => ({
   __esModule: true,
   default: {
+    get context() {
+      return mockEngineShim.context;
+    },
     get controllerMessenger() {
       return mockEngineShim.controllerMessenger;
     },
@@ -150,6 +172,9 @@ jest.mock('../../../../app/core/Engine/Engine', () => ({
 jest.mock('../../../../app/core/Engine', () => ({
   __esModule: true,
   default: {
+    get context() {
+      return mockEngineShim.context;
+    },
     get controllerMessenger() {
       return mockEngineShim.controllerMessenger;
     },
@@ -175,6 +200,19 @@ jest.mock('../../../../app/util/analytics/analyticsId', () => ({
 
 /** Valid UUIDv4 analytics identity for the harness controller. */
 export const HARNESS_ANALYTICS_ID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+export const HARNESS_SEEDLESS_ACCESS_TOKEN = 'harness-seedless-access-token';
+export const AUTH_SERVER_MARKETING_OPT_IN_URL = `${AuthServerUrl}${AUTH_SERVER_MARKETING_OPT_IN_PATH}`;
+
+export interface RecordedFetchCall {
+  url: string;
+  method: string;
+  headers: HeadersInit | undefined;
+  body: string;
+}
+
+export interface AuthServerResponseOverride {
+  postStatus?: number;
+}
 
 export interface PlatformAdapterMocks {
   track: jest.Mock;
@@ -213,6 +251,8 @@ export interface MarketingConsentHarnessOptions {
   isSignedIn?: boolean;
   /** Whether the keyring is unlocked (default true). */
   isUnlocked?: boolean;
+  /** Access token the shimmed seedless context returns. */
+  seedlessAccessToken?: string;
 }
 
 export interface MarketingConsentHarness {
@@ -222,12 +262,48 @@ export interface MarketingConsentHarness {
   rootMessenger: MarketingConsentHarnessRootMessenger;
   /** The real app analytics entry point, bound to this build. */
   analytics: AnalyticsHelper;
+  /** The real OAuthService singleton (social-login HubSpot consent sync). */
+  oauthService: typeof OAuthService;
   store: MarketingConsentStore;
+  /** Recorded `fetch` calls to the auth-server marketing opt-in endpoint. */
+  marketingOptInCalls: () => RecordedFetchCall[];
+  setAuthServerResponse: (override: AuthServerResponseOverride) => void;
   waitFor: (condition: () => boolean, timeoutMs?: number) => Promise<void>;
   mocks: {
     platformAdapter: PlatformAdapterMocks;
     aus: AusMocks;
+    fetch: jest.Mock;
+    getAccessToken: jest.Mock;
   };
+}
+
+function httpResponse({
+  status = 200,
+  json = {},
+}: {
+  status?: number;
+  json?: unknown;
+}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => json,
+    text: async () => JSON.stringify(json),
+  };
+}
+
+function toUrlString(input: unknown): string {
+  if (typeof input === 'string') {
+    return input;
+  }
+  if (input instanceof URL) {
+    return input.href;
+  }
+  if (typeof input === 'object' && input !== null && 'url' in input) {
+    const candidate = (input as { url?: unknown }).url;
+    return typeof candidate === 'string' ? candidate : '';
+  }
+  return '';
 }
 
 export async function buildMarketingConsentHarness(
@@ -354,6 +430,28 @@ export async function buildMarketingConsentHarness(
   // --- App-shell glue installation ----------------------------------------
   mockEngineShim.controllerMessenger = rootMessenger;
   mockEngineShim.analyticsController = analyticsController;
+  mockEngineShim.context.SeedlessOnboardingController.getAccessToken = jest
+    .fn()
+    .mockResolvedValue(
+      options.seedlessAccessToken ?? HARNESS_SEEDLESS_ACCESS_TOKEN,
+    );
+
+  // --- Auth-server HTTP boundary ------------------------------------------
+  const authServerResponse = {
+    postStatus: 200,
+  };
+
+  const fetchMock = jest.fn(async (input: unknown, init?: RequestInit) => {
+    const url = toUrlString(input);
+    if (
+      url.includes(AUTH_SERVER_MARKETING_OPT_IN_PATH) &&
+      (init?.method ?? 'GET') === 'POST'
+    ) {
+      return httpResponse({ status: authServerResponse.postStatus });
+    }
+    return httpResponse({});
+  });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
 
   // --- Fresh app analytics singleton + sagas for this build ---------------
   let freshAnalytics!: AnalyticsHelper;
@@ -380,6 +478,28 @@ export async function buildMarketingConsentHarness(
   sagaMiddleware.run(consentWatcher);
   sagaMiddleware.run(controllerConsentWatcher);
 
+  const marketingOptInCalls = () =>
+    (fetchMock.mock.calls as unknown as [string, RequestInit?][]).reduce(
+      (calls: RecordedFetchCall[], [url, requestInit]) => {
+        const requestUrl = toUrlString(url);
+        if (!requestUrl.includes(AUTH_SERVER_MARKETING_OPT_IN_PATH)) {
+          return calls;
+        }
+        const resolvedInit = requestInit ?? {};
+        return [
+          ...calls,
+          {
+            url: requestUrl,
+            method: resolvedInit.method ?? 'GET',
+            headers: resolvedInit.headers,
+            body:
+              typeof resolvedInit.body === 'string' ? resolvedInit.body : '',
+          },
+        ];
+      },
+      [],
+    );
+
   const waitFor = async (condition: () => boolean, timeoutMs = 5000) => {
     const deadline = Date.now() + timeoutMs;
     while (!condition()) {
@@ -396,11 +516,21 @@ export async function buildMarketingConsentHarness(
     controllerMessenger,
     rootMessenger,
     analytics: freshAnalytics,
+    oauthService: OAuthService,
     store: reduxStore as unknown as MarketingConsentStore,
+    marketingOptInCalls,
+    setAuthServerResponse: (override: AuthServerResponseOverride) => {
+      if (override.postStatus !== undefined) {
+        authServerResponse.postStatus = override.postStatus;
+      }
+    },
     waitFor,
     mocks: {
       platformAdapter,
       aus: ausMocks,
+      fetch: fetchMock,
+      getAccessToken:
+        mockEngineShim.context.SeedlessOnboardingController.getAccessToken,
     },
   };
 }
