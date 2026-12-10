@@ -1401,6 +1401,11 @@ class OrderStreamChannel extends StreamChannel<Order[] | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrders({
+      onReset: () => {
+        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
+        this.cache.set('orders', this.getClearedData());
+        this.notifyClearedSubscribers();
+      },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
           this.notifyError(error, sourceProviderId);
@@ -1648,6 +1653,11 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToPositions({
+      onReset: () => {
+        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
+        this.cache.set('positions', this.getClearedData());
+        this.notifyClearedSubscribers();
+      },
       callback: (positions: Position[]) => {
         if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
           return;
@@ -1853,6 +1863,11 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrderFills({
+      onReset: () => {
+        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
+        this.cache.set('fills', this.getClearedData());
+        this.notifyClearedSubscribers();
+      },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
           this.notifyError(error, sourceProviderId);

@@ -7158,6 +7158,61 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
     });
   });
 
+  it('clears positions, orders and fills on reset without replaying throttled data', () => {
+    const subscribeToFills = jest.fn().mockReturnValue(jest.fn());
+    mockEngine.context.PerpsController.subscribeToOrderFills = subscribeToFills;
+    const onOrders = jest.fn();
+    const onPositions = jest.fn();
+    const onFills = jest.fn();
+    testStreamManager.orders.subscribe({
+      callback: onOrders,
+      throttleMs: 1000,
+    });
+    testStreamManager.positions.subscribe({
+      callback: onPositions,
+      throttleMs: 1000,
+    });
+    testStreamManager.fills.subscribe({ callback: onFills, throttleMs: 1000 });
+    const [orders] = mockSubscribeToOrders.mock.calls[0];
+    const [positions] = mockSubscribeToPositions.mock.calls[0];
+    const [fills] = subscribeToFills.mock.calls[0];
+    const order = { orderId: 'old-order' };
+    const position = { symbol: 'BTC', size: '1' };
+    const fill = { orderId: 'old-fill', timestamp: 1 };
+
+    orders.callback([order]);
+    positions.callback([position]);
+    fills.callback([fill], true);
+    expect(onOrders).toHaveBeenLastCalledWith([order]);
+    expect(onPositions).toHaveBeenLastCalledWith([position]);
+    expect(onFills).toHaveBeenLastCalledWith([fill]);
+    orders.callback([{ ...order, orderId: 'queued-order' }]);
+    positions.callback([{ ...position, size: '2' }]);
+    fills.callback([{ ...fill, timestamp: 2 }], true);
+
+    orders.onReset?.();
+    positions.onReset?.();
+    fills.onReset?.();
+
+    expect(onOrders).toHaveBeenLastCalledWith(null);
+    expect(onPositions).toHaveBeenLastCalledWith(null);
+    expect(onFills).toHaveBeenLastCalledWith([]);
+    expect(testStreamManager.orders.getSnapshot()).toBeNull();
+    expect(testStreamManager.positions.getSnapshot()).toBeNull();
+    expect(testStreamManager.fills.getSnapshot()).toEqual([]);
+    jest.advanceTimersByTime(1000);
+    expect(onOrders).toHaveBeenLastCalledWith(null);
+    expect(onPositions).toHaveBeenLastCalledWith(null);
+    expect(onFills).toHaveBeenLastCalledWith([]);
+
+    orders.callback([order]);
+    positions.callback([position]);
+    fills.callback([fill], true);
+    expect(onOrders).toHaveBeenLastCalledWith([order]);
+    expect(onPositions).toHaveBeenLastCalledWith([position]);
+    expect(onFills).toHaveBeenLastCalledWith([fill]);
+  });
+
   describe('AccountStreamChannel per-venue view', () => {
     it('captures the aggregate metadata second argument', () => {
       const accountCallback = jest.fn();
