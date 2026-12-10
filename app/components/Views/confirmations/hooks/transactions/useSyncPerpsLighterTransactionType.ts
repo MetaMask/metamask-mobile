@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { useSelector } from 'react-redux';
 import {
+  type ExchangeAccountStatus,
   InitializationState,
   PERPS_ERROR_CODES,
 } from '@metamask/perps-controller';
@@ -21,10 +22,17 @@ import Engine from '../../../../../core/Engine';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
 import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
-import { selectPerpsInitializationState } from '../../../../UI/Perps/selectors/perpsController';
+import {
+  selectPerpsInitializationState,
+  selectPerpsNetwork,
+} from '../../../../UI/Perps/selectors/perpsController';
 import { isPerpsErrorCode } from '../../../../UI/Perps/utils/translatePerpsError';
 import type { PerpsReceiveDestination } from '../../components/rows/perps-receive-to-row';
 import type { PerpsWithdrawSource } from '../../components/rows/perps-withdraw-from-row';
+import {
+  getCachedLighterExchangeAccountStatus,
+  getInFlightLighterAccountState,
+} from '../pay/useLighterAccountState';
 import {
   getPerpsWithdrawType,
   perpsTransactionTypeForSelection,
@@ -181,6 +189,32 @@ function releaseAppliedKey(
   }
 }
 
+async function resolveLighterExchangeAccountStatus(
+  selectedAddress: string | undefined,
+  network: string,
+): Promise<ExchangeAccountStatus> {
+  const cached = getCachedLighterExchangeAccountStatus(
+    selectedAddress,
+    network,
+  );
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const inFlight = getInFlightLighterAccountState(selectedAddress, network);
+  if (inFlight) {
+    const accountState = await inFlight;
+    if (accountState?.exchangeAccountStatus !== undefined) {
+      return accountState.exchangeAccountStatus;
+    }
+  }
+
+  return Engine.controllerMessenger.call(
+    'PerpsController:getExchangeAccountStatus',
+    { providerId: 'lighter' },
+  );
+}
+
 /**
  * Logs whether the address has a Lighter account, except while a Lighter
  * deposit lookup owns that log.
@@ -191,6 +225,7 @@ function releaseAppliedKey(
  * @param options.from - Address being checked.
  * @param options.initializationState - PerpsController initialization state.
  * @param options.lookupKeyRef - Last address and selector pair already logged.
+ * @param options.network - Active Perps network (`mainnet` or `testnet`).
  * @param options.selectedAddress - Currently selected wallet address.
  * @param options.source - Withdraw-from choice.
  */
@@ -200,6 +235,7 @@ function logLighterAccountUnlessDepositOwnsIt({
   from,
   initializationState,
   lookupKeyRef,
+  network,
   selectedAddress,
   source,
 }: {
@@ -208,6 +244,7 @@ function logLighterAccountUnlessDepositOwnsIt({
   from: string | undefined;
   initializationState: InitializationState;
   lookupKeyRef: RefObject<string | undefined>;
+  network: string;
   selectedAddress: string | undefined;
   source: PerpsWithdrawSource;
 }): void {
@@ -238,10 +275,7 @@ function logLighterAccountUnlessDepositOwnsIt({
   }
   lookupKeyRef.current = lookupKey;
 
-  Engine.controllerMessenger
-    .call('PerpsController:getExchangeAccountStatus', {
-      providerId: 'lighter',
-    })
+  resolveLighterExchangeAccountStatus(selectedAddress, network)
     .then((status) => {
       Logger.log('Lighter account lookup', {
         address: from,
@@ -329,6 +363,7 @@ async function replaceWithLighterDeposit({
  * @param options.generation - Lookup generation that owns this request.
  * @param options.initializationState - PerpsController initialization state.
  * @param options.lookupGenerationRef - Latest lookup generation.
+ * @param options.network - Active Perps network (`mainnet` or `testnet`).
  * @param options.nextType - Lighter deposit type to create.
  * @param options.requestKey - Key cleared when this request fails.
  * @param options.retryTimerRef - Active retry timer ref.
@@ -341,6 +376,7 @@ function depositMainnetUsdcToLighter({
   generation,
   initializationState,
   lookupGenerationRef,
+  network,
   nextType,
   requestKey,
   retryTimerRef,
@@ -352,6 +388,7 @@ function depositMainnetUsdcToLighter({
   generation: number;
   initializationState: InitializationState;
   lookupGenerationRef: RefObject<number>;
+  network: string;
   nextType: TransactionType;
   requestKey: string;
   retryTimerRef: RefObject<ReturnType<typeof setTimeout> | undefined>;
@@ -445,54 +482,41 @@ function depositMainnetUsdcToLighter({
   };
 
   const runLookup = (): void => {
-    Engine.controllerMessenger
-      .call('PerpsController:getExchangeAccountStatus', {
-        providerId: 'lighter',
-      })
-      .then(
-        (status) => onLookup(status.registered),
-        (error: unknown) => {
-          // Cancelled by unmount or dependency change
-          if (lookupGenerationRef.current !== generation) {
-            return;
-          }
+    resolveLighterExchangeAccountStatus(selectedAddress, network).then(
+      (status) => onLookup(status.registered),
+      (error: unknown) => {
+        // Cancelled by unmount or dependency change
+        if (lookupGenerationRef.current !== generation) {
+          return;
+        }
 
-          if (
-            (isPerpsErrorCode(
-              error,
-              PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED,
-            ) ||
-              isPerpsErrorCode(
-                error,
-                PERPS_ERROR_CODES.CLIENT_REINITIALIZING,
-              )) &&
-            initRetries < MAX_INIT_RETRIES
-          ) {
-            initRetries += 1;
-            scheduleRetry(runLookup, INIT_RETRY_DELAY_MS);
-            return;
-          }
+        if (
+          (isPerpsErrorCode(error, PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED) ||
+            isPerpsErrorCode(error, PERPS_ERROR_CODES.CLIENT_REINITIALIZING)) &&
+          initRetries < MAX_INIT_RETRIES
+        ) {
+          initRetries += 1;
+          scheduleRetry(runLookup, INIT_RETRY_DELAY_MS);
+          return;
+        }
 
-          if (
-            isPerpsErrorCode(
-              error,
-              PERPS_ERROR_CODES.PROVIDER_LIFECYCLE_STALE,
-            ) &&
-            staleRetries < MAX_STALE_RETRIES
-          ) {
-            staleRetries += 1;
-            scheduleRetry(runLookup, 0);
-            return;
-          }
+        if (
+          isPerpsErrorCode(error, PERPS_ERROR_CODES.PROVIDER_LIFECYCLE_STALE) &&
+          staleRetries < MAX_STALE_RETRIES
+        ) {
+          staleRetries += 1;
+          scheduleRetry(runLookup, 0);
+          return;
+        }
 
-          if (!isPerpsErrorCode(error, PERPS_ERROR_CODES.PROVIDER_NOT_FOUND)) {
-            releaseAppliedKey(appliedKeyRef, requestKey);
-          }
-          const lookupError = ensureError(error, LOOKUP_ERROR);
-          LighterLookupState.setError(transactionMeta.id, lookupError);
-          Logger.error(lookupError, LOOKUP_ERROR);
-        },
-      );
+        if (!isPerpsErrorCode(error, PERPS_ERROR_CODES.PROVIDER_NOT_FOUND)) {
+          releaseAppliedKey(appliedKeyRef, requestKey);
+        }
+        const lookupError = ensureError(error, LOOKUP_ERROR);
+        LighterLookupState.setError(transactionMeta.id, lookupError);
+        Logger.error(lookupError, LOOKUP_ERROR);
+      },
+    );
   };
 
   runLookup();
@@ -555,6 +579,7 @@ async function replaceWithSelectedType({
  * @param options - Current selector values from the amount screen.
  * @param options.destination - Receive-to choice.
  * @param options.source - Withdraw-from choice.
+ * @returns Whether a Lighter account lookup is pending for the open confirmation.
  */
 export function useSyncPerpsLighterTransactionType({
   destination,
@@ -562,11 +587,14 @@ export function useSyncPerpsLighterTransactionType({
 }: {
   destination: PerpsReceiveDestination;
   source: PerpsWithdrawSource;
-}): void {
+}): boolean {
   const initializationState = useSelector(selectPerpsInitializationState);
+  const network = useSelector(selectPerpsNetwork);
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const transactionMeta = useTransactionMetadataRequest();
   const transactionId = transactionMeta?.id;
+  const { isPending: isLookupPending } =
+    useLighterAccountLookupState(transactionId);
   const currentType =
     getPerpsWithdrawType(transactionMeta) ?? transactionMeta?.type;
   const appliedKeyRef = useRef<string | undefined>(undefined);
@@ -590,6 +618,7 @@ export function useSyncPerpsLighterTransactionType({
       from: transactionMeta?.txParams?.from,
       initializationState,
       lookupKeyRef,
+      network,
       selectedAddress,
       source,
     });
@@ -597,6 +626,7 @@ export function useSyncPerpsLighterTransactionType({
     currentType,
     destination,
     initializationState,
+    network,
     selectedAddress,
     source,
     transactionMeta?.txParams?.from,
@@ -653,6 +683,7 @@ export function useSyncPerpsLighterTransactionType({
         generation,
         initializationState,
         lookupGenerationRef,
+        network,
         nextType,
         requestKey,
         retryTimerRef,
@@ -675,9 +706,12 @@ export function useSyncPerpsLighterTransactionType({
     currentType,
     destination,
     initializationState,
+    network,
     selectedAddress,
     source,
     transactionId,
     transactionMeta,
   ]);
+
+  return isLookupPending;
 }

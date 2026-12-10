@@ -84,6 +84,7 @@ import {
 import useNavbar from '../../../hooks/ui/useNavbar';
 import { useAddToken } from '../../../hooks/tokens/useAddToken';
 import { PREDICT_CURRENCY } from '../../../constants/predict';
+import { useSyncPerpsLighterTransactionType } from '../../../hooks/transactions/useSyncPerpsLighterTransactionType';
 
 const MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE =
   TransactionType.membershipSubscription;
@@ -225,6 +226,7 @@ jest.mock('../../../hooks/pay/useTransactionPayWithdraw', () => ({
   })),
 }));
 jest.mock('../../../hooks/transactions/useTransactionAccountOverride');
+jest.mock('../../../hooks/transactions/useSyncPerpsLighterTransactionType');
 jest.mock('../../../hooks/pay/useMoneyNoFeeTokens');
 jest.mock('../../../hooks/pay/sections/usePayWithMoneyAccountSection');
 // Reaches the Money Account balance query via `useIsMoneyAccountFlagDefault`,
@@ -549,9 +551,13 @@ describe('CustomAmountInfo', () => {
 
   const useRouteMock = jest.mocked(useRoute);
   const useSnapAmountToMaxMock = jest.mocked(useSnapAmountToMax);
+  const useSyncPerpsLighterTransactionTypeMock = jest.mocked(
+    useSyncPerpsLighterTransactionType,
+  );
 
   beforeEach(() => {
     jest.resetAllMocks();
+    useSyncPerpsLighterTransactionTypeMock.mockReturnValue(false);
 
     useSnapAmountToMaxMock.mockReturnValue({
       isSnapToMax: () => false,
@@ -759,6 +765,24 @@ describe('CustomAmountInfo', () => {
       rerender(createDeferredCustomAmountInfo({}, 'next-transaction'));
 
       expect(useAutomaticTransactionPayToken).not.toHaveBeenCalled();
+    });
+
+    it('holds deferred initialization while a Lighter transaction switch is pending', () => {
+      useSyncPerpsLighterTransactionTypeMock.mockReturnValue(true);
+
+      const { rerender } = renderDeferred();
+      completeFirstFrame();
+
+      expect(useAutomaticTransactionPayToken).not.toHaveBeenCalled();
+      expect(useTransactionPayMetrics).not.toHaveBeenCalled();
+      expect(useTransactionPayPostQuote).not.toHaveBeenCalled();
+
+      useSyncPerpsLighterTransactionTypeMock.mockReturnValue(false);
+      rerender(createDeferredCustomAmountInfo());
+
+      expect(useAutomaticTransactionPayToken).toHaveBeenCalled();
+      expect(useTransactionPayMetrics).toHaveBeenCalled();
+      expect(useTransactionPayPostQuote).toHaveBeenCalled();
     });
   });
 

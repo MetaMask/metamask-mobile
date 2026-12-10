@@ -23,6 +23,7 @@ import { parseStandardTokenTransactionData } from '../../utils/transaction';
 import { AlertKeys } from '../../constants/alerts';
 import { Severity } from '../../types/alerts';
 import { useLighterAccountLookupAlert } from '../alerts/useLighterAccountLookupAlert';
+import { useLighterAccountState } from '../pay/useLighterAccountState';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
 import {
   useLighterAccountLookupState,
@@ -444,6 +445,7 @@ describe('useSyncPerpsLighterTransactionType', () => {
           standard: 'erc20',
         },
       ],
+      skipInitialGasEstimate: true,
       type: TransactionType.perpsLighterWithdraw,
     });
   });
@@ -1260,5 +1262,48 @@ describe('useSyncPerpsLighterTransactionType', () => {
 
     expect(mockAddTransaction).not.toHaveBeenCalled();
     expect(mockRejectRequest).not.toHaveBeenCalled();
+  });
+
+  it('reuses cached Lighter exchangeAccountStatus from useLighterAccountState instead of calling getExchangeAccountStatus again', async () => {
+    mockControllerCall.mockResolvedValueOnce({
+      exchangeAccountStatus: { accountIndex: 7, registered: true },
+      marginUsed: '0',
+      returnOnEquity: '0',
+      spendableBalance: '10',
+      totalBalance: '10',
+      unrealizedPnl: '0',
+      withdrawableBalance: '10',
+    });
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const state = createState();
+    const lighterHook = renderHookWithProvider(() => useLighterAccountState(), {
+      state,
+    });
+
+    await waitFor(() => {
+      expect(lighterHook.result.current.status).toBe('ready');
+    });
+
+    renderHookWithProvider(
+      () =>
+        useSyncPerpsLighterTransactionType({
+          destination: 'lighter',
+          source: 'hyperliquid',
+        }),
+      { state },
+    );
+
+    await waitFor(() => {
+      expect(mockAddTransaction).toHaveBeenCalledTimes(1);
+    });
+    expect(mockControllerCall).not.toHaveBeenCalledWith(
+      'PerpsController:getExchangeAccountStatus',
+      expect.anything(),
+    );
+
+    lighterHook.unmount();
   });
 });

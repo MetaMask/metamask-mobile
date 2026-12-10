@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { fireEvent } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
 
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+import { ConfirmationFirstFrameProvider } from '../../../context/confirmation-first-frame-context';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import {
@@ -27,7 +28,8 @@ jest.mock('react-native-device-info', () => ({
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 const mockUseLighterAccountState = jest.fn();
 jest.mock('../../../hooks/pay/useLighterAccountState', () => ({
-  useLighterAccountState: () => mockUseLighterAccountState(),
+  useLighterAccountState: (options: unknown) =>
+    mockUseLighterAccountState(options),
 }));
 const mockUsePerpsLiveAccount = jest.fn();
 jest.mock('../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount', () => ({
@@ -337,5 +339,70 @@ describe('PerpsReceiveToRow', () => {
     fireEvent.press(getByTestId(PerpsReceiveToSelectorsIDs.ROW));
 
     expect(getByText(strings('transactions.unavailable'))).toBeOnTheScreen();
+  });
+
+  it('defers Lighter fallback lookup until after the first frame when Hyperliquid is selected', () => {
+    const frames: FrameRequestCallback[] = [];
+    const rafSpy = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+    jest.spyOn(global, 'cancelAnimationFrame').mockImplementation(jest.fn());
+
+    try {
+      mockUseTransactionMetadataRequest.mockReturnValue({
+        id: 'tx-1',
+        type: TransactionType.perpsDeposit,
+      } as never);
+
+      renderWithProvider(
+        <ConfirmationFirstFrameProvider enabled transactionId="tx-1">
+          <ControlledRow initialDestination="hyperliquid" />
+        </ConfirmationFirstFrameProvider>,
+        {
+          state: {
+            engine: {
+              backgroundState: {
+                ...backgroundState,
+                PerpsController: {
+                  ...backgroundState.PerpsController,
+                  perpsBalances: {},
+                },
+                RemoteFeatureFlagController: {
+                  ...backgroundState.RemoteFeatureFlagController,
+                  remoteFeatureFlags: {
+                    ...backgroundState.RemoteFeatureFlagController
+                      .remoteFeatureFlags,
+                    perpsLighterProviderEnabled: {
+                      enabled: true,
+                      minimumVersion: '0.0.0',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      );
+
+      expect(mockUseLighterAccountState).toHaveBeenLastCalledWith({
+        enabled: false,
+      });
+
+      act(() => frames[0](16));
+      expect(mockUseLighterAccountState).toHaveBeenLastCalledWith({
+        enabled: false,
+      });
+
+      act(() => frames[1](32));
+      expect(mockUseLighterAccountState).toHaveBeenLastCalledWith({
+        enabled: true,
+      });
+    } finally {
+      rafSpy.mockRestore();
+      jest.restoreAllMocks();
+    }
   });
 });

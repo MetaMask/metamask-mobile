@@ -276,6 +276,7 @@ describe('buildRetypedRequest', () => {
       networkClientId: 'arbitrum',
       origin: 'metamask',
       requireApproval: true,
+      skipInitialGasEstimate: true,
       type: TransactionType.perpsLighterWithdraw,
     });
   });
@@ -424,6 +425,7 @@ describe('replacePerpsWithdrawBatch', () => {
           standard: 'erc20',
         },
       ],
+      skipInitialGasEstimate: true,
       transactions: [
         {
           params: { data: transferData(0), to: USDC, value: '0x0' },

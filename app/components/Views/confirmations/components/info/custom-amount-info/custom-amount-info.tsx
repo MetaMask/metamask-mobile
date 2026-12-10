@@ -289,7 +289,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       useState<PerpsReceiveDestination>(initialPerpsProvider);
     const [perpsWithdrawSource, setPerpsWithdrawSource] =
       useState<PerpsWithdrawSource>(initialPerpsProvider);
-    useSyncPerpsLighterTransactionType({
+    const isTransactionSwitchPending = useSyncPerpsLighterTransactionType({
       destination: perpsReceiveDestination,
       source: perpsWithdrawSource,
     });
@@ -772,7 +772,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
             )
           )}
         </Box>
-        {isDeferredInitReady && (
+        {isDeferredInitReady && !isTransactionSwitchPending && (
           <CustomAmountInfoDeferredInit
             autoSelectFiatPayment={autoSelectFiatPayment}
             disablePay={disablePay}
