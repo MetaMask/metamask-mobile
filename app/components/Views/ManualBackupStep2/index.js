@@ -232,7 +232,7 @@ const ManualBackupStep2 = ({
         targetIndex = emptySlotsUpdated[0];
       }
 
-      if (targetIndex === undefined) return;
+      if (targetIndex == null) return;
 
       const newGrid = [...updatedGrid];
       newGrid[targetIndex] = word;
