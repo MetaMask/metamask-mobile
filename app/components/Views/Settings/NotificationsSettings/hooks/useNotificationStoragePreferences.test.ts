@@ -672,4 +672,163 @@ describe('useNotificationStoragePreferences', () => {
     });
     expect(queryCache).toEqual(afterBoth);
   });
+
+  it('preserves a rapid same-field flip while the first write is suspended at cancelQueries', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let resolveFirstCancel: () => void = () => undefined;
+    let resolveSecondCancel: () => void = () => undefined;
+    const firstCancel = new Promise<void>((resolve) => {
+      resolveFirstCancel = resolve;
+    });
+    const secondCancel = new Promise<void>((resolve) => {
+      resolveSecondCancel = resolve;
+    });
+    mockCancelQueries
+      .mockReturnValueOnce(firstCancel)
+      .mockReturnValueOnce(secondCancel);
+
+    let resolveFirstWrite: (saved: NotificationPreferences) => void = () =>
+      undefined;
+    let resolveSecondWrite: (saved: NotificationPreferences) => void = () =>
+      undefined;
+    const firstWrite = new Promise<NotificationPreferences>((resolve) => {
+      resolveFirstWrite = resolve;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((resolve) => {
+      resolveSecondWrite = resolve;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+
+    const afterFirst = buildPreferences({
+      marketing: {
+        inAppNotificationsEnabled: true,
+        pushNotificationsEnabled: false,
+      },
+    });
+    const afterSecond = buildPreferences({
+      marketing: {
+        inAppNotificationsEnabled: false,
+        pushNotificationsEnabled: false,
+      },
+    });
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    act(() => {
+      firstPromise = result.current.updateSectionChannel(
+        'marketing',
+        'inAppNotificationsEnabled',
+        true,
+      );
+      secondPromise = result.current.updateSectionChannel(
+        'marketing',
+        'inAppNotificationsEnabled',
+        false,
+      );
+    });
+    await Promise.resolve();
+
+    expect(mockCancelQueries).toHaveBeenCalledTimes(2);
+    expect(mockUpdateNotificationPreferences).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveFirstCancel();
+      await Promise.resolve();
+    });
+
+    expect(queryCache?.marketing.inAppNotificationsEnabled).toBe(true);
+    expect(mockUpdateNotificationPreferences).toHaveBeenNthCalledWith(1, {
+      marketing: { inAppNotificationsEnabled: true },
+    });
+
+    await act(async () => {
+      resolveSecondCancel();
+      await Promise.resolve();
+    });
+
+    expect(queryCache?.marketing.inAppNotificationsEnabled).toBe(false);
+    expect(mockUpdateNotificationPreferences).toHaveBeenCalledTimes(2);
+    expect(mockUpdateNotificationPreferences).toHaveBeenNthCalledWith(2, {
+      marketing: { inAppNotificationsEnabled: false },
+    });
+
+    await act(async () => {
+      resolveFirstWrite(afterFirst);
+      resolveSecondWrite(afterSecond);
+      await Promise.all([firstPromise, secondPromise]);
+    });
+
+    expect(queryCache).toEqual(afterSecond);
+    expect(queryCache?.marketing.inAppNotificationsEnabled).toBe(false);
+    expect(result.current.isUpdatingPreferences).toBe(false);
+  });
+
+  it('reverts all failed writes to pre-write values when all overlapping writes fail offline and refetch fails', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let rejectFirst: (err: Error) => void = () => undefined;
+    let rejectSecond: (err: Error) => void = () => undefined;
+    const firstWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectSecond = reject;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+    const refetchError = new Error('offline refetch failed');
+    mockInvalidateQueries.mockRejectedValueOnce(refetchError);
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    await act(async () => {
+      firstPromise = result.current
+        .updateSectionChannel('perps', 'pushNotificationsEnabled', false)
+        .catch(() => undefined);
+    });
+    await act(async () => {
+      secondPromise = result.current
+        .updateSectionChannel('marketing', 'inAppNotificationsEnabled', true)
+        .catch(() => undefined);
+    });
+
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(false);
+    expect(queryCache?.marketing.inAppNotificationsEnabled).toBe(true);
+
+    await act(async () => {
+      rejectFirst(new Error('offline write 1'));
+      await firstPromise;
+    });
+
+    // First failed write reverts immediately while second write stays optimistic.
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(true);
+    expect(queryCache?.marketing.inAppNotificationsEnabled).toBe(true);
+
+    await act(async () => {
+      rejectSecond(new Error('offline write 2'));
+      await secondPromise;
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: [GET_ACTION],
+    });
+    expect(Logger.error).toHaveBeenCalledWith(
+      refetchError,
+      'Failed to refresh notification preferences',
+    );
+    expect(queryCache).toEqual(initialPreferences);
+    expect(result.current.isUpdatingPreferences).toBe(false);
+  });
 });

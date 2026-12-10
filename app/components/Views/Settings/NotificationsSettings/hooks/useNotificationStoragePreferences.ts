@@ -122,6 +122,7 @@ export const useNotificationStoragePreferences =
     const [pendingWrites, setPendingWrites] = useState(0);
     const pendingWritesRef = useRef(0);
     const writeSequenceRef = useRef(0);
+    const cancelQueueRef = useRef<Promise<void>>(Promise.resolve());
     // What NotificationServicesController saved last, and whether any update
     // failed, since the last time no update was pending.
     const lastSavedPreferencesRef = useRef<NotificationPreferences | null>(
@@ -175,117 +176,135 @@ export const useNotificationStoragePreferences =
         type: PreferenceType,
         sectionUpdate: NotificationPreferenceSectionUpdate<PreferenceType>,
       ) => {
-        const currentPreferences = getCachedPreferences() ?? data;
-
-        if (!currentPreferences) {
-          Logger.error(
-            new Error(
-              `No notification preferences found when updating ${type} section, enable notifications first`,
-            ),
-          );
-          return;
-        }
-
-        const currentSectionPreferences = currentPreferences[type];
-        const nextSectionPreferences =
-          typeof sectionUpdate === 'function'
-            ? sectionUpdate(currentSectionPreferences)
-            : sectionUpdate;
-        const changedFields = getChangedFields(
-          currentSectionPreferences,
-          nextSectionPreferences,
-        );
-
-        if (Object.keys(changedFields).length === 0) {
-          return;
-        }
-
-        // Cancel in-flight fetches before snapshotting and updating the cache,
-        // so a settling fetch cannot overwrite the optimistic change.
-        writeSequenceRef.current += 1;
-        const sequence = writeSequenceRef.current;
         beginWrite();
-        await queryClient
-          .cancelQueries({ queryKey: QUERY_KEY })
-          .catch((cancelError: unknown) =>
-            Logger.error(cancelError as Error, 'Failed to cancel query'),
-          );
-        const snapshot = getCachedPreferences();
-        queryClient.setQueryData<NotificationPreferencesQueryData>(
-          QUERY_KEY,
-          (current) =>
-            current
-              ? {
-                  ...current,
-                  [type]: { ...current[type], ...changedFields },
-                }
-              : current,
-        );
+        const previousCancel = cancelQueueRef.current;
+        let releaseCancel: () => void = () => undefined;
+        cancelQueueRef.current = new Promise<void>((resolve) => {
+          releaseCancel = resolve;
+        });
 
         try {
-          const saved = await updateNotificationPreferences({
-            [type]: changedFields,
-          });
-          // Keep the result of the latest update, whatever order they settle
-          // in.
-          if (sequence > lastSavedSequenceRef.current) {
-            lastSavedSequenceRef.current = sequence;
-            lastSavedPreferencesRef.current = saved;
-          }
-          // Best-effort: nudge the Social API to refresh its cached copy so
-          // the change is honoured immediately rather than after its cache
-          // TTL. Gated behind the aiSocialAusCacheRefreshEnabled flag so it
-          // only runs once the Social API cache-refresh endpoint is rolled out.
-          // Fire-and-forget — the AUS write above is the source of truth and
-          // has already succeeded, so a failure here must not roll back the
-          // change or surface to the user, hence the swallowed catch.
-          if (isSocialCacheRefreshEnabled) {
-            Engine.controllerMessenger
-              .call(REFRESH_SOCIAL_CACHE_ACTION)
-              .catch((refreshError) => {
-                Logger.error(
-                  refreshError as Error,
-                  'Failed to refresh Social API notification preferences cache',
-                );
-              });
-          }
-        } catch (err) {
-          const snapshotSection = snapshot?.[type];
-          if (pendingWritesRef.current === 1 && snapshotSection) {
+          let changedFields: Partial<NotificationPreferences[PreferenceType]>;
+          let snapshot: NotificationPreferencesQueryData;
+          let sequence: number;
+
+          try {
+            // Cancel in-flight fetches before reading, snapshotting, and
+            // updating the cache, and preserve invocation order across
+            // overlapping calls suspended on cancelQueries.
+            await queryClient
+              .cancelQueries({ queryKey: QUERY_KEY })
+              .catch((cancelError: unknown) =>
+                Logger.error(cancelError as Error, 'Failed to cancel query'),
+              );
+            await previousCancel;
+
+            const currentPreferences = getCachedPreferences() ?? data;
+            if (!currentPreferences) {
+              Logger.error(
+                new Error(
+                  `No notification preferences found when updating ${type} section, enable notifications first`,
+                ),
+              );
+              return;
+            }
+
+            const currentSectionPreferences = currentPreferences[type];
+            const nextSectionPreferences =
+              typeof sectionUpdate === 'function'
+                ? sectionUpdate(currentSectionPreferences)
+                : sectionUpdate;
+            changedFields = getChangedFields(
+              currentSectionPreferences,
+              nextSectionPreferences,
+            );
+
+            if (Object.keys(changedFields).length === 0) {
+              return;
+            }
+
+            writeSequenceRef.current += 1;
+            sequence = writeSequenceRef.current;
+            snapshot = getCachedPreferences();
             queryClient.setQueryData<NotificationPreferencesQueryData>(
               QUERY_KEY,
-              (current) => {
-                if (!current) {
-                  return current;
-                }
-                const currentSection = current[type];
-                if (!currentSection) {
-                  return current;
-                }
-                const revertedFields = getRevertedFields(
-                  currentSection,
-                  snapshotSection,
-                  changedFields,
-                );
-                if (Object.keys(revertedFields).length === 0) {
-                  return current;
-                }
-                return {
-                  ...current,
-                  [type]: {
-                    ...currentSection,
-                    ...revertedFields,
-                  },
-                };
-              },
+              (current) =>
+                current
+                  ? {
+                      ...current,
+                      [type]: { ...current[type], ...changedFields },
+                    }
+                  : current,
             );
+          } finally {
+            releaseCancel();
           }
-          Logger.error(
-            err as Error,
-            'Failed to persist notification preferences',
-          );
-          hadFailedWriteRef.current = true;
-          throw err;
+
+          try {
+            const saved = await updateNotificationPreferences({
+              [type]: changedFields,
+            });
+            // Keep the result of the latest update, whatever order they settle
+            // in.
+            if (sequence > lastSavedSequenceRef.current) {
+              lastSavedSequenceRef.current = sequence;
+              lastSavedPreferencesRef.current = saved;
+            }
+            // Best-effort: nudge the Social API to refresh its cached copy so
+            // the change is honoured immediately rather than after its cache
+            // TTL. Gated behind the aiSocialAusCacheRefreshEnabled flag so it
+            // only runs once the Social API cache-refresh endpoint is rolled out.
+            // Fire-and-forget — the AUS write above is the source of truth and
+            // has already succeeded, so a failure here must not roll back the
+            // change or surface to the user, hence the swallowed catch.
+            if (isSocialCacheRefreshEnabled) {
+              Engine.controllerMessenger
+                .call(REFRESH_SOCIAL_CACHE_ACTION)
+                .catch((refreshError) => {
+                  Logger.error(
+                    refreshError as Error,
+                    'Failed to refresh Social API notification preferences cache',
+                  );
+                });
+            }
+          } catch (err) {
+            const snapshotSection = snapshot?.[type];
+            if (snapshotSection) {
+              queryClient.setQueryData<NotificationPreferencesQueryData>(
+                QUERY_KEY,
+                (current) => {
+                  if (!current) {
+                    return current;
+                  }
+                  const currentSection = current[type];
+                  if (!currentSection) {
+                    return current;
+                  }
+                  const revertedFields = getRevertedFields(
+                    currentSection,
+                    snapshotSection,
+                    changedFields,
+                  );
+                  if (Object.keys(revertedFields).length === 0) {
+                    return current;
+                  }
+                  return {
+                    ...current,
+                    [type]: {
+                      ...currentSection,
+                      ...revertedFields,
+                    },
+                  };
+                },
+              );
+            }
+            Logger.error(
+              err as Error,
+              'Failed to persist notification preferences',
+            );
+            hadFailedWriteRef.current = true;
+            throw err;
+          }
         } finally {
           finishWrite();
         }
