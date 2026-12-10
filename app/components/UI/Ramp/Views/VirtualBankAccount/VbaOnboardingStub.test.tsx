@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import { expectButtonContentWrapperNotCollapsable } from '../../../../../util/test/expectButtonContentWrapperNotCollapsable';
 import VbaOnboardingStub, {
   type VbaOnboardingStubVariant,
   VbaOnboardingStubSelectorsIDs,
@@ -74,6 +75,20 @@ describe('VbaOnboardingStub', () => {
     await waitFor(() => {
       expect(mockOnContinue).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('keeps the continue button content wrapper non-collapsable', () => {
+    const { getByTestId } = renderWithProvider(
+      <VbaOnboardingStub
+        variant="account_provisioning_error"
+        onContinue={mockOnContinue}
+      />,
+    );
+
+    expectButtonContentWrapperNotCollapsable(
+      getByTestId(VbaOnboardingStubSelectorsIDs.CONTINUE_BUTTON),
+      strings('virtual_bank_account.account_provisioning_error.button'),
+    );
   });
 
   it('navigates back from the header', () => {
