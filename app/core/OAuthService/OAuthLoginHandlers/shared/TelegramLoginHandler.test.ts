@@ -239,28 +239,52 @@ describe('TelegramLoginHandler', () => {
 
       const result = await handler.login();
 
-      expect(result).toMatchObject({ loginCode: 'server-login-code' });
+      expect(result).toMatchObject({ code: 'server-login-code' });
     });
 
-    it('omits loginCode when the redirect url has no code', async () => {
+    it('falls back to the PKCE challenge when the redirect url has no code', async () => {
       (openAuthSessionAsync as jest.Mock).mockResolvedValue({
         type: 'success',
         url: 'metamask://oauth-tg?state=fixed-telegram-nonce',
       });
 
       const result = await handler.login();
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const expectedChallenge = new URL(authorizationUrl).searchParams.get(
+        'code_challenge',
+      );
 
-      expect(result).not.toHaveProperty('loginCode');
+      expect(result.code).toBe(expectedChallenge);
+      expect(expectedChallenge).toEqual(expect.any(String));
     });
 
-    it('omits loginCode when the redirect url has no params', async () => {
+    it('falls back to the PKCE challenge when the redirect url code is whitespace', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?state=fixed-telegram-nonce&code=%20%20%20',
+      });
+
+      const result = await handler.login();
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const expectedChallenge = new URL(authorizationUrl).searchParams.get(
+        'code_challenge',
+      );
+
+      expect(result.code).toBe(expectedChallenge);
+      expect(expectedChallenge).toEqual(expect.any(String));
+    });
+
+    it('falls back to the PKCE challenge when the redirect url has no params', async () => {
       jest
         .spyOn(handler, 'loginWithAuthSession')
         .mockResolvedValue('metamask://oauth-tg');
 
       const result = await handler.login();
 
-      expect(result).not.toHaveProperty('loginCode');
+      expect(result.code).toEqual(expect.any(String));
+      expect(result.code.length).toBeGreaterThan(0);
     });
 
     it('returns code challenge and metadata after auth session', async () => {
@@ -350,7 +374,7 @@ describe('TelegramLoginHandler', () => {
         const fetchSpy = mockVerifyAndHydra();
 
         await handler.getAuthTokens(
-          { ...codeVerifierOnly, loginCode: 'server-login-code' },
+          { ...codeVerifierOnly, code: 'server-login-code' },
           baseOptions.authServerUrl,
         );
 
@@ -365,7 +389,7 @@ describe('TelegramLoginHandler', () => {
         const fetchSpy = mockVerifyAndHydra();
 
         await handler.getAuthTokens(
-          codeVerifierOnly,
+          { ...codeVerifierOnly, code: '' },
           baseOptions.authServerUrl,
         );
 

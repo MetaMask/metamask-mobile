@@ -201,30 +201,16 @@ export class TelegramLoginHandler extends BaseLoginHandler {
     }
 
     const redirectUrl = await this.loginWithAuthSession(initiateUrl.toString());
-    const loginCode = this.#getLoginCode(redirectUrl);
+    const loginCode =
+      new URL(redirectUrl).searchParams.get('code')?.trim() ?? '';
 
     return {
       authConnection: this.authConnection,
-      code: challenge,
+      code: loginCode.length > 0 ? loginCode : challenge,
       clientId: this.clientId,
       redirectUri: this.redirectUri,
       codeVerifier,
-      ...(loginCode ? { loginCode } : {}),
     };
-  }
-
-  /**
-   * Reads the one-time `code` from the redirect URL. Returns undefined
-   * when it is absent or the URL cannot be parsed.
-   *
-   * @param redirectUrl - The URL the auth session redirected to.
-   */
-  #getLoginCode(redirectUrl: string): string | undefined {
-    try {
-      return new URL(redirectUrl).searchParams.get('code') ?? undefined;
-    } catch {
-      return undefined;
-    }
   }
 
   async loginWithAuthSession(authorizationUrl: string): Promise<string> {
@@ -325,8 +311,10 @@ export class TelegramLoginHandler extends BaseLoginHandler {
       );
     }
 
-    const loginCode =
-      'loginCode' in params && params.loginCode ? params.loginCode : undefined;
+    const code =
+      'code' in params && typeof params.code === 'string'
+        ? params.code.trim()
+        : undefined;
     const verifyUrl = `${this.#getAuthenticationServerUrl()}${TELEGRAM_AUTH_SERVER_VERIFY_PATH}`;
 
     await waitForActiveAppState();
@@ -340,7 +328,7 @@ export class TelegramLoginHandler extends BaseLoginHandler {
         },
         body: JSON.stringify({
           code_verifier: params.codeVerifier,
-          ...(loginCode ? { code: loginCode } : {}),
+          ...(code ? { code } : {}),
         }),
       });
 

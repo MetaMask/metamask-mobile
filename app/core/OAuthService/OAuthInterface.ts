@@ -25,7 +25,6 @@ export interface LoginHandlerCodeResult {
   clientId: string;
   redirectUri?: string;
   codeVerifier?: string;
-  loginCode?: string;
 }
 
 export interface LoginHandlerIdTokenResult {
