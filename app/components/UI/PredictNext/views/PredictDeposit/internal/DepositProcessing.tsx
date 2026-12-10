@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, StyleSheet, TouchableOpacity } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import {
   Box,
   Button,
@@ -107,6 +108,7 @@ const DepositStateBody = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.WarningDefault}
+            accessibilityRole="header"
             className="text-center"
           >
             {strings('predict_next.deposit.status.under_review_label')}{' '}
@@ -214,14 +216,20 @@ export const DepositProcessing = ({
   deposit: PredictDepositOperation;
   onDone: () => void;
 }): React.JSX.Element => {
+  const isFocused = useIsFocused();
   const deposit = useDepositOperation(venueId, submitted);
   const announcement = noticeAnnouncement(deposit);
 
+  const announcedRef = useRef<string | undefined>(undefined);
+
+  // Only the visible screen speaks, once per notice. A notice that arrives
+  // while something covers the screen is spoken when it is back in focus.
   useEffect(() => {
-    if (announcement) {
+    if (isFocused && announcement && announcement !== announcedRef.current) {
+      announcedRef.current = announcement;
       AccessibilityInfo.announceForAccessibility(announcement);
     }
-  }, [announcement]);
+  }, [announcement, isFocused]);
 
   return (
     <Box className="flex-1 justify-between px-4 pb-4">

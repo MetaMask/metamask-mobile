@@ -30,6 +30,7 @@ jest.mock('../../../../core/Engine', () => ({
 const REPORTED = 'PredictFundingService:depositStatusReported';
 const REFRESH = 'PredictFundingService:refreshDepositStatus';
 const GET = 'PredictFundingService:getDeposit';
+const ACKNOWLEDGE = 'PredictFundingService:acknowledgeDepositNotice';
 const KALSHI = 'kalshi' as PredictVenueId;
 const POLYMARKET = 'polymarket' as PredictVenueId;
 const ADDRESS = '0x1111111111111111111111111111111111111111' as PredictHex;
@@ -236,5 +237,96 @@ describe('useDepositOperation', () => {
     );
 
     expect(messenger.call).not.toHaveBeenCalledWith(GET, KALSHI, 'op-1');
+  });
+
+  it('keeps a reported status when the earlier read answers late with an older one', async () => {
+    let resolveRead: (deposit: PredictDepositOperation) => void = () =>
+      undefined;
+    answerRead(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }),
+    );
+    const { result } = renderHook(() =>
+      useDepositOperation(KALSHI, makeDeposit()),
+    );
+
+    act(() => {
+      reportedListener()({
+        venueId: KALSHI,
+        deposit: makeDeposit({ status: 'completed' }),
+      });
+    });
+    await act(async () => resolveRead(makeDeposit({ status: 'processing' })));
+
+    expect(result.current.status).toBe('completed');
+  });
+
+  it('starts over from the new submitted deposit when the operation changes', () => {
+    const { result, rerender } = renderHook(
+      ({ initial }: { initial: PredictDepositOperation }) =>
+        useDepositOperation(KALSHI, initial),
+      { initialProps: { initial: makeDeposit() } },
+    );
+    act(() => {
+      reportedListener()({
+        venueId: KALSHI,
+        deposit: makeDeposit({ status: 'completed' }),
+      });
+    });
+    expect(result.current.status).toBe('completed');
+
+    const next = makeDeposit({ operationId: 'op-2' as PredictEntityId });
+    rerender({ initial: next });
+
+    expect(result.current).toEqual(next);
+    expect(messenger.call).toHaveBeenCalledWith(GET, KALSHI, 'op-2');
+  });
+
+  it.each(['failed', 'cancelled'] as const)(
+    'acknowledges a %s notice once the focused screen shows it',
+    (status) => {
+      renderHook(() => useDepositOperation(KALSHI, makeDeposit()));
+      expect(messenger.call).not.toHaveBeenCalledWith(
+        ACKNOWLEDGE,
+        expect.anything(),
+        expect.anything(),
+      );
+
+      act(() => {
+        reportedListener()({
+          venueId: KALSHI,
+          deposit: makeDeposit({ status }),
+        });
+      });
+
+      expect(messenger.call).toHaveBeenCalledWith(ACKNOWLEDGE, KALSHI, 'op-1');
+    },
+  );
+
+  it('waits for focus before acknowledging, and leaves other outcomes alone', () => {
+    jest.mocked(useIsFocused).mockReturnValue(false);
+    const { rerender } = renderHook(() =>
+      useDepositOperation(KALSHI, makeDeposit({ status: 'failed' })),
+    );
+    expect(messenger.call).not.toHaveBeenCalledWith(
+      ACKNOWLEDGE,
+      KALSHI,
+      'op-1',
+    );
+
+    jest.mocked(useIsFocused).mockReturnValue(true);
+    rerender({});
+    expect(messenger.call).toHaveBeenCalledWith(ACKNOWLEDGE, KALSHI, 'op-1');
+
+    jest.clearAllMocks();
+    renderHook(() =>
+      useDepositOperation(KALSHI, makeDeposit({ status: 'completed' })),
+    );
+    expect(messenger.call).not.toHaveBeenCalledWith(
+      ACKNOWLEDGE,
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });
