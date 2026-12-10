@@ -6014,7 +6014,7 @@
   },
   "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.tsx": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 10
+      "count": 8
     },
     "typescript/promise-function-async": {
       "count": 1
@@ -25463,17 +25463,12 @@
   },
   "tests/page-objects/Perps/PerpsOrderView.ts": {
     "typescript/promise-function-async": {
-      "count": 10
+      "count": 5
     }
   },
   "tests/page-objects/Perps/PerpsProMarketView.ts": {
     "typescript/promise-function-async": {
       "count": 4
-    }
-  },
-  "tests/page-objects/Perps/PerpsView.ts": {
-    "typescript/promise-function-async": {
-      "count": 7
     }
   },
   "tests/page-objects/Predict/PredictDetailsPage.ts": {

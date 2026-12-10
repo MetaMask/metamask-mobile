@@ -261,15 +261,6 @@ export const PerpsRecentlyViewedRailSelectorsIDs = {
 // ========================================
 // PERPS ORDER HEADER SELECTORS
 // ========================================
-
-export const PerpsOrderHeaderSelectorsIDs = {
-  HEADER: 'perps-order-header',
-  BACK_BUTTON: 'perps-order-header-back-button',
-  ASSET_TITLE: 'perps-order-header-asset-title',
-  ORDER_TYPE_BUTTON: 'perps-order-header-order-type-button',
-};
-
-// ========================================
 // PERPS TOKEN SELECTOR SELECTORS
 // ========================================
 
@@ -1256,23 +1247,6 @@ export const PerpsLimitPriceBottomSheetSelectorsIDs = {
 export const PerpsOrderSizeBottomSheetSelectorsIDs = {
   SIZE_DISPLAY: 'perps-order-size-display',
   CONFIRM_BUTTON: 'perps-order-size-confirm-button',
-};
-
-// ========================================
-// PERPS CLOSE POSITION VIEW SELECTORS
-// ========================================
-
-export const PerpsClosePositionViewSelectorsIDs = {
-  DISPLAY_TOGGLE_BUTTON: 'display-toggle-button',
-  CLOSE_POSITION_CONFIRM_BUTTON: 'close-position-confirm-button',
-  CLOSE_POSITION_CANCEL_BUTTON: 'close-position-cancel-button',
-  LIMIT_PRICE_ROW: 'close-position-limit-price-row',
-  FEES_TOOLTIP_BUTTON: 'close-position-fees-tooltip-button',
-  POINTS_TOOLTIP_BUTTON: 'close-position-points-tooltip-button',
-  YOU_RECEIVE_TOOLTIP_BUTTON: 'close-position-you-receive-tooltip-button',
-  MARGIN_VALUE: 'close-position-margin-value',
-  FEES_VALUE: 'close-position-fees-value',
-  RECEIVE_VALUE: 'close-position-receive-value',
 };
 
 export const PerpsClosePositionBottomSheetSelectorsIDs = {

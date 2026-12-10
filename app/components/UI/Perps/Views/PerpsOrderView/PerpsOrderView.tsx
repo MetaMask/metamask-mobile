@@ -13,39 +13,19 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ScrollView, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { PerpsOrderViewSelectorsIDs } from '../../Perps.testIds';
-import {
-  Box,
-  Button,
-  ButtonBaseSize,
-  ButtonVariant,
-  ButtonSize as ButtonSizeRNDesignSystem,
-  TextVariant,
-  TextColor,
-  Text,
-  Icon,
-  IconName,
-  IconSize,
-  IconColor,
-  KeyValueRow,
-  KeyValueRowVariant,
-  toast,
-  BannerBaseActionButtonLayout,
-} from '@metamask/design-system-react-native';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { BigNumber } from 'bignumber.js';
+import {
+  toast,
+  BannerBaseActionButtonLayout,
+} from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
-import useTooltipModal from '../../../../../components/hooks/useTooltipModal';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
-import { useTheme } from '../../../../../util/theme';
 import { getPerformanceTimestamp, TraceName } from '../../../../../util/trace';
 import Logger from '../../../../../util/Logger';
 import { ensureError } from '../../../../../util/errorUtils';
@@ -53,8 +33,6 @@ import {
   completePerpsTradeSheetInteractiveTrace,
   failPerpsTradeSheetInteractiveTrace,
 } from '../../utils/perpsTradeSheetInteractiveTrace';
-import Keypad from '../../../../Base/Keypad';
-import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   ARBITRUM_USDC,
@@ -77,22 +55,7 @@ import { useAddToken } from '../../../../Views/confirmations/hooks/tokens/useAdd
 import { useTransactionConfirm } from '../../../../Views/confirmations/hooks/transactions/useTransactionConfirm';
 import { useTransactionCustomAmount } from '../../../../Views/confirmations/hooks/transactions/useTransactionCustomAmount';
 import { useTransactionMetadataRequest } from '../../../../Views/confirmations/hooks/transactions/useTransactionMetadataRequest';
-import AddRewardsAccount from '../../../Rewards/components/AddRewardsAccount/AddRewardsAccount';
-import RewardsAnimations, {
-  RewardAnimationState,
-} from '../../../Rewards/components/RewardPointsAnimation';
 import TrendingFeedSessionManager from '../../../Trending/services/TrendingFeedSessionManager';
-import PerpsAmountDisplay from '../../components/PerpsAmountDisplay';
-import PerpsBottomSheetTooltip from '../../components/PerpsBottomSheetTooltip';
-import { PerpsTooltipContentKey } from '../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
-import PerpsFeesDisplay from '../../components/PerpsFeesDisplay';
-import PerpsRebateBanner from '../../components/PerpsRebateBanner';
-import PerpsLeverageBottomSheet from '../../components/PerpsLeverageBottomSheet';
-import PerpsLimitPriceBottomSheet from '../../components/PerpsLimitPriceBottomSheet';
-import PerpsSlippageBottomSheet from '../../components/PerpsSlippageBottomSheet';
-import PerpsOICapWarning from '../../components/PerpsOICapWarning';
-import PerpsOrderTypeBottomSheet from '../../components/PerpsOrderTypeBottomSheet';
-import PerpsSlider from '../../components/PerpsSlider';
 import PerpsTradeBottomSheet, {
   type PerpsTradeSheetScreen,
   PerpsTradeSheetFrame,
@@ -191,7 +154,6 @@ import {
   getCachedPerpsHeaderQuote,
   type CachedPerpsHeaderQuote,
 } from '../../utils/cachedPerpsHeaderQuote';
-import PerpsDirectionButton from '../../components/PerpsDirectionButton';
 import {
   formatLiquidationDistance,
   formatPerpsFiat,
@@ -216,8 +178,7 @@ import {
   buildPerpsOrderParams,
   buildPerpsOrderTrackingData,
 } from '../../utils/orderParams';
-import createStyles from './PerpsOrderView.styles';
-import { PerpsPayRow, PerpsPayTokenIcon } from './PerpsPayRow';
+import { PerpsPayTokenIcon } from './PerpsPayRow';
 import { useUpdateTokenAmount } from '../../../../Views/confirmations/hooks/transactions/useUpdateTokenAmount';
 import { useConfirmActions } from '../../../../Views/confirmations/hooks/useConfirmActions';
 import { useConfirmReject } from '../../../../Views/confirmations/hooks/useConfirmReject';
@@ -413,7 +374,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const getSelectedAccountByScope = useSelector(
     selectSelectedInternalAccountByScope,
   );
-  const { colors } = useTheme();
   // Work that is not needed to draw the form (Money account setup,
   // condition-based analytics) waits until the open animation or push
   // transition has finished, so it runs outside the open frame.
@@ -447,8 +407,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   useTransactionPayMetrics();
   const { setConfirmationMetric } = useConfirmationMetricEvents();
 
-  const styles = createStyles(colors);
-
   // Deferred loading: Load non-critical data after UI renders
   const [isDataReady, setIsDataReady] = useState(false);
   useEffect(() => {
@@ -457,9 +415,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       setIsDataReady(true);
     });
   }, []);
-
-  const [selectedTooltip, setSelectedTooltip] =
-    useState<PerpsTooltipContentKey | null>(null);
 
   const { payToken } = useTransactionPayToken();
   const payTokenChainId = decodePaymentTokenAssetId(payToken)?.chainId;
@@ -482,7 +437,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // Set when a saved coin unit is still shown in USD and the user types.
   // Cleared when the keypad closes, matching PerpsTradeScreen.
   const holdUsdSizeEditRef = useRef(false);
-  const { openTooltipModal } = useTooltipModal();
 
   // Feature flags
   const isTradeWithAnyTokenEnabled = useSelector(
@@ -649,12 +603,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // this never fires, the very next keypad/percentage/max/leverage edit (or
   // the place-order guard below) self-heals the stuck flag instead of
   // leaving it wedged indefinitely.
-  const handleSliderDragCancel = useCallback(() => {
-    if (isDraggingSlider) {
-      commitAmount(liveDragAmount);
-    }
-  }, [commitAmount, isDraggingSlider, liveDragAmount]);
-
   // The compact Trade sheet exposes market and limit orders only.
   useEffect(() => {
     if (orderForm.type === 'market' && orderForm.limitPrice) {
@@ -766,10 +714,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     orderTypeRef.current = orderForm.type;
   }, [orderForm.type]);
 
-  const [isLeverageVisible, setIsLeverageVisible] = useState(false);
-  const [isLimitPriceVisible, setIsLimitPriceVisible] = useState(false);
-  const [isOrderTypeVisible, setIsOrderTypeVisible] = useState(false);
-  const [isSlippageVisible, setIsSlippageVisible] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
   useLayoutEffect(() => {
     if (!isInputFocused) {
@@ -777,14 +721,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     }
   }, [isInputFocused]);
   const [isLimitPriceFocused, setIsLimitPriceFocused] = useState(false);
-  const [shouldOpenLimitPrice, setShouldOpenLimitPrice] = useState(false);
 
   // Max slippage from persisted controller state via hook so the component
   // never reaches into PerpsController directly (perps anti-pattern rule).
   // The hook also exposes the source (default vs user-configured) for
   // MetaMetrics and a setter that refreshes the read on save.
-  const { maxSlippageBps, maxSlippageSource, setMaxSlippage } =
-    usePerpsMaxSlippage();
+  const { maxSlippageBps, maxSlippageSource } = usePerpsMaxSlippage();
 
   const isPayRowVisible = Boolean(
     isTradeWithAnyTokenEnabled && activeTransactionMeta,
@@ -809,14 +751,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       });
     }
   }, [payToken?.symbol, payTokenIdentity, track]);
-
-  // Handle opening limit price modal after order type modal closes
-  useEffect(() => {
-    if (!isOrderTypeVisible && shouldOpenLimitPrice) {
-      setIsLimitPriceVisible(true);
-      setShouldOpenLimitPrice(false);
-    }
-  }, [isOrderTypeVisible, shouldOpenLimitPrice]);
 
   // Track trading screen viewed event using unified declarative API (main's event name)
   const perpsScreenViewedProps = {
@@ -960,7 +894,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // Size the max off the same resolved quote that drives the displayed fee.
   usePerpsQuotedFeeReservation(feeResults.totalFeeRate);
   const estimatedFees = feeResults.totalFee;
-  const undiscountedEstimatedFees = feeResults.undiscountedTotalFee;
   // Deposit/bridge fees from transaction pay (when paying with custom token)
   const payTotals = useTransactionPayTotals();
   const isPayTotalsLoading = useIsTransactionPayQuoteLoading();
@@ -974,16 +907,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       .plus(targetNetwork?.usd ?? 0)
       .toNumber();
   }, [hasCustomTokenSelected, payTotals]);
-
-  const combinedFees = useMemo(
-    () => estimatedFees + depositFeeUsd,
-    [estimatedFees, depositFeeUsd],
-  );
-
-  const feesToDisplay = hasCustomTokenSelected ? combinedFees : estimatedFees;
-  const undiscountedFeesToDisplay = hasCustomTokenSelected
-    ? undiscountedEstimatedFees + depositFeeUsd
-    : undiscountedEstimatedFees;
 
   // Mirror the publish guard: while the deposit transaction exists but has no
   // executable quote and no validated direct or fiat route, a tap would be
@@ -1037,18 +960,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           ? strings('perps.slippage.cannot_fill_reduce_size')
           : undefined
       : undefined;
-  const estimatedSlippagePct: number | null = useMemo(
-    () =>
-      typeof estimatedSlippageBps === 'number'
-        ? bpsToPercent(estimatedSlippageBps)
-        : null,
-    [estimatedSlippageBps],
-  );
-  const estimatedSlippagePctDisplay: string | null = useMemo(
-    () =>
-      estimatedSlippagePct === null ? null : estimatedSlippagePct.toFixed(2),
-    [estimatedSlippagePct],
-  );
   const exceedsMaxSlippage =
     isMarketOrder &&
     typeof estimatedSlippageBps === 'number' &&
@@ -1669,55 +1580,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   }, [filteredErrors, insufficientBalanceErrors, liquidityError]);
 
   // Handlers
-  const handleTPSLPress = useCallback(() => {
-    if (orderForm.type === 'limit' && !orderForm.limitPrice) {
-      // We need to set a limit price for limit orders before TP/SL can be set
-      showToast(PerpsToastOptions.formValidation.orderForm.limitPriceRequired);
-      return;
-    }
-
-    navigation.navigate(Routes.PERPS.TPSL, {
-      asset: orderForm.asset,
-      currentPrice: assetData.price,
-      direction: orderForm.direction,
-      leverage: orderForm.leverage,
-      orderType: orderForm.type,
-      limitPrice: orderForm.limitPrice,
-      initialTakeProfitPrice: orderForm.takeProfitPrice,
-      initialStopLossPrice: orderForm.stopLossPrice,
-      amount: orderForm.amount,
-      szDecimals: szDecimals ?? undefined,
-      onConfirm: async (
-        _position?: Position,
-        takeProfitPrice?: string,
-        stopLossPrice?: string,
-      ) => {
-        // Order flow: no position; just persist TP/SL in form state
-        const tpToSet = takeProfitPrice || undefined;
-        const slToSet = stopLossPrice || undefined;
-
-        setTakeProfitPrice(tpToSet);
-        setStopLossPrice(slToSet);
-      },
-    });
-  }, [
-    PerpsToastOptions.formValidation.orderForm.limitPriceRequired,
-    orderForm.limitPrice,
-    orderForm.type,
-    orderForm.asset,
-    orderForm.direction,
-    orderForm.leverage,
-    orderForm.takeProfitPrice,
-    orderForm.stopLossPrice,
-    orderForm.amount,
-    assetData.price,
-    showToast,
-    navigation,
-    setTakeProfitPrice,
-    setStopLossPrice,
-    szDecimals,
-  ]);
-
   const handleAmountPress = () => {
     setIsLimitPriceFocused(false);
     setIsInputFocused(true);
@@ -2518,33 +2380,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     updateTokenAmountCallback,
   ]);
 
-  // Memoize the tooltip handlers to prevent recreating them on every render
-  const handleTooltipPress = useCallback(
-    (contentKey: PerpsTooltipContentKey) => {
-      setSelectedTooltip(contentKey);
-    },
-    [],
-  );
-
-  const handleTooltipClose = useCallback(() => {
-    setSelectedTooltip(null);
-  }, []);
-
-  const trackSlippageConfigOpened = useCallback(() => {
-    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-        PERPS_EVENT_VALUE.INTERACTION_TYPE.SLIPPAGE_CONFIG_OPENED,
-      [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
-      [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_PCT]: bpsToPercent(maxSlippageBps),
-      [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_SOURCE]: maxSlippageSource,
-    });
-  }, [track, orderForm.asset, maxSlippageBps, maxSlippageSource]);
-
-  const handleSlippageEditPress = useCallback(() => {
-    setIsSlippageVisible(true);
-    trackSlippageConfigOpened();
-  }, [trackSlippageConfigOpened]);
-
   const handlePayWithPress = useCallback(() => {
     if (isPayWithDisabled) {
       return;
@@ -2562,23 +2397,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     tradeSheetPayTokenIdentityRef.current = payTokenIdentity;
     resetPerpsPaymentTokenSelection();
   }, [isPayWithDisabled, payTokenIdentity, setConfirmationMetric, track]);
-
-  const handleSlippageSave = useCallback(
-    (valueBps: number) => {
-      setMaxSlippage(valueBps);
-      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-          PERPS_EVENT_VALUE.INTERACTION_TYPE.SLIPPAGE_CONFIG_CHANGED,
-        [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
-        [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_PCT]: bpsToPercent(valueBps),
-        [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_SOURCE]:
-          PERPS_EVENT_VALUE.MAX_SLIPPAGE_SOURCE.USER_CONFIGURED,
-        [PERPS_EVENT_PROPERTY.SETTING_TYPE]:
-          PERPS_EVENT_VALUE.SETTING_TYPE.SLIPPAGE,
-      });
-    },
-    [orderForm.asset, setMaxSlippage, track],
-  );
 
   const handleTradeTPSLSave = useCallback(
     (takeProfitPrice?: string, stopLossPrice?: string) => {
@@ -2696,13 +2514,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     shouldBlockBecauseOfFeesLoading ||
     hasBlockingPayAlerts;
 
-  let rewardAnimationState = RewardAnimationState.Idle;
-  if (rewardsState.isLoading) {
-    rewardAnimationState = RewardAnimationState.Loading;
-  } else if (rewardsState.hasError) {
-    rewardAnimationState = RewardAnimationState.ErrorState;
-  }
-
   const handleLeverageConfirm = useCallback(
     (leverage: number, inputMethod?: 'slider' | 'preset') => {
       setLeverage(leverage);
@@ -2717,8 +2528,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       } else if (isDraggingSlider) {
         commitAmount(effectiveAmount);
       }
-
-      setIsLeverageVisible(false);
 
       const eventProperties: Record<string, string | number> = {
         [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
