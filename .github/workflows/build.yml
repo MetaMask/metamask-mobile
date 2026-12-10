@@ -1170,7 +1170,8 @@ jobs:
 
       - name: Sign artifact
         env:
-          # configure-signing keeps the signer secrets in this file, not in GITHUB_ENV.
+          # configure-signing removes this file after iOS import and keeps only
+          # non-blob Android signing vars for sign_android (never in GITHUB_ENV).
           SIGNING_ENV_FILE: ${{ steps.signing.outputs.env-file }}
           PLATFORM: ${{ matrix.platform }}
           BUILD_NAME: ${{ inputs.build_name }}
@@ -1182,11 +1183,7 @@ jobs:
           IS_SIM_BUILD: ${{ needs.prepare.outputs.is_sim_build }}
           IS_DEVICE_BUILD: ${{ needs.prepare.outputs.is_device_build }}
           IOS_ARCHIVE_DOWNLOADED: ${{ matrix.platform == 'ios' && steps.ios-artifact.outcome == 'success' && 'true' || 'false' }}
-        run: |
-          set -a
-          . "$SIGNING_ENV_FILE"
-          set +a
-          bash scripts/sign-deferred-artifact.sh
+        run: bash scripts/sign-deferred-artifact.sh
 
       - name: Upload signed iOS IPA
         if: matrix.platform == 'ios' && hashFiles('signed-ios/*.ipa') != ''

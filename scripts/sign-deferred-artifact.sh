@@ -14,6 +14,14 @@ IS_SIM_BUILD="${IS_SIM_BUILD:-false}"
 IS_DEVICE_BUILD="${IS_DEVICE_BUILD:-false}"
 
 sign_android() {
+  # Source only the Android credential vars (no `set -a` / export), then remove
+  # the temp env file immediately so secrets do not linger on disk or in child envs.
+  if [ -n "${SIGNING_ENV_FILE:-}" ] && [ -f "$SIGNING_ENV_FILE" ]; then
+    # shellcheck source=/dev/null
+    . "$SIGNING_ENV_FILE"
+    rm -f "$SIGNING_ENV_FILE"
+  fi
+
   local store_pw alias key_pw
   case "${METAMASK_BUILD_TYPE}:${METAMASK_ENVIRONMENT}" in
     main:production)
@@ -62,10 +70,11 @@ sign_android() {
     echo "::error::Keystore not found at ${ks}"
     exit 1
   fi
+  trap 'rm -f "$ks" "${SIGNING_ENV_FILE:-}"' EXIT
 
   local sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
   local apksigner
-  apksigner="$(find "$sdk/build-tools" -name apksigner -type f 2>/dev/null | sort | tail -1 || true)"
+  apksigner="$(find "$sdk/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -1 || true)"
   if [ -z "$apksigner" ]; then
     echo "::error::apksigner not found under ${sdk}/build-tools"
     exit 1
@@ -78,26 +87,28 @@ sign_android() {
     exit 1
   fi
   mkdir -p "$signed_dir"
-  "$apksigner" sign \
-    --ks "$ks" \
-    --ks-pass "pass:${store_pw}" \
-    --ks-key-alias "$alias" \
-    --key-pass "pass:${key_pw}" \
-    --out "$signed_dir/$(basename "$unsigned")" \
-    "$unsigned"
+  APKSIGNER_KS_PASS="$store_pw" APKSIGNER_KEY_PASS="$key_pw" \
+    "$apksigner" sign \
+      --ks "$ks" \
+      --ks-pass "env:APKSIGNER_KS_PASS" \
+      --ks-key-alias "$alias" \
+      --key-pass "env:APKSIGNER_KEY_PASS" \
+      --out "$signed_dir/$(basename "$unsigned")" \
+      "$unsigned"
   "$apksigner" verify "$signed_dir/$(basename "$unsigned")"
 
   local unsigned_aab
   unsigned_aab="$(find unsigned-android-aab -name '*.aab' -type f 2>/dev/null | head -1 || true)"
   if [ -n "$unsigned_aab" ]; then
     mkdir -p signed-android-aab
-    jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
-      -keystore "$ks" \
-      -storepass "$store_pw" \
-      -keypass "$key_pw" \
-      -signedjar "signed-android-aab/$(basename "$unsigned_aab")" \
-      "$unsigned_aab" \
-      "$alias"
+    JARSIGNER_STORE_PASS="$store_pw" JARSIGNER_KEY_PASS="$key_pw" \
+      jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+        -keystore "$ks" \
+        -storepass:env JARSIGNER_STORE_PASS \
+        -keypass:env JARSIGNER_KEY_PASS \
+        -signedjar "signed-android-aab/$(basename "$unsigned_aab")" \
+        "$unsigned_aab" \
+        "$alias"
   fi
 }
 
@@ -111,14 +122,29 @@ sign_ios() {
     exit 1
   fi
 
-  local zip archive app identity plist scheme
+  local zip extract_dir extract_real archive app identity plist
   zip="$(find unsigned-ios -name '*.xcarchive.zip' -type f | head -1 || true)"
   if [ -z "$zip" ]; then
     echo "::error::No xcarchive zip downloaded"
     exit 1
   fi
-  unzip -q "$zip" -d unsigned-ios/extracted
-  archive="$(find unsigned-ios/extracted -name '*.xcarchive' -type d | head -1 || true)"
+  extract_dir="unsigned-ios/extracted"
+  mkdir -p "$extract_dir"
+  ditto -x -k "$zip" "$extract_dir"
+  extract_real="$(cd "$extract_dir" && pwd -P)"
+  while IFS= read -r link; do
+    local target_real
+    target_real="$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$link")"
+    case "$target_real" in
+      "$extract_real"|"$extract_real"/*) ;;
+      *)
+        echo "::error::Archive contains symlink escaping extraction directory: ${link} -> ${target_real}"
+        exit 1
+        ;;
+    esac
+  done < <(find "$extract_dir" -type l)
+
+  archive="$(find "$extract_dir" -name '*.xcarchive' -type d | head -1 || true)"
   app="$(find "$archive/Products/Applications" -maxdepth 1 -name '*.app' -type d | head -1 || true)"
   identity="$(security find-identity -v -p codesigning "$RUNNER_TEMP/app-signing.keychain-db" | sed -n 's/.*"\(.*\)"/\1/p' | head -1)"
   if [ -z "$identity" ]; then
@@ -126,10 +152,10 @@ sign_ios() {
     exit 1
   fi
 
-  # Sign nested code first, then the app. The key stays non-extractable.
+  # Sign nested code first (deepest first), then the app. The key stays non-extractable.
   while IFS= read -r nested; do
     codesign --force --sign "$identity" --timestamp=none "$nested"
-  done < <(find "$app" -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.app' \) ! -path "$app")
+  done < <(find "$app" -depth -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.app' \) ! -path "$app")
   # Re-apply the entitlements the project declares for this configuration.
   # Without them the signature is empty and exportArchive ships an IPA without
   # push, associated domains, Sign in with Apple, or Apple Pay.
