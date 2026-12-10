@@ -107,11 +107,16 @@ function startLighterAccountRead(
   const isCurrentGeneration = (): boolean =>
     storeEntries.get(storeKey) === entry && entry.generation === generation;
 
-  entry.inFlight = Engine.controllerMessenger
-    .call('PerpsController:getAccountState', { providerId: 'lighter' })
-    .then((accountState) => {
+  const requestPromise = Engine.controllerMessenger.call(
+    'PerpsController:getAccountState',
+    { providerId: 'lighter' },
+  );
+  entry.inFlight = requestPromise;
+
+  requestPromise.then(
+    (accountState) => {
       if (!isCurrentGeneration()) {
-        return undefined;
+        return;
       }
 
       entry.inFlight = undefined;
@@ -121,11 +126,10 @@ function startLighterAccountRead(
         status: 'ready',
       };
       notifyStoreListeners();
-      return accountState;
-    })
-    .catch((caughtError: unknown) => {
+    },
+    (caughtError: unknown) => {
       if (!isCurrentGeneration()) {
-        return undefined;
+        return;
       }
 
       entry.inFlight = undefined;
@@ -137,7 +141,7 @@ function startLighterAccountRead(
           status: 'unavailable',
         };
         notifyStoreListeners();
-        return undefined;
+        return;
       }
 
       if (
@@ -154,7 +158,7 @@ function startLighterAccountRead(
           }
           entry.initRetries += 1;
           scheduleStoreRetry(storeKey, entry, generation, INIT_RETRY_DELAY_MS);
-          return undefined;
+          return;
         }
       }
 
@@ -167,7 +171,7 @@ function startLighterAccountRead(
       ) {
         entry.staleRetries += 1;
         scheduleStoreRetry(storeKey, entry, generation, 0);
-        return undefined;
+        return;
       }
 
       const resolvedError = ensureError(caughtError, 'useLighterAccountState');
@@ -178,8 +182,8 @@ function startLighterAccountRead(
         status: 'error',
       };
       notifyStoreListeners();
-      return undefined;
-    });
+    },
+  );
 }
 
 function acquireStoreEntry(storeKey: string, subscriberId: symbol): void {

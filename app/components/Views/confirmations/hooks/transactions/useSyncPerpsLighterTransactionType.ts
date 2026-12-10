@@ -674,6 +674,48 @@ export function useSyncPerpsLighterTransactionType({
     if (appliedKeyRef.current === requestKey) {
       return;
     }
+
+    // Mark the lookup pending synchronously before paint while deferring the
+    // network read to useEffect so child useLighterAccountState hooks acquire
+    // the shared store first.
+    if (
+      isLighterPerpsDeposit(nextType) &&
+      !hasAddressMismatch(transactionMeta.txParams?.from, selectedAddress) &&
+      initializationState !== InitializationState.Failed
+    ) {
+      LighterLookupState.setPending(transactionId);
+    }
+  }, [
+    currentType,
+    destination,
+    initializationState,
+    selectedAddress,
+    source,
+    transactionId,
+    transactionMeta,
+  ]);
+
+  useEffect(() => {
+    if (!transactionId || !currentType || !transactionMeta) {
+      return;
+    }
+
+    const nextType = perpsTransactionTypeForSelection({
+      currentType,
+      destination,
+      source,
+    });
+    if (!nextType || nextType === currentType) {
+      return;
+    }
+
+    const baseRequestKey = `${transactionId}:${nextType}`;
+    const requestKey = isLighterPerpsDeposit(nextType)
+      ? `${baseRequestKey}:${selectedAddress?.toLowerCase() ?? ''}:${initializationState === InitializationState.Failed ? initializationState : ''}`
+      : baseRequestKey;
+    if (appliedKeyRef.current === requestKey) {
+      return;
+    }
     appliedKeyRef.current = requestKey;
     const generation = ++lookupGenerationRef.current;
 
