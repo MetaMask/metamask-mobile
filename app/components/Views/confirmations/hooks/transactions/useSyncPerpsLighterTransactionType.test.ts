@@ -1236,19 +1236,9 @@ describe('useSyncPerpsLighterTransactionType', () => {
     });
 
     act(() => {
-      Engine.state.AccountsController = {
-        ...backgroundState.AccountsController,
-        internalAccounts: {
-          ...backgroundState.AccountsController.internalAccounts,
-          accounts: {
-            [SELECTED_ACCOUNT_ID]: {
-              address: OTHER_USER,
-              id: SELECTED_ACCOUNT_ID,
-            },
-          },
-          selectedAccount: SELECTED_ACCOUNT_ID,
-        },
-      };
+      Engine.state.AccountsController = createState({
+        selectedAddress: OTHER_USER,
+      }).engine.backgroundState.AccountsController;
       store.dispatch({
         type: 'UPDATE_BG_STATE',
         payload: { key: 'AccountsController' },
