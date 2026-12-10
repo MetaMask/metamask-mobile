@@ -1,11 +1,14 @@
 import React from 'react';
-import { act } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
+import { PERFORMANCE_CONFIG } from '@metamask/perps-controller';
 import {
   CommonActions,
   NavigationContainer,
   StackActions,
   createNavigationContainerRef,
+  type NavigationProp,
   type NavigationState,
+  type ParamListBase,
   type PartialState,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -32,8 +35,17 @@ jest.mock('../../UI/TokenDetails/Views/TokenDetails', () => ({
   TokenDetails: () => null,
 }));
 
+const mockOpenPerps = jest.fn();
+const mockOpenNetworkSelector = jest.fn();
 jest.mock('../../Views/Wallet', () => {
   const { useContext } = jest.requireActual<typeof React>('react');
+  const { useNavigation } = jest.requireActual<
+    typeof import('@react-navigation/native')
+  >('@react-navigation/native');
+  const { useHomeDeepLinkEffects } =
+    jest.requireActual<typeof import('../../Views/Wallet')>(
+      '../../Views/Wallet',
+    );
   const { Text } =
     jest.requireActual<typeof import('react-native')>('react-native');
   const { TabSelectionContext } = jest.requireActual<
@@ -47,6 +59,13 @@ jest.mock('../../Views/Wallet', () => {
       route: { name: string; params?: { initialTab?: string } };
     }): React.JSX.Element {
       const accessibilityState = { selected: useContext(TabSelectionContext) };
+      const navigation = useNavigation<NavigationProp<ParamListBase>>();
+      useHomeDeepLinkEffects({
+        isPerpsEnabled: true,
+        onPerpsTabSelected: mockOpenPerps,
+        onNetworkSelectorSelected: mockOpenNetworkSelector,
+        navigation,
+      });
       return (
         <Text testID={route.name} accessibilityState={accessibilityState}>
           {route.params?.initialTab}
@@ -115,6 +134,11 @@ const renderNavigation = () => {
       ...CommonActions.navigate(name, params, {}),
       target: tabsState()?.key,
     });
+  const returnToWallet = async () =>
+    dispatch({
+      ...CommonActions.navigate(Routes.WALLET.HOME, undefined, { merge: true }),
+      target: tabsState()?.key,
+    });
   const pushMain = async (name: string, params?: object) => {
     await act(async () =>
       ref.dispatch({
@@ -126,7 +150,15 @@ const renderNavigation = () => {
   const goBack = async () => {
     await act(async () => ref.goBack());
   };
-  return { ...rendered, ref, mainState, selectTab, pushMain, goBack };
+  return {
+    ...rendered,
+    ref,
+    mainState,
+    selectTab,
+    returnToWallet,
+    pushMain,
+    goBack,
+  };
 };
 
 const loaderParams = { chainId: '0x1', address: '0x123' };
@@ -152,8 +184,14 @@ describe('flat home navigation', () => {
   });
 
   it('uses four levels for Wallet and the tab Browser and reuses their route keys', async () => {
-    const { ref, mainState, selectTab, findByTestId, findByText } =
-      renderNavigation();
+    const {
+      ref,
+      mainState,
+      selectTab,
+      returnToWallet,
+      findByTestId,
+      findByText,
+    } = renderNavigation();
     const expectTab = (name: string) => {
       expect(focusedPath(ref.getRootState())).toEqual([
         NAVIGATION_CHILDREN_ROUTE,
@@ -168,6 +206,7 @@ describe('flat home navigation', () => {
     const walletKey = ref.getCurrentRoute()?.key;
     await selectTab(Routes.WALLET.HOME, { initialTab: 'perps' });
     expect(await findByText('perps')).toBeOnTheScreen();
+    await waitFor(() => expect(mockOpenPerps).toHaveBeenCalledTimes(1));
 
     const first = {
       newTabUrl: 'https://first.example',
@@ -204,8 +243,16 @@ describe('flat home navigation', () => {
     ).toBeOnTheScreen();
     expect(mockBrowserUnmount).toHaveBeenCalledTimes(1);
     const tradeKey = ref.getCurrentRoute()?.key;
-    await selectTab(Routes.WALLET.HOME);
+    await returnToWallet();
     expect(ref.getCurrentRoute()?.key).toBe(walletKey);
+    expect(ref.getCurrentRoute()?.params).toEqual({ initialTab: null });
+    await act(async () => {
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, PERFORMANCE_CONFIG.NavigationParamsDelayMs),
+      );
+    });
+    expect(mockOpenPerps).toHaveBeenCalledTimes(1);
+    await selectTab(Routes.WALLET.HOME);
     expect(ref.getCurrentRoute()?.params).toBeUndefined();
     await selectTab(Routes.MODAL.TRADE_WALLET_ACTIONS);
     expect(ref.getCurrentRoute()?.key).toBe(tradeKey);
