@@ -35,6 +35,11 @@ jest.mock('../../../hooks/useNetworkTier', () => ({
   useNetworkTier: jest.fn(() => 'WIFI'),
 }));
 
+jest.mock('../../../contexts/TabSelectionContext', () => ({
+  ...jest.requireActual('../../../contexts/TabSelectionContext'),
+  useIsTabRouteSelected: jest.fn(() => true),
+}));
+
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackNavigator: jest.fn().mockReturnValue({
     Navigator: 'Navigator',

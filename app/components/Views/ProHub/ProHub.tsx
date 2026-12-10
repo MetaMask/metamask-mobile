@@ -141,11 +141,12 @@ const ProHub = () => {
         : undefined,
     [ratePercent, showMockMoneyData, tokenTotal],
   );
-  const moneyAvailable = showMockMoneyData
-    ? strings('pro_hub.member_pricing.available_currency', {
-        amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
-      })
-    : undefined;
+  const moneyAvailable =
+    showMockMoneyData && moneyUpsell
+      ? strings('pro_hub.member_pricing.available_currency', {
+          amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
+        })
+      : undefined;
   let moneyStatus: string | undefined;
   let moneyStatusTone: MoneyCardStatusTone = 'success';
   if (hasMoneyEarnings) {
