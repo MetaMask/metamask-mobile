@@ -145,9 +145,11 @@ const selectKalshiBannerState = (state: RootState): KalshiBanner => {
 export const isKalshiStepUp = (
   status: KycStepStatus | null | undefined,
   reasons?: readonly string[] | null,
-): boolean =>
-  status === 'retry' &&
-  Boolean(reasons && reasons.length > 1 && reasons.includes('edd_required'));
+): boolean => {
+  // Count unique reasons, the same way the banner and screen mappings do.
+  const unique = new Set(reasons ?? []);
+  return status === 'retry' && unique.size > 1 && unique.has('edd_required');
+};
 
 export const readKalshiStepUpRequired = async (): Promise<boolean> => {
   const controller = Engine.context.VendorOnboardingController;

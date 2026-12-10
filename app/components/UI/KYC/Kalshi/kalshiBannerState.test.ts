@@ -1,6 +1,7 @@
 import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import {
   getKalshiBannerState,
+  isKalshiStepUp,
   readKalshiStepUpRequired,
 } from './kalshiBannerState';
 
@@ -116,4 +117,21 @@ describe('readKalshiStepUpRequired', () => {
 
     await expect(readKalshiStepUpRequired()).resolves.toBe(false);
   });
+});
+
+describe('isKalshiStepUp', () => {
+  it.each([
+    ['retry', ['edd_required', 'poa_required'], true],
+    ['retry', ['poa_required', 'edd_required'], true],
+    ['retry', ['edd_required', 'edd_required'], false],
+    ['retry', ['edd_required'], false],
+    ['retry', ['poa_required', 'document_resubmit'], false],
+    ['retry', undefined, false],
+    ['pending', ['edd_required', 'poa_required'], false],
+  ] as const)(
+    'status %s with reasons %s is a step-up: %s',
+    (status, reasons, expected) => {
+      expect(isKalshiStepUp(status, reasons)).toBe(expected);
+    },
+  );
 });

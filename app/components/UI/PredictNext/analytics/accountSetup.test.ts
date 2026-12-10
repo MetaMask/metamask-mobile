@@ -41,6 +41,7 @@ describe('PREDICT_BANNER_STATE / getPredictBannerState', () => {
     ['retry', ['document_resubmit'], 'need_more_info'],
     ['retry', ['edd_required'], 'need_more_info'],
     ['retry', ['edd_required', 'poa_required'], 'step_up'],
+    ['retry', ['edd_required', 'edd_required'], 'need_more_info'],
     ['pending', undefined, 'verifying'],
     ['rejected', undefined, 'cant_verify'],
     ['approved', undefined, 'verified'],
