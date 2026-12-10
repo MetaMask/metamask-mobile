@@ -1,7 +1,5 @@
-import {
-  MINIMUM_DISPLAY_THRESHOLD,
-  formatSubscriptNotation,
-} from '@metamask/utils';
+import { MINIMUM_DISPLAY_THRESHOLD } from '@metamask/utils';
+import { formatSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { getIntlNumberFormatter } from '../../../../util/intl';
 import I18n from '../../../../../locales/i18n';
 

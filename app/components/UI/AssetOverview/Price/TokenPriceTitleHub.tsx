@@ -12,10 +12,8 @@ import {
   TitleHub,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import {
-  addCurrencySymbol,
-  formatPriceWithSubscriptNotation,
-} from '@metamask/utils';
+import { addCurrencySymbol } from '../../../../util/number/bigint';
+import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { TokenOverviewSelectorsIDs } from '../TokenOverview.testIds';
 
 export type TokenPriceChangeFormat = 'absoluteSubscript' | 'signedCurrency';

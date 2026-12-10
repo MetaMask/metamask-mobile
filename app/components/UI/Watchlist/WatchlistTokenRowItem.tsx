@@ -12,7 +12,7 @@ import {
   TagSeverity,
   TextColor,
 } from '@metamask/design-system-react-native';
-import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../util/number/subscriptNotation';
 import { selectCurrentCurrency } from '../../../selectors/currencyRateController';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../locales/i18n';

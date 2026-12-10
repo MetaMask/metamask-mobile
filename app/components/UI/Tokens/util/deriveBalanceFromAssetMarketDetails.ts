@@ -1,10 +1,10 @@
 import { MarketDataDetails } from '@metamask/assets-controllers';
 import {
   renderFromTokenMinimalUnit,
-  addCurrencySymbol,
   balanceToFiatNumber,
   Hex,
 } from '@metamask/utils';
+import { addCurrencySymbol } from '../../../../util/number/bigint';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { TOKEN_BALANCE_LOADING, TOKEN_RATE_UNDEFINED } from '../constants';
 import { TokenI } from '../types';

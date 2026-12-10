@@ -27,7 +27,7 @@ import { WatchlistStarButtonTestIds } from '../../../../UI/Assets/watchlist/comp
 // eslint-disable-next-line import-x/no-restricted-paths -- mirrors WatchlistSection.tsx (ADR-0020 backlog)
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 import { EMPTY_BLOB } from '../../../../UI/Assets/watchlist/storage';
-import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { getPerpsMarketRowItemSelector } from '../../../../UI/Perps/Perps.testIds';
 import { createEthMarketForViews } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 

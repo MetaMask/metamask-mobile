@@ -18,12 +18,12 @@ import {
   signedHexToBigInt as hexToBigInt,
   signedBigIntToHex as bigIntToHex,
   weiToFiatNumber as bigintWeiToFiatNumber,
-  weiToFiat as bigintWeiToFiat,
   renderFromWei as bigintRenderFromWei,
   fromWei as bigintFromWei,
   toWei as bigintToWei,
   toTokenMinimalUnit as bigintToTokenMinimalUnit,
 } from '@metamask/utils';
+import { weiToFiat as bigintWeiToFiat } from './bigint';
 
 import {
   hexToBN,

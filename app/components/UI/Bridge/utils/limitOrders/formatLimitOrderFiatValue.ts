@@ -1,5 +1,6 @@
 import { BigNumber } from 'bignumber.js';
-import { addCurrencySymbol, formatSubscriptNotation } from '@metamask/utils';
+import { addCurrencySymbol } from '../../../../../util/number/bigint';
+import { formatSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { formatCurrency } from '../currencyUtils';
 
 /**

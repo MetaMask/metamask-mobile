@@ -41,7 +41,7 @@ import {
 } from '../../../../Trending/components/TrendingTokenRowItem/TrendingTokenRowItem.testIds';
 import { TrendingViewSelectorsIDs } from '../../../../../Views/TrendingView/TrendingView.testIds';
 import { WalletViewSelectorsIDs } from '../../../../../Views/Wallet/WalletView.testIds';
-import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
 import { getPerpsMarketRowItemSelector } from '../../../../Perps/Perps.testIds';
 import {
   getUnavailablePerpRemoveButtonTestId,

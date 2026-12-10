@@ -1,7 +1,5 @@
-import {
-  type CaipAssetType,
-  formatPriceWithSubscriptNotation,
-} from '@metamask/utils';
+import { type CaipAssetType } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { isNonEvmChainId } from '@metamask/bridge-controller';
 
 import type { WatchlistTokenWithBalance } from '../../Assets/watchlist/utils/addBalanceToTokens';

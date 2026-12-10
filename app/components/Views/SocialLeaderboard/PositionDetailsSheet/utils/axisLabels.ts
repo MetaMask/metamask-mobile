@@ -8,7 +8,7 @@ import {
   subscriptDigitsForStep,
   trimTrailingZeros,
 } from '../../../../UI/Charts/PriceAxis/axisLabelFormat';
-import { formatSubscriptNotation } from '@metamask/utils';
+import { formatSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 
 const ABBREVIATION_BUCKETS: readonly (readonly [number, string])[] = [
   [1e12, 'T'],

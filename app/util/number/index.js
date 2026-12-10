@@ -5,7 +5,8 @@ import { stripHexPrefix } from 'ethereumjs-util';
 import BN4 from 'bnjs4';
 import { utils as ethersUtils } from 'ethers';
 import convert from '@metamask/ethjs-unit';
-import { add0x, remove0x, formatSubscriptNotation } from '@metamask/utils';
+import { add0x, remove0x } from '@metamask/utils';
+import { formatSubscriptNotation } from './subscriptNotation';
 import numberToBN from 'number-to-bn';
 import BigNumber from 'bignumber.js';
 

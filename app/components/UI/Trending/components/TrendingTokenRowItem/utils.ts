@@ -5,8 +5,8 @@ import {
   isCaipChainId,
   KnownCaipNamespace,
   parseCaipChainId,
-  getCurrencySymbol,
 } from '@metamask/utils';
+import { getCurrencySymbol } from '../../../../../util/number/bigint';
 import {
   getDefaultNetworkByChainId,
   getTestNetImageByChainId,

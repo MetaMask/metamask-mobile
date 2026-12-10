@@ -41,12 +41,8 @@ import {
   isNonEvmChainId,
   BatchSellMetricsLocation,
 } from '@metamask/bridge-controller';
-import {
-  CaipAssetType,
-  CaipChainId,
-  Hex,
-  formatPriceWithSubscriptNotation,
-} from '@metamask/utils';
+import { CaipAssetType, CaipChainId, Hex } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { NetworkConfiguration } from '@metamask/network-controller';
 
 import { strings } from '../../../../../../locales/i18n';

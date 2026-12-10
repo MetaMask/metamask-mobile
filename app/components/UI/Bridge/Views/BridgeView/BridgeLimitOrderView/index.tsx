@@ -78,7 +78,7 @@ import {
 import { selectCurrentCurrency } from '../../../../../../selectors/currencyRateController';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
-import { formatSubscriptNotation } from '@metamask/utils';
+import { formatSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
 import {
   formatMinimumReceived,
   getCurrencySymbol,

@@ -15,9 +15,7 @@ import {
   toTokenMinimalUnit as bigintToTokenMinimalUnit,
   renderFromWei as bigintRenderFromWei,
   renderFromTokenMinimalUnit as bigintRenderFromTokenMinimalUnit,
-  weiToFiat as bigintWeiToFiat,
   weiToFiatNumber as bigintWeiToFiatNumber,
-  balanceToFiat as bigintBalanceToFiat,
   balanceToFiatNumber as bigintBalanceToFiatNumber,
   fiatNumberToWei as bigintFiatNumberToWei,
   fiatNumberToTokenMinimalUnit as bigintFiatNumberToTokenMinimalUnit,
@@ -28,10 +26,14 @@ import {
   isZeroValue as bigintIsZeroValue,
   calculateEthFeeForMultiLayer as bigintCalculateEthFeeForMultiLayer,
   safeBigIntToHex,
-  addCurrencySymbol as bigintAddCurrencySymbol,
   normalizeToDotDecimal as bigintNormalizeToDotDecimal,
   formatAmountWithThreshold as bigintFormatAmountWithThreshold,
 } from '@metamask/utils';
+import {
+  weiToFiat as bigintWeiToFiat,
+  balanceToFiat as bigintBalanceToFiat,
+  addCurrencySymbol as bigintAddCurrencySymbol,
+} from './bigint';
 
 import {
   hexToBN,

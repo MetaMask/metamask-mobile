@@ -25,11 +25,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { TrendingAsset } from '@metamask/assets-controllers';
 import TrendingTokenLogo from '../TrendingTokenLogo';
-import {
-  isCaipAssetType,
-  isCaipChainId,
-  formatPriceWithSubscriptNotation,
-} from '@metamask/utils';
+import { isCaipAssetType, isCaipChainId } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { getResultTypeConfig } from '../../../SecurityTrust/utils/securityUtils';
 import {
   caipChainIdToHex,

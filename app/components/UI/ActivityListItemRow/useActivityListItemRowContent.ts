@@ -4,9 +4,9 @@ import { CHAIN_IDS } from '@metamask/transaction-controller';
 import {
   KnownCaipNamespace,
   type Hex,
-  addCurrencySymbol,
   balanceToFiatNumber,
 } from '@metamask/utils';
+import { addCurrencySymbol } from '../../../util/number/bigint';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../locales/i18n';
 import { NETWORK_TO_SHORT_NETWORK_NAME_MAP } from '../../../constants/bridge';

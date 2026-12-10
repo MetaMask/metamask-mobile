@@ -1,8 +1,8 @@
 import {
   renderFromTokenMinimalUnit,
-  addCurrencySymbol,
   balanceToFiatNumber,
 } from '@metamask/utils';
+import { addCurrencySymbol } from '../../../../util/number/bigint';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { TOKEN_BALANCE_LOADING, TOKEN_RATE_UNDEFINED } from '../constants';
 import { TokenI } from '../types';
@@ -12,8 +12,11 @@ import { deriveBalanceFromAssetMarketDetails } from './deriveBalanceFromAssetMar
 jest.mock('@metamask/utils', () => ({
   ...jest.requireActual('@metamask/utils'),
   renderFromTokenMinimalUnit: jest.fn(),
-  addCurrencySymbol: jest.fn(),
   balanceToFiatNumber: jest.fn(),
+}));
+
+jest.mock('../../../../util/number/bigint', () => ({
+  addCurrencySymbol: jest.fn(),
 }));
 
 jest.mock('../../../../util/address', () => ({

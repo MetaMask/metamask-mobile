@@ -1,15 +1,17 @@
 import {
   signedHexToBigInt as hexToBigInt,
   toBigInt,
-  weiToFiat,
   renderFromWei,
-  balanceToFiat,
   renderFromTokenMinimalUnit,
   fromTokenMinimalUnit,
   balanceToFiatNumber,
   weiToFiatNumber,
-  addCurrencySymbol,
 } from '@metamask/utils';
+import {
+  weiToFiat,
+  balanceToFiat,
+  addCurrencySymbol,
+} from '../../../util/number/bigint';
 import { strings } from '../../../../locales/i18n';
 import {
   renderFullAddress,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { formatPriceWithSubscriptNotation } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { OHLCVBar } from './OHLCVBar';
 import type { CrosshairData } from '../AdvancedChart.types';
 
