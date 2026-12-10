@@ -1,10 +1,4 @@
-import {
-  CaipAssetId,
-  CaipChainId,
-  Hex,
-  isCaipAssetType,
-  parseCaipAssetType,
-} from '@metamask/utils';
+import { CaipAssetId, CaipChainId, Hex } from '@metamask/utils';
 import { RootState } from '../../../../reducers';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -150,11 +144,11 @@ const TokenDetails: React.FC<TokenDetailsProps> = ({
   useEffect(() => {
     if (isMarketDataProvided || cachedMarketData) return;
 
-    const plainTokenAddress = isCaipAssetType(asset.address)
-      ? parseCaipAssetType(asset.address).assetReference
-      : asset.address;
+    // Keep a CAIP-19 address whole: native non-EVM assets (e.g. SOL slip44:501)
+    // have no token reference to recover, and toAssetId passes CAIP ids through.
+    const tokenAddress = asset.address;
 
-    if (!plainTokenAddress || !asset.chainId) return;
+    if (!tokenAddress || !asset.chainId) return;
 
     const fetchData = async () => {
       try {
@@ -163,7 +157,7 @@ const TokenDetails: React.FC<TokenDetailsProps> = ({
         // Convert chainId to CAIP format for both EVM and non-EVM chains
         const caipChainId = toCaipChainId(asset.chainId as string, isNonEvm);
 
-        const assetId = toAssetId(plainTokenAddress, caipChainId);
+        const assetId = toAssetId(tokenAddress, caipChainId);
         if (!assetId) return;
 
         // Use v3 API for all chains
