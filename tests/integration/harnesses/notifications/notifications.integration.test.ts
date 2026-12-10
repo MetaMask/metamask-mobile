@@ -50,13 +50,12 @@ describe('Notifications settings toggles — integration', () => {
   describe('master toggle (enable / disable notification services)', () => {
     it('first-time enable seeds AUS preferences, subscribes keyring accounts on the Trigger API and flips the settings state', async () => {
       // Arrange
-      const harness = buildNotificationsIntegrationHarness();
+      const harness = buildNotificationsIntegrationHarness({
+        optedInToMarketing: true,
+      });
 
       // Act
-      await harness.notificationServicesController.enableMetamaskNotifications({
-        hasMarketingConsent: true,
-        productAnnouncementEnabled: false,
-      });
+      await harness.notificationServicesController.enableMetamaskNotifications();
 
       // Assert
       const { state } = harness.notificationServicesController;
@@ -74,7 +73,7 @@ describe('Notifications settings toggles — integration', () => {
             accounts: [],
           },
           marketing: {
-            inAppNotificationsEnabled: false,
+            inAppNotificationsEnabled: true,
             pushNotificationsEnabled: true,
           },
         }),
