@@ -117,7 +117,9 @@ describe('PackCarousel', () => {
     mockQuery = { data: mockHomePacks };
     const { rerender, UNSAFE_getByType } = renderWithProvider(<PackCarousel />);
 
-    act(() => UNSAFE_getByType(Carousel).props.onSnapToItem(1));
+    act(() => {
+      UNSAFE_getByType(Carousel).props.onSnapToItem(1);
+    });
     mockQuery = { data: [second, first, third] };
     rerender(<PackCarousel />);
 
