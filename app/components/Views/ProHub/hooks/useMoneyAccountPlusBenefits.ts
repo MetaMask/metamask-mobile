@@ -12,7 +12,10 @@ import {
   mapPlusBenefitsToTradeAllowances,
 } from '../components/MemberPricingOnTrades/mapPlusBenefitsToTradeAllowances';
 import type { TradeAllowanceItem } from '../ProHub.constants';
-import { formatSubscriptionPeriodEnd } from '../ProHub.utils';
+import {
+  formatSubscriptionPeriodEnd,
+  isPeriodEndCancellationPending,
+} from '../ProHub.utils';
 import Engine from '../../../../core/Engine';
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
@@ -221,11 +224,32 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     () => mapPlusBenefitsToTradeAllowances(benefitsForDisplay),
     [benefitsForDisplay],
   );
-  // Monthly reset day. Hidden when the response omits benefitPeriodEnd.
-  const resetsOn = formatSubscriptionPeriodEnd(
-    benefitsForDisplay?.benefitPeriodEnd ?? undefined,
-    { exclusivePeriodEnd: false },
-  );
+  const benefitPeriodEnd = benefitsForDisplay?.benefitPeriodEnd ?? undefined;
+  const isCancellationEndingBeforeReset = ((): boolean => {
+    if (!isPeriodEndCancellationPending(plusSubscription)) {
+      return false;
+    }
+    const benefitEndMs = benefitPeriodEnd ? Date.parse(benefitPeriodEnd) : NaN;
+    const periodEndMs = plusSubscription?.currentPeriodEnd
+      ? Date.parse(plusSubscription.currentPeriodEnd)
+      : NaN;
+    return (
+      !Number.isNaN(benefitEndMs) &&
+      !Number.isNaN(periodEndMs) &&
+      benefitEndMs >= periodEndMs
+    );
+  })();
+
+  // Monthly reset day, pinned to en-US to match Manage membership ("Jan 1, 2027").
+  // Hidden when the membership is deactivated, when a pending cancel ends on or
+  // before the next reset, or when the response omits benefitPeriodEnd.
+  const resetsOn =
+    isDeactivatedMembership || isCancellationEndingBeforeReset
+      ? undefined
+      : formatSubscriptionPeriodEnd(benefitPeriodEnd, {
+          locale: 'en-US',
+          exclusivePeriodEnd: false,
+        });
 
   // No stored plan yet: wait for subscriptions unless an entitlement already
   // makes this a hub subscriber.

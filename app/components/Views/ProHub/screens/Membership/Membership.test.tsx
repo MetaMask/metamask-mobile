@@ -736,6 +736,31 @@ describe('Membership', () => {
       });
     });
 
+    it.each([
+      SUBSCRIPTION_STATUSES.pastDue,
+      SUBSCRIPTION_STATUSES.paused,
+      SUBSCRIPTION_STATUSES.unpaid,
+    ])(
+      'says Ends on with the last day of access for a %s plan whose period end is ahead',
+      (status) => {
+        const { getByTestId } = renderMembership({
+          ...subscription,
+          status,
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: '2099-07-20T12:00:00.000Z',
+        });
+
+        const endsOnRow = getByTestId(MembershipTestIds.RENEWS_ON_ROW);
+        expect(endsOnRow).toHaveTextContent(
+          toRegex(strings('pro_hub.membership.ends_on')),
+        );
+        expect(endsOnRow).toHaveTextContent(toRegex('Jul 20, 2099'));
+        expect(endsOnRow).not.toHaveTextContent(
+          strings('pro_hub.membership.renews_on'),
+        );
+      },
+    );
+
     it('says Ends on for a past-due plan that is still scheduled to cancel', () => {
       const { getByTestId, queryByTestId } = renderMembership({
         ...pendingCancellation,

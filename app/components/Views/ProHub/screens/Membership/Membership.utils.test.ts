@@ -310,6 +310,32 @@ describe('getRenewalRowLabelKey', () => {
     );
   });
 
+  it.each([
+    SUBSCRIPTION_STATUSES.pastDue,
+    SUBSCRIPTION_STATUSES.paused,
+    SUBSCRIPTION_STATUSES.unpaid,
+  ])('says Ends on for a %s plan whose period end is still ahead', (status) => {
+    const subscription = createSubscription({
+      status,
+      currentPeriodEnd: '2027-07-20T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.ends_on',
+    );
+  });
+
+  it('keeps Renews on for an active plan whose period end is ahead', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.active,
+      currentPeriodEnd: '2027-07-20T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.renews_on',
+    );
+  });
+
   it('keeps Renews on when there is no period end to compare', () => {
     const subscription = createSubscription({ currentPeriodEnd: undefined });
 
