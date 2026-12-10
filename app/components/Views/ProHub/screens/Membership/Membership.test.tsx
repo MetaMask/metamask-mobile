@@ -747,14 +747,14 @@ describe('Membership', () => {
           ...subscription,
           status,
           cancelAtPeriodEnd: false,
-          currentPeriodEnd: '2099-07-20T12:00:00.000Z',
+          currentPeriodEnd: '2099-07-20T00:00:00.000Z',
         });
 
         const endsOnRow = getByTestId(MembershipTestIds.RENEWS_ON_ROW);
         expect(endsOnRow).toHaveTextContent(
           toRegex(strings('pro_hub.membership.ends_on')),
         );
-        expect(endsOnRow).toHaveTextContent(toRegex('Jul 20, 2099'));
+        expect(endsOnRow).toHaveTextContent(toRegex('Jul 19, 2099'));
         expect(endsOnRow).not.toHaveTextContent(
           strings('pro_hub.membership.renews_on'),
         );
