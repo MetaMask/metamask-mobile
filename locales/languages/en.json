@@ -12462,6 +12462,8 @@
     "add_hardware_wallet": "Add a hardware wallet",
     "create_wallet_error_title": "Couldn't create wallet",
     "create_wallet_error_message": "Something went wrong while creating your wallet. Please try again.",
+    "wallet_created_toast": "{{walletName}} created",
+    "wallet_created_toast_fallback": "Wallet created",
     "syncing": "Syncing",
     "link_metamask_extension": "Import from MetaMask extension",
     "link_metamask_extension_description": "Scan the QR code in your extension",

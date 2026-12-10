@@ -136,6 +136,20 @@ describe('AddWallet', () => {
         strings('multichain_accounts.add_wallet_hardware_description'),
       ),
     ).toBeOnTheScreen();
+
+    const rowTestIds = screen
+      .getAllByTestId(
+        new RegExp(
+          `^(${AddWalletTestIds.IMPORT_WALLET_BUTTON}|${AddWalletTestIds.IMPORT_ACCOUNT_BUTTON}|${AddWalletTestIds.CREATE_WALLET_BUTTON}|${AddWalletTestIds.CONNECT_HARDWARE_BUTTON})$`,
+        ),
+      )
+      .map((node) => node.props.testID);
+    expect(rowTestIds).toEqual([
+      AddWalletTestIds.IMPORT_WALLET_BUTTON,
+      AddWalletTestIds.IMPORT_ACCOUNT_BUTTON,
+      AddWalletTestIds.CREATE_WALLET_BUTTON,
+      AddWalletTestIds.CONNECT_HARDWARE_BUTTON,
+    ]);
   });
 
   it('imports SRP directly when QR sync is disabled', () => {

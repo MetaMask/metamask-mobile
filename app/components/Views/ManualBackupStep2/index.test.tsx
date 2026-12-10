@@ -84,6 +84,8 @@ jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   }),
 }));
 
+const mockToast = jest.fn();
+
 jest.mock('@metamask/design-system-react-native', () => {
   const ReactActual = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -91,6 +93,7 @@ jest.mock('@metamask/design-system-react-native', () => {
 
   return {
     ...actual,
+    toast: (...args: unknown[]) => mockToast(...args),
     BottomSheet: ReactActual.forwardRef(
       (
         {
@@ -431,6 +434,12 @@ describe('ManualBackupStep2', () => {
       expect(mockNavigationDispatch).toHaveBeenCalledWith(
         StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
       );
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          severity: 'success',
+          showCloseButton: false,
+        }),
+      );
       expect(mockNavigate).not.toHaveBeenCalled();
 
       mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
@@ -468,6 +477,31 @@ describe('ManualBackupStep2', () => {
       );
 
       loggerErrorSpy.mockRestore();
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('pops back to SecuritySettings without wallet-created toast when settingsBackup is true', () => {
+      mockToast.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          settingsBackup: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigationDispatch, mockDispatch } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(mockDispatch).toHaveBeenCalledWith(srpBackedUp('keyring:2'));
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo('SecuritySettings'),
+      );
+      expect(mockToast).not.toHaveBeenCalled();
+
       mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
     });
 

@@ -147,6 +147,28 @@ describe('ProtectYourWallet', () => {
     expect(mockTrackEvent).toHaveBeenCalled();
   });
 
+  it('navigates to ManualBackupStep1 for an unbacked-up secondary SRP', () => {
+    const { getByText } = renderWithProvider(
+      <ProtectYourWallet
+        srpBackedup={false}
+        unbackedUpKeyringId="keyring:2"
+        hintText=""
+        toggleHint={jest.fn()}
+      />,
+      {
+        state: initialState,
+      },
+    );
+
+    fireEvent.press(getByText(strings('app_settings.back_up_now')));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('ManualBackupStep1', {
+      isNewWallet: true,
+      settingsBackup: true,
+      keyringId: 'keyring:2',
+    });
+    expect(mockTrackEvent).toHaveBeenCalled();
+  });
+
   it('handles hint toggle', () => {
     const mockToggleHint = jest.fn();
     const { getByText } = renderWithProvider(

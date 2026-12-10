@@ -94,16 +94,6 @@ const AddWallet = () => {
 
   const actionConfigs = useMemo<ActionConfig[]>(
     () => [
-      {
-        analyticsEvent: MetaMetricsEvents.WALLET_CREATED,
-        description: strings(
-          'multichain_accounts.add_wallet_create_description',
-        ),
-        iconName: IconName.Add,
-        onPress: handleCreateWallet,
-        testID: AddWalletTestIds.CREATE_WALLET_BUTTON,
-        title: strings('multichain_accounts.add_wallet_create'),
-      },
       hasMultipleImportMethods
         ? {
             description: strings(
@@ -134,6 +124,16 @@ const AddWallet = () => {
         routeName: Routes.IMPORT_PRIVATE_KEY_VIEW,
         testID: AddWalletTestIds.IMPORT_ACCOUNT_BUTTON,
         title: strings('accounts.import_account'),
+      },
+      {
+        analyticsEvent: MetaMetricsEvents.WALLET_CREATED,
+        description: strings(
+          'multichain_accounts.add_wallet_create_description',
+        ),
+        iconName: IconName.Add,
+        onPress: handleCreateWallet,
+        testID: AddWalletTestIds.CREATE_WALLET_BUTTON,
+        title: strings('multichain_accounts.add_wallet_create'),
       },
       {
         analyticsEvent: MetaMetricsEvents.ADD_HARDWARE_WALLET,

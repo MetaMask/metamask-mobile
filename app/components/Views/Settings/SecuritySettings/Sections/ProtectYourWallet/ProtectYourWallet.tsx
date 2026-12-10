@@ -31,12 +31,14 @@ import { capitalize } from '../../../../../../util/general';
 
 interface IProtectYourWalletProps {
   srpBackedup: boolean;
+  unbackedUpKeyringId?: string;
   hintText: string;
   toggleHint: () => void;
 }
 
 const ProtectYourWallet = ({
   srpBackedup,
+  unbackedUpKeyringId,
   hintText,
   toggleHint,
 }: IProtectYourWalletProps) => {
@@ -68,7 +70,15 @@ const ProtectYourWallet = ({
   };
 
   const goToBackup = (): void => {
-    navigation.navigate(Routes.ACCOUNT_BACKUP.STEP_1_B);
+    if (unbackedUpKeyringId) {
+      navigation.navigate('ManualBackupStep1', {
+        isNewWallet: true,
+        settingsBackup: true,
+        keyringId: unbackedUpKeyringId,
+      });
+    } else {
+      navigation.navigate(Routes.ACCOUNT_BACKUP.STEP_1_B);
+    }
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.WALLET_SECURITY_STARTED)

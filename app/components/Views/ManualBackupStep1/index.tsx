@@ -25,6 +25,8 @@ import {
   BoxJustifyContent,
   TitleStandard,
   TextButton,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
@@ -235,6 +237,22 @@ const ManualBackupStep1 = () => {
         wallet_setup_type: 'new',
       });
       navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
+      if (!backupFlow && !settingsBackup) {
+        const walletName = keyringId
+          ? Engine.context.AccountTreeController?.state?.accountTree?.wallets?.[
+              `entropy:${keyringId}`
+            ]?.metadata?.name
+          : undefined;
+        toast({
+          severity: ToastSeverity.Success,
+          title: walletName
+            ? strings('multichain_accounts.wallet_created_toast', {
+                walletName,
+              })
+            : strings('multichain_accounts.wallet_created_toast_fallback'),
+          showCloseButton: false,
+        });
+      }
       return;
     }
 
@@ -245,7 +263,16 @@ const ManualBackupStep1 = () => {
       track,
       successFlow: ONBOARDING_SUCCESS_FLOW.NO_BACKED_UP_SRP,
     });
-  }, [isNewWallet, navigation, route.params, isMetricsEnabled, track]);
+  }, [
+    backupFlow,
+    isNewWallet,
+    keyringId,
+    navigation,
+    route.params,
+    isMetricsEnabled,
+    settingsBackup,
+    track,
+  ]);
 
   const showRemindLater = useCallback(async () => {
     if (hasFunds && !isNewWallet) return;
