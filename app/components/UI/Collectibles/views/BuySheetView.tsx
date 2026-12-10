@@ -145,7 +145,6 @@ export function BuySheetView({
           amount: formatCurrency(funds.shortfallUsd, 'USD'),
         }),
         color: TextColor.TextAlternative,
-        isAlert: false,
       };
     }
 
@@ -153,7 +152,6 @@ export function BuySheetView({
       return {
         text: strings('collectibles.buy_sheet.switch_to_usdc_solana'),
         color: TextColor.ErrorDefault,
-        isAlert: true,
       };
     }
 
@@ -161,7 +159,6 @@ export function BuySheetView({
       return {
         text: strings('collectibles.buy_sheet.purchase_failed'),
         color: TextColor.ErrorDefault,
-        isAlert: true,
       };
     }
 
@@ -385,7 +382,11 @@ export function BuySheetView({
             variant={TextVariant.BodySm}
             color={statusMessage?.color ?? TextColor.TextAlternative}
             className="text-center"
-            accessibilityRole={statusMessage?.isAlert ? 'alert' : undefined}
+            accessibilityRole={
+              statusMessage?.color === TextColor.ErrorDefault
+                ? 'alert'
+                : undefined
+            }
             accessibilityElementsHidden={!statusMessage}
             importantForAccessibility={statusMessage ? 'auto' : 'no'}
           >
