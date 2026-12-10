@@ -204,6 +204,34 @@ describe('MoneyHowItWorksView', () => {
     },
   );
 
+  it('renders the yield breakdown answer as an intro, a two-item list, and two paragraphs when expanded', () => {
+    const { getByTestId, getByText } = renderWithProvider(
+      <MoneyHowItWorksView />,
+    );
+
+    fireEvent.press(getByTestId(MoneyHowItWorksViewTestIds.FAQ_ITEM(8)));
+
+    expect(
+      getByText(strings('money.how_it_works_page.faq_a6_intro')),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(`• ${strings('money.how_it_works_page.faq_a6_yield_item')}`),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(
+        `• ${strings('money.how_it_works_page.faq_a6_incentives_item')}`,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(
+        strings('money.how_it_works_page.faq_a6_incentives_change_body'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('money.how_it_works_page.faq_a6_providers_body')),
+    ).toBeOnTheScreen();
+  });
+
   it('pressing the back button calls navigation.goBack', () => {
     const { getByTestId } = renderWithProvider(<MoneyHowItWorksView />);
 
