@@ -88,6 +88,10 @@ jest.mock('../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations', () => ({
   useQuickBuyToastRegistrations: jest.fn().mockReturnValue([]),
 }));
 
+jest.mock('../../UI/Bridge/hooks/useBridgeToastRegistrations', () => ({
+  useBridgeToastRegistrations: jest.fn().mockReturnValue([]),
+}));
+
 jest.mock('../../Views/SocialLeaderboard/PostTradeShareBottomSheet', () => ({
   PostTradeShareBottomSheet: () => null,
 }));
