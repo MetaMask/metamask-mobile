@@ -18,8 +18,15 @@ import type {
   PerpsTradingCampaignLeaderboardPositionDto,
 } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import { strings } from '../../../../../../locales/i18n';
-import { formatSignedUsd, formatUsd } from '../../utils/formatUtils';
-import { PERPS_QUALIFICATION_NOTIONAL_USD } from '../../utils/perpsCampaignConstants';
+import {
+  formatOrdinalRank,
+  formatSignedUsd,
+  formatUsd,
+} from '../../utils/formatUtils';
+import {
+  PERPS_QUALIFICATION_NOTIONAL_USD,
+  PERPS_TRADING_MAX_WINNERS,
+} from '../../utils/perpsCampaignConstants';
 import { PendingTag, StatCell } from './OndoCampaignStatsSummary';
 import { CampaignOutcomeBanner } from './CampaignOutcomeBanners';
 
@@ -47,7 +54,7 @@ export interface PerpsCampaignStatsSummaryProps {
 
 const PerpsCampaignStatsSummary: React.FC<PerpsCampaignStatsSummaryProps> = ({
   leaderboardPosition,
-  leaderboard: _leaderboard,
+  leaderboard,
   isCampaignComplete = false,
   outcomeStatus,
   winnerVerificationCode,
@@ -90,6 +97,22 @@ const PerpsCampaignStatsSummary: React.FC<PerpsCampaignStatsSummaryProps> = ({
   const volumeGap =
     volume != null ? Math.max(0, minVolumeForEligibility - volume) : 0;
 
+  const prizeCutoffRank =
+    leaderboard?.numberOfWinners ?? PERPS_TRADING_MAX_WINNERS;
+  const cutoffWinnerPnl = [
+    ...(leaderboard?.entries ?? []),
+    ...(leaderboardPosition?.neighbors ?? []),
+  ].find((entry) => entry.rank === prizeCutoffRank)?.pnl;
+  const pnlGapToPrize =
+    isQualified &&
+    rank != null &&
+    rank > prizeCutoffRank &&
+    pnl != null &&
+    cutoffWinnerPnl != null &&
+    Number.isFinite(cutoffWinnerPnl)
+      ? Math.max(0, cutoffWinnerPnl - pnl)
+      : null;
+
   const showQualifiedCard =
     !isCampaignComplete && isQualified && leaderboardPosition != null;
 
@@ -101,7 +124,7 @@ const PerpsCampaignStatsSummary: React.FC<PerpsCampaignStatsSummaryProps> = ({
 
   return (
     <Box
-      twClassName="gap-3"
+      className="gap-3"
       testID={PERPS_CAMPAIGN_STATS_SUMMARY_TEST_IDS.CONTAINER}
     >
       <Box flexDirection={BoxFlexDirection.Row}>
@@ -138,17 +161,40 @@ const PerpsCampaignStatsSummary: React.FC<PerpsCampaignStatsSummaryProps> = ({
             value={volumeDisplay}
             testID={PERPS_CAMPAIGN_STATS_SUMMARY_TEST_IDS.NOTIONAL_VOLUME}
           />
-          <Box twClassName="flex-1" />
+          <Box className="flex-1" />
         </Box>
       )}
 
       {showQualifiedCard && (
         <Box
-          twClassName="bg-muted rounded-xl p-4 mt-2 gap-2"
+          className="mt-2 gap-2 rounded-xl bg-muted p-4"
           testID={PERPS_CAMPAIGN_STATS_SUMMARY_TEST_IDS.QUALIFIED_CARD}
         >
           <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-            {strings('rewards.perps_trading_campaign.stats_qualified_title')}
+            {pnlGapToPrize != null ? (
+              <>
+                <Text
+                  variant={TextVariant.BodyMd}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.SuccessDefault}
+                >
+                  {strings(
+                    'rewards.perps_trading_campaign.stats_pnl_gap_amount',
+                    {
+                      pnlGap: formatUsd(Math.round(pnlGapToPrize), {
+                        maximumFractionDigits: 0,
+                      }),
+                    },
+                  )}
+                </Text>
+                {` ${strings(
+                  'rewards.perps_trading_campaign.stats_pnl_gap_to_prize_suffix',
+                  { place: formatOrdinalRank(prizeCutoffRank) },
+                )}`}
+              </>
+            ) : (
+              strings('rewards.perps_trading_campaign.stats_qualified_title')
+            )}
           </Text>
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
             {strings(
@@ -160,13 +206,13 @@ const PerpsCampaignStatsSummary: React.FC<PerpsCampaignStatsSummaryProps> = ({
 
       {showQualifyForRankCard && (
         <Box
-          twClassName="bg-muted rounded-xl p-4 mt-2 gap-2"
+          className="mt-2 gap-2 rounded-xl bg-muted p-4"
           testID={PERPS_CAMPAIGN_STATS_SUMMARY_TEST_IDS.QUALIFY_FOR_RANK_CARD}
         >
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
+            className="gap-2"
           >
             <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
               {strings(

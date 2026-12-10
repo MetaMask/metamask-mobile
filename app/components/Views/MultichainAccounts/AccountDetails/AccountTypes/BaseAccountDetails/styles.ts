@@ -36,7 +36,7 @@ const styleSheet = (params: { theme: Theme }) => {
     },
 
     header: {
-      margin: 16,
+      marginVertical: 16,
     },
   });
 };

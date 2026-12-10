@@ -5,7 +5,9 @@ import {
   BoxJustifyContent,
   ButtonIcon,
   ButtonIconSize,
+  IconColor,
   IconName,
+  IconSize,
 } from '@metamask/design-system-react-native';
 import React from 'react';
 import { strings } from '../../../../../../locales/i18n';
@@ -16,8 +18,10 @@ export interface SocialTabFilterBarProps {
   onOpenFilters?: () => void;
   isFilterActive?: boolean;
   filterTestID: string;
+  /** Test ID for the bar itself, separate from the filter button. */
+  testID?: string;
   /** Overrides the default `px-4 pt-1 pb-4` padding. */
-  twClassName?: string;
+  className?: string;
 }
 
 /**
@@ -28,18 +32,25 @@ const SocialTabFilterBar: React.FC<SocialTabFilterBarProps> = ({
   onOpenFilters,
   isFilterActive = false,
   filterTestID,
-  twClassName = 'px-4 pt-1 pb-4',
+  testID,
+  className = 'px-4 pt-1 pb-4',
 }) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
-    twClassName={twClassName}
+    testID={testID}
+    className={className}
   >
-    <Box twClassName="flex-1 min-w-0">{children}</Box>
+    <Box className="min-w-0 flex-1">{children}</Box>
     <ButtonIcon
       iconName={IconName.Filter}
-      size={ButtonIconSize.Md}
+      size={ButtonIconSize.Lg}
+      // Large buttons map to a 32px glyph. This control stays at 24px.
+      iconProps={{
+        size: IconSize.Lg,
+        color: isFilterActive ? IconColor.IconInverse : IconColor.IconDefault,
+      }}
       onPress={
         onOpenFilters
           ? () => {
@@ -50,10 +61,11 @@ const SocialTabFilterBar: React.FC<SocialTabFilterBarProps> = ({
       }
       testID={filterTestID}
       accessibilityLabel={strings('social_leaderboard.shell.filters.title')}
-      twClassName={
+      accessibilityState={{ selected: isFilterActive }}
+      className={
         isFilterActive
-          ? 'rounded-full bg-primary-muted'
-          : 'rounded-full bg-background-muted'
+          ? 'rounded-full bg-icon-default'
+          : 'rounded-full bg-muted'
       }
     />
   </Box>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Image,
   ImageSourcePropType,
@@ -17,18 +17,23 @@ import {
 } from '@rive-app/react-native';
 import { createProjectLogger } from '@metamask/utils';
 import { selectMoneyParallaxAnimationEnabledFlag } from '../../selectors/featureFlags';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
-import { shapeParallaxTilt, smoothParallaxTilt } from '../../utils/parallax';
+import {
+  RIVE_LOAD_TIMEOUT_MS,
+  useMountedRiveView,
+} from '../../hooks/useMountedRiveView';
+import { useSmoothedTiltShaper } from '../../hooks/useSmoothedTiltShaper';
+import { shapeParallaxTilt } from '../../utils/parallax';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import NextBestActionParallaxAnimation from '../../../../../animations/next_best_action_module_v1.riv';
 import styles from './MoneyNextBestActionParallax.styles';
 import { MoneyNextBestActionParallaxTestIds } from './MoneyNextBestActionParallax.testIds';
 
 const log = createProjectLogger('money-parallax');
 
-// Artboard names inside next_best_action_module_v1.riv, one per onboarding step.
+// Artboard name inside next_best_action_module_v1.riv for the fund step.
 export const PARALLAX_ARTBOARD_FUND = 'Parallax Block 1';
-export const PARALLAX_ARTBOARD_CARD = 'Parallax Block 2';
 
 // The Rive artboard is transparent — the card's gradient background (sampled
 // from the design) is rendered behind it.
@@ -54,36 +59,63 @@ const MoneyNextBestActionParallax = ({
   testID,
 }: MoneyNextBestActionParallaxProps) => {
   const flagEnabled = useSelector(selectMoneyParallaxAnimationEnabledFlag);
-  const reduceMotion = useReduceMotion();
+  const reduceMotionState = useReduceMotionState();
+  const hardwareTier = getHardwareTier();
   const [erroredArtboard, setErroredArtboard] = useState<string | null>(null);
+  // Latched once the file, view model or native view has been pending too
+  // long, so a slow or failed load settles on the static image. Scoped to the
+  // artboard: a new artboard gets its own attempt.
+  const [timedOutArtboard, setTimedOutArtboard] = useState<string | null>(null);
+  const hasRiveLoadTimedOut = timedOutArtboard === artboardName;
   const hasRiveError = erroredArtboard === artboardName;
-  // Last values shaped for the artboard, in tilt units (0 = at rest). Kept
-  // here rather than in state so smoothing costs no re-renders.
-  const smoothedTilt = useRef({ x: 0, y: 0 });
 
-  const { riveFile } = useRiveFile(NextBestActionParallaxAnimation);
-  const animate = flagEnabled && !reduceMotion && !hasRiveError;
+  const { riveFile, error: riveFileError } = useRiveFile(
+    NextBestActionParallaxAnimation,
+  );
 
-  // The Rive view is remounted per artboard and whenever animation resumes,
-  // and a fresh one starts at the artboard's rest pose. Carrying the previous
-  // smoothed value across would jump it away from rest on the first sample.
-  useEffect(() => {
-    smoothedTilt.current = { x: 0, y: 0 };
-  }, [artboardName, animate]);
+  // `null` (reduce-motion still resolving) must not be treated as "reduce
+  // motion on": the animation decision is withheld until it resolves.
+  const willAnimate =
+    flagEnabled &&
+    !hasRiveError &&
+    !riveFileError &&
+    !hasRiveLoadTimedOut &&
+    hardwareTier !== 'LOW';
+  const reduceMotionPending = willAnimate && reduceMotionState === null;
+  const animate = willAnimate && reduceMotionState === false;
 
-  const shapeTilt = useCallback((x: number, y: number, hz: number) => {
-    smoothedTilt.current = {
-      x: smoothParallaxTilt(smoothedTilt.current.x, shapeParallaxTilt(x), hz),
-      y: smoothParallaxTilt(smoothedTilt.current.y, shapeParallaxTilt(y), hz),
-    };
-    return smoothedTilt.current;
-  }, []);
+  const shapeTilt = useSmoothedTiltShaper(
+    shapeParallaxTilt,
+    `${artboardName}\0${String(animate)}`,
+  );
 
   const instance = useRiveParallaxTilt(riveFile, {
     artboardName,
     enabled: animate,
     shapeTilt,
   });
+
+  const view = useMountedRiveView({
+    isMounted: Boolean(animate && riveFile && instance),
+    viewKey: artboardName,
+  });
+  const isViewReady = Boolean(view.riveViewRef);
+
+  // Nothing is painted until the file, the view model and the native view are
+  // all ready: the gradient and the Rive card are revealed together, so the
+  // card never appears statically (or as a bare gradient) first.
+  const isRivePending = animate && !(riveFile && instance && isViewReady);
+
+  // A new artboard is a new attempt: let it wait out its own load.
+  useEffect(() => {
+    if (!isRivePending) return undefined;
+
+    const timeout = setTimeout(
+      () => setTimedOutArtboard(artboardName),
+      RIVE_LOAD_TIMEOUT_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [isRivePending, artboardName]);
 
   const handleError = useCallback(
     (riveError: RiveError) => {
@@ -94,7 +126,11 @@ const MoneyNextBestActionParallax = ({
   );
 
   let content: React.ReactNode;
-  if (animate) {
+  if (reduceMotionPending) {
+    // Withheld until the reduce-motion setting resolves, so the card is never
+    // shown statically and then replaced by the Rive view.
+    content = null;
+  } else if (animate) {
     content = (
       <>
         <LinearGradient
@@ -108,6 +144,7 @@ const MoneyNextBestActionParallax = ({
             // the artboard but leaves data binding pointing at the previous
             // one.
             key={artboardName}
+            hybridRef={view.hybridRef}
             file={riveFile}
             artboardName={artboardName}
             dataBind={instance}
@@ -133,11 +170,11 @@ const MoneyNextBestActionParallax = ({
 
   return (
     <Box
-      style={style}
-      twClassName={
+      style={[style, isRivePending ? styles.hidden : undefined]}
+      className={
         animate
-          ? 'w-full aspect-video overflow-hidden rounded-2xl'
-          : 'w-full aspect-video'
+          ? 'aspect-video w-full overflow-hidden rounded-2xl'
+          : 'aspect-video w-full'
       }
       testID={testID ?? MoneyNextBestActionParallaxTestIds.CONTAINER}
     >

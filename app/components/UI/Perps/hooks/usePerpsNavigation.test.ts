@@ -6,12 +6,12 @@ import { useSelector } from 'react-redux';
 import {
   PerpsMode,
   type PerpsActiveProviderMode,
+  type PerpsProviderType,
   PERPS_EVENT_VALUE,
   type Position,
 } from '@metamask/perps-controller';
 import { usePerpsNavigation } from './usePerpsNavigation';
 import { usePerpsTrading } from './usePerpsTrading';
-import { usePerpsProvider } from './usePerpsProvider';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 import Routes from '../../../../constants/navigation/Routes';
@@ -20,6 +20,7 @@ import { selectPerpsProModeEnabledFlag } from '../selectors/featureFlags';
 import {
   selectPerpsMode,
   selectPerpsProvider,
+  selectPerpsOrderProvider,
 } from '../selectors/perpsController';
 import {
   failPerpsTradeSheetInteractiveTrace,
@@ -39,7 +40,6 @@ jest.mock('react-redux', () => ({
 }));
 
 const mockDepositWithOrder = jest.fn();
-const mockSwitchProvider = jest.fn();
 const mockShowToast = jest.fn();
 const mockTrack = jest.fn();
 const mockWithPendingTransactionActiveAbTests = jest.fn(
@@ -49,10 +49,6 @@ const mockRegisterTransactionAbTestAttributionForIds = jest.fn();
 
 jest.mock('./usePerpsTrading', () => ({
   usePerpsTrading: jest.fn(),
-}));
-
-jest.mock('./usePerpsProvider', () => ({
-  usePerpsProvider: jest.fn(),
 }));
 
 jest.mock('./usePerpsToasts', () => ({
@@ -99,7 +95,9 @@ describe('usePerpsNavigation', () => {
   const mockGoBack = jest.fn();
   const mockDispatch = jest.fn();
   const mockGetState = jest.fn();
+  const mockGetParent = jest.fn();
   let mockActiveProvider: PerpsActiveProviderMode | undefined;
+  let mockOrderProvider: PerpsProviderType | undefined;
   let mockSelectedAccountAddress: string | undefined;
   const mockClaimPrewarmedDepositOrder = jest.mocked(
     claimPrewarmedDepositOrder,
@@ -109,9 +107,6 @@ describe('usePerpsNavigation', () => {
   >;
   const mockUsePerpsTrading = usePerpsTrading as jest.MockedFunction<
     typeof usePerpsTrading
-  >;
-  const mockUsePerpsProvider = usePerpsProvider as jest.MockedFunction<
-    typeof usePerpsProvider
   >;
   const mockUsePerpsToasts = usePerpsToasts as jest.MockedFunction<
     typeof usePerpsToasts
@@ -124,6 +119,7 @@ describe('usePerpsNavigation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockActiveProvider = undefined;
+    mockOrderProvider = undefined;
     mockSelectedAccountAddress = '0xabc';
     mockClaimPrewarmedDepositOrder.mockReturnValue(undefined);
     mockCanGoBack.mockReturnValue(true);
@@ -133,24 +129,16 @@ describe('usePerpsNavigation', () => {
       if (selector === selectPerpsProModeEnabledFlag) return false;
       if (selector === selectPerpsMode) return PerpsMode.Lite;
       if (selector === selectPerpsProvider) return mockActiveProvider;
+      if (selector === selectPerpsOrderProvider) return mockOrderProvider;
       if (selector === selectPerpsSelectedAccountAddress)
         return mockSelectedAccountAddress;
       return undefined;
     });
     mockDepositWithOrder.mockResolvedValue({ result: Promise.resolve('') });
-    mockSwitchProvider.mockResolvedValue({
-      success: true,
-      providerId: 'hyperliquid',
-    });
     mockUsePerpsTrading.mockReturnValue({
       depositWithOrder: mockDepositWithOrder,
     } as Partial<ReturnType<typeof usePerpsTrading>> as ReturnType<
       typeof usePerpsTrading
-    >);
-    mockUsePerpsProvider.mockReturnValue({
-      switchProvider: mockSwitchProvider,
-    } as Partial<ReturnType<typeof usePerpsProvider>> as ReturnType<
-      typeof usePerpsProvider
     >);
     mockUsePerpsToasts.mockReturnValue({
       showToast: mockShowToast,
@@ -174,6 +162,7 @@ describe('usePerpsNavigation', () => {
       goBack: mockGoBack,
       dispatch: mockDispatch,
       getState: mockGetState,
+      getParent: mockGetParent,
     } as Partial<ReturnType<typeof useNavigation>> as ReturnType<
       typeof useNavigation
     >);
@@ -185,12 +174,7 @@ describe('usePerpsNavigation', () => {
 
       result.current.navigateToWallet();
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME, {
-        screen: Routes.WALLET.TAB_STACK_FLOW,
-        params: {
-          screen: Routes.WALLET_VIEW,
-        },
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
 
     it('navigates to browser view', () => {
@@ -198,9 +182,7 @@ describe('usePerpsNavigation', () => {
 
       result.current.navigateToBrowser();
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME);
     });
 
     it('navigates to actions modal', () => {
@@ -234,7 +216,7 @@ describe('usePerpsNavigation', () => {
   });
 
   describe('Perps-Specific Navigation', () => {
-    it('navigates to market details without source', () => {
+    it('navigates to market details through the Perps root outside the Perps stack', () => {
       const { result } = renderHook(() => usePerpsNavigation());
       const mockMarket = { symbol: 'BTC' } as Partial<
         Parameters<typeof result.current.navigateToMarketDetails>[0]
@@ -246,13 +228,19 @@ describe('usePerpsNavigation', () => {
         >[0],
       );
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MARKET_DETAILS, {
-        market: mockMarket,
-        source: undefined,
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: {
+          market: mockMarket,
+          source: undefined,
+        },
       });
     });
 
     it('navigates to market details with source', () => {
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.MARKET_DETAILS],
+      });
       const { result } = renderHook(() => usePerpsNavigation());
       const mockMarket = { symbol: 'ETH' } as Partial<
         Parameters<typeof result.current.navigateToMarketDetails>[0]
@@ -272,6 +260,9 @@ describe('usePerpsNavigation', () => {
     });
 
     it('navigates to market details with transaction active A/B tests', () => {
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.MARKET_DETAILS],
+      });
       const { result } = renderHook(() => usePerpsNavigation());
       const mockMarket = { symbol: 'SOL' } as Partial<
         Parameters<typeof result.current.navigateToMarketDetails>[0]
@@ -301,6 +292,9 @@ describe('usePerpsNavigation', () => {
     });
 
     it('navigates to market details with source_section', () => {
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.MARKET_DETAILS],
+      });
       const { result } = renderHook(() => usePerpsNavigation());
       const mockMarket = { symbol: 'DOGE' } as Partial<
         Parameters<typeof result.current.navigateToMarketDetails>[0]
@@ -454,7 +448,7 @@ describe('usePerpsNavigation', () => {
       await waitFor(() => {
         expect(mockDepositWithOrder).toHaveBeenCalled();
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           {
             ...params,
             showPerpsHeader:
@@ -475,7 +469,7 @@ describe('usePerpsNavigation', () => {
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           {
             ...params,
             showPerpsHeader:
@@ -575,8 +569,11 @@ describe('usePerpsNavigation', () => {
       expect(mockClaimPrewarmedDepositOrder).not.toHaveBeenCalled();
     });
 
-    it('switches to Lighter before routing an explicit order while aggregated', async () => {
+    it('routes an explicit Lighter order straight to the balance order screen', () => {
       mockActiveProvider = 'aggregated';
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.BALANCE_ORDER],
+      });
       const { result } = renderHook(() => usePerpsNavigation());
       const params = {
         direction: 'long' as const,
@@ -587,23 +584,20 @@ describe('usePerpsNavigation', () => {
 
       result.current.navigateToOrder(params);
 
-      expect(mockSwitchProvider).toHaveBeenCalledWith('lighter');
-      expect(mockNavigate).not.toHaveBeenCalled();
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.PERPS.BALANCE_ORDER,
-          params,
-        );
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.PERPS.BALANCE_ORDER,
+        params,
+      );
       expect(mockDepositWithOrder).not.toHaveBeenCalled();
-      expect(startPerpsTradeSheetInteractiveTrace).not.toHaveBeenCalled();
+      expect(startPerpsTradeSheetInteractiveTrace).toHaveBeenCalledWith(
+        PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+      );
     });
 
-    it('switches a concrete provider before routing an explicit Lighter order', async () => {
-      mockActiveProvider = 'hyperliquid';
-      mockSwitchProvider.mockResolvedValueOnce({
-        success: true,
-        providerId: 'lighter',
+    it('does not start the trade sheet trace for a full-screen Lighter order', () => {
+      mockActiveProvider = 'aggregated';
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.BALANCE_ORDER],
       });
       const { result } = renderHook(() => usePerpsNavigation());
       const params = {
@@ -614,40 +608,11 @@ describe('usePerpsNavigation', () => {
 
       result.current.navigateToOrder(params);
 
-      expect(mockNavigate).not.toHaveBeenCalled();
-      await waitFor(() => {
-        expect(mockSwitchProvider).toHaveBeenCalledWith('lighter');
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.PERPS.BALANCE_ORDER,
-          params,
-        );
-      });
-      expect(mockSwitchProvider.mock.invocationCallOrder[0]).toBeLessThan(
-        mockNavigate.mock.invocationCallOrder[0],
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.PERPS.BALANCE_ORDER,
+        params,
       );
-      expect(mockDepositWithOrder).not.toHaveBeenCalled();
-    });
-
-    it('does not route an explicit Lighter order when provider switching fails', async () => {
-      mockActiveProvider = 'aggregated';
-      mockSwitchProvider.mockResolvedValueOnce({
-        success: false,
-        error: 'Provider switch failed',
-      });
-      const { result } = renderHook(() => usePerpsNavigation());
-
-      result.current.navigateToOrder({
-        direction: 'long',
-        asset: 'ETH',
-        providerId: 'lighter',
-      });
-
-      await waitFor(() => {
-        expect(mockSwitchProvider).toHaveBeenCalledWith('lighter');
-        expect(mockShowToast).toHaveBeenCalledWith({});
-      });
-      expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+      expect(startPerpsTradeSheetInteractiveTrace).not.toHaveBeenCalled();
     });
 
     it('preserves deposit routing for an aggregated order without providerId', async () => {
@@ -660,14 +625,13 @@ describe('usePerpsNavigation', () => {
       await waitFor(() => {
         expect(mockDepositWithOrder).toHaveBeenCalledTimes(1);
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           expect.objectContaining(params),
         );
       });
-      expect(mockSwitchProvider).not.toHaveBeenCalled();
     });
 
-    it('uses the default provider without switching while aggregated', async () => {
+    it('deposits to the explicit provider while aggregated', async () => {
       mockActiveProvider = 'aggregated';
       const { result } = renderHook(() => usePerpsNavigation());
 
@@ -678,12 +642,13 @@ describe('usePerpsNavigation', () => {
       });
 
       await waitFor(() =>
-        expect(mockDepositWithOrder).toHaveBeenCalledTimes(1),
+        expect(mockDepositWithOrder).toHaveBeenCalledWith({
+          providerId: 'hyperliquid',
+        }),
       );
-      expect(mockSwitchProvider).not.toHaveBeenCalled();
     });
 
-    it('uses the explicit provider over a concrete active provider', async () => {
+    it('deposits to the explicit provider over a concrete active provider', async () => {
       mockActiveProvider = 'lighter';
       const { result } = renderHook(() => usePerpsNavigation());
       const params = {
@@ -695,28 +660,22 @@ describe('usePerpsNavigation', () => {
       result.current.navigateToOrder(params);
 
       await waitFor(() => {
-        expect(mockSwitchProvider).toHaveBeenCalledWith('hyperliquid');
-        expect(mockDepositWithOrder).toHaveBeenCalledTimes(1);
+        expect(mockDepositWithOrder).toHaveBeenCalledWith({
+          providerId: 'hyperliquid',
+        });
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           expect.objectContaining(params),
         );
       });
-      expect(mockSwitchProvider.mock.invocationCallOrder[0]).toBeLessThan(
-        mockDepositWithOrder.mock.invocationCallOrder[0],
-      );
       expect(mockNavigate).not.toHaveBeenCalledWith(
         Routes.PERPS.BALANCE_ORDER,
         expect.anything(),
       );
     });
 
-    it('does not deposit or navigate when an explicit provider switch fails', async () => {
-      mockActiveProvider = 'lighter';
-      mockSwitchProvider.mockResolvedValueOnce({
-        success: false,
-        error: 'Provider switch failed',
-      });
+    it('shows an error toast and does not navigate when the deposit fails', async () => {
+      mockDepositWithOrder.mockRejectedValueOnce(new Error('deposit failed'));
       const { result } = renderHook(() => usePerpsNavigation());
 
       result.current.navigateToOrder({
@@ -725,44 +684,143 @@ describe('usePerpsNavigation', () => {
         providerId: 'hyperliquid',
       });
 
-      await waitFor(() => {
-        expect(mockSwitchProvider).toHaveBeenCalledWith('hyperliquid');
-        expect(mockShowToast).toHaveBeenCalledWith({});
-      });
-      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+      await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith({}));
       expect(mockNavigate).not.toHaveBeenCalled();
-    });
-
-    it('does not switch when the explicit provider matches the active provider', async () => {
-      mockActiveProvider = 'hyperliquid';
-      const { result } = renderHook(() => usePerpsNavigation());
-
-      result.current.navigateToOrder({
-        direction: 'long',
-        asset: 'ETH',
-        providerId: 'hyperliquid',
-      });
-
-      await waitFor(() =>
-        expect(mockDepositWithOrder).toHaveBeenCalledTimes(1),
-      );
-      expect(mockSwitchProvider).not.toHaveBeenCalled();
     });
 
     it('preserves direct routing for an active Lighter provider without providerId', () => {
       mockActiveProvider = 'lighter';
+      mockOrderProvider = 'lighter';
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.BALANCE_ORDER],
+      });
       const { result } = renderHook(() => usePerpsNavigation());
       const params = { direction: 'short' as const, asset: 'ETH' };
 
       result.current.navigateToOrder(params);
 
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.BALANCE_ORDER,
-        params,
-      );
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.BALANCE_ORDER, {
+        ...params,
+        providerId: 'lighter',
+      });
       expect(mockDepositWithOrder).not.toHaveBeenCalled();
     });
 
+    it('routes a Lighter order directly when a parent navigator owns the balance order screen', () => {
+      mockActiveProvider = 'lighter';
+      mockOrderProvider = 'lighter';
+      mockGetParent.mockReturnValueOnce({
+        getState: () => ({ routeNames: [Routes.PERPS.BALANCE_ORDER] }),
+        getParent: () => undefined,
+      });
+      const { result } = renderHook(() => usePerpsNavigation());
+      const params = { direction: 'short' as const, asset: 'ETH' };
+
+      result.current.navigateToOrder(params);
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.BALANCE_ORDER, {
+        ...params,
+        providerId: 'lighter',
+      });
+    });
+
+    describe('onSettled', () => {
+      it('reports opened once a Lighter order screen is navigated to', () => {
+        mockActiveProvider = 'lighter';
+        mockOrderProvider = 'lighter';
+        const onSettled = jest.fn();
+        const { result } = renderHook(() => usePerpsNavigation());
+
+        result.current.navigateToOrder(
+          { direction: 'long', asset: 'ETH' },
+          { onSettled },
+        );
+
+        expect(onSettled).toHaveBeenCalledWith(true);
+      });
+
+      it('reports opened after the confirmation is navigated to', async () => {
+        const onSettled = jest.fn();
+        const { result } = renderHook(() => usePerpsNavigation());
+
+        result.current.navigateToOrder(
+          { direction: 'long', asset: 'ETH', providerId: 'hyperliquid' },
+          { onSettled },
+        );
+
+        await waitFor(() => expect(onSettled).toHaveBeenCalledWith(true));
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+          expect.any(Object),
+        );
+      });
+
+      it('reports not opened after the error toast when the order cannot be prepared', async () => {
+        mockDepositWithOrder.mockRejectedValueOnce(new Error('deposit failed'));
+        const onSettled = jest.fn();
+        const { result } = renderHook(() => usePerpsNavigation());
+
+        result.current.navigateToOrder(
+          { direction: 'long', asset: 'ETH', providerId: 'hyperliquid' },
+          { onSettled },
+        );
+
+        await waitFor(() => expect(onSettled).toHaveBeenCalledWith(false));
+        expect(mockShowToast).toHaveBeenCalledWith({});
+        expect(onSettled).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('routes a Lighter order through the Perps stack from outside it', () => {
+      mockActiveProvider = 'lighter';
+      mockOrderProvider = 'lighter';
+      const { result } = renderHook(() => usePerpsNavigation());
+      const params = { direction: 'short' as const, asset: 'ETH' };
+
+      result.current.navigateToOrder(params);
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.BALANCE_ORDER,
+        params: { ...params, providerId: 'lighter' },
+      });
+      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+    });
+
+    it('routes to the venue-balance order when aggregated mode resolves Lighter without providerId', () => {
+      mockActiveProvider = 'aggregated';
+      mockOrderProvider = 'lighter';
+      mockGetState.mockReturnValue({
+        routeNames: [Routes.PERPS.BALANCE_ORDER],
+      });
+      const { result } = renderHook(() => usePerpsNavigation());
+      const params = { direction: 'long' as const, asset: 'BTC' };
+
+      result.current.navigateToOrder(params);
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.BALANCE_ORDER, {
+        ...params,
+        providerId: 'lighter',
+      });
+      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+    });
+
+    it('keeps the deposit path when aggregated mode resolves HyperLiquid without providerId', async () => {
+      mockActiveProvider = 'aggregated';
+      mockOrderProvider = 'hyperliquid';
+      const { result } = renderHook(() => usePerpsNavigation());
+
+      result.current.navigateToOrder({ direction: 'long', asset: 'BTC' });
+
+      await waitFor(() =>
+        expect(mockDepositWithOrder).toHaveBeenCalledWith({
+          providerId: 'hyperliquid',
+        }),
+      );
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.PERPS.BALANCE_ORDER,
+        expect.anything(),
+      );
+    });
     it('opens order confirmation as a headerless bottom sheet for treatment', async () => {
       const { result } = renderHook(() => usePerpsNavigation());
       const params = {
@@ -775,7 +833,7 @@ describe('usePerpsNavigation', () => {
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           {
             ...params,
             useBottomSheet: true,
@@ -810,10 +868,11 @@ describe('usePerpsNavigation', () => {
       await waitFor(() => {
         expect(mockWithPendingTransactionActiveAbTests).toHaveBeenCalledWith(
           transactionActiveAbTests,
-          mockDepositWithOrder,
+          expect.any(Function),
         );
+        expect(mockDepositWithOrder).toHaveBeenCalledTimes(1);
         expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           expect.objectContaining({
             transactionActiveAbTests,
           }),

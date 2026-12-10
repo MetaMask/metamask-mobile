@@ -7,7 +7,8 @@ import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
 
 import { useStyles } from '../../../../component-library/hooks';
-import HeaderCompactStandard from '../../../../component-library/components-temp/HeaderCompactStandard';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { Props } from './NotificationsSettings.types';
 
 import { selectIsMetamaskNotificationsEnabled } from '../../../../selectors/notifications';
@@ -41,6 +42,7 @@ import {
   IconSize,
 } from '@metamask/design-system-react-native';
 import { NotificationPreferences } from '@metamask/authenticated-user-storage';
+import { PushPermissionWarning } from './PushPermissionWarning';
 
 interface NotificationRowProps {
   title: string;
@@ -74,12 +76,12 @@ const NotificationRow = ({
           color={IconColor.IconAlternative}
           size={IconSize.Lg}
         />
-        <Box twClassName="ml-4">
+        <Box className="ml-4">
           <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
             {title}
           </Text>
           {status ? (
-            <Text variant={TextVariant.BodySm} twClassName="text-alternative">
+            <Text variant={TextVariant.BodySm} className="text-alternative">
               {status}
             </Text>
           ) : null}
@@ -110,6 +112,7 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
   const theme = useTheme();
   const { styles } = useStyles(styleSheet, { theme });
 
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const isMetamaskNotificationsEnabled = useSelector(
     selectIsMetamaskNotificationsEnabled,
   );
@@ -156,12 +159,24 @@ const NotificationsSettings = ({ navigation, route }: Props) => {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <HeaderCompactStandard onBack={navigation.goBack} />
-      <ScrollView style={styles.container}>
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        onBack={navigation.goBack}
+      />
+      <ScrollView
+        style={
+          isGlassHeader
+            ? [styles.container, styles.notificationsList]
+            : styles.container
+        }
+      >
         <Text variant={TextVariant.HeadingLg} fontWeight={FontWeight.Bold}>
           {strings('app_settings.notifications_title')}
         </Text>
         <MainNotificationToggle />
+
+        <PushPermissionWarning visible={isMetamaskNotificationsEnabled} />
 
         {isMetamaskNotificationsEnabled &&
           NOTIFICATION_SETTINGS_SECTIONS.map((section) => {

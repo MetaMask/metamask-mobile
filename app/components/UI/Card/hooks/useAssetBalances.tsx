@@ -7,11 +7,21 @@ import { type ExchangeRateResponse } from '@metamask/money-account-balance-servi
 import { useQuery } from '@metamask/react-data-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../Money/queryKeys';
+import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import { FundingStatus, CardFundingToken } from '../types';
 import { getAssetBalanceKey } from '../util/getAssetBalanceKey';
 import { useTokensWithBalance } from '../../Bridge/hooks/useTokensWithBalance';
 import { isSolanaChainId } from '@metamask/bridge-controller';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
+import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
+import {
+  areAddressesEqual,
+  safeToChecksumAddress,
+} from '../../../../util/address';
+import { getStablecoinFiatAmount } from '../util/getStablecoinFiatAmount';
+import { getUsdToFiatConversionRate } from '../../Money/utils/moneyActivityFiat';
+import { TOKEN_BALANCE_LOADING } from '../../Tokens/constants';
 import { safeFormatChainIdToHex } from '../util/safeFormatChainIdToHex';
 import { TokenI } from '../../Tokens/types';
 import { MarketDataDetails } from '@metamask/assets-controllers';
@@ -33,6 +43,91 @@ import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 // account balance (which embeds a fresh vmUSD→mUSD value), so the Card's
 // "Avail. balance" tracks the Money balance instead of holding a stale rate.
 const EXCHANGE_RATE_REFETCH_INTERVAL_MS = 30 * 1000; // 30 seconds
+
+const isDelegatedMoneyAccountEntry = (token: CardFundingToken): boolean =>
+  Boolean(token.isMoneyAccountEntry) &&
+  (token.fundingStatus === FundingStatus.Enabled ||
+    token.fundingStatus === FundingStatus.Limited);
+
+/** Spending caps are human-readable share strings. Blank or non-numeric caps are unreadable. */
+const parseNonNegativeShareAmount = (
+  value: string | undefined,
+): number | undefined => {
+  if (value === undefined || value.trim() === '') {
+    return undefined;
+  }
+  const parsed = Number(value.replace(',', '.'));
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return undefined;
+  }
+  return parsed;
+};
+
+type LiveMoneyAccountDisplay =
+  | { state: 'fallback' }
+  | { state: 'loading' }
+  | { state: 'ready'; musdBalance: number };
+
+/**
+ * A delegated Money entry spends vmUSD. The provider snapshot of that balance
+ * lags deposits, withdrawals, and a fresh link, so when the card is linked to
+ * the Money account on this device the displayed amount is the live vault
+ * value capped by the spending limit. A card linked to a Money account that
+ * is not on this device keeps the provider balance (Baanx API or the Immersve
+ * on-chain read). A not-yet-enabled placeholder stays on the existing path.
+ */
+const resolveLiveMoneyAccountDisplay = ({
+  token,
+  moneyAccountAddress,
+  withdrawableMusd,
+  isMoneyBalanceLoading,
+  isMoneyBalanceFetchError,
+  vmusdToMusdRate,
+}: {
+  token: CardFundingToken;
+  moneyAccountAddress: string | undefined;
+  withdrawableMusd: BigNumber | undefined;
+  isMoneyBalanceLoading: boolean;
+  isMoneyBalanceFetchError: boolean;
+  vmusdToMusdRate: number | undefined;
+}): LiveMoneyAccountDisplay => {
+  const ownsThisMoneyAccount = Boolean(
+    token.walletAddress &&
+      moneyAccountAddress &&
+      areAddressesEqual(token.walletAddress, moneyAccountAddress),
+  );
+  if (
+    !isDelegatedMoneyAccountEntry(token) ||
+    !ownsThisMoneyAccount ||
+    isMoneyBalanceFetchError
+  ) {
+    return { state: 'fallback' };
+  }
+
+  const capShares = parseNonNegativeShareAmount(token.spendingCap);
+  if (capShares === undefined) {
+    return { state: 'fallback' };
+  }
+
+  // Missing data is not a zero balance. Loading keeps the row off "$0.00".
+  if (withdrawableMusd === undefined || !withdrawableMusd.isFinite()) {
+    return isMoneyBalanceLoading ? { state: 'loading' } : { state: 'fallback' };
+  }
+
+  // The cap is in vmUSD shares. Convert with the vault rate, or 1:1 while that
+  // rate is unavailable, then never show more than the card is allowed to spend.
+  const capMusd = new BigNumber(capShares).multipliedBy(vmusdToMusdRate ?? 1);
+  const musdBalance = BigNumber.minimum(withdrawableMusd, capMusd);
+  return { state: 'ready', musdBalance: musdBalance.toNumber() };
+};
+
+/** Market data is keyed by checksum. Skip addresses that are not 20-byte hex. */
+const checksummedTokenAddress = (address?: string | null): Hex | undefined => {
+  if (!address || !/^0x[0-9a-fA-F]{40}$/.test(address)) {
+    return undefined;
+  }
+  return safeToChecksumAddress(address);
+};
 
 const extractTrailingCurrencyCode = (value: string): string | undefined => {
   const match = value.trim().match(/([A-Za-z]{3})$/);
@@ -86,6 +181,8 @@ export interface AssetBalanceInfo {
   balanceFormatted: string;
   rawFiatNumber: number | undefined;
   rawTokenBalance: number | undefined;
+  /** Spendable amount could not be read. Distinct from a known zero. */
+  isUnavailable?: boolean;
 }
 
 /**
@@ -177,8 +274,10 @@ export const useAssetBalances = (
 
         const conversionRate = currencyRateEntry?.conversionRate;
 
-        const tokenMarketData =
-          marketData?.[chainId]?.[token.address?.toLowerCase() as Hex];
+        const checksummedAddress = checksummedTokenAddress(token.address);
+        const tokenMarketData = checksummedAddress
+          ? marketData?.[chainId]?.[checksummedAddress]
+          : undefined;
 
         // Only require conversionRate to be present (marketData is optional)
         if (conversionRate !== undefined && conversionRate !== null) {
@@ -194,6 +293,10 @@ export const useAssetBalances = (
   }, [tokens, networkConfigs, currencyRates, marketData]);
 
   const currentCurrency = useSelector(selectCurrentCurrency);
+  const selectedAccountAddress = useSelector(
+    (state: RootState) =>
+      selectSelectedInternalAccountByScope(state)('eip155:0')?.address,
+  );
 
   // The Money account funding token is vmUSD — a yield-bearing Veda vault share
   // whose on-chain balance is denominated in shares, not mUSD. Its mUSD value is
@@ -227,6 +330,16 @@ export const useAssetBalances = (
       : undefined;
   }, [exchangeRateQuery.data]);
 
+  const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);
+  // Same query the Money tab observes, so this adds no second balance fetch
+  // while that tab is already polling. `withdrawableMusd` is vault vmUSD valued
+  // in mUSD — the asset the card spends — and excludes liquid mUSD.
+  const {
+    withdrawableMusd,
+    isBalanceLoading: isMoneyBalanceLoading,
+    isBalanceFetchError: isMoneyBalanceFetchError,
+  } = useMoneyAccountBalance({ enabled: hasMoneyAccountEntry });
+
   // Helper: Determine which balance to use based on token state
   const determineBalanceToUse = useCallback(
     (
@@ -236,38 +349,59 @@ export const useAssetBalances = (
     ): {
       balance: string;
       source: 'availableBalance' | 'filteredToken' | 'walletAsset';
+      isUnavailable: boolean;
     } => {
+      const known = (
+        balance: string,
+        source: 'availableBalance' | 'filteredToken' | 'walletAsset',
+      ): {
+        balance: string;
+        source: 'availableBalance' | 'filteredToken' | 'walletAsset';
+        isUnavailable: boolean;
+      } => ({ balance, source, isUnavailable: false });
+
       const isEnabled =
         token.fundingStatus === FundingStatus.Enabled ||
         token.fundingStatus === FundingStatus.Limited;
+      const ownedBySelectedAccount = Boolean(
+        token.walletAddress &&
+          selectedAccountAddress &&
+          areAddressesEqual(token.walletAddress, selectedAccountAddress),
+      );
 
       if (isEnabled) {
         // Token is enabled/delegated - use availableBalance
         if (token.spendableBalance) {
+          return known(token.spendableBalance, 'availableBalance');
+        }
+        // An unread balance for another owner (or the Money account) is not
+        // this wallet's balance, and it is not zero.
+        if (token.isMoneyAccountEntry || !ownedBySelectedAccount) {
           return {
-            balance: token.spendableBalance,
+            balance: '',
             source: 'availableBalance',
+            isUnavailable: true,
           };
         }
         if (filteredToken?.balance) {
-          return { balance: filteredToken.balance, source: 'filteredToken' };
+          return known(filteredToken.balance, 'filteredToken');
         }
         if (walletAsset?.balance) {
-          return { balance: walletAsset.balance, source: 'walletAsset' };
+          return known(walletAsset.balance, 'walletAsset');
         }
-        return { balance: '0', source: 'availableBalance' };
+        return known('0', 'availableBalance');
       }
 
       // Token is not enabled - use actual wallet balance
       if (filteredToken?.balance) {
-        return { balance: filteredToken.balance, source: 'filteredToken' };
+        return known(filteredToken.balance, 'filteredToken');
       }
       if (walletAsset?.balance) {
-        return { balance: walletAsset.balance, source: 'walletAsset' };
+        return known(walletAsset.balance, 'walletAsset');
       }
-      return { balance: '0', source: 'availableBalance' };
+      return known('0', 'availableBalance');
     },
-    [],
+    [selectedAccountAddress],
   );
 
   // Helper: Calculate fiat for Solana tokens
@@ -423,16 +557,23 @@ export const useAssetBalances = (
       if (_token.assumeUsdParity) {
         const parityBalance = parseFloat(balanceToUse.replace(',', '.'));
         if (!isNaN(parityBalance)) {
-          const balanceFiat = formatWithThreshold(
+          const fiatAmount = getStablecoinFiatAmount(
             parityBalance,
+            getUsdToFiatConversionRate(currencyRates),
+          );
+          if (fiatAmount === undefined) {
+            return { balanceFiat: '', rawFiatNumber: undefined };
+          }
+          const balanceFiat = formatWithThreshold(
+            fiatAmount,
             0.01,
             I18n.locale,
             {
               style: 'currency',
-              currency: 'USD',
+              currency: currentCurrency?.toUpperCase() || 'USD',
             },
           );
-          return { balanceFiat, rawFiatNumber: parityBalance };
+          return { balanceFiat, rawFiatNumber: fiatAmount };
         }
       }
 
@@ -642,6 +783,7 @@ export const useAssetBalances = (
       calculateFiatFromMarketData,
       calculateProportionalFiat,
       marketData,
+      currencyRates,
       currentCurrency,
     ],
   );
@@ -695,6 +837,60 @@ export const useAssetBalances = (
         ? token.caipChainId
         : safeFormatChainIdToHex(token.caipChainId);
 
+      // A live Money read replaces an empty provider snapshot, which would
+      // otherwise render as unavailable ("—") or a stale spendable balance.
+      const liveMoney = resolveLiveMoneyAccountDisplay({
+        token,
+        moneyAccountAddress,
+        withdrawableMusd,
+        isMoneyBalanceLoading,
+        isMoneyBalanceFetchError,
+        vmusdToMusdRate,
+      });
+      if (liveMoney.state === 'loading') {
+        map.set(tokenKey, {
+          asset: buildAssetObject(
+            token,
+            '',
+            TOKEN_BALANCE_LOADING,
+            assetChainId,
+          ),
+          balanceFiat: TOKEN_BALANCE_LOADING,
+          balanceFormatted: TOKEN_BALANCE_LOADING,
+          rawFiatNumber: undefined,
+          rawTokenBalance: undefined,
+        });
+        return;
+      }
+      if (liveMoney.state === 'ready') {
+        const { musdBalance } = liveMoney;
+        const balanceFiat = formatWithThreshold(
+          musdBalance,
+          0.01,
+          I18n.locale,
+          {
+            style: 'currency',
+            currency: 'USD',
+          },
+        );
+        const balanceAmount = musdBalance.toString();
+        map.set(tokenKey, {
+          asset: buildAssetObject(
+            token,
+            balanceAmount,
+            balanceFiat,
+            assetChainId,
+          ),
+          balanceFiat,
+          // Card Home treats a zero raw token balance as nothing to spend.
+          // This figure is mUSD, which is what the card can actually spend.
+          balanceFormatted: `${musdBalance.toFixed(6)} ${token.displaySymbol ?? token.symbol}`,
+          rawFiatNumber: musdBalance,
+          rawTokenBalance: musdBalance,
+        });
+        return;
+      }
+
       // Find the token in tokensWithBalance
       // Note: tokensWithBalance uses hex chainId (e.g., "0xe708") while token has CAIP chainId (e.g., "eip155:59144")
       // We need to use assetChainId which is already normalized to the correct format
@@ -710,12 +906,27 @@ export const useAssetBalances = (
       const walletAsset = walletAssetsMap.get(walletAssetKey);
 
       // Determine which balance to use
-      const { balance: balanceToUse, source: balanceSource } =
-        determineBalanceToUse(
-          token,
-          filteredToken as TokenI | undefined,
-          walletAsset,
-        );
+      const {
+        balance: balanceToUse,
+        source: balanceSource,
+        isUnavailable,
+      } = determineBalanceToUse(
+        token,
+        filteredToken as TokenI | undefined,
+        walletAsset,
+      );
+
+      if (isUnavailable) {
+        map.set(tokenKey, {
+          asset: buildAssetObject(token, '', '', assetChainId),
+          balanceFiat: '',
+          balanceFormatted: '',
+          rawFiatNumber: undefined,
+          rawTokenBalance: undefined,
+          isUnavailable: true,
+        });
+        return;
+      }
 
       // Calculate fiat value
       let balanceFiat = '';
@@ -746,26 +957,36 @@ export const useAssetBalances = (
       // Normalize and format balance
       const normalizedBalance = (balanceToUse || '0').replace(',', '.');
       const rawTokenBalance = parseFloat(normalizedBalance);
-      const balanceFormatted = `${parseFloat(normalizedBalance).toFixed(6)} ${token.symbol}`;
+      let balanceFormatted = `${parseFloat(normalizedBalance).toFixed(6)} ${token.symbol}`;
 
       if (token.isMoneyAccountEntry) {
-        const safeBalance = Number.isNaN(rawTokenBalance) ? 0 : rawTokenBalance;
-        // vmUSD is a Veda vault share, so convert it to its mUSD value via the
-        // vault exchange rate (falling back to 1:1 when the rate is unavailable).
-        // mUSD is a USD-pegged stablecoin, so the mUSD amount IS the dollar
-        // value — we render it as USD 1:1 rather than through live market data,
-        // exactly as the Money account balance does (`moneyFormatUsd`). This
-        // keeps the Card "Avail. balance" identical to the Money balance for the
-        // same vmUSD position.
-        const musdBalance =
-          vmusdToMusdRate !== undefined
-            ? safeBalance * vmusdToMusdRate
-            : safeBalance;
-        balanceFiat = formatWithThreshold(musdBalance, 0.01, I18n.locale, {
-          style: 'currency',
-          currency: 'USD',
-        });
-        rawFiatNumber = musdBalance;
+        const ratePending =
+          exchangeRateQuery.data === undefined && exchangeRateQuery.isFetching;
+        if (ratePending) {
+          balanceFiat = TOKEN_BALANCE_LOADING;
+          balanceFormatted = TOKEN_BALANCE_LOADING;
+          rawFiatNumber = undefined;
+        } else {
+          const safeBalance = Number.isNaN(rawTokenBalance)
+            ? 0
+            : rawTokenBalance;
+          // vmUSD is a Veda vault share, so convert it to its mUSD value via the
+          // vault exchange rate (falling back to 1:1 when the rate is unavailable).
+          // mUSD is a USD-pegged stablecoin, so the mUSD amount IS the dollar
+          // value — we render it as USD 1:1 rather than through live market data,
+          // exactly as the Money account balance does (`moneyFormatUsd`). This
+          // keeps the Card "Avail. balance" identical to the Money balance for the
+          // same vmUSD position.
+          const musdBalance =
+            vmusdToMusdRate !== undefined
+              ? safeBalance * vmusdToMusdRate
+              : safeBalance;
+          balanceFiat = formatWithThreshold(musdBalance, 0.01, I18n.locale, {
+            style: 'currency',
+            currency: 'USD',
+          });
+          rawFiatNumber = musdBalance;
+        }
       }
 
       // Build asset object
@@ -795,7 +1016,13 @@ export const useAssetBalances = (
     calculateSolanaFiat,
     calculateEvmFiat,
     buildAssetObject,
+    exchangeRateQuery.data,
+    exchangeRateQuery.isFetching,
     vmusdToMusdRate,
+    moneyAccountAddress,
+    withdrawableMusd,
+    isMoneyBalanceLoading,
+    isMoneyBalanceFetchError,
   ]);
 
   return balancesMap;

@@ -41,15 +41,40 @@ import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEna
 import MoneyBalanceSummary from '../../components/MoneyBalanceSummary';
 import MoneyActionButtonRow from '../../components/MoneyActionButtonRow';
 import MoneyEarnings from '../../components/MoneyEarnings';
-import MoneyOnboardingCard from '../../components/MoneyOnboardingCard';
+import MoneyOnboardingCard, {
+  MONEY_ONBOARDING_TOTAL_STEPS,
+} from '../../components/MoneyOnboardingCard';
 import MoneyVbaHomeCard from '../../components/MoneyVbaHomeCard';
 import {
+  getMoneyHomeCard,
+  type MoneyHomeCard,
+  type MoneyHomeVbaVariant,
+} from '../../hooks/getMoneyHomeCard';
+import { useActiveGroupCryptoPresence } from '../../hooks/useActiveGroupCryptoPresence';
+import {
+  getKycDecisionDismissDevOverride,
+  setMoneyHomeCardDevOverride,
+  useMoneyHomeCardDevOverride,
+} from '../../hooks/moneyHomeCardDevOverride';
+import { STEPPER_IDS } from '../../hooks/useOnboardingStep';
+import { selectOnboardingStepperProgress } from '../../../../../reducers/user/selectors';
+import {
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
+import {
+  MoneyMfaSetupCard,
+  MoneyMfaStatusBanner,
+} from '../../components/MoneyMfa';
+import { useMoneyMfa } from '../../hooks/useMoneyMfa';
+import { selectIsMoneySplashRedirectNeeded } from '../../selectors/entry';
 import { useVbaEligibility } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
-import { openAsOnlyOnboardingRoute } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
-import { VbaOnboardingRoutes } from '../../../Ramp/Views/VirtualBankAccount/routes';
+import { useVbaMusdAvailability } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaMusdAvailability';
+import { selectUsableVbaAutoramp } from '../../../../../selectors/rampsController';
+import { openVbaEntry } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
+import { startVbaCufJourney } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTrace';
+import { VBA_CUF_ENTRY_SURFACE } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTags';
 import MoneyCondensedInfoCards from '../../components/MoneyCondensedInfoCards';
 import MoneyHowItWorks from '../../components/MoneyHowItWorks';
 import MoneyPotentialEarnings from '../../components/MoneyPotentialEarnings';
@@ -63,32 +88,50 @@ import { MoneyHomeViewTestIds } from './MoneyHomeView.testIds';
 import styleSheet from './MoneyHomeView.styles';
 import { useMoneyDepositTokens } from '../../hooks/useMoneyDepositTokens';
 import { useMoneyActivityItems } from '../../hooks/useMoneyActivityItems';
+import { useVbaTransactionRefresh } from '../../hooks/useVbaTransactionRefresh';
+import { useVbaDetailsNewDot } from '../../hooks/useVbaDetailsNewDot';
 import { MoneyActivityFilter } from '../../constants/moneyActivity';
 import {
+  deriveMoneyCardSetupPollIntervalMs,
+  deriveMoneyCardSetupView,
   deriveMoneyMetaMaskCardMode,
   MoneyMetaMaskCardMode,
 } from '../../utils/moneyMetaMaskCardMode';
 import { openInAppBrowser } from '../../utils/openInAppBrowser';
 import MoneyActivityLoading from '../../components/MoneyActivityLoading/MoneyActivityLoading';
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
-import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
+import { MONEY_BALANCE_POLL_INTERVAL_MS } from '../../constants/polling';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
+import { MONEY_BALANCE_POLL_DEADLINE } from '../../utils/moneyPolling';
+import useMoneyVaultState from '../../hooks/useMoneyVaultState';
+import { MoneyVaultStatus } from '../../utils/moneyVaultState';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
 import { moneyFormatUsd, DUST_THRESHOLD } from '../../utils/moneyFormatFiat';
 import { convertSelectedFiatToUsd } from '../../utils/moneyActivityFiat';
+import { TOKEN_BALANCE_LOADING } from '../../../Tokens/constants';
 import { selectCurrencyRates } from '../../../../../selectors/currencyRateController';
 import { calculateProjectedEarnings } from '../../utils/projections';
 import AppConstants from '../../../../../core/AppConstants';
 import {
   selectCardHomeDataStatus,
   selectHasMetalCard,
-  selectIsCardholder,
+  selectHasCard,
+  selectIsCardHomeDataResolved,
   selectIsCardStateResolved,
   selectCardActiveProviderId,
 } from '../../../../../selectors/cardController';
-import { selectMoneyEarningSectionEnabledFlag } from '../../selectors/featureFlags';
+import {
+  selectIsMoneyEarningsHistoryEnabledFlag,
+  selectMoneyEarningSectionEnabledFlag,
+  selectMoneyEnableHistoricalVaultShareValuationsFlag,
+} from '../../selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../../selectors/visibility';
 import { useMoneyAccountCardLinkage } from '../../../Card/hooks/useMoneyAccountCardLinkage';
 import { useCardHomeData } from '../../../Card/hooks/useCardHomeData';
+import { useCardEnableCard } from '../../../Card/Views/CardHome/hooks/useCardEnableCard';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { MONEY_HOME_CARD_ORIGIN } from '../../../Card/hooks/useCardPostAuthRedirect';
 import Logger from '../../../../../util/Logger';
 import { useTheme } from '../../../../../util/theme';
@@ -109,7 +152,7 @@ import {
 } from '../../../Card/util/metrics';
 
 import { TraceName } from '../../../../../util/trace';
-import { useMoneyAccountDeposit } from '../../hooks/useMoneyAccount';
+import { useMoneyDepositNavigation } from '../../hooks/useMoneyDepositNavigation';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import {
   useMoneyHomePerformance,
@@ -128,7 +171,7 @@ import {
 import { TransactionMeta } from '@metamask/transaction-controller';
 import useRefreshMusdFiatRate from '../../hooks/useRefreshMusdFiatRate';
 import useMoneyAccountInterest from '../../hooks/useMoneyAccountInterest';
-const Divider = () => <Box twClassName="h-px bg-border-muted my-5" />;
+const Divider = () => <Box className="my-5 h-px bg-border-muted" />;
 
 /** Row is Add + Send + Card, plus Details once the VBA account is ready. */
 const ACTION_BUTTON_ROW_BASE_COUNT = 3;
@@ -140,6 +183,13 @@ const ACTION_BUTTON_ROW_BASE_COUNT = 3;
  */
 const DETAILS_REENTRY_WINDOW_MS = 1000;
 
+// The shield pulses once the success toast has left the header.
+// Measured on the iOS sim: white frames plus Money's fade-in after the carousel closes.
+const MONEY_ONBOARDING_CLOSE_FADE_MS = 800;
+const MFA_BADGE_PULSE_DELAY_MS = 3200;
+const MFA_BADGE_PULSE_MS = 3000;
+const MFA_SIGN_IN_REFOCUS_GRACE_MS = 1000;
+
 const MoneyHomeView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { showBackButton, launchedFrom } = useParams<MoneyHomeParams>();
@@ -147,6 +197,13 @@ const MoneyHomeView = () => {
   // than rooted in the tab bar, which is the only case that gets a back
   // affordance and the title that collapses into the header on scroll.
   const isPushed = Boolean(showBackButton);
+  const isFocused = useIsScreenFocused();
+  const isTabSelected = React.useContext(TabSelectionContext);
+  const isTabScreen = isTabSelected !== undefined;
+  const networkTier = useNetworkTier();
+  const pollingEnabled =
+    networkTier !== 'NONE' &&
+    (isTabScreen ? isTabSelected && isFocused : isPushed || isFocused);
   const { titleSectionHeightSv, setTitleSectionHeight } =
     useHeaderStandardAnimated();
   const insets = useSafeAreaInsets();
@@ -174,11 +231,23 @@ const MoneyHomeView = () => {
   const {
     totalFiatFormatted,
     totalFiatRaw,
+    tokenTotal,
     isBalanceLoading,
     lastKnownTotalFiatFormatted,
     refetchBalance,
-  } = useMoneyAccountBalance();
-  const { vaultApyQuery, apyPercent, apyDecimal } = useMoneyVaultApy();
+  } = useMoneyAccountBalance({
+    refetchInterval: pollingEnabled
+      ? isTabScreen
+        ? MONEY_BALANCE_POLL_DEADLINE
+        : MONEY_BALANCE_POLL_INTERVAL_MS
+      : false,
+  });
+  const {
+    status: vaultStatus,
+    apyPercent,
+    apyDecimal,
+    isLoading: isVaultApyLoading,
+  } = useMoneyVaultState(pollingEnabled, isTabScreen);
   const { last30DaysQuery, sinceInceptionQuery, refetchInterest } =
     useMoneyAccountInterest();
 
@@ -193,35 +262,54 @@ const MoneyHomeView = () => {
     }, [trackScreenViewed]),
   );
 
-  const handlePullRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await Promise.all([
-        refetchBalance(),
-        refetchInterest(),
-        refreshMusdFiatRate(),
-        Engine.context.CardController.fetchCardHomeData({ force: true }),
-      ]);
-    } catch (error) {
-      Logger.error(error as Error, '[MoneyHomeView] Pull-to-refresh failed');
-    } finally {
-      setRefreshing(false);
-    }
-  }, [refetchBalance, refetchInterest, refreshMusdFiatRate]);
-
   const { hasMoneyAccount } = useMoneyAccountInfo();
 
-  // At most one VBA identity-status card; `none` renders nothing. The focus
-  // refresh is the one-shot KYC session GET.
+  // One card for the whole slot. The VBA hook still names the identity
+  // variant; the routing table decides whether that variant, the onboarding
+  // stepper, or nothing is mounted. The focus refresh is the one-shot KYC
+  // session GET.
   const vbaHomeCard = useVbaHomeCard();
   useVbaHomeCardRefresh();
+  useVbaAccountDiscovery();
+  const {
+    isEligible: isVbaEligible,
+    isLoading: isVbaEligibilityLoading,
+    market: vbaMarket,
+  } = useVbaEligibility();
+  const { hasCrypto, isLoading: isCryptoBalanceLoading } =
+    useActiveGroupCryptoPresence();
+  const devOverride = useMoneyHomeCardDevOverride();
+  const onboardingProgress = useSelector(selectOnboardingStepperProgress);
+  const [dismissedVbaVariant, setDismissedVbaVariant] =
+    useState<MoneyHomeVbaVariant | null>(null);
+  if (dismissedVbaVariant && dismissedVbaVariant !== vbaHomeCard.type) {
+    setDismissedVbaVariant(null);
+  }
+  // The VBA card whose CTA is still working out where to go. Resolving can
+  // change the KYC and abilities state that picks the card, so it stays on
+  // screen until the next screen opens.
+  const [routingVbaCard, setRoutingVbaCard] = useState<MoneyHomeCard | null>(
+    null,
+  );
+  // One-shot autoramp transaction read per focus and app resume. The
+  // controller owns the last-seen-status record, so repeated reads do not
+  // emit duplicate Money VBA Transaction Updated events.
+  useVbaTransactionRefresh();
   // The Details button is live for every VBA-eligible user (flag + IP region,
-  // the same eligibility gate the home cards use). Like the cards, it opens the
-  // loading screen immediately; that screen hydrates and forwards to the PIX
-  // details screen for a complete account, or the first incomplete module.
-  const { isEligible: isVbaEligible } = useVbaEligibility();
+  // the same eligibility gate the home cards use) and for an existing account.
+  // An approved account opens its details directly; otherwise the loading
+  // screen hydrates and forwards to the first incomplete module.
+  const usableVbaAutoramp = useSelector(selectUsableVbaAutoramp);
+  // Identity verified leads to account setup, which cannot finish when the
+  // customer is not offered mUSD, so check before showing the card.
+  const musdAvailability = useVbaMusdAvailability(
+    vbaHomeCard.type === 'identity_verified' && !usableVbaAutoramp,
+    vbaMarket?.currency,
+  );
   const hasPendingDetailsOpenRef = useRef(false);
-  const showVbaDetailsButton = isVbaEligible;
+  const { showNewDot: showDetailsNewDot, markSeen: markDetailsNewDotSeen } =
+    useVbaDetailsNewDot();
+  const showVbaDetailsButton = isVbaEligible || Boolean(usableVbaAutoramp);
   const actionButtonRowCount = showVbaDetailsButton
     ? ACTION_BUTTON_ROW_BASE_COUNT + 1
     : ACTION_BUTTON_ROW_BASE_COUNT;
@@ -229,7 +317,10 @@ const MoneyHomeView = () => {
   const { tokens: depositTokens, isNoFeeToken } = useMoneyDepositTokens({
     overrideToUsd: true,
   });
-  const { initiateDeposit } = useMoneyAccountDeposit();
+  const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
+  const historicalValuationsEnabled = useSelector(
+    selectMoneyEnableHistoricalVaultShareValuationsFlag,
+  );
   // Share the single merge/bucket path with the full activity view so the home
   // preview and that view never diverge. The home preview shows the "All"
   // bucket.
@@ -241,24 +332,175 @@ const MoneyHomeView = () => {
     // predicate that drives its fetch loop, so the skeleton can neither
     // vanish mid-fill nor outlive a fill that stopped (budget spent, error).
     isSettling: isActivitySettling,
+    isValuationSettling,
     error: activityError,
+    refetch: refetchActivity,
     moneyAddress,
     cardEnrichmentByHash,
   } = useMoneyActivityItems({
     fill: {
       bucket: MoneyActivityFilter.All,
       count: MONEY_HOME_ACTIVITY_PREVIEW_COUNT,
+      ...(historicalValuationsEnabled ? { maxPages: 1 } : {}),
     },
   });
   const activityItems = buckets[MoneyActivityFilter.All];
-  const isCardholder = useSelector(selectIsCardholder);
+
+  const handlePullRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        refetchBalance(),
+        refetchInterest(),
+        refreshMusdFiatRate(),
+        Promise.resolve(refetchActivity()),
+        ...(Engine.context.CardController.state.isAuthenticated
+          ? [
+              Engine.context.CardController.fetchCardHomeData({
+                force: true,
+              }),
+            ]
+          : []),
+      ]);
+    } catch (error) {
+      Logger.error(error as Error, '[MoneyHomeView] Pull-to-refresh failed');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetchBalance, refetchInterest, refreshMusdFiatRate, refetchActivity]);
+
+  const isCardholder = useSelector(selectHasCard);
   const cardHomeDataStatus = useSelector(selectCardHomeDataStatus);
   const isCardStateResolved = useSelector(selectIsCardStateResolved);
+  const isCardHomeDataResolved = useSelector(selectIsCardHomeDataResolved);
   const hasMetalCard = useSelector(selectHasMetalCard);
   const isMoneyEarningSectionEnabled = useSelector(
     selectMoneyEarningSectionEnabledFlag,
   );
+  const isEarningsHistoryEnabled = useSelector(
+    selectIsMoneyEarningsHistoryEnabledFlag,
+  );
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
+  const {
+    status: mfaStatus,
+    retry: retryMfaSetup,
+    refreshCredentials: refreshMfaCredentials,
+    hasUnseenEnabledConfirmation,
+    showEnabledConfirmation,
+    signIn: signInToMoneyMfa,
+  } = useMoneyMfa();
+
+  useFocusEffect(refreshMfaCredentials);
+
+  const isMfaSignInRequired = mfaStatus === 'sign_in_required';
+  const isOnboardingRedirectNeeded = useSelector(
+    selectIsMoneySplashRedirectNeeded,
+  );
+  const wasOnboardingShown = useRef(isOnboardingRedirectNeeded);
+  useEffect(() => {
+    if (isOnboardingRedirectNeeded) {
+      wasOnboardingShown.current = true;
+    }
+  }, [isOnboardingRedirectNeeded]);
+  const mfaSignInPrompt = useRef({ isOpen: false, closedAt: 0 });
+  // A ref, so a credentials refresh doesn't count as a new visit.
+  const signInToMoneyMfaRef = useRef(signInToMoneyMfa);
+  signInToMoneyMfaRef.current = signInToMoneyMfa;
+  // Prompts on every focus until verified, after the intro carousel (flagged) and its close fade.
+  useFocusEffect(
+    useCallback(() => {
+      const prompt = mfaSignInPrompt.current;
+      if (
+        !isMfaSignInRequired ||
+        isOnboardingRedirectNeeded ||
+        prompt.isOpen ||
+        // Closing the prompt refocuses Money; only a later visit prompts again.
+        Date.now() - prompt.closedAt < MFA_SIGN_IN_REFOCUS_GRACE_MS
+      ) {
+        return;
+      }
+      const timeout = setTimeout(
+        () => {
+          prompt.isOpen = true;
+          signInToMoneyMfaRef
+            .current()
+            .catch(() => undefined)
+            .finally(() => {
+              prompt.isOpen = false;
+              prompt.closedAt = Date.now();
+            });
+        },
+        wasOnboardingShown.current ? MONEY_ONBOARDING_CLOSE_FADE_MS : 0,
+      );
+      return () => clearTimeout(timeout);
+    }, [isMfaSignInRequired, isOnboardingRedirectNeeded]),
+  );
+
+  const [isMfaBadgePulsePending, setIsMfaBadgePulsePending] = useState(false);
+  const [isMfaBadgeHighlighted, setIsMfaBadgeHighlighted] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (hasUnseenEnabledConfirmation && showEnabledConfirmation()) {
+        setIsMfaBadgePulsePending(true);
+      }
+    }, [hasUnseenEnabledConfirmation, showEnabledConfirmation]),
+  );
+  useEffect(() => {
+    if (!isMfaBadgePulsePending) {
+      return;
+    }
+    const timeout = setTimeout(() => {
+      setIsMfaBadgePulsePending(false);
+      setIsMfaBadgeHighlighted(true);
+    }, MFA_BADGE_PULSE_DELAY_MS);
+    return () => clearTimeout(timeout);
+  }, [isMfaBadgePulsePending]);
+  useEffect(() => {
+    if (!isMfaBadgeHighlighted) {
+      return;
+    }
+    const timeout = setTimeout(
+      () => setIsMfaBadgeHighlighted(false),
+      MFA_BADGE_PULSE_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [isMfaBadgeHighlighted]);
+
+  const handleMfaSetUpPress = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.ENABLE_MFA,
+      label_key: 'money.mfa.card_cta',
+      component_name: COMPONENT_NAMES.MONEY_MFA_SETUP_CARD,
+    });
+    navigation.navigate(Routes.MONEY.MFA_INTRO);
+  }, [navigation, trackButtonClicked]);
+
+  const handleMfaSignIn = useCallback(() => {
+    signInToMoneyMfa().catch(() => undefined);
+  }, [signInToMoneyMfa]);
+
+  const handleMfaRetry = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.RETRY_MFA_SETUP,
+      label_key: 'money.mfa.failed_retry',
+      component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
+    });
+    void retryMfaSetup();
+  }, [retryMfaSetup, trackButtonClicked]);
+
+  const handleMfaBadgePress = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.ICON,
+      button_intent: MONEY_BUTTON_INTENTS.VIEW_MFA_STATUS,
+      component_name: COMPONENT_NAMES.MONEY_MFA_HEADER_BADGE,
+      redirect_target: BOTTOM_SHEET_NAMES.MONEY_MFA_ENABLED_SHEET,
+    });
+    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+      screen: Routes.MONEY.MODALS.MFA_ENABLED_SHEET,
+    });
+  }, [navigation, trackButtonClicked]);
   const {
     getLinkFlowRedirectTarget,
     startLinkFlow,
@@ -270,7 +512,63 @@ const MoneyHomeView = () => {
     hasMoneyAccountBaseRequirements,
     isResidencyBlocked,
     isMoneyCardSectionAvailable,
+    reportsVerificationStatus,
   } = useMoneyAccountCardLinkage();
+
+  const hardwareTier = useMemo(() => getHardwareTier(), []);
+  const cardSetupPollIntervalMs = deriveMoneyCardSetupPollIntervalMs(
+    hardwareTier,
+    networkTier,
+  );
+  const { data: cardHomeData, primaryToken: cardPrimaryToken } =
+    useCardHomeData();
+  const {
+    enableCard,
+    provisioningView,
+    setupStep,
+    needsKycReverify,
+    continueVerification,
+    isEnableCardPending,
+    markCardFlowOpened,
+  } = useCardEnableCard(cardHomeData, {
+    pollIntervalMs: cardSetupPollIntervalMs,
+    navigateFromOutsideCard: true,
+    recheckOnFocus: true,
+  });
+  const cardSetupView = deriveMoneyCardSetupView({
+    hasProvisioningAlert: (cardHomeData?.alerts ?? []).some(
+      (cardAlert) => cardAlert.type === 'card_provisioning',
+    ),
+    provisioningView,
+    setupStep,
+    needsKycReverify,
+  });
+
+  const isMoneyAccountFunded = Boolean(
+    !isBalanceLoading && tokenTotal?.isGreaterThan(0),
+  );
+  const isCardStepSkipped =
+    (onboardingProgress[STEPPER_IDS.MONEY] ?? 0) >=
+    MONEY_ONBOARDING_TOTAL_STEPS;
+  const liveHomeCard = getMoneyHomeCard({
+    isEligibilityLoading: isVbaEligibilityLoading,
+    isMoneyBalanceLoading: isBalanceLoading,
+    isCryptoBalanceLoading,
+    isCardStateResolved,
+    vbaCard: vbaHomeCard,
+    isVbaEligible,
+    hasCrypto,
+    hasUsableAutoramp: Boolean(usableVbaAutoramp),
+    isMoneyAccountFunded,
+    isCardLinked: isCardLinkedToMoneyAccount,
+    isResidencyBlocked,
+    isCardStepSkipped,
+    isKycDecisionDismissed:
+      dismissedVbaVariant === 'kyc_decision' &&
+      vbaHomeCard.type === 'kyc_decision',
+    isMusdAvailabilityLoading: musdAvailability.isLoading,
+    isMusdUnavailable: musdAvailability.isUnavailable,
+  });
 
   const metamaskCardMode = deriveMoneyMetaMaskCardMode({
     isCardLinkedToMoneyAccount,
@@ -282,7 +580,12 @@ const MoneyHomeView = () => {
     hasMoneyAccountBaseRequirements,
     hasMoneyAccountRequirements,
     isCardStateResolved,
+    isCardHomeDataResolved,
+    hasCardHomeDataFailed: cardHomeDataStatus === 'error',
     isMoneyCardSectionAvailable,
+    reportsVerificationStatus,
+    hasProviderCard: Boolean(cardHomeData?.card),
+    cardSetupView,
   });
   let displayState: MoneyBalanceDisplayState;
   if (!hasMoneyAccount) {
@@ -290,6 +593,8 @@ const MoneyHomeView = () => {
   } else if (totalFiatFormatted !== undefined) {
     // A fresh balance always wins — the banner is hidden on success.
     displayState = { kind: 'balance', value: totalFiatFormatted };
+  } else if (isBalanceLoading && !lastKnownTotalFiatFormatted) {
+    displayState = { kind: 'loading' };
   } else {
     // No fresh balance (loading, fetch error, or rate not ready). Carry the
     // cached balance (when valid for this account/currency) so it renders as a
@@ -301,7 +606,8 @@ const MoneyHomeView = () => {
     };
   }
 
-  const showBalanceUnavailableBanner = displayState.kind === 'unavailable';
+  const showBalanceUnavailableBanner =
+    displayState.kind === 'unavailable' && !isBalanceLoading;
 
   const hasBalanceValue = displayState.kind === 'balance';
   const hasSpendableBalance =
@@ -309,13 +615,80 @@ const MoneyHomeView = () => {
     !!totalFiatRaw &&
     new BigNumber(totalFiatRaw).abs().gte(DUST_THRESHOLD);
   const isFunded = hasSpendableBalance || activityItems.length > 0;
-  const isEmptyState = hasBalanceValue && !isFunded;
+
+  // Providers without a verification status never resolve card state, so card
+  // home data settling is what makes the card mode final for them.
+  const isCardModeResolved = reportsVerificationStatus
+    ? isCardStateResolved
+    : isCardHomeDataResolved;
+  // Keep the last settled sections while balances reload so the layout doesn't jump.
+  const isLayoutLoading =
+    isBalanceLoading ||
+    isCryptoBalanceLoading ||
+    isActivitySettling ||
+    isVbaEligibilityLoading ||
+    !isCardModeResolved;
+  const homeCardVariant =
+    'variant' in liveHomeCard ? liveHomeCard.variant : undefined;
+  const stableLiveHomeCard = useMemo(
+    () => liveHomeCard,
+    // Same card, new object each render: compare by type and variant.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [liveHomeCard.type, homeCardVariant],
+  );
+  const liveLayout = useMemo(
+    () => ({
+      homeCard: stableLiveHomeCard,
+      cardMode: metamaskCardMode,
+      isEmptyState: hasBalanceValue && !isFunded,
+      showEarnings: hasBalanceValue && isFunded,
+      isActivitySettling,
+      activityItems,
+    }),
+    [
+      stableLiveHomeCard,
+      metamaskCardMode,
+      hasBalanceValue,
+      isFunded,
+      isActivitySettling,
+      activityItems,
+    ],
+  );
+  const [settledLayout, setSettledLayout] = useState<
+    typeof liveLayout | undefined
+  >(undefined);
+  useEffect(() => {
+    if (!isLayoutLoading) {
+      setSettledLayout(liveLayout);
+    }
+  }, [isLayoutLoading, liveLayout]);
+  const layout = isLayoutLoading && settledLayout ? settledLayout : liveLayout;
+  const isEmptyState = layout.isEmptyState;
+  const moneyHomeCard = routingVbaCard ?? devOverride?.card ?? layout.homeCard;
 
   const balanceReady = !isBalanceLoading;
   // Only ready once the preview is no longer settling, so the time-to-content
   // trace can't close before auto-fill rows are actually on screen. A failed
   // fetch ends the span as a failure rather than a (fast) success.
   const activityReady = !isActivitySettling;
+  const previewDisplayAmounts = activityItems
+    .slice(0, MONEY_HOME_ACTIVITY_PREVIEW_COUNT)
+    .flatMap((item) =>
+      item.kind === 'accountsApi' && item.tx.displayAmount
+        ? [item.tx.displayAmount]
+        : [],
+    );
+  const hasHistoricalActivityTargets =
+    historicalValuationsEnabled && previewDisplayAmounts.length > 0;
+  const hasUnresolvedHistoricalAmounts = previewDisplayAmounts.some(
+    (amount) => amount.type !== 'historical',
+  );
+  const historicalActivityReady =
+    hasHistoricalActivityTargets && !hasUnresolvedHistoricalAmounts;
+  const historicalActivityFailed =
+    hasHistoricalActivityTargets &&
+    hasUnresolvedHistoricalAmounts &&
+    !isValuationSettling;
 
   const formattedZero = useMemo(() => moneyFormatUsd(new BigNumber(0)), []);
 
@@ -366,14 +739,14 @@ const MoneyHomeView = () => {
     last30DaysQuery.isLoading ||
     sinceInceptionQuery.isLoading ||
     (formattedLast30DaysInterest === undefined &&
-      (vaultApyQuery.isLoading || isBalanceLoading));
+      (isVaultApyLoading || isBalanceLoading));
 
   const hasEarningsContent = Boolean(last30DaysInterest);
   const earningsFailed =
     (last30DaysQuery.isError || sinceInceptionQuery.isError) &&
     !hasEarningsContent;
-  const apyReady = apyPercent !== undefined || !vaultApyQuery.isLoading;
-  const apyFailed = vaultApyQuery.isError && apyPercent === undefined;
+  const apyReady = apyPercent !== undefined || !isVaultApyLoading;
+  const apyFailed = !isVaultApyLoading && apyPercent === undefined;
 
   // Report each independently so the existing balance, activity, and combined
   // Money Home metrics retain their definitions. Optional sections are
@@ -389,6 +762,14 @@ const MoneyHomeView = () => {
       ready: activityReady,
       failed: activityError,
       contentState: activityItems.length > 0 ? 'filled' : 'empty',
+    },
+    {
+      name: TraceName.MoneyHomeHistoricalActivityTimeToContent,
+      enabled: hasHistoricalActivityTargets,
+      backdateToMount: true,
+      ready: historicalActivityReady,
+      failed: historicalActivityFailed,
+      contentState: historicalActivityReady ? 'filled' : 'empty',
     },
     {
       name: TraceName.MoneyHomeTimeToContent,
@@ -440,6 +821,9 @@ const MoneyHomeView = () => {
     onMenuPress: handleMenuPress,
     onBack: isPushed ? handleBackPress : undefined,
     isEnabled: isBrandRefresh,
+    isMfaEnabled: mfaStatus === 'enabled',
+    onMfaBadgePress: handleMfaBadgePress,
+    isMfaBadgeHighlighted,
   });
 
   const { scrollY, scrollDistance, onScroll } =
@@ -461,14 +845,22 @@ const MoneyHomeView = () => {
   const headerProps: MoneyHeaderProps = isPushed
     ? {
         onMenuPress: handleMenuPress,
+        isMfaEnabled: mfaStatus === 'enabled',
+        onMfaBadgePress: handleMfaBadgePress,
         onBack: handleBackPress,
         scrollY,
         titleSectionHeight: titleSectionHeightSv,
       }
     : {
         onMenuPress: handleMenuPress,
+        isMfaEnabled: mfaStatus === 'enabled',
+        onMfaBadgePress: handleMfaBadgePress,
+        isMfaBadgeHighlighted,
         scrollY,
       };
+
+  const isMfaSettingUp =
+    mfaStatus === 'setting_up' || mfaStatus === 'signing_in';
 
   const handleAddPress = useCallback(
     ({
@@ -487,12 +879,21 @@ const MoneyHomeView = () => {
         button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
         label_key: labelKey,
         component_name: componentName,
-        redirect_target: BOTTOM_SHEET_NAMES.MONEY_ADD_MONEY_SHEET,
+        redirect_target: isMfaSettingUp
+          ? BOTTOM_SHEET_NAMES.MONEY_MFA_SETTING_UP_SHEET
+          : BOTTOM_SHEET_NAMES.MONEY_ADD_MONEY_SHEET,
         ...(buttonPosition && { button_position: buttonPosition }),
         ...(buttonRowButtonCount && {
           button_row_button_count: buttonRowButtonCount,
         }),
       });
+
+      if (isMfaSettingUp) {
+        navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+          screen: Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET,
+        });
+        return;
+      }
 
       navigation.navigate(Routes.MONEY.MODALS.ROOT, {
         screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
@@ -503,26 +904,44 @@ const MoneyHomeView = () => {
         }),
       });
     },
-    [navigation, trackButtonClicked, launchedFrom],
+    [navigation, trackButtonClicked, launchedFrom, isMfaSettingUp],
   );
 
   const handleTransferPress = useCallback(() => {
+    if (isMfaSignInRequired || mfaStatus === 'sign_in_failed') {
+      handleMfaSignIn();
+      return;
+    }
+    const blockedSheet = isMfaSettingUp
+      ? Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET
+      : undefined;
     trackButtonClicked({
       button_type: MONEY_BUTTON_TYPES.TEXT,
       button_intent: MONEY_BUTTON_INTENTS.TRANSFER_MONEY,
-      label_key: 'money.action.transfer',
-      redirect_target: BOTTOM_SHEET_NAMES.MONEY_TRANSFER_MONEY_SHEET,
+      label_key: 'money.action.move',
+      redirect_target: isMfaSettingUp
+        ? BOTTOM_SHEET_NAMES.MONEY_MFA_SETTING_UP_SHEET
+        : BOTTOM_SHEET_NAMES.MONEY_TRANSFER_MONEY_SHEET,
       component_name: COMPONENT_NAMES.MONEY_ACTION_BUTTON_ROW,
       button_position: 2,
       button_row_button_count: actionButtonRowCount,
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
+      screen: blockedSheet ?? Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
     });
-  }, [navigation, trackButtonClicked, actionButtonRowCount]);
+  }, [
+    navigation,
+    trackButtonClicked,
+    actionButtonRowCount,
+    mfaStatus,
+    isMfaSignInRequired,
+    handleMfaSignIn,
+    isMfaSettingUp,
+  ]);
 
   const navigateToCardHome = useCallback(() => {
+    markCardFlowOpened();
     const isUpsell = metamaskCardMode === 'upsell';
 
     // Cross-navigator jump into the Card stack + top-level `animation` option.
@@ -534,18 +953,45 @@ const MoneyHomeView = () => {
         ...(isUpsell ? { animation: 'slide_from_bottom' } : {}),
       },
     ]);
-  }, [navigation, metamaskCardMode]);
+  }, [markCardFlowOpened, navigation, metamaskCardMode]);
+
+  const navigateToCardLogin = useCallback(() => {
+    markCardFlowOpened();
+    navigateWithDetails(navigation, [
+      Routes.CARD.ROOT,
+      {
+        screen: Routes.CARD.HOME,
+        params: {
+          screen: Routes.CARD.AUTHENTICATION,
+          params: { postAuthRedirect: MONEY_HOME_CARD_ORIGIN },
+        },
+      },
+    ]);
+  }, [markCardFlowOpened, navigation]);
 
   const handleActionButtonCardPress = useCallback(() => {
+    if (isMfaSignInRequired || mfaStatus === 'sign_in_failed') {
+      handleMfaSignIn();
+      return;
+    }
     trackButtonClicked({
       button_type: MONEY_BUTTON_TYPES.TEXT,
       button_intent: MONEY_BUTTON_INTENTS.CARD_HOME,
       label_key: 'money.action.card',
       component_name: COMPONENT_NAMES.MONEY_ACTION_BUTTON_ROW,
-      redirect_target: SCREEN_NAMES.CARD_HOME,
+      redirect_target: isMfaSettingUp
+        ? BOTTOM_SHEET_NAMES.MONEY_MFA_SETTING_UP_SHEET
+        : SCREEN_NAMES.CARD_HOME,
       button_position: 3,
       button_row_button_count: actionButtonRowCount,
     });
+
+    if (isMfaSettingUp) {
+      navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET,
+      });
+      return;
+    }
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
@@ -567,12 +1013,20 @@ const MoneyHomeView = () => {
     activeProviderId,
     navigateToCardHome,
     actionButtonRowCount,
+    isMfaSignInRequired,
+    mfaStatus,
+    handleMfaSignIn,
+    isMfaSettingUp,
+    navigation,
   ]);
 
   const handleActionButtonDetailsPress = useCallback(() => {
     if (hasPendingDetailsOpenRef.current) {
       return;
     }
+    startVbaCufJourney(VBA_CUF_ENTRY_SURFACE.MONEY_ACTION_ROW);
+    // The #39029 discovery dot clears on first engagement.
+    markDetailsNewDotSeen();
     hasPendingDetailsOpenRef.current = true;
     // Self-clears so the button recovers if no navigator presents the route.
     setTimeout(() => {
@@ -588,13 +1042,18 @@ const MoneyHomeView = () => {
       button_row_button_count: actionButtonRowCount,
     });
 
-    // Route immediately: the loading screen hydrates and replaces itself with
-    // the next destination, so Details never shows an in-place busy state
-    // while status resolves.
-    openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.LOADING, {
+    // Route immediately: an approved account opens its details directly.
+    // Otherwise the loading screen hydrates and replaces itself with the next
+    // destination, so Details never shows an in-place busy state.
+    openVbaEntry(navigation, {
       source: 'vba-action-row-details',
     });
-  }, [navigation, trackButtonClicked, actionButtonRowCount]);
+  }, [
+    navigation,
+    trackButtonClicked,
+    actionButtonRowCount,
+    markDetailsNewDotSeen,
+  ]);
 
   const getPressRedirectTargetByMode = useCallback(
     (mode: MoneyMetaMaskCardMode) => {
@@ -602,7 +1061,12 @@ const MoneyHomeView = () => {
         return getLinkFlowRedirectTarget();
       }
 
-      if (mode === 'upsell' || mode === 'manage') {
+      if (
+        mode === 'upsell' ||
+        mode === 'manage' ||
+        mode === 'setup' ||
+        mode === 'sign_in'
+      ) {
         return SCREEN_NAMES.CARD_HOME;
       }
 
@@ -625,11 +1089,12 @@ const MoneyHomeView = () => {
   );
 
   const handleLinkCardPress = useCallback(() => {
+    markCardFlowOpened();
     startLinkFlow({
       ...MONEY_HOME_CARD_ORIGIN,
       entrypoint: CardEntryPoint.MONEY_HOME_METAMASK_CARD,
     });
-  }, [startLinkFlow]);
+  }, [markCardFlowOpened, startLinkFlow]);
 
   useEffect(() => {
     if (hasTrackedCardActionRowViewRef.current) return;
@@ -656,9 +1121,9 @@ const MoneyHomeView = () => {
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
       screen: Routes.MONEY.MODALS.APY_INFO_SHEET,
-      params: { apy: apyPercent },
+      params: { apy: apyPercent, vaultStatus },
     });
-  }, [trackTooltipClicked, navigation, apyPercent]);
+  }, [trackTooltipClicked, navigation, apyPercent, vaultStatus]);
 
   const handleBalancePress = useCallback(() => {
     PreferencesController.setPrivacyMode(!privacyMode);
@@ -689,6 +1154,17 @@ const MoneyHomeView = () => {
       params: { variant: 'lifetime' },
     });
   }, [navigation, trackTooltipClicked]);
+
+  const handleEarningsHeaderPress = useCallback(() => {
+    trackSurfaceClicked({
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_SECTION_HEADER,
+      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+    });
+
+    navigation.navigate(Routes.MONEY.EARNINGS, {
+      activeTab: 'earnings',
+    });
+  }, [navigation, trackSurfaceClicked]);
 
   const handleEarnCryptoProjectedAmountPressed = useCallback(() => {
     trackTooltipClicked({
@@ -721,24 +1197,25 @@ const MoneyHomeView = () => {
       tokenCount: number,
     ) => {
       try {
-        trackTokenButtonClicked({
-          button_type: MONEY_BUTTON_TYPES.TEXT,
-          button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
-          component_name:
-            COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_SECTION_TOKEN_ROW,
-          label_key: 'money.potential_earnings.add',
-          redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
-          token_symbol: token.symbol,
-          token_position_in_list: tokenIndex + 1,
-          token_chain_id: token.chainId ?? '',
-          tokens_in_list: tokenCount,
-          token_has_balance: new BigNumber(token.balance).gt(0),
-        });
-
-        await initiateDeposit({
+        await navigateToMoneyDeposit({
           preferredPaymentToken: {
             address: token.address as Hex,
             chainId: token.chainId as Hex,
+          },
+          track: ({ button_intent, redirect_target }) => {
+            trackTokenButtonClicked({
+              button_type: MONEY_BUTTON_TYPES.TEXT,
+              button_intent,
+              component_name:
+                COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_SECTION_TOKEN_ROW,
+              label_key: 'money.potential_earnings.add',
+              redirect_target,
+              token_symbol: token.symbol,
+              token_position_in_list: tokenIndex + 1,
+              token_chain_id: token.chainId ?? '',
+              tokens_in_list: tokenCount,
+              token_has_balance: new BigNumber(token.balance).gt(0),
+            });
           },
         });
       } catch (error) {
@@ -748,7 +1225,7 @@ const MoneyHomeView = () => {
         });
       }
     },
-    [initiateDeposit, trackTokenButtonClicked],
+    [navigateToMoneyDeposit, trackTokenButtonClicked],
   );
 
   const handleTokenCardPress = useCallback(
@@ -758,21 +1235,22 @@ const MoneyHomeView = () => {
       tokenCount: number,
     ) => {
       try {
-        trackTokenSurfaceClicked({
-          component_name:
-            COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_SECTION_TOKEN_ROW,
-          redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
-          token_symbol: token.symbol,
-          token_position_in_list: tokenIndex + 1,
-          token_chain_id: token.chainId ?? '',
-          tokens_in_list: tokenCount,
-          token_has_balance: new BigNumber(token.balance).gt(0),
-        });
-
-        await initiateDeposit({
+        await navigateToMoneyDeposit({
           preferredPaymentToken: {
             address: token.address as Hex,
             chainId: token.chainId as Hex,
+          },
+          track: ({ redirect_target }) => {
+            trackTokenSurfaceClicked({
+              component_name:
+                COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_SECTION_TOKEN_ROW,
+              redirect_target,
+              token_symbol: token.symbol,
+              token_position_in_list: tokenIndex + 1,
+              token_chain_id: token.chainId ?? '',
+              tokens_in_list: tokenCount,
+              token_has_balance: new BigNumber(token.balance).gt(0),
+            });
           },
         });
       } catch (error) {
@@ -782,7 +1260,7 @@ const MoneyHomeView = () => {
         });
       }
     },
-    [initiateDeposit, trackTokenSurfaceClicked],
+    [navigateToMoneyDeposit, trackTokenSurfaceClicked],
   );
 
   const handleMoneyPotentialEarningsHeaderPressed = useCallback(() => {
@@ -853,24 +1331,31 @@ const MoneyHomeView = () => {
     [navigation, trackActivitySurfaceClicked],
   );
 
-  const { primaryToken: cardPrimaryToken } = useCardHomeData();
   const currencyRates = useSelector(selectCurrencyRates);
-  // Money Account entries are already valued in USD. Other Card tokens report
+  const isCardBalanceLoading =
+    cardPrimaryToken?.balanceFiat === TOKEN_BALANCE_LOADING;
+  // Money Account entries are already valued in USD. USD-pegged tokens use
+  // their token amount, which is already dollars. Other Card tokens report
   // their fiat value in the user's selected currency.
   const cardBalanceUsd = useMemo(() => {
-    const rawFiat = cardPrimaryToken?.rawFiatNumber;
-    const usd = cardPrimaryToken?.isMoneyAccountEntry
-      ? rawFiat
-      : convertSelectedFiatToUsd(rawFiat, currencyRates);
-    return usd === undefined
-      ? formattedZero
+    if (!cardPrimaryToken || cardPrimaryToken.isUnavailable) {
+      return '—';
+    }
+    let usd: number | undefined;
+    if (cardPrimaryToken.isMoneyAccountEntry) {
+      usd = cardPrimaryToken.rawFiatNumber;
+    } else if (cardPrimaryToken.assumeUsdParity) {
+      usd = cardPrimaryToken.rawTokenBalance;
+    } else {
+      usd = convertSelectedFiatToUsd(
+        cardPrimaryToken.rawFiatNumber,
+        currencyRates,
+      );
+    }
+    return usd === undefined || Number.isNaN(usd)
+      ? '—'
       : moneyFormatUsd(new BigNumber(usd));
-  }, [
-    cardPrimaryToken?.isMoneyAccountEntry,
-    cardPrimaryToken?.rawFiatNumber,
-    currencyRates,
-    formattedZero,
-  ]);
+  }, [cardPrimaryToken, currencyRates]);
 
   const cardState = deriveCardState({
     isCardholder,
@@ -885,20 +1370,27 @@ const MoneyHomeView = () => {
     cardHomeDataStatus === 'success' ||
     cardHomeDataStatus === 'error';
 
-  const metamaskCardSection = metamaskCardMode
+  const metamaskCardSection = layout.cardMode
     ? {
         key: 'metamask-card',
         node: (
           <MoneyMetaMaskCard
-            mode={metamaskCardMode}
+            mode={layout.cardMode}
             onHeaderPress={handleMetaMaskCardHeaderPress}
             onGetNowPress={navigateToCardHome}
             onLinkPress={handleLinkCardPress}
             onManagePress={navigateToCardHome}
+            onSignInPress={navigateToCardLogin}
+            setupView={cardSetupView ?? undefined}
+            onSetupContinuePress={
+              continueVerification ?? enableCard ?? navigateToCardHome
+            }
+            isSetupContinueLoading={isEnableCardPending}
             showMetalCard={hasMetalCard}
             isLinkDisabled={isLinking}
             cardBalance={cardBalanceUsd}
-            isBalanceStale={showBalanceUnavailableBanner}
+            isBalanceLoading={isCardBalanceLoading}
+            isBalanceStale={cardHomeDataStatus === 'error'}
             privacyMode={privacyMode}
             apy={apyPercent}
             analyticsScreen={CardScreens.MONEY_HOME}
@@ -912,11 +1404,11 @@ const MoneyHomeView = () => {
     : null;
 
   const shouldShowMetaMaskCardEarly =
-    metamaskCardMode !== null && metamaskCardMode !== 'upsell';
+    layout.cardMode !== null && layout.cardMode !== 'upsell';
 
   const contentSections: { key: string; node: React.ReactNode }[] = [];
 
-  if (isMoneyEarningSectionEnabled && hasBalanceValue && isFunded) {
+  if (isMoneyEarningSectionEnabled && layout.showEarnings) {
     contentSections.push({
       key: 'earnings',
       node: (
@@ -924,6 +1416,9 @@ const MoneyHomeView = () => {
           last30DaysEarnings={last30DaysInterest}
           sinceInceptionEarnings={sinceInceptionInterest}
           isLoading={isEarningsLoading}
+          onHeaderPress={
+            isEarningsHistoryEnabled ? handleEarningsHeaderPress : undefined
+          }
           onMonthlyInfoPress={handleMonthlyEarningsInfoPress}
           onLifetimeInfoPress={handleLifetimeEarningsInfoPress}
           privacyMode={privacyMode}
@@ -943,7 +1438,7 @@ const MoneyHomeView = () => {
               componentName: COMPONENT_NAMES.MONEY_HOW_IT_WORKS_SECTION_HEADER,
             })
           }
-          isLoading={vaultApyQuery.isLoading}
+          isLoading={isVaultApyLoading}
         />
       ),
     });
@@ -953,14 +1448,14 @@ const MoneyHomeView = () => {
     contentSections.push(metamaskCardSection);
   }
 
-  if (isActivitySettling || activityItems.length >= 1) {
+  if (layout.isActivitySettling || layout.activityItems.length >= 1) {
     contentSections.push({
       key: 'activity',
-      node: isActivitySettling ? (
+      node: layout.isActivitySettling ? (
         <MoneyActivityLoading />
       ) : (
         <MoneyActivityList
-          items={activityItems}
+          items={layout.activityItems}
           moneyAddress={moneyAddress}
           hasMore={hasMoreActivity}
           onHeaderPress={handleActivityHeaderPress}
@@ -1032,7 +1527,7 @@ const MoneyHomeView = () => {
   return (
     <Box
       style={[styles.safeArea, { paddingTop: topInset }]}
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       testID={MoneyHomeViewTestIds.CONTAINER}
     >
       {/* Mounted before the content so assistive tech reads the header first. */}
@@ -1075,8 +1570,13 @@ const MoneyHomeView = () => {
           testID={MoneyHomeViewTestIds.TITLE_SECTION}
           onLayout={isPushed ? handleTitleSectionLayout : undefined}
         >
+          <MoneyMfaStatusBanner
+            status={mfaStatus}
+            onRetry={handleMfaRetry}
+            onRetrySignIn={handleMfaSignIn}
+          />
           {showBalanceUnavailableBanner && (
-            <Box twClassName="px-4 pt-2 pb-2">
+            <Box className="px-4 py-2">
               <BannerAlert
                 severity={BannerAlertSeverity.Warning}
                 title={strings('money.balance_unavailable')}
@@ -1093,8 +1593,16 @@ const MoneyHomeView = () => {
             displayState={displayState}
             onApyInfoPress={handleApyInfoPress}
             privacyMode={privacyMode}
+            animateBalance
             onBalancePress={handleBalancePress}
             showTitle={isPushed && !isNativeHeader}
+            isPremium={vaultStatus === MoneyVaultStatus.Premium}
+            pendingVaultTransition={
+              vaultStatus === MoneyVaultStatus.Upgrading ||
+              vaultStatus === MoneyVaultStatus.Downgrading
+                ? vaultStatus
+                : undefined
+            }
           />
         </Box>
         <MoneyActionButtonRow
@@ -1110,21 +1618,54 @@ const MoneyHomeView = () => {
           }}
           transfer={{
             onPress: handleTransferPress,
-            disabled: !hasSpendableBalance,
+            // Keep Send available at $0 so pre-deposit users can inspect
+            // withdrawal routes before adding funds.
+            disabled: !hasBalanceValue,
           }}
           card={{ onPress: handleActionButtonCardPress }}
           details={
             showVbaDetailsButton
               ? {
                   onPress: handleActionButtonDetailsPress,
+                  showNewDot: showDetailsNewDot,
                 }
               : undefined
           }
         />
-        {vbaHomeCard.type !== 'none' && (
-          <MoneyVbaHomeCard key={vbaHomeCard.type} variant={vbaHomeCard.type} />
+        {mfaStatus === 'not_set_up' ? (
+          <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} isGlass={isGlass} />
+        ) : null}
+        {moneyHomeCard.type === 'vba' && (
+          <MoneyVbaHomeCard
+            key={devOverride?.id ?? moneyHomeCard.variant}
+            variant={moneyHomeCard.variant}
+            sourceCurrency={vbaMarket?.currency}
+            onRoutingChange={(isRouting) =>
+              setRoutingVbaCard(isRouting ? moneyHomeCard : null)
+            }
+            onDismiss={() => {
+              if (devOverride?.card.type === 'vba') {
+                if (devOverride.card.variant === 'kyc_decision') {
+                  setMoneyHomeCardDevOverride(
+                    getKycDecisionDismissDevOverride(isMoneyAccountFunded),
+                  );
+                }
+                return;
+              }
+              setDismissedVbaVariant(moneyHomeCard.variant);
+            }}
+          />
         )}
-        <MoneyOnboardingCard isGlass={isGlass} />
+        {moneyHomeCard.type === 'onboarding' && (
+          <MoneyOnboardingCard
+            isGlass={isGlass}
+            forcedStep={
+              devOverride?.card.type === 'onboarding'
+                ? devOverride.onboardingStep
+                : undefined
+            }
+          />
+        )}
         {contentSections.map((section, index) => (
           <React.Fragment key={section.key}>
             {index > 0 && <Divider />}

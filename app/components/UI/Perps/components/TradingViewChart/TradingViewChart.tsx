@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import { WebView, WebViewMessageEvent } from '@metamask/react-native-webview';
 import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
-import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
+import ChartCandleSkeleton from '../../../Charts/ChartCandleSkeleton';
 import { useStyles } from '../../../../../component-library/hooks';
 import { styleSheet } from './TradingViewChart.styles';
 import { type CandleData } from '@metamask/perps-controller';
@@ -610,7 +610,7 @@ const TradingViewChart = React.forwardRef<
     if (webViewError) {
       return (
         <Box
-          twClassName="flex-1 items-center justify-center bg-error-muted"
+          className="flex-1 items-center justify-center bg-error-muted"
           style={{ height }}
           testID={`${testID}-error`}
         >
@@ -649,29 +649,24 @@ const TradingViewChart = React.forwardRef<
 
     return (
       <Box
-        twClassName="bg-default rounded-lg"
+        className="rounded-lg bg-default"
         testID={testID || TradingViewChartSelectorsIDs.CONTAINER}
       >
         {/* Chart WebView */}
         <Box
-          twClassName="overflow-hidden rounded-lg"
+          className="overflow-hidden rounded-lg"
           style={{ height, width: '100%', minHeight: height }} // eslint-disable-line react-native/no-inline-styles
         >
-          {/* Show skeleton when chart WebView is still loading */}
+          {/* Candle skeleton covers the WebView until CHART_READY. No delay. */}
           {!isChartReady && (
-            <Skeleton
-              height={height}
-              width="100%"
-              // eslint-disable-next-line react-native/no-inline-styles
-              style={{
-                position: 'absolute',
-                zIndex: 10,
-                backgroundColor: theme.colors.background.default,
-              }} // eslint-disable-line react-native/no-inline-styles
-              testID={`${
-                testID || TradingViewChartSelectorsIDs.CONTAINER
-              }-skeleton`}
-            />
+            <Box style={styles.loadingContainer}>
+              <ChartCandleSkeleton
+                height={height}
+                testID={`${
+                  testID || TradingViewChartSelectorsIDs.CONTAINER
+                }-skeleton`}
+              />
+            </Box>
           )}
           {Platform.OS === 'android' ? (
             <GestureDetector gesture={Gesture.Pinch()}>

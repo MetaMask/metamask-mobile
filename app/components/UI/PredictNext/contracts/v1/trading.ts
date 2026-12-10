@@ -7,16 +7,21 @@ import {
   nullable,
   number,
   object,
+  optional,
   refine,
   size,
   string,
+  unknown,
 } from '@metamask/superstruct';
+import BigNumber from 'bignumber.js';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictBuyOrderPreview,
   PredictBuyOrderReceipt,
   PredictOrderPreview,
   PredictOrderReceipt,
+  PredictUnresolvedOrdersPage,
+  PredictTimestamp,
   PredictSellOrderPreview,
   PredictSellOrderReceipt,
 } from '../../types';
@@ -30,10 +35,16 @@ const entityId = refine(
 );
 const side = enums(['yes', 'no'] as const);
 
-const positiveInteger = refine(
+/** A positive contract count in hundredths. BigNumber reads the number's
+ * shortest decimal form, so values such as 0.29 are not misjudged by
+ * floating-point multiplication. */
+const positiveContracts = refine(
   number(),
-  'PredictPositiveInteger',
-  (value) => Number.isInteger(value) && value > 0,
+  'PredictPositiveContracts',
+  (value) =>
+    Number.isFinite(value) &&
+    value > 0 &&
+    (new BigNumber(value).decimalPlaces() ?? Infinity) <= 2,
 );
 
 const feeSource = enums(['venue', 'metamask'] as const);
@@ -45,21 +56,26 @@ const feeComponentSchema = object({
   amount,
 });
 
-/** Shared Preview header quoted for either action. */
+/** Shared Preview header quoted for either action. `limitPrice` rides both:
+ * the worst per-contract price the quote walked (the worst ask on a buy,
+ * the worst bid on a sell) — the commit signs its yes-leg form. */
 const previewHeader = {
   previewId: entityId,
   venueId,
   marketId: entityId,
   side,
-  estimatedContracts: positiveInteger,
   averagePrice: decimal,
+  limitPrice: decimal,
   fee: amount,
   feeBreakdown: size(array(feeComponentSchema), 1, Infinity),
   expiresAt: timestamp,
 };
 
+/** A buy on a fractional Market quotes hundredths of a contract; a sell
+ * offers and quotes the held count, in hundredths too (PRED-1664). */
 const buyPreviewSchema = object({
   ...previewHeader,
+  estimatedContracts: positiveContracts,
   action: literal('buy'),
   requestedAmount: amount,
   orderAmount: amount,
@@ -70,9 +86,9 @@ const buyPreviewSchema = object({
 
 const sellPreviewSchema = object({
   ...previewHeader,
+  estimatedContracts: positiveContracts,
   action: literal('sell'),
-  requestedContracts: positiveInteger,
-  limitPrice: decimal,
+  requestedContracts: positiveContracts,
   estimatedProceeds: amount,
   estimatedNetProceeds: amount,
 });
@@ -80,7 +96,8 @@ const sellPreviewSchema = object({
 /** Receipt statuses of a committed Order operation, as defined in CONTEXT.md.
  * `pending` and `submitted` are in-progress projections;
  * `reconciliation_required` is projected while the backend keeps resolving
- * the true outcome. */
+ * the true outcome. `needs_manual_review` means the scan is too old to sign
+ * and the outcome is unknown. */
 const receiptStatus = enums([
   'pending',
   'submitted',
@@ -89,9 +106,12 @@ const receiptStatus = enums([
   'not_filled',
   'rejected',
   'reconciliation_required',
+  'needs_manual_review',
 ] as const);
 
-/** Shared Receipt header reported for either action. */
+/** Shared Receipt header reported for either action. `quotedContracts`
+ * accepts hundredths for both: a receipt reports an Order already
+ * committed, so it must parse whatever count the backend reports. */
 const receiptHeader = {
   operationId: entityId,
   previewId: entityId,
@@ -99,7 +119,7 @@ const receiptHeader = {
   marketId: entityId,
   side,
   status: receiptStatus,
-  quotedContracts: positiveInteger,
+  quotedContracts: positiveContracts,
   venueOrderId: nullable(entityId),
   averageFillPrice: nullable(decimal),
   fee: nullable(amount),
@@ -111,6 +131,8 @@ const buyReceiptSchema = object({
   filledContracts: nullable(amount),
   requestedMaxSpend: amount,
   actualSpend: nullable(amount),
+  actualDebit: optional(amount),
+  chargedFee: optional(amount),
   // Full resolution value of the filled contracts; each binary contract
   // pays one settlement unit. Present only for non-zero fills.
   payoutExposure: nullable(amount),
@@ -130,8 +152,8 @@ const sellReceiptSchema = object({
  * a variant carrying the other action's fields fails validation instead of
  * being masked away. `limitPrice` is deliberately absent from both lists:
  * it is a shared Preview field — the worst ask on a buy, the worst bid on a
- * sell — and the deployed backend has reported it on buy Previews since
- * PRED-1194, so the buy schema masks it rather than rejecting it. */
+ * sell — and the deployed backend reports it on buy Previews, so the buy
+ * schema masks it rather than rejecting it. */
 const BUY_ONLY_PREVIEW_FIELDS = [
   'requestedAmount',
   'orderAmount',
@@ -147,6 +169,8 @@ const SELL_ONLY_PREVIEW_FIELDS = [
 const BUY_ONLY_RECEIPT_FIELDS = [
   'requestedMaxSpend',
   'actualSpend',
+  'actualDebit',
+  'chargedFee',
   'payoutExposure',
 ] as const;
 const SELL_ONLY_RECEIPT_FIELDS = ['actualProceeds', 'netProceeds'] as const;
@@ -232,9 +256,9 @@ export const parsePredictOrderPreview = (
  * Parses a server Order Receipt response for a committed Order, branching on
  * the Order Action per the shared version-tolerant rules. One Order produces
  * exactly one receipt; in-progress and reconciliation-required statuses
- * observe by committing the same Preview again. Nullable fill fields arrive
- * as explicit nulls until the Venue reports them, anything the backend does
- * not send fails validation, and a variant carrying the other action's
+ * observe through GET only. Nullable fill fields arrive as explicit nulls
+ * until the Venue reports them. Anything the backend does not send fails
+ * validation, and a variant carrying the other action's
  * fields fails validation rather than being masked away.
  */
 export const parsePredictOrderReceipt = (
@@ -254,6 +278,61 @@ export const parsePredictOrderReceipt = (
       SELL_ONLY_RECEIPT_FIELDS,
       'Order Receipt',
     );
+  } catch {
+    throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
+  }
+};
+
+const unresolvedOrdersPageSchema = object({
+  operations: size(
+    array(
+      object({
+        previewId: entityId,
+        receipt: unknown(),
+        createdAt: timestamp,
+        submittedAt: nullable(timestamp),
+      }),
+    ),
+    0,
+    100,
+  ),
+  nextCursor: optional(size(string(), 1, 4096)),
+});
+
+/** Discovery carries safe operation references and canonical receipts only;
+ * credential/body additions are masked at this boundary. */
+export const parsePredictUnresolvedOrdersPage = (
+  value: unknown,
+): PredictUnresolvedOrdersPage => {
+  try {
+    const page = mask(value, unresolvedOrdersPageSchema);
+    const seen = new Set<string>();
+    const operations = page.operations.map((operation) => {
+      const receipt = parsePredictOrderReceipt(operation.receipt);
+      if (
+        receipt.previewId !== operation.previewId ||
+        ![
+          'pending',
+          'submitted',
+          'reconciliation_required',
+          'needs_manual_review',
+        ].includes(receipt.status) ||
+        seen.has(operation.previewId)
+      ) {
+        throw new Error('Invalid unresolved operation.');
+      }
+      seen.add(operation.previewId);
+      return {
+        ...operation,
+        receipt,
+        createdAt: operation.createdAt as PredictTimestamp,
+        submittedAt: operation.submittedAt as PredictTimestamp | null,
+      };
+    });
+    return {
+      operations,
+      ...(page.nextCursor && { nextCursor: page.nextCursor }),
+    };
   } catch {
     throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
   }

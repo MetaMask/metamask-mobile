@@ -21,6 +21,11 @@ jest.mock('../../../../util/analytics/analytics', () => ({
   },
 }));
 
+const LEGACY_VENUE = {
+  venue: 'polymarket',
+  predict_implementation: 'legacy',
+};
+
 interface TrackedEvent {
   name: string;
   properties: Record<string, unknown>;
@@ -142,6 +147,7 @@ describe('PredictAnalytics', () => {
       expect(tradeConsideredEvent.properties).toEqual({
         trade_type: 'predict',
         implementation_type: 'native',
+        ...LEGACY_VENUE,
       });
     });
 
@@ -210,6 +216,34 @@ describe('PredictAnalytics', () => {
         retry_outcome: 'success',
       });
     });
+
+    it('copies Cash Out price check properties onto the tracked event, keeping a false reconfirmed flag', async () => {
+      await predictAnalytics.trackPredictOrderEvent({
+        status: PredictTradeStatus.PRESUBMIT_CHECKED,
+        analyticsProperties: {
+          marketId: 'm1',
+          transactionType: PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_SELL,
+        },
+        sharePrice: 0.58,
+        completionDuration: 320,
+        presubmitOutcome: PredictEventValues.PRESUBMIT_OUTCOME.PRICE_MOVED,
+        approvedPrice: 0.6,
+        worstFillPrice: 0.57,
+        reconfirmed: false,
+      });
+
+      const event = getTrackedEvent();
+
+      expect(event.properties).toMatchObject({
+        status: 'presubmit_checked',
+        share_price: 0.58,
+        completion_duration: 320,
+        presubmit_outcome: 'price_moved',
+        approved_price: 0.6,
+        worst_fill_price: 0.57,
+        reconfirmed: false,
+      });
+    });
   });
 
   describe('trackTradeConsidered', () => {
@@ -224,6 +258,7 @@ describe('PredictAnalytics', () => {
       expect(tradeConsideredEvent.properties).toEqual({
         trade_type: 'predict',
         implementation_type: 'native',
+        ...LEGACY_VENUE,
       });
     });
   });
@@ -331,6 +366,39 @@ describe('PredictAnalytics', () => {
         completion_duration: 1832,
         failure_reason: 'quote expired',
       });
+    });
+
+    it('includes error_message in regular properties when errorMessage is provided', async () => {
+      await predictAnalytics.trackPredictOrderEvent({
+        status: PredictTradeStatus.FAILED,
+        failureReason: 'gas_fee_token_unavailable',
+        errorMessage: 'Gas fee token not found and insufficient native balance',
+        analyticsProperties: {
+          transactionType: PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_CLAIM,
+        },
+      });
+
+      const event = getTrackedEvent();
+
+      expect(event.properties.error_message).toBe(
+        'Gas fee token not found and insufficient native balance',
+      );
+      expect(event.sensitiveProperties).not.toHaveProperty('error_message');
+    });
+
+    it('omits error_message when errorMessage is not provided', async () => {
+      await predictAnalytics.trackPredictOrderEvent({
+        status: PredictTradeStatus.FAILED,
+        failureReason: 'unknown',
+        analyticsProperties: {
+          transactionType: PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_CLAIM,
+        },
+      });
+
+      const event = getTrackedEvent();
+
+      expect(event.properties).not.toHaveProperty('error_message');
+      expect(event.sensitiveProperties).not.toHaveProperty('error_message');
     });
 
     it('includes order_type when orderType is provided', async () => {
@@ -485,6 +553,33 @@ describe('PredictAnalytics', () => {
 
       expect(event.properties).not.toHaveProperty('predict_feed_tab');
       expect(event.properties).not.toHaveProperty('predict_screen');
+    });
+
+    it('includes outcome_version when outcomeVersion is provided', async () => {
+      await predictAnalytics.trackPredictOrderEvent({
+        status: PredictTradeStatus.FAILED,
+        analyticsProperties: {
+          marketId: 'test',
+          entryPoint: 'predict_feed',
+          outcomeVersion: PredictEventValues.OUTCOME_VERSION.V2,
+        },
+      });
+
+      const event = getTrackedEvent();
+
+      expect(event.properties.outcome_version).toBe('v2');
+      expect(event.sensitiveProperties).not.toHaveProperty('outcome_version');
+    });
+
+    it('omits outcome_version when outcomeVersion is not provided', async () => {
+      await predictAnalytics.trackPredictOrderEvent({
+        status: PredictTradeStatus.FAILED,
+        analyticsProperties: { marketId: 'test', entryPoint: 'predict_feed' },
+      });
+
+      const event = getTrackedEvent();
+
+      expect(event.properties).not.toHaveProperty('outcome_version');
     });
   });
 
@@ -1001,6 +1096,7 @@ describe('PredictAnalytics', () => {
         interaction_type: 'opened',
         predict_feed_tab: 'trending',
         entry_point: 'predict_feed',
+        ...LEGACY_VENUE,
       });
     });
 
@@ -1078,6 +1174,7 @@ describe('PredictAnalytics', () => {
       expect(event.properties).toEqual({
         interaction_type: 'opened',
         entry_point: 'home_section',
+        ...LEGACY_VENUE,
       });
     });
 
@@ -1119,16 +1216,17 @@ describe('PredictAnalytics', () => {
       expect(event.name).toBe(MetaMetricsEvents.PREDICT_HOME_VIEWED.category);
       expect(event.properties).toEqual({
         entry_point: PredictEventValues.ENTRY_POINT.HOME_SECTION,
+        ...LEGACY_VENUE,
       });
     });
 
-    it('tracks home viewed with no properties when entry point is unknown', () => {
+    it('tracks home viewed with only the venue when entry point is unknown', () => {
       predictAnalytics.trackHomeViewed({});
 
       const event = getTrackedEvent();
 
       expect(event.name).toBe(MetaMetricsEvents.PREDICT_HOME_VIEWED.category);
-      expect(event.properties).toEqual({});
+      expect(event.properties).toEqual(LEGACY_VENUE);
     });
 
     it('tracks a home section viewed impression', () => {
@@ -1147,6 +1245,7 @@ describe('PredictAnalytics', () => {
         section_id: PredictEventValues.SECTION_ID.TRENDING,
         action_type: PredictEventValues.ACTION_TYPE.VIEWED,
         entry_point: PredictEventValues.ENTRY_POINT.HOME_SECTION,
+        ...LEGACY_VENUE,
       });
     });
 
@@ -1183,6 +1282,7 @@ describe('PredictAnalytics', () => {
         action_type: PredictEventValues.ACTION_TYPE.CLICKED,
         category_name: 'politics',
         entry_point: PredictEventValues.ENTRY_POINT.HOME_SECTION,
+        ...LEGACY_VENUE,
       });
       expect(event.properties).not.toHaveProperty('filter_id');
       expect(event.properties).not.toHaveProperty('is_dynamic_filter');
@@ -1245,6 +1345,136 @@ describe('PredictAnalytics', () => {
         filter_id: 'live',
         is_dynamic_filter: false,
       });
+    });
+  });
+
+  describe('venue', () => {
+    const buy = {
+      marketId: 'm1',
+      transactionType: PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_BUY,
+    };
+
+    const trackers: [string, (analytics: PredictAnalytics) => unknown][] = [
+      [
+        'Predict Trade Transaction, Trade Considered',
+        async (a) => {
+          await a.trackPredictOrderEvent({
+            status: PredictTradeStatus.INITIATED,
+            analyticsProperties: buy,
+          });
+        },
+      ],
+      [
+        'Predict Trade Transaction, Trade Completed',
+        async (a) => {
+          await a.trackPredictOrderEvent({
+            status: PredictTradeStatus.SUCCEEDED,
+            amountUsd: 10,
+            analyticsProperties: buy,
+          });
+        },
+      ],
+      ['Trade Considered', (a) => a.trackTradeConsidered()],
+      [
+        'Predict Betslip Dismissed',
+        (a) =>
+          a.trackBetslipDismissed({
+            analyticsProperties: buy,
+            dismissalMethod: 'swipe',
+            hadEnteredAmount: false,
+            timeOnScreenMs: 100,
+          }),
+      ],
+      [
+        'Predict Market Details Opened, Asset Viewed',
+        (a) =>
+          a.trackMarketDetailsOpened({
+            marketId: 'm1',
+            marketTitle: 'Market',
+            entryPoint: 'predict_feed',
+            marketDetailsViewed: 'about',
+          }),
+      ],
+      [
+        'Predict Position Viewed',
+        (a) => a.trackPositionsScreenViewed({ openPositionsCount: 1 }),
+      ],
+      [
+        'Predict Activity Viewed',
+        (a) =>
+          a.trackActivityViewed({
+            activityType: PredictEventValues.ACTIVITY_TYPE.ACTIVITY_LIST,
+          }),
+      ],
+      [
+        'Predict Feed Viewed, Asset Viewed',
+        (a) => a.trackFeedViewed({ sessionId: 's1', feedTab: 'trending' }),
+      ],
+      ['Predict Home Viewed', (a) => a.trackHomeViewed({})],
+      [
+        'Predict Home Section Interaction',
+        (a) =>
+          a.trackHomeSectionInteraction({
+            sectionId: 'trending',
+            actionType: 'viewed',
+          }),
+      ],
+      [
+        'Predict Feed Tab Changed',
+        (a) => a.trackFeedTabChanged({ feedId: 'sports', tabId: 'nba' }),
+      ],
+      [
+        'Predict Feed Filter Changed',
+        (a) => a.trackFeedFilterChanged({ feedId: 'sports', filterId: 'live' }),
+      ],
+      [
+        'Predict Category Clicked',
+        (a) => a.trackCategoryClicked({ categoryName: 'politics' }),
+      ],
+      [
+        'Predict Banner Action',
+        (a) => a.trackBannerAction({ actionType: 'viewed', bannerType: 'b' }),
+      ],
+      [
+        'Predict Search Interacted',
+        (a) =>
+          a.trackSearchInteracted({
+            interactionType: PredictEventValues.SEARCH_INTERACTION.QUERIED,
+            searchQuery: 'eth',
+          }),
+      ],
+      [
+        'Share Action',
+        (a) => a.trackShareAction({ status: PredictShareStatus.SUCCESS }),
+      ],
+      [
+        'Geo Blocked Triggered',
+        (a) => a.trackGeoBlockTriggered({ attemptedAction: 'buy' }),
+      ],
+    ];
+
+    it.each(trackers)(
+      'stamps polymarket and legacy on every event: %s',
+      async (_events, track) => {
+        await track(predictAnalytics);
+
+        const events = getTrackEventMock().mock.calls.map(
+          ([event]) => event as TrackedEvent,
+        );
+        expect(events.length).toBeGreaterThan(0);
+        events.forEach((event) =>
+          expect(event.properties).toMatchObject(LEGACY_VENUE),
+        );
+      },
+    );
+
+    it('keeps search_query as sent', () => {
+      predictAnalytics.trackSearchInteracted({
+        interactionType: PredictEventValues.SEARCH_INTERACTION.QUERIED,
+        searchQuery: '  Trump ',
+      });
+
+      expect(getTrackedEvent().properties.search_query).toBe('  Trump ');
     });
   });
 });

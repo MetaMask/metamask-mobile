@@ -4,6 +4,7 @@ import { TokenListItem } from './TokenListItem';
 import { FlashListAssetKey } from '../TokenList';
 import { useTokenPricePercentageChange } from '../../hooks/useTokenPricePercentageChange';
 import { isTestNet } from '../../../../../util/networks';
+import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import { formatWithThreshold } from '../../../../../util/assets';
 import { TokenI } from '../../types';
 import {
@@ -27,6 +28,11 @@ import { selectTokenListSecurityBadgesEnabled } from '../../../../../selectors/f
 import { selectStablecoinLendingEnabledFlag } from '../../../Earn/selectors/featureFlags';
 import { MUSD_TOKEN_ADDRESS } from '../../../Earn/constants/musd';
 import { EARN_EXPERIENCES } from '../../../Earn/constants/experiences';
+
+jest.mock('../../../../../util/haptics', () => ({
+  ...jest.requireActual('../../../../../util/haptics'),
+  fireImpact: jest.fn(),
+}));
 
 jest.mock('../../../Stake/components/StakeButton', () => ({
   __esModule: true,
@@ -66,6 +72,13 @@ jest.mock('@tanstack/react-query', () => {
     useQueryClient: jest.fn(() => ({ getQueryData: mockGetQueryData })),
   };
 });
+
+// The row reads its own streamed quote. Tests set it through `mockUseMarketStats`.
+const mockUseMarketStats = jest.fn();
+jest.mock('../../../../../hooks/assets/market-stats', () => ({
+  ...jest.requireActual('../../../../../hooks/assets/market-stats'),
+  useMarketStats: (select?: unknown) => mockUseMarketStats(select),
+}));
 
 // TokenListSecurityBadge uses TanStack Query; omit from these TokenList-focused tests.
 jest.mock(
@@ -260,6 +273,11 @@ jest.mock('react-redux', () => ({
 }));
 
 describe('TokenListItem - Component Rendering Tests for Coverage', () => {
+  beforeEach(() => {
+    mockUseMarketStats.mockReturnValue([]);
+    (useQuery as jest.Mock).mockImplementation(() => ({ data: undefined }));
+  });
+
   const mockUseSelector = useSelector as jest.MockedFunction<
     typeof useSelector
   >;
@@ -442,6 +460,70 @@ describe('TokenListItem - Component Rendering Tests for Coverage', () => {
       expect(getByText('1.23 TEST')).toBeOnTheScreen();
       expect(getByText('+5.67%')).toBeOnTheScreen();
     });
+
+    it('replaces the polled price, percent, and fiat balance with the streamed quote', () => {
+      mockUseMarketStats.mockReturnValue([
+        { price: 10, pricePercentChange1d: -1.5 },
+      ]);
+      prepareMocks({
+        asset: { ...defaultAsset, balanceAmount: 4 },
+      });
+
+      const assetKey: FlashListAssetKey = {
+        address: '0x456',
+        chainId: '0x1',
+        isStaked: false,
+      };
+
+      const { getByText, getByTestId, queryByText } = renderWithProvider(
+        <TokenListItem
+          assetKey={assetKey}
+          showRemoveMenu={jest.fn()}
+          setShowScamWarningModal={jest.fn()}
+          privacyMode={false}
+        />,
+      );
+
+      expect(getByText(/\$10\.00/)).toBeOnTheScreen();
+      expect(queryByText('$123.00')).toBeNull();
+      expect(getByText('40 FORMATTED')).toBeOnTheScreen();
+      expect(getByTestId(SECONDARY_BALANCE_TEST_ID).props.children).toBe(
+        '-1.50%',
+      );
+    });
+
+    it('reads the streamed quote by CAIP-19, not the hex address', () => {
+      const caipId = 'eip155:1/erc20:0x456';
+      (useQuery as jest.Mock).mockReturnValue({ data: caipId });
+      mockUseMarketStats.mockImplementation((select) => {
+        const quotes = new Map([
+          [caipId, { price: 10, pricePercentChange1d: -1.5 }],
+          ['0x456', { price: 1, pricePercentChange1d: 99 }],
+        ]);
+        return select(quotes);
+      });
+      prepareMocks({
+        asset: { ...defaultAsset, balanceAmount: 4 },
+      });
+
+      const assetKey: FlashListAssetKey = {
+        address: '0x456',
+        chainId: '0x1',
+        isStaked: false,
+      };
+
+      const { getByText } = renderWithProvider(
+        <TokenListItem
+          assetKey={assetKey}
+          showRemoveMenu={jest.fn()}
+          setShowScamWarningModal={jest.fn()}
+          privacyMode={false}
+        />,
+      );
+
+      expect(getByText(/\$10\.00/)).toBeOnTheScreen();
+      expect(getByText('40 FORMATTED')).toBeOnTheScreen();
+    });
   });
 
   describe('Percentage Logic', () => {
@@ -519,6 +601,31 @@ describe('TokenListItem - Component Rendering Tests for Coverage', () => {
 
       const percentageText = getByTestId(SECONDARY_BALANCE_TEST_ID);
       expect(percentageText.props.children).toBe('-3.45%');
+    });
+
+    it('shows a change too small to round as under 0.01%', () => {
+      prepareMocks({
+        asset: defaultAsset,
+        pricePercentChange1d: 0.001,
+      });
+
+      const assetKey: FlashListAssetKey = {
+        address: '0x456',
+        chainId: '0x1',
+        isStaked: false,
+      };
+
+      const { getByTestId } = renderWithProvider(
+        <TokenListItem
+          assetKey={assetKey}
+          showRemoveMenu={jest.fn()}
+          setShowScamWarningModal={jest.fn()}
+          privacyMode={false}
+        />,
+      );
+
+      const percentageText = getByTestId(SECONDARY_BALANCE_TEST_ID);
+      expect(percentageText.props.children).toBe('+<0.01%');
     });
 
     it('hides percentage change on testnet', () => {
@@ -810,6 +917,10 @@ describe('TokenListItem - Component Rendering Tests for Coverage', () => {
   });
 
   describe('mUSD Token Long Press', () => {
+    beforeEach(() => {
+      jest.mocked(fireImpact).mockClear();
+    });
+
     const musdAddress = '0xaca92e438df0b2401ff60da7e4337b687a2435da';
     const musdAsset = {
       ...defaultAsset,
@@ -844,6 +955,35 @@ describe('TokenListItem - Component Rendering Tests for Coverage', () => {
       fireEvent(tokenElement, 'longPress');
 
       expect(mockShowRemoveMenu).not.toHaveBeenCalled();
+      expect(jest.mocked(fireImpact)).not.toHaveBeenCalled();
+    });
+
+    it('does not fire a haptic on long press for native token', () => {
+      prepareMocks({
+        asset: { ...defaultAsset, isNative: true, isETH: true },
+      });
+
+      const mockShowRemoveMenu = jest.fn();
+      const assetKey: FlashListAssetKey = {
+        address: '0x456',
+        chainId: '0x1',
+        isStaked: false,
+      };
+
+      const { getByText } = renderWithProvider(
+        <TokenListItem
+          assetKey={assetKey}
+          showRemoveMenu={mockShowRemoveMenu}
+          setShowScamWarningModal={jest.fn()}
+          privacyMode={false}
+        />,
+      );
+
+      const tokenElement = getByText('Test Token');
+      fireEvent(tokenElement, 'longPress');
+
+      expect(mockShowRemoveMenu).not.toHaveBeenCalled();
+      expect(jest.mocked(fireImpact)).not.toHaveBeenCalled();
     });
 
     it('calls showRemoveMenu on long press for non-mUSD token', () => {
@@ -870,6 +1010,9 @@ describe('TokenListItem - Component Rendering Tests for Coverage', () => {
       const tokenElement = getByText('Test Token');
       fireEvent(tokenElement, 'longPress');
 
+      expect(jest.mocked(fireImpact)).toHaveBeenCalledWith(
+        ImpactMoment.SecondaryCTA,
+      );
       expect(mockShowRemoveMenu).toHaveBeenCalledWith(
         expect.objectContaining({
           address: '0x456',

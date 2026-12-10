@@ -2,8 +2,8 @@ import {
   buildChartScale,
   buildLinePath,
   buildLinePoints,
+  buildValueDomain,
   findNearestMarkerIndex,
-  layoutLevelPills,
   measurePolylineLength,
 } from './chartGeometry';
 
@@ -46,6 +46,47 @@ describe('chartGeometry', () => {
 
       expect(scale?.toY(5)).toBeCloseTo(50);
     });
+
+    it('ends the line before the right inset', () => {
+      const scale = buildChartScale({
+        values: [1, 2, 3],
+        frame: { ...FRAME, insetRight: 40 },
+      });
+
+      expect(scale?.toX(2)).toBe(60);
+      expect(scale?.indexAtX(60)).toBe(2);
+      expect(scale?.indexAtX(95)).toBe(2);
+      expect(scale?.indexAtX(30)).toBe(1);
+    });
+
+    it('returns null when the right inset leaves no plot', () => {
+      const scale = buildChartScale({
+        values: [1, 2],
+        frame: { ...FRAME, insetRight: 100 },
+      });
+
+      expect(scale).toBeNull();
+    });
+  });
+
+  describe('buildValueDomain', () => {
+    it('spans the values and reference levels', () => {
+      const domain = buildValueDomain([10, 12], [20]);
+
+      expect(domain).toEqual({ min: 10, max: 20 });
+    });
+
+    it('pads a flat series by one percent', () => {
+      const domain = buildValueDomain([50, 50]);
+
+      expect(domain).toEqual({ min: 49.5, max: 50.5 });
+    });
+
+    it('returns null without finite values', () => {
+      const domain = buildValueDomain([Number.NaN]);
+
+      expect(domain).toBeNull();
+    });
   });
 
   describe('line helpers', () => {
@@ -60,20 +101,6 @@ describe('chartGeometry', () => {
           { x: 3, y: 4 },
         ]),
       ).toBe(5);
-    });
-  });
-
-  describe('layoutLevelPills', () => {
-    it('keeps pills that already fit at their line', () => {
-      expect(layoutLevelPills([20, 60], 10, 100)).toEqual([20, 60]);
-    });
-
-    it('pushes overlapping pills apart, preserving input order', () => {
-      expect(layoutLevelPills([52, 50], 10, 100)).toEqual([60, 50]);
-    });
-
-    it('pulls pills back inside the chart', () => {
-      expect(layoutLevelPills([98, 99], 10, 100)).toEqual([85, 95]);
     });
   });
 

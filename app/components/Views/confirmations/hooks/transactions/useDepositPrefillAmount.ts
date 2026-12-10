@@ -20,7 +20,10 @@ import {
 import { selectAccountOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
 import { RootState } from '../../../../../reducers';
 import { resolveABTestAssignment } from '../../../../../util/abTest';
-import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
+import {
+  getMoneyAccountDepositIntent,
+  isFullBalanceDepositIntent,
+} from '../../../../UI/Money/utils/moneyAccountDepositIntent';
 import {
   MONEY_ACCOUNT_DEPOSIT_PREFILL_AB_KEY,
   MONEY_ACCOUNT_DEPOSIT_PREFILL_VARIANTS,
@@ -33,7 +36,9 @@ import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayFiatPayment } from '../pay/useTransactionPayData';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 /** Smallest fiat amount the input can display and a quote can be built for. */
 export const MIN_FIAT_AMOUNT = 0.01;
@@ -88,11 +93,21 @@ export enum DepositPrefillStatus {
 
 export function useDepositPrefillAmount({
   autoSelectFiatPayment = false,
+  disableDepositPrefill = false,
 }: {
+  /**
+   * Turns prefill off. A prefill submits Continue on its own, so a flow whose
+   * Continue only a user's tap may run sets this.
+   */
+  disableDepositPrefill?: boolean;
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
-  const { amount } = useParams<{ amount?: string }>();
+  const { amount: rawAmount } = useParams<{ amount?: string }>();
+  const amount =
+    rawAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawAmount);
   const { payToken } = useTransactionPayToken();
   const fiatPayment = useTransactionPayFiatPayment();
   const { availableTokens } = useTransactionPayAvailableTokens();
@@ -132,17 +147,25 @@ export function useDepositPrefillAmount({
   // CustomAmountInfo flows (perps/predict/withdraw) must not read or apply it.
   // Experiment Viewed is emitted from MoneyAccountDepositInfo via useABTest.
   const enabled = useMemo(() => {
+    if (disableDepositPrefill) {
+      return false;
+    }
+
     if (!isMoneyAccountDeposit) {
       return prefilledAmountConfig.enabled;
     }
 
+    // Full-balance intents own their 100% prefill in useTransactionCustomAmount.
+    if (isFullBalanceDepositIntent(depositIntent)) {
+      return false;
+    }
+
     // Explicit amounts use the same quote preparation flow without opting into
-    // balance-based prefill or changing card/add-mUSD funding behavior.
+    // balance-based prefill or changing card funding behavior.
     if (amount !== undefined) {
       const explicitAmount = new BigNumber(amount);
       return (
         depositIntent !== 'card' &&
-        depositIntent !== 'addMusd' &&
         explicitAmount.isFinite() &&
         explicitAmount.gt(0)
       );
@@ -170,6 +193,7 @@ export function useDepositPrefillAmount({
   }, [
     amount,
     depositIntent,
+    disableDepositPrefill,
     isMoneyAccountDeposit,
     prefilledAmountConfig.enabled,
     remoteFeatureFlags,
@@ -187,7 +211,7 @@ export function useDepositPrefillAmount({
   // same source `updatePendingAmountPercentage` applies the amount from.
   const { balanceUsd } = useTransactionPayBalance();
 
-  const tokenKey = `${payToken?.address}:${payToken?.chainId}:${accountOverride}`;
+  const tokenKey = `${payToken?.assetId}:${accountOverride}`;
   const [committedKey, setCommittedKey] = useState<string | null>(null);
 
   const { prefillAmount, percentage, isLimitCapped } = useMemo(() => {
@@ -207,11 +231,14 @@ export function useDepositPrefillAmount({
       };
     }
 
-    const stable = isListedStablecoin(
-      stablecoins,
-      payToken.chainId,
-      payToken.address,
-    );
+    const payTokenAsset = decodePaymentTokenAssetId(payToken);
+    const stable =
+      payTokenAsset !== undefined &&
+      isListedStablecoin(
+        stablecoins,
+        payTokenAsset.chainId,
+        payTokenAsset.address,
+      );
     const nextPercentage = isMoneyAccountDeposit && stable ? 100 : 50;
 
     const raw = new BigNumber(nextPercentage)

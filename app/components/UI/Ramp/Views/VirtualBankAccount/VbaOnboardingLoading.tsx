@@ -1,22 +1,36 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   Box,
   BoxAlignItems,
   BoxJustifyContent,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Logger from '../../../../../util/Logger';
+import { selectIsUnlocked } from '../../../../../selectors/keyringController';
+import VbaFoxLoader from './VbaFoxLoader';
+import VbaSplash from './VbaSplash';
 import VbaOnboardingStub from './VbaOnboardingStub';
 import {
   navigateToVbaOnboardingDestination,
+  openAsOnlyOnboardingRoute,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
+  type ResolvedVbaOnboarding,
 } from './hooks/useVbaOnboardingRouting';
-import type { VbaOnboardingParamList } from './routes';
+import { VbaOnboardingRoutes, type VbaOnboardingParamList } from './routes';
+import { endVbaCufJourney, startVbaCufJourney } from './vbaCufTrace';
+import { VBA_CUF_END_REASON } from './vbaCufTags';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
+import {
+  VBA_SCREEN_ID,
+  VBA_SCREEN_PERFORMANCE_CONFIG,
+} from './vbaScreenPerformance';
 
 const VBA_LOADING_SOURCE = 'money-add-money-bank-account';
 
@@ -41,29 +55,93 @@ export const VbaOnboardingLoadingSelectorsIDs = {
  * `source` is the calling surface, used for error telemetry.
  */
 const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const source = route?.params?.source ?? VBA_LOADING_SOURCE;
   const [attempt, setAttempt] = useState(0);
   const [hasError, setHasError] = useState(false);
+  // Users with no local onboarding record see the splash from the first frame,
+  // with status resolving behind it. Read once, so hydrate reattaching a KYC
+  // session does not swap the splash for the fox. A reinstalled customer also
+  // has no local record: they see the splash until status routes them on.
+  const [showSplash] = useState(shouldShowVbaSplash);
+  useScreenPerformance({
+    config: VBA_SCREEN_PERFORMANCE_CONFIG,
+    screenId: showSplash
+      ? VBA_SCREEN_ID.SPLASH
+      : VBA_SCREEN_ID.ONBOARDING_LOADING,
+    contentReady: true,
+  });
+  // The first-time destination is held until the user taps Get started.
+  const [heldResolution, setHeldResolution] = useState<Extract<
+    ResolvedVbaOnboarding,
+    { status: 'ready' }
+  > | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
+  // Right after a cold-start unlock the store can still hold the locked
+  // keyring, and hydrate would find no wallet.
+  const isUnlocked = useSelector(selectIsUnlocked);
+  // Blocks late resolve callbacks or a pending Get started tap once the user
+  // leaves, even while the native pop transition has not unmounted the screen.
+  const isDismissedRef = useRef(false);
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
 
-  const handleBack = useCallback(() => navigation.goBack(), [navigation]);
-
-  const handleRetry = useCallback(() => {
-    setHasError(false);
-    setAttempt((count) => count + 1);
+  const isScreenActive = useCallback((): boolean => {
+    const currentNavigation = navigationRef.current;
+    const focused =
+      typeof currentNavigation.isFocused === 'function'
+        ? currentNavigation.isFocused()
+        : true;
+    return !isDismissedRef.current && focused;
   }, []);
 
+  const handleBack = useCallback(() => {
+    isDismissedRef.current = true;
+    setIsStarting(false);
+    endVbaCufJourney(false, VBA_CUF_END_REASON.BAILED);
+    navigation.goBack();
+  }, [navigation]);
+
+  const handleGetStarted = useCallback(() => {
+    if (isDismissedRef.current) {
+      return;
+    }
+    setIsStarting(true);
+  }, []);
+
+  const handleRetry = useCallback(() => {
+    const entrySurface = source.startsWith('vba-home-card-')
+      ? 'home_card'
+      : source === 'vba-action-row-details'
+        ? 'money_action_row'
+        : 'add_money_sheet';
+    startVbaCufJourney(entrySurface);
+    isDismissedRef.current = false;
+    setHasError(false);
+    setIsStarting(false);
+    setAttempt((count) => count + 1);
+  }, [source]);
+
   useEffect(() => {
+    if (!isUnlocked) {
+      return undefined;
+    }
     let active = true;
 
     resolveVbaOnboarding(source)
       .then((resolved) => {
-        if (!active) {
+        if (!active || !isScreenActive()) {
           return;
         }
         if (resolved.status === 'error') {
           setHasError(true);
+          return;
+        }
+
+        if (showSplash && resolved.destinationId === 'vendorTerms') {
+          setHeldResolution(resolved);
           return;
         }
 
@@ -73,7 +151,7 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
           destinationId: resolved.destinationId,
         });
         navigateToVbaOnboardingDestination(
-          navigation,
+          navigationRef.current,
           resolved.destinationId,
           resolved.snapshot,
         );
@@ -86,18 +164,51 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
             data: { source },
           },
         });
-        if (active) {
+        if (active && isScreenActive()) {
           setHasError(true);
         }
       });
 
-    return () => {
+    return (): void => {
       active = false;
     };
-  }, [attempt, navigation, source]);
+  }, [attempt, isScreenActive, isUnlocked, showSplash, source]);
+
+  useEffect(() => {
+    if (!isStarting || !heldResolution || !isScreenActive()) {
+      return;
+    }
+    Logger.log('[vba-onboarding] resume', {
+      source,
+      snapshot: heldResolution.snapshot,
+      destinationId: heldResolution.destinationId,
+    });
+    // The splash is not marked seen until vendor terms are accepted, so the
+    // splash gate in navigateToVbaOnboardingDestination would open it again.
+    openAsOnlyOnboardingRoute(
+      navigationRef.current,
+      VbaOnboardingRoutes.VENDOR_TERMS,
+    );
+  }, [heldResolution, isScreenActive, isStarting, source]);
+
+  useEffect(() => {
+    if (hasError) {
+      endVbaCufJourney(false, VBA_CUF_END_REASON.ERROR);
+    }
+  }, [hasError]);
 
   if (hasError) {
     return <VbaOnboardingStub variant="error" onContinue={handleRetry} />;
+  }
+
+  if (showSplash) {
+    return (
+      <VbaSplash
+        onGetStarted={handleGetStarted}
+        onNotNow={handleBack}
+        isLoading={isStarting}
+      />
+    );
   }
 
   return (
@@ -106,7 +217,9 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
       style={tw.style('flex-1 bg-default')}
       testID={VbaOnboardingLoadingSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         onBack={handleBack}
         backButtonProps={{
           testID: VbaOnboardingLoadingSelectorsIDs.BACK_BUTTON,
@@ -114,11 +227,11 @@ const VbaOnboardingLoading = ({ route }: VbaOnboardingLoadingProps) => {
         includesTopInset
       />
       <Box
-        twClassName="flex-1"
+        className="flex-1"
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
       >
-        <ActivityIndicator testID={VbaOnboardingLoadingSelectorsIDs.SPINNER} />
+        <VbaFoxLoader testID={VbaOnboardingLoadingSelectorsIDs.SPINNER} />
       </Box>
     </SafeAreaView>
   );

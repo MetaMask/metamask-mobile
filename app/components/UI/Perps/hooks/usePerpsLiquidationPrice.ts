@@ -1,7 +1,7 @@
 import { debounce } from 'lodash';
 import { useEffect, useMemo, useState } from 'react';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
 
 interface LiquidationPriceParams {
@@ -9,6 +9,8 @@ interface LiquidationPriceParams {
   leverage: number;
   direction: 'long' | 'short';
   asset: string;
+  /** Venue whose margin rules apply; omitted, the controller picks its default. */
+  providerId?: PerpsProviderType;
 }
 
 interface LiquidationPriceOptions {
@@ -19,26 +21,31 @@ interface LiquidationPriceOptions {
  * Hook to calculate liquidation price based on trading parameters
  * @param params - Parameters for liquidation price calculation
  * @param options - Optional configuration including debounce delay
- * @returns Liquidation price as a formatted string
+ * @returns The liquidation price, `undefined` while the estimate is unavailable
+ * (invalid inputs, not yet calculated, or rejected). Format it for display.
  */
 export const usePerpsLiquidationPrice = (
   params: LiquidationPriceParams,
   options?: LiquidationPriceOptions,
-) => {
+): {
+  liquidationPrice: string | undefined;
+  isCalculating: boolean;
+  error: string | null;
+} => {
   const { calculateLiquidationPrice } = usePerpsTrading();
-  const [liquidationPrice, setLiquidationPrice] = useState<string>('0.00');
+  const [liquidationPrice, setLiquidationPrice] = useState<string>();
   const [isCalculating, setIsCalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const debounceMs = options?.debounceMs ?? 0;
-  const { entryPrice, leverage, direction, asset } = params;
+  const { entryPrice, leverage, direction, asset, providerId } = params;
 
   const calculatePrice = useMemo(
     () =>
       debounce(async () => {
         // Skip calculation if invalid parameters
         if (entryPrice <= 0 || leverage <= 0 || !asset) {
-          setLiquidationPrice('0.00');
+          setLiquidationPrice(undefined);
           return;
         }
 
@@ -52,6 +59,7 @@ export const usePerpsLiquidationPrice = (
             direction,
             asset,
             marginType: 'isolated', // We use isolated margin for all orders
+            ...(providerId !== undefined ? { providerId } : {}),
           });
 
           setLiquidationPrice(price);
@@ -64,12 +72,8 @@ export const usePerpsLiquidationPrice = (
 
           setError(errorMessage);
 
-          // For invalid leverage errors, show a clear message instead of 0.00
-          if (errorMessage.includes('Invalid leverage')) {
-            setLiquidationPrice(PERPS_CONSTANTS.FallbackPriceDisplay);
-          } else {
-            setLiquidationPrice('0.00');
-          }
+          // A rejected estimate is unavailable, not a zero liquidation price.
+          setLiquidationPrice(undefined);
         } finally {
           setIsCalculating(false);
         }
@@ -79,6 +83,7 @@ export const usePerpsLiquidationPrice = (
       leverage,
       direction,
       asset,
+      providerId,
       calculateLiquidationPrice,
       debounceMs,
     ],
@@ -90,10 +95,10 @@ export const usePerpsLiquidationPrice = (
       setIsCalculating(true);
     }
 
-    calculatePrice();
+    calculatePrice()?.catch(() => undefined);
 
     // Cleanup debounced function on unmount
-    return () => {
+    return (): void => {
       calculatePrice.cancel();
     };
   }, [calculatePrice, entryPrice, leverage, asset]);

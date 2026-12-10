@@ -9,6 +9,13 @@ export interface ChartFrame {
   /** Vertical breathing room so the line and pills never touch the edges. */
   insetTop: number;
   insetBottom: number;
+  /** Room kept free on the right, e.g. for price labels. Defaults to 0. */
+  insetRight?: number;
+}
+
+export interface ValueDomain {
+  min: number;
+  max: number;
 }
 
 export interface ChartScale {
@@ -18,10 +25,30 @@ export interface ChartScale {
 }
 
 /**
- * Linear index → x and value → y mapping. The y domain covers the line and
- * every reference level, so an entry far from the current price still lands
- * on the chart instead of off its edge. Vertical breathing room comes from
- * the frame insets, not from padding the domain.
+ * The y range the chart draws: the line and every reference level, so an
+ * entry far from the current price still lands on the chart. A flat series
+ * is padded by 1% so it has some height.
+ */
+export function buildValueDomain(
+  values: readonly number[],
+  extraValues: readonly number[] = [],
+): ValueDomain | null {
+  const finite = [...values, ...extraValues].filter(Number.isFinite);
+  if (finite.length === 0) return null;
+  let min = Math.min(...finite);
+  let max = Math.max(...finite);
+  if (min === max) {
+    const flatPad = Math.abs(min) * 0.01 || 1;
+    min -= flatPad;
+    max += flatPad;
+  }
+  return { min, max };
+}
+
+/**
+ * Linear index → x and value → y mapping over {@link buildValueDomain}.
+ * Vertical breathing room comes from the frame insets, not from padding the
+ * domain. The line ends `insetRight` before the frame's right edge.
  */
 export function buildChartScale({
   values,
@@ -33,27 +60,23 @@ export function buildChartScale({
   frame: ChartFrame;
 }): ChartScale | null {
   const count = values.length;
-  if (count < 2 || frame.width <= 0 || frame.height <= 0) return null;
+  const plotWidth = frame.width - (frame.insetRight ?? 0);
+  if (count < 2 || plotWidth <= 0 || frame.height <= 0) return null;
 
-  const domain = [...values, ...extraValues].filter(Number.isFinite);
-  let min = Math.min(...domain);
-  let max = Math.max(...domain);
-  if (min === max) {
-    const flatPad = Math.abs(min) * 0.01 || 1;
-    min -= flatPad;
-    max += flatPad;
-  }
+  const domain = buildValueDomain(values, extraValues);
+  if (!domain) return null;
+  const { min, max } = domain;
 
   const plotHeight = frame.height - frame.insetTop - frame.insetBottom;
   const lastIndex = count - 1;
 
   return {
-    toX: (index) => (index / lastIndex) * frame.width,
+    toX: (index) => (index / lastIndex) * plotWidth,
     toY: (value) =>
       frame.insetTop + (1 - (value - min) / (max - min)) * plotHeight,
     indexAtX: (x) => {
-      const clamped = Math.min(Math.max(x, 0), frame.width);
-      return Math.round((clamped / frame.width) * lastIndex);
+      const clamped = Math.min(Math.max(x, 0), plotWidth);
+      return Math.round((clamped / plotWidth) * lastIndex);
     },
   };
 }
@@ -87,45 +110,6 @@ export function measurePolylineLength(points: readonly ChartPoint[]): number {
     );
   }
   return length;
-}
-
-/**
- * Centre y for each level's pill. Pills keep their line's y when they fit,
- * and are pushed apart (then pulled back inside the chart) when two levels
- * sit closer than one pill height — e.g. Exit and Current right after a close.
- */
-export function layoutLevelPills(
-  ys: readonly number[],
-  pillHeight: number,
-  chartHeight: number,
-): number[] {
-  const half = pillHeight / 2;
-  const order = ys.map((y, index) => ({ y, index })).sort((a, b) => a.y - b.y);
-
-  const placed = order.map(({ y }) =>
-    Math.min(Math.max(y, half), chartHeight - half),
-  );
-  for (let i = 1; i < placed.length; i++) {
-    placed[i] = Math.max(placed[i], placed[i - 1] + pillHeight);
-  }
-  const lastPlaced = placed.at(-1);
-  const overflow =
-    lastPlaced === undefined ? 0 : lastPlaced - (chartHeight - half);
-  if (overflow > 0) {
-    for (let i = placed.length - 1; i >= 0; i--) {
-      const ceiling =
-        i === placed.length - 1
-          ? chartHeight - half
-          : placed[i + 1] - pillHeight;
-      placed[i] = Math.max(Math.min(placed[i], ceiling), half);
-    }
-  }
-
-  const result = new Array<number>(ys.length);
-  order.forEach(({ index }, i) => {
-    result[index] = placed[i];
-  });
-  return result;
 }
 
 /** Index of the marker closest to `x` within `threshold`, else `-1`. */

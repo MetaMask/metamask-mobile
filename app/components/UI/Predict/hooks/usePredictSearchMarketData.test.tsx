@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Logger from '../../../../util/Logger';
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { PredictMarket, PredictOutcome, Recurrence } from '../types';
 import { usePredictSearchMarketData } from './usePredictSearchMarketData';
 
@@ -9,7 +11,12 @@ jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: {
     error: jest.fn(),
+    log: jest.fn(),
   },
+}));
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => false) },
 }));
 
 const mockSearchMarkets = jest.fn();
@@ -22,9 +29,15 @@ jest.mock('../../../../core/Engine', () => ({
   },
 }));
 
-const createWrapper = () => {
+const createWrapper = (options?: { retry?: number }) => {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    defaultOptions: {
+      queries: {
+        retry: options?.retry ?? false,
+        retryDelay: 0,
+        gcTime: 0,
+      },
+    },
   });
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
@@ -141,6 +154,56 @@ describe('usePredictSearchMarketData', () => {
     expect(result.current.marketData).toEqual(mockMarketData);
   });
 
+  it('reports the initial search request outcome to the performance observer', async () => {
+    const requestEnd = jest.fn();
+    const performance = {
+      startRequest: jest.fn(() => ({ end: requestEnd })),
+    };
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(
+      () =>
+        usePredictSearchMarketData({
+          q: ' bitcoin ',
+          performance,
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+
+    expect(performance.startRequest).toHaveBeenCalledWith('bitcoin');
+    expect(requestEnd).toHaveBeenCalledWith('success');
+  });
+
+  it('reports each production-style retry attempt to the performance observer', async () => {
+    const requestEnds: string[] = [];
+    const performance = {
+      startRequest: jest.fn(() => ({
+        end: (outcome: string) => requestEnds.push(outcome),
+      })),
+    };
+    mockSearchMarkets
+      .mockRejectedValueOnce(new Error('First failure'))
+      .mockRejectedValueOnce(new Error('Second failure'))
+      .mockResolvedValueOnce(makeSearchResult(mockMarketData));
+
+    const { Wrapper } = createWrapper({ retry: 2 });
+    const { result } = renderHook(
+      () =>
+        usePredictSearchMarketData({
+          q: 'bitcoin',
+          performance,
+        }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+
+    expect(mockSearchMarkets).toHaveBeenCalledTimes(3);
+    expect(performance.startRequest).toHaveBeenCalledTimes(3);
+    expect(requestEnds).toEqual(['error', 'error', 'success']);
+  });
+
   it('exposes totalResults from the first page', async () => {
     mockSearchMarkets.mockResolvedValue(makeSearchResult(mockMarketData, 232));
 
@@ -211,6 +274,21 @@ describe('usePredictSearchMarketData', () => {
 
     expect(result.current.error).toBe('Search failed');
     expect(result.current.marketData).toEqual([]);
+  });
+
+  it('does not log edge blocks to Logger.error', async () => {
+    mockSearchMarkets.mockRejectedValue(new PolymarketEdgeBlockedError(451));
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(
+      () => usePredictSearchMarketData({ q: 'bitcoin' }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.error).toContain('451'));
+
+    expect(mockSearchMarkets).toHaveBeenCalledTimes(1);
+    expect(Logger.error).not.toHaveBeenCalled();
   });
 
   describe('pagination (search path)', () => {

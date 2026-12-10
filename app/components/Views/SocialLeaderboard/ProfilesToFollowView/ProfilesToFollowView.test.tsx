@@ -1,3 +1,8 @@
+import {
+  Button,
+  ButtonSize,
+  ButtonVariant,
+} from '@metamask/design-system-react-native';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -24,6 +29,7 @@ const mockFollowWithSetup = jest.fn(
   },
 );
 
+jest.mock('../terms/socialTermsAcceptance');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate }),
@@ -33,6 +39,11 @@ jest.mock('../hooks/useFollowWithNotificationSetup', () => ({
   useFollowWithNotificationSetup: () => ({
     followWithSetup: mockFollowWithSetup,
   }),
+}));
+
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: (): boolean => true,
 }));
 
 const mockTraders: TopTrader[] = [
@@ -74,10 +85,13 @@ jest.mock('@metamask/design-system-react-native', () => {
 
 const loadedResult = (): UsePopularTradersResult => ({
   traders: mockTraders,
+  carouselTraders: mockTraders,
   isLoading: false,
   isFetching: false,
   hasFetched: true,
+  cacheState: 'warm',
   error: null,
+  leaderboardFetchedAt: 1,
   refresh: mockRefresh,
   toggleFollow: mockToggleFollow,
 });
@@ -86,6 +100,41 @@ describe('ProfilesToFollowView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUsePopularTraders.mockReturnValue(loadedResult());
+  });
+
+  const backgroundColor = (testID: string) => {
+    const style = screen.getByTestId(testID).props.style;
+    const flat = Array.isArray(style) ? Object.assign({}, ...style) : style;
+    return flat?.backgroundColor;
+  };
+
+  it('uses the secondary Follow button', () => {
+    renderWithProvider(
+      <>
+        <ProfilesToFollowView />
+        <Button
+          variant={ButtonVariant.Secondary}
+          size={ButtonSize.Md}
+          testID="secondary-reference"
+        >
+          Follow
+        </Button>
+        <Button
+          variant={ButtonVariant.Primary}
+          size={ButtonSize.Md}
+          testID="primary-reference"
+        >
+          Follow
+        </Button>
+      </>,
+    );
+
+    expect(backgroundColor(getConnectionFollowButtonTestId('trader-1'))).toBe(
+      backgroundColor('secondary-reference'),
+    );
+    expect(
+      backgroundColor(getConnectionFollowButtonTestId('trader-1')),
+    ).not.toBe(backgroundColor('primary-reference'));
   });
 
   it('lists the same top traders with follower-count subtitles', () => {
@@ -146,10 +195,47 @@ describe('ProfilesToFollowView', () => {
     });
   });
 
+  it('drops a followed trader and shows the next suggestion', () => {
+    const second = {
+      ...mockTraders[0],
+      id: 'trader-2',
+      username: 'Second',
+      address: '0x0000000000000000000000000000000000000002',
+    };
+    const incoming = {
+      ...mockTraders[0],
+      id: 'trader-3',
+      username: 'Incoming',
+      address: '0x0000000000000000000000000000000000000003',
+    };
+    mockUsePopularTraders.mockReturnValue({
+      ...loadedResult(),
+      traders: [mockTraders[0], second],
+      carouselTraders: [mockTraders[0], second],
+    });
+    const { rerender } = renderWithProvider(<ProfilesToFollowView />);
+
+    mockUsePopularTraders.mockReturnValue({
+      ...loadedResult(),
+      traders: [mockTraders[0], second],
+      carouselTraders: [second, incoming],
+    });
+    rerender(<ProfilesToFollowView />);
+
+    expect(screen.queryByTestId(getConnectionRowTestId('trader-1'))).toBeNull();
+    expect(
+      screen.getByTestId(getConnectionRowTestId('trader-2')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(getConnectionRowTestId('trader-3')),
+    ).toBeOnTheScreen();
+  });
+
   it('shows a retry action when the leaderboard fails to load', () => {
     mockUsePopularTraders.mockReturnValue({
       ...loadedResult(),
       traders: [],
+      carouselTraders: [],
       error: 'network',
     });
 
@@ -171,6 +257,7 @@ describe('ProfilesToFollowView', () => {
     mockUsePopularTraders.mockReturnValue({
       ...loadedResult(),
       traders: [],
+      carouselTraders: [],
     });
 
     renderWithProvider(<ProfilesToFollowView />);

@@ -8,17 +8,15 @@ import {
   NativeSyntheticEvent,
   LayoutChangeEvent,
 } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
   ButtonSize,
+  Checkbox,
   ContentVariant,
   FontWeight,
-  ListItemMultiSelect,
+  ListItem,
   Text,
   TextButton,
   TextColor,
@@ -27,7 +25,6 @@ import {
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { strings } from '../../../../locales/i18n';
 import { useDispatch, useSelector } from 'react-redux';
 import { clearOnboardingEvents } from '../../../actions/onboarding';
@@ -87,11 +84,7 @@ const OptinMetrics = () => {
       >
     >();
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
+  const [headerInset, setHeaderInset] = useState(0);
   const metrics = useAnalytics();
 
   useScreenPerformance({
@@ -231,25 +224,30 @@ const OptinMetrics = () => {
         .build(),
     );
 
-    metrics.trackEvent(
-      metrics
-        .createEventBuilder(MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED)
-        .addProperties({
-          [UserProfileProperty.HAS_MARKETING_CONSENT]:
-            Boolean(isMarketingChecked),
-          is_metrics_opted_in: isBasicUsageChecked,
-          location: 'onboarding_metametrics',
-          updated_after_onboarding: false,
-          ...(accountType && { account_type: accountType }),
-        })
-        .build(),
-    );
+    // Marketing consent signals only go out while MetaMetrics is on, the same
+    // way the settings screen gates them. The marketing choice itself is kept
+    // in state above, whatever this toggle says.
+    if (isBasicUsageChecked) {
+      metrics.trackEvent(
+        metrics
+          .createEventBuilder(MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED)
+          .addProperties({
+            [UserProfileProperty.HAS_MARKETING_CONSENT]:
+              Boolean(isMarketingChecked),
+            is_metrics_opted_in: isBasicUsageChecked,
+            location: 'onboarding_metametrics',
+            updated_after_onboarding: false,
+            ...(accountType && { account_type: accountType }),
+          })
+          .build(),
+      );
 
-    await metrics.identify({
-      ...generateDeviceAnalyticsMetaData(),
-      ...generateUserSettingsAnalyticsMetaData(),
-      [UserProfileProperty.CHAIN_IDS]: getConfiguredCaipChainIds(),
-    });
+      await metrics.identify({
+        ...generateDeviceAnalyticsMetaData(),
+        ...generateUserSettingsAnalyticsMetaData(),
+        [UserProfileProperty.CHAIN_IDS]: getConfiguredCaipChainIds(),
+      });
+    }
 
     // track onboarding events that were stored before user opted in
     // only if the user eventually opts in.
@@ -273,14 +271,11 @@ const OptinMetrics = () => {
 
     dispatch(clearOnboardingEvents());
 
-    if (isBasicUsageChecked && shouldShowQuestionnaire) {
-      navigation.navigate(Routes.ONBOARDING.INTEREST_QUESTIONNAIRE, {
-        onComplete: continueNavigation,
-        ...(accountType && { accountType }),
-      });
-    } else {
-      await continueNavigation();
-    }
+    navigation.navigate(Routes.ONBOARDING.NOTIFICATION_PERMISSION, {
+      onComplete: continueNavigation,
+      shouldShowQuestionnaire: isBasicUsageChecked && shouldShowQuestionnaire,
+      ...(accountType && { accountType }),
+    });
   }, [
     metrics,
     isBasicUsageChecked,
@@ -320,22 +315,12 @@ const OptinMetrics = () => {
   );
 
   const handleBasicUsageToggle = useCallback(() => {
-    setIsBasicUsageChecked((prevValue) => {
-      const newValue = !prevValue;
-      if (!newValue) {
-        setIsMarketingChecked(false);
-      }
-      return newValue;
-    });
+    setIsBasicUsageChecked((prev) => !prev);
   }, []);
 
   const handleMarketingToggle = useCallback(() => {
-    if (isBasicUsageChecked) {
-      setIsMarketingChecked((prev) => !prev);
-    }
-  }, [isBasicUsageChecked]);
-
-  const isMarketingDisabled = !isBasicUsageChecked;
+    setIsMarketingChecked((prev) => !prev);
+  }, []);
 
   /**
    * Content size change event for the ScrollView.
@@ -394,91 +379,122 @@ const OptinMetrics = () => {
   return (
     <SafeAreaView edges={{ bottom: 'additive' }} style={rootStyle}>
       <HeaderStandardGlass
-        backdrop="static"
-        onLayout={onHeaderLayout}
+        isFloating={false}
+        isNativeHeaderEnabled
+        onNativeHeaderInset={setHeaderInset}
         includesTopInset
         title=""
       />
       <ScrollView
-        style={[tw.style('flex-1'), { marginTop: headerInset }]}
+        style={tw.style('flex-1')}
+        contentContainerStyle={{ paddingTop: headerInset }}
         scrollEventThrottle={150}
         onContentSizeChange={onContentSizeChange}
         onLayout={onLayout}
         onScroll={onScroll}
         testID={MetaMetricsOptInSelectorsIDs.METAMETRICS_OPT_IN_CONTAINER_ID}
       >
-        <Box twClassName="flex-1 gap-4 px-4 pb-6">
-          <TitleStandard
-            title={strings('privacy_policy.description_title')}
-            bottomLabel={strings('privacy_policy.description_content_1')}
-            testID={MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_TITLE_ID}
-            bottomLabelProps={{
-              testID:
-                MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_PRIVACY_POLICY_DESCRIPTION_CONTENT_1_ID,
-            }}
-          />
-          <ListItemMultiSelect
-            variant={ContentVariant.MultiLine}
-            isSelected={isBasicUsageChecked}
-            onPress={handleBasicUsageToggle}
-            twClassName="rounded-xl border border-muted"
-            title={strings('privacy_policy.gather_basic_usage_title')}
-            description={
+        <Box className="flex-1 px-4 pb-6">
+          <Box marginBottom={6}>
+            <TitleStandard
+              title={strings('privacy_policy.description_title')}
+              bottomLabel={strings('privacy_policy.description_content_1')}
+              testID={MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_TITLE_ID}
+              bottomLabelProps={{
+                testID:
+                  MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_PRIVACY_POLICY_DESCRIPTION_CONTENT_1_ID,
+              }}
+            />
+          </Box>
+          <Box className="gap-4">
+            <ListItem
+              variant={ContentVariant.MultiLine}
+              isInteractive
+              onPress={handleBasicUsageToggle}
+              accessoryGap={3}
+              testID={
+                MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_METRICS_CHECKBOX
+              }
+              className={`rounded-xl border border-muted${
+                isBasicUsageChecked ? ' bg-background-muted' : ''
+              }`}
+              startAccessory={
+                <Checkbox
+                  isSelected={isBasicUsageChecked}
+                  onChange={handleBasicUsageToggle}
+                  pointerEvents="none"
+                  checkboxContainerProps={{ className: 'rounded' }}
+                />
+              }
+              title={strings('privacy_policy.gather_basic_usage_title')}
+              description={
+                <Text
+                  variant={TextVariant.BodySm}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
+                >
+                  {strings('privacy_policy.gather_basic_usage_description') +
+                    ' '}
+                  <TextButton
+                    variant={TextVariant.BodySm}
+                    onPress={(e) => {
+                      e?.stopPropagation?.();
+                      openLearnMore();
+                    }}
+                  >
+                    {strings('privacy_policy.gather_basic_usage_learn_more')}
+                  </TextButton>
+                </Text>
+              }
+            />
+            <Box className="gap-2">
               <Text
-                variant={TextVariant.BodySm}
+                variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
               >
-                {strings('privacy_policy.gather_basic_usage_description') + ' '}
-                <TextButton
-                  variant={TextVariant.BodySm}
-                  onPress={(e) => {
-                    e?.stopPropagation?.();
-                    openLearnMore();
-                  }}
-                >
-                  {strings('privacy_policy.gather_basic_usage_learn_more')}
-                </TextButton>
+                {strings('privacy_policy.stay_informed')}
               </Text>
-            }
-            testID={MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_METRICS_CHECKBOX}
-          />
-          <Box twClassName="gap-2">
+              <ListItem
+                variant={ContentVariant.MultiLine}
+                isInteractive
+                onPress={handleMarketingToggle}
+                accessoryGap={3}
+                testID={
+                  MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_MARKETING_CHECKBOX
+                }
+                className={`rounded-xl border border-muted${
+                  isMarketingChecked ? ' bg-background-muted' : ''
+                }`}
+                startAccessory={
+                  <Checkbox
+                    isSelected={isMarketingChecked}
+                    onChange={handleMarketingToggle}
+                    pointerEvents="none"
+                    checkboxContainerProps={{ className: 'rounded' }}
+                  />
+                }
+                title={strings('privacy_policy.checkbox_marketing')}
+                description={strings('privacy_policy.checkbox')}
+              />
+            </Box>
             <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
+              variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
             >
-              {strings('privacy_policy.stay_informed')}
+              {strings('privacy_policy.settings')}{' '}
+              <TextButton
+                variant={TextVariant.BodySm}
+                onPress={goToDefaultSettings}
+              >
+                {strings('privacy_policy.settings_link')}
+              </TextButton>
             </Text>
-            <ListItemMultiSelect
-              variant={ContentVariant.MultiLine}
-              isSelected={isMarketingChecked}
-              onPress={handleMarketingToggle}
-              disabled={isMarketingDisabled}
-              twClassName={`rounded-xl border border-muted ${
-                isMarketingDisabled ? 'opacity-50' : ''
-              }`}
-              title={strings('privacy_policy.checkbox_marketing')}
-              description={strings('privacy_policy.checkbox')}
-              testID={
-                MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_MARKETING_CHECKBOX
-              }
-            />
           </Box>
-          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            {strings('privacy_policy.settings')}{' '}
-            <TextButton
-              variant={TextVariant.BodySm}
-              onPress={goToDefaultSettings}
-            >
-              {strings('privacy_policy.settings_link')}
-            </TextButton>
-          </Text>
         </Box>
       </ScrollView>
       <FooterGlass
-        twClassName="py-2"
+        className="py-2"
         primaryButtonProps={{
           children: strings('privacy_policy.continue'),
           onPress: onConfirm,

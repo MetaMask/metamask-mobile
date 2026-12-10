@@ -11,7 +11,10 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { useNetworkEnablement } from '../../../../hooks/useNetworkEnablement/useNetworkEnablement';
-import { isHardwareAccount } from '../../../../../util/address';
+import {
+  isHardwareAccount,
+  isMpcMoneyAccount,
+} from '../../../../../util/address';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { useNavigateToPerpsHome } from '../../../../UI/Perps/utils/perpsModeSwitch';
 import {
@@ -20,14 +23,22 @@ import {
   PayWithOption,
 } from '../../components/confirm/confirm-component';
 import { createProjectLogger } from '@metamask/utils';
+import { useSelector } from 'react-redux';
 import { useSelectedGasFeeToken } from '../gas/useGasFeeToken';
-import { shouldApplyGasFeeSponsorship } from '../../utils/transaction';
+import {
+  isTransactionMarkedAsGasFeeSponsored,
+  shouldApplyGasFeeSponsorship,
+} from '../../utils/transaction';
+import { selectIsMoneyKeyringAddress } from '../../../../../selectors/keyringController';
+import type { RootState } from '../../../../../reducers';
 import { useIsGaslessSupported } from '../gas/useIsGaslessSupported';
 import { useGaslessSupportedSmartTransactions } from '../gas/useGaslessSupportedSmartTransactions';
 import { cloneDeep } from 'lodash';
 import { useTransactionPayQuotes } from '../pay/useTransactionPayData';
 import { navigateToActivityAfterConfirmation } from '../../../../../util/navigation/navigateToActivityAfterConfirmation';
 import { useFiatConfirm } from '../pay/useFiatConfirm';
+import { useIsMoneyAccountPaymentOverride } from '../pay/useIsMoneyAccountPaymentOverride';
+import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { useHandleHwSend } from '../../../../UI/HardwareWallet/Swaps/useHandleHwSend';
 import { useTransactionPayingAccount } from './useTransactionPayingAccount';
 
@@ -36,8 +47,10 @@ const log = createProjectLogger('transaction-confirm');
 export const GO_BACK_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.perpsWithdraw,
+  TransactionType.perpsLighterWithdraw,
   TransactionType.predictClaim,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 
@@ -69,13 +82,30 @@ export function useTransactionConfirm() {
     transactionMetadata?.txParams?.from ?? '',
   );
 
+  // Money keyrings implement message signing only, so a Money Account
+  // transaction can never be signed locally. Keyed on the signer (`from`), not
+  // the transaction type, so deposits, withdrawals and any other
+  // Money-account-sourced flow are covered.
+  const isSignerMoneyAccount = useSelector((state: RootState) =>
+    selectIsMoneyKeyringAddress(state, transactionMetadata?.txParams?.from),
+  );
+
   // Payer may differ from the signer (MM Pay funding account); a hardware
   // payer signs funding transactions on-device after approval, so keep the
   // confirmation waiting to drive the awaiting UI and surface errors.
   const isPayerHardwareWallet = isHardwareAccount(payingAccount ?? '');
 
+  // MPC signs only after 2-step verification, so the confirmation waits for it.
+  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const isMoneyAccountPayment = useIsMoneyAccountPaymentOverride();
+  const isMpcMoneyAccountTransaction =
+    isMpcMoneyAccount(transactionMetadata?.txParams?.from ?? '') ||
+    (isMoneyAccountPayment &&
+      isMpcMoneyAccount(primaryMoneyAccount?.address ?? ''));
+
   const waitForResult =
     isPayerHardwareWallet ||
+    isMpcMoneyAccountTransaction ||
     (!isSmartTransaction && !quotes?.length && !selectedGasFeeToken);
 
   const handleSmartTransaction = useCallback(
@@ -114,9 +144,15 @@ export function useTransactionConfirm() {
     }
 
     // Perps deposit-and-order: caller handles navigation (e.g. order flow)
-    if (type === TransactionType.perpsDepositAndOrder) {
+    if (
+      type === TransactionType.perpsDepositAndOrder ||
+      type === TransactionType.perpsLighterDepositAndOrder
+    ) {
       return;
-    } else if (type === TransactionType.perpsDeposit) {
+    } else if (
+      type === TransactionType.perpsDeposit ||
+      type === TransactionType.perpsLighterDeposit
+    ) {
       if (payWithOption === PayWithOption.MoneyAccount) {
         navigation.navigate(
           Routes.HOME_TABS,
@@ -227,13 +263,29 @@ export function useTransactionConfirm() {
         transactionMeta: transactionMetadata,
         isGaslessSupported,
       });
-      updatedMetadata.isGasFeeSponsored = isGaslessEligible;
+      // Money Account transactions are sponsored by design: the money account
+      // holds no native gas token and its keyring has no `signTransaction`.
+      // `useIsGaslessSupported` can disagree with the 7702 publish hook — it
+      // resolves asynchronously and reads the *paying* account's atomic-batch
+      // support, which for a deposit is the funding EOA rather than the money
+      // account. Clearing these flags on that disagreement falls back to local
+      // signing, which throws "keyring does not support signTransaction".
+      const isSponsoredMoneyAccountTransaction =
+        isSignerMoneyAccount &&
+        isTransactionMarkedAsGasFeeSponsored(transactionMetadata);
+
+      updatedMetadata.isGasFeeSponsored =
+        isGaslessEligible || isSponsoredMoneyAccountTransaction;
 
       // The controller sets `isExternalSign` from `isGasFeeSponsored` for any
       // account. When gasless isn't eligible, revert it or signing is skipped
-      // and an empty `'0x'` reaches `eth_sendRawTransaction`.
+      // and an empty `'0x'` reaches `eth_sendRawTransaction`. Money Accounts
+      // are exempt: they cannot sign locally, so the flag must stay set for the
+      // 7702 relay to publish them.
       const isExternalSignStale =
-        Boolean(transactionMetadata.isExternalSign) && !isGaslessEligible;
+        Boolean(transactionMetadata.isExternalSign) &&
+        !isGaslessEligible &&
+        !isSignerMoneyAccount;
       if (isExternalSignStale) {
         updatedMetadata.isExternalSign = false;
       }
@@ -286,6 +338,7 @@ export function useTransactionConfirm() {
       transactionMetadata,
       waitForResult,
       isSignerHardwareWallet,
+      isSignerMoneyAccount,
     ],
   );
 

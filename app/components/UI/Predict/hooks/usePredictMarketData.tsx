@@ -9,9 +9,15 @@ import {
 } from 'react';
 import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
-import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
+import {
+  isPolymarketEdgeBlocked,
+  isPolymarketEdgeBlockedError,
+  POLYMARKET_EDGE_BLOCK_STATUS,
+  PolymarketEdgeBlockedError,
+} from '../providers/polymarket/edgeBlock';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { PredictCategory, PredictMarket } from '../types';
 import { filterStandaloneMarkets } from '../utils/feed';
 import { getVisiblePredictMarkets } from '../utils/marketStaleness';
@@ -57,6 +63,8 @@ export const usePredictMarketData = (
 
   const nextCursorRef = useRef<string | null>(null);
   const prevEnabledRef = useRef(enabled);
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const prevEdgeBlockedRef = useRef(isEdgeBlocked);
 
   /**
    * When `enabled` goes from false → true (e.g. All Sports pill), avoid one painted frame
@@ -92,6 +100,17 @@ export const usePredictMarketData = (
 
         if (isLoadMore && !afterCursor) {
           setHasMore(false);
+          return;
+        }
+
+        if (isPolymarketEdgeBlocked()) {
+          setError(
+            new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS)
+              .message,
+          );
+          if (!isLoadMore) {
+            setMarketData([]);
+          }
           return;
         }
 
@@ -164,6 +183,9 @@ export const usePredictMarketData = (
             // Success - break out of retry loop
             break;
           } catch (engineError) {
+            if (isPolymarketEdgeBlockedError(engineError)) {
+              throw engineError;
+            }
             retryCount++;
             if (retryCount >= maxRetries) {
               throw engineError;
@@ -187,7 +209,7 @@ export const usePredictMarketData = (
         setError(errorMessage);
 
         // Capture exception with market data loading context
-        Logger.error(ensureError(err), {
+        reportPredictError(err, {
           tags: {
             feature: PREDICT_CONSTANTS.FEATURE_NAME,
             component: 'usePredictMarketData',
@@ -238,8 +260,17 @@ export const usePredictMarketData = (
       setError(null);
       return;
     }
-    fetchMarketData(false);
+    void fetchMarketData(false);
   }, [category, customQueryParams, fetchMarketData, enabled]);
+
+  useEffect(() => {
+    const wasEdgeBlocked = prevEdgeBlockedRef.current;
+    prevEdgeBlockedRef.current = isEdgeBlocked;
+
+    if (wasEdgeBlocked && !isEdgeBlocked && enabled) {
+      void fetchMarketData(false);
+    }
+  }, [enabled, fetchMarketData, isEdgeBlocked]);
 
   return {
     marketData,

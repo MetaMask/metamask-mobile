@@ -6,22 +6,32 @@
  * - renderTopTradersViewWithRoutes – leaderboard + extra registered routes (use for navigation assertions)
  * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
  * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
- * - renderSettingsTopTradersSection – privacy toggle in SecuritySettings
+ * - renderSocialMarkersBottomSheet – trades behind a tapped chart avatar marker
  */
 
 import '../mocks';
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
+import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
+import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
 import { SolAccountType, SolScope } from '@metamask/keyring-api';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
-import { renderComponentViewScreen, renderScreenWithRoutes } from '../render';
+import {
+  getRouteProbeTestId,
+  renderComponentViewScreen,
+  renderScreenWithRoutes,
+} from '../render';
 import Routes from '../../../app/constants/navigation/Routes';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import type { ReduxStore } from '../../../app/core/redux/types';
 import TopTradersView from '../../../app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import SettingsTopTradersSection from '../../../app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection';
+import {
+  SOCIAL_ONBOARDING_AB_KEY,
+  SocialOnboardingVariant,
+} from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding/abTestConfig';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import TopTradersSection from '../../../app/components/Views/Homepage/Sections/TopTraders/TopTradersSection';
 import {
@@ -31,11 +41,29 @@ import {
 } from '../../../app/components/Views/Homepage/context/HomepageScrollContext';
 import {
   initialStateSocialLeaderboard,
+  makeVersionFlag,
   type SocialLeaderboardPresetOptions,
 } from '../presets/socialLeaderboard';
 import SocialProfileOnboardingView from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding';
+import ProfileGateSheet from '../../../app/components/Views/SocialLeaderboard/ProfileGateSheet';
+import MyProfileView from '../../../app/components/Views/SocialLeaderboard/MyProfileView/MyProfileView';
 import SocialV1View from '../../../app/components/Views/SocialLeaderboard/SocialV1View';
+import TraderProfileView from '../../../app/components/Views/SocialLeaderboard/TraderProfileView';
+import GifPickerSheet from '../../../app/components/Views/SocialLeaderboard/SocialPostComposerView/GifPickerSheet';
+import SocialPostDecisionView from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView';
+import type { SocialPostDecisionViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
+import SocialPostAppealView from '../../../app/components/Views/SocialLeaderboard/SocialPostAppealView';
+import type { SocialPostAppealViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostAppealView/SocialPostAppealView.types';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import NotificationSettingsSection from '../../../app/components/Views/Settings/NotificationsSettings/NotificationSettingsSection';
 import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance';
+import SocialMarkersBottomSheet, {
+  type SocialMarkersBottomSheetParams,
+} from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
+import {
+  SOCIAL_V1_AB_KEY,
+  SocialV1Variant,
+} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 
 type TopTradersViewProps = React.ComponentProps<typeof TopTradersView>;
@@ -60,6 +88,117 @@ function SocialV1ViewWithCompliance() {
 export interface RenderSocialLeaderboardOptions {
   presetOptions?: SocialLeaderboardPresetOptions;
   overrides?: DeepPartial<RootState>;
+}
+
+export const CV_TRADER_PROFILE_PARAMS = {
+  traderId: 'trader-1',
+  traderName: 'alpha.eth',
+  traderAddress: '0x0000000000000000000000000000000000000001',
+  source: 'leaderboard',
+  traderRank: 1,
+} as const;
+
+/**
+ * Renders `TraderProfileView` with the leaderboard preset and optional extra
+ * routes. Route params default to the shared fixture trader.
+ */
+export function renderTraderProfileView(
+  extraRoutes: ExtraRoute[] = [],
+  options: RenderSocialLeaderboardOptions & {
+    initialParams?: Record<string, unknown>;
+  } = {},
+) {
+  const { presetOptions, overrides, initialParams } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  return renderScreenWithRoutes(
+    TraderProfileView as unknown as React.ComponentType,
+    { name: Routes.SOCIAL.PROFILE },
+    extraRoutes,
+    { state: builder.build() },
+    initialParams ?? CV_TRADER_PROFILE_PARAMS,
+  );
+}
+
+/**
+ * Renders the Settings trading-signals section (thresholds and per-trader
+ * notification switches) through the social leaderboard preset.
+ */
+export function renderSocialAINotificationSettingsSection(
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const { presetOptions, overrides } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  return renderComponentViewScreen(
+    NotificationSettingsSection as unknown as React.ComponentType,
+    { name: Routes.SETTINGS.NOTIFICATION_SETTINGS_SECTION },
+    { state: builder.build() },
+    { type: 'socialAI' },
+  );
+}
+
+/**
+ * Renders the "We removed your post" decision screen with the decision its
+ * deeplink would carry, plus extra routes for navigation assertions.
+ */
+export function renderSocialPostDecisionView(
+  params: SocialPostDecisionViewParams,
+  extraRoutes: ExtraRoute[] = [],
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const { presetOptions, overrides } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  return renderScreenWithRoutes(
+    SocialPostDecisionView,
+    { name: Routes.SOCIAL.POST_DECISION },
+    extraRoutes,
+    { state: builder.build() },
+    { ...params },
+  );
+}
+
+/**
+ * Renders the appeal form as the initial route, with the params the decision
+ * screen's Appeal button passes.
+ */
+export function renderSocialPostAppealView(
+  params: SocialPostAppealViewParams,
+  extraRoutes: ExtraRoute[] = [],
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const { presetOptions, overrides } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  return renderScreenWithRoutes(
+    SocialPostAppealView,
+    { name: Routes.SOCIAL.POST_APPEAL },
+    extraRoutes,
+    { state: builder.build() },
+    { ...params },
+  );
+}
+
+/** Renders the owner profile with the shared linked-profile Redux preset. */
+export function renderMyProfileView(
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const builder = initialStateSocialLeaderboard({
+    ...options.presetOptions,
+    linkedSocialProfile: true,
+  });
+  if (options.overrides) builder.withOverrides(options.overrides);
+
+  return renderComponentViewScreen(
+    MyProfileView as unknown as React.ComponentType,
+    { name: Routes.SOCIAL.MY_PROFILE },
+    { state: builder.build() },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -165,6 +304,31 @@ export function stubHomepageSectionMeasurement(): jest.SpyInstance {
 
 const HOMEPAGE_SECTION_ROUTE = 'HomepageTopTradersSection';
 
+/**
+ * Points `ReduxService.store` at the store a view test rendered. Code that
+ * runs outside React (a resumed action, `navigateToSocialLeaderboard`) reads
+ * the app store through `ReduxService`, so it must see the same state as the
+ * rendered tree.
+ *
+ * @returns A function that puts back the store that was current before. Call
+ * it from `afterEach` so later suites on the same Jest worker do not read this
+ * test's store.
+ */
+export function bindReduxServiceToStore(store: unknown): () => void {
+  let previousStore: ReduxStore | undefined;
+  try {
+    previousStore = ReduxService.store;
+  } catch {
+    previousStore = undefined;
+  }
+  ReduxService.store = store as ReduxStore;
+  return () => {
+    if (previousStore) {
+      ReduxService.store = previousStore;
+    }
+  };
+}
+
 let restoreHomeTopTradersReduxStore: (() => void) | undefined;
 
 /**
@@ -221,18 +385,10 @@ export function renderHomeTopTradersSection(
     { state },
   );
   restoreHomeTopTradersSectionStore();
-  let previousStore: ReduxStore | undefined;
-  try {
-    previousStore = ReduxService.store;
-  } catch {
-    previousStore = undefined;
-  }
-  ReduxService.store = result.store as unknown as ReduxStore;
+  const restoreStore = bindReduxServiceToStore(result.store);
   restoreHomeTopTradersReduxStore = () => {
     restoreHomeTopTradersReduxStore = undefined;
-    if (previousStore) {
-      ReduxService.store = previousStore;
-    }
+    restoreStore();
   };
   return result;
 }
@@ -244,26 +400,130 @@ export const SECOND_ONBOARDING_EVM_ACCOUNT = {
   address: '0x0000000000000000000000000000000000000002',
 };
 
+const ONBOARDING_ENTROPY_SOURCE_ID = 'wallet1';
+const ONBOARDING_WALLET_ID = `entropy:${ONBOARDING_ENTROPY_SOURCE_ID}`;
+const ONBOARDING_ACCOUNT_GROUP_ID = `${ONBOARDING_WALLET_ID}/0`;
+const SECOND_ONBOARDING_ACCOUNT_GROUP_ID = `${ONBOARDING_WALLET_ID}/1`;
+
+/**
+ * Account tree mirroring `AccountsController`: one entropy wallet whose groups
+ * hold the EVM accounts. `useLinkableSocialAccounts` reads the groups (not the
+ * flat account list) to build its rows, so onboarding needs this slice even
+ * though it only ever shows EVM accounts. The default group also holds the
+ * Solana account, so its row carries a Solana address the way a multichain
+ * wallet does. The Solana account never becomes a row of its own.
+ */
+const buildOnboardingAccountTree = (
+  includeSecondEvmAccount: boolean,
+): DeepPartial<AccountTreeControllerState> => ({
+  accountTree: {
+    wallets: {
+      [ONBOARDING_WALLET_ID]: {
+        id: ONBOARDING_WALLET_ID,
+        type: AccountWalletType.Entropy,
+        status: 'ready',
+        metadata: { name: 'Wallet 1', entropy: { id: 'wallet1' } },
+        groups: {
+          [ONBOARDING_ACCOUNT_GROUP_ID]: {
+            id: ONBOARDING_ACCOUNT_GROUP_ID,
+            type: AccountGroupType.MultichainAccount,
+            metadata: {
+              name: 'Account 1',
+              pinned: false,
+              hidden: false,
+              lastSelected: 0,
+              entropy: { groupIndex: 0 },
+            },
+            accounts: ['acc-1', 'sol-1'],
+          },
+          ...(includeSecondEvmAccount
+            ? {
+                [SECOND_ONBOARDING_ACCOUNT_GROUP_ID]: {
+                  id: SECOND_ONBOARDING_ACCOUNT_GROUP_ID,
+                  type: AccountGroupType.MultichainAccount,
+                  metadata: {
+                    name: SECOND_ONBOARDING_EVM_ACCOUNT.name,
+                    pinned: false,
+                    hidden: false,
+                    lastSelected: 0,
+                    entropy: { groupIndex: 1 },
+                  },
+                  accounts: [SECOND_ONBOARDING_EVM_ACCOUNT.id],
+                },
+              }
+            : {}),
+        },
+      },
+    },
+  },
+  selectedAccountGroup: ONBOARDING_ACCOUNT_GROUP_ID,
+});
+
 /**
  * Renders profile onboarding with an EVM account that has a native mainnet
  * balance, plus a Solana account. The balance hooks are EVM-only. Onboarding
  * must mount and list only the EVM account.
  *
- * Pass `includeSecondEvmAccount` to add a second EVM account after the default.
+ * Seeds `AccountTreeController` because `useLinkableSocialAccounts` reads
+ * account groups (the production shape) rather than the flat account list.
+ * The HD keyring id matches the wallet entropy id, so this SRP is the primary
+ * profile member.
+ *
+ * Pass `includeSecondEvmAccount` to add a second EVM account after the default,
+ * and `initialParams` to open it in a specific mode such as `termsOnly`.
  */
 export function renderSocialProfileOnboarding(
   extraRoutes: { name: string; Component?: React.ComponentType<object> }[] = [],
-  options: { includeSecondEvmAccount?: boolean } = {},
+  options: {
+    includeSecondEvmAccount?: boolean;
+    initialParams?: Record<string, unknown>;
+    /** Puts the user in the TSA-1925 treatment, which skips the intro. */
+    skipIntro?: boolean;
+    /** Puts the user in a specific TSA-1925 variant. Wins over `skipIntro`. */
+    variant?: SocialOnboardingVariant;
+    /** Turns Social V1 on, so the screen reports its Social analytics events. */
+    trackSocialAnalytics?: boolean;
+    /** Whether PNA25 is acknowledged. Defaults to `true`; `false` shows the sentence. */
+    pna25Acknowledged?: boolean;
+  } = {},
 ) {
-  const state = createStateFixture()
+  let builder = createStateFixture()
     .withMinimalAccounts()
     .withMinimalKeyringController()
     .withMinimalMainnetNetwork()
+    .withOverrides({
+      legalNotices: { isPna25Acknowledged: options.pna25Acknowledged ?? true },
+    });
+  const onboardingVariant =
+    options.variant ??
+    (options.skipIntro ? SocialOnboardingVariant.Treatment : undefined);
+  if (onboardingVariant) {
+    builder = builder.withRemoteFeatureFlags({
+      [SOCIAL_ONBOARDING_AB_KEY]: onboardingVariant,
+    });
+  }
+  if (options.trackSocialAnalytics) {
+    builder = builder.withRemoteFeatureFlags({
+      aiSocialLeaderboardEnabled: makeVersionFlag(true),
+      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    });
+  }
+  const state = builder
     .withOverrides({
       engine: {
         backgroundState: {
           PreferencesController: {
             privacyMode: false,
+          },
+          KeyringController: {
+            isUnlocked: true,
+            keyrings: [
+              {
+                type: 'HD Key Tree',
+                accounts: ['0x0000000000000000000000000000000000000001'],
+                metadata: { id: ONBOARDING_ENTROPY_SOURCE_ID, name: '' },
+              },
+            ],
           },
           AccountsController: {
             internalAccounts: {
@@ -325,6 +585,9 @@ export function renderSocialProfileOnboarding(
               },
             },
           },
+          AccountTreeController: buildOnboardingAccountTree(
+            options.includeSecondEvmAccount ?? false,
+          ),
         },
       },
     })
@@ -335,12 +598,44 @@ export function renderSocialProfileOnboarding(
     { name: Routes.SOCIAL.PROFILE_ONBOARDING },
     extraRoutes,
     { state },
+    options.initialParams,
   );
 }
 
-// ---------------------------------------------------------------------------
-// Settings TopTradersSection – privacy opt-in/out toggle
-// ---------------------------------------------------------------------------
+/**
+ * Renders the TSA-1925 Variant B gate sheet as a screen, with the tapped
+ * action in `initialParams`. Registers `extraRoutes` for navigation assertions.
+ * Social V1 is on, so the sheet reports its Social analytics events.
+ */
+export function renderProfileGateSheet(
+  initialParams: { trigger: string; targetUsername?: string },
+  extraRoutes: { name: string; Component?: React.ComponentType<object> }[] = [],
+  options: { pna25Acknowledged?: boolean } = {},
+) {
+  const state = createStateFixture()
+    .withMinimalAccounts()
+    .withMinimalKeyringController()
+    .withMinimalMainnetNetwork()
+    .withRemoteFeatureFlags({
+      [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
+      aiSocialLeaderboardEnabled: makeVersionFlag(true),
+      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    })
+    .withOverrides({
+      legalNotices: {
+        isPna25Acknowledged: options.pna25Acknowledged ?? true,
+      },
+    })
+    .build();
+
+  return renderScreenWithRoutes(
+    ProfileGateSheet,
+    { name: Routes.SOCIAL.PROFILE_GATE_SHEET },
+    extraRoutes,
+    { state },
+    initialParams,
+  );
+}
 
 /**
  * Renders Social V1 with extra routes so copy-trade navigation can be
@@ -351,7 +646,10 @@ export function renderSocialV1ViewWithRoutes(
   options: RenderSocialLeaderboardOptions = {},
 ) {
   const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
+  const builder = initialStateSocialLeaderboard({
+    ...presetOptions,
+    linkedSocialProfile: presetOptions?.linkedSocialProfile ?? true,
+  });
   if (overrides) builder.withOverrides(overrides);
   const state = builder.build();
 
@@ -363,14 +661,25 @@ export function renderSocialV1ViewWithRoutes(
   );
 }
 
+export const gifPickerSheetHarness = {
+  onSelect: jest.fn(),
+  onClose: jest.fn(),
+};
+
+function GifPickerSheetHarness() {
+  return (
+    <GifPickerSheet
+      onSelect={gifPickerSheetHarness.onSelect}
+      onClose={gifPickerSheetHarness.onClose}
+    />
+  );
+}
+
 /**
- * Renders the Security & Privacy `TopTradersSection` toggle in isolation.
- *
- * The component reads feature flags and `settings.showAccountOnLeaderboard`
- * from Redux, and calls Engine.controllerMessenger for opt-in/opt-out.
- * No external API mock is required; the default Engine mock is sufficient.
+ * Renders the composer GIF picker through real Redux flag state.
+ * Tests spy on Engine.controllerMessenger for the social GIF actions.
  */
-export function renderSettingsTopTradersSection(
+export function renderGifPickerSheet(
   options: RenderSocialLeaderboardOptions = {},
 ) {
   const { presetOptions, overrides } = options;
@@ -379,8 +688,52 @@ export function renderSettingsTopTradersSection(
   const state = builder.build();
 
   return renderComponentViewScreen(
-    SettingsTopTradersSection as unknown as React.ComponentType,
-    { name: 'SettingsTopTradersSection' },
+    GifPickerSheetHarness as unknown as React.ComponentType,
+    { name: 'GifPickerSheet' },
     { state },
+  );
+}
+
+/** Entry route under the markers sheet; visible again once the sheet closes. */
+export const SOCIAL_MARKERS_SHEET_ENTRY_ROUTE = 'SocialMarkersSheetEntry';
+
+/**
+ * Renders the chart social markers sheet the way a chart marker tap opens it:
+ * an entry screen (probe `route-SocialMarkersSheetEntry`) navigates to the
+ * sheet with `params`. Closing the sheet pops back to the entry screen. Extra
+ * routes (e.g. the position sheet) support navigation assertions.
+ */
+export function renderSocialMarkersBottomSheet(
+  params: SocialMarkersBottomSheetParams,
+  extraRoutes: ExtraRoute[] = [],
+  options: RenderSocialLeaderboardOptions = {},
+) {
+  const { presetOptions, overrides } = options;
+  const builder = initialStateSocialLeaderboard(presetOptions);
+  if (overrides) builder.withOverrides(overrides);
+
+  const SheetEntry = () => {
+    const navigation = useNavigation<AppNavigationProp>();
+    useEffect(() => {
+      navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, params);
+    }, [navigation]);
+    return (
+      <Text testID={getRouteProbeTestId(SOCIAL_MARKERS_SHEET_ENTRY_ROUTE)}>
+        {SOCIAL_MARKERS_SHEET_ENTRY_ROUTE}
+      </Text>
+    );
+  };
+
+  return renderScreenWithRoutes(
+    SheetEntry,
+    { name: SOCIAL_MARKERS_SHEET_ENTRY_ROUTE },
+    [
+      {
+        name: Routes.SOCIAL.CHART_MARKERS_SHEET,
+        Component: SocialMarkersBottomSheet,
+      },
+      ...extraRoutes,
+    ],
+    { state: builder.build() },
   );
 }

@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import {
   mergeAssetViewedProperties,
   MetaMetricsEvents,
 } from '../../../../core/Analytics';
 import { analytics } from '../../../../util/analytics/analytics';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
+import type {
+  PredictActiveVenueAnalyticsProperties,
+  PredictTrendingMarketVenueProperties,
+} from '../../../UI/PredictNext';
 import type { SearchFeedId, SearchFeedSection } from './useExploreSearch';
 
 /** Sum of result counts across all feed sections. */
@@ -58,7 +63,8 @@ export type SearchEntryPoint = 'home' | 'explore' | 'deeplink' | 'nav_bar';
  */
 export type SearchAbandonReason = 'cancel' | 'back' | 'navigate_away';
 
-export interface ExploreSearchInteractedProperties {
+export interface ExploreSearchInteractedProperties
+  extends PredictTrendingMarketVenueProperties {
   interaction_type: SearchInteractionType;
   search_query: string;
   /** Set on `opened`, `abandoned`, and paste interactions initiated from a known surface. */
@@ -92,7 +98,7 @@ export interface ExploreSearchInteractedProperties {
 
 export type ExploreTabName =
   | 'Now'
-  | 'Macro'
+  | 'Perps'
   | 'RWAs'
   | 'Crypto'
   | 'Sports'
@@ -101,9 +107,14 @@ export type ExploreTabName =
 export type ExploreSectionName =
   | 'tokens_movers'
   | 'tokens_trending'
+  | 'tokens_watchlist'
+  | 'tokens_gainers'
+  | 'tokens_losers'
+  | 'tokens_most_traded'
+  | 'tokens_robinhood'
   | 'perps_movers'
-  | 'perps_stocks_commodities'
   | 'perps_markets'
+  | 'perps_tab_markets'
   | 'perps_crypto'
   | 'stocks'
   | 'predictions_trending'
@@ -119,7 +130,8 @@ export type ExploreSectionName =
   | 'sites_popular'
   | 'whats_happening';
 
-export interface ExploreInteractedProperties {
+export interface ExploreInteractedProperties
+  extends PredictTrendingMarketVenueProperties {
   interaction_type:
     | 'tab_switched'
     | 'section_see_all_tapped'
@@ -154,10 +166,12 @@ const PREDICTIONS_TRENDING_SECTION: ExploreSectionName = 'predictions_trending';
 
 /**
  * Trade funnel: `Asset Viewed` when the user taps View all / the Predict section
- * header on Explore (`predictions_trending`).
+ * header on Explore (`predictions_trending`). It reports the Active Venue,
+ * because the header does not know the venue of the markets it lists.
  */
 export const trackExplorePredictTrendingAssetViewed = (
   tabName: ExploreTabName,
+  activeVenueProperties: PredictActiveVenueAnalyticsProperties = {},
 ): void => {
   analytics.trackEvent(
     AnalyticsEventBuilder.createEventBuilder(MetaMetricsEvents.ASSET_VIEWED)
@@ -167,6 +181,7 @@ export const trackExplorePredictTrendingAssetViewed = (
           asset_type: 'prediction',
           tab_name: tabName,
           interaction_type: 'section_see_all_tapped',
+          ...activeVenueProperties,
         }),
       )
       .build(),
@@ -176,9 +191,11 @@ export const trackExplorePredictTrendingAssetViewed = (
 export const trackExploreSectionSeeAll = ({
   tabName,
   sectionName,
+  predictActiveVenueProperties,
 }: {
   tabName: ExploreTabName;
   sectionName: ExploreSectionName;
+  predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
 }): void => {
   trackExploreInteracted({
     interaction_type: 'section_see_all_tapped',
@@ -187,11 +204,15 @@ export const trackExploreSectionSeeAll = ({
   });
 
   if (sectionName === PREDICTIONS_TRENDING_SECTION) {
-    trackExplorePredictTrendingAssetViewed(tabName);
+    trackExplorePredictTrendingAssetViewed(
+      tabName,
+      predictActiveVenueProperties,
+    );
   }
 };
 
 interface ExploreSearchSession {
+  id?: string;
   entryPoint?: SearchEntryPoint;
   hasResultClick: boolean;
   hasEnded: boolean;
@@ -215,6 +236,7 @@ const updateSearchSession = ({
 }: ExploreSearchInteractedProperties): void => {
   if (interaction_type === 'opened') {
     searchSession = {
+      id: uuidv4(),
       entryPoint: entry_point,
       hasResultClick: false,
       hasEnded: false,
@@ -233,15 +255,38 @@ const updateSearchSession = ({
   }
 };
 
+export const getExploreSearchSessionId = (): string | undefined =>
+  searchSession.id;
+
+/**
+ * Starts a new session when the user comes back to search after `abandoned`
+ * with no new `opened`, so later events don't join the visit that ended.
+ */
+export const renewEndedExploreSearchSession = (): void => {
+  if (!searchSession.hasEnded) {
+    return;
+  }
+  searchSession = {
+    id: uuidv4(),
+    entryPoint: searchSession.entryPoint,
+    hasResultClick: false,
+    hasEnded: false,
+  };
+};
+
 export const trackExploreSearchEvent = (
   properties: ExploreSearchInteractedProperties,
 ): void => {
   updateSearchSession(properties);
+  const { id: searchSessionId } = searchSession;
   analytics.trackEvent(
     AnalyticsEventBuilder.createEventBuilder(
       MetaMetricsEvents.EXPLORE_SEARCH_INTERACTED,
     )
-      .addProperties(properties as unknown as Record<string, unknown>)
+      .addProperties({
+        ...properties,
+        ...(searchSessionId ? { search_session_id: searchSessionId } : {}),
+      })
       .build(),
   );
 };
@@ -267,7 +312,7 @@ export const trackExploreSearchOpened = (
 
 /**
  * Fires `abandoned` when the user leaves search without clicking a result.
- * One-shot per session: later calls are ignored until the next `opened`.
+ * One-shot per session: later calls are ignored until a new session starts.
  * `result_count` is only sent when it belongs to the query being abandoned.
  * `redactSearchQuery` blanks `search_query` for clipboard-pasted queries.
  */
@@ -305,30 +350,42 @@ export const trackExploreSearchAbandoned = (
 /**
  * Side effect hook to invoke analytics when searching.
  * Fires the 'searched' event once per unique settled query (after loading
- * completes). Resets when the query is cleared.
+ * completes) in each search session. Bump `focusCount` on every screen focus
+ * so a query still on screen is reported again when a new session starts.
+ * Resets when the query is cleared.
  */
 export const useInstrumentedSearchEffect = ({
   searchQuery,
   redactSearchQuery = false,
   isLoading,
+  focusCount = 0,
   getPill,
   getSections,
 }: {
   searchQuery: string;
   redactSearchQuery?: boolean;
   isLoading: boolean;
+  focusCount?: number;
   getPill: () => SearchFeedPill;
   getSections: () => SearchFeedSection[];
 }): void => {
-  const instrumentedQueryRef = useRef<string | null>(null);
+  const instrumentedRef = useRef<{ query: string; sessionId?: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!searchQuery.trim()) {
-      instrumentedQueryRef.current = null;
+      instrumentedRef.current = null;
       return;
     }
     if (isLoading) return;
-    if (instrumentedQueryRef.current === searchQuery) return;
+    const sessionId = searchSession.id;
+    if (
+      instrumentedRef.current?.query === searchQuery &&
+      instrumentedRef.current.sessionId === sessionId
+    ) {
+      return;
+    }
 
     const pill = getPill();
     const resultCount = getExploreSearchResultCount(pill, getSections());
@@ -340,8 +397,15 @@ export const useInstrumentedSearchEffect = ({
       result_count: resultCount,
       query_length: getSearchQueryLength(searchQuery),
     });
-    instrumentedQueryRef.current = searchQuery;
-  }, [searchQuery, redactSearchQuery, isLoading, getPill, getSections]);
+    instrumentedRef.current = { query: searchQuery, sessionId };
+  }, [
+    searchQuery,
+    redactSearchQuery,
+    isLoading,
+    focusCount,
+    getPill,
+    getSections,
+  ]);
 };
 
 /**

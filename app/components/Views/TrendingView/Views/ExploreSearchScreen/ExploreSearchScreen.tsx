@@ -52,6 +52,8 @@ import SearchFeedRow, {
 } from '../../search/SearchFeedRow';
 import {
   getExploreSearchResultCount,
+  getExploreSearchSessionId,
+  renewEndedExploreSearchSession,
   trackExploreSearchAbandoned,
   trackExploreSearchEvent,
   trackExploreSearchOpened,
@@ -79,6 +81,7 @@ import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEna
 import BasicFunctionalityEmptyState from '../../../../UI/BasicFunctionality/BasicFunctionalityEmptyState/BasicFunctionalityEmptyState';
 import { ExploreSearchScreenSelectorsIDs } from './ExploreSearchScreen.testIds';
 import {
+  getSearchQueryFromRouteParams,
   getTrimmedInitialQuery,
   type ExploreSearchRouteParams,
 } from './ExploreSearchScreen.types';
@@ -102,14 +105,14 @@ const ExploreSearchLoadingContent = () => {
   const tw = useTailwind();
 
   return (
-    <Box twClassName="flex-1">
+    <Box className="flex-1">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-2 px-4 py-3"
+        className="gap-2 px-4 py-3"
       >
         {Array.from({ length: 5 }, (_, index) => (
-          <Box key={index} twClassName="h-9 w-20 rounded-xl bg-muted" />
+          <Box key={index} className="h-9 w-20 rounded-xl bg-muted" />
         ))}
       </Box>
       <ScrollView
@@ -117,8 +120,8 @@ const ExploreSearchLoadingContent = () => {
         contentContainerStyle={tw.style('px-4')}
       >
         {SEARCH_LOADING_FEEDS.map((feedId) => (
-          <Box key={feedId} twClassName="mb-4">
-            <Box twClassName="mb-2 h-6 w-32 rounded bg-muted" />
+          <Box key={feedId} className="mb-4">
+            <Box className="mb-2 h-6 w-32 rounded bg-muted" />
             {Array.from({ length: 3 }, (_, index) => (
               <SearchFeedSkeleton key={index} feedId={feedId} />
             ))}
@@ -261,7 +264,7 @@ const FullFeedList: React.FC<FullFeedListProps> = ({
 
   if (isLoading) {
     return (
-      <Box twClassName="flex-1 px-4">
+      <Box className="flex-1 px-4">
         {Array.from({ length: MAX_ITEMS_PER_SECTION }, (_, i) => (
           <SearchFeedSkeleton key={i} feedId={feedId} />
         ))}
@@ -293,6 +296,7 @@ const FullFeedList: React.FC<FullFeedListProps> = ({
 interface ExploreSearchContentProps {
   searchQuery: string;
   redactSearchQuery: boolean;
+  entryPoint?: ExploreSearchRouteParams['entryPoint'];
 }
 
 /**
@@ -306,6 +310,7 @@ interface ExploreSearchContentProps {
 const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
   searchQuery,
   redactSearchQuery,
+  entryPoint,
 }) => {
   const [activePill, setActivePill] = useState<ActivePill>(ALL_PILL_KEY);
   const activePillRef = useRef(activePill);
@@ -313,13 +318,36 @@ const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
   const searchQueryRef = useRef(searchQuery);
   searchQueryRef.current = searchQuery;
 
-  const { sections } = useExploreSearch(searchQuery, {
+  const navigation = useNavigation();
+  const [focusCount, setFocusCount] = useState(0);
+  const isFocused = navigation.isFocused();
+  const { sections, performanceLifecycle } = useExploreSearch(searchQuery, {
     exposePagination: true,
+    entryPoint,
+    isFocused,
+    focusCount,
   });
   const sectionsRef = useRef(sections);
   sectionsRef.current = sections;
 
   const isLoading = sections.some((s) => s.isLoading);
+
+  // A focus counter, not useIsFocused: frozen screens never render the blurred value.
+  useEffect(() => {
+    const unsubscribeFocus = navigation.addListener('focus', () => {
+      setFocusCount((count) => count + 1);
+      performanceLifecycle.onFocus();
+    });
+    const unsubscribeBlur = navigation.addListener(
+      'blur',
+      performanceLifecycle.onBlur,
+    );
+
+    return () => {
+      unsubscribeFocus();
+      unsubscribeBlur();
+    };
+  }, [navigation, performanceLifecycle]);
 
   const pills = useMemo<PillOption[]>(
     () => [
@@ -344,6 +372,7 @@ const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
     searchQuery,
     redactSearchQuery,
     isLoading,
+    focusCount,
     getPill: getActivePill,
     getSections,
   });
@@ -383,7 +412,7 @@ const ExploreSearchContent: React.FC<ExploreSearchContentProps> = ({
       : undefined;
 
   return (
-    <Box twClassName="flex-1">
+    <Box className="flex-1">
       <PillRow
         pills={pills}
         activeKey={activePill}
@@ -542,7 +571,7 @@ const ExploreSearchHeader = ({
         <Animated.View style={homeSearchAnimatedStyle}>
           {exploreSearchBar}
         </Animated.View>
-        <Box twClassName="h-12" />
+        <Box className="h-12" />
       </>
     );
   }
@@ -552,9 +581,9 @@ const ExploreSearchHeader = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="h-12 px-4"
+        className="h-12 px-4 pb-3"
       >
-        <Box twClassName="flex-1">{exploreSearchBar}</Box>
+        <Box className="flex-1">{exploreSearchBar}</Box>
       </Box>
     );
   }
@@ -563,9 +592,9 @@ const ExploreSearchHeader = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-2 px-4 pb-3"
+      className="gap-2 px-4 pb-3"
     >
-      <Box twClassName="flex-1">{exploreSearchBar}</Box>
+      <Box className="flex-1">{exploreSearchBar}</Box>
       {showBrowserTabsButton && (
         <BrowserTabsButton
           tabCount={browserTabsCount}
@@ -652,6 +681,7 @@ const ExploreSearchScreen: React.FC = () => {
     enabled: isHomepageSearch,
     initiallyAvailable: routeParams?.pastePillVisible,
     onPaste: handleHomepagePaste,
+    getSearchSessionId: getExploreSearchSessionId,
   });
   // Gates the keyboard, which iOS paints dark grey mid-push, and the results
   // subtree, whose mount blocks the JS thread while the screen slides in.
@@ -676,6 +706,7 @@ const ExploreSearchScreen: React.FC = () => {
     // leaving it mounted, e.g. switching away from the nav-bar Search tab.
     const unsubscribeFocus = navigation.addListener('focus', () => {
       isCancelPressedRef.current = false;
+      renewEndedExploreSearchSession();
     });
     const unsubscribeBeforeRemove = navigation.addListener(
       'beforeRemove',
@@ -710,9 +741,20 @@ const ExploreSearchScreen: React.FC = () => {
       return;
     }
 
-    setSearchQuery(getTrimmedInitialQuery(routeParams.initialQuery));
-    setIsClipboardQuery(routeParams.initialQuerySource === 'clipboard');
-    trackExploreSearchOpened(routeParams.entryPoint);
+    const routeSearchQuery = getSearchQueryFromRouteParams(routeParams);
+    if (routeSearchQuery !== undefined) {
+      setSearchQuery(routeSearchQuery);
+      setIsClipboardQuery(routeParams.initialQuerySource === 'clipboard');
+    }
+
+    // In-app tap handlers emit opened before navigation. Route params cover
+    // opens without a tap handler, such as deeplinks and homepage pastes.
+    if (
+      routeParams.entryPoint === 'deeplink' ||
+      routeParams.initialQuerySource === 'clipboard'
+    ) {
+      trackExploreSearchOpened(routeParams.entryPoint);
+    }
   }, [routeParams]);
 
   const handleSearchCancel = useCallback(() => {
@@ -733,12 +775,9 @@ const ExploreSearchScreen: React.FC = () => {
   const handleBrowserTabsPress = useCallback(() => {
     Keyboard.dismiss();
     navigation.navigate(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        showTabsView: true,
-        timestamp: Date.now(),
-        fromExploreSearch: true,
-      },
+      showTabsView: true,
+      timestamp: Date.now(),
+      fromExploreSearch: true,
     });
   }, [navigation]);
 
@@ -765,7 +804,7 @@ const ExploreSearchScreen: React.FC = () => {
       showPastePill={showPastePill}
       onPastePress={handlePastePress}
       clipboardButtonTestID={ExploreSearchScreenSelectorsIDs.CLIPBOARD_BUTTON}
-      rowTwClassName={isHomepageSearch ? 'flex-1' : undefined}
+      rowClassName={isHomepageSearch ? 'flex-1' : undefined}
       isGlass={isSearchGlass}
     />
   );
@@ -779,12 +818,12 @@ const ExploreSearchScreen: React.FC = () => {
   });
 
   return (
-    <Box twClassName="flex-1">
+    <Box className="flex-1">
       <Box
         style={{
           paddingTop: insets.top + (Platform.OS === 'android' ? 16 : 0),
         }}
-        twClassName="flex-1 bg-default"
+        className="flex-1 bg-default"
       >
         <ExploreSearchHeader
           browserTabsCount={browserTabsCount}
@@ -803,6 +842,7 @@ const ExploreSearchScreen: React.FC = () => {
               <ExploreSearchContent
                 searchQuery={searchQuery}
                 redactSearchQuery={isClipboardQuery}
+                entryPoint={routeParams?.entryPoint}
               />
             ) : (
               <ExploreSearchLoadingContent />

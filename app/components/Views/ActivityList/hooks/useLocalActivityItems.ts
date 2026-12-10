@@ -9,7 +9,6 @@ import {
   selectLocalTransactionGroups,
 } from '../../../../selectors/activity';
 import { selectLocalTransactions } from '../../../../selectors/transactionController';
-import { equalsIgnoreCase } from '../../../../util/string';
 
 const QUEUE_BLOCKING_STATUSES = new Set<string>([
   TransactionStatus.submitted,
@@ -18,13 +17,57 @@ const QUEUE_BLOCKING_STATUSES = new Set<string>([
   'unapproved',
 ]);
 
+/** Sender + chain, the scope a nonce competes in. */
+const getSenderChainKey = (tx: TransactionMeta): string | undefined => {
+  const from = tx.txParams?.from;
+  if (!from) {
+    return undefined;
+  }
+  // Lowercased: `equalsIgnoreCase` treated the sender as case-insensitive.
+  return `${from.toLowerCase()}|${tx.chainId}`;
+};
+
+/**
+ * Lowest blocking nonce per sender+chain across the local queue. Built once per
+ * queue so each row is an O(1) lookup instead of a scan of every other row.
+ */
+function getLowestBlockingNonceBySenderChain(
+  allLocalTxs: TransactionMeta[],
+): Map<string, number> {
+  const lowest = new Map<string, number>();
+
+  for (const tx of allLocalTxs) {
+    if (!QUEUE_BLOCKING_STATUSES.has(tx.status)) {
+      continue;
+    }
+    const rawNonce = tx.txParams?.nonce;
+    if (rawNonce === undefined || rawNonce === null) {
+      continue;
+    }
+    const nonce = Number(rawNonce);
+    if (Number.isNaN(nonce)) {
+      continue;
+    }
+    const key = getSenderChainKey(tx);
+    if (!key) {
+      continue;
+    }
+    const current = lowest.get(key);
+    if (current === undefined || nonce < current) {
+      lowest.set(key, nonce);
+    }
+  }
+
+  return lowest;
+}
+
 /**
  * Returns whether the pending transaction has the lowest nonce among all pending
  * transactions for the same sender+chain, which determines if it is "earliest".
  */
 function computeIsEarliestNonce(
   tx: TransactionMeta,
-  allLocalTxs: TransactionMeta[],
+  lowestBlockingNonceBySenderChain: Map<string, number>,
 ): boolean {
   const { txParams } = tx;
   if (
@@ -34,18 +77,21 @@ function computeIsEarliestNonce(
   ) {
     return true;
   }
-  const ownNonce = Number(txParams.nonce);
 
-  return !allLocalTxs.some((other) => {
-    if (other.id === tx.id) return false;
-    if (!QUEUE_BLOCKING_STATUSES.has(other.status)) return false;
-    const otherNonce = Number(other.txParams?.nonce);
-    return (
-      equalsIgnoreCase(other.txParams?.from, txParams.from) &&
-      other.chainId === tx.chainId &&
-      otherNonce < ownNonce
-    );
-  });
+  const ownNonce = Number(txParams.nonce);
+  if (Number.isNaN(ownNonce)) {
+    return true;
+  }
+
+  const key = getSenderChainKey(tx);
+  const lowestNonce = key
+    ? lowestBlockingNonceBySenderChain.get(key)
+    : undefined;
+
+  // No lower blocking nonce in the queue means this one is next. The map holds
+  // this transaction's own nonce too, so compare strictly rather than relying on
+  // the entry being absent.
+  return lowestNonce === undefined || ownNonce <= lowestNonce;
 }
 
 // Extension: useLocalTransactions
@@ -58,6 +104,9 @@ export function useLocalActivityItems() {
     const metas = localTransactions.filter((tx): tx is TransactionMeta =>
       Boolean(tx && typeof tx === 'object' && 'txParams' in tx),
     );
+    const lowestBlockingNonceBySenderChain =
+      getLowestBlockingNonceBySenderChain(metas);
+
     return items.map((item, index) => {
       const group = groups[index];
       if (!group) {
@@ -68,7 +117,7 @@ export function useLocalActivityItems() {
         ...item,
         isEarliestNonce: computeIsEarliestNonce(
           group.primaryTransaction,
-          metas,
+          lowestBlockingNonceBySenderChain,
         ),
       };
     });

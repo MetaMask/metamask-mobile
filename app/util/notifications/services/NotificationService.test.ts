@@ -16,6 +16,7 @@ import NotificationService, {
   getPushPermissionStatus,
   isPushPermissionGranted,
   isPushPermissionPromptable,
+  requestOnboardingPushPermission,
   requestPushPermissions,
 } from './NotificationService';
 import { markPushNotificationOsPromptRequested } from '../../../actions/onboarding';
@@ -339,9 +340,7 @@ describe('NotificationService - getAllPermissions', () => {
     // Mock Request Permission
     const mockRequestPushNotificationPermission = jest
       .spyOn(NotificationService, 'requestPushNotificationsPermission')
-      .mockImplementation(async () => {
-        // Do nothing
-      });
+      .mockResolvedValue(false);
 
     return {
       mockCreateChannel,
@@ -642,57 +641,99 @@ describe('NotificationService - displayNotification', () => {
   });
 });
 
-describe('requestPushPermissions', () => {
-  const arrangeMocks = (permission: 'authorized' | 'denied') => {
-    const mockGetAllPermissions = jest
-      .spyOn(NotificationService, 'getAllPermissions')
-      .mockResolvedValue({ permission });
-    const mockDispatch = jest.spyOn(store, 'dispatch');
+describe.each([
+  {
+    name: 'requestPushPermissions',
+    requestPermission: requestPushPermissions,
+    arrangePermission: (permission: 'authorized' | 'denied') =>
+      jest
+        .spyOn(NotificationService, 'getAllPermissions')
+        .mockResolvedValue({ permission }),
+    arrangeFailure: () =>
+      jest
+        .spyOn(NotificationService, 'getAllPermissions')
+        .mockRejectedValue(new Error('Timeout')),
+    pathSpecificCase: {
+      title: 'requests permission through the test-override aware path',
+      assert: (mockPermission: jest.SpyInstance) =>
+        expect(mockPermission).toHaveBeenCalledWith(true),
+    },
+  },
+  {
+    name: 'requestOnboardingPushPermission',
+    requestPermission: requestOnboardingPushPermission,
+    arrangePermission: (permission: 'authorized' | 'denied') =>
+      jest
+        .spyOn(NotificationService, 'requestPermission')
+        .mockResolvedValue(permission),
+    arrangeFailure: () =>
+      jest
+        .spyOn(NotificationService, 'requestPermission')
+        .mockRejectedValue(new Error('Timeout')),
+    pathSpecificCase: {
+      title:
+        'asks the OS directly instead of using the test-override permission path',
+      assert: (mockPermission: jest.SpyInstance) =>
+        expect(mockPermission).toHaveBeenCalledTimes(1),
+    },
+  },
+])(
+  '$name',
+  ({
+    requestPermission,
+    arrangePermission,
+    arrangeFailure,
+    pathSpecificCase,
+  }) => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
 
-    return { mockGetAllPermissions, mockDispatch };
-  };
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+    it('records the OS push prompt request so the onboarding checklist stops nudging', async () => {
+      arrangePermission('authorized');
+      const mockDispatch = jest.spyOn(store, 'dispatch');
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
+      const result = await requestPermission();
 
-  it('records the OS push prompt request so the onboarding checklist stops nudging', async () => {
-    const mocks = arrangeMocks('authorized');
+      expect(result).toBe(true);
+      expect(mockDispatch).toHaveBeenCalledWith(
+        markPushNotificationOsPromptRequested(),
+      );
+    });
 
-    const result = await requestPushPermissions();
+    it('records the request even when the user denies OS permission', async () => {
+      arrangePermission('denied');
+      const mockDispatch = jest.spyOn(store, 'dispatch');
 
-    expect(result).toBe(true);
-    expect(mocks.mockGetAllPermissions).toHaveBeenCalledWith(true);
-    expect(mocks.mockDispatch).toHaveBeenCalledWith(
-      markPushNotificationOsPromptRequested(),
-    );
-  });
+      const result = await requestPermission();
 
-  it('records the request even when the user denies OS permission', async () => {
-    const mocks = arrangeMocks('denied');
+      expect(result).toBe(false);
+      expect(mockDispatch).toHaveBeenCalledWith(
+        markPushNotificationOsPromptRequested(),
+      );
+    });
 
-    const result = await requestPushPermissions();
+    it('does not record the request when the permission flow throws before asking the OS', async () => {
+      arrangeFailure();
+      const mockDispatch = jest.spyOn(store, 'dispatch');
 
-    expect(result).toBe(false);
-    expect(mocks.mockDispatch).toHaveBeenCalledWith(
-      markPushNotificationOsPromptRequested(),
-    );
-  });
+      await expect(requestPermission()).rejects.toThrow('Timeout');
 
-  it('does not record the request when the permission flow throws before asking the OS', async () => {
-    jest
-      .spyOn(NotificationService, 'getAllPermissions')
-      .mockRejectedValue(new Error('Timeout'));
-    const mockDispatch = jest.spyOn(store, 'dispatch');
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        markPushNotificationOsPromptRequested(),
+      );
+    });
 
-    await expect(requestPushPermissions()).rejects.toThrow('Timeout');
+    it(pathSpecificCase.title, async () => {
+      const mockPermission = arrangePermission('authorized');
 
-    expect(mockDispatch).not.toHaveBeenCalledWith(
-      markPushNotificationOsPromptRequested(),
-    );
-  });
-});
+      await requestPermission();
+
+      pathSpecificCase.assert(mockPermission);
+    });
+  },
+);

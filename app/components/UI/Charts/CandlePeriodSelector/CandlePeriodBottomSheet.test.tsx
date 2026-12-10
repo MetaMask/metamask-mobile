@@ -1,3 +1,7 @@
+jest.mock('../../../../selectors/featureFlagController/glassHeaders', () => ({
+  selectGlassHeadersEnabled: jest.fn(() => false),
+}));
+
 jest.mock('@metamask/perps-controller', () => {
   const actual = jest.requireActual('@metamask/perps-controller');
   return {
@@ -134,7 +138,7 @@ describe('CandlePeriodBottomSheet', () => {
       );
 
       screen.UNSAFE_getAllByType(FilterButton).forEach((periodButton) => {
-        expect(periodButton.props.twClassName).toBe('px-1');
+        expect(periodButton.props.className).toBe('px-1');
         expect(periodButton.props.textProps).toEqual({
           adjustsFontSizeToFit: true,
           minimumFontScale: 0.7,

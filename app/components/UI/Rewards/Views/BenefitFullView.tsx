@@ -19,7 +19,6 @@ import {
   Text,
   TextColor,
   TextVariant,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BenefitFullViewRouteProp } from './BenefitFullView.types.ts';
@@ -37,6 +36,8 @@ import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import Engine from '../../../../core/Engine';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const BENEFIT_CLAIM_BUTTON_TYPE = 'claim';
 const BENEFIT_URL_WALLET_PARAM = 'trackingWallet';
@@ -52,6 +53,7 @@ const getBenefitWalletAddress = (url: string): string | undefined => {
 };
 
 const BenefitFullView = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<BenefitFullViewRouteProp>();
@@ -86,7 +88,7 @@ const BenefitFullView = () => {
         benefit.type.id,
         walletAddress,
       )
-      .catch();
+      .catch(() => undefined);
   }, [benefit, subscriptionId, walletAddress]);
 
   const handleClaim = () => {
@@ -103,12 +105,9 @@ const BenefitFullView = () => {
 
     if (benefit.url) {
       navigation.navigate(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: benefit.url,
-          timestamp: Date.now(),
-          fromBenefit: true,
-        },
+        newTabUrl: benefit.url,
+        timestamp: Date.now(),
+        fromBenefit: true,
       });
     }
   };
@@ -126,7 +125,9 @@ const BenefitFullView = () => {
         style={tw.style('flex-1')}
         testID={REWARDS_VIEW_SELECTORS.DETAIL_BENEFIT_VIEW}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={strings('rewards.benefits.title_claim')}
           onBack={() => navigation.goBack()}
           backButtonProps={{ testID: 'header-back-button' }}
@@ -137,7 +138,7 @@ const BenefitFullView = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tw.style('px-4 gap-6')}
         >
-          <Box twClassName="w-full rounded-lg overflow-hidden">
+          <Box className="w-full overflow-hidden rounded-lg">
             <Image
               source={{ uri: benefit.thumbnail }}
               style={tw.style('w-full h-[248px]')}
@@ -160,22 +161,23 @@ const BenefitFullView = () => {
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="gap-2"
+                className="gap-2"
               >
                 {remainingTime != null ? (
                   <Box
                     gap={1}
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="flex-1"
+                    className="flex-1"
                   >
                     <Icon
                       name={IconName.Clock}
-                      size={IconSize.Md}
+                      size={IconSize.Sm}
                       color={IconColor.IconAlternative}
                     />
                     <Text
-                      variant={TextVariant.BodyMd}
+                      variant={TextVariant.BodySm}
+                      fontWeight={FontWeight.Medium}
                       color={TextColor.TextAlternative}
                       numberOfLines={1}
                     >
@@ -183,13 +185,14 @@ const BenefitFullView = () => {
                     </Text>
                   </Box>
                 ) : (
-                  <Box twClassName="flex-1" />
+                  <Box className="flex-1" />
                 )}
                 {companyName ? (
                   <Text
                     variant={TextVariant.BodySm}
+                    fontWeight={FontWeight.Medium}
                     color={TextColor.TextAlternative}
-                    twClassName="max-w-[55%]"
+                    className="max-w-[55%]"
                     numberOfLines={1}
                   >
                     {companyName}
@@ -211,7 +214,7 @@ const BenefitFullView = () => {
             size={ButtonSize.Lg}
             onPress={handleClaim}
             endIconName={IconName.ArrowSquareOut}
-            twClassName="w-full"
+            className="w-full"
             testID={REWARDS_VIEW_SELECTORS.DETAIL_BENEFIT_ACTION}
           >
             {strings('rewards.benefits.action')}

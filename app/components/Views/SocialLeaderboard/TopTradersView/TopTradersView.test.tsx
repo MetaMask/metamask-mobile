@@ -54,6 +54,7 @@ const selectSort = (sort: LeaderboardSort) => {
   fireEvent.press(screen.getByTestId(getSortFilterOptionTestId(sort)));
 };
 
+jest.mock('../terms/socialTermsAcceptance');
 jest.mock('../../../../util/Logger', () => ({
   error: jest.fn(),
 }));
@@ -229,9 +230,11 @@ const buildResult = (
   isFetching: true,
   hasFetched: false,
   error: null,
+  leaderboardFetchedAt: 0,
   refresh: mockRefresh as () => Promise<void>,
   toggleFollow: mockToggleFollow,
   ...overrides,
+  cacheState: overrides.cacheState ?? 'cold',
 });
 
 const mockResultsByTab: Record<TabKey, UseTopTradersResult> = {
@@ -375,7 +378,6 @@ describe('TopTradersView', () => {
         profileId: 'current-user',
         displayName: 'Giga Whale',
         handle: 'giga-whale',
-        shareUrl: 'https://metamask.io/social/giga-whale',
         pnlUsd: 7100,
       },
       isLoading: false,
@@ -881,13 +883,37 @@ describe('TopTradersView', () => {
       expect(screen.getByText('alpha.eth')).toBeOnTheScreen();
     });
 
+    it('pins the signed-in user by short address, never display name, when they have no handle', () => {
+      mockUseMyProfile.mockReturnValue({
+        profile: {
+          profileId: 'current-user',
+          displayName: 'Giga Whale',
+          handle: '',
+          linkedAccountAddress: '0x00000000000000000000000000000000000000AA',
+          pnlUsd: 7100,
+        },
+        isLoading: false,
+        error: null,
+        refresh: jest.fn(),
+      });
+
+      renderWithProvider(
+        <TopTradersView useV1Filters RowComponent={SocialV1TraderRow} />,
+      );
+
+      expect(
+        screen.getByTestId(TopTradersViewSelectorsIDs.VIEWER_CARD),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText('Giga Whale')).toBeNull();
+      expect(screen.getByText(/^0x00000\.\.\./)).toBeOnTheScreen();
+    });
+
     it('omits the signed-in user from the list body when they appear in the ranking', () => {
       mockUseMyProfile.mockReturnValue({
         profile: {
           profileId: fixtureTraders[0].id,
           displayName: fixtureTraders[0].username,
           handle: fixtureTraders[0].username,
-          shareUrl: '',
           linkedAccountAddress: fixtureTraders[0].address,
         },
         isLoading: false,

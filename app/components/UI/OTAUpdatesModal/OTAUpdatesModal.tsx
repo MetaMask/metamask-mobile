@@ -6,7 +6,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -17,11 +16,15 @@ import Routes from '../../../constants/navigation/Routes';
 import Logger from '../../../util/Logger';
 import { useAssetFromTheme } from '../../../util/theme';
 import { MetaMetricsEvents } from '../../../core/Analytics';
+import { flagNextStartupAsJsReload } from '../../../core/Performance/startupStageSpans';
 import generateDeviceAnalyticsMetaData from '../../../util/metrics';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import BottomSheet, {
   BottomSheetRef,
 } from '../../../component-library/components/BottomSheets/BottomSheet';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 /* eslint-disable import-x/no-commonjs, @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
 const foxLogo = require('../../../images/branding/fox.png');
 const metamaskNameLightMode = require('../../../images/branding/metamask-name.png');
@@ -33,6 +36,7 @@ export const createOTAUpdatesModalNavDetails = createNavigationDetails(
 );
 
 const OTAUpdatesModal = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const bottomSheetRef = useRef<BottomSheetRef | null>(null);
@@ -68,6 +72,7 @@ const OTAUpdatesModal = () => {
 
       if (Platform.OS === 'ios') {
         try {
+          flagNextStartupAsJsReload();
           await reloadAsync();
         } catch (error) {
           Logger.error(
@@ -95,8 +100,10 @@ const OTAUpdatesModal = () => {
       shouldNavigateBack
       style={tw.style('bg-default')}
     >
-      <HeaderStandard
-        twClassName="px-4"
+      <HeaderStandardGlass
+        isFloating={false}
+        isGlass={isGlassHeader}
+        className="px-4"
         onClose={() => dismissBottomSheet()}
         closeButtonProps={{ testID: 'close-button' }}
       >
@@ -105,10 +112,10 @@ const OTAUpdatesModal = () => {
           source={metamaskName}
           resizeMode="contain"
         />
-      </HeaderStandard>
-      <Box twClassName="px-6 pt-2 items-center">
-        <Box twClassName="items-center py-6">
-          <Box twClassName="items-center mb-6">
+      </HeaderStandardGlass>
+      <Box className="items-center px-6 pt-2">
+        <Box className="items-center py-6">
+          <Box className="mb-6 items-center">
             <Image
               source={foxLogo}
               style={tw.style('w-[100px] h-[100px]')}
@@ -126,9 +133,9 @@ const OTAUpdatesModal = () => {
             {description}
           </Text>
         </Box>
-        <Box twClassName="w-full pb-4">
+        <Box className="w-full pb-4">
           <Button
-            twClassName="w-full"
+            className="w-full"
             size={ButtonSize.Lg}
             variant={ButtonVariant.Primary}
             onPress={onPress}

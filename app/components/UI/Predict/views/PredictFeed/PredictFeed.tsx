@@ -17,7 +17,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
-  HeaderStandard,
+  BoxAlignItems,
+  BoxFlexDirection,
+  ButtonIcon,
+  ButtonIconSize,
   IconName,
   Text,
   TextColor,
@@ -81,12 +84,16 @@ import { useTheme } from '../../../../../util/theme';
 import { TraceName } from '../../../../../util/trace';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
+import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import {
   TabItem,
   TabsBar,
 } from '../../../../../component-library/components-temp/Tabs';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import { PredictFeedBannerPosition } from '../../constants/feedBanner';
+import { PredictVenueSelectorButton } from '../../../PredictNext/venueSelection';
 
 type PredictFlashListRef = FlashListRef<PredictMarketType>;
 type PredictFlashListProps = FlashListProps<PredictMarketType> & {
@@ -100,7 +107,7 @@ const AnimatedFlashList = Animated.createAnimatedComponent(
 const PredictFeedHeader: React.FC<{
   onDepositWalletWithdrawPress?: () => void;
 }> = ({ onDepositWalletWithdrawPress }) => (
-  <Box twClassName="pb-4">
+  <Box className="pb-4">
     <PredictBalance
       onDepositWalletWithdrawPress={onDepositWalletWithdrawPress}
     />
@@ -207,7 +214,7 @@ const AnimatedHeader: React.FC<AnimatedHeaderProps> = ({
           containerClassName="px-4 pb-3"
         />
         {isFeaturedCarouselEnabled && (
-          <Box twClassName="pb-3">
+          <Box className="pb-3">
             <FeaturedCarousel />
           </Box>
         )}
@@ -381,7 +388,7 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
   const renderFooter = useCallback(() => {
     if (!isFetchingMore) return null;
     return (
-      <Box twClassName="py-2">
+      <Box className="py-2">
         <PredictMarketSkeleton
           testID={getPredictFeedSelector.skeletonFooter(category, 1)}
         />
@@ -409,7 +416,7 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
 
   if (isShowingInitialSkeleton) {
     return (
-      <Box twClassName="flex-1 px-4" style={{ paddingTop: currentPaddingTop }}>
+      <Box className="flex-1 px-4" style={{ paddingTop: currentPaddingTop }}>
         <PredictMarketSkeleton
           testID={getPredictFeedSelector.skeletonLoading(category, 1)}
         />
@@ -438,7 +445,7 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
     return (
       <Box
         testID={getPredictFeedSelector.emptyState(category)}
-        twClassName="flex-1 justify-center items-center p-8"
+        className="flex-1 items-center justify-center p-8"
         style={{ paddingTop: currentPaddingTop }}
       >
         <Text variant={TextVariant.BodyMd} color={TextColor.PrimaryAlternative}>
@@ -572,6 +579,7 @@ const PredictFeed: React.FC<PredictFeedProps> = ({
   const predictPortfolioEnabled = useSelector(
     selectPredictPortfolioEnabledFlag,
   );
+  const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
 
   const headerRef = useRef<View>(null);
   const tabBarRef = useRef<View>(null);
@@ -589,9 +597,7 @@ const PredictFeed: React.FC<PredictFeedProps> = ({
     if (navigation.canGoBack()) {
       navigation.goBack();
     } else {
-      navigation.navigate(Routes.WALLET.HOME, {
-        screen: Routes.WALLET_VIEW,
-      });
+      navigation.navigate(Routes.WALLET.HOME);
     }
   }, [navigation]);
 
@@ -685,7 +691,7 @@ const PredictFeed: React.FC<PredictFeedProps> = ({
     >
       <Box
         testID={PredictMarketListSelectorsIDs.CONTAINER}
-        twClassName="flex-1"
+        className="flex-1"
         style={{ backgroundColor: colors.background.default }}
       >
         <Box
@@ -693,23 +699,45 @@ const PredictFeed: React.FC<PredictFeedProps> = ({
             backgroundColor: colors.background.default,
           })}
         >
-          <HeaderStandard
+          <HeaderStandardGlass
+            isGlass={isBrandRefresh}
+            isFloating={false}
             includesTopInset
             onBack={handleBackPress}
             backButtonProps={{
               testID: PredictMarketListSelectorsIDs.BACK_BUTTON,
             }}
-            endButtonIconProps={[
-              {
-                iconName: IconName.Search,
-                onPress: handleShowSearch,
-                testID: PredictSearchSelectorsIDs.SEARCH_BUTTON,
-              },
-            ]}
+            endAccessory={
+              <Box
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+                gap={2}
+              >
+                <PredictVenueSelectorButton
+                  variant={isBrandRefresh ? 'glass' : 'standard'}
+                />
+                {isBrandRefresh ? (
+                  <ButtonIconGlass
+                    isCapsule
+                    size={ButtonIconSize.Md}
+                    iconName={IconName.Search}
+                    onPress={handleShowSearch}
+                    testID={PredictSearchSelectorsIDs.SEARCH_BUTTON}
+                  />
+                ) : (
+                  <ButtonIcon
+                    size={ButtonIconSize.Md}
+                    iconName={IconName.Search}
+                    onPress={handleShowSearch}
+                    testID={PredictSearchSelectorsIDs.SEARCH_BUTTON}
+                  />
+                )}
+              </Box>
+            }
           />
         </Box>
 
-        <Box twClassName="flex-1 relative overflow-hidden">
+        <Box className="relative flex-1 overflow-hidden">
           <AnimatedHeader
             headerTranslateY={headerTranslateY}
             headerHeight={headerHeight}
@@ -750,7 +778,7 @@ const PredictFeed: React.FC<PredictFeedProps> = ({
           entryPoint={listEntryPoint}
         />
       </Box>
-      <Box pointerEvents="box-none" twClassName="absolute inset-0 z-50">
+      <Box pointerEvents="box-none" className="absolute inset-0 z-50">
         <PredictWithdrawUnavailableSheet ref={withdrawUnavailableSheetRef} />
       </Box>
     </SafeAreaView>

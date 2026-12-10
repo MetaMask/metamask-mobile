@@ -61,6 +61,7 @@ import {
   TX_SENTINEL_NETWORKS_MAP,
   mockTxSentinelNetworks,
 } from '../tx-sentinel-networks-map.ts';
+import { recordSentinelMockHit } from '../../mock-request-log.ts';
 
 /**
  * Mock for Polymarket API returning 500 error
@@ -342,7 +343,7 @@ export const POLYMARKET_API_DOWN = async (mockServer: Mockttp) => {
 
   await setupMockRequest(mockServer, {
     requestMethod: 'GET',
-    url: /^https:\/\/clob\.polymarket\.com\/prices-history/,
+    url: /^https:\/\/data-api\.polymarket\.com\/v2\/prices-history/,
     responseCode: 500,
     response: {
       error: 'Internal Server Error',
@@ -896,19 +897,20 @@ export const POLYMARKET_CLOB_MARKET_INFO_MOCKS = async (
 };
 
 /**
- * Minimal CLOB prices-history payload for game charts.
+ * Minimal Data API v2 prices-history payload for game charts.
  * PredictGameChart treats empty series as still loading (`!hasChartData` → spinner).
  */
 const POLYMARKET_MOCK_PRICE_HISTORY_RESPONSE = {
-  history: [
-    { t: 1_729_814_400, p: 0.55 },
-    { t: 1_729_900_800, p: 0.58 },
-    { t: 1_729_987_200, p: 0.615 },
+  data: [
+    { timestamp: 1_729_814_400, price: 0.55, resolution_seconds: 86_400 },
+    { timestamp: 1_729_900_800, price: 0.58, resolution_seconds: 86_400 },
+    { timestamp: 1_729_987_200, price: 0.615, resolution_seconds: 0 },
   ],
+  pagination: { limit: 10_000, offset: 0, has_more: false, next_cursor: null },
 };
 
 /**
- * Mock for Polymarket CLOB prices-history API
+ * Mock for Polymarket Data API v2 prices-history
  * Returns a short history series so PredictGameChart exits the loading state.
  */
 export const POLYMARKET_PRICES_HISTORY_MOCKS = async (mockServer: Mockttp) => {
@@ -916,7 +918,9 @@ export const POLYMARKET_PRICES_HISTORY_MOCKS = async (mockServer: Mockttp) => {
     .forGet('/proxy')
     .matching((request) => {
       const url = getProxiedDataApiUrl(request.url);
-      return Boolean(url?.includes('clob.polymarket.com/prices-history'));
+      return Boolean(
+        url?.includes('data-api.polymarket.com/v2/prices-history'),
+      );
     })
     .asPriority(PRIORITY.BASE)
     .thenReply(200, JSON.stringify(POLYMARKET_MOCK_PRICE_HISTORY_RESPONSE), {
@@ -1762,6 +1766,10 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
         const body = bodyText ? JSON.parse(bodyText) : {};
 
         if (body?.method === 'eth_sendRelayTransaction') {
+          recordSentinelMockHit({
+            jsonRpcMethod: 'eth_sendRelayTransaction',
+            hasTokenFees: false,
+          });
           return {
             statusCode: 200,
             json: {
@@ -1784,18 +1792,30 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
 
         // Return a mock simulation response similar to the HAR file
         // The response includes gas estimates and state diffs
+        const transactions = txList.map(
+          (tx: Record<string, unknown>) =>
+            createTransactionSentinelResponse(
+              ((tx.from as string) || fromAddress) as string,
+              ((tx.data as string) || '0x') as string,
+            ).result.transactions[0],
+        );
+        const hasTokenFees = transactions.some(
+          (tx: { fees?: { tokenFees?: unknown[] }[] }) =>
+            Array.isArray(tx.fees?.[0]?.tokenFees) &&
+            (tx.fees?.[0]?.tokenFees?.length ?? 0) > 0,
+        );
+        recordSentinelMockHit({
+          jsonRpcMethod:
+            typeof body?.method === 'string' ? body.method : undefined,
+          hasTokenFees,
+        });
+
         return {
           statusCode: 200,
           json: {
             jsonrpc: '2.0',
             result: {
-              transactions: txList.map(
-                (tx: Record<string, unknown>) =>
-                  createTransactionSentinelResponse(
-                    ((tx.from as string) || fromAddress) as string,
-                    ((tx.data as string) || '0x') as string,
-                  ).result.transactions[0],
-              ),
+              transactions,
               blockNumber: '0x4a9637e',
               id: 'd1574ab9-ecba-4e33-bf48-b04388a25589',
             },
@@ -1803,6 +1823,10 @@ export const POLYMARKET_TRANSACTION_SENTINEL_MOCKS = async (
           },
         };
       } catch (error) {
+        recordSentinelMockHit({
+          jsonRpcMethod: undefined,
+          hasTokenFees: false,
+        });
         // Return a basic success response if parsing fails
         return {
           statusCode: 200,
@@ -2764,7 +2788,7 @@ export const POLYMARKET_COMPLETE_MOCKS = async (mockServer: Mockttp) => {
   await POLYMARKET_EVENT_DETAILS_MOCKS(mockServer);
   await POLYMARKET_ORDER_BOOK_MOCKS(mockServer);
   await POLYMARKET_PRICES_MOCKS(mockServer); // Mock for CLOB prices API
-  await POLYMARKET_PRICES_HISTORY_MOCKS(mockServer); // Mock for CLOB prices-history API (chart series)
+  await POLYMARKET_PRICES_HISTORY_MOCKS(mockServer); // Mock for Data API v2 prices-history (chart series)
   await POLYMARKET_TEAMS_MOCKS(mockServer); // Mock for gamma-api /teams (sports league team metadata)
   await POLYMARKET_FEE_RATE_MOCKS(mockServer);
   await POLYMARKET_CLOB_MARKET_INFO_MOCKS(mockServer);

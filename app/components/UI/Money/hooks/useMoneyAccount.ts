@@ -4,12 +4,13 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
+import { providerErrors } from '@metamask/rpc-errors';
 import { Hex } from '@metamask/utils';
 import { TransactionType } from '@metamask/transaction-controller';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { createMoneyAccountBatchId } from '../utils/createMoneyAccountBatchId';
 import {
   buildMoneyAccountDepositBatch,
@@ -31,7 +32,9 @@ import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConf
 import { useMoneyAccountDepositPrefillEnabled } from '../../../Views/confirmations/hooks/transactions/useMoneyAccountDepositPrefillEnabled';
 import { ensureError } from '../../../../util/errorUtils';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
+import { isFiatOrderDeclineError } from '../../../../util/errorHandling/isFiatOrderDeclineError';
 import useMoneyToasts from './useMoneyToasts';
+import { useMoneyAccountAvailability } from './useMoneyAccountAvailability';
 import {
   clearMoneyAccountDepositIntent,
   setMoneyAccountDepositIntent,
@@ -42,9 +45,12 @@ export type { MoneyAccountDepositIntent };
 export {
   clearMoneyAccountDepositIntent,
   getMoneyAccountDepositIntent,
+  isFullBalanceDepositIntent,
 } from '../utils/moneyAccountDepositIntent';
 
 const LOG_TAG = '[Money Account]';
+
+export const DEPOSIT_CONFIRMATION_LOAD_TIMEOUT_MS = 15000;
 
 export interface InitiateDepositOptions {
   /** Initial editable deposit amount in USD, automatically quoted for token deposits. */
@@ -87,18 +93,68 @@ function waitForNextFrame(): Promise<void> {
   });
 }
 
+function hasBatchTransaction(batchId: Hex): boolean {
+  return Engine.context.TransactionController.state.transactions.some(
+    (transaction) => transaction.batchId === batchId,
+  );
+}
+
+// Once the deposit has been abandoned the batch can still reach approval, which
+// would leave an unapproved transaction with no confirmation on screen.
+function rejectBatchApprovalWhenRequested(batchId: Hex): () => void {
+  let isSubscribed = true;
+  const rejectIfRequested = (): void => {
+    const transaction =
+      Engine.context.TransactionController.state.transactions.find(
+        (candidate) => candidate.batchId === batchId,
+      );
+    if (
+      !transaction ||
+      !Engine.context.ApprovalController.hasRequest({ id: transaction.id })
+    ) {
+      return;
+    }
+    isSubscribed = false;
+    Engine.controllerMessenger.unsubscribe(
+      'ApprovalController:stateChange',
+      rejectIfRequested,
+    );
+    Engine.rejectPendingApproval(
+      transaction.id,
+      providerErrors.userRejectedRequest(),
+      { ignoreMissing: true, logErrors: false },
+    );
+  };
+
+  Engine.controllerMessenger.subscribe(
+    'ApprovalController:stateChange',
+    rejectIfRequested,
+  );
+  return () => {
+    if (!isSubscribed) {
+      return;
+    }
+    isSubscribed = false;
+    Engine.controllerMessenger.unsubscribe(
+      'ApprovalController:stateChange',
+      rejectIfRequested,
+    );
+  };
+}
+
 function isMoneyConfirmationActive(forceBottomSheet = false): boolean {
   return (
     NavigationService.navigation.getCurrentRoute()?.name ===
     (forceBottomSheet
       ? Routes.CONFIRMATION_REQUEST_MODAL
-      : Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS)
+      : Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS)
   );
 }
 
 export function useMoneyAccountDeposit() {
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const { assertMoneyAccountAccessible } = useMoneyAccountAvailability();
   const isDepositPrefillEnabled = useMoneyAccountDepositPrefillEnabled();
   const { navigateToConfirmation } = useConfirmNavigation();
   const navigation = useNavigation<AppNavigationProp>();
@@ -106,6 +162,8 @@ export function useMoneyAccountDeposit() {
 
   const initiateDeposit = useCallback(
     async (options?: InitiateDepositOptions) => {
+      assertMoneyAccountAccessible();
+
       const preferredPaymentToken = options?.preferredPaymentToken;
       const getDepositSetup = () => {
         if (!vaultConfig) {
@@ -180,6 +238,7 @@ export function useMoneyAccountDeposit() {
           ? ConfirmationLoader.PrefillCustomAmount
           : ConfirmationLoader.AdvancedCustomAmount,
         preferredPaymentToken,
+        ...(options?.intent ? { depositIntent: options.intent } : {}),
         autoSelectFiatPayment: options?.autoSelectFiatPayment,
         launchedFrom: options?.launchedFrom,
         forceBottomSheet: options?.forceBottomSheet,
@@ -193,7 +252,31 @@ export function useMoneyAccountDeposit() {
         replace: options?.replaceConfirmation,
       });
 
-      try {
+      const rollBackConfirmation = (errorObj: Error): void => {
+        if (isMoneyConfirmationActive(options?.forceBottomSheet)) {
+          if (options?.forceBottomSheet) {
+            // The container ref routes Back to the focused confirmation,
+            // not the nested navigator that initiated the deposit.
+            NavigationService.navigation.goBack();
+          } else {
+            navigation.goBack();
+          }
+        }
+        if (!isFiatOrderDeclineError(errorObj.message)) {
+          showToast(
+            MoneyToastOptions.deposit.failed({ intent: options?.intent }),
+          );
+          showDevErrorAlert(`${LOG_TAG} Deposit setup failed`, errorObj);
+        }
+        Logger.error(errorObj, `${LOG_TAG} Deposit setup failed`);
+      };
+
+      // `addTransactionBatch` only settles once the user confirms or rejects,
+      // and the loading confirmation cannot be dismissed, so a batch that
+      // never reaches the transaction list would strand the user there.
+      let abandonError: Error | undefined;
+
+      const setUpDeposit = async (): Promise<void> => {
         // Allows confirmation skeleton to render immediately before setup work for immediate navigation.
         await waitForNextFrame();
 
@@ -207,6 +290,10 @@ export function useMoneyAccountDeposit() {
           provider: depositSetup.provider,
           initialiseWithoutData: true,
         });
+
+        if (abandonError) {
+          throw abandonError;
+        }
 
         // We only set the transaction from the money account perspective.
         // MM Pay selects the user's account and moves funds to the money account,
@@ -236,31 +323,47 @@ export function useMoneyAccountDeposit() {
             { ...depositTx, type: options?.transactionType ?? depositTx.type },
           ],
         });
+      };
+      const setup = setUpDeposit();
+
+      let rejectOnTimeout: (error: Error) => void = () => undefined;
+      const timedOut = new Promise<never>((_resolve, reject) => {
+        rejectOnTimeout = reject;
+      });
+      const confirmationLoadWatchdog = setTimeout(() => {
+        if (hasBatchTransaction(batchId)) {
+          return;
+        }
+        abandonError = new Error(
+          `${LOG_TAG} Deposit confirmation did not load within ${DEPOSIT_CONFIRMATION_LOAD_TIMEOUT_MS}ms`,
+        );
+        clearMoneyAccountDepositIntent(batchId);
+        rollBackConfirmation(abandonError);
+        const stopRejectingBatch = rejectBatchApprovalWhenRequested(batchId);
+        setup.catch(() => undefined).finally(stopRejectingBatch);
+        rejectOnTimeout(abandonError);
+      }, DEPOSIT_CONFIRMATION_LOAD_TIMEOUT_MS);
+
+      try {
+        await Promise.race([setup, timedOut]);
       } catch (error) {
+        if (error === abandonError) {
+          throw error;
+        }
         const errorObj = ensureError(error, `${LOG_TAG} Deposit setup failed`);
         clearMoneyAccountDepositIntent(batchId);
         if (!isUserRejectedError(error, errorObj.message)) {
-          if (isMoneyConfirmationActive(options?.forceBottomSheet)) {
-            if (options?.forceBottomSheet) {
-              // The container ref routes Back to the focused confirmation,
-              // not the nested navigator that initiated the deposit.
-              NavigationService.navigation.goBack();
-            } else {
-              navigation.goBack();
-            }
-          }
-          showToast(
-            MoneyToastOptions.deposit.failed({ intent: options?.intent }),
-          );
+          rollBackConfirmation(errorObj);
         }
-        Logger.error(errorObj, `${LOG_TAG} Deposit setup failed`);
-        showDevErrorAlert(`${LOG_TAG} Deposit setup failed`, errorObj);
         // Rethrow so the caller can log the failed initiation.
         throw error;
+      } finally {
+        clearTimeout(confirmationLoadWatchdog);
       }
     },
     [
       MoneyToastOptions.deposit,
+      assertMoneyAccountAccessible,
       isDepositPrefillEnabled,
       navigateToConfirmation,
       navigation,
@@ -276,40 +379,48 @@ export function useMoneyAccountDeposit() {
 export function useMoneyAccountWithdrawal() {
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
-  const recipient = useSelector(selectEvmAddress);
+  const { assertMoneyAccountAccessible } = useMoneyAccountAvailability();
+  const selectedEvmAccount = useSelector(
+    selectSelectedAccountGroupEvmInternalAccount,
+  );
   const { navigateToConfirmation } = useConfirmNavigation();
   const navigation = useNavigation<AppNavigationProp>();
   const { showToast, MoneyToastOptions } = useMoneyToasts();
 
   const initiateWithdrawal = useCallback(async () => {
-    if (!vaultConfig) {
-      throw new Error(`${LOG_TAG} Missing vault config`);
-    }
-    if (!primaryMoneyAccount?.address) {
-      throw new Error(`${LOG_TAG} Missing money account address`);
-    }
-    if (!recipient) {
-      throw new Error(`${LOG_TAG} Missing recipient EVM address`);
-    }
-
-    const { chainId, tellerAddress, accountantAddress } = vaultConfig;
-
-    const chainIdHex = chainId as Hex;
-    const provider = getProviderByChainId(chainIdHex);
-    if (!provider) {
-      throw new Error(`${LOG_TAG} No provider available for chain ${chainId}`);
-    }
-
-    const networkClientId = resolveNetworkClientId(chainIdHex);
-    const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
-
-    // Show the confirmation skeleton while the withdrawal batch is created.
-    navigateToConfirmation({
-      loader: ConfirmationLoader.AdvancedCustomAmount,
-      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
-    });
+    assertMoneyAccountAccessible();
 
     try {
+      if (!vaultConfig) {
+        throw new Error(`${LOG_TAG} Missing vault config`);
+      }
+      if (!primaryMoneyAccount?.address) {
+        throw new Error(`${LOG_TAG} Missing money account address`);
+      }
+
+      const recipient = selectedEvmAccount?.address;
+      if (!recipient) {
+        throw new Error(`${LOG_TAG} Missing recipient EVM address`);
+      }
+
+      const { chainId, tellerAddress, accountantAddress } = vaultConfig;
+
+      const chainIdHex = chainId as Hex;
+      const provider = getProviderByChainId(chainIdHex);
+      if (!provider) {
+        throw new Error(
+          `${LOG_TAG} No provider available for chain ${chainId}`,
+        );
+      }
+
+      const networkClientId = resolveNetworkClientId(chainIdHex);
+      const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
+
+      navigateToConfirmation({
+        loader: ConfirmationLoader.AdvancedCustomAmount,
+        stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+      });
+
       // Allows confirmation skeleton to render immediately before setup work for immediate navigation.
       await waitForNextFrame();
 
@@ -347,18 +458,19 @@ export function useMoneyAccountWithdrawal() {
           navigation.goBack();
         }
         showToast(MoneyToastOptions.withdraw.failed());
+        Logger.error(errorObj, `${LOG_TAG} Withdrawal transaction failed`);
+        showDevErrorAlert(`${LOG_TAG} Withdrawal transaction failed`, errorObj);
       }
-      Logger.error(errorObj, `${LOG_TAG} Withdrawal transaction failed`);
-      showDevErrorAlert(`${LOG_TAG} Withdrawal transaction failed`, errorObj);
-      // Rethrow so the caller can roll back navigation / surface a toast.
+      // Rethrow so the caller can log the failure.
       throw error;
     }
   }, [
     MoneyToastOptions.withdraw,
+    assertMoneyAccountAccessible,
     navigateToConfirmation,
     navigation,
     primaryMoneyAccount,
-    recipient,
+    selectedEvmAccount,
     showToast,
     vaultConfig,
   ]);

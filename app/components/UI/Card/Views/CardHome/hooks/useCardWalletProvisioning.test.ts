@@ -1,16 +1,8 @@
-import React from 'react';
+import { Platform } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
-import {
-  IconColor,
-  IconName,
-  IconSize,
-} from '@metamask/design-system-react-native';
+import { toast } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../../component-library/components/Toast';
-import type { ToastRef } from '../../../../../../component-library/components/Toast/Toast.types';
+import Routes from '../../../../../../constants/navigation/Routes';
 import {
   resolveWalletEntry,
   useCardWalletProvisioning,
@@ -27,19 +19,26 @@ import {
 } from '../../../../../../core/Engine/controllers/card-controller/provider-types';
 
 const mockUsePushProvisioning = jest.fn();
-const showToast = jest.fn();
-const closeToast = jest.fn();
+const mockReplace = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ replace: mockReplace }),
+}));
 
 jest.mock('../../../pushProvisioning', () => ({
   usePushProvisioning: (...args: unknown[]) => mockUsePushProvisioning(...args),
-  getWalletName: () => 'Apple Wallet',
+  getWalletName: () =>
+    jest.requireActual<typeof import('react-native')>('react-native').Platform
+      .OS === 'ios'
+      ? 'Apple Wallet'
+      : 'Google Wallet',
 }));
 
-jest.mock('../../../../../../component-library/components/Toast', () => {
-  const react = jest.requireActual<typeof import('react')>('react');
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
   return {
-    ToastContext: react.createContext({ toastRef: { current: null } }),
-    ToastVariants: { Plain: 'Plain', Icon: 'Icon' },
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
   };
 });
 
@@ -96,23 +95,25 @@ function accountWithAddress(
 
 function renderProvisioning(
   data: CardHomeData,
-  toastRef: React.RefObject<ToastRef | null> = {
-    current: { showToast, closeToast },
+  options?: {
+    onSuccess?: () => void;
+    platformWalletSupported?: boolean;
   },
 ) {
-  return renderHook(() => useCardWalletProvisioning(data, true), {
-    wrapper: ({ children }) =>
-      React.createElement(
-        ToastContext.Provider,
-        { value: { toastRef } },
-        children,
-      ),
-  });
+  return renderHook(() =>
+    useCardWalletProvisioning(data, {
+      platformWalletSupported: true,
+      ...options,
+    }),
+  );
 }
 
 describe('useCardWalletProvisioning', () => {
+  const originalPlatform = Platform.OS;
+
   beforeEach(() => {
     jest.clearAllMocks();
+    Platform.OS = 'ios';
     mockUsePushProvisioning.mockReturnValue({
       initiateProvisioning: jest.fn(),
       isProvisioning: false,
@@ -123,6 +124,10 @@ describe('useCardWalletProvisioning', () => {
       canOpenInWallet: true,
       openInWallet: jest.fn(),
     });
+  });
+
+  afterEach(() => {
+    Platform.OS = originalPlatform;
   });
 
   it('passes wallet provisioning and the card id to the push hook', () => {
@@ -142,6 +147,62 @@ describe('useCardWalletProvisioning', () => {
     );
   });
 
+  it('opens the Apple Pay confirmation screen without a success toast', () => {
+    renderProvisioning(homeData(walletProvisioning));
+
+    const { onSuccess } = mockUsePushProvisioning.mock.calls[0][0] as {
+      onSuccess: () => void;
+    };
+    onSuccess();
+
+    expect(mockReplace).toHaveBeenCalledWith(
+      Routes.CARD.APPLE_PAY_CONFIRMATION,
+    );
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('runs the caller success callback after opening the confirmation screen', () => {
+    const onSuccess = jest.fn();
+
+    renderProvisioning(homeData(walletProvisioning), { onSuccess });
+
+    const passedOptions = mockUsePushProvisioning.mock.calls[0][0] as {
+      onSuccess: () => void;
+    };
+    passedOptions.onSuccess();
+
+    expect(mockReplace).toHaveBeenCalledWith(
+      Routes.CARD.APPLE_PAY_CONFIRMATION,
+    );
+    expect(toast).not.toHaveBeenCalled();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the Google Wallet success toast instead of the Apple Pay confirmation', () => {
+    Platform.OS = 'android';
+    const onSuccess = jest.fn();
+
+    renderProvisioning(homeData(walletProvisioning), { onSuccess });
+
+    const passedOptions = mockUsePushProvisioning.mock.calls[0][0] as {
+      onSuccess: () => void;
+    };
+    passedOptions.onSuccess();
+
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: strings('card.push_provisioning.success_message', {
+          walletName: 'Google Wallet',
+        }),
+        severity: 'success',
+        hasNoTimeout: false,
+        showCloseButton: false,
+      }),
+    );
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
   it('does not toast when the pass still needs verification', () => {
     renderProvisioning(homeData(walletProvisioning));
 
@@ -150,7 +211,8 @@ describe('useCardWalletProvisioning', () => {
     };
     onSuccess({ activationState: 'requires_activation' });
 
-    expect(showToast).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('does not toast when Apple Wallet already showed the error', () => {
@@ -164,7 +226,25 @@ describe('useCardWalletProvisioning', () => {
       code: ProvisioningErrorCode.WALLET_DECLINED,
     });
 
-    expect(showToast).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('hides every wallet entry when Immersve Apple Pay is switched off', () => {
+    mockUsePushProvisioning.mockReturnValue({
+      initiateProvisioning: jest.fn(),
+      isProvisioning: false,
+      isLoading: false,
+      canAddToWallet: false,
+      isCardInWallet: false,
+      pendingVerificationDevices: [],
+      canOpenInWallet: false,
+      openInWallet: jest.fn(),
+      hideProvisioningUi: true,
+    });
+
+    const { result } = renderProvisioning(homeData(walletProvisioning));
+
+    expect(result.current.walletEntry).toBe('none');
   });
 
   it('passes null provisioning when the provider has no card', () => {
@@ -214,36 +294,6 @@ describe('useCardWalletProvisioning', () => {
     );
   });
 
-  it('shows a confirmation toast after the card is added', () => {
-    renderProvisioning(homeData(walletProvisioning));
-
-    const { onSuccess } = mockUsePushProvisioning.mock.calls[0][0] as {
-      onSuccess: () => void;
-    };
-    onSuccess();
-
-    expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variant: ToastVariants.Plain,
-        hasNoTimeout: false,
-        labelOptions: [
-          {
-            label: strings('card.push_provisioning.success_message', {
-              walletName: 'Apple Wallet',
-            }),
-          },
-        ],
-        startAccessory: expect.objectContaining({
-          props: {
-            name: IconName.Confirmation,
-            color: IconColor.SuccessDefault,
-            size: IconSize.Lg,
-          },
-        }),
-      }),
-    );
-  });
-
   it('shows the provisioning error message', () => {
     renderProvisioning(homeData(walletProvisioning));
 
@@ -252,16 +302,12 @@ describe('useCardWalletProvisioning', () => {
     };
     onError({ message: 'Wallet rejected the card' });
 
-    expect(showToast).toHaveBeenCalledWith(
+    expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Wallet rejected the card' }],
-        startAccessory: expect.objectContaining({
-          props: {
-            name: IconName.Danger,
-            color: IconColor.ErrorDefault,
-            size: IconSize.Lg,
-          },
-        }),
+        title: 'Wallet rejected the card',
+        severity: 'danger',
+        hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
   });
@@ -274,17 +320,18 @@ describe('useCardWalletProvisioning', () => {
     };
     onError({ message: '' });
 
-    expect(showToast).toHaveBeenCalledWith(
+    expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          { label: strings('card.push_provisioning.error_unknown') },
-        ],
+        title: strings('card.push_provisioning.error_unknown'),
+        severity: 'danger',
+        hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
   });
 
-  it('skips the toast when no toast host is mounted', () => {
-    renderProvisioning(homeData(walletProvisioning), { current: null });
+  it('still shows the error toast without a component-library toast host', () => {
+    renderProvisioning(homeData(walletProvisioning));
 
     const { onSuccess, onError } = mockUsePushProvisioning.mock.calls[0][0] as {
       onSuccess: () => void;
@@ -293,7 +340,15 @@ describe('useCardWalletProvisioning', () => {
     onSuccess();
     onError({ message: 'Wallet rejected the card' });
 
-    expect(showToast).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith(
+      Routes.CARD.APPLE_PAY_CONFIRMATION,
+    );
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Wallet rejected the card',
+        severity: 'danger',
+      }),
+    );
   });
 });
 

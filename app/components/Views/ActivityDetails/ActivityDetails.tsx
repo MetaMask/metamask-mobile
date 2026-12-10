@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
@@ -6,7 +6,6 @@ import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
-  HeaderStandard,
   Text,
   TextColor,
   TextVariant,
@@ -27,37 +26,36 @@ import {
   type SpeedUpCancelParams,
 } from '../ActivityList/useUnifiedTxActions';
 /* eslint-enable import-x/no-restricted-paths */
-import { PerpsConnectionProvider } from '../../UI/Perps/providers/PerpsConnectionProvider';
-import { PerpsStreamProvider } from '../../UI/Perps/providers/PerpsStreamManager';
 import { usePerpsDetailsItem } from './templates/Perps/usePerpsDetailsItem';
-import { usePredictDetailsItem } from './templates/PredictDetails/usePredictDetailsItem';
+import { usePredictActivityDetailsItem } from '../../UI/PredictNext';
 import { ActivityDetailsSelectorsIDs } from './ActivityDetails.testIds';
 import type { ActivityDetailsParams } from './ActivityDetails.types';
 import { useActivityDetailsItem } from './hooks/useActivityDetailsItem';
 import { useLocalTransactionMeta } from './hooks/useLocalTransactionMeta';
 import { ActivityDetailsPendingBanner } from './components/ActivityDetailsPendingBanner';
 import { TemplateLoader } from './templates/TemplateLoader';
-
-function ActivityDetailsProviders({ children }: { children: ReactNode }) {
-  return (
-    <PerpsConnectionProvider suppressErrorView>
-      <PerpsStreamProvider>{children}</PerpsStreamProvider>
-    </PerpsConnectionProvider>
-  );
-}
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 function ActivityDetailsScreen() {
-  const { chainId, txIdentifier } = useParams<ActivityDetailsParams>();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { chainId, txIdentifier, activityKind } =
+    useParams<ActivityDetailsParams>();
   const { item: perpsItem, isLoading: isPerpsLoading } = usePerpsDetailsItem(
     txIdentifier,
     chainId,
+    activityKind,
   );
   const { item: activityItem, isFetching: isActivityFetching } =
     useActivityDetailsItem(txIdentifier, chainId, {
       fetchByHash: !perpsItem && !isPerpsLoading,
     });
   const { item: predictItem, isLoading: isPredictLoading } =
-    usePredictDetailsItem(activityItem ? undefined : txIdentifier, chainId);
+    usePredictActivityDetailsItem(
+      activityItem ? undefined : txIdentifier,
+      chainId,
+    );
   const item = perpsItem ?? activityItem ?? predictItem;
   const waiting = Boolean(
     isPerpsLoading || isPredictLoading || (!item && isActivityFetching),
@@ -137,8 +135,10 @@ function ActivityDetailsScreen() {
       style={tw.style('flex-1 bg-default')}
       testID={ActivityDetailsSelectorsIDs.SCREEN}
     >
-      <Box twClassName="flex-1 bg-default">
-        <HeaderStandard
+      <Box className="flex-1 bg-default">
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           testID={ActivityDetailsSelectorsIDs.HEADER}
           includesTopInset
           title={title}
@@ -168,7 +168,7 @@ function ActivityDetailsScreen() {
             <TemplateLoader item={item} />
           </ScrollView>
         ) : waiting ? null : (
-          <Box twClassName="flex-1 items-center justify-center p-4">
+          <Box className="flex-1 items-center justify-center p-4">
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
@@ -200,10 +200,4 @@ function ActivityDetailsScreen() {
   );
 }
 
-const ActivityDetails = () => (
-  <ActivityDetailsProviders>
-    <ActivityDetailsScreen />
-  </ActivityDetailsProviders>
-);
-
-export default ActivityDetails;
+export default ActivityDetailsScreen;

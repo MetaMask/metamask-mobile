@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet } from 'react-native';
 import {
+  AvatarIcon,
+  AvatarIconSeverity,
+  AvatarIconSize,
   Box,
   Text,
   TextVariant,
@@ -8,6 +11,7 @@ import {
   FontWeight,
   BoxFlexDirection,
   BoxAlignItems,
+  IconName,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { Trade } from '@metamask/social-controllers';
@@ -15,13 +19,10 @@ import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, playImpact } from '../../../../../util/haptics';
 import {
   formatUsd,
+  formatTradeDate,
   formatTradeTime,
 } from '../../../../UI/SocialFeed/utils/formatters';
-import PerpBadges from '../../components/PerpBadges';
-import {
-  getPerpTradeDirection,
-  isPerpTrade,
-} from '../../../../UI/SocialFeed/utils/perp';
+import { isPerpTrade } from '../../../../UI/SocialFeed/utils/perp';
 import {
   getTradeActionI18nKey,
   type TradeAction,
@@ -42,6 +43,18 @@ export interface TradeRowProps {
   action?: TradeAction;
   traderImageUrl?: string;
   traderAddress?: string;
+  traderProfileId?: string;
+  /**
+   * Replaces the trader photo with a plus or minus avatar. Plus when this fill
+   * adds to the position, minus when it leaves it, matching the amount's color.
+   */
+  showValueAvatar?: boolean;
+  /**
+   * Shows the full date with the time (`Jun 16 at 11:38 am`), as the profile's
+   * position rows do. Off by default: the trades list puts the day in a section
+   * header, so its rows only need the clock time.
+   */
+  showFullDate?: boolean;
   /** When provided, the row is tappable (e.g. to focus the chart on this trade). */
   onPress?: (trade: Trade) => void;
   /**
@@ -56,6 +69,9 @@ const TradeRow: React.FC<TradeRowProps> = ({
   action,
   traderImageUrl,
   traderAddress,
+  traderProfileId,
+  showValueAvatar = false,
+  showFullDate = false,
   onPress,
   isEmphasized = false,
 }) => {
@@ -76,7 +92,6 @@ const TradeRow: React.FC<TradeRowProps> = ({
 
   const isEntry = trade.intent === 'enter';
   const isPerp = isPerpTrade(trade);
-  const perpDirection = getPerpTradeDirection(trade);
 
   const actionLabel = strings(
     getTradeActionI18nKey('trader_position', isPerp, action),
@@ -110,20 +125,32 @@ const TradeRow: React.FC<TradeRowProps> = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="px-4 py-3"
+        className="px-4 py-3"
       >
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={4}
-          twClassName="flex-1 min-w-0 mr-3"
+          className="mr-3 min-w-0 flex-1"
         >
-          <TraderAvatar
-            imageUrl={traderImageUrl}
-            address={traderAddress}
-            size={AVATAR_SIZE}
-          />
-          <Box twClassName="flex-1 min-w-0">
+          {showValueAvatar ? (
+            <AvatarIcon
+              iconName={isEntry ? IconName.Add : IconName.Minus}
+              severity={
+                isEntry ? AvatarIconSeverity.Success : AvatarIconSeverity.Danger
+              }
+              size={AvatarIconSize.Lg}
+              testID={`trade-row-value-avatar-${trade.transactionHash}`}
+            />
+          ) : (
+            <TraderAvatar
+              imageUrl={traderImageUrl}
+              address={traderAddress}
+              profileId={traderProfileId}
+              size={AVATAR_SIZE}
+            />
+          )}
+          <Box className="min-w-0 flex-1">
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
@@ -134,24 +161,19 @@ const TradeRow: React.FC<TradeRowProps> = ({
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextDefault}
                 numberOfLines={1}
-                twClassName="shrink"
+                className="shrink"
               >
                 {actionLabel}
               </Text>
-              {perpDirection ? (
-                <PerpBadges
-                  direction={perpDirection}
-                  leverage={trade.perpLeverage}
-                  testID={`trade-row-perp-badges-${trade.transactionHash}`}
-                />
-              ) : null}
             </Box>
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               numberOfLines={1}
             >
-              {formatTradeTime(trade.timestamp)}
+              {showFullDate
+                ? formatTradeDate(trade.timestamp)
+                : formatTradeTime(trade.timestamp)}
             </Text>
           </Box>
         </Box>
@@ -160,9 +182,7 @@ const TradeRow: React.FC<TradeRowProps> = ({
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
-            twClassName={
-              isEntry ? 'text-success-default' : 'text-error-default'
-            }
+            className={isEntry ? 'text-success-default' : 'text-error-default'}
           >
             {formatUsd(
               isEntry ? Math.abs(trade.usdCost) : -Math.abs(trade.usdCost),

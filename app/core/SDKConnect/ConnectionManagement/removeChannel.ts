@@ -1,4 +1,3 @@
-import { PermissionController } from '@metamask/permission-controller';
 import {
   removeApprovedHost,
   removeConnection,
@@ -8,6 +7,8 @@ import AppConstants from '../../../core/AppConstants';
 import Engine from '../../Engine';
 import SDKConnect from '../SDKConnect';
 import DevLogger from '../utils/DevLogger';
+import { rejectChannelApprovals } from '../utils/rejectChannelApprovals.util';
+import { revokeChannelPermissions } from '../utils/revokeChannelPermissions.util';
 
 async function removeChannel({
   channelId,
@@ -29,6 +30,20 @@ async function removeChannel({
     }`,
   );
 
+  // Revoke before any teardown so a failed revoke leaves the channel intact
+  // and the caller can retry.
+  if (engine) {
+    try {
+      revokeChannelPermissions(channelId);
+    } catch (error) {
+      DevLogger.log(
+        `SDKConnect::removeChannel channelId=${channelId} failed to revoke permissions`,
+        error,
+      );
+      return false;
+    }
+  }
+
   if (isDappConnection) {
     // Android SDK disabled for security reasons (pm-security #532, #534)
     instance.state.deeplinkingService?.removeConnection(channelId);
@@ -36,23 +51,29 @@ async function removeChannel({
 
   if (instance.state.connected[channelId]) {
     try {
-      const terminated = await instance.state.connected[
-        channelId
-      ].removeConnection({
+      await instance.state.connected[channelId].removeConnection({
         terminate: true,
         context: 'SDKConnect::removeChannel',
       });
-      if (!terminated) {
-        DevLogger.log(
-          `SDKConnect::removeChannel channelId=${channelId} terminated=${terminated} try again later`,
-        );
-        // don't delete channel, try again later
-        return terminated;
-      }
     } catch (err) {
+      // A failed remote close does not keep the session.
       console.error(`Can't remove connection ${channelId}`, err);
     }
   }
+
+  // The dApp can still send requests until the socket closes. Reject any
+  // prompt it raised after the revoke so it cannot regain permissions.
+  if (engine) {
+    try {
+      rejectChannelApprovals(channelId);
+    } catch (error) {
+      DevLogger.log(
+        `SDKConnect::removeChannel channelId=${channelId} failed to reject pending approvals`,
+        error,
+      );
+    }
+  }
+
   delete instance.state.connected[channelId];
   delete instance.state.connections[channelId];
   delete instance.state.approvedHosts[
@@ -67,19 +88,6 @@ async function removeChannel({
   store.dispatch(removeApprovedHost(channelId));
 
   delete instance.state.connecting[channelId];
-  if (engine) {
-    // Remove matching permissions from controller
-    const permissionsController = (
-      engine.context as {
-        // TODO: Replace "any" with type
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        PermissionController: PermissionController<any, any>;
-      }
-    ).PermissionController;
-    if (permissionsController.getPermissions(channelId)) {
-      permissionsController.revokeAllPermissions(channelId);
-    }
-  }
 
   return true;
 }

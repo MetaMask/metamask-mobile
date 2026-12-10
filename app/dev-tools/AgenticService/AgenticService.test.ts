@@ -12,6 +12,8 @@ import AgenticService, {
   type ReactDevToolsHook,
 } from './AgenticService';
 import Engine from '../../core/Engine';
+import ReactQueryService from '../../core/ReactQueryService';
+import { MoneyAccountBalanceServiceQueryKeys } from '../../components/UI/Money/queryKeys';
 import { emitStepHud } from './AgentStepHud';
 import { BottomSheet as DesignSystemBottomSheet } from '@metamask/design-system-react-native';
 import ComponentLibraryBottomSheet from '../../component-library/components/BottomSheets/BottomSheet';
@@ -128,8 +130,18 @@ jest.mock('../../core/Engine', () => ({
     PerpsController: {
       markTutorialCompleted: jest.fn(),
       getPositions: jest.fn().mockResolvedValue([]),
+      subscribeToPositions: jest.fn(),
+    },
+    ProfileController: {
+      state: { profile: undefined },
+      update: jest.fn(),
+    },
+    RemoteFeatureFlagController: {
+      setFlagOverride: jest.fn(),
+      removeFlagOverride: jest.fn(),
     },
   },
+  controllerMessenger: { call: jest.fn() },
   setSelectedAddress: jest.fn(),
   setAccountLabel: jest.fn(),
 }));
@@ -153,9 +165,19 @@ jest.mock('../../components/UI/Perps/services/PerpsConnectionManager', () => ({
   },
 }));
 
+const mockPositionsStream = {
+  disconnect: jest.fn(),
+  setAccountContext: jest.fn(),
+  seedCache: jest.fn(),
+  publish: jest.fn(),
+  clearCache: jest.fn(),
+  reconnect: jest.fn(),
+};
+
 jest.mock('../../components/UI/Perps/providers/PerpsStreamManager', () => ({
   getStreamManagerInstance: () => ({
     clearAllChannels: (...args: unknown[]) => mockClearAllChannels(...args),
+    positions: mockPositionsStream,
   }),
 }));
 
@@ -228,7 +250,7 @@ jest.mock('../../store/storage-wrapper', () => {
 jest.mock('../../constants/storage', () => ({
   OPTIN_META_METRICS_UI_SEEN: 'optin_meta_metrics_ui_seen',
   PERPS_GTM_MODAL_SHOWN: 'perps_gtm',
-  REWARDS_GTM_MODAL_SHOWN: 'rewards_gtm',
+  PUSH_PRE_PROMPT_SHOWN: 'push_pre_prompt',
 }));
 jest.mock('../../util/analytics/analytics', () => ({
   analytics: {
@@ -396,6 +418,65 @@ function sharedOffscreenDescendant(
   target.return = alternate;
   installCurrentFiberRoot(root);
   return { root, committed, alternate };
+}
+
+type Frame = [number, number, number, number];
+interface NativeFrame {
+  [key: string]: unknown;
+  measureInWindow: jest.Mock<
+    void,
+    [(x: number, y: number, width: number, height: number) => void]
+  >;
+}
+// Native instances the mocked Fabric renderer hands out per host fiber.
+const nativeInstances = new WeakMap<FiberNode, NativeFrame>();
+
+function nativeFrame(frame: Frame): NativeFrame {
+  return { measureInWindow: jest.fn((callback) => callback(...frame)) };
+}
+
+function nativeOf(fiber: FiberNode): NativeFrame {
+  const native = nativeInstances.get(fiber);
+  if (!native) throw new Error('Host has no native instance');
+  return native;
+}
+
+function link(parent: FiberNode, children: FiberNode[]): FiberNode {
+  parent.child = children[0] ?? null;
+  children.forEach((child, index) => {
+    child.return = parent;
+    child.sibling = children[index + 1] ?? null;
+  });
+  return parent;
+}
+
+/** HostText fibers store their string as memoizedProps. */
+function hostText(text: string): FiberNode {
+  return Object.assign(makeFiber(), { tag: 6, memoizedProps: text });
+}
+
+/**
+ * Fabric host fiber. Its public instance stays null until a ref asks for it,
+ * as for most Text hosts; `hasRef` models a host whose ref already created it.
+ */
+function makeFabricHost(
+  type: string,
+  frame: Frame | null,
+  children: FiberNode[] = [],
+  hasRef = false,
+): FiberNode {
+  const native = frame ? nativeFrame(frame) : null;
+  const fiber = link(
+    {
+      ...makeFiber(),
+      tag: 5,
+      type,
+      stateNode: { canonical: { publicInstance: hasRef ? native : null } },
+    },
+    children,
+  );
+  if (native) nativeInstances.set(fiber, native);
+  return fiber;
 }
 
 function resetMockAccountState() {
@@ -862,6 +943,33 @@ describe('AgenticService.install', () => {
     expect(bridge().getState()).toEqual({});
   });
 
+  it('seedMoneyBalance writes the Money balance query cache', () => {
+    const setQueryData = jest.spyOn(
+      ReactQueryService.queryClient,
+      'setQueryData',
+    );
+
+    const result = bridge().seedMoneyBalance({
+      address: '0x0000000000000000000000000000000000000001',
+      totalBalance: '1234560000',
+    });
+
+    expect(setQueryData).toHaveBeenCalledWith(
+      [
+        MoneyAccountBalanceServiceQueryKeys.FETCH_BALANCE_WITH_FALLBACK,
+        '0x0000000000000000000000000000000000000001',
+      ],
+      {
+        totalBalance: '1234560000',
+        musdBalance: '1234560000',
+        vmusdValueInMusd: '0',
+        source: 'api',
+        usedFallback: false,
+      },
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it('reads detached Perps observations without controller or stream operations', () => {
     const snapshot = bridge().readPerpsUiObservations();
     snapshot.submissions.push({} as (typeof snapshot.submissions)[number]);
@@ -1010,10 +1118,63 @@ describe('AgenticService.install', () => {
         routes: [{ key: 'onboarding-sheet' }, { key: 'terms-webview' }],
       } as unknown as ReturnType<typeof mockNavRef.getRootState>);
 
-      bridge().showStep({ id: 'run 1/1', intent: 'Terms of use' });
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Terms of use',
+      });
 
+      expect(result).toEqual({ ok: true, placement: 'bottom' });
       expect(mockEmit).toHaveBeenLastCalledWith(
         expect.objectContaining({ placement: 'bottom' }),
+      );
+    });
+
+    it('honors an explicit top placement even when no bottom sheet is shown', () => {
+      installFiberHook(makeFiber({}));
+
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Capture bottom list rows unobstructed',
+        placement: 'top',
+      });
+
+      expect(result).toEqual({ ok: true, placement: 'top' });
+      expect(mockEmit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ placement: 'top' }),
+      );
+    });
+
+    it('honors an explicit bottom placement even when a bottom sheet is shown', () => {
+      installFiberHook(
+        makeFiber({ child: makeFiber({ type: DesignSystemBottomSheet }) }),
+      );
+
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Keep HUD at bottom for top-banner capture',
+        placement: 'bottom',
+      });
+
+      expect(result).toEqual({ ok: true, placement: 'bottom' });
+      expect(mockEmit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ placement: 'bottom' }),
+      );
+    });
+
+    it('falls back to bottom-sheet auto placement when placement is invalid at runtime', () => {
+      installFiberHook(
+        makeFiber({ child: makeFiber({ type: DesignSystemBottomSheet }) }),
+      );
+
+      const result = bridge().showStep({
+        id: 'run 1/1',
+        intent: 'Fallback on unknown placement',
+        placement: 'middle' as 'top',
+      });
+
+      expect(result).toEqual({ ok: true, placement: 'top' });
+      expect(mockEmit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ placement: 'top' }),
       );
     });
 
@@ -1021,6 +1182,236 @@ describe('AgenticService.install', () => {
       bridge().hideStep();
 
       expect(mockEmit).toHaveBeenCalledWith(null);
+    });
+  });
+
+  describe('mockPostToFeedProof / clearPostToFeedProof', () => {
+    const PROOF_ADDRESS = '0xabc';
+    const messenger = () =>
+      MockEngine.controllerMessenger as unknown as {
+        call: (...args: unknown[]) => unknown;
+      };
+    const perps = () =>
+      MockEngine.context.PerpsController as unknown as {
+        subscribeToPositions: unknown;
+      };
+    const profile = () =>
+      MockEngine.context.ProfileController as unknown as {
+        state?: { profile: unknown };
+        update: jest.Mock;
+      };
+    const flags = () =>
+      MockEngine.context.RemoteFeatureFlagController as unknown as {
+        setFlagOverride?: jest.Mock;
+        removeFlagOverride?: jest.Mock;
+      };
+    const originalCall = jest.fn().mockResolvedValue('original');
+    const originalSubscribe = jest.fn();
+    const previousProfile = { profileId: 'previous' };
+    // Restored functions are bound copies, so check where calls end up.
+    const expectUnpatched = () => {
+      originalCall.mockClear();
+      originalSubscribe.mockClear();
+      messenger().call('SocialService:fetchOpenPositions');
+      (perps().subscribeToPositions as () => void)();
+      expect(originalCall).toHaveBeenCalledWith(
+        'SocialService:fetchOpenPositions',
+      );
+      expect(originalSubscribe).toHaveBeenCalledTimes(1);
+    };
+
+    beforeEach(() => {
+      messenger().call = originalCall;
+      perps().subscribeToPositions = originalSubscribe;
+      profile().state = { profile: previousProfile };
+      profile().update = jest.fn();
+      flags().setFlagOverride = jest.fn();
+      flags().removeFlagOverride = jest.fn();
+      jest
+        .mocked(MockEngine.context.AccountsController.getSelectedAccount)
+        .mockReturnValue({ id: 'acc-1', address: PROOF_ADDRESS } as never);
+    });
+
+    afterEach(() => {
+      bridge().clearPostToFeedProof();
+    });
+
+    it('seeds an ETH long and enables the social flags for the selected account', () => {
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: true,
+        address: PROOF_ADDRESS,
+      });
+
+      expect(flags().setFlagOverride).toHaveBeenCalledWith(
+        'perpsSocialEnabled',
+        { enabled: true, minimumVersion: '0.0.0' },
+      );
+      expect(flags().setFlagOverride).toHaveBeenCalledWith(
+        'socialAiTSA1122AbtestSocialBundleV1',
+        'treatment',
+      );
+      expect(profile().update).toHaveBeenCalledTimes(1);
+      expect(mockPositionsStream.setAccountContext).toHaveBeenCalledWith(
+        PROOF_ADDRESS,
+      );
+      expect(mockPositionsStream.seedCache).toHaveBeenCalledWith('positions', [
+        expect.objectContaining({ symbol: 'ETH', size: '1' }),
+      ]);
+      expect(mockPositionsStream.publish).toHaveBeenCalledTimes(1);
+    });
+
+    it('links the proof profile to the selected account', () => {
+      bridge().mockPostToFeedProof();
+
+      const recipe = profile().update.mock.calls[0][0] as (state: {
+        profile: unknown;
+      }) => void;
+      const state: { profile: unknown } = { profile: undefined };
+      recipe(state);
+
+      expect(state.profile).toEqual(
+        expect.objectContaining({
+          linkedAddresses: [`eip155:1:${PROOF_ADDRESS}`],
+        }),
+      );
+    });
+
+    it('returns an empty open-position index on the first fetch and the long afterwards', async () => {
+      bridge().mockPostToFeedProof();
+
+      const first = await messenger().call('SocialService:fetchOpenPositions');
+      const second = await messenger().call('SocialService:fetchOpenPositions');
+
+      expect(first).toEqual({
+        positions: [],
+        pagination: { hasMore: false },
+      });
+      expect(second).toEqual({
+        positions: [expect.objectContaining({ tokenSymbol: 'ETH' })],
+        pagination: { hasMore: false },
+      });
+    });
+
+    it('returns no closed positions and forwards other messenger actions', async () => {
+      bridge().mockPostToFeedProof();
+
+      await expect(
+        messenger().call('SocialService:fetchClosedPositions'),
+      ).resolves.toEqual({ positions: [], pagination: { hasMore: false } });
+      await expect(messenger().call('Other:action', 'arg')).resolves.toBe(
+        'original',
+      );
+      expect(originalCall).toHaveBeenCalledWith('Other:action', 'arg');
+    });
+
+    it('stops the positions subscription from reaching the exchange', () => {
+      bridge().mockPostToFeedProof();
+
+      const unsubscribe = (perps().subscribeToPositions as () => () => void)();
+
+      expect(unsubscribe()).toBeUndefined();
+      expect(originalSubscribe).not.toHaveBeenCalled();
+    });
+
+    it('restores the patched controllers and resets the positions stream on clear', () => {
+      bridge().mockPostToFeedProof();
+
+      expect(bridge().clearPostToFeedProof()).toEqual({ ok: true });
+
+      expectUnpatched();
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'perpsSocialEnabled',
+      );
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'socialAiTSA1122AbtestSocialBundleV1',
+      );
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'aiSocialLeaderboardEnabled',
+      );
+      const restoreRecipe = profile().update.mock.calls[1][0] as (state: {
+        profile: unknown;
+      }) => void;
+      const state: { profile: unknown } = { profile: undefined };
+      restoreRecipe(state);
+      expect(state.profile).toBe(previousProfile);
+      expect(mockPositionsStream.clearCache).toHaveBeenCalledTimes(1);
+      expect(mockPositionsStream.reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing on clear when no proof is installed', () => {
+      expect(bridge().clearPostToFeedProof()).toEqual({ ok: true });
+
+      expect(mockPositionsStream.clearCache).not.toHaveBeenCalled();
+      expect(mockPositionsStream.reconnect).not.toHaveBeenCalled();
+    });
+
+    it('replaces an earlier proof instead of stacking patches', async () => {
+      bridge().mockPostToFeedProof();
+      bridge().mockPostToFeedProof();
+      bridge().clearPostToFeedProof();
+
+      expectUnpatched();
+    });
+
+    it('reports an error without patching when there is no selected account', () => {
+      jest
+        .mocked(MockEngine.context.AccountsController.getSelectedAccount)
+        .mockReturnValue(undefined as never);
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'No selected account',
+      });
+      expectUnpatched();
+    });
+
+    it('reports an error without patching when feature flag overrides are unavailable', () => {
+      flags().setFlagOverride = undefined;
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'Feature flag overrides are unavailable',
+      });
+      expectUnpatched();
+    });
+
+    it('reports an error without patching when the profile cannot be updated', () => {
+      (profile() as { update: unknown }).update = undefined;
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'ProfileController.update is unavailable',
+      });
+      expectUnpatched();
+    });
+
+    it('rolls every patch back when setup fails part way', () => {
+      mockPositionsStream.publish.mockImplementationOnce(() => {
+        throw new Error('publish failed');
+      });
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'publish failed',
+      });
+
+      expectUnpatched();
+      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
+        'perpsSocialEnabled',
+      );
+      expect(mockPositionsStream.clearCache).toHaveBeenCalledTimes(1);
+    });
+
+    it('rolls back with a string error when setup throws a non-Error', () => {
+      mockPositionsStream.publish.mockImplementationOnce(() => {
+        const reason: unknown = 'plain failure';
+        throw reason;
+      });
+
+      expect(bridge().mockPostToFeedProof()).toEqual({
+        ok: false,
+        error: 'plain failure',
+      });
     });
   });
 
@@ -2263,6 +2654,335 @@ describe('AgenticService.install', () => {
     });
   });
 
+  describe('viewport query on Fabric text leaves', () => {
+    // Jest's Dimensions mock reports a 750x1334 window.
+    const SCROLL_FRAME: Frame = [0, 126, 750, 1000];
+    const VALUE_ID = 'position-card-return-value';
+
+    // The Fabric renderer creates a host's public instance on demand.
+    let mockGetPublicInstance: jest.SpyInstance;
+
+    beforeEach(() => {
+      mockGetPublicInstance = jest
+        .spyOn(
+          jest.requireMock<{
+            getPublicInstanceFromInternalInstanceHandle: (
+              fiber: FiberNode,
+            ) => unknown;
+          }>('react-native/Libraries/ReactNative/RendererProxy'),
+          'getPublicInstanceFromInternalInstanceHandle',
+        )
+        .mockImplementation(
+          (fiber: FiberNode) => nativeInstances.get(fiber) ?? null,
+        );
+    });
+
+    afterEach(() => {
+      mockGetPublicInstance.mockRestore();
+      jest.useRealTimers();
+    });
+
+    function installReturnCard({
+      valueFrame,
+      cardFrame = [16, 640, 718, 80],
+      value = '+0.12%',
+      ownerType = 'RCTText',
+    }: {
+      valueFrame: Frame | null;
+      cardFrame?: Frame;
+      value?: string;
+      ownerType?: string;
+    }) {
+      const label = makeFabricHost(
+        'RCTText',
+        [16, 640, 157, 22],
+        [hostText('Return')],
+      );
+      const valueLeaf = hostText(value);
+      const valueOwner = makeFabricHost(ownerType, valueFrame, [valueLeaf]);
+      const valueComponent = link(makeFiber({ testID: VALUE_ID }), [
+        valueOwner,
+      ]);
+      const card = makeFabricHost('RCTView', cardFrame, [
+        label,
+        valueComponent,
+      ]);
+      card.memoizedProps = { testID: 'position-card-return' };
+      const scroll = makeFabricHost(
+        'RCTScrollView',
+        SCROLL_FRAME,
+        [card],
+        true,
+      );
+      installFiberHook(link(makeFiber(), [scroll]));
+      return { valueLeaf, valueOwner, scroll };
+    }
+
+    it.each([{ testId: VALUE_ID }, { textContains: '+0.12%' }])(
+      'reports an off-screen value hidden while its scroll ancestor is visible for %j',
+      async (query) => {
+        installReturnCard({ valueFrame: [217, -139, 157, 24] });
+
+        const result = await bridge().queryUiTarget({
+          ...query,
+          visibility: 'viewport',
+        });
+
+        expect(result).toMatchObject({
+          present: true,
+          visible: false,
+          rect: { x: 217, y: -139, width: 157, height: 24 },
+        });
+      },
+    );
+
+    it.each([{ testId: VALUE_ID }, { textContains: '+0.12%' }])(
+      'reports an on-screen value visible from its own text frame for %j',
+      async (query) => {
+        installReturnCard({ valueFrame: [217, 661, 157, 24] });
+
+        const result = await bridge().queryUiTarget({
+          ...query,
+          visibility: 'viewport',
+        });
+
+        expect(result).toMatchObject({
+          present: true,
+          visible: true,
+          rect: { x: 217, y: 661, width: 157, height: 24 },
+        });
+      },
+    );
+
+    it('measures nested text through its paragraph owner', async () => {
+      const leaf = hostText('0.12');
+      const span = makeFabricHost('RCTVirtualText', null, [leaf]);
+      const paragraph = makeFabricHost(
+        'RCTText',
+        [217, 661, 157, 24],
+        [link(makeFiber(), [span])],
+      );
+      const scroll = makeFabricHost(
+        'RCTScrollView',
+        SCROLL_FRAME,
+        [paragraph],
+        true,
+      );
+      installFiberHook(link(makeFiber(), [scroll]));
+
+      const result = await bridge().queryUiTarget({
+        textContains: '0.12',
+        visibility: 'viewport',
+      });
+
+      expect(result).toMatchObject({
+        visible: true,
+        rect: { x: 217, y: 661, width: 157, height: 24 },
+      });
+    });
+
+    it('measures a nested span testID through its paragraph owner', async () => {
+      const span = makeFabricHost(
+        'RCTVirtualText',
+        [0, 0, 0, 0],
+        [hostText('0.12')],
+      );
+      const spanComponent = link(makeFiber({ testID: 'nested-value' }), [span]);
+      const paragraph = makeFabricHost(
+        'RCTText',
+        [217, 661, 157, 24],
+        [spanComponent],
+      );
+      const scroll = makeFabricHost(
+        'RCTScrollView',
+        SCROLL_FRAME,
+        [paragraph],
+        true,
+      );
+      installFiberHook(link(makeFiber(), [scroll]));
+
+      const result = await bridge().queryUiTarget({
+        testId: 'nested-value',
+        visibility: 'viewport',
+      });
+
+      expect(result).toMatchObject({
+        visible: true,
+        rect: { x: 217, y: 661, width: 157, height: 24 },
+      });
+      expect(nativeOf(span).measureInWindow).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['under the scroll top', [217, 100, 157, 24]],
+      ['partly past the scroll bottom', [217, 1110, 157, 24]],
+    ] as const)(
+      'reports a value clipped %s as not visible',
+      async (_case, valueFrame) => {
+        installReturnCard({ valueFrame: [...valueFrame] });
+
+        const result = await bridge().queryUiTarget({
+          testId: VALUE_ID,
+          visibility: 'viewport',
+        });
+
+        expect(result.visible).toBe(false);
+      },
+    );
+
+    it.each([
+      ['without a native instance', { valueFrame: null }],
+      [
+        'outside a text paragraph',
+        { valueFrame: [217, 661, 157, 24], ownerType: 'RCTView' },
+      ],
+    ] as const)(
+      'fails closed for a text leaf %s instead of using its ancestors',
+      async (_case, card) => {
+        const { scroll } = installReturnCard({
+          ...card,
+          valueFrame: card.valueFrame ? [...card.valueFrame] : null,
+        });
+
+        const result = await bridge().queryUiTarget({
+          textContains: '+0.12%',
+          visibility: 'viewport',
+        });
+
+        expect(result.present).toBe(true);
+        expect(result.visible).toBe(false);
+        expect(result.rect).toBeUndefined();
+        expect(result.error).toMatch(/native frame/);
+        expect(nativeOf(scroll).measureInWindow).not.toHaveBeenCalled();
+      },
+    );
+
+    it('fails closed when the text measurement never reports a frame', async () => {
+      jest.useFakeTimers();
+      const { valueOwner } = installReturnCard({
+        valueFrame: [217, 661, 157, 24],
+      });
+      const silent = { measureInWindow: jest.fn() };
+      mockGetPublicInstance.mockImplementation((fiber: FiberNode) =>
+        fiber === valueOwner ? silent : null,
+      );
+
+      const pending = bridge().queryUiTarget({
+        testId: VALUE_ID,
+        visibility: 'viewport',
+      });
+      await jest.advanceTimersByTimeAsync(2500);
+      const result = await pending;
+
+      expect(result.visible).toBe(false);
+      expect(result.error).toMatch(/no frame/);
+    });
+
+    it.each([
+      [[217, -139, 157, 24], [217, 661, 157, 24], true],
+      [[217, -139, 157, 24], [217, 1400, 157, 24], false],
+    ] as const)(
+      'judges duplicate text by each leaf frame (%j, %j)',
+      async (first, second, visible) => {
+        const leaves = [first, second].map((frame) =>
+          makeFabricHost('RCTText', [...frame], [hostText('Return')]),
+        );
+        const scroll = makeFabricHost(
+          'RCTScrollView',
+          SCROLL_FRAME,
+          leaves,
+          true,
+        );
+        installFiberHook(link(makeFiber(), [scroll]));
+
+        const result = await bridge().queryUiTarget({
+          textContains: 'Return',
+          visibility: 'viewport',
+        });
+
+        expect(result.visible).toBe(visible);
+        if (visible) {
+          expect(result.rect).toEqual({
+            x: 217,
+            y: 661,
+            width: 157,
+            height: 24,
+          });
+        }
+      },
+    );
+
+    it.each(['replaced', 'detached'])(
+      'refuses a text frame when its owner is %s during measurement',
+      async (change) => {
+        const held = holdNativeMeasurement();
+        const { valueOwner } = installReturnCard({
+          valueFrame: [217, 661, 157, 24],
+        });
+        mockGetPublicInstance.mockImplementation((fiber: FiberNode) =>
+          fiber === valueOwner ? held.stateNode : null,
+        );
+
+        const pending = bridge().queryUiTarget({
+          testId: VALUE_ID,
+          visibility: 'viewport',
+        });
+        if (change === 'replaced') {
+          valueOwner.stateNode = { canonical: { publicInstance: null } };
+          mockGetPublicInstance.mockImplementation((fiber: FiberNode) =>
+            fiber === valueOwner ? nativeFrame([217, 661, 157, 24]) : null,
+          );
+        } else {
+          installFiberHook(link(makeFiber(), []));
+        }
+        held.release();
+        const result = await pending;
+
+        expect(result.visible).toBe(false);
+        expect(result.rect).toBeUndefined();
+      },
+    );
+
+    it('keeps container ID waits on the container frame', async () => {
+      installReturnCard({
+        valueFrame: [217, 661, 157, 24],
+        cardFrame: [16, 1050, 718, 120],
+      });
+
+      const result = await bridge().queryUiTarget({
+        testId: 'position-card-return',
+        visibility: 'viewport',
+      });
+
+      expect(result).toMatchObject({
+        present: true,
+        visible: true,
+        rect: { x: 16, y: 1050, width: 718, height: 120 },
+      });
+    });
+
+    it('reads the Return label with its value and nothing for a hidden value', () => {
+      installReturnCard({ valueFrame: [217, 661, 157, 24] });
+      const options = { requiredLabels: ['Return'], maxTexts: 2 };
+
+      const texts = bridge().getAncestorTextsByTestId(VALUE_ID, options);
+      const value = bridge().getRowValue('Return', '^[+-]\\d+\\.\\d{2}%$', {
+        anchorTestId: VALUE_ID,
+        maxTexts: 2,
+      });
+      installReturnCard({ valueFrame: [217, 661, 157, 24], value: '••••••' });
+      const hiddenValue = bridge().getRowValue(
+        'Return',
+        '^[+-]\\d+\\.\\d{2}%$',
+        { anchorTestId: VALUE_ID, maxTexts: 2 },
+      );
+
+      expect(texts).toEqual(['Return', '+0.12%']);
+      expect(value).toBe('+0.12%');
+      expect(hiddenValue).toBeNull();
+    });
+  });
+
   describe('scrollView', () => {
     it('scrolls a ScrollView via scrollTo', () => {
       const scrollTo = jest.fn();
@@ -2590,7 +3310,7 @@ describe('AgenticService.install', () => {
       });
       expect(StorageWrapper.setItem).toHaveBeenCalledWith('perps_gtm', 'true');
       expect(StorageWrapper.setItem).toHaveBeenCalledWith(
-        'rewards_gtm',
+        'push_pre_prompt',
         'true',
       );
     });

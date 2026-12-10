@@ -9,6 +9,17 @@ describe('navigateToSocialV1Profile', () => {
     jest.clearAllMocks();
   });
 
+  it('opens the trader profile without asking for the Social terms', () => {
+    navigateToSocialV1Profile(navigation, { traderId: 'trader-1' });
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.V1_PROFILE,
+      expect.objectContaining({ traderId: 'trader-1' }),
+      {},
+    );
+  });
+
   it('opens the V1 profile without params for the signed-in viewer', () => {
     navigateToSocialV1Profile(navigation, {
       traderId: 'current-user',

@@ -5,7 +5,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   Box,
   ButtonsAlignment,
   ButtonSize,
@@ -21,8 +20,14 @@ import {
   COHORT_LABEL_KEY,
   COHORT_OPTIONS_FOLLOWING,
   COHORT_OPTIONS_LEADERBOARD,
-  COHORT_OPTIONS_LIVE_TRADES,
+  COHORT_OPTIONS_LIVE,
   MARKET_CAP_RANGE,
+  MIN_POSITION_SIZE_LABEL_KEY,
+  MIN_POSITION_SIZE_OPTIONS,
+  MIN_WIN_RATE_LABEL_KEY,
+  MIN_WIN_RATE_OPTIONS,
+  POSITION_STATUS_LABEL_KEY,
+  POSITION_STATUS_OPTIONS,
   TIMEFRAME_LABEL_KEY,
   TIMEFRAME_OPTIONS,
   TYPE_LABEL_KEY,
@@ -35,9 +40,14 @@ import {
   SocialFiltersBottomSheetSelectorsIDs,
   getFilterRangeTestId,
 } from './SocialFiltersBottomSheet.testIds';
-import FilterChipSection from './sections/FilterChipSection';
+import FilterChipSection, {
+  type FilterChipOption,
+} from './sections/FilterChipSection';
 import FilterRangeSection from './sections/FilterRangeSection';
 import type {
+  SocialFilterMinPositionSize,
+  SocialFilterMinWinRate,
+  SocialFilterPositionStatus,
   SocialFilterTimeframe,
   SocialFilterType,
   SocialFilterVerification,
@@ -46,6 +56,9 @@ import type {
   SocialTraderCohort,
 } from './types';
 import type { SocialShellTab } from '../types';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const styles = StyleSheet.create({
   root: {
@@ -84,12 +97,39 @@ const formatMarketCapLabel = (value: SocialRangeFilter) =>
 const formatVolume24hLabel = (value: SocialRangeFilter) =>
   `$${value.min}M - $${value.max}M`;
 
+const toChipOptions = <T extends string>(
+  ids: readonly T[],
+  labelKeys: Record<T, string>,
+): FilterChipOption<T>[] => ids.map((id) => ({ id, labelKey: labelKeys[id] }));
+
+const TYPE_CHIP_OPTIONS = toChipOptions(TYPE_OPTIONS, TYPE_LABEL_KEY);
+const POSITION_STATUS_CHIP_OPTIONS = toChipOptions(
+  POSITION_STATUS_OPTIONS,
+  POSITION_STATUS_LABEL_KEY,
+);
+const MIN_WIN_RATE_CHIP_OPTIONS = toChipOptions(
+  MIN_WIN_RATE_OPTIONS,
+  MIN_WIN_RATE_LABEL_KEY,
+);
+const MIN_POSITION_SIZE_CHIP_OPTIONS = toChipOptions(
+  MIN_POSITION_SIZE_OPTIONS,
+  MIN_POSITION_SIZE_LABEL_KEY,
+);
+const VERIFICATION_CHIP_OPTIONS = toChipOptions(
+  VERIFICATION_OPTIONS,
+  VERIFICATION_LABEL_KEY,
+);
+const TIMEFRAME_CHIP_OPTIONS = toChipOptions(
+  TIMEFRAME_OPTIONS,
+  TIMEFRAME_LABEL_KEY,
+);
+
 const cohortOptionsForTab = (tab: SocialShellTab): SocialTraderCohort[] => {
   if (tab === 'leaderboard') {
     return COHORT_OPTIONS_LEADERBOARD;
   }
-  if (tab === 'liveTrades') {
-    return COHORT_OPTIONS_LIVE_TRADES;
+  if (tab === 'live') {
+    return COHORT_OPTIONS_LIVE;
   }
   return COHORT_OPTIONS_FOLLOWING;
 };
@@ -105,28 +145,43 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
   onReset,
   onClose,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { colors } = useTheme();
 
+  const showType = tab !== 'leaderboard';
+  const showPositions = tab !== 'leaderboard';
+  const showMinWinRate = tab !== 'leaderboard';
+  const showMinPositionSize = tab !== 'leaderboard';
   const showTimeframe = tab === 'leaderboard';
-  const showMarketCap = tab !== 'leaderboard';
+  // Market cap is no longer offered on these sheets.
+  const showMarketCap = false;
   // TODO: show 24h volume once the feed / live payload (or API) carries token
   // 24h volume so the slider can filter rather than sit as chrome.
   const showVolume24h = false;
   // TODO: show Verification once posts/traders expose a real verified field.
   // The blue check on cards is mocked today.
   const showVerification = false;
-  const typeOptions = TYPE_OPTIONS;
-  const typeTitleKey =
-    tab === 'leaderboard'
-      ? 'social_leaderboard.shell.filters.section.asset_type'
-      : 'social_leaderboard.shell.filters.section.type';
   const cohortOptions = cohortOptionsForTab(tab);
-  // A lone All chip does not filter anything. Following is in that state
-  // once shrimp, dolphin, and whale are gone.
-  const showTraderCohort = cohortOptions.length > 1;
+  // Traders stays on Leaderboard. Following has only All, and Live no longer
+  // offers the section.
+  const showTraderCohort = tab === 'leaderboard';
 
   const handleTypeChange = useCallback(
     (next: string) => onChange({ type: next as SocialFilterType }),
+    [onChange],
+  );
+  const handlePositionStatusChange = useCallback(
+    (next: string) =>
+      onChange({ positionStatus: next as SocialFilterPositionStatus }),
+    [onChange],
+  );
+  const handleMinWinRateChange = useCallback(
+    (next: string) => onChange({ minWinRate: next as SocialFilterMinWinRate }),
+    [onChange],
+  );
+  const handleMinPositionSizeChange = useCallback(
+    (next: string) =>
+      onChange({ minPositionSize: next as SocialFilterMinPositionSize }),
     [onChange],
   );
   const handleCohortChange = useCallback(
@@ -151,37 +206,9 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
     [onChange],
   );
 
-  const typeOptionObjects = useMemo(
-    () =>
-      typeOptions.map((id) => ({
-        id,
-        labelKey: TYPE_LABEL_KEY[id],
-      })),
-    [typeOptions],
-  );
   const cohortOptionObjects = useMemo(
-    () =>
-      cohortOptions.map((id) => ({
-        id,
-        labelKey: COHORT_LABEL_KEY[id],
-      })),
+    () => toChipOptions(cohortOptions, COHORT_LABEL_KEY),
     [cohortOptions],
-  );
-  const verificationOptionObjects = useMemo(
-    () =>
-      VERIFICATION_OPTIONS.map((id) => ({
-        id,
-        labelKey: VERIFICATION_LABEL_KEY[id],
-      })),
-    [],
-  );
-  const timeframeOptions = useMemo(
-    () =>
-      TIMEFRAME_OPTIONS.map((id) => ({
-        id,
-        labelKey: TIMEFRAME_LABEL_KEY[id],
-      })),
-    [],
   );
 
   const applyButtonProps = useMemo(
@@ -221,7 +248,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
     >
       <SafeAreaProvider>
         <GestureHandlerRootView style={styles.root}>
-          <Box twClassName="absolute inset-0">
+          <Box className="absolute inset-0">
             <Pressable
               style={[
                 StyleSheet.absoluteFill,
@@ -236,29 +263,62 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
               onClose={onClose}
               testID={SocialFiltersBottomSheetSelectorsIDs.SHEET}
             >
-              <BottomSheetHeader
+              <BottomSheetHeaderGlass
+                isGlass={isGlassHeader}
                 onClose={onClose}
                 closeButtonProps={{
                   testID: SocialFiltersBottomSheetSelectorsIDs.CLOSE_BUTTON,
                 }}
               >
                 {strings('social_leaderboard.shell.filters.title')}
-              </BottomSheetHeader>
+              </BottomSheetHeaderGlass>
 
               <ScrollView>
-                <Box twClassName="px-4 pb-4 mb-4">
-                  <FilterChipSection<SocialFilterType>
-                    titleKey={typeTitleKey}
-                    options={typeOptionObjects}
-                    value={draft.type}
-                    onChange={handleTypeChange}
-                    testID="social-filters-type"
-                  />
+                <Box className="mb-4 px-4 pb-4">
+                  {showType ? (
+                    <FilterChipSection<SocialFilterType>
+                      titleKey="social_leaderboard.shell.filters.section.type"
+                      options={TYPE_CHIP_OPTIONS}
+                      value={draft.type}
+                      onChange={handleTypeChange}
+                      testID="social-filters-type"
+                    />
+                  ) : null}
+
+                  {showPositions ? (
+                    <FilterChipSection<SocialFilterPositionStatus>
+                      titleKey="social_leaderboard.shell.filters.section.positions"
+                      options={POSITION_STATUS_CHIP_OPTIONS}
+                      value={draft.positionStatus}
+                      onChange={handlePositionStatusChange}
+                      testID="social-filters-positions"
+                    />
+                  ) : null}
+
+                  {showMinWinRate ? (
+                    <FilterChipSection<SocialFilterMinWinRate>
+                      titleKey="social_leaderboard.shell.filters.section.win_rate"
+                      options={MIN_WIN_RATE_CHIP_OPTIONS}
+                      value={draft.minWinRate}
+                      onChange={handleMinWinRateChange}
+                      testID="social-filters-win-rate"
+                    />
+                  ) : null}
+
+                  {showMinPositionSize ? (
+                    <FilterChipSection<SocialFilterMinPositionSize>
+                      titleKey="social_leaderboard.shell.filters.section.position_size"
+                      options={MIN_POSITION_SIZE_CHIP_OPTIONS}
+                      value={draft.minPositionSize}
+                      onChange={handleMinPositionSizeChange}
+                      testID="social-filters-position-size"
+                    />
+                  ) : null}
 
                   {showVerification ? (
                     <FilterChipSection<SocialFilterVerification>
                       titleKey="social_leaderboard.shell.filters.section.verification"
-                      options={verificationOptionObjects}
+                      options={VERIFICATION_CHIP_OPTIONS}
                       value={draft.verification}
                       onChange={handleVerificationChange}
                       testID="social-filters-verification"
@@ -278,7 +338,7 @@ const SocialFiltersBottomSheet: React.FC<SocialFiltersBottomSheetProps> = ({
                   {showTimeframe ? (
                     <FilterChipSection<SocialFilterTimeframe>
                       titleKey="social_leaderboard.shell.filters.section.timeframe"
-                      options={timeframeOptions}
+                      options={TIMEFRAME_CHIP_OPTIONS}
                       value={draft.timeframe}
                       onChange={handleTimeframeChange}
                       testID="social-filters-timeframe"

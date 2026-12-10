@@ -3,10 +3,6 @@ import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  HeaderStandard,
-  TextColor,
-} from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
@@ -17,9 +13,8 @@ import { DeveloperOptionsSelectorsIDs } from './DeveloperOptions.testIds';
 import SentryTest from './SentryTest';
 import HapticsDeveloperOptionsSection from './HapticsDeveloperOptionsSection';
 import IdentityDeveloperOptionsSection from './IdentityDeveloperOptionsSection';
-///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
-import SampleFeatureDevSettingsEntryPoint from '../../../../features/SampleFeature/components/views/SampleFeatureDevSettingsEntryPoint/SampleFeatureDevSettingsEntryPoint';
-///: END:ONLY_INCLUDE_IF
+import ProfileMetricsDeveloperOptionsSection from './ProfileMetricsDeveloperOptionsSection';
+import SubscriptionDeveloperOptionsSection from './SubscriptionDeveloperOptionsSection';
 import { PerpsDeveloperOptionsSection } from '../../../UI/Perps/components/PerpsDeveloperOptionsSection/PerpsDeveloperOptionsSection';
 import { useSelector } from 'react-redux';
 import { selectPerpsEnabledFlag } from '../../../UI/Perps';
@@ -30,13 +25,34 @@ import { MusdDeveloperOptionsSection } from '../../../UI/Earn/components/MusdDev
 import { CardDeveloperOptionsSection } from '../../../UI/Card/components/CardDeveloperOptionsSection';
 import { selectMoneyEnableMoneyAccountFlag } from '../../../UI/Money/selectors/featureFlags';
 import { MoneyUiDeveloperOptionsSection } from '../../../UI/Money/components/MoneyUiDeveloperOptionsSection';
+import { MpcMoneyDeveloperOptionsSection } from '../../../UI/Money/components/MpcMoneyDeveloperOptionsSection';
+import {
+  isMpcMoneyKeyringBuildEnabled,
+  isWatchOnlyAccountsBuildEnabled,
+} from '../../../../constants/featureFlags';
 import NotificationsDeveloperOptionsSection from '../../../UI/Notification/DeveloperOptionsSection/NotificationsDeveloperOptionsSection';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import SocialLeaderboardDeveloperOptionsSection from '../../SocialLeaderboard/components/SocialLeaderboardDeveloperOptionsSection/SocialLeaderboardDeveloperOptionsSection';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import NewWalletDeveloperOptionsSection from './NewWalletDeveloperOptionsSection';
+import WatchOnlyDeveloperOptionsSection from './WatchOnlyDeveloperOptionsSection';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
+
+/**
+ * Only enabled when bundled with `INCLUDE_SAMPLE_FEATURE=true` (a local
+ * opt-in; no build in builds.yml sets it); otherwise this is
+ * dead-code-eliminated.
+ */
+const SampleFeatureDevSettingsEntryPoint: React.FC =
+  process.env.INCLUDE_SAMPLE_FEATURE === 'true'
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the sample feature out of prod bundles
+      require('../../../../features/SampleFeature/components/views/SampleFeatureDevSettingsEntryPoint/SampleFeatureDevSettingsEntryPoint')
+        .default
+    : () => null;
 
 const DeveloperOptions = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const params = useParams<{ isFullScreenModal: boolean }>();
   const isFullScreenModal = params?.isFullScreenModal;
@@ -67,9 +83,10 @@ const DeveloperOptions = () => {
       style={styles.wrapper}
       testID={DeveloperOptionsSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings('app_settings.developer_options.title')}
-        titleProps={{ color: TextColor.PrimaryDefault }}
         onBack={isFullScreenModal ? undefined : handleBack}
         onClose={isFullScreenModal ? handleClose : undefined}
         includesTopInset
@@ -88,22 +105,22 @@ const DeveloperOptions = () => {
       />
       <ScrollView contentContainerStyle={styles.contentContainer}>
         <SentryTest />
-        {
-          ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
-        }
         <SampleFeatureDevSettingsEntryPoint />
-        {
-          ///: END:ONLY_INCLUDE_IF
-        }
         {isPerpsEnabled && <PerpsDeveloperOptionsSection />}
         <ConfirmationsDeveloperOptions />
         {isMusdConversionEnabled && <MusdDeveloperOptionsSection />}
         {isMoneyAccountEnabled && <MoneyUiDeveloperOptionsSection />}
+        {isMpcMoneyKeyringBuildEnabled() && <MpcMoneyDeveloperOptionsSection />}
         <CardDeveloperOptionsSection />
         <IdentityDeveloperOptionsSection />
+        <ProfileMetricsDeveloperOptionsSection />
+        <SubscriptionDeveloperOptionsSection />
         <NotificationsDeveloperOptionsSection />
         {isSocialLeaderboardEnabled && (
           <SocialLeaderboardDeveloperOptionsSection />
+        )}
+        {isWatchOnlyAccountsBuildEnabled() && (
+          <WatchOnlyDeveloperOptionsSection />
         )}
         <HapticsDeveloperOptionsSection />
         <NewWalletDeveloperOptionsSection />

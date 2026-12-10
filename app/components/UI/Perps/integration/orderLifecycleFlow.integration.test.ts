@@ -35,6 +35,7 @@ import { HyperliquidError } from '@nktkas/hyperliquid';
 import { ApiRequestError } from '@nktkas/hyperliquid/api/exchange';
 
 import { usePerpsTrading } from '../hooks/usePerpsTrading';
+import { buildPerpsOrderParams } from '../utils/orderParams';
 import Engine from '../../../../core/Engine';
 import { PerpsAnalyticsEvent } from '@metamask/perps-controller/types';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants/eventNames';
@@ -127,6 +128,57 @@ describe('Perps order lifecycle — FLOW integration', () => {
       });
       expect(tradeEvents.every((event) => event.reduce_only === false)).toBe(
         true,
+      );
+    });
+
+    it('reports an order that names no mode on a flat market as isolated', async () => {
+      const perps = buildPerpsFlowHarness();
+      perps.harness.setupTradingReady();
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+
+      await act(async () => {
+        await result.current.placeOrder({
+          symbol: 'BTC',
+          isBuy: true,
+          size: '0.1',
+          orderType: 'market',
+          currentPrice: 50_000,
+        });
+      });
+
+      expect(
+        perps.analytics.lastByName(PerpsAnalyticsEvent.TradeTransaction),
+      ).toMatchObject({
+        status: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+        margin_type: PERPS_EVENT_VALUE.MARGIN_TYPE.ISOLATED,
+      });
+    });
+
+    it('reports the margin mode the order names on its trade events', async () => {
+      const perps = buildPerpsFlowHarness();
+      perps.harness.setupTradingReady();
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+
+      await act(async () => {
+        await result.current.placeOrder({
+          symbol: 'BTC',
+          isBuy: true,
+          size: '0.1',
+          orderType: 'market',
+          currentPrice: 50_000,
+          leverage: 5,
+          marginMode: 'cross',
+        });
+      });
+
+      const tradeEvents = perps.analytics.byName(
+        PerpsAnalyticsEvent.TradeTransaction,
+      );
+      expect(tradeEvents.at(-1)).toMatchObject({
+        status: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+      });
+      expect(tradeEvents.map((event) => event.margin_type)).toStrictEqual(
+        tradeEvents.map(() => PERPS_EVENT_VALUE.MARGIN_TYPE.CROSS),
       );
     });
 
@@ -665,7 +717,9 @@ describe('Perps order lifecycle — FLOW integration', () => {
       {
         failure: 'unrelated SDK error',
         error: new HyperliquidError('SDK failure'),
-        message: 'SDK failure',
+        // v25 normalized contract: unclassified venue text is replaced by
+        // UNKNOWN_ERROR; the raw text stays in the attached error cause.
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: undefined,
         expectedCloidIndexes: [] as number[],
       },
@@ -687,7 +741,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Unknown bulk status',
         ),
-        message: 'Unknown bulk status',
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [1],
       },
@@ -709,7 +763,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Malformed bulk status',
         ),
-        message: 'Malformed bulk status',
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [1],
       },
@@ -734,7 +788,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Hybrid bulk response',
         ),
-        message: 'Hybrid bulk response',
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [2],
       },
@@ -1248,6 +1302,32 @@ describe('Perps order lifecycle — FLOW integration', () => {
       });
     });
 
+    it("reports the closed position's margin type on its close event", async () => {
+      const perps = buildPerpsFlowHarness();
+      perps.harness.setupTradingReady();
+      perps.harness.mocks.subscription.getCachedPositions.mockReturnValue([
+        openLongBTC,
+      ]);
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+
+      await act(async () => {
+        await result.current.closePosition({
+          symbol: 'BTC',
+          orderType: 'market',
+          currentPrice: 50_000,
+        });
+      });
+
+      expect(
+        perps.analytics.lastByName(
+          PerpsAnalyticsEvent.PositionCloseTransaction,
+        ),
+      ).toMatchObject({
+        status: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+        margin_type: PERPS_EVENT_VALUE.MARGIN_TYPE.CROSS,
+      });
+    });
+
     it('emits Perp Position Close Transaction with status failed when the provider rejects the close', async () => {
       const perps = buildPerpsFlowHarness();
       perps.harness.setupTradingReady();
@@ -1322,6 +1402,139 @@ describe('Perps order lifecycle — FLOW integration', () => {
         amount_filled: 0.05,
         remaining_amount: 0.05,
       });
+    });
+
+    it('emits a market Perp Position Close Transaction when closing all positions', async () => {
+      const openLongETH: Position = {
+        ...openLongBTC,
+        symbol: 'ETH',
+        size: '1',
+        entryPrice: '3000',
+        positionValue: '3000',
+      };
+      const perps = buildPerpsFlowHarness();
+      perps.harness.setupTradingReady();
+      perps.harness.mocks.subscription.getCachedPositions.mockReturnValue([
+        openLongBTC,
+        openLongETH,
+      ]);
+      perps.harness.mocks.exchangeClient.order.mockResolvedValueOnce({
+        status: 'ok',
+        response: {
+          data: {
+            statuses: [
+              { filled: { oid: 123, totalSz: '0.1', avgPx: '50000' } },
+              { filled: { oid: 124, totalSz: '1', avgPx: '3000' } },
+            ],
+          },
+        },
+      });
+
+      // Same call usePerpsCloseAllPositions makes.
+      const closeResult = await Engine.context.PerpsController.closePositions({
+        symbols: ['BTC', 'ETH'],
+      });
+
+      expect(closeResult).toMatchObject({ success: true, successCount: 2 });
+      const closeEvent = perps.analytics.lastByName(
+        PerpsAnalyticsEvent.PositionCloseTransaction,
+      );
+      expect(closeEvent).toMatchObject({
+        status: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+        order_type: 'market',
+        number_positions_closed: 2,
+      });
+    });
+  });
+
+  describe('placing a Pro order-book row size', () => {
+    it('places the row size, which the Pro form requests without a USD amount', async () => {
+      // Arrange: 0.013 BTC at 81,625 reads as $1,061.13 in the size field,
+      // which the provider would turn into 0.014 BTC.
+      const perps = buildPerpsFlowHarness({ cachedPrices: { BTC: '81625' } });
+      perps.harness.setupTradingReady();
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+      const order = buildPerpsOrderParams({
+        asset: 'BTC',
+        isBuy: true,
+        size: '0.013',
+        orderType: 'limit',
+        effectivePrice: 81_625,
+        leverage: 3,
+        maxSlippageBps: 300,
+        limitPrice: '81625',
+        providerId: 'hyperliquid',
+        trackingData: { totalFee: 0, marketPrice: 81_625, source: 'test' },
+      });
+
+      // Act
+      await act(async () => {
+        await result.current.placeOrder(order);
+      });
+
+      // Assert
+      expect(perps.harness.mocks.exchangeClient.order).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orders: [
+            expect.objectContaining({ b: true, p: '81625', s: '0.013' }),
+          ],
+        }),
+      );
+    });
+
+    // 0.0002 BTC at 49,990 is $9.998, under the $10 minimum.
+    const buildRowOrder = (size: string, usdAmount?: string) =>
+      buildPerpsOrderParams({
+        asset: 'BTC',
+        isBuy: true,
+        size,
+        orderType: 'limit',
+        effectivePrice: 49_990,
+        leverage: 3,
+        usdAmount,
+        maxSlippageBps: 300,
+        limitPrice: '49990',
+        providerId: 'hyperliquid',
+        trackingData: { totalFee: 0, marketPrice: 49_990, source: 'test' },
+      });
+
+    it('refuses a row size just under the minimum sent without a USD amount', async () => {
+      // Arrange
+      const perps = buildPerpsFlowHarness({ cachedPrices: { BTC: '49990' } });
+      perps.harness.setupTradingReady();
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+      let placement: OrderResult | null = null;
+
+      // Act
+      await act(async () => {
+        placement = await result.current.placeOrder(buildRowOrder('0.0002'));
+      });
+
+      // Assert
+      expect(placement).toMatchObject({
+        success: false,
+        error: PERPS_ERROR_CODES.ORDER_SIZE_MIN,
+      });
+      expect(perps.harness.mocks.exchangeClient.order).not.toHaveBeenCalled();
+    });
+
+    it('places that row raised to the minimum, which the Pro form requests as a USD amount', async () => {
+      // Arrange
+      const perps = buildPerpsFlowHarness({ cachedPrices: { BTC: '49990' } });
+      perps.harness.setupTradingReady();
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+
+      // Act
+      await act(async () => {
+        await result.current.placeOrder(buildRowOrder('0.00021', '10'));
+      });
+
+      // Assert
+      expect(perps.harness.mocks.exchangeClient.order).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orders: [expect.objectContaining({ b: true, p: '49990' })],
+        }),
+      );
     });
   });
 });

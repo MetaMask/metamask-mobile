@@ -28,7 +28,6 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import {
   useCardHeaderHandlers,
@@ -50,6 +49,9 @@ import { CardType, CardStatus } from '../../types';
 import CardImage from '../../components/CardImage/CardImage';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import type { ShippingAddress } from '../ReviewOrder';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export type ChooseYourCardFlow = 'onboarding' | 'upgrade' | 'home';
 
@@ -86,6 +88,7 @@ const ChooseYourCard = () => {
   // 'upgrade' / 'home' are user-initiated entries, so show a back button.
   const headerMode: CardHeaderMode = flow === 'onboarding' ? 'none' : 'back';
   const headerHandlers = useCardHeaderHandlers(headerMode);
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
 
   // Arrow bounce animation for swipe indicator
   useEffect(() => {
@@ -128,10 +131,6 @@ const ChooseYourCard = () => {
             label: strings('card.choose_your_card.virtual_card.feature_2'),
             isHighlighted: false,
           },
-          {
-            label: strings('card.choose_your_card.virtual_card.feature_3'),
-            isHighlighted: false,
-          },
         ],
       },
       {
@@ -147,10 +146,6 @@ const ChooseYourCard = () => {
           },
           {
             label: strings('card.choose_your_card.metal_card.feature_1'),
-            isHighlighted: true,
-          },
-          {
-            label: strings('card.choose_your_card.metal_card.feature_2'),
             isHighlighted: true,
           },
           {
@@ -308,7 +303,7 @@ const ChooseYourCard = () => {
   const renderCardItem: ListRenderItem<CardOption> = useCallback(
     ({ item }) => (
       <Box
-        twClassName="rounded-xl overflow-hidden"
+        className="overflow-hidden rounded-xl"
         style={{ width: CARD_WIDTH }}
         testID={`${ChooseYourCardSelectors.CARD_IMAGE}-${item.id}`}
       >
@@ -320,7 +315,7 @@ const ChooseYourCard = () => {
 
   const renderFeatureItem = useCallback(
     (feature: string, index: number, isHighlighted: boolean) => (
-      <Box key={`feature-${index}`} twClassName="flex-row items-start gap-2">
+      <Box key={`feature-${index}`} className="flex-row items-start gap-2">
         <Icon
           name={IconName.Check}
           size={IconSize.Lg}
@@ -329,7 +324,7 @@ const ChooseYourCard = () => {
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
-          twClassName={`flex-1 ${isHighlighted ? 'text-text-default' : 'text-text-alternative'}`}
+          className={`flex-1 ${isHighlighted ? 'text-text-default' : 'text-text-alternative'}`}
         >
           {feature}
         </Text>
@@ -385,17 +380,19 @@ const ChooseYourCard = () => {
       testID={ChooseYourCardSelectors.CONTAINER}
     >
       {headerMode !== 'none' && (
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
       )}
-      <Box twClassName="flex-1">
-        <Box twClassName="px-4 py-4">
+      <Box className="flex-1">
+        <Box className="p-4">
           <Text
             variant={TextVariant.HeadingLg}
-            twClassName="text-default"
+            className="text-default"
             testID={ChooseYourCardSelectors.TITLE}
           >
             {isUpgradeFlow
@@ -404,7 +401,7 @@ const ChooseYourCard = () => {
           </Text>
         </Box>
 
-        <Box twClassName="mt-4 relative">
+        <Box className="relative mt-4">
           <FlatList
             ref={flatListRef}
             data={cardOptions}
@@ -458,15 +455,15 @@ const ChooseYourCard = () => {
         </Box>
 
         {showPagination && (
-          <Box twClassName="flex-row justify-center items-center gap-1 mt-4">
+          <Box className="mt-4 flex-row items-center justify-center gap-1">
             {cardOptions.map((_, index) => renderPaginationDot(index))}
           </Box>
         )}
 
-        <Box twClassName="items-center mt-4 px-4">
+        <Box className="mt-4 items-center px-4">
           <Text
             variant={TextVariant.HeadingLg}
-            twClassName="text-default"
+            className="text-default"
             testID={ChooseYourCardSelectors.CARD_NAME}
           >
             {selectedCard.name}
@@ -474,39 +471,20 @@ const ChooseYourCard = () => {
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Bold}
-            twClassName="text-text-alternative mt-1"
+            className="mt-1 text-text-alternative"
             testID={ChooseYourCardSelectors.CARD_PRICE}
           >
             {selectedCard.price}
           </Text>
         </Box>
 
-        {selectedCard.id === CardType.METAL && (
-          <Box twClassName="mt-2 w-full items-center justify-center">
-            <Box twClassName="rounded-full bg-primary-muted py-2 px-4 flex-row items-center gap-2">
-              <Icon
-                name={IconName.TrendUp}
-                size={IconSize.Sm}
-                color={IconColor.Info}
-              />
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Regular}
-                twClassName="text-info-default"
-              >
-                {strings('card.choose_your_card.earn_up_to_badge')}
-              </Text>
-            </Box>
-          </Box>
-        )}
-
-        <Box twClassName="px-4 mt-4 gap-4 flex-1">
+        <Box className="mt-4 flex-1 gap-4 px-4">
           {selectedCard.features.map((feature, index) =>
             renderFeatureItem(feature.label, index, feature.isHighlighted),
           )}
         </Box>
 
-        <Box twClassName="px-4 pb-4 gap-2">
+        <Box className="gap-2 px-4 pb-4">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
@@ -527,7 +505,7 @@ const ChooseYourCard = () => {
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Regular}
-                twClassName="text-text-default"
+                className="text-text-default"
               >
                 {strings('card.choose_your_card.upgrade_to_metal_label')}
               </Text>

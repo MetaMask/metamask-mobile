@@ -12,7 +12,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   FeatureId,
@@ -31,8 +31,9 @@ import {
   setLimitOrderExpirationMinutes,
   setLimitOrderMarketComparison,
 } from '../../../../../../core/redux/slices/bridge';
-import { selectSelectedInternalAccountFormattedAddress } from '../../../../../../selectors/accountsController';
+import { selectSelectedInternalAccountByScope } from '../../../../../../selectors/multichainAccounts/accounts';
 import { selectBridgeLimitOrderDefaultCostTolerance } from '../../../../../../selectors/bridge/featureFlags';
+import { EVM_SCOPE } from '../../../../Earn/constants/networks';
 import type { TokenInputAreaRef } from '../../../components/TokenInputArea';
 import OrdersTabs, { OrdersTabKey } from '../../../components/OrdersTabs';
 import {
@@ -95,10 +96,18 @@ import {
   getOpenLimitOrderDate,
 } from '../../../utils/limitOrders/createLimitOrdersTab';
 import { getLimitOrderDelegationsParams } from '../../../utils/limitOrders/getLimitOrderDelegationsParams';
+import { getAdvancedOrderTokenProperties } from '../../../utils/advancedOrders';
+import { isPairSupportedForNonMarketSwapTab } from '../../../utils/tokenUtils';
 import { useSentinelFeeTokenValidation } from '../../../hooks/useSentinelFeeTokenValidation';
-import { LimitOrderFeeTokenErrorBanner } from './LimitOrderFeeTokenErrorBanner';
+import { SentinelFeeTokenErrorBanner } from '../SentinelFeeTokenErrorBanner';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+
+const FEE_TOKEN_ERROR_BANNER_TEST_IDS = {
+  unsupportedPair: BridgeViewSelectorsIDs.LIMIT_FEE_TOKEN_UNSUPPORTED_BANNER,
+  unavailable: BridgeViewSelectorsIDs.LIMIT_FEE_TOKENS_UNAVAILABLE_BANNER,
+  retryButton: BridgeViewSelectorsIDs.LIMIT_FEE_TOKEN_RETRY_BUTTON,
+};
 
 const formatTokenAmountValue = (
   amount: string | undefined,
@@ -113,6 +122,7 @@ const BridgeLimitOrderViewContent = ({
   const tw = useTailwind();
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
+  const isScreenFocused = useIsFocused();
   const costTolerance = useSelector(selectLimitOrderCostTolerance);
   const defaultCostTolerance = useSelector(
     selectBridgeLimitOrderDefaultCostTolerance,
@@ -128,9 +138,10 @@ const BridgeLimitOrderViewContent = ({
     setLimitOrdersTab = () => undefined,
   } = useBridgeSession();
   const [isRefreshingOrders, setIsRefreshingOrders] = useState(false);
-  const walletAddress = useSelector(
-    selectSelectedInternalAccountFormattedAddress,
+  const getSelectedAccountByScope = useSelector(
+    selectSelectedInternalAccountByScope,
   );
+  const walletAddress = getSelectedAccountByScope(EVM_SCOPE)?.address;
   const ordersNetworkFilter = useSelector(selectOrdersNetworkFilter);
   const {
     destToken,
@@ -146,9 +157,19 @@ const BridgeLimitOrderViewContent = ({
     sourceAmount,
     isSourceNetworkGasSponsored,
   } = useLimitOrderSwapInputs();
-  const orderChainId = sourceToken
-    ? formatChainIdToCaip(sourceToken.chainId)
-    : undefined;
+  // The pressed tab page renders the previous tab's pair until the tab
+  // replaces it, and that pair must not be validated against this tab's fees.
+  const isPairPendingReplacement =
+    enabledChainIds !== undefined &&
+    !isPairSupportedForNonMarketSwapTab(
+      sourceToken,
+      destToken,
+      enabledChainIds,
+    );
+  const orderChainId =
+    sourceToken && !isPairPendingReplacement
+      ? formatChainIdToCaip(sourceToken.chainId)
+      : undefined;
   const sourceAssetId = sourceToken
     ? (formatAddressToAssetId(sourceToken.address, sourceToken.chainId) ??
       undefined)
@@ -165,11 +186,15 @@ const BridgeLimitOrderViewContent = ({
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
   let ordersRefetchInterval: number | undefined = LIMIT_ORDERS_REFETCH_INTERVAL;
-  if (networkTier === 'NONE') {
+  if (networkTier === 'NONE' || !isScreenFocused) {
     ordersRefetchInterval = undefined;
   } else if (hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR') {
     ordersRefetchInterval = LIMIT_ORDERS_CONSTRAINED_REFETCH_INTERVAL;
   }
+  const isLimitPriceLoadingAnimated = !(
+    hardwareTier === 'LOW' &&
+    (networkTier === 'SLOW_CELLULAR' || networkTier === 'NONE')
+  );
   const openOrdersQuery = useLimitOrders({
     walletAddress,
     states: OPEN_LIMIT_ORDER_STATES,
@@ -196,6 +221,7 @@ const BridgeLimitOrderViewContent = ({
     handlePercentPress,
     isCustomActive,
     isLimitFiatMode,
+    isLimitPriceLoading,
     isTriggerPriceNearMarket,
     executionType,
     limitPrice,
@@ -300,7 +326,11 @@ const BridgeLimitOrderViewContent = ({
 
   const [hasVisibleBanner, setHasVisibleBanner] = useState(false);
   const isMissingPrice = useHasMissingAssetsPriceData();
-  const { isBelowMinAmount, minAmountUsd } = useLimitOrderMinAmount({
+  const {
+    formattedMinAmountInSelectedCurrency,
+    hasError: hasMinAmountError,
+    isBelowMinAmount,
+  } = useLimitOrderMinAmount({
     sourceToken,
     sourceAmount,
   });
@@ -311,12 +341,13 @@ const BridgeLimitOrderViewContent = ({
     !hasValidLimitPrice ||
     isMissingPrice ||
     isHardwareWallet ||
+    hasMinAmountError ||
     isBelowMinAmount ||
     !feeTokenValidation.isValid;
   const createOrderLabel =
-    isBelowMinAmount && minAmountUsd !== undefined
+    isBelowMinAmount && formattedMinAmountInSelectedCurrency !== undefined
       ? strings('bridge.limit.min_order_amount', {
-          amount: formatAmountWithLocaleSeparators(String(minAmountUsd)),
+          amount: formattedMinAmountInSelectedCurrency,
         })
       : strings('bridge.limit.create_order');
   const expirationMinutes =
@@ -487,13 +518,14 @@ const BridgeLimitOrderViewContent = ({
   const { trackEvent, createEventBuilder } = useAnalytics();
 
   const handleCreateOrderPress = useCallback(() => {
-    if (!feeTokenValidation.isValid) {
+    if (!feeTokenValidation.isValid || hasMinAmountError || isBelowMinAmount) {
       return;
     }
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.ADVANCED_ORDER_SUBMITTED)
         .addProperties({
+          ...getAdvancedOrderTokenProperties({ sourceToken, destToken }),
           location,
           feature_id: FeatureId.LIMIT_ORDER,
           order_type: `${executionType}_${LIMIT_ORDER_DIRECTION[priceComparisonDirection].threshold}`,
@@ -528,6 +560,7 @@ const BridgeLimitOrderViewContent = ({
           limitPrice,
           priceComparisonDirection,
         },
+        location,
       },
     });
   }, [
@@ -538,6 +571,8 @@ const BridgeLimitOrderViewContent = ({
     executionType,
     expirationMinutes,
     feeTokenValidation.isValid,
+    hasMinAmountError,
+    isBelowMinAmount,
     isLimitFiatMode,
     limitPrice,
     navigation,
@@ -560,9 +595,9 @@ const BridgeLimitOrderViewContent = ({
   }, [dispatch, marketComparison]);
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <Box
-        twClassName="flex-1 min-h-0"
+        className="min-h-0 flex-1"
         testID={BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER}
       >
         <ScrollView
@@ -586,7 +621,7 @@ const BridgeLimitOrderViewContent = ({
           }
         >
           <Box
-            twClassName="flex-1"
+            className="flex-1"
             testID={BridgeViewSelectorsIDs.LIMIT_ORDER_DISMISS_AREA}
             onStartShouldSetResponder={() => true}
             onResponderRelease={dismissInputAndKeypad}
@@ -626,6 +661,8 @@ const BridgeLimitOrderViewContent = ({
               }
               onQuoteUnitPress={onQuoteUnitPress}
               limitPrice={value}
+              isLimitPriceLoading={isLimitPriceLoading}
+              isLimitPriceLoadingAnimated={isLimitPriceLoadingAnimated}
               onLimitPriceInputPress={onLimitPriceInputPress}
               isLimitPriceInputPressDisabled={isCustomPercentKeypadOpen}
               limitPriceSelection={limitPriceSelection}
@@ -651,7 +688,7 @@ const BridgeLimitOrderViewContent = ({
             />
 
             <Box
-              twClassName="flex-grow-0 pb-3"
+              className="flex-grow-0 pb-3"
               onTouchEnd={dismissInputAndKeypad}
             >
               <Box onLayout={handleBannersLayout}>
@@ -662,20 +699,31 @@ const BridgeLimitOrderViewContent = ({
                   <TokenWarningBanner />
                   <DestAssetRequireActivateBanner />
                   <MissingAssetsPriceDataBanner />
-                  <LimitOrderFeeTokenErrorBanner
+                  <SentinelFeeTokenErrorBanner
                     reason={feeTokenValidation.reason}
-                    supportedTokenSymbols={
-                      feeTokenValidation.reason === 'unsupported-pair'
-                        ? feeTokenValidation.supportedTokenSymbols
-                        : undefined
-                    }
+                    unsupportedPairMessage={strings(
+                      'bridge.limit.unsupported_fee_token_pair',
+                      {
+                        supportedTokens:
+                          feeTokenValidation.reason === 'unsupported-pair'
+                            ? feeTokenValidation.supportedTokenSymbols.join(
+                                ', ',
+                              )
+                            : '',
+                      },
+                    )}
+                    unavailableMessage={strings(
+                      'bridge.limit.fee_tokens_unavailable',
+                    )}
+                    retryLabel={strings('bridge.limit.try_again')}
                     onRetry={feeTokenValidation.retry}
+                    testIDs={FEE_TOKEN_ERROR_BANNER_TEST_IDS}
                   />
                 </SwapsBanners>
               </Box>
             </Box>
 
-            <Box twClassName="flex-grow-0" onTouchEnd={dismissInputAndKeypad}>
+            <Box className="flex-grow-0" onTouchEnd={dismissInputAndKeypad}>
               <LimitOrderDetails
                 expiration={expiration}
                 onExpirationPress={handleExpirationPress}
@@ -685,7 +733,7 @@ const BridgeLimitOrderViewContent = ({
             </Box>
 
             <Box
-              twClassName="grow"
+              className="grow"
               onTouchEnd={dismissInputAndKeypad}
               paddingBottom={3}
             >

@@ -59,6 +59,7 @@ const MOCK_ONBOARDING_VERSION = `${MOCK_APP_VERSION} (${MOCK_BUILD_NUMBER})`;
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => MOCK_APP_VERSION),
   getBuildNumber: jest.fn(() => MOCK_BUILD_NUMBER),
+  getTotalMemorySync: jest.fn(() => 4 * 1024 ** 3),
 }));
 
 import React from 'react';
@@ -78,7 +79,8 @@ import { backgroundState } from '../../../util/test/initial-root-state';
 import Device from '../../../util/device';
 import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import { OnboardingSelectorIDs } from './Onboarding.testIds';
-import { UserActionType } from '../../../actions/user';
+import { OnboardingSheetSelectorIDs } from './OnboardingSheet/OnboardingSheet.testIds';
+import { loadingUnset, UserActionType } from '../../../actions/user';
 import FadeOutOverlay from '../../UI/FadeOutOverlay';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { Authentication } from '../../../core';
@@ -86,6 +88,13 @@ import Routes from '../../../constants/navigation/Routes';
 import { ONBOARDING, PREVIOUS_SCREEN } from '../../../constants/navigation';
 import { strings } from '../../../../locales/i18n';
 import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
+import { AuthConnection } from '../../../core/OAuthService/OAuthInterface';
+import { markUnexpectedEmptySocialLoginResult } from '../../../core/OAuthService/socialLoginAnalytics';
+import {
+  BottomSheet,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import {
   getOAuthBackgroundAnalyticsProperties,
   isOAuthLifecycleInProgress,
@@ -339,6 +348,9 @@ const mockNav = {
   reset: jest.fn(),
   setOptions: jest.fn(),
   goBack: mockGoBack,
+  setParams: jest.fn(),
+  isFocused: jest.fn(() => true),
+  canGoBack: jest.fn(() => false),
   dispatch: jest.fn((action) => {
     if (action.type === 'REPLACE') {
       mockReplace(action.payload.name, action.payload.params);
@@ -708,11 +720,11 @@ describe('Onboarding', () => {
       mockNetInfoFetch.mockReset();
     });
 
-    it('navigates to onboarding sheet when create wallet is pressed for new user', async () => {
+    it('opens the onboarding sheet when create wallet is pressed for new user', async () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const { getByTestId } = renderScreen(
+      const { getByTestId, getByText, queryByTestId } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -732,15 +744,28 @@ describe('Onboarding', () => {
         await Promise.resolve();
       });
 
+      expect(
+        getByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).toBeOnTheScreen();
+      expect(
+        getByText(strings('onboarding.continue_with_srp')),
+      ).toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON),
+        );
+      });
+
       expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
+        'ChoosePassword',
         expect.objectContaining({
-          screen: Routes.SHEET.ONBOARDING_SHEET,
-          params: expect.objectContaining({
-            createWallet: true,
-          }),
+          [PREVIOUS_SCREEN]: ONBOARDING,
         }),
       );
+      expect(
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to ChoosePassword when create wallet is pressed with seedless disabled', async () => {
@@ -842,22 +867,13 @@ describe('Onboarding', () => {
         await Promise.resolve();
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      expect(navCall).toBeDefined();
-
-      const googleOAuthFunction =
-        navCall?.[1]?.params?.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
-      expect(mockReplace).toHaveBeenCalledWith(
+      expect(mockNavigate).toHaveBeenCalledWith(
         Routes.MODAL.ROOT_MODAL_FLOW,
         expect.objectContaining({
           screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
@@ -876,17 +892,143 @@ describe('Onboarding', () => {
         }),
       );
     });
+
+    it('hides landing content from assistive technologies while the onboarding sheet is open', async () => {
+      mockSeedlessOnboardingEnabled.mockReturnValue(true);
+
+      const { getByTestId, UNSAFE_getByType } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      const landingContent = getByTestId(
+        OnboardingSelectorIDs.LANDING_CONTENT_ID,
+      );
+      expect(landingContent).toHaveProp('accessibilityElementsHidden', false);
+      expect(landingContent).toHaveProp('importantForAccessibility', 'auto');
+
+      await act(async () => {
+        fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
+      });
+
+      const hiddenLandingContent = getByTestId(
+        OnboardingSelectorIDs.LANDING_CONTENT_ID,
+        { includeHiddenElements: true },
+      );
+      expect(hiddenLandingContent).toHaveProp(
+        'accessibilityElementsHidden',
+        true,
+      );
+      expect(hiddenLandingContent).toHaveProp(
+        'importantForAccessibility',
+        'no-hide-descendants',
+      );
+
+      await act(async () => {
+        UNSAFE_getByType(BottomSheet).props.goBack();
+      });
+
+      expect(getByTestId(OnboardingSelectorIDs.LANDING_CONTENT_ID)).toHaveProp(
+        'accessibilityElementsHidden',
+        false,
+      );
+      expect(getByTestId(OnboardingSelectorIDs.LANDING_CONTENT_ID)).toHaveProp(
+        'importantForAccessibility',
+        'auto',
+      );
+    });
+
+    it('closes the onboarding sheet when the sheet goes back', async () => {
+      mockSeedlessOnboardingEnabled.mockReturnValue(true);
+
+      const { getByTestId, queryByTestId, UNSAFE_getByType } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
+      });
+
+      expect(
+        getByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).toBeOnTheScreen();
+
+      await act(async () => {
+        UNSAFE_getByType(BottomSheet).props.goBack();
+      });
+
+      expect(queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID)).toBeNull();
+    });
+
+    it('pops an unfocused onboarding screen on Android back while the sheet is open', async () => {
+      Platform.OS = 'android';
+      mockSeedlessOnboardingEnabled.mockReturnValue(true);
+      const hardwareBackHandlers: (() => boolean | null | undefined)[] = [];
+      jest
+        .spyOn(BackHandler, 'addEventListener')
+        .mockImplementation((event, handler) => {
+          if (event === 'hardwareBackPress') {
+            hardwareBackHandlers.push(
+              handler as () => boolean | null | undefined,
+            );
+          }
+          return { remove: jest.fn() };
+        });
+
+      const { getByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
+      });
+
+      const onHardwareBackPress =
+        hardwareBackHandlers[hardwareBackHandlers.length - 1];
+
+      try {
+        (mockNav.isFocused as jest.Mock).mockReturnValue(true);
+
+        expect(onHardwareBackPress()).toBe(false);
+        expect(mockGoBack).not.toHaveBeenCalled();
+
+        (mockNav.isFocused as jest.Mock).mockReturnValue(false);
+        (mockNav.canGoBack as jest.Mock).mockReturnValue(true);
+
+        expect(onHardwareBackPress()).toBe(true);
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+
+        (mockNav.canGoBack as jest.Mock).mockReturnValue(false);
+
+        expect(onHardwareBackPress()).toBe(true);
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+      } finally {
+        (mockNav.isFocused as jest.Mock).mockReturnValue(true);
+        (mockNav.canGoBack as jest.Mock).mockReturnValue(false);
+      }
+    });
   });
 
   describe('Import wallet flow', () => {
     afterEach(() => {
       mockSeedlessOnboardingEnabled.mockReset();
     });
-    it('navigates to onboarding sheet when have an existing wallet button is pressed for new user', async () => {
+    it('opens the onboarding sheet when have an existing wallet button is pressed for new user', async () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const { getByTestId } = renderScreen(
+      const { getByTestId, getByText } = renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -906,15 +1048,67 @@ describe('Onboarding', () => {
         await Promise.resolve();
       });
 
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.SHEET.ONBOARDING_SHEET,
-          params: expect.objectContaining({
-            createWallet: false,
-          }),
-        }),
+      expect(
+        getByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).toBeOnTheScreen();
+      expect(getByText(strings('onboarding.import_srp'))).toBeOnTheScreen();
+    });
+
+    it('navigates to AddDeviceToWallet from the social import sheet', async () => {
+      mockSeedlessOnboardingEnabled.mockReturnValue(true);
+      (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
+
+      const stateWithQrSync = {
+        ...mockInitialState,
+        engine: {
+          backgroundState: {
+            ...mockInitialState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...mockInitialState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...mockInitialState.engine.backgroundState
+                  .RemoteFeatureFlagController?.remoteFeatureFlags,
+                [FeatureFlagNames.qrSyncEnabled]: true,
+              },
+            },
+          },
+        },
+      };
+
+      const { getByTestId, queryByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: stateWithQrSync,
+        },
       );
+
+      const importSeedButton = getByTestId(
+        OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+      );
+
+      await act(async () => {
+        fireEvent.press(importSeedButton);
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      fireEvent.press(
+        getByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+      );
+      fireEvent.press(
+        getByTestId(OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
+      );
+      expect(
+        queryByTestId(OnboardingSheetSelectorIDs.CONTAINER_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('navigates to import flow when import wallet is pressed with seedless disabled', async () => {
@@ -1078,15 +1272,11 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
       let loginPromise: Promise<unknown> | undefined;
       await act(async () => {
-        loginPromise = navCall[1].params.onPressContinueWithGoogle(true);
+        loginPromise = fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -1132,15 +1322,11 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
       let loginPromise: Promise<unknown> | undefined;
       await act(async () => {
-        loginPromise = navCall[1].params.onPressContinueWithApple(false);
+        loginPromise = fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -1185,16 +1371,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockCreateLoginHandler).toHaveBeenCalledWith(
@@ -1249,16 +1429,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockCreateLoginHandler).toHaveBeenCalledWith(
@@ -1307,16 +1481,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockCreateLoginHandler).toHaveBeenCalledWith(
@@ -1382,16 +1550,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -1454,16 +1616,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -1524,14 +1680,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
       await act(async () => {
-        await navCall[1].params.onPressContinueWithGoogle(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -1595,14 +1747,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
       await act(async () => {
-        await navCall[1].params.onPressContinueWithGoogle(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -1649,16 +1797,10 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockCreateLoginHandler).toHaveBeenCalledWith(
@@ -1701,16 +1843,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockNavigate).not.toHaveBeenCalledWith(
@@ -1748,16 +1884,10 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockNavigate).not.toHaveBeenCalledWith(
@@ -1800,16 +1930,10 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       expect(captureException).not.toHaveBeenCalled();
@@ -1848,16 +1972,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       // Verify the warning sheet was shown with the iOS not-supported message.
@@ -1936,16 +2054,10 @@ describe('Onboarding', () => {
         fireEvent.press(importWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       const warningSheetCall = getIosGoogleWarningSheetCall();
@@ -2033,16 +2145,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       const errorSheetCall = getIosGoogleBlockingErrorSheetCall();
@@ -2122,14 +2228,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
       await act(async () => {
-        await navCall[1].params.onPressContinueWithGoogle(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockOAuthService.handleOAuthLogin).not.toHaveBeenCalled();
@@ -2186,16 +2288,10 @@ describe('Onboarding', () => {
         fireEvent.press(importWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       const rehydrationSheetCall = getIosGoogleBlockingRehydrationSheetCall();
@@ -2260,16 +2356,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockNavigate).toHaveBeenCalledWith(
@@ -2304,16 +2394,10 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockNavigate).toHaveBeenCalledWith(
@@ -2347,18 +2431,11 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       mockNavigate.mockClear();
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       expect(mockNavigate).not.toHaveBeenCalledWith(
@@ -2371,477 +2448,76 @@ describe('Onboarding', () => {
       );
     });
 
-    it('attempts browser fallback when no credential is available in Android', async () => {
-      Platform.OS = 'android';
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
+    it.each([
+      OAuthErrorType.GoogleLoginNoCredential,
+      OAuthErrorType.GoogleLoginNoMatchingCredential,
+      OAuthErrorType.GoogleLoginUserDisabledOneTapFeature,
+      OAuthErrorType.GoogleLoginOneTapFailure,
+      OAuthErrorType.GoogleLoginNoProviderDependencies,
+      OAuthErrorType.UnknownError,
+    ])(
+      'does not start a second login when Android Google fails with %s, since the provider already retried in the browser',
+      async (errorCode) => {
+        Platform.OS = 'android';
+        (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
+        const loginError = new OAuthError('', errorCode);
 
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockRejectedValueOnce(fallbackError);
+        mockCreateLoginHandler.mockReturnValueOnce('mockGoogleHandler');
+        mockOAuthService.handleOAuthLogin.mockRejectedValueOnce(loginError);
 
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
+        mockNavigate.mockClear();
+        const { getByTestId } = renderScreen(
+          Onboarding,
+          { name: 'Onboarding' },
+          {
+            state: mockInitialState,
+          },
+        );
 
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify no error sheet is shown (handled silently)
-      expect(mockNavigate).not.toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when no matching credential in Android', async () => {
-      Platform.OS = 'android';
-      const noMatchingCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoMatchingCredential,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noMatchingCredentialError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify no error sheet is shown (handled silently)
-      expect(mockNavigate).not.toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('successfully authenticates via browser fallback when no credential is available in Android', async () => {
-      Platform.OS = 'android';
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockResolvedValueOnce({
-          type: 'success',
-          existingUser: false,
-          accountName: 'test@example.com',
+        await act(async () => {
+          fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
         });
 
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
+        mockNavigate.mockClear();
+        await act(async () => {
+          fireEvent.press(
+            getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+          );
+        });
 
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
+        expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(1);
+        expect(mockCreateLoginHandler).toHaveBeenCalledTimes(1);
+        expect(mockCreateLoginHandler).not.toHaveBeenCalledWith(
+          'android',
+          'google',
+          true,
+          undefined,
+        );
+        // Reported as the failure of the provider's browser retry.
+        await waitFor(() => {
+          expect(captureException).toHaveBeenCalledWith(
+            loginError,
+            expect.objectContaining({
+              tags: expect.objectContaining({
+                oauth_platform: 'android',
+                oauth_provider: 'google',
+                oauth_is_fallback: 'true',
+              }),
+            }),
+          );
+        });
+        expect(mockNavigate).not.toHaveBeenCalledWith(
+          Routes.MODAL.ROOT_MODAL_FLOW,
+          expect.objectContaining({
+            screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+          }),
+        );
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
+        Platform.OS = 'ios';
+      },
+    );
 
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify successful navigation to ChoosePassword
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'ChoosePassword',
-        expect.objectContaining({
-          oauthLoginSuccess: true,
-          [PREVIOUS_SCREEN]: ONBOARDING,
-          provider: 'google',
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when user disabled One Tap feature in Android', async () => {
-      Platform.OS = 'android';
-      const userDisabledOneTapError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginUserDisabledOneTapFeature,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(userDisabledOneTapError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when One Tap failure occurs in Android', async () => {
-      Platform.OS = 'android';
-      const oneTapFailureError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginOneTapFailure,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(oneTapFailureError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when no provider dependencies found in Android', async () => {
-      Platform.OS = 'android';
-      const noProviderDepsError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoProviderDependencies,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noProviderDepsError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      Platform.OS = 'ios';
-    });
-
-    it('attempts browser fallback when UnknownError occurs for Android Google login', async () => {
-      Platform.OS = 'android';
-      const unknownAcmError = new OAuthError(
-        'e1 error N0.j: getCredentialAsync some unexpected ACM message',
-        OAuthErrorType.UnknownError,
-      );
-      const fallbackError = new OAuthError('', OAuthErrorType.GoogleLoginError);
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(unknownAcmError)
-        .mockRejectedValueOnce(fallbackError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      // Verify fallback was attempted
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        false,
-        undefined,
-      );
-      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
-        'android',
-        'google',
-        true,
-        undefined,
-      );
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify no error sheet is shown (handled silently via fallback)
-      expect(mockNavigate).not.toHaveBeenCalledWith(
-        Routes.MODAL.ROOT_MODAL_FLOW,
-        expect.objectContaining({
-          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-        }),
-      );
-
-      Platform.OS = 'ios';
-    });
-
-    it('does not attempt browser fallback when UnknownError occurs for iOS Google login', async () => {
+    it('does not report a fallback failure when UnknownError occurs for iOS Google login', async () => {
       Platform.OS = 'ios';
       const unknownError = new OAuthError(
         'Some unknown error',
@@ -2867,17 +2543,11 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       mockNavigate.mockClear();
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       // Verify fallback was NOT attempted (only 1 call, no fallback)
@@ -2888,73 +2558,6 @@ describe('Onboarding', () => {
         'google',
         true,
       );
-    });
-
-    it('wraps non-OAuthError from browser fallback as OAuthError with UnknownError type', async () => {
-      Platform.OS = 'android';
-      // Analytics disabled triggers ErrorBoundary flow with trackEvent
-      (mockAnalytics.isEnabled as jest.Mock).mockReturnValueOnce(false);
-      mockCreateEventBuilder.mockReturnValue({
-        addProperties: jest.fn().mockReturnThis(),
-        build: jest.fn().mockReturnValue({ name: 'Error Screen Viewed' }),
-      });
-
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-      // Simulate a non-OAuthError being thrown from browser fallback
-      const genericError = new Error('Browser fallback network failure');
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockRejectedValueOnce(genericError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      // Verify fallback was attempted
-      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-
-      // Verify error is handled via ErrorBoundary flow (triggers trackEvent with Error Screen Viewed)
-      await waitFor(() => {
-        expect(mockAnalytics.trackEvent).toHaveBeenLastCalledWith(
-          expect.objectContaining({
-            name: 'Error Screen Viewed',
-          }),
-        );
-      });
-
-      Platform.OS = 'ios';
     });
 
     it('enables social login metrics when OAuth login succeeds', async () => {
@@ -2980,16 +2583,10 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
       await act(async () => {
-        await googleOAuthFunction(true);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -3002,6 +2599,152 @@ describe('Onboarding', () => {
           ),
         ).toBe(true);
       });
+    });
+
+    it('shows the full-screen loader for fast onboarding Google login and clears it after the success delay', async () => {
+      (Device.isIos as jest.Mock).mockReturnValue(false);
+      (Device.comparePlatformVersionTo as jest.Mock).mockReturnValue(1);
+      mockCreateLoginHandler.mockReturnValue('mockGoogleHandler');
+      mockOAuthService.handleOAuthLogin.mockResolvedValue({
+        type: 'success',
+        existingUser: false,
+        accountName: 'test@example.com',
+      });
+      mockNetInfoFetch.mockResolvedValue({
+        isConnected: true,
+        isInternetReachable: true,
+      });
+      mockRoute.params = { onboardingType: 'google' };
+      jest.useFakeTimers();
+
+      try {
+        const { store } = renderScreen(
+          Onboarding,
+          { name: 'Onboarding' },
+          {
+            state: mockInitialState,
+          },
+        );
+
+        await act(async () => {
+          await Promise.resolve();
+          await Promise.resolve();
+          await Promise.resolve();
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+
+        expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalled();
+        expect(mockNavigate).toHaveBeenCalledWith('Onboarding');
+        expect(store.getState().user.loadingSet).toBe(true);
+
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+
+        expect(store.getState().user.loadingSet).toBe(false);
+      } finally {
+        jest.useRealTimers();
+        mockRoute.params = {};
+      }
+    });
+
+    it('shows the offline error sheet for fast onboarding Google login without starting OAuth', async () => {
+      (Device.isIos as jest.Mock).mockReturnValue(false);
+      mockNetInfoFetch.mockResolvedValue({
+        isConnected: false,
+        isInternetReachable: false,
+      });
+      mockRoute.params = { onboardingType: 'google' };
+
+      try {
+        renderScreen(
+          Onboarding,
+          { name: 'Onboarding' },
+          {
+            state: mockInitialState,
+          },
+        );
+
+        await waitFor(() => {
+          expect(mockNavigate).toHaveBeenCalledWith(
+            Routes.MODAL.ROOT_MODAL_FLOW,
+            expect.objectContaining({
+              screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+              params: expect.objectContaining({
+                title: strings('error_sheet.no_internet_connection_title'),
+              }),
+            }),
+          );
+        });
+
+        expect(mockOAuthService.handleOAuthLogin).not.toHaveBeenCalled();
+        expect(mockNavigate).not.toHaveBeenCalledWith('Onboarding');
+        expect(loadingUnset).toHaveBeenCalled();
+      } finally {
+        mockRoute.params = {};
+      }
+    });
+
+    it('starts Telegram login from the onboarding sheet when Telegram login is enabled', async () => {
+      (Device.isIos as jest.Mock).mockReturnValue(false);
+      (Device.comparePlatformVersionTo as jest.Mock).mockReturnValue(1);
+      mockCreateLoginHandler.mockReturnValue('mockTelegramHandler');
+      mockOAuthService.handleOAuthLogin.mockResolvedValue({
+        type: 'success',
+        existingUser: false,
+        accountName: 'telegram-user',
+      });
+      mockNetInfoFetch.mockResolvedValue({
+        isConnected: true,
+        isInternetReachable: true,
+      });
+
+      const stateWithTelegramLogin = {
+        ...mockInitialState,
+        engine: {
+          backgroundState: {
+            ...mockInitialState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...mockInitialState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                [FeatureFlagNames.telegramLoginEnabled]: true,
+              },
+            },
+          },
+        },
+      };
+
+      const { getByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: stateWithTelegramLogin,
+        },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(OnboardingSelectorIDs.NEW_WALLET_BUTTON));
+      });
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.TELEGRAM_LOGIN_BUTTON),
+        );
+      });
+
+      expect(mockCreateLoginHandler).toHaveBeenCalledWith(
+        'ios',
+        AuthConnection.Telegram,
+        false,
+        { telegramLoginEnabled: true },
+      );
+      expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledWith(
+        'mockTelegramHandler',
+        false,
+        expect.anything(),
+      );
     });
   });
 
@@ -3343,8 +3086,9 @@ describe('Onboarding', () => {
 
     it('displays wallet reset notification when delete param is present', async () => {
       mockRoute.params = { delete: true };
+      (toast as unknown as jest.Mock).mockClear();
 
-      const { getByText } = renderScreen(
+      renderScreen(
         Onboarding,
         { name: 'Onboarding' },
         {
@@ -3356,8 +3100,13 @@ describe('Onboarding', () => {
         jest.advanceTimersByTime(100);
       });
 
-      expect(getByText(strings('onboarding.success'))).toBeOnTheScreen();
-      expect(getByText(strings('onboarding.your_wallet'))).toBeOnTheScreen();
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: strings('onboarding.success'),
+          description: strings('onboarding.your_wallet'),
+          severity: ToastSeverity.Success,
+        }),
+      );
 
       mockRoute.params = {};
     });
@@ -3469,16 +3218,10 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -3511,16 +3254,10 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -3556,16 +3293,10 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -3588,6 +3319,112 @@ describe('Onboarding', () => {
           }),
         );
       });
+    });
+
+    it('does not show the error sheet for an unexpected empty social login result', async () => {
+      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
+      const emptyResultError = markUnexpectedEmptySocialLoginResult(
+        new OAuthError(
+          'MFA recovery: apple login returned no result',
+          OAuthErrorType.LoginError,
+        ),
+      );
+      mockCreateLoginHandler.mockReturnValue('mockAppleHandler');
+      mockOAuthService.handleOAuthLogin.mockRejectedValue(emptyResultError);
+
+      mockNavigate.mockClear();
+      const { getByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      const importSeedButton = getByTestId(
+        OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+      );
+      await act(async () => {
+        fireEvent.press(importSeedButton);
+      });
+
+      mockNavigate.mockClear();
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.MODAL.ROOT_MODAL_FLOW,
+        expect.objectContaining({
+          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+        }),
+      );
+    });
+
+    it('does not trigger ErrorBoundary for unexpected empty social login result when analytics disabled', async () => {
+      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(false);
+      // Reset after sibling tests that stub this to `{ name: 'Error Screen Viewed' }`.
+      // Social login calls metrics.trackEvent(METRICS_OPT_IN) via this builder;
+      // ErrorBoundary uses AnalyticsEventBuilder directly, so a real boundary
+      // emission would still appear as Error Screen Viewed.
+      mockCreateEventBuilder.mockReturnValue({
+        addProperties: jest.fn().mockReturnThis(),
+        build: jest.fn().mockReturnValue({}),
+      });
+      const emptyResultError = markUnexpectedEmptySocialLoginResult(
+        new OAuthError(
+          'MFA recovery: apple login returned no result',
+          OAuthErrorType.LoginError,
+        ),
+      );
+      mockCreateLoginHandler.mockReturnValue('mockAppleHandler');
+      mockOAuthService.handleOAuthLogin.mockRejectedValue(emptyResultError);
+
+      mockNavigate.mockClear();
+      const { getByTestId } = renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
+      const importSeedButton = getByTestId(
+        OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+      );
+      await act(async () => {
+        fireEvent.press(importSeedButton);
+      });
+
+      mockNavigate.mockClear();
+      mockAnalytics.trackEvent.mockClear();
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockAnalytics.trackEvent).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Error Screen Viewed',
+        }),
+      );
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.MODAL.ROOT_MODAL_FLOW,
+        expect.objectContaining({
+          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+        }),
+      );
     });
 
     it('shows error sheet for LoginError (TOPRF/seedless failure) when analytics enabled', async () => {
@@ -3615,17 +3452,11 @@ describe('Onboarding', () => {
         fireEvent.press(importSeedButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const appleOAuthFunction = navCall[1].params.onPressContinueWithApple;
-
       mockNavigate.mockClear();
       await act(async () => {
-        await appleOAuthFunction(false);
+        fireEvent.press(
+          getByTestId(OnboardingSheetSelectorIDs.APPLE_LOGIN_BUTTON),
+        );
       });
 
       await waitFor(() => {
@@ -3643,76 +3474,6 @@ describe('Onboarding', () => {
           }),
         );
       });
-    });
-
-    it('reports to Sentry with fallback flag when browser fallback fails with analytics enabled', async () => {
-      Platform.OS = 'android';
-      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
-
-      const noCredentialError = new OAuthError(
-        '',
-        OAuthErrorType.GoogleLoginNoCredential,
-      );
-      const fallbackOAuthError = new OAuthError(
-        'Browser login failed',
-        OAuthErrorType.LoginError,
-      );
-
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(noCredentialError)
-        .mockRejectedValueOnce(fallbackOAuthError);
-
-      mockNavigate.mockClear();
-      const { getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      const createWalletButton = getByTestId(
-        OnboardingSelectorIDs.NEW_WALLET_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(createWalletButton);
-      });
-
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
-      const googleOAuthFunction = navCall[1].params.onPressContinueWithGoogle;
-
-      mockNavigate.mockClear();
-      await act(async () => {
-        await googleOAuthFunction(true);
-      });
-
-      await waitFor(() => {
-        expect(captureException).toHaveBeenCalledWith(
-          fallbackOAuthError,
-          expect.objectContaining({
-            tags: expect.objectContaining({
-              oauth_platform: 'android',
-              oauth_provider: 'google',
-              oauth_is_fallback: 'true',
-            }),
-            fingerprint: expect.arrayContaining([
-              'oauth-login-error',
-              'android',
-              'google',
-            ]),
-          }),
-        );
-      });
-
-      Platform.OS = 'ios';
     });
   });
 
@@ -3749,14 +3510,11 @@ describe('Onboarding', () => {
         fireEvent.press(createWalletButton);
       });
 
-      const navCall = mockNavigate.mock.calls.find(
-        (call) =>
-          call[0] === Routes.MODAL.ROOT_MODAL_FLOW &&
-          call[1]?.screen === Routes.SHEET.ONBOARDING_SHEET,
-      );
-
       return {
-        googleLogin: navCall[1].params.onPressContinueWithGoogle,
+        googleLogin: (_createWallet?: boolean) =>
+          fireEvent.press(
+            getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
+          ),
         unmount,
       };
     };
@@ -3807,7 +3565,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3837,7 +3595,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3866,7 +3624,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3890,7 +3648,7 @@ describe('Onboarding', () => {
       mockEndTrace.mockClear();
 
       await act(async () => {
-        void googleLogin(true);
+        googleLogin(true);
       });
 
       // Timing the tap would charge the OAuth round trip to navigation latency.
@@ -3913,7 +3671,7 @@ describe('Onboarding', () => {
       mockEndTrace.mockClear();
 
       await act(async () => {
-        await googleLogin(false);
+        googleLogin(false);
       });
 
       await waitFor(() => {
@@ -3951,7 +3709,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -3982,7 +3740,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        await googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -4004,7 +3762,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        void googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -4055,7 +3813,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        void googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -4104,7 +3862,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        void googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -4158,80 +3916,6 @@ describe('Onboarding', () => {
       expect(mockAnalytics.trackEvent).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps OAuth lifecycle tracking during Android Google browser fallback', async () => {
-      (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
-      const originalPlatform = Platform.OS;
-      Platform.OS = 'android';
-
-      mockOAuthService.handleOAuthLogin
-        .mockRejectedValueOnce(
-          new OAuthError('', OAuthErrorType.GoogleLoginNoCredential),
-        )
-        .mockReturnValueOnce(
-          new Promise(() => {
-            // Fallback browser login is in flight.
-          }),
-        );
-      mockCreateLoginHandler
-        .mockReturnValueOnce('mockGoogleHandler')
-        .mockReturnValueOnce('mockGoogleFallbackHandler');
-
-      const { googleLogin } = await openSheetAndGetGoogleLogin();
-
-      await act(async () => {
-        void googleLogin(true);
-      });
-
-      await waitFor(() => {
-        expect(mockOAuthService.handleOAuthLogin).toHaveBeenCalledTimes(2);
-      });
-
-      expect(isOAuthLifecycleInProgress()).toBe(true);
-      expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: MetaMetricsEvents.SOCIAL_LOGIN_STATUS_UPDATED.category,
-          properties: expect.objectContaining({
-            status: 'started',
-          }),
-        }),
-      );
-
-      jest.useFakeTimers();
-      mockAnalytics.trackEvent.mockClear();
-      dispatchAppStateChange('background');
-      act(() => {
-        jest.advanceTimersByTime(2_000);
-      });
-      dispatchAppStateChange('active');
-
-      expect(getOAuthBackgroundAnalyticsProperties()).toEqual({
-        had_background_during_oauth: true,
-        background_count: 1,
-        time_in_background_ms: 2_000,
-      });
-      expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: MetaMetricsEvents.SOCIAL_LOGIN_STATUS_UPDATED.category,
-          properties: expect.objectContaining({
-            status: 'backgrounded',
-            had_background_during_oauth: false,
-          }),
-        }),
-      );
-      expect(mockAnalytics.trackEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: MetaMetricsEvents.SOCIAL_LOGIN_STATUS_UPDATED.category,
-          properties: expect.objectContaining({
-            status: 'resumed',
-            had_background_during_oauth: true,
-            time_in_background_ms: 2_000,
-          }),
-        }),
-      );
-
-      Platform.OS = originalPlatform;
-    });
-
     it('tracks Social Login Status Updated abandoned after the grace period without resetting OAuth UI state', async () => {
       (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(true);
       mockOAuthService.handleOAuthLogin.mockReturnValue(
@@ -4243,7 +3927,7 @@ describe('Onboarding', () => {
       const { googleLogin } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        void googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -4285,7 +3969,7 @@ describe('Onboarding', () => {
       );
       const { googleLogin } = await openSheetAndGetGoogleLogin();
       await act(async () => {
-        void googleLogin(true);
+        googleLogin(true);
       });
       await waitFor(() => {
         expect(mockTrace).toHaveBeenCalledWith(
@@ -4326,7 +4010,7 @@ describe('Onboarding', () => {
       const { googleLogin, unmount } = await openSheetAndGetGoogleLogin();
 
       await act(async () => {
-        void googleLogin(true);
+        googleLogin(true);
       });
 
       await waitFor(() => {
@@ -4373,10 +4057,19 @@ describe('Onboarding', () => {
     });
   });
 
-  describe('Error Report Sent Notification', () => {
+  describe('Onboarding notification toast', () => {
+    const renderOnboarding = () =>
+      renderScreen(
+        Onboarding,
+        { name: 'Onboarding' },
+        {
+          state: mockInitialState,
+        },
+      );
+
     beforeEach(() => {
       jest.useFakeTimers();
-      mockRoute.params = { showErrorReportSentToast: true };
+      (toast as unknown as jest.Mock).mockClear();
     });
 
     afterEach(() => {
@@ -4385,66 +4078,36 @@ describe('Onboarding', () => {
       mockRoute.params = {};
     });
 
-    it('displays notification when showErrorReportSentToast param is true', async () => {
-      const { getByText } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
+    it('shows the error report sent toast when showErrorReportSentToast param is true', async () => {
+      mockRoute.params = { showErrorReportSentToast: true };
+
+      renderOnboarding();
 
       await act(async () => {
         jest.advanceTimersByTime(100);
       });
 
-      expect(getByText('Error report sent')).toBeTruthy();
-    });
-
-    it('displays notification description when showErrorReportSentToast param is true', async () => {
-      const { getByText } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
-
-      await act(async () => {
-        jest.advanceTimersByTime(100);
-      });
-
-      expect(
-        getByText(
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith({
+        title: 'Error report sent',
+        description:
           "We're investigating this problem. Try creating your wallet again.",
-        ),
-      ).toBeTruthy();
+        severity: ToastSeverity.Success,
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
     });
 
-    it('hides the notification after the dismiss animation completes', async () => {
-      const { getByText, queryByText, getByTestId } = renderScreen(
-        Onboarding,
-        { name: 'Onboarding' },
-        {
-          state: mockInitialState,
-        },
-      );
+    it('does not show a toast when neither delete nor showErrorReportSentToast is set', async () => {
+      mockRoute.params = {};
+
+      renderOnboarding();
 
       await act(async () => {
         jest.advanceTimersByTime(100);
       });
 
-      expect(getByText('Error report sent')).toBeOnTheScreen();
-
-      fireEvent(getByTestId('base-notification-container'), 'layout', {
-        nativeEvent: { layout: { height: 100, width: 300, x: 0, y: 0 } },
-      });
-
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
-      expect(queryByText('Error report sent')).not.toBeOnTheScreen();
+      expect(toast).not.toHaveBeenCalled();
     });
   });
 });

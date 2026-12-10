@@ -1,4 +1,3 @@
-import { DiscountType } from '@metamask/bridge-controller';
 import { SignTypedDataVersion } from '@metamask/keyring-controller';
 import { query } from '@metamask/controller-utils';
 import { hmacSha256 } from '@metamask/cryptography/hmac';
@@ -6,6 +5,7 @@ import EthQuery from '@metamask/eth-query';
 import { Hex, numberToHex, stringToBytes } from '@metamask/utils';
 import { ethers } from 'ethers';
 import { Interface } from 'ethers/lib/utils';
+import { captureMessage } from '@sentry/react-native';
 import Engine from '../../../../../core/Engine';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../../util/Logger';
@@ -23,7 +23,9 @@ import {
   PredictOutcomeToken,
   PredictMarketGame,
   type PredictFeePolicy,
+  type CryptoPriceProvider,
 } from '../../types';
+import { getCryptoSymbol, isCryptoUpDown } from '../../utils/cryptoUpDown';
 import { getRecurrence } from '../../utils/format';
 import {
   buildGameData,
@@ -42,6 +44,7 @@ import {
   getSportsMarketTeamLogo,
   resolveNegRiskMoneylineShortTitles,
 } from './sportsUtils';
+import { isPolymarketEdgeBlockedError } from './edgeBlock';
 import { fetchWithTimeout } from './fetchWithTimeout';
 import type {
   GetMarketsParams,
@@ -368,7 +371,9 @@ export const deriveApiKey = async ({
     headers,
   });
   if (!response.ok) {
-    throw new Error('Failed to derive API key');
+    throw new Error(
+      `Failed to derive API key, request failed: ${response.status}`,
+    );
   }
   const apiKeyRaw = await parseJsonOrThrow<ApiKeyCreds>(response, url);
   return apiKeyRaw;
@@ -425,7 +430,9 @@ export const getClobMarketInfo = async ({
   );
 
   if (!response.ok) {
-    throw new Error('Failed to get CLOB market info');
+    throw new Error(
+      `Failed to get CLOB market info, request failed: ${response.status}`,
+    );
   }
 
   const marketInfo = await response.json();
@@ -453,7 +460,10 @@ export const getClobMarketInfoSafe = async ({
   try {
     return await getClobMarketInfo({ conditionId, clobVersion, clobBaseUrl });
   } catch (error) {
-    if (!reportedClobMarketInfoFailures.has(failureKey)) {
+    if (
+      !isPolymarketEdgeBlockedError(error) &&
+      !reportedClobMarketInfoFailures.has(failureKey)
+    ) {
       Logger.error(
         ensureClobMarketInfoError(error),
         getClobMarketInfoFailureContext(conditionId),
@@ -984,13 +994,103 @@ const getPredictMarketStatus = (
   return PredictMarketStatus.OPEN;
 };
 
-const parseEventPriceToBeat = (
-  event: PolymarketApiEvent,
-): number | undefined => {
-  const priceToBeat = Number(event.eventMetadata?.priceToBeat);
-  return Number.isFinite(priceToBeat) && priceToBeat > 0
-    ? priceToBeat
-    : undefined;
+const toPositivePrice = (raw: unknown): number | undefined => {
+  const price = Number(raw);
+  return Number.isFinite(price) && price > 0 ? price : undefined;
+};
+
+/**
+ * Gamma exposes the target price under two names and which one is populated
+ * depends on the endpoint. `GET /events/:id` (the details screen) returns only
+ * `pendingPriceToBeat` for a window that is live, while the list endpoints
+ * (`/events`, `/events/keyset`) also return `priceToBeat`. Both carry the same
+ * value, so either is a valid source.
+ */
+const parseEventPriceToBeat = (event: PolymarketApiEvent): number | undefined =>
+  toPositivePrice(event.eventMetadata?.priceToBeat) ??
+  toPositivePrice(event.eventMetadata?.pendingPriceToBeat);
+
+const RESOLUTION_SOURCE_HOST = /^https?:\/\/([^/?#:]+)/iu;
+
+const isHostOf = (host: string, domain: string): boolean =>
+  host === domain || host.endsWith(`.${domain}`);
+
+const getResolutionSource = (
+  event: Pick<PolymarketApiEvent, 'resolutionSource'>,
+  markets: Pick<PolymarketApiMarket, 'resolutionSource'>[],
+): string | null | undefined =>
+  markets.find((market) => market.resolutionSource)?.resolutionSource ??
+  event.resolutionSource;
+
+/**
+ * Reads the vendor a market settles against from its Gamma resolution source.
+ * Settlement, not the series length, decides the vendor: 5m, 15m and 4h markets
+ * resolve on data.chain.link streams, and the hourly and daily series moved from
+ * binance.com USDT pairs to Chainlink on 2026-11-18, so one series can hold
+ * markets on both.
+ *
+ * @param event - Gamma event.
+ * @param markets - The event's markets. Their own source wins over the event's.
+ * @returns The settlement vendor, or undefined when it is neither of the two.
+ */
+export const parseCryptoPriceProvider = (
+  event: Pick<PolymarketApiEvent, 'resolutionSource'>,
+  markets: Pick<PolymarketApiMarket, 'resolutionSource'>[],
+): CryptoPriceProvider | undefined => {
+  const source = getResolutionSource(event, markets);
+  const host = source?.trim().match(RESOLUTION_SOURCE_HOST)?.[1]?.toLowerCase();
+  if (!host) {
+    return undefined;
+  }
+
+  if (isHostOf(host, 'binance.com')) {
+    return 'binance';
+  }
+
+  return isHostOf(host, 'chain.link') ? 'chainlink' : undefined;
+};
+
+const MAX_WARNED_DEFAULT_PROVIDER_MARKETS = 500;
+const warnedDefaultProviderMarkets = new Set<string>();
+
+/**
+ * Warns Sentry once per market when a crypto up/down market's resolution
+ * source is missing or names neither vendor. Its price streams then default
+ * to Chainlink, which may not be the vendor it settles on.
+ *
+ * @param market - The parsed market.
+ * @param resolutionSource - The Gamma source the vendor was read from.
+ */
+const warnDefaultCryptoPriceProvider = (
+  market: PredictMarket,
+  resolutionSource: string | null | undefined,
+): void => {
+  if (!isCryptoUpDown(market) || warnedDefaultProviderMarkets.has(market.id)) {
+    return;
+  }
+
+  if (
+    warnedDefaultProviderMarkets.size >= MAX_WARNED_DEFAULT_PROVIDER_MARKETS
+  ) {
+    warnedDefaultProviderMarkets.clear();
+  }
+  warnedDefaultProviderMarkets.add(market.id);
+  captureMessage('Polymarket: crypto market settles on an unknown vendor', {
+    level: 'warning',
+    tags: {
+      feature: PREDICT_CONSTANTS.FEATURE_NAME,
+      provider: POLYMARKET_PROVIDER_ID,
+    },
+    contexts: {
+      parsePolymarketEvents: {
+        marketId: market.id,
+        slug: market.slug,
+        symbol: getCryptoSymbol(market),
+        resolutionSource: resolutionSource ?? null,
+        defaultProvider: 'chainlink',
+      },
+    },
+  });
 };
 
 const parseTwapWindowSeconds = (
@@ -1033,7 +1133,11 @@ export const parsePolymarketMarket = (
   negRisk: market.negRisk,
   tickSize: market.orderPriceMinTickSize?.toString() ?? '0.01',
   resolvedBy: market.resolvedBy,
-  resolutionStatus: market.umaResolutionStatus,
+  // Protocol V2 markets report resolution in `resolutionStatus`; CTF markets
+  // keep their UMA status.
+  resolutionStatus: isV2Market(market)
+    ? (market.resolutionStatus ?? undefined)
+    : market.umaResolutionStatus,
   version: market.version,
 });
 
@@ -1067,15 +1171,18 @@ export function parseMarketOutcomeTokenIds(
   return rawTokenIds ? JSON.parse(rawTokenIds) : [];
 }
 
-function isVisiblePolymarketMarket(market: PolymarketApiMarket): boolean {
+function isVisiblePolymarketMarket(
+  market: PolymarketApiMarket,
+  hideV2Markets: boolean,
+): boolean {
   if (market?.active === false) {
     return false;
   }
 
-  return !isV2Market(market);
+  return !hideV2Markets || !isV2Market(market);
 }
 
-function isUnsupportedProtocolEvent(
+function isHiddenV2Event(
   event: PolymarketApiEvent,
   visibleMarkets: PolymarketApiMarket[],
 ): boolean {
@@ -1092,6 +1199,12 @@ export interface ParsePolymarketEventsOptions {
   teamLookup?: PolymarketTeamLookupFn;
   extendedSportsMarketsLeagues?: string[];
   enabledSportsMarketTypes?: string[];
+  /**
+   * Drops Protocol V2 markets, and events left empty because every market
+   * was v2. Set from the `predictDisablePolymarketV2Markets` kill switch on
+   * listing paths only. Defaults to false: v2 markets are shown.
+   */
+  hideV2Markets?: boolean;
 }
 
 export const parsePolymarketEvents = (
@@ -1109,6 +1222,7 @@ export const parsePolymarketEvents = (
     teamLookup,
     extendedSportsMarketsLeagues,
     enabledSportsMarketTypes,
+    hideV2Markets = false,
   } = options;
   const sortBy = options.sortMarketsBy ?? sortMarketsBy;
 
@@ -1133,9 +1247,9 @@ export const parsePolymarketEvents = (
         event,
         sortBy,
         isGameEvent: !!game,
-      }).filter(isVisiblePolymarketMarket);
+      }).filter((market) => isVisiblePolymarketMarket(market, hideV2Markets));
 
-      if (isUnsupportedProtocolEvent(event, markets)) {
+      if (hideV2Markets && isHiddenV2Event(event, markets)) {
         return [];
       }
 
@@ -1180,36 +1294,46 @@ export const parsePolymarketEvents = (
 
       const priceToBeat = parseEventPriceToBeat(event);
       const twapWindowSeconds = parseTwapWindowSeconds(markets);
+      const cryptoPriceProvider = parseCryptoPriceProvider(event, markets);
+      const startTime = event.startTime ?? event.markets?.[0]?.eventStartTime;
 
-      return [
-        {
-          id: event.id,
-          slug: event.slug,
-          providerId: POLYMARKET_PROVIDER_ID,
-          title: event.title,
-          description,
-          image: event.icon,
-          status: event.closed
-            ? PredictMarketStatus.CLOSED
-            : PredictMarketStatus.OPEN,
-          active: event.active,
-          recurrence: getRecurrence(event.series),
-          endDate: event.endDate,
-          category,
-          tags: tags.map((t) => t.slug),
-          outcomes,
-          ...(outcomeGroups && { outcomeGroups }),
-          liquidity: event.liquidity,
-          volume: event.volume,
-          game,
-          ...(priceToBeat !== undefined && { priceToBeat }),
-          ...(twapWindowSeconds !== undefined && { twapWindowSeconds }),
-          ...(seriesData && { series: seriesData }),
-          ...(event.parentEventId !== undefined && {
-            parentMarketId: event.parentEventId,
-          }),
-        } as PredictMarket,
-      ];
+      const parsedMarket = {
+        id: event.id,
+        slug: event.slug,
+        providerId: POLYMARKET_PROVIDER_ID,
+        title: event.title,
+        description,
+        image: event.icon,
+        status: event.closed
+          ? PredictMarketStatus.CLOSED
+          : PredictMarketStatus.OPEN,
+        active: event.active,
+        recurrence: getRecurrence(event.series),
+        ...(startTime && { startTime }),
+        endDate: event.endDate,
+        category,
+        tags: tags.map((t) => t.slug),
+        outcomes,
+        ...(outcomeGroups && { outcomeGroups }),
+        liquidity: event.liquidity,
+        volume: event.volume,
+        game,
+        ...(priceToBeat !== undefined && { priceToBeat }),
+        ...(twapWindowSeconds !== undefined && { twapWindowSeconds }),
+        ...(cryptoPriceProvider && { cryptoPriceProvider }),
+        ...(seriesData && { series: seriesData }),
+        ...(event.parentEventId !== undefined && {
+          parentMarketId: event.parentEventId,
+        }),
+      } as PredictMarket;
+      if (!cryptoPriceProvider) {
+        warnDefaultCryptoPriceProvider(
+          parsedMarket,
+          getResolutionSource(event, markets),
+        );
+      }
+
+      return [parsedMarket];
     } catch (err) {
       Logger.error(err instanceof Error ? err : new Error(String(err)), {
         feature: 'predict',
@@ -1710,7 +1834,9 @@ export const fetchRelatedTagsFromPolymarketApi = async (
   const response = await fetchWithTimeout(endpoint);
 
   if (!response.ok) {
-    throw new Error('Failed to fetch related tags');
+    throw new Error(
+      `Failed to fetch related tags, request failed: ${response.status}`,
+    );
   }
 
   const data = await response.json();
@@ -1817,7 +1943,9 @@ export const searchEventsFromPolymarketApi = async ({
   const response = await fetchWithTimeout(endpoint);
 
   if (!response.ok) {
-    throw new Error('Failed to search markets');
+    throw new Error(
+      `Failed to search markets, request failed: ${response.status}`,
+    );
   }
 
   const data = await response.json();
@@ -1843,7 +1971,9 @@ export const fetchCarouselFromPolymarketApi = async (): Promise<
 
   const response = await fetchWithTimeout(HOMEPAGE_CAROUSEL_ENDPOINT);
   if (!response.ok) {
-    throw new Error('Failed to fetch carousel data');
+    throw new Error(
+      `Failed to fetch carousel data, request failed: ${response.status}`,
+    );
   }
   const data = await response.json();
   const rawItems: PolymarketCarouselItem[] = Array.isArray(data) ? data : [];
@@ -1883,7 +2013,9 @@ export const getMarketDetailsFromGammaApi = async ({
   );
 
   if (!response.ok) {
-    throw new Error('Failed to get market details');
+    throw new Error(
+      `Failed to get market details, request failed: ${response.status}`,
+    );
   }
 
   const responseData = await response.json();
@@ -1934,33 +2066,58 @@ export const mergeChildEventsIntoParent = (
 };
 
 /**
- * Per-share prices Polymarket's UMA adapter settles a market at: 1 for the
- * winning outcome, 0 for a loser, 0.5 for each side of a 50/50 push. Any other
- * `curPrice` on a `redeemable` position is a stale last-traded price.
+ * Per-share prices a binary or 50/50 settle pays: 1 for the winning outcome
+ * and 0.5 for each side of a push. Last Fair Market Price (LFMP) settles pay
+ * any price in between, so on their own these prices cannot tell a partial
+ * payout from a stale last-traded price.
  */
 const SETTLED_PAYOUT_PRICES: readonly number[] = [0.5, 1];
+
+/**
+ * Smallest partial payout worth a claim CTA: the Claim button shows two
+ * decimals, so anything lower would render as `Claim $0.00`.
+ */
+const MIN_PARTIAL_PAYOUT_VALUE = 0.01;
+
+interface PredictPositionStatusInput {
+  claimable: boolean;
+  cashPnl: number;
+  currentValue: number;
+  curPrice: number;
+  settledLoss?: boolean;
+}
+
+/**
+ * A redeemable position below break-even at a price other than 0.5 or 1:
+ * either an LFMP partial payout or a loser whose price has not settled yet.
+ * Only the Data API's `REDEEMABLE_LOST` cohort (`settledLoss`) tells them
+ * apart.
+ */
+export const isPartialPayoutCandidate = ({
+  claimable,
+  cashPnl,
+  currentValue,
+  curPrice,
+}: PredictPositionStatusInput): boolean =>
+  claimable &&
+  cashPnl <= 0 &&
+  currentValue >= MIN_PARTIAL_PAYOUT_VALUE &&
+  !SETTLED_PAYOUT_PRICES.includes(curPrice);
 
 /**
  * Polymarket marks every position in a resolved market `redeemable`, losers
  * included (they redeem for nothing), and flips that flag before it re-pins
  * `curPrice` to the payout. For a few minutes a loser can still carry its last
  * traded price (0.0005 and 0.005 observed in the wild) and a small positive
- * `currentValue`. P&L decides WON. Below break-even, only a settled payout
- * price proves there is something to claim: that makes a push bought above
- * 50c REDEEMABLE rather than LOST without handing a claim CTA to a loser whose
- * price has not settled yet.
+ * `currentValue`. P&L decides WON. Below break-even, a settled 0.5 or 1 price
+ * proves there is something to claim (a push bought above 50c, a winner
+ * dragged below cost by fees). Any other price is claimable only when the
+ * position is confirmed outside the `REDEEMABLE_LOST` cohort: that keeps LFMP
+ * partial payouts claimable without handing a claim CTA to a loser whose price
+ * has not settled yet.
  */
-export const getPredictPositionStatus = ({
-  claimable,
-  cashPnl,
-  currentValue,
-  curPrice,
-}: {
-  claimable: boolean;
-  cashPnl: number;
-  currentValue: number;
-  curPrice: number;
-}) => {
+export const getPredictPositionStatus = (input: PredictPositionStatusInput) => {
+  const { claimable, cashPnl, currentValue, curPrice, settledLoss } = input;
   if (!claimable) {
     return PredictPositionStatus.OPEN;
   }
@@ -1968,6 +2125,9 @@ export const getPredictPositionStatus = ({
     return PredictPositionStatus.WON;
   }
   if (currentValue > 0 && SETTLED_PAYOUT_PRICES.includes(curPrice)) {
+    return PredictPositionStatus.REDEEMABLE;
+  }
+  if (settledLoss === false && isPartialPayoutCandidate(input)) {
     return PredictPositionStatus.REDEEMABLE;
   }
   return PredictPositionStatus.LOST;
@@ -2035,6 +2195,7 @@ export const parsePolymarketPositions = async ({
         cashPnl: position.cashPnl,
         currentValue: position.currentValue,
         curPrice: position.curPrice,
+        settledLoss: position.settledLoss,
       }),
       realizedPnl: position.realizedPnl,
       percentPnl: position.percentPnl,
@@ -2181,6 +2342,76 @@ export function encodeClaim(
   });
 }
 
+const BYTES31_HEX_PATTERN = /^0x[a-fA-F0-9]{62}$/u;
+const BYTES32_HEX_PATTERN = /^0x[a-fA-F0-9]{64}$/u;
+
+/**
+ * Narrows a condition id to the `bytes31` shape the Protocol V2 Router
+ * expects. A padded `bytes32` value is accepted only when its final byte is
+ * zero; anything else is rejected rather than silently truncated.
+ */
+export function toBytes31ConditionId(conditionId: string): Hex {
+  if (BYTES31_HEX_PATTERN.test(conditionId)) {
+    return conditionId as Hex;
+  }
+
+  if (
+    BYTES32_HEX_PATTERN.test(conditionId) &&
+    conditionId.slice(-2).toLowerCase() === '00'
+  ) {
+    return conditionId.slice(0, -2) as Hex;
+  }
+
+  throw new Error(
+    `Cannot narrow condition id to bytes31 — expected a bytes31 value or a bytes32 value with a zero final byte, got: ${conditionId}`,
+  );
+}
+
+/**
+ * Encodes the Protocol V2 Router claim call:
+ * `redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount)`.
+ * The Router pulls the position from the caller and returns pUSD in the same
+ * transaction, so no pre-transfer is needed. The amount is in 6-decimal base
+ * units and the outcome index is 0 for YES or 1 for NO.
+ */
+export function encodeRouterRedeem({
+  conditionId,
+  outcomeIndex,
+  amount,
+}: {
+  conditionId: string;
+  outcomeIndex: number;
+  amount: bigint | string | number;
+}): Hex {
+  return new Interface([
+    'function redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount)',
+  ]).encodeFunctionData('redeem', [
+    toBytes31ConditionId(conditionId),
+    outcomeIndex,
+    amount,
+  ]) as Hex;
+}
+
+// Buy previews poll every second; a market's tags do not change between ticks.
+const marketTagSlugsCache = new Map<string, Promise<string[]>>();
+
+export const clearMarketTagSlugsCache = () => {
+  marketTagSlugsCache.clear();
+};
+
+const getMarketTagSlugs = (marketId: string): Promise<string[]> => {
+  const cached = marketTagSlugsCache.get(marketId);
+  if (cached) {
+    return cached;
+  }
+  const slugs = getMarketDetailsFromGammaApi({ marketId }).then(
+    (market) => market.tags?.map((t) => t.slug) ?? [],
+  );
+  marketTagSlugsCache.set(marketId, slugs);
+  slugs.catch(() => marketTagSlugsCache.delete(marketId));
+  return slugs;
+};
+
 async function waiveFees({
   marketId,
   waiveList,
@@ -2189,10 +2420,8 @@ async function waiveFees({
   waiveList: string[];
 }): Promise<boolean> {
   try {
-    const market = await getMarketDetailsFromGammaApi({ marketId });
-    const { tags } = market;
-    const slugs = tags?.map((t) => t.slug);
-    return slugs?.some((slug) => waiveList?.includes(slug)) ?? false;
+    const slugs = await getMarketTagSlugs(marketId);
+    return slugs.some((slug) => waiveList?.includes(slug));
   } catch (error) {
     // A fee-waiver lookup failure must never fail the preview — degrade
     // to standard (non-waived) fees instead.
@@ -2206,31 +2435,6 @@ async function waiveFees({
     return false;
   }
 }
-
-/**
- * Applies the client-side Predict fee policy to the MetaMask service fee only.
- * Provider fees and CLOB market fees remain unchanged.
- *
- * @param feeCollection - Feature-flagged fee configuration.
- * @param feePolicy - Current per-order Predict fee policy.
- * @returns Fee configuration with the effective MetaMask fee.
- */
-const getEffectiveFeeCollection = ({
-  feeCollection,
-  feePolicy,
-}: {
-  feeCollection?: PredictFeeCollection;
-  feePolicy?: PredictFeePolicy;
-}): PredictFeeCollection | undefined => {
-  if (!feeCollection || feePolicy?.discountType !== DiscountType.SUBSCRIPTION) {
-    return feeCollection;
-  }
-
-  return {
-    ...feeCollection,
-    metamaskFee: 0,
-  };
-};
 
 const isMarketFeeWaived = async ({
   marketId,
@@ -2253,20 +2457,27 @@ const calculateFeesForCollection = ({
   feeCollection,
   marketFeeWaived,
   userBetAmount,
+  waiveMetamaskServiceFee,
 }: {
   feeCollection?: PredictFeeCollection;
   marketFeeWaived: boolean;
   userBetAmount: number;
-}): PredictFees => {
+  waiveMetamaskServiceFee: boolean;
+}): {
+  fees: PredictFees;
+  originalFees?: PredictFees;
+} => {
   if (!feeCollection?.enabled || marketFeeWaived) {
     return {
-      metamaskFee: 0,
-      providerFee: 0,
-      totalFee: 0,
-      totalFeePercentage: 0,
-      collector: '0x0',
-      executors: [],
-      permit2Enabled: false,
+      fees: {
+        metamaskFee: 0,
+        providerFee: 0,
+        totalFee: 0,
+        totalFeePercentage: 0,
+        collector: '0x0',
+        executors: [],
+        permit2Enabled: false,
+      },
     };
   }
 
@@ -2278,22 +2489,41 @@ const calculateFeesForCollection = ({
     permit2Enabled,
   } = feeCollection;
 
-  const totalFeePercentage = (metamaskFeeRate + providerFeeRate) * 100;
-
-  const metamaskFee = userBetAmount * metamaskFeeRate;
+  const originalMetamaskFee = userBetAmount * metamaskFeeRate;
   const providerFee = userBetAmount * providerFeeRate;
+  let metamaskFee = originalMetamaskFee;
+  let totalFeePercentage = (metamaskFeeRate + providerFeeRate) * 100;
 
-  // Rounded to 6 decimals
-  const totalFee = Math.round((metamaskFee + providerFee) * 1000000) / 1000000;
+  if (waiveMetamaskServiceFee) {
+    metamaskFee = 0;
+    totalFeePercentage = providerFeeRate * 100;
+  }
 
-  return {
+  const fees: PredictFees = {
     metamaskFee,
     providerFee,
-    totalFee,
+    // Rounded to 6 decimals
+    totalFee: Math.round((metamaskFee + providerFee) * 1000000) / 1000000,
     totalFeePercentage,
     collector,
     executors: executors ?? [],
     permit2Enabled: permit2Enabled ?? false,
+  };
+
+  if (!waiveMetamaskServiceFee) {
+    return { fees };
+  }
+
+  return {
+    fees,
+    originalFees: {
+      ...fees,
+      metamaskFee: originalMetamaskFee,
+      // Rounded to 6 decimals
+      totalFee:
+        Math.round((originalMetamaskFee + providerFee) * 1000000) / 1000000,
+      totalFeePercentage: (metamaskFeeRate + providerFeeRate) * 100,
+    },
   };
 };
 
@@ -2323,32 +2553,17 @@ export async function calculateFees({
   /** Standard fees before the membership MetaMask fee waiver. */
   originalFees?: PredictFees;
 }> {
-  const effectiveFeeCollection = getEffectiveFeeCollection({
-    feeCollection,
-    feePolicy,
-  });
   const marketFeeWaived = await isMarketFeeWaived({
     marketId,
-    feeCollection: effectiveFeeCollection,
+    feeCollection,
   });
-  const fees = calculateFeesForCollection({
-    feeCollection: effectiveFeeCollection,
+
+  return calculateFeesForCollection({
+    feeCollection,
     marketFeeWaived,
     userBetAmount,
+    waiveMetamaskServiceFee: Boolean(feePolicy),
   });
-
-  if (feePolicy?.discountType !== DiscountType.SUBSCRIPTION) {
-    return { fees };
-  }
-
-  return {
-    fees,
-    originalFees: calculateFeesForCollection({
-      feeCollection,
-      marketFeeWaived,
-      userBetAmount,
-    }),
-  };
 }
 
 export const getAllowanceCalls = (params: { address: string }) => {
@@ -2619,7 +2834,7 @@ const matchSellOrder = ({
 }: {
   bids: OrderSummary[];
   shareAmount: number;
-}): { price: number; size: number } => {
+}): { price: number; size: number; worstPrice: number } => {
   if (!bids.length) {
     throw new Error('no order match');
   }
@@ -2628,6 +2843,8 @@ const matchSellOrder = ({
 
   let dollarAmount = 0;
   let sharesMatched = 0;
+  // Lowest bid level that contributed shares to the fill.
+  let worstPrice = sharePrice;
 
   for (let i = bids.length - 1; i >= 0; i--) {
     const e = bids[i];
@@ -2637,10 +2854,16 @@ const matchSellOrder = ({
     if (sharesMatched + entrySize <= shareAmount) {
       sharesMatched += entrySize;
       dollarAmount += entrySize * entryPrice;
+      if (entrySize > 0) {
+        worstPrice = entryPrice;
+      }
     } else {
       const remainingShares = shareAmount - sharesMatched;
       dollarAmount += remainingShares * entryPrice;
-      return { price: sharePrice, size: dollarAmount };
+      if (remainingShares > 0) {
+        worstPrice = entryPrice;
+      }
+      return { price: sharePrice, size: dollarAmount, worstPrice };
     }
   }
 
@@ -2648,6 +2871,7 @@ const matchSellOrder = ({
     return {
       price: sharePrice,
       size: dollarAmount,
+      worstPrice,
     };
   }
 
@@ -2846,7 +3070,11 @@ export const previewOrder = async (
   if (!bids || bids.length === 0) {
     throw new Error(PREDICT_ERROR_CODES.PREVIEW_NO_ORDER_MATCH_SELL);
   }
-  const { price: bestPrice, size: dollarAmount } = matchSellOrder({
+  const {
+    price: bestPrice,
+    size: dollarAmount,
+    worstPrice: worstFillPrice,
+  } = matchSellOrder({
     bids,
     shareAmount: size,
   });
@@ -2864,6 +3092,7 @@ export const previewOrder = async (
     side: Side.SELL,
     positionId: params.positionId,
     sharePrice: bestPrice,
+    worstFillPrice,
     maxAmountSpent: makerAmount,
     minAmountReceived: takerAmount,
     slippage: SLIPPAGE_SELL,
@@ -2893,10 +3122,7 @@ export const previewOrder = async (
     },
   };
 
-  if (
-    feePolicy?.discountType === DiscountType.SUBSCRIPTION &&
-    originalServiceFees
-  ) {
+  if (feePolicy && originalServiceFees) {
     orderPreview.originalFees = {
       ...originalServiceFees,
       marketFee,

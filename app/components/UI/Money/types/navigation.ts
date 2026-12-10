@@ -1,6 +1,9 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { Hex } from '@metamask/utils';
-import type { AccountsApiActivity } from './moneyActivity';
+import type {
+  AccountsApiActivity,
+  NeobankBankTransferActivity,
+} from './moneyActivity';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import type {
   ConfirmationLaunchSource,
@@ -8,23 +11,54 @@ import type {
 } from '../../../Views/confirmations/components/confirm/confirm-component';
 import type { NavigationAnalyticsRouteParams } from '../../../../util/analytics/navigationAnalyticsAttribution';
 import type { MoneyAccountDepositIntent } from '../utils/moneyAccountDepositIntent';
+import type { MoneyVaultStatus } from '../utils/moneyVaultState';
 
 export enum MoneyPostOnboardingRedirectType {
   DEPOSIT = 'deposit',
+  /** Return to Card after the Money account exists. */
+  CARD = 'card',
+  /** Return to the screen that opened the splash, such as the MM Pay confirmation. */
+  BACK = 'back',
 }
+
+/** Card screen to open after the Money splash when the redirect type is CARD. */
+export type MoneyCardReturnScreen = 'authentication' | 'onboarding';
+
+export type MoneyEarningsTab = 'earnings' | 'apy' | 'allocation';
 
 export interface MoneyPreferredPaymentToken {
   address: Hex;
   chainId: Hex;
 }
 
-export interface MoneyOnboardingParams extends NavigationAnalyticsRouteParams {
-  postOnboardingRedirect?: {
-    type: MoneyPostOnboardingRedirectType;
-    preferredPaymentToken?: MoneyPreferredPaymentToken;
-    autoSelectFiatPayment?: boolean;
-    intent?: MoneyAccountDepositIntent;
-  };
+export const MoneyDepositTokenType = {
+  ATOKEN: 'atoken',
+} as const;
+
+export interface MoneyDepositDeeplinkParams {
+  tokenType?: string;
+}
+
+export type MoneyPostOnboardingRedirect =
+  | {
+      type: MoneyPostOnboardingRedirectType.DEPOSIT;
+      preferredPaymentToken?: MoneyPreferredPaymentToken;
+      autoSelectFiatPayment?: boolean;
+      intent?: MoneyAccountDepositIntent;
+      launchedFrom?: ConfirmationLaunchSource;
+    }
+  | {
+      type: MoneyPostOnboardingRedirectType.CARD;
+      cardScreen: MoneyCardReturnScreen;
+    }
+  | {
+      type: MoneyPostOnboardingRedirectType.BACK;
+    };
+
+export interface MoneySplashParams extends NavigationAnalyticsRouteParams {
+  postOnboardingRedirect?: MoneyPostOnboardingRedirect;
+  /** Opens the splash as a read-only explainer: no CTA, no FAQ, and it does not mark the splash as seen. */
+  infoMode?: boolean;
 }
 
 export interface MoneyHomeParams extends NavigationAnalyticsRouteParams {
@@ -49,7 +83,6 @@ export interface MoneyHomeParams extends NavigationAnalyticsRouteParams {
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MoneyScreensStackParamList = {
   MoneyHome: MoneyHomeParams | undefined;
-  MoneyActivity: undefined;
   MoneyHowItWorks: undefined;
 };
 
@@ -61,7 +94,7 @@ export type MoneyScreensStackParamList = {
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MoneyConfirmationsNavigationParamList = {
-  RedesignedConfirmations: ConfirmationParams | undefined;
+  Confirmations: ConfirmationParams | undefined;
 };
 
 export interface MoneyAddMoneySheetParams {
@@ -81,18 +114,32 @@ export type MoneyModalsNavigationParamList = {
   MoneyAddMoneySheet: MoneyAddMoneySheetParams | undefined;
   MoneyMoreSheet: undefined;
   MoneyTransferSheet: undefined;
-  MoneyApyInfoSheet: { apy?: number; variant?: 'default' | 'deposit' };
+  MoneyApyInfoSheet: {
+    apy?: number;
+    vaultStatus?: MoneyVaultStatus;
+  };
+  MoneyEstimatedBalanceSheet: {
+    depositAmountFiat: string;
+    projectedAmountFiat: string;
+    apy?: number;
+  };
   MoneyEarningsInfoSheet: { variant: 'monthly' | 'lifetime' };
   MoneyBalanceInfoSheet: undefined;
   MoneyLinkCardSheet: { entrypoint?: string } | undefined;
-  MoneyEarnCryptoInfoSheet:
-    | { variant?: 'default' | 'deposit'; showMoneyHomeCta?: boolean }
-    | undefined;
+  MoneyEarnCryptoInfoSheet: { showMoneyHomeCta?: boolean } | undefined;
   MoneyGeoBlockSheet: undefined;
+  MoneyMfaPromptSheet: undefined;
+  MoneyMfaEnabledSheet: undefined;
+  MoneyMfaSettingUpSheet: undefined;
+  MoneyMfaTurnOffSheet: undefined;
 };
 
 interface MoneyPotentialEarningsParams {
   overrideToUsd?: boolean;
+}
+
+interface MoneyEarningsParams {
+  activeTab?: MoneyEarningsTab;
 }
 
 /**
@@ -113,8 +160,16 @@ export interface MoneyMusdRescueRecipientSelection {
 export type MoneyNavigationParamList = MoneyScreensStackParamList &
   MoneyModalsNavigationParamList &
   MoneyConfirmationsNavigationParamList & {
-    MoneyOnboarding: MoneyOnboardingParams | undefined;
+    /**
+     * Registered on the root stack (outside HomeTabs) so it does not render the
+     * bottom floating navbar.
+     */
+    MoneyActivity: undefined;
+    MoneySplash: MoneySplashParams | undefined;
+    MoneyDepositDeeplink: MoneyDepositDeeplinkParams | undefined;
     MoneyFirstTimeDeposit: undefined;
+    MoneyEarnings: MoneyEarningsParams | undefined;
+    MoneyMfaIntro: undefined;
     MoneyPotentialEarnings: MoneyPotentialEarningsParams | undefined;
     MoneyMusdRescueSend: MoneyMusdRescueRecipientSelection | undefined;
     MoneyMusdRescueRecipient: { selectedRecipientId?: string } | undefined;
@@ -124,8 +179,10 @@ export type MoneyNavigationParamList = MoneyScreensStackParamList &
           activity?: AccountsApiActivity;
           enrichment?: CardTransaction;
           cardTransaction?: CardTransaction;
+          neobankActivity?: NeobankBankTransferActivity;
         }
       | undefined;
+    MoneyAccountStatus: undefined;
     MoneyScreens: NavigatorScreenParams<MoneyScreensStackParamList> | undefined;
     MoneyModals:
       | NavigatorScreenParams<MoneyModalsNavigationParamList>

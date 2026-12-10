@@ -5,15 +5,13 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import Engine from '../../../../../core/Engine';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMock';
-import { ToastContext } from '../../../../../component-library/components/Toast';
-import type { ToastRef } from '../../../../../component-library/components/Toast/Toast.types';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import useRegions from '../../hooks/useRegions';
 import ContactDetails from './ContactDetails';
 import { ContactDetailsSelectors } from './ContactDetails.testIds';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
-const mockShowToast = jest.fn();
 const mockTrackEvent = jest.fn();
 const mockAddProperties = jest.fn().mockReturnThis();
 const mockCreateEventBuilder = jest.fn(() => ({
@@ -47,6 +45,14 @@ jest.mock('@react-navigation/native', () => ({
     goBack: mockGoBack,
   }),
 }));
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 jest.mock('../../hooks/useRegions');
 jest.mock('../../../../hooks/useAnalytics/useAnalytics');
@@ -83,34 +89,20 @@ const REGIONS = [
 ];
 
 function renderContactDetails() {
-  return renderWithProvider(
-    <ToastContext.Provider
-      value={{
-        toastRef: {
-          current: {
-            showToast: mockShowToast,
-            closeToast: jest.fn(),
-          } as ToastRef,
-        },
-      }}
-    >
-      <ContactDetails />
-    </ToastContext.Provider>,
-    {
-      state: {
-        engine: {
-          backgroundState: {
-            CardController: {
-              activeProviderId: 'immersve',
-              cardHomeData: {
-                card: { regionCode: 'GB' },
-              },
+  return renderWithProvider(<ContactDetails />, {
+    state: {
+      engine: {
+        backgroundState: {
+          CardController: {
+            activeProviderId: 'immersve',
+            cardHomeData: {
+              card: { regionCode: 'GB' },
             },
           },
         },
       },
     },
-  );
+  });
 }
 
 describe('ContactDetails', () => {
@@ -157,7 +149,9 @@ describe('ContactDetails', () => {
         phone: '+449876543210',
       });
     });
-    expect(mockShowToast).toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: ToastSeverity.Success }),
+    );
     expect(mockGoBack).toHaveBeenCalled();
     expect(mockAddProperties).toHaveBeenCalledWith({
       provider: 'immersve',

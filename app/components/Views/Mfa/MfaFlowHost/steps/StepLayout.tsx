@@ -2,15 +2,16 @@ import React, { type ReactNode } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
 } from 'react-native';
 import {
   Box,
-  FontWeight,
   HelpText,
   HelpTextSeverity,
   Text,
+  TextButton,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -25,7 +26,8 @@ import type {
   MfaReason,
 } from '../../../../../util/identity/mfa/engine/types';
 import shieldImage from '../../../../../images/mfa-shield.png';
-import { getErrorMessage } from '../../labels';
+import { strings } from '../../../../../../locales/i18n';
+import { getErrorLink, getErrorMessage } from '../../labels';
 import { MfaFlowSelectorsIDs } from '../../Mfa.testIds';
 
 /**
@@ -39,12 +41,16 @@ export interface StepProps<Name extends MfaFlowStep['name']> {
 }
 
 interface StepLayoutProps {
+  /** Sends the taps on the error's link to the flow; only needed with `error`. */
+  onAction?: (action: MfaFlowAction) => void;
   title: string;
   description?: string;
   error?: MfaFlowErrorCode;
   top?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
+  /** Centers the content vertically, as on result screens. */
+  isVerticallyCentered?: boolean;
 }
 
 /** The 2-step verification shield, above the title of the intro and picker. */
@@ -62,18 +68,38 @@ export const MfaShield = () => {
 export const StepError = ({
   code,
   method,
+  onAction,
 }: {
   code: MfaFlowErrorCode;
   method?: MfaMethod;
-}) => (
-  <HelpText
-    severity={HelpTextSeverity.Danger}
-    fontWeight={FontWeight.Medium}
-    testID={MfaFlowSelectorsIDs.ERROR}
-  >
-    {getErrorMessage(code, method)}
-  </HelpText>
-);
+  onAction: (action: MfaFlowAction) => void;
+}) => {
+  const link = getErrorLink(code);
+  return (
+    <HelpText
+      severity={HelpTextSeverity.Danger}
+      accessibilityRole="alert"
+      testID={MfaFlowSelectorsIDs.ERROR}
+    >
+      {getErrorMessage(code, method)}
+      {link ? (
+        <>
+          {' '}
+          <TextButton
+            variant={TextVariant.BodySm}
+            onPress={() => {
+              onAction({ type: 'errorCtaClicked', cta: 'learn_more' });
+              Linking.openURL(link).catch(() => undefined);
+            }}
+            testID={MfaFlowSelectorsIDs.ERROR_LINK}
+          >
+            {strings('mfa.errors.learn_more')}
+          </TextButton>
+        </>
+      ) : null}
+    </HelpText>
+  );
+};
 
 /**
  * The step's title and description, centred under an image (the intro and
@@ -93,15 +119,15 @@ export const StepHeader = ({
 }) => {
   const textAlign = isCentered ? 'text-center' : undefined;
   return (
-    <Box twClassName="gap-2">
-      <Text variant={TextVariant.HeadingLg} twClassName={textAlign}>
+    <Box className="gap-2">
+      <Text variant={TextVariant.HeadingLg} className={textAlign}>
         {title}
       </Text>
       {description ? (
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName={textAlign}
+          className={textAlign}
         >
           {description}
         </Text>
@@ -111,12 +137,14 @@ export const StepHeader = ({
 };
 
 const StepLayout = ({
+  onAction,
   title,
   description,
   error,
   top,
   children,
   footer,
+  isVerticallyCentered = false,
 }: StepLayoutProps) => {
   const tw = useTailwind();
   const { bottom } = useSafeAreaInsets();
@@ -129,7 +157,10 @@ const StepLayout = ({
       keyboardVerticalOffset={16 - bottom}
     >
       <ScrollView
-        contentContainerStyle={tw.style('px-4 pt-4 pb-6 gap-4')}
+        contentContainerStyle={tw.style(
+          'px-4 pt-4 pb-6 gap-4',
+          isVerticallyCentered && 'flex-grow justify-center',
+        )}
         keyboardShouldPersistTaps="handled"
       >
         {top}
@@ -139,13 +170,12 @@ const StepLayout = ({
           isCentered={top !== undefined}
         />
         {children}
-        {error ? <StepError code={error} /> : null}
+        {error && onAction ? (
+          <StepError code={error} onAction={onAction} />
+        ) : null}
       </ScrollView>
       {footer ? (
-        <Box
-          twClassName="px-4 pt-4 gap-2"
-          style={{ paddingBottom: 8 + bottom }}
-        >
+        <Box className="gap-2 px-4 pt-4" style={{ paddingBottom: 8 + bottom }}>
           {footer}
         </Box>
       ) : null}

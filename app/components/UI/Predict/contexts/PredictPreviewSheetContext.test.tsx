@@ -1,6 +1,12 @@
 import React from 'react';
 import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import {
+  BannerBaseActionButtonLayout,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import { TEST_HEX_COLORS as mockTestHexColors } from '../testUtils/mockColors';
 import {
   shouldSuppressLegacyOrderFailureToast,
@@ -47,10 +53,12 @@ jest.mock('@react-navigation/native', () => ({
 let mockBottomSheetEnabled = true;
 let mockPayWithAnyTokenEnabled = false;
 let mockNonRegTimeSportsMarketTypes: string[] = [];
+let mockV2MarketsDisabled = false;
 
 const mockSelectPredictBottomSheetEnabledFlag = jest.fn();
 const mockSelectPredictWithAnyTokenEnabledFlag = jest.fn();
 const mockSelectNonRegTimeSportsMarketTypes = jest.fn();
+const mockSelectPredictDisablePolymarketV2MarketsFlag = jest.fn();
 
 jest.mock('../selectors/featureFlags', () => ({
   selectPredictBottomSheetEnabledFlag: (...args: unknown[]) =>
@@ -59,6 +67,8 @@ jest.mock('../selectors/featureFlags', () => ({
     mockSelectPredictWithAnyTokenEnabledFlag(...args),
   selectNonRegTimeSportsMarketTypes: (...args: unknown[]) =>
     mockSelectNonRegTimeSportsMarketTypes(...args),
+  selectPredictDisablePolymarketV2MarketsFlag: (...args: unknown[]) =>
+    mockSelectPredictDisablePolymarketV2MarketsFlag(...args),
 }));
 
 jest.mock('react-redux', () => ({
@@ -82,15 +92,8 @@ jest.mock('../hooks/usePredictActiveOrder', () => ({
   })),
 }));
 
-const mockToastShowToast = jest.fn();
-const mockToastCloseToast = jest.fn();
-jest.mock('../../../../core/ToastService', () => ({
-  __esModule: true,
-  default: {
-    showToast: (...args: unknown[]) => mockToastShowToast(...args),
-    closeToast: (...args: unknown[]) => mockToastCloseToast(...args),
-  },
-}));
+const mockToastShowToast = jest.mocked(toast);
+const mockToastCloseToast = jest.mocked(toast.dismiss);
 
 jest.mock('../../../../util/theme', () => ({
   useAppThemeFromContext: () => ({
@@ -254,7 +257,8 @@ const sellParams: PredictSellPreviewParams = {
 
 const TestConsumer: React.FC<{
   buyParamsOverride?: PredictBuyPreviewParams;
-}> = ({ buyParamsOverride = buyParams }) => {
+  sellParamsOverride?: PredictSellPreviewParams;
+}> = ({ buyParamsOverride = buyParams, sellParamsOverride = sellParams }) => {
   const { openBuySheet, openSellSheet, isBuySheetOpen } =
     usePredictPreviewSheet();
 
@@ -269,7 +273,7 @@ const TestConsumer: React.FC<{
       </TouchableOpacity>
       <TouchableOpacity
         testID="open-sell"
-        onPress={() => openSellSheet(sellParams)}
+        onPress={() => openSellSheet(sellParamsOverride)}
       >
         <Text>Open Sell</Text>
       </TouchableOpacity>
@@ -285,6 +289,10 @@ describe('PredictPreviewSheetContext', () => {
     mockActiveOrder = null;
     predictBuyPreviewOrderInitiatedRef.current = false;
     mockNonRegTimeSportsMarketTypes = [];
+    mockV2MarketsDisabled = false;
+    mockSelectPredictDisablePolymarketV2MarketsFlag.mockImplementation(
+      () => mockV2MarketsDisabled,
+    );
     mockSelectPredictBottomSheetEnabledFlag.mockImplementation(
       () => mockBottomSheetEnabled,
     );
@@ -715,6 +723,156 @@ describe('PredictPreviewSheetContext', () => {
     expect(screen.getByTestId('predict-sell-preview-sheet')).toBeOnTheScreen();
   });
 
+  describe('Protocol V2 markets kill switch', () => {
+    const marketUnavailableRoute = [
+      Routes.PREDICT.MODALS.ROOT,
+      { screen: Routes.PREDICT.MODALS.MARKET_UNAVAILABLE },
+    ];
+    const withVersion = <T extends { outcome: object }>(
+      params: T,
+      version: string | undefined,
+    ): T => ({
+      ...params,
+      outcome: { ...params.outcome, version },
+    });
+    const v2BuyParams = withVersion(buyParams, 'v2');
+    const v2SellParams = withVersion(sellParams, 'v2');
+
+    describe('when the kill switch is on', () => {
+      beforeEach(() => {
+        mockV2MarketsDisabled = true;
+      });
+
+      it('opens the Market unavailable sheet instead of the buy preview for a v2 outcome', () => {
+        render(
+          <PredictPreviewSheetProvider>
+            <TestConsumer buyParamsOverride={v2BuyParams} />
+          </PredictPreviewSheetProvider>,
+        );
+
+        fireEvent.press(screen.getByTestId('open-buy'));
+
+        expect(mockNavigate).toHaveBeenCalledWith(...marketUnavailableRoute);
+        expect(
+          screen.queryByTestId('predict-buy-preview-sheet'),
+        ).not.toBeOnTheScreen();
+      });
+
+      it('opens the Market unavailable sheet instead of the sell preview for a v2 outcome', () => {
+        render(
+          <PredictPreviewSheetProvider>
+            <TestConsumer sellParamsOverride={v2SellParams} />
+          </PredictPreviewSheetProvider>,
+        );
+
+        fireEvent.press(screen.getByTestId('open-sell'));
+
+        expect(mockNavigate).toHaveBeenCalledWith(...marketUnavailableRoute);
+        expect(
+          screen.queryByTestId('predict-sell-preview-sheet'),
+        ).not.toBeOnTheScreen();
+      });
+
+      it('opens the Market unavailable sheet for a v2 outcome outside the provider', () => {
+        render(
+          <TestConsumer
+            buyParamsOverride={v2BuyParams}
+            sellParamsOverride={v2SellParams}
+          />,
+        );
+
+        fireEvent.press(screen.getByTestId('open-buy'));
+        fireEvent.press(screen.getByTestId('open-sell'));
+
+        expect(mockNavigate).toHaveBeenCalledTimes(2);
+        expect(mockNavigate).toHaveBeenNthCalledWith(
+          1,
+          ...marketUnavailableRoute,
+        );
+        expect(mockNavigate).toHaveBeenNthCalledWith(
+          2,
+          ...marketUnavailableRoute,
+        );
+      });
+
+      it.each([
+        ['v1', 'v1'],
+        ['missing', undefined],
+        ['unknown', 'v3'],
+      ])(
+        'opens the buy and sell previews when the version is %s',
+        (_label, version) => {
+          render(
+            <PredictPreviewSheetProvider>
+              <TestConsumer
+                buyParamsOverride={withVersion(buyParams, version)}
+                sellParamsOverride={withVersion(sellParams, version)}
+              />
+            </PredictPreviewSheetProvider>,
+          );
+
+          fireEvent.press(screen.getByTestId('open-buy'));
+          fireEvent.press(screen.getByTestId('open-sell'));
+
+          expect(
+            screen.getByTestId('predict-buy-preview-sheet'),
+          ).toBeOnTheScreen();
+          expect(
+            screen.getByTestId('predict-sell-preview-sheet'),
+          ).toBeOnTheScreen();
+          expect(mockNavigate).not.toHaveBeenCalled();
+        },
+      );
+    });
+
+    it('opens the buy and sell previews for a v2 outcome when the kill switch is off', () => {
+      render(
+        <PredictPreviewSheetProvider>
+          <TestConsumer
+            buyParamsOverride={v2BuyParams}
+            sellParamsOverride={v2SellParams}
+          />
+        </PredictPreviewSheetProvider>,
+      );
+
+      fireEvent.press(screen.getByTestId('open-buy'));
+      fireEvent.press(screen.getByTestId('open-sell'));
+
+      expect(screen.getByTestId('predict-buy-preview-sheet')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId('predict-sell-preview-sheet'),
+      ).toBeOnTheScreen();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+      'keeps the returned value stable across re-renders when the kill switch is %s',
+      (isDisabled) => {
+        mockV2MarketsDisabled = isDisabled;
+        // The real navigation object is stable across renders.
+        const navigation = {
+          navigate: mockNavigate,
+          addListener: jest.fn(() => jest.fn()),
+        };
+        jest
+          .mocked(useNavigation)
+          .mockReturnValueOnce(navigation)
+          .mockReturnValueOnce(navigation);
+        const values: unknown[] = [];
+        const Capture = () => {
+          values.push(usePredictPreviewSheet());
+          return null;
+        };
+
+        const { rerender } = render(<Capture />);
+        rerender(<Capture />);
+
+        expect(values).toHaveLength(2);
+        expect(values[1]).toBe(values[0]);
+      },
+    );
+  });
+
   describe('failure toast (state-based trigger)', () => {
     it('does not auto-reopen the buy sheet when activeOrder.error appears after dismiss, and fires a Try again toast instead', () => {
       const { rerender } = render(
@@ -749,32 +907,27 @@ describe('PredictPreviewSheetContext', () => {
         screen.queryByTestId('predict-buy-preview-sheet'),
       ).not.toBeOnTheScreen();
 
-      // Instead, ToastService.showToast is called with a non-persistent
-      // toast that auto-dismisses. The Retry uses `closeButtonOptions`
-      // (with `ButtonVariants.Link`) so it sits inline on the right of
-      // the row, matching the deposit/Track toast convention. The
-      // description line keeps the labels container two lines tall so
-      // the row's flex-start alignment looks balanced against the
-      // taller Primary Retry button.
+      // Instead, a non-persistent toast fires with Retry pinned inline on
+      // the trailing edge.
       expect(mockToastShowToast).toHaveBeenCalledTimes(1);
       const toastCall = mockToastShowToast.mock.calls[0][0];
-      expect(toastCall.hasNoTimeout).toBe(false);
-      expect(toastCall.linkButtonOptions).toBeUndefined();
-      expect(toastCall.descriptionOptions).toEqual(
-        expect.objectContaining({ description: expect.any(String) }),
-      );
-      expect(toastCall.closeButtonOptions).toEqual(
+      expect(toastCall).toEqual(
         expect.objectContaining({
-          label: expect.any(String),
-          variant: 'Link',
+          title: expect.any(String),
+          description: expect.any(String),
+          severity: ToastSeverity.Danger,
+          hasNoTimeout: false,
+          actionButtonLabel: expect.any(String),
+          actionButtonLayout: BannerBaseActionButtonLayout.End,
+          showCloseButton: false,
         }),
       );
-      expect(typeof toastCall.closeButtonOptions.onPress).toBe('function');
+      expect(typeof toastCall.actionButtonOnPress).toBe('function');
 
       // Tapping Retry reopens the slip with the last params. The toast
-      // is left to animate out on its own (no explicit closeToast call).
+      // is left to animate out on its own (no explicit dismiss call).
       act(() => {
-        toastCall.closeButtonOptions.onPress();
+        toastCall.actionButtonOnPress?.({} as never);
       });
       expect(screen.getByTestId('predict-buy-preview-sheet')).toBeOnTheScreen();
       expect(mockToastCloseToast).not.toHaveBeenCalled();
@@ -811,7 +964,10 @@ describe('PredictPreviewSheetContext', () => {
 
       expect(mockToastShowToast).toHaveBeenCalledTimes(1);
       const toastCall = mockToastShowToast.mock.calls[0][0];
-      expect(toastCall.closeButtonOptions.label).toBe('Add funds');
+      expect(toastCall.actionButtonLabel).toBe('Add funds');
+      expect(toastCall.actionButtonLayout).toBe(
+        BannerBaseActionButtonLayout.Below,
+      );
       expect(mockTrackPredictOrderEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'payment_failure_prompted',
@@ -824,7 +980,7 @@ describe('PredictPreviewSheetContext', () => {
       expect(mockClearOrderError).not.toHaveBeenCalled();
 
       act(() => {
-        toastCall.closeButtonOptions.onPress();
+        toastCall.actionButtonOnPress?.({} as never);
       });
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PREDICT.MODALS.ROOT,
@@ -1138,7 +1294,7 @@ describe('PredictPreviewSheetContext', () => {
       const toastCall = mockToastShowToast.mock.calls[0][0];
 
       act(() => {
-        toastCall.closeButtonOptions.onPress();
+        toastCall.actionButtonOnPress?.({} as never);
       });
 
       // Advance well past the timer — Retry should have cancelled it.

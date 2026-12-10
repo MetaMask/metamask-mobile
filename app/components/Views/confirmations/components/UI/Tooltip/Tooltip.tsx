@@ -1,7 +1,6 @@
 import React, { ReactNode, useCallback, useRef, useState } from 'react';
 import {
   BottomSheet,
-  BottomSheetHeader,
   BottomSheetRef,
   Box,
   Text,
@@ -14,6 +13,7 @@ import Icon, {
 } from '../../../../../../component-library/components/Icons/Icon';
 import { useStyles } from '../../../../../../component-library/hooks';
 import styleSheet from './Tooltip.styles';
+import { ConfirmationSheetHeader } from '../sheet-header';
 
 interface TooltipProps {
   content: string | ReactNode;
@@ -68,15 +68,15 @@ export const TooltipModal = ({
             keyboardAvoidingViewEnabled={false}
             onClose={handleSheetClosed}
           >
-            <BottomSheetHeader
+            <ConfirmationSheetHeader
               onClose={handleRequestClose}
               closeButtonProps={{
                 testID: `${tooltipTestId}-close-btn`,
               }}
             >
               {title}
-            </BottomSheetHeader>
-            <Box twClassName="flex flex-col">
+            </ConfirmationSheetHeader>
+            <Box className="flex flex-col">
               <View style={styles.modalContent}>
                 {typeof content === 'string' ? (
                   <Text style={styles.modalContentValue}>{content}</Text>

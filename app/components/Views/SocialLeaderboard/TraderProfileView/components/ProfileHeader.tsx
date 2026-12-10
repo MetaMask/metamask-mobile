@@ -17,7 +17,9 @@ import { strings } from '../../../../../../locales/i18n';
 import type { TraderProfile } from '@metamask/social-controllers';
 import { TraderProfileViewSelectorsIDs } from '../TraderProfileView.testIds';
 
+import ProfileVerifiedBadge from '../../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import TraderAvatar from '../../../../UI/SocialFeed/components/TraderAvatar';
+import { isProfileVerified } from '../../../../UI/SocialFeed/utils/profileVerified';
 
 const AVATAR_SIZE = 40;
 
@@ -40,17 +42,18 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="px-4 py-3"
+      className="px-4 py-3"
       gap={4}
       testID={TraderProfileViewSelectorsIDs.PROFILE_HEADER}
     >
       <TraderAvatar
         imageUrl={profile.imageUrl}
         address={profile.address}
+        profileId={profile.profileId}
         size={AVATAR_SIZE}
       />
 
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -61,10 +64,15 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="flex-shrink"
+            className="flex-shrink"
           >
             {profile.name}
           </Text>
+          {isProfileVerified(profile) ? (
+            <ProfileVerifiedBadge
+              testID={TraderProfileViewSelectorsIDs.VERIFIED_BADGE}
+            />
+          ) : null}
           {twitterHandle ? (
             <Pressable
               onPress={handleTwitterPress}

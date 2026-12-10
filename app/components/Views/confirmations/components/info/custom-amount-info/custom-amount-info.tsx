@@ -2,9 +2,9 @@ import React, {
   ReactNode,
   memo,
   useCallback,
-  useContext,
   useEffect,
   useRef,
+  useState,
 } from 'react';
 import { View } from 'react-native';
 import { strings } from '../../../../../../../locales/i18n';
@@ -12,6 +12,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { BUY_FALLBACK_PAY_TYPES } from '../../../constants/confirmations';
 import { AlertMessage } from '../../alerts/alert-message';
 import { PayTokenAmount, PayTokenAmountSkeleton } from '../../pay-token-amount';
 import { BalanceProjection } from '../../../../../UI/Money/components/BalanceProjection';
@@ -48,6 +49,7 @@ import { useTransactionPayFiatPayment } from '../../../hooks/pay/useTransactionP
 import { usePayWithMoneyAccountSection } from '../../../hooks/pay/sections/usePayWithMoneyAccountSection';
 import { useTransactionPayMetrics } from '../../../hooks/pay/useTransactionPayMetrics';
 import { useTransactionPayAvailableTokens } from '../../../hooks/pay/useTransactionPayAvailableTokens';
+import { useTransactionPayAccountLoading } from '../../../hooks/pay/useTransactionPayAccountLoading';
 import { isTransactionPayWithdraw } from '../../../utils/transaction';
 import { useParams } from '../../../../../../util/navigation/navUtils';
 import { ConfirmationParams } from '../../confirm/confirm-component';
@@ -56,20 +58,41 @@ import { useAccountNoFundsAlert } from '../../../hooks/alerts/useAccountNoFundsA
 import EngineService from '../../../../../../core/EngineService';
 import Engine from '../../../../../../core/Engine';
 import { getAmountUpdateErrorToastOptions } from '../../../../../../util/confirmation/transactions';
-import { ToastContext } from '../../../../../../component-library/components/Toast';
 import { prefixError } from '../../../../../../util/transactions/error-prefix';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useMoneyNoFeeTokens } from '../../../hooks/pay/useMoneyNoFeeTokens';
 import PayAccountSelector from '../../PayAccountSelector';
 import { AccountSelectorSkeleton } from '../../AccountSelector';
 import { PerpsAccountPickerRow } from '../../rows/perps-account-picker-row';
+import { DepositToRow } from '../../rows/deposit-to-row';
+import { MoneyDepositToRow } from '../../rows/money-deposit-to-row';
+import {
+  PerpsReceiveToRow,
+  type PerpsReceiveDestination,
+} from '../../rows/perps-receive-to-row';
+import {
+  PerpsWithdrawFromRow,
+  type PerpsWithdrawSource,
+} from '../../rows/perps-withdraw-from-row';
 import { PredictAccountPickerRow } from '../../rows/predict-account-picker-row';
 import { useTransactionAccountOverride } from '../../../hooks/transactions/useTransactionAccountOverride';
+import { useSyncPerpsLighterTransactionType } from '../../../hooks/transactions/useSyncPerpsLighterTransactionType';
+import {
+  getPerpsWithdrawType,
+  perpsProviderSelectionForType,
+} from '../../../utils/perps-lighter-transaction-type';
+import { isPerpsVenueId } from '../../../../../UI/Perps/constants/venueIds';
 import { CustomAmountInfoTestIds } from './custom-amount-info.testIds';
+import {
+  MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX,
+  useSnapAmountToMax,
+} from '../../../hooks/custom-amount/useSnapAmountToMax';
 import { useConfirmationContext } from '../../../context/confirmation-context';
 import { useFiatFunnelMetricsAdapter } from '../../../../../UI/Ramp/hooks/useFiatFunnelMetricsAdapter';
-import { useEnsureTransakApiKey } from '../../../../../UI/Ramp/hooks/useEnsureTransakApiKey';
-import { getMoneyAccountDepositIntent } from '../../../../../UI/Money/hooks/useMoneyAccount';
+import {
+  getMoneyAccountDepositIntent,
+  isFullBalanceDepositIntent,
+} from '../../../../../UI/Money/hooks/useMoneyAccount';
 import { Skeleton } from '../../../../../../component-library/components-temp/Skeleton';
 import {
   CustomAmountBuy,
@@ -84,15 +107,43 @@ import {
   Text,
   TextVariant,
   TextColor,
+  toast,
 } from '@metamask/design-system-react-native';
 
 const AMOUNT_UPDATE_ERROR_PREFIX = 'MetaMask Pay: Amount Update: ';
 
 export interface CustomAmountInfoProps {
   autoSelectFiatPayment?: boolean;
+  /**
+   * Runs when the user presses confirm, before the confirmation submits.
+   * Resolve `false` to stop the submit. See `CustomAmountConfirmButton`.
+   */
+  beforeConfirm?: () => Promise<boolean>;
   children?: ReactNode;
+  /**
+   * Writes the amount on Continue in place of the MetaMask Pay amount update,
+   * and is the only writer: amount prefetch and the first deposit clamp stay
+   * off. Resolve `true` when the amount was written, `false` when a later
+   * commit replaced this one. `Loading` holds while it runs, since it can do
+   * work even for an unchanged amount. See `useTransactionCustomAmount`.
+   */
+  commitAmount?: (amountHuman: string) => Promise<boolean>;
   currency?: string;
+  /**
+   * Turns deposit prefill off, so only the user's tap commits the amount.
+   */
+  disableDepositPrefill?: boolean;
   disablePay?: boolean;
+  /**
+   * Prefix for the amount update error toast. `null` shows the error as it
+   * is, for a flow whose errors are already the copy to show.
+   */
+  amountUpdateErrorPrefix?: string | null;
+  /**
+   * When the transaction asks for exact output, the amount entered is the
+   * token amount at par. See `useTransactionCustomAmount`.
+   */
+  exactOutputAtPar?: boolean;
   hasMax?: boolean;
   hideAccountSelector?: boolean;
   preferredToken?: SetPayTokenRequest;
@@ -118,9 +169,14 @@ export interface CustomAmountInfoProps {
 export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
   ({
     autoSelectFiatPayment,
+    amountUpdateErrorPrefix = AMOUNT_UPDATE_ERROR_PREFIX,
+    beforeConfirm,
     children,
+    commitAmount,
     currency,
     disableConfirm,
+    disableDepositPrefill = false,
+    exactOutputAtPar = false,
     disablePay,
     hasMax,
     hideAccountSelector,
@@ -130,14 +186,16 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     footerText,
     supportAccountSelection,
   }) => {
-    const { headlessBuyError } = useConfirmationContext();
+    const { headlessBuyError, setPendingFiatAmount } = useConfirmationContext();
     const transactionMeta = useTransactionMetadataRequest();
     const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
       TransactionType.moneyAccountDeposit,
     ]);
-    const isAddMusdIntent =
+    const isFullBalanceMoneyDeposit =
       isMoneyAccountDeposit &&
-      getMoneyAccountDepositIntent(transactionMeta?.batchId) === 'addMusd';
+      isFullBalanceDepositIntent(
+        getMoneyAccountDepositIntent(transactionMeta?.batchId),
+      );
 
     useClearConfirmationOnBackSwipe();
 
@@ -170,7 +228,15 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       updatePendingAmount,
       updatePendingAmountPercentage,
       updateTokenAmount,
-    } = useTransactionCustomAmount({ autoSelectFiatPayment, currency });
+      isClampCommitPending,
+      isClampCommitFailed,
+    } = useTransactionCustomAmount({
+      autoSelectFiatPayment,
+      commitAmount,
+      currency,
+      disableDepositPrefill,
+      exactOutputAtPar,
+    });
 
     const { hasTokens: hasAvailableTokens } =
       useTransactionPayAvailableTokens();
@@ -191,13 +257,15 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const {
       isAmountUpdating,
       stage: amountStage,
+      runCommit,
       setStage,
     } = useCustomAmountStage({
-      amountFiat,
+      amountHuman,
       disablePay,
       hasAccountNoFunds,
       hasPrefetchedQuote,
-      isAddMusdIntent,
+      holdLoadingDuringCommit: commitAmount !== undefined,
+      isFullBalanceMoneyDeposit,
       isDepositPrefillEnabled,
       isDepositPrefillLoading,
       skipDepositPrefill,
@@ -208,6 +276,23 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       isMembershipSubscription && amountStage === CustomAmountStage.AmountInput
         ? CustomAmountStage.NoQuote
         : amountStage;
+
+    const confirmationParams = useParams<ConfirmationParams>();
+    const perpsProviderFromType = perpsProviderSelectionForType(
+      getPerpsWithdrawType(transactionMeta) ?? transactionMeta?.type,
+    );
+    const requestedPerpsProvider = confirmationParams?.perpsProvider;
+    const initialPerpsProvider = isPerpsVenueId(requestedPerpsProvider)
+      ? requestedPerpsProvider
+      : perpsProviderFromType;
+    const [perpsReceiveDestination, setPerpsReceiveDestination] =
+      useState<PerpsReceiveDestination>(initialPerpsProvider);
+    const [perpsWithdrawSource, setPerpsWithdrawSource] =
+      useState<PerpsWithdrawSource>(initialPerpsProvider);
+    useSyncPerpsLighterTransactionType({
+      destination: perpsReceiveDestination,
+      source: perpsWithdrawSource,
+    });
 
     // React batches rapid presses before the state update rerenders, so keep a
     // synchronous guard separate from the render state.
@@ -227,14 +312,41 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const transactionId = transactionMeta?.id;
     const accountOverride = useTransactionAccountOverride();
     const isWithdraw = isTransactionPayWithdraw(transactionMeta);
+    const isPayAccountLoading = useTransactionPayAccountLoading();
 
-    const { toastRef } = useContext(ToastContext);
+    const isMaxAvailable =
+      (hasMax || isMoneyDepositNoFee) &&
+      (isWithdraw || !isNativePayToken) &&
+      !selectedFiatPaymentMethodId &&
+      !shouldHideAccountSelector;
+
+    const { isSnapToMax, resolveAmountFiat } = useSnapAmountToMax({
+      isMaxAvailable,
+    });
+
+    const pendingFiatAmount = resolveAmountFiat(amountFiatDebounced);
+
+    // Publish the amount being typed so confirmation-level alerts (and the
+    // alert metrics that read them) can react to an over-cap amount the user
+    // never commits — Done is disabled while the cap blocks the keypad.
+    useEffect(() => {
+      setPendingFiatAmount(pendingFiatAmount);
+    }, [pendingFiatAmount, setPendingFiatAmount]);
+
+    useEffect(
+      () => () => {
+        setPendingFiatAmount(undefined);
+      },
+      [setPendingFiatAmount],
+    );
 
     const { alertContent, alertMessage: alertMessageBase } =
       useTransactionCustomAmountAlerts({
         isInputChanged,
         isKeyboardVisible: stage === CustomAmountStage.AmountInput,
-        pendingFiatAmount: amountFiatDebounced,
+        pendingFiatAmount,
+        isClampCommitPending,
+        isClampCommitFailed,
       });
 
     const hasAutoSubmittedPrefill = useRef(false);
@@ -266,6 +378,8 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     }, [skipDepositPrefill]);
 
     const handleDone = useCallback(async () => {
+      // Back can reopen amount input during Continue, but it does not cancel
+      // the update. Wait for it to settle before accepting another Continue.
       if (isAmountUpdateInProgressRef.current) {
         return;
       }
@@ -275,7 +389,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       setStage(CustomAmountStage.Loading);
 
       try {
-        await updateTokenAmount();
+        await runCommit(amountHuman, updateTokenAmount);
 
         if (selectedFiatPaymentMethodId && transactionId) {
           Engine.context.TransactionPayController.updateFiatPayment({
@@ -299,11 +413,12 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         if (isConfirmationDismissed) {
           return;
         }
-        const prefixed = prefixError(error, AMOUNT_UPDATE_ERROR_PREFIX);
-        toastRef?.current?.showToast(
-          getAmountUpdateErrorToastOptions(prefixed, () =>
-            toastRef?.current?.closeToast(),
-          ),
+        const shownError =
+          amountUpdateErrorPrefix === null
+            ? error
+            : prefixError(error, amountUpdateErrorPrefix);
+        toast(
+          getAmountUpdateErrorToastOptions(shownError, () => toast.dismiss()),
         );
         // Reopen the keyboard so the user can retry; do not advance the flow.
         setStage(CustomAmountStage.AmountInput);
@@ -320,10 +435,12 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       onAmountSubmit?.();
     }, [
       amountFiat,
+      amountHuman,
+      amountUpdateErrorPrefix,
       onAmountSubmit,
+      runCommit,
       selectedFiatPaymentMethodId,
       setStage,
-      toastRef,
       trackAmountCommitted,
       transactionId,
       updateTokenAmount,
@@ -336,7 +453,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         !isPrefillPending &&
         !hasUserOpenedKeypadRef.current
       ) {
-        handleDone();
+        void handleDone();
       }
       wasPrefillPending.current = isPrefillPending;
     }, [isPrefillPending, handleDone]);
@@ -367,7 +484,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       if (!hasAutoSubmittedPrefill.current && amountFiat !== '0') {
         hasAutoSubmittedPrefill.current = true;
         isPrefillSkipReleasedRef.current = false;
-        handleDone();
+        void handleDone();
       }
     }, [
       isDepositPrefilled,
@@ -377,16 +494,14 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       stage,
     ]);
 
-    const handleDonePress = useCallback(() => {
-      hasUserCommittedAmountRef.current = true;
-      handleDone();
-    }, [handleDone]);
-
     const isMaxAutoSubmitPending = useRef(false);
 
     const handlePercentagePress = useCallback(
-      (percentage: number) => {
-        const didApplyAmount = updatePendingAmountPercentage(percentage);
+      (percentage: number, inputType?: string) => {
+        const didApplyAmount = updatePendingAmountPercentage(
+          percentage,
+          inputType,
+        );
         // Max must not submit the page when there is no balance to deposit /
         // withdraw — the amount stays $0, so leave the keyboard open instead of
         // stranding the user on a loading screen.
@@ -402,6 +517,17 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       [updatePendingAmountPercentage, setStage],
     );
 
+    const handleDonePress = useCallback(() => {
+      hasUserCommittedAmountRef.current = true;
+
+      if (isSnapToMax(amountFiat)) {
+        handlePercentagePress(100, MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX);
+        return;
+      }
+
+      void handleDone();
+    }, [amountFiat, handleDone, handlePercentagePress, isSnapToMax]);
+
     useEffect(() => {
       // Include `stage` so Max still commits when amountFiat is unchanged
       // (e.g. user already typed the max). Waiting only on amountFiat leaves
@@ -412,7 +538,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         amountFiat !== '0'
       ) {
         isMaxAutoSubmitPending.current = false;
-        handleDone();
+        void handleDone();
       }
     }, [amountFiat, handleDone, stage]);
 
@@ -428,10 +554,15 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       Boolean(accountOverride) &&
       (hasAccountNoFunds || stage === CustomAmountStage.Loading);
 
+    const showBuyForSkippedPrefill =
+      skipDepositPrefill &&
+      hasTransactionType(transactionMeta, BUY_FALLBACK_PAY_TYPES);
+
     const showBuyButton =
       (!hasPaymentOption || hasAccountNoFunds) &&
       !hideBuyForNoFunds &&
-      !isDepositPrefillEnabled;
+      !isPayAccountLoading &&
+      (!isDepositPrefillEnabled || showBuyForSkippedPrefill);
 
     const alertMessage =
       alertMessageBase ??
@@ -451,59 +582,98 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     return (
       <Box style={styles.container}>
         <Box style={styles.inputContainer}>
-          <CustomAmount
-            amountFiat={amountFiat}
-            currency={currency}
-            hasAlert={hasAlert}
-            isLoading={
-              !hasAccountNoFunds &&
-              stage !== CustomAmountStage.AmountInput &&
-              (isPrefillPending || isDepositPrefillLoading)
-            }
-            // Editable amounts remain an escape hatch from stalled quotes.
-            onPress={isMembershipSubscription ? undefined : handleAmountPress}
-            disabled={!hasPaymentOption}
-            showCursor={
-              !isMembershipSubscription &&
-              stage === CustomAmountStage.AmountInput
-            }
-          />
-          {hasAlert && (
-            <AlertMessage content={alertContent} alertMessage={alertMessage} />
-          )}
-          {!hidePayTokenAmount &&
-            disablePay !== true &&
-            !hasAlert &&
-            (isMembershipSubscription ? (
-              <MembershipInfo amountFiat={amountFiat} />
-            ) : isMoneyAccountDeposit ? (
-              <BalanceProjection amountFiat={amountFiat} projectedYears={1} />
-            ) : (
-              <PayTokenAmount
-                amountHuman={amountHuman}
-                disabled={!hasPaymentOption || isAccountSelectionNeeded}
-              />
-            ))}
-          {!hidePayTokenAmount && !hasAlert && children}
+          <View style={styles.amountBlock}>
+            <CustomAmount
+              amountFiat={amountFiat}
+              currency={currency}
+              hasAlert={hasAlert}
+              isLoading={
+                !hasAccountNoFunds &&
+                stage !== CustomAmountStage.AmountInput &&
+                (isPrefillPending || isDepositPrefillLoading)
+              }
+              // Editable amounts remain an escape hatch from stalled quotes.
+              onPress={isMembershipSubscription ? undefined : handleAmountPress}
+              disabled={!hasPaymentOption}
+              showCursor={
+                !isMembershipSubscription &&
+                stage === CustomAmountStage.AmountInput
+              }
+            />
+            <View style={styles.amountCaption}>
+              {hasAlert ? (
+                <AlertMessage
+                  content={alertContent}
+                  alertMessage={alertMessage}
+                />
+              ) : (
+                <>
+                  {!hidePayTokenAmount &&
+                    disablePay !== true &&
+                    !isMembershipSubscription &&
+                    (isMoneyAccountDeposit ? (
+                      <BalanceProjection
+                        amountFiat={amountFiat}
+                        projectedYears={1}
+                      />
+                    ) : (
+                      <PayTokenAmount
+                        amountHuman={amountHuman}
+                        disabled={!hasPaymentOption || isAccountSelectionNeeded}
+                      />
+                    ))}
+                  {!hidePayTokenAmount && children}
+                </>
+              )}
+            </View>
+          </View>
         </Box>
         <Box
           gap={16}
           testID={CustomAmountInfoTestIds.BOTTOM_BLOCK}
           style={styles.bottomBlock}
         >
-          {stage === CustomAmountStage.AmountInput && !isAddMusdIntent && (
-            <>
-              {supportAccountSelection &&
-                !selectedFiatPaymentMethodId &&
-                !shouldHideAccountSelector && (
-                  <PayAccountSelector style={styles.separator} />
-                )}
-              <PerpsAccountPickerRow />
-              <PredictAccountPickerRow />
-              {disablePay !== true &&
-                (hasPaymentOption || hasAccountNoFunds) && <PayWithRow />}
-            </>
-          )}
+          {isMembershipSubscription &&
+            !hasAlert &&
+            !hidePayTokenAmount &&
+            disablePay !== true && (
+              // The one-line caption is absolutely positioned under the amount.
+              // This banner is taller, so it stays in the bottom block and
+              // does not cover From or Pay with.
+              <MembershipInfo amountFiat={amountFiat} />
+            )}
+          {stage === CustomAmountStage.AmountInput &&
+            !isFullBalanceMoneyDeposit && (
+              <>
+                {supportAccountSelection &&
+                  !selectedFiatPaymentMethodId &&
+                  !shouldHideAccountSelector && (
+                    <PayAccountSelector style={styles.separator} />
+                  )}
+                <PerpsAccountPickerRow />
+                <PredictAccountPickerRow />
+                <PerpsWithdrawFromRow
+                  source={perpsWithdrawSource}
+                  onSourceChange={setPerpsWithdrawSource}
+                />
+                {disablePay !== true &&
+                  (isPayAccountLoading ? (
+                    <PayWithRowSkeleton />
+                  ) : (
+                    (hasPaymentOption || hasAccountNoFunds) && (
+                      <>
+                        <PayWithRow />
+                        <DepositToRow />
+                      </>
+                    )
+                  ))}
+                <MoneyDepositToRow />
+                <PerpsReceiveToRow
+                  destination={perpsReceiveDestination}
+                  onDestinationChange={setPerpsReceiveDestination}
+                />
+              </>
+            )}
           {stage !== CustomAmountStage.AmountInput && (
             <View
               pointerEvents={shouldBlockReviewRows ? 'none' : 'auto'}
@@ -514,9 +684,26 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
                 !shouldHideAccountSelector && <PayAccountSelector />}
               <PerpsAccountPickerRow />
               <PredictAccountPickerRow />
-              {disablePay !== true && hasPaymentOption && (
-                <PayWithRow isResultReady />
-              )}
+              <PerpsWithdrawFromRow
+                source={perpsWithdrawSource}
+                onSourceChange={setPerpsWithdrawSource}
+              />
+              {disablePay !== true &&
+                (isPayAccountLoading ? (
+                  <PayWithRowSkeleton />
+                ) : (
+                  hasPaymentOption && (
+                    <>
+                      <PayWithRow isResultReady />
+                      <DepositToRow isResultReady />
+                    </>
+                  )
+                ))}
+              <MoneyDepositToRow />
+              <PerpsReceiveToRow
+                destination={perpsReceiveDestination}
+                onDestinationChange={setPerpsReceiveDestination}
+              />
               {!hasAccountNoFunds && <CustomAmountTotals stage={stage} />}
             </View>
           )}
@@ -531,7 +718,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
           )}
           {!isMembershipSubscription &&
             stage === CustomAmountStage.AmountInput &&
-            (hasPaymentOption || hasAccountNoFunds) && (
+            (hasPaymentOption || hasAccountNoFunds || isPayAccountLoading) && (
               <DepositKeyboard
                 hidePercentageButtons={
                   Boolean(selectedFiatPaymentMethodId) ||
@@ -572,6 +759,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
           ) : (
             stage !== CustomAmountStage.AmountInput && (
               <CustomAmountConfirmButton
+                beforeConfirm={beforeConfirm}
                 isDisabled={
                   disableConfirm ||
                   isAccountSelectionNeeded ||
@@ -611,12 +799,6 @@ function CustomAmountInfoDeferredInit({
   CustomAmountInfoProps,
   'autoSelectFiatPayment' | 'disablePay' | 'preferredToken'
 >) {
-  // Pre-warm the Transak partner API key so the fiat fee estimate's native
-  // buy-quote lookup succeeds on first load, showing the real native fee
-  // instead of the aggregator fallback (which previously only corrected after
-  // the user entered the Transak widget flow).
-  useEnsureTransakApiKey();
-
   useAutomaticTransactionPayToken({
     autoSelectFiatPayment,
     disable: disablePay,
@@ -634,8 +816,12 @@ export function CustomAmountInfoSkeleton() {
   return (
     <Box style={styles.container}>
       <Box style={styles.inputContainer}>
-        <CustomAmountSkeleton />
-        <PayTokenAmountSkeleton />
+        <View style={styles.amountBlock}>
+          <CustomAmountSkeleton />
+          <View style={styles.amountCaption} testID="custom-amount-caption">
+            <PayTokenAmountSkeleton />
+          </View>
+        </View>
       </Box>
       <Box style={styles.bottomBlock}>
         <PayWithRowSkeleton />
@@ -651,21 +837,25 @@ export function PrefillCustomAmountInfoSkeleton() {
   return (
     <View style={styles.container} testID="prefill-custom-amount-info-skeleton">
       <View style={styles.inputContainer}>
-        <CustomAmountSkeleton />
-        <Skeleton height={20} width={200} />
+        <View style={styles.amountBlock}>
+          <CustomAmountSkeleton />
+          <View style={styles.amountCaption} testID="custom-amount-caption">
+            <Skeleton height={20} width={200} />
+          </View>
+        </View>
       </View>
       <View style={styles.bottomBlock}>
         <View style={styles.skeletonRow}>
           <Skeleton height={18} width={100} />
           <View style={styles.skeletonRowRight}>
-            <Skeleton height={28} width={28} twClassName="rounded-full" />
+            <Skeleton height={28} width={28} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>
         <View style={styles.skeletonInfoRow}>
           <Skeleton height={18} width={100} />
           <View style={styles.skeletonRowRight}>
-            <Skeleton height={24} width={24} twClassName="rounded-full" />
+            <Skeleton height={24} width={24} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>
@@ -700,8 +890,12 @@ export function AdvancedCustomAmountInfoSkeleton() {
       testID="advanced-custom-amount-info-skeleton"
     >
       <View style={styles.inputContainer}>
-        <CustomAmountSkeleton />
-        <PayTokenAmountSkeleton />
+        <View style={styles.amountBlock}>
+          <CustomAmountSkeleton />
+          <View style={styles.amountCaption} testID="custom-amount-caption">
+            <PayTokenAmountSkeleton />
+          </View>
+        </View>
       </View>
       <View style={styles.bottomBlock}>
         {!hideAccountRows && (

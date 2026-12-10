@@ -1,8 +1,12 @@
 /** Represents the timing data for a single timer. */
 export interface TimerData {
   start: number | null;
+  /** Original wall-clock start (epoch ms), never shifted by `excludeFromActiveTimers`. */
+  wallStart: number | null;
   end: number | null;
   duration: number | null;
+  /** True for window-only timers that do not participate in timing or recovery guards. */
+  networkOnly: boolean;
 }
 
 /**
@@ -38,14 +42,24 @@ class TimerStore {
    * Creates a new timer with the given id.
    * If a timer with the same id already exists, returns the existing timer data.
    * @param id - Unique identifier for the timer
+   * @param options - Optional timer flags (`networkOnly` skips active-timer and exclusion hooks)
    * @returns The existing TimerData if the id is already taken, otherwise undefined
    */
-  createTimer(id: string): TimerData | undefined {
+  createTimer(
+    id: string,
+    options?: { networkOnly?: boolean },
+  ): TimerData | undefined {
     if (this.timers.has(id)) {
       console.log(`Timer with id "${id}" already exists.`);
       return this.timers.get(id);
     }
-    this.timers.set(id, { start: null, end: null, duration: null });
+    this.timers.set(id, {
+      start: null,
+      wallStart: null,
+      end: null,
+      duration: null,
+      networkOnly: options?.networkOnly === true,
+    });
   }
 
   /**
@@ -55,7 +69,11 @@ class TimerStore {
    */
   startTimer(id: string): void {
     const timer = this.getTimerOrThrow(id);
-    timer.start = Date.now();
+    const now = Date.now();
+    timer.start = now;
+    timer.wallStart = now;
+    timer.end = null;
+    timer.duration = null;
   }
 
   /**
@@ -116,11 +134,34 @@ class TimerStore {
    */
   hasActiveTimer(): boolean {
     for (const timer of this.timers.values()) {
-      if (timer.start !== null && timer.end === null) {
+      if (!timer.networkOnly && timer.start !== null && timer.end === null) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * Removes `durationMs` from every running timer by moving its start forward.
+   *
+   * Used for harness work that happens inside a measured interval but is not
+   * app time (e.g. dismissing an interrupting bottom sheet). Works for both
+   * `TimerHelper.measure()` and manual `start()` / `stop()` timers.
+   *
+   * @returns Number of running timers that were adjusted
+   */
+  excludeFromActiveTimers(durationMs: number): number {
+    if (!Number.isFinite(durationMs) || durationMs <= 0) {
+      return 0;
+    }
+    let adjusted = 0;
+    for (const timer of this.timers.values()) {
+      if (!timer.networkOnly && timer.start !== null && timer.end === null) {
+        timer.start += durationMs;
+        adjusted++;
+      }
+    }
+    return adjusted;
   }
 
   /** Removes all timers from the store. */

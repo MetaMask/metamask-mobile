@@ -36,6 +36,8 @@ interface ExploreSearchBarButtonProps {
   onPastePress?: () => void;
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
+  rowClassName?: string;
+  /** @deprecated Use `rowClassName` instead. */
   rowTwClassName?: string;
   /** Draws the search pill as a Liquid Glass capsule. */
   isGlass?: boolean;
@@ -52,6 +54,8 @@ interface ExploreSearchBarInteractiveProps {
   onPastePress?: () => void;
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
+  rowClassName?: string;
+  /** @deprecated Use `rowClassName` instead. */
   rowTwClassName?: string;
   /**
    * Focus the input. Defaults to `true`; flipping it from `false` to `true`
@@ -144,10 +148,12 @@ const ExploreSearchBarButton = ({
   showPastePill,
   onPastePress,
   clipboardButtonTestID,
-  rowTwClassName = 'flex-1 gap-2',
+  rowClassName,
+  rowTwClassName,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarButtonProps & ResolvedPlaceholder) => {
+  const resolvedRowClassName = rowClassName ?? rowTwClassName ?? 'flex-1 gap-2';
   const tw = useTailwind();
   const buttonPastePill =
     showPastePill && onPastePress ? (
@@ -173,7 +179,7 @@ const ExploreSearchBarButton = ({
         variant={TextVariant.BodyMd}
         color={TextColor.TextAlternative}
         numberOfLines={1}
-        twClassName="flex-1"
+        className="flex-1"
       >
         {resolvedPlaceholder}
       </Text>
@@ -198,12 +204,12 @@ const ExploreSearchBarButton = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName={rowTwClassName}
+      className={resolvedRowClassName}
     >
       {isGlass ? (
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <CapsuleGlass
-            twClassName="h-12 gap-3 px-4"
+            className="h-12 gap-3 px-4"
             testID={TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS}
           >
             {pillContent}
@@ -213,7 +219,7 @@ const ExploreSearchBarButton = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="h-12 flex-1 gap-3 rounded-full border border-border-muted bg-muted px-4"
+          className="h-12 flex-1 gap-3 rounded-full border border-border-muted bg-muted px-4"
         >
           {pillContent}
         </Box>
@@ -230,12 +236,14 @@ const ExploreSearchBarInteractive = ({
   showPastePill: showPastePillProp,
   onPastePress,
   clipboardButtonTestID,
-  rowTwClassName = 'gap-2',
+  rowClassName,
+  rowTwClassName,
   autoFocus = true,
   dismissVariant,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarInteractiveProps & ResolvedPlaceholder) => {
+  const resolvedRowClassName = rowClassName ?? rowTwClassName ?? 'gap-2';
   const tw = useTailwind();
   const theme = useTheme();
   // Left unset, the input keeps the system keyboard, which stays light in dark mode.
@@ -286,11 +294,12 @@ const ExploreSearchBarInteractive = ({
   const searchField = (
     <TextFieldSearch
       // On glass the capsule draws the fill and the outline.
-      twClassName={isGlass ? 'h-12 flex-1 border-0 bg-transparent' : 'h-12'}
+      className={isGlass ? 'h-12 flex-1 border-0 bg-transparent' : 'h-12'}
       endAccessory={endAccessory}
       value={searchQuery}
       onChangeText={onSearchChange}
       placeholder={resolvedPlaceholder}
+      inputAccessibilityLabel={resolvedPlaceholder}
       autoFocus={autoFocus}
       inputRef={inputRef}
       onPressClearButton={() => {
@@ -310,15 +319,15 @@ const ExploreSearchBarInteractive = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName={rowTwClassName}
+      className={resolvedRowClassName}
     >
       <Box
-        twClassName="flex-1"
+        className="flex-1"
         testID={TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_INPUT}
       >
         {isGlass ? (
           <CapsuleGlass
-            twClassName="h-12"
+            className="h-12"
             testID={TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS}
           >
             {searchField}

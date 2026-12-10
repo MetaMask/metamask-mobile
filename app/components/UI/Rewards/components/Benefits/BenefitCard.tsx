@@ -5,6 +5,7 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  FontWeight,
   Icon,
   IconColor,
   IconName,
@@ -68,10 +69,10 @@ const BenefitCard = ({ benefit, variant, disabled }: Props) => {
   );
 
   const copy = (
-    <Box twClassName="gap-1">
+    <Box className="gap-1">
       <Text
         variant={TextVariant.HeadingSm}
-        twClassName="text-default"
+        className="text-default"
         numberOfLines={1}
       >
         {benefit.longTitle}
@@ -100,7 +101,7 @@ const BenefitCard = ({ benefit, variant, disabled }: Props) => {
             gap={1}
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="flex-1"
+            className="flex-1"
           >
             <Icon
               name={IconName.Clock}
@@ -109,19 +110,21 @@ const BenefitCard = ({ benefit, variant, disabled }: Props) => {
             />
             <Text
               variant={TextVariant.BodySm}
+              fontWeight={FontWeight.Medium}
               color={TextColor.TextAlternative}
             >
               {remainingTime}
             </Text>
           </Box>
         ) : (
-          <Box twClassName="flex-1" />
+          <Box className="flex-1" />
         )}
         {companyName ? (
           <Text
             variant={TextVariant.BodySm}
+            fontWeight={FontWeight.Medium}
             color={TextColor.TextAlternative}
-            twClassName="max-w-[40%]"
+            className="max-w-[40%]"
             numberOfLines={1}
           >
             {companyName}
@@ -138,7 +141,7 @@ const BenefitCard = ({ benefit, variant, disabled }: Props) => {
               width: BENEFIT_PREVIEW_CARD_WIDTH,
               height: BENEFIT_PREVIEW_CARD_HEIGHT,
             })
-          : tw.style('bg-section rounded-lg p-4 h-[154px]')
+          : tw.style('bg-section rounded-lg p-4')
       }
       disabled={disabled}
       onPress={() =>
@@ -150,18 +153,18 @@ const BenefitCard = ({ benefit, variant, disabled }: Props) => {
     >
       {isPreview ? (
         <>
-          <Box twClassName="w-full h-24 bg-muted overflow-hidden">{image}</Box>
-          <Box twClassName="flex-1 justify-between gap-2 p-4">
+          <Box className="h-24 w-full overflow-hidden bg-muted">{image}</Box>
+          <Box className="flex-1 justify-between gap-2 p-4">
             {copy}
             {footer}
           </Box>
         </>
       ) : (
-        <Box gap={4} twClassName="flex-row items-start">
-          <Box twClassName="w-[78px] h-[78px] rounded-lg bg-muted overflow-hidden items-center justify-center">
+        <Box gap={4} className="flex-row items-start">
+          <Box className="size-[78px] items-center justify-center overflow-hidden rounded-lg bg-muted">
             {image}
           </Box>
-          <Box twClassName="flex-1 gap-1">
+          <Box className="flex-1 gap-1">
             {copy}
             {footer}
           </Box>

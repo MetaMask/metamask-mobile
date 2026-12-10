@@ -21,9 +21,10 @@ export interface OHLCVBar {
 }
 
 /**
- * Any TradingView study name is accepted. The three presets ('MACD', 'RSI',
- * 'MA200') get built-in parameter defaults in webview/src/features/indicators/studies.ts;
- * all other strings are forwarded to `createStudy` as-is with optional `inputs` from the payload.
+ * Indicator key. Names present in the indicator registry
+ * (`buildIndicatorDefinitions` + the `indicatorDefinitions` prop) are created
+ * from their definition; any other string is forwarded to TradingView's
+ * `createStudy` as the study name with optional `inputs` from the payload.
  */
 export type IndicatorType = string;
 
@@ -112,6 +113,35 @@ export interface TradeMarker {
   intent: 'enter' | 'exit';
   /** Stable id used as the React key and to track the created shape entity. */
   id: string;
+  /**
+   * Optional one-letter label (e.g. 'B' / 'S'). When set, the marker is drawn as
+   * a labelled pill above the candle instead of a circle on the price line,
+   * and `price` is ignored.
+   */
+  label?: string;
+}
+
+/**
+ * Followed-trader avatar marker for the candlestick chart (ASSETS-4102). One
+ * per trade; the WebView draws a single face per candle (lowest `rank`) with
+ * a buy/sell border ring and a count badge for the rest of that candle's trades.
+ */
+export interface AvatarMarker {
+  /** Stable trade id; tap events return the ids of every trade on the candle. */
+  id: TradeMarker['id'];
+  /** Trade time, Unix **milliseconds** (matches OHLCVBar.time). */
+  time: TradeMarker['time'];
+  /** Ring color: `'enter'` = buy (success), `'exit'` = sell (error). */
+  intent: TradeMarker['intent'];
+  /**
+   * Trader rank by position size (0 = biggest). The face drawn on a candle is
+   * the trade with the lowest rank; ties go to the latest trade.
+   */
+  rank?: number;
+  /** Avatar URL; also the key into the `avatarImages` table. */
+  avatarUrl?: string;
+  /** Display name, used for the initials fallback. */
+  traderName?: string;
 }
 
 /**
@@ -186,9 +216,9 @@ export type RNToWebViewMessageType =
   | 'SET_SUB_PANE_LAYOUT'
   | 'SET_POSITION_LINES'
   | 'SET_TRADE_MARKERS'
+  | 'SET_AVATAR_MARKERS'
   | 'REALTIME_UPDATE'
   | 'TOGGLE_VOLUME'
-  | 'SET_MA_VISIBILITY'
   | 'SET_THEME_COLORS'
   | 'FOCUS_TIME'
   | 'PULSE_TRADE_MARKER'
@@ -202,6 +232,7 @@ export type WebViewToRNMessageType =
   | 'LEGEND_RENDERED'
   | 'CROSSHAIR_MOVE'
   | 'TRADE_MARKER_PRESSED'
+  | 'AVATAR_MARKER_PRESSED'
   | 'ERROR'
   | 'DEBUG'
   | 'FETCH_OLDER_BARS_REQUEST';
@@ -296,6 +327,16 @@ export interface SetTradeMarkersPayload {
   markers: TradeMarker[] | null;
 }
 
+export interface SetAvatarMarkersPayload {
+  /** Avatar markers to render. Empty array (or null) clears all. */
+  markers: AvatarMarker[] | null;
+  /**
+   * Avatar image table: marker `avatarUrl` (used as a key) -> resolved `data:`
+   * URI. Each image is sent once, however many markers share it.
+   */
+  avatars?: Record<string, string> | null;
+}
+
 export interface RealtimeUpdatePayload {
   bar: OHLCVBar;
 }
@@ -313,10 +354,6 @@ export interface ToggleVolumePayload {
  */
 export interface SetSubPaneLayoutPayload {
   heightRatio: number | null;
-}
-
-export interface SetMAVisibilityPayload {
-  visible: string[];
 }
 
 export interface SetThemeColorsPayload {
@@ -371,9 +408,9 @@ export type RNToWebViewMessage =
   | { type: 'SET_SUB_PANE_LAYOUT'; payload: SetSubPaneLayoutPayload }
   | { type: 'SET_POSITION_LINES'; payload: SetPositionLinesPayload }
   | { type: 'SET_TRADE_MARKERS'; payload: SetTradeMarkersPayload }
+  | { type: 'SET_AVATAR_MARKERS'; payload: SetAvatarMarkersPayload }
   | { type: 'REALTIME_UPDATE'; payload: RealtimeUpdatePayload }
   | { type: 'TOGGLE_VOLUME'; payload: ToggleVolumePayload }
-  | { type: 'SET_MA_VISIBILITY'; payload: SetMAVisibilityPayload }
   | { type: 'SET_THEME_COLORS'; payload: SetThemeColorsPayload }
   | { type: 'FOCUS_TIME'; payload: FocusTimePayload }
   | { type: 'PULSE_TRADE_MARKER'; payload: PulseTradeMarkerPayload }
@@ -409,19 +446,36 @@ export interface TradeMarkerPressedPayload {
   id: string;
 }
 
+export interface AvatarMarkerPressedPayload {
+  /** Ids of every trade on the tapped candle (each matches {@link AvatarMarker.id}). */
+  ids: AvatarMarker['id'][];
+}
+
 export interface ErrorPayload {
   message: string;
   code?: string;
 }
 
+/**
+ * The bars on screen once the chart lays out (on load and after each full
+ * data load, never on pan or zoom). Missing when TradingView can't report it.
+ */
+export interface ChartLayoutSettledPayload {
+  /** Open time of the first bar on screen (Unix ms). */
+  visibleFromMs?: number;
+  /** End of the last bar on screen (Unix ms, inclusive). */
+  visibleToMs?: number;
+}
+
 export type WebViewToRNMessage =
   | { type: 'CHART_READY' }
-  | { type: 'CHART_LAYOUT_SETTLED' }
+  | { type: 'CHART_LAYOUT_SETTLED'; payload: ChartLayoutSettledPayload }
   | { type: 'INDICATOR_ADDED'; payload: IndicatorAddedPayload }
   | { type: 'INDICATOR_REMOVED'; payload: IndicatorRemovedPayload }
   | { type: 'LEGEND_RENDERED' }
   | { type: 'CROSSHAIR_MOVE'; payload: CrosshairMovePayload }
   | { type: 'TRADE_MARKER_PRESSED'; payload: TradeMarkerPressedPayload }
+  | { type: 'AVATAR_MARKER_PRESSED'; payload: AvatarMarkerPressedPayload }
   | { type: 'CHART_INTERACTED'; payload: ChartInteractedPayload }
   | {
       type: 'VISIBLE_CANDLE_COUNT_CHANGED';
@@ -472,8 +526,17 @@ export function parseWebViewMessage(raw: unknown): WebViewToRNMessage | null {
     case 'CHART_READY':
       return { type };
 
-    case 'CHART_LAYOUT_SETTLED':
-      return { type };
+    case 'CHART_LAYOUT_SETTLED': {
+      const visibleFromMs = getOptionalNumber(obj, 'visibleFromMs');
+      const visibleToMs = getOptionalNumber(obj, 'visibleToMs');
+      return {
+        type,
+        payload: {
+          ...(visibleFromMs !== undefined && { visibleFromMs }),
+          ...(visibleToMs !== undefined && { visibleToMs }),
+        },
+      };
+    }
 
     case 'DEBUG':
       return {
@@ -514,6 +577,18 @@ export function parseWebViewMessage(raw: unknown): WebViewToRNMessage | null {
         return { type, payload: { id: obj.id } };
       }
       return null;
+
+    case 'AVATAR_MARKER_PRESSED': {
+      const { ids } = obj;
+      if (
+        Array.isArray(ids) &&
+        ids.length > 0 &&
+        ids.every((id): id is string => typeof id === 'string' && id.length > 0)
+      ) {
+        return { type, payload: { ids } };
+      }
+      return null;
+    }
 
     case 'CHART_INTERACTED':
       if (
@@ -655,10 +730,20 @@ export interface AdvancedChartProps {
     req: FetchOlderBarsRequest,
   ) => Promise<FetchOlderBarsResponse>;
 
-  /** Active indicators to display (Token Details). Synced declaratively via useEffect. */
+  /**
+   * Active indicators to display (e.g. ['RSI', 'MA20', 'MA50']). Moving
+   * averages are ordinary entries. Synced declaratively via ADD/REMOVE_INDICATOR.
+   * Each name is resolved against the merged indicator registry; see
+   * `indicatorDefinitions`.
+   */
   indicators?: IndicatorType[];
-  /** Selected MA names (e.g. ['MA5', 'MA10']). Sent as a single SET_MA_VISIBILITY batch message. */
-  selectedMAs?: string[];
+  /**
+   * Extra or overriding indicator definitions, merged over the built-in
+   * registry (`buildIndicatorDefinitions(theme)`). Use this to add new studies
+   * (e.g. EMA, Stochastic) or tweak an existing one without touching the WebView.
+   * Keep the object reference stable (memoize) — a change recreates the WebView.
+   */
+  indicatorDefinitions?: IndicatorDefinitions;
   /** Position lines to overlay (Perps). Set to undefined to clear. */
   positionLines?: PositionLines;
   /**
@@ -667,6 +752,17 @@ export interface AdvancedChartProps {
    * array to clear. Synced declaratively via useEffect.
    */
   tradeMarkers?: TradeMarker[];
+  /**
+   * Followed-trader avatar markers (ASSETS-4102), candlestick chart only. The
+   * WebView draws one face per candle. Set to undefined or an empty array to
+   * clear. Reference-compared: memoize the array.
+   */
+  avatarMarkers?: AvatarMarker[];
+  /**
+   * Image table for `avatarMarkers`: marker `avatarUrl` -> resolved `data:`
+   * URI. Memoize alongside `avatarMarkers`.
+   */
+  avatarImages?: Record<string, string>;
   /** Colors for the position overlay lines, supplied by the consumer's theme. */
   positionLineColors?: PositionLineColors;
 
@@ -727,8 +823,9 @@ export interface AdvancedChartProps {
    * Fires when the WebView posts `CHART_LAYOUT_SETTLED` after OHLCV scale/layout apply.
    * Used by Token Details (technical-indicators path) to complete interval visibility traces
    * after first reveal — `onSkeletonHidden` only runs once per WebView session.
+   * Receives the bars on screen at that moment (see {@link ChartLayoutSettledPayload}).
    */
-  onChartLayoutSettled?: () => void;
+  onChartLayoutSettled?: (payload: ChartLayoutSettledPayload) => void;
   /** Callback when an error occurs */
   onError?: (error: string) => void;
   /**
@@ -744,6 +841,11 @@ export interface AdvancedChartProps {
    * reverse interaction: tapping a circle scrolls the trades list to that trade.
    */
   onTradeMarkerPress?: (id: string) => void;
+  /**
+   * Fired when the user taps an avatar marker. Receives the ids of every trade
+   * on that candle (not only the face drawn), so the caller can list them all.
+   */
+  onAvatarMarkerPress?: (ids: AvatarMarker['id'][]) => void;
   /**
    * User-driven chart interaction from the WebView: zoom (bar spacing), pan (visible range), or
    * crosshair tooltip (first OHLC payload per crosshair session). Suppressed during data reloads.
@@ -762,6 +864,12 @@ export interface AdvancedChartProps {
    * while the chart is not yet `CHART_READY`). Cleared when set false and the chart is ready.
    */
   isLoading?: boolean;
+
+  /**
+   * Placeholder drawn while the chart skeleton is showing.
+   * `default` is the flat design-system Skeleton. `candles` is the candle chart.
+   */
+  skeletonVariant?: 'default' | 'candles';
 
   /**
    * Expected visible-range start (Unix ms). After data loads the WebView constrains
@@ -801,20 +909,24 @@ export interface AdvancedChartProps {
   labelStyleOverrides?: ChartLabelStyleOverrides;
 
   /**
-   * Opt-in custom DOM legend overlay. When provided with `enabled: true`,
-   * the native TradingView legend is hidden and a custom overlay renders
-   * indicator labels/values with the specified colors and abbreviations.
-   * When omitted or `enabled: false`, the native TV legend is used as-is.
+   * How indicator values are labelled on the chart. Defaults to 'none'.
+   * - 'none': no legend at all.
+   * - 'builtIn': TradingView's native legend (study titles, arguments,
+   * values, OHLC). Opt-out of the custom overlay.
+   * - 'overlay': MetaMask's custom DOM legend, rendered from the `legend`
+   * block of each indicator definition.
+   *
+   * @example
+   * // Native TradingView legend
+   * <AdvancedChart indicators={['RSI']} legendMode="builtIn" />
+   * // Custom overlay, with an extra study
+   * <AdvancedChart
+   *   indicators={['RSI', 'EMA21']}
+   *   legendMode="overlay"
+   *   indicatorDefinitions={{ EMA21: { study: { name: 'Moving Average Exponential', inputs: { length: 21 } }, legend: { plots: [{ tvTitle: 'Plot', label: 'EMA(21)', color: '#F5A623' }] } } }}
+   * />
    */
-  legendOverlay?: LegendOverlayConfig;
-
-  /**
-   * When true, TradingView's built-in native legend is shown (study titles,
-   * OHLC values, volume, bar change). By default the legend is suppressed
-   * via widget overrides. This flag re-enables it for consumers that prefer
-   * the native TV legend over the custom DOM overlay or no legend at all.
-   */
-  showBuiltInLegend?: boolean;
+  legendMode?: LegendMode;
 
   /**
    * When true, the chart surface stops capturing touches (`pointerEvents="none"`)
@@ -841,22 +953,50 @@ export interface LegendPlotConfig {
   color: string | null;
 }
 
-export interface LegendIndicatorConfig {
+/** Legend block of an indicator definition (used when legendMode is 'overlay'). */
+export interface IndicatorLegendConfig {
+  /** Plots are matched to TV values by `tvTitle` (v30.1.0 plot titles). */
   plots: LegendPlotConfig[];
-  isMA?: boolean;
-  useIndex?: boolean;
-  /** Render all plots in a single pill (e.g. BB(20,2) U:… M:… L:…). */
-  combineInOnePill?: boolean;
-  /** Leading title when combineInOnePill is true (e.g. BB(20,2)). */
+  /** When set, all plots render in one pill led by this title (e.g. BB(20,2)). */
   title?: string;
-  /** When true, legend pills render in the study's own sub-pane instead of the main overlay. */
-  subPaneLegend?: boolean;
+  /**
+   * 'tv' (default): show the value exactly as TradingView formats it.
+   * 'compact': K/M/B abbreviation from the raw number (e.g. Volume).
+   */
+  valueFormat?: 'tv' | 'compact';
+  /** Color for `negativeColorPlot` when its value is negative (e.g. MACD Hist). */
+  negativeColor?: string | null;
+  /** tvTitle of the plot that switches to `negativeColor` when negative. */
+  negativeColorPlot?: string;
 }
 
-export interface LegendOverlayConfig {
-  enabled: boolean;
-  config: Record<string, LegendIndicatorConfig>;
+/** TradingView `createStudy` arguments for an indicator. */
+export interface IndicatorStudyConfig {
+  /** TradingView study name, e.g. 'Moving Average'. */
+  name: string;
+  /** Study inputs keyed by v30.1.0 input id. */
+  inputs?: Record<string, unknown>;
+  /** Study style overrides, e.g. { 'Plot.color': '#fff' }. */
+  overrides?: Record<string, unknown>;
+  /** 'sub' places the study (and its overlay legend) in its own pane. */
+  pane?: 'main' | 'sub';
 }
+
+/**
+ * Single source of truth for one technical indicator: how TradingView creates
+ * it and how the custom legend overlay labels it.
+ */
+export interface IndicatorDefinition {
+  study: IndicatorStudyConfig;
+  /** Omit to create the study without an overlay pill. */
+  legend?: IndicatorLegendConfig;
+  /** Grouping key, e.g. 'MA' for the moving-average picker. */
+  group?: string;
+}
+
+export type IndicatorDefinitions = Record<string, IndicatorDefinition>;
+
+export type LegendMode = 'overlay' | 'builtIn' | 'none';
 
 /**
  * Imperative ref handle for AdvancedChart.

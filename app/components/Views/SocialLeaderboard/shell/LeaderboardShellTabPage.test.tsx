@@ -1,15 +1,20 @@
 import React from 'react';
-import { act, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import LeaderboardShellTabPage from './LeaderboardShellTabPage';
 import { DEFAULT_FILTERS } from './filters';
 import { TopTradersViewSelectorsIDs } from '../TopTradersView/TopTradersView.testIds';
+import { getTypeFilterOptionTestId } from '../components/Filters';
+import type { SocialTabPageHandle } from '../shared/tabPageScroll';
+import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 
 const LEADERBOARD_TEST_ID = 'social-leaderboard-mock';
 
 const mockLeaderboardProps = jest.fn();
 const mockRefresh = jest.fn().mockResolvedValue(undefined);
+const mockScrollToOffset = jest.fn();
 const mockTrack = jest.fn();
 let mockIsPerpsEnabled = true;
 
@@ -19,13 +24,37 @@ jest.mock('../../../UI/SocialLeaderboard', () => {
   return {
     SocialLeaderboard: ({
       ref,
+      virtualizedListProps,
       ...props
-    }: Record<string, unknown> & { ref?: React.Ref<unknown> }) => {
-      mockLeaderboardProps(props);
-      ReactActual.useImperativeHandle(ref, () => ({ refresh: mockRefresh }));
-      return ReactActual.createElement(View, {
-        testID: 'social-leaderboard-mock',
-      });
+    }: Record<string, unknown> & {
+      ref?: React.Ref<unknown>;
+      virtualizedListProps?: Record<string, unknown>;
+    }) => {
+      mockLeaderboardProps({ ...props, virtualizedListProps });
+      ReactActual.useImperativeHandle(ref, () => ({
+        refresh: mockRefresh,
+        scrollToOffset: mockScrollToOffset,
+      }));
+      return ReactActual.createElement(
+        View,
+        { testID: 'social-leaderboard-mock' },
+        ReactActual.createElement(
+          View,
+          {
+            testID: virtualizedListProps?.testID,
+            style: virtualizedListProps?.style,
+            contentContainerStyle: virtualizedListProps?.contentContainerStyle,
+            refreshControl: virtualizedListProps?.refreshControl,
+            renderScrollComponent: virtualizedListProps?.renderScrollComponent,
+            accessibilityActions: virtualizedListProps?.accessibilityActions,
+            accessibilityState: virtualizedListProps?.accessibilityState,
+            onAccessibilityAction: virtualizedListProps?.onAccessibilityAction,
+            onScroll: virtualizedListProps?.onScroll,
+            scrollEventThrottle: virtualizedListProps?.scrollEventThrottle,
+          },
+          virtualizedListProps?.listHeaderComponent,
+        ),
+      );
     },
   };
 });
@@ -43,11 +72,28 @@ jest.mock(
 jest.mock('../analytics', () => ({
   ...jest.requireActual('../analytics'),
   useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
+  useSocialScreenAnalytics: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
   useRoute: () => ({ params: { source: 'home_banner' } }),
+}));
+
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(() => 'WIFI'),
+}));
+
+jest.mock('../../../../util/deviceCapability', () => ({
+  ...jest.requireActual('../../../../util/deviceCapability'),
+  getHardwareTier: jest.fn(() => 'HIGH'),
+}));
+
+jest.mock('../../../../util/haptics', () => ({
+  ...jest.requireActual('../../../../util/haptics'),
+  fireImpact: jest.fn(),
+  playSelection: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('../../../../../locales/i18n', () => ({
@@ -75,11 +121,15 @@ describe('LeaderboardShellTabPage', () => {
         source: { kind: 'all', assetClass: 'all' },
         location: 'social_leaderboard',
         showViewerRow: true,
-        filters: { timeframe: '7d', ranking: 'pnl', cohort: 'all' },
+        filters: {
+          timeframe: '30d',
+          ranking: 'pnl',
+          cohort: 'all',
+        },
       }),
     );
     expect(
-      screen.getByTestId(TopTradersViewSelectorsIDs.RANKING_SELECTOR),
+      screen.getByTestId(TopTradersViewSelectorsIDs.TYPE_SELECTOR),
     ).toBeOnTheScreen();
   });
 
@@ -118,6 +168,24 @@ describe('LeaderboardShellTabPage', () => {
       kind: 'all',
       assetClass: 'all',
     });
+  });
+
+  it('changes the applied type from the V1 type filter', () => {
+    const onTypeChange = jest.fn();
+
+    renderWithProvider(
+      <LeaderboardShellTabPage
+        containerTestID="leaderboard-page"
+        onTypeChange={onTypeChange}
+      />,
+    );
+
+    fireEvent.press(
+      screen.getByTestId(TopTradersViewSelectorsIDs.TYPE_SELECTOR),
+    );
+    fireEvent.press(screen.getByTestId(getTypeFilterOptionTestId('perps')));
+
+    expect(onTypeChange).toHaveBeenCalledWith('perps');
   });
 
   it('holds the list back until the tab is opened', () => {
@@ -171,6 +239,24 @@ describe('LeaderboardShellTabPage', () => {
     );
   });
 
+  it('pads the ranking filter bar 16px below the tabs and above the rows', () => {
+    renderWithProvider(
+      <LeaderboardShellTabPage containerTestID="leaderboard-page" />,
+    );
+
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId(TopTradersViewSelectorsIDs.TRADER_LIST).props
+          .contentContainerStyle,
+      ),
+    ).toEqual(expect.objectContaining({ paddingTop: 16 }));
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId(TopTradersViewSelectorsIDs.FILTER_BAR).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ paddingBottom: 16 }));
+  });
+
   it('refreshes the leaderboard on pull to refresh', async () => {
     jest.useFakeTimers();
     renderWithProvider(
@@ -179,12 +265,66 @@ describe('LeaderboardShellTabPage', () => {
     const scroll = screen.getByTestId(TopTradersViewSelectorsIDs.TRADER_LIST);
 
     await act(async () => {
-      const pending = scroll.props.refreshControl.props.onRefresh();
+      scroll.props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
       jest.advanceTimersByTime(1000);
-      await pending;
+      await Promise.resolve();
     });
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
+  });
+
+  it('forwards imperative scrolling to the virtualized leaderboard', () => {
+    const pageRef = React.createRef<SocialTabPageHandle>();
+    renderWithProvider(
+      <LeaderboardShellTabPage
+        pageRef={pageRef}
+        containerTestID="leaderboard-page"
+      />,
+    );
+
+    pageRef.current?.scrollToOffset(24, true);
+
+    expect(mockScrollToOffset).toHaveBeenCalledWith(24, true);
+  });
+
+  it('adds contentTopInset to list padding and refresh offset', () => {
+    renderWithProvider(
+      <LeaderboardShellTabPage
+        containerTestID="leaderboard-page"
+        contentTopInset={132}
+      />,
+    );
+    const scroll = screen.getByTestId(TopTradersViewSelectorsIDs.TRADER_LIST);
+
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle)).toEqual(
+      expect.objectContaining({ paddingTop: 148 }),
+    );
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ top: 132, height: 96 }));
+    expect(typeof scroll.props.renderScrollComponent).toBe('function');
+  });
+
+  it('unmounts the Rive indicator when the tab becomes inactive', () => {
+    const { rerender } = renderWithProvider(
+      <LeaderboardShellTabPage isActive containerTestID="leaderboard-page" />,
+    );
+
+    expect(screen.getByTestId(PullToRefreshTestIds.RIVE)).toBeTruthy();
+
+    rerender(
+      <LeaderboardShellTabPage
+        isActive={false}
+        containerTestID="leaderboard-page"
+      />,
+    );
+
+    expect(screen.queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
   });
 });

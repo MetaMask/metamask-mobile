@@ -1,8 +1,14 @@
 import {
+  mockClosedPerpsFeedItem,
+  mockClosedSpotFeedItem,
   mockOpenPerpsFeedItem,
   mockOpenSpotFeedItem,
 } from '../../../../UI/SocialFeed/mocks/socialV1Feed.mock';
-import type { SocialV1FeedPost } from '../../../../UI/SocialFeed/types';
+import { mockSpotFeedItem } from '../../../../UI/SocialFeed/mocks/coreFeed.mock';
+import type {
+  SocialV1FeedPost,
+  SocialV1SpotShareFeedItem,
+} from '../../../../UI/SocialFeed/types';
 import { DEFAULT_FILTERS } from './filterDefaults';
 import { filterSocialV1FeedPosts } from './filterSocialV1FeedPosts';
 import type { SocialShellFilters } from './types';
@@ -98,13 +104,82 @@ describe('filterSocialV1FeedPosts', () => {
     expect(result.map((item) => item.id)).toStrictEqual(['shrimp']);
   });
 
-  it('drops spot posts whose market cap is outside the slider', () => {
+  it('keeps posts when a leftover market cap range is set', () => {
     const result = filterSocialV1FeedPosts(
       all,
       filters({ marketCap: { min: 0, max: 1 } }),
     );
 
-    expect(result.map((item) => item.id)).toStrictEqual(['perp']);
+    expect(result.map((item) => item.id)).toStrictEqual([
+      'spot',
+      'perp',
+      'shrimp',
+    ]);
+  });
+
+  it('keeps only open posts for the open position chip', () => {
+    const closed = post({
+      id: 'closed',
+      item: mockClosedSpotFeedItem({ id: 'closed-item' }),
+    });
+
+    const result = filterSocialV1FeedPosts(
+      [...all, closed],
+      filters({ positionStatus: 'open' }),
+    );
+
+    expect(result.map((item) => item.id)).toStrictEqual([
+      'spot',
+      'perp',
+      'shrimp',
+    ]);
+  });
+
+  it('keeps only closed posts for the closed position chip', () => {
+    const closedPerp = post({
+      id: 'closed-perp',
+      item: mockClosedPerpsFeedItem({ id: 'closed-perp-item' }),
+    });
+    const closedSpot = post({
+      id: 'closed-spot',
+      item: mockClosedSpotFeedItem({ id: 'closed-spot-item' }),
+    });
+
+    const result = filterSocialV1FeedPosts(
+      [...all, closedPerp, closedSpot],
+      filters({ positionStatus: 'closed' }),
+    );
+
+    expect(result.map((item) => item.id)).toStrictEqual([
+      'closed-perp',
+      'closed-spot',
+    ]);
+  });
+
+  it('drops a composer share from both open and closed', () => {
+    const open = mockOpenSpotFeedItem({ id: 'share-source' });
+    const shareItem: SocialV1SpotShareFeedItem = {
+      id: 'share-item',
+      variant: 'spotShare',
+      author: open.author,
+      timestamp: open.timestamp,
+      asset: open.asset,
+      side: open.side,
+      valueLabel: open.valueLabel,
+      pnlLabel: open.pnlLabel,
+      isPnlPositive: open.isPnlPositive,
+    };
+    const share = post({ id: 'share', item: shareItem });
+
+    expect(
+      filterSocialV1FeedPosts([share], filters({ positionStatus: 'open' })),
+    ).toStrictEqual([]);
+    expect(
+      filterSocialV1FeedPosts([share], filters({ positionStatus: 'closed' })),
+    ).toStrictEqual([]);
+    expect(
+      filterSocialV1FeedPosts([share], filters({ positionStatus: 'all' })),
+    ).toHaveLength(1);
   });
 
   it('ignores leftover verification and 24h volume', () => {
@@ -117,5 +192,69 @@ describe('filterSocialV1FeedPosts', () => {
     );
 
     expect(result).toHaveLength(3);
+  });
+
+  describe('minimum win rate and position size', () => {
+    const candidate = (
+      id: string,
+      winRatePercent: number | null,
+      boughtUsd: number | null,
+    ) =>
+      post({
+        id,
+        item: mockOpenSpotFeedItem({
+          id: `${id}-item`,
+          author: { id, username: id, winRatePercent },
+        }),
+        position: mockSpotFeedItem({ positionId: id, boughtUsd }),
+      });
+    const candidates = [
+      candidate('weak-small', 30, 500),
+      candidate('strong-small', 80, 500),
+      candidate('strong-large', 80, 20_000),
+      candidate('unknown', null, null),
+    ];
+    const ids = (applied: SocialShellFilters) =>
+      filterSocialV1FeedPosts(candidates, applied).map((p) => p.id);
+
+    it('keeps every post when both are All', () => {
+      expect(ids(filters())).toStrictEqual([
+        'weak-small',
+        'strong-small',
+        'strong-large',
+        'unknown',
+      ]);
+    });
+
+    it('drops traders below the minimum win rate', () => {
+      expect(ids(filters({ minWinRate: '75' }))).toStrictEqual([
+        'strong-small',
+        'strong-large',
+      ]);
+    });
+
+    it('drops positions whose cost or margin is below the minimum', () => {
+      expect(ids(filters({ minPositionSize: '1000' }))).toStrictEqual([
+        'strong-large',
+      ]);
+    });
+
+    it('compares the win rate as shown, rounded to a whole percent', () => {
+      const shownAtFifty = candidate('shown-at-50', 49.6, 500);
+      const shownAtFortyNine = candidate('shown-at-49', 49.4, 500);
+
+      expect(
+        filterSocialV1FeedPosts(
+          [shownAtFifty, shownAtFortyNine],
+          filters({ minWinRate: '50' }),
+        ).map((p) => p.id),
+      ).toStrictEqual(['shown-at-50']);
+    });
+
+    it('combines both thresholds', () => {
+      expect(
+        ids(filters({ minWinRate: '25', minPositionSize: '100' })),
+      ).toStrictEqual(['weak-small', 'strong-small', 'strong-large']);
+    });
   });
 });

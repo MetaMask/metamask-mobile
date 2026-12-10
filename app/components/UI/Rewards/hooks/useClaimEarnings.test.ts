@@ -1,17 +1,23 @@
 /**
- * The Earnings tab mocks this hook, and the behavior here is toast choice,
- * challenge signing, and confirmation navigation rather than rendered screen
- * state, so this stays a hook unit test.
+ * The Earnings tab mocks this hook. The behavior here is which banner is
+ * queued, challenge signing, and that a claim does not navigate, rather than
+ * rendered screen state. A component-view test cannot drive the voucher batch
+ * without mocking this hook, so this stays a hook unit test.
  */
 import { act, renderHook } from '@testing-library/react-hooks';
 import type { Action } from '@reduxjs/toolkit';
-import { useNavigation } from '@react-navigation/native';
 import { KeyringTypes } from '@metamask/keyring-controller';
-import { BtcAccountType, BtcScope } from '@metamask/keyring-api';
+import {
+  BtcAccountType,
+  BtcScope,
+  SolAccountType,
+  SolScope,
+  XlmAccountType,
+  XlmScope,
+} from '@metamask/keyring-api';
+import { base58 } from 'ethers/lib/utils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
-import NavigationService from '../../../../core/NavigationService/NavigationService';
-import Routes from '../../../../constants/navigation/Routes';
 import {
   setClaimLock,
   setClaimWaitingUntil,
@@ -40,10 +46,27 @@ import type {
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
-import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import useRewardsToast from './useRewardsToast';
-import { submitClaimVoucher } from '../utils/claimEarnings';
+import { useClaimMechanisms } from './useFollowTradeClaimOpen';
+import {
+  ClaimBatchConfirmationError,
+  submitClaimVoucher,
+} from '../utils/claimEarnings';
+import {
+  claimRewardsNotification,
+  clearSettledClaimBatchBanners,
+  queueClaimRewardsInPlaceOfSettledBanner,
+  suppressSettledClaimBatchBanner,
+} from '../utils/claimBatchNotifications';
 import { useClaimEarnings } from './useClaimEarnings';
+
+jest.mock('./useFollowTradeClaimOpen', () => ({
+  useFollowTradeClaimOpen: jest.fn(() => false),
+  useClaimMechanisms: jest.fn(() => ({
+    followTradeClaimOpen: false,
+    revShareClaimOpen: false,
+  })),
+}));
 
 const mockDispatch = jest.fn();
 const mockTrackEvent = jest.fn();
@@ -53,12 +76,14 @@ let storedClaimLock: ClaimLock | undefined;
 jest.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) => selector({}),
   useDispatch: () => mockDispatch,
+  useStore: () => ({ getState: () => ({}) }),
 }));
 
 jest.mock('../../../../reducers/rewardsMoney/selectors', () => ({
   selectReferralMeLocalizedText: jest.fn(),
   selectClaimWaitingUntil: jest.fn(),
   selectClaimLock: jest.fn(),
+  selectCommissionMechanisms: jest.fn(() => undefined),
 }));
 
 jest.mock('../../../../selectors/moneyAccountController', () => ({
@@ -106,26 +131,27 @@ jest.mock('@metamask/eth-snap-keyring/v2', () => ({
     typeof keyring?.submitRequest === 'function',
 }));
 
-jest.mock('../../../../core/NavigationService/NavigationService', () => ({
-  __esModule: true,
-  default: {
-    navigation: { getCurrentRoute: jest.fn() },
-  },
-}));
-
-jest.mock('@react-navigation/native', () => ({
-  useNavigation: jest.fn(),
-}));
-
-jest.mock('../../../Views/confirmations/hooks/useConfirmNavigation', () => ({
-  useConfirmNavigation: jest.fn(),
-}));
-
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
 jest.mock('./useRewardsToast', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+
+jest.mock('../utils/claimBatchNotifications', () => ({
+  queueClaimRewardsInPlaceOfSettledBanner: jest.fn((show: () => void) => {
+    show();
+    return 0;
+  }),
+  claimRewardsNotification: jest.fn((id: string, title: string) => ({
+    type: 'CLAIM_REWARDS',
+    id,
+    title,
+  })),
+  suppressSettledClaimBatchBanner: jest.fn(),
+  clearSettledClaimBatchBanners: jest.fn(() => [
+    { type: 'REMOVE_NOTIFICATION_BY_ID', id: 'tx-1' },
+  ]),
 }));
 
 jest.mock('../utils/claimEarnings', () => {
@@ -236,10 +262,6 @@ describe('useClaimEarnings', () => {
   const mockEngineCall = Engine.controllerMessenger.call as jest.Mock;
   const mockSignPersonalMessage = Engine.context.KeyringController
     .signPersonalMessage as jest.Mock;
-  const mockGetCurrentRoute = NavigationService.navigation
-    .getCurrentRoute as jest.Mock;
-  const mockGoBack = jest.fn();
-  const mockNavigateToConfirmation = jest.fn();
   const mockShowToast = jest.fn();
   const mockSuccessToast = jest.fn((title: string) => ({
     variant: 'success',
@@ -253,11 +275,19 @@ describe('useClaimEarnings', () => {
   const onOpened = jest.fn();
   const onSubmitted = jest.fn();
   const onClaimsPaused = jest.fn();
+  const onTaxRequired = jest.fn();
 
   beforeEach(() => {
     storedClaimWait = undefined;
     storedClaimLock = undefined;
     jest.clearAllMocks();
+    // jest.clearAllMocks clears call history but keeps mockReturnValue, so a
+    // per-test override (the mixed-refusal case below) would leak into every
+    // later test. Re-arm the module default each test instead.
+    jest.mocked(useClaimMechanisms).mockReturnValue({
+      followTradeClaimOpen: false,
+      revShareClaimOpen: false,
+    });
     mockDispatch.mockImplementation((action: Action) => {
       if (setClaimWaitingUntil.match(action)) {
         storedClaimWait =
@@ -274,10 +304,7 @@ describe('useClaimEarnings', () => {
     onOpened.mockReset();
     onSubmitted.mockReset();
     onClaimsPaused.mockReset();
-    global.requestAnimationFrame = (callback: FrameRequestCallback) => {
-      callback(0);
-      return 0;
-    };
+    onTaxRequired.mockReset();
     (selectReferralMeLocalizedText as jest.Mock).mockReturnValue(localizedText);
     (selectPrimaryMoneyAccount as unknown as jest.Mock).mockReturnValue({
       address: MONEY_ACCOUNT,
@@ -289,10 +316,6 @@ describe('useClaimEarnings', () => {
       () => true,
     );
     jest.mocked(isMonadMainnetChainId).mockReturnValue(true);
-    (useNavigation as jest.Mock).mockReturnValue({ goBack: mockGoBack });
-    (useConfirmNavigation as jest.Mock).mockReturnValue({
-      navigateToConfirmation: mockNavigateToConfirmation,
-    });
     (useRewardsToast as jest.Mock).mockReturnValue({
       showToast: mockShowToast,
       RewardsToastOptions: {
@@ -313,9 +336,8 @@ describe('useClaimEarnings', () => {
         createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
       }),
     );
-    mockSubmitClaimVoucher.mockResolvedValue(undefined);
-    mockGetCurrentRoute.mockReturnValue({
-      name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+    mockSubmitClaimVoucher.mockImplementation(async (request) => {
+      request.onBatchSubmitted?.('0xbatch');
     });
   });
 
@@ -334,22 +356,31 @@ describe('useClaimEarnings', () => {
     expect(tracked.properties.duration_ms).toBeGreaterThanOrEqual(0);
   }
 
-  function renderClaim(persona: 'referee' | 'referrer' = 'referee') {
+  function renderClaim() {
     return renderHook(() =>
       useClaimEarnings(PROFILE_ID, {
-        persona,
         onOpened,
         onSubmitted,
         onClaimsPaused,
+        onTaxRequired,
       }),
     );
   }
 
-  it('leaves the claim unsent for a referrer', async () => {
-    const { result } = renderClaim('referrer');
+  it('leaves the claim unsent when revenue share is closed', async () => {
+    const revShare = summary('0');
+    revShare.claimable = ONE_DOLLAR;
+    revShare.earned_by_others.by_claim_family.REFERRAL_REV_SHARE = {
+      lifetime: '0',
+      claimable: ONE_DOLLAR,
+      pending: '0',
+      claimed: '0',
+      voided: '0',
+    };
+    const { result } = renderClaim();
 
     await act(async () => {
-      await result.current.claim(summary(ONE_DOLLAR));
+      await result.current.claim(revShare);
     });
 
     expect(mockEngineCall).not.toHaveBeenCalled();
@@ -430,7 +461,6 @@ describe('useClaimEarnings', () => {
     });
 
     expect(mockEngineCall).not.toHaveBeenCalled();
-    expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
     expect(mockSubmitClaimVoucher).not.toHaveBeenCalled();
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureToast,
@@ -449,17 +479,21 @@ describe('useClaimEarnings', () => {
       'referral-trade-fee-cashback',
       { money_account_address: MONEY_ACCOUNT },
     );
-    expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
-      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
-    });
     expect(mockSubmitClaimVoucher).toHaveBeenCalledWith({
       voucher,
       vaultConfig,
       moneyAccountAddress: MONEY_ACCOUNT,
+      onBatchSubmitted: expect.any(Function),
     });
-    expect(mockSuccessToast).toHaveBeenCalledWith(
+    expect(suppressSettledClaimBatchBanner).toHaveBeenCalledWith('0xbatch');
+    expect(clearSettledClaimBatchBanners).toHaveBeenCalledWith('0xbatch');
+    expect(queueClaimRewardsInPlaceOfSettledBanner).toHaveBeenCalledTimes(1);
+    expect(claimRewardsNotification).toHaveBeenCalledWith(
+      expect.stringMatching(/^claim-rewards-\d+$/u),
       localizedText.claimSuccessToast,
+      'success',
     );
+    expect(mockSuccessToast).not.toHaveBeenCalled();
     expect(onSubmitted).toHaveBeenCalledTimes(1);
     expect(onOpened).toHaveBeenCalledTimes(1);
     expect(result.current.isClaiming).toBe(false);
@@ -485,9 +519,12 @@ describe('useClaimEarnings', () => {
       await result.current.claim(summary(ONE_DOLLAR));
     });
 
-    expect(mockSuccessToast).toHaveBeenCalledWith(
+    expect(claimRewardsNotification).toHaveBeenCalledWith(
+      expect.stringMatching(/^claim-rewards-\d+$/u),
       localizedText.claimPartialSuccessToast,
+      'success',
     );
+    expect(mockSuccessToast).not.toHaveBeenCalled();
     expect(mockErrorToast).not.toHaveBeenCalled();
     expect(onSubmitted).toHaveBeenCalledTimes(1);
   });
@@ -509,9 +546,12 @@ describe('useClaimEarnings', () => {
       }
     });
 
-    expect(mockSuccessToast).toHaveBeenCalledWith(
+    expect(claimRewardsNotification).toHaveBeenCalledWith(
+      expect.stringMatching(/^claim-rewards-\d+$/u),
       localizedText.claimSuccessToast,
+      'success',
     );
+    expect(mockSuccessToast).not.toHaveBeenCalled();
     expect(result.current.isClaiming).toBe(true);
 
     await act(async () => {
@@ -534,7 +574,6 @@ describe('useClaimEarnings', () => {
     const { result, rerender } = renderHook(
       ({ current }: { current: EarningsSummaryDto }) =>
         useClaimEarnings(PROFILE_ID, {
-          persona: 'referee',
           onOpened,
           onSubmitted,
           summary: current,
@@ -546,9 +585,12 @@ describe('useClaimEarnings', () => {
       await result.current.claim(stale);
     });
 
-    expect(mockSuccessToast).toHaveBeenCalledWith(
+    expect(claimRewardsNotification).toHaveBeenCalledWith(
+      expect.stringMatching(/^claim-rewards-\d+$/u),
       localizedText.claimSuccessToast,
+      'success',
     );
+    expect(mockSuccessToast).not.toHaveBeenCalled();
     expect(mockErrorToast).not.toHaveBeenCalled();
     expect(result.current.isClaiming).toBe(true);
 
@@ -573,7 +615,6 @@ describe('useClaimEarnings', () => {
       renderHook(
         ({ live }: { live: EarningsSummaryDto }) =>
           useClaimEarnings(PROFILE_ID, {
-            persona: 'referee',
             onOpened,
             onSubmitted,
             summary: live,
@@ -741,6 +782,10 @@ describe('useClaimEarnings', () => {
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureRetryToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'retry',
+    });
     expect(onSubmitted).not.toHaveBeenCalled();
   });
 
@@ -819,6 +864,230 @@ describe('useClaimEarnings', () => {
     expect(result.current.isClaiming).toBe(false);
   });
 
+  it('signs a Solana challenge through the keyring and submits 0x hex', async () => {
+    const address = 'So11111111111111111111111111111111111111112';
+    const earningAddress = `solana:${address}`;
+    const signatureBytes = Buffer.alloc(64, 9);
+    const submitRequest = jest.fn().mockResolvedValue({
+      signature: base58.encode(signatureBytes),
+      signedMessage: 'ignored',
+      signatureType: 'ed25519',
+    });
+    (
+      Engine.context.AccountsController.getAccountByAddress as jest.Mock
+    ).mockImplementation((lookup: string) =>
+      lookup === address
+        ? { id: 'sol-account', address, type: SolAccountType.DataAccount }
+        : undefined,
+    );
+    (
+      Engine.context.KeyringController.withKeyringV2 as jest.Mock
+    ).mockImplementation(
+      async (
+        _filter: unknown,
+        operation: (args: {
+          keyring: { submitRequest: jest.Mock };
+        }) => Promise<unknown>,
+      ) => operation({ keyring: { submitRequest } }),
+    );
+    mockEngineCall.mockImplementation(
+      async (_action: string, _route: string, body: InitiateClaimBody) => {
+        if (!body.proofs) {
+          return {
+            kind: 'proof_required',
+            body: {
+              reason: 'PROOF_REQUIRED',
+              claim_intent_id: 'intent-sol',
+              expires_at: '2026-09-29T00:00:00.000Z',
+              challenges: [
+                {
+                  earning_address: earningAddress,
+                  amount_musd_base_units: ONE_DOLLAR,
+                  message: 'solana challenge',
+                },
+              ],
+            },
+          };
+        }
+        return authorized();
+      },
+    );
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(submitRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: SolScope.Mainnet,
+        account: 'sol-account',
+        request: {
+          method: 'signMessage',
+          params: {
+            account: { address },
+            message: Buffer.from('solana challenge', 'utf8').toString('base64'),
+          },
+        },
+      }),
+    );
+    expect(mockSignPersonalMessage).not.toHaveBeenCalled();
+    expect(mockEngineCall).toHaveBeenLastCalledWith(
+      'RewardsMoneyController:initiateClaim',
+      'referral-trade-fee-cashback',
+      {
+        money_account_address: MONEY_ACCOUNT,
+        claim_intent_id: 'intent-sol',
+        proofs: [
+          {
+            earning_address: earningAddress,
+            signature: `0x${signatureBytes.toString('hex')}`,
+          },
+        ],
+      },
+    );
+  });
+
+  it('signs a Stellar challenge with the raw message and submits 0x hex', async () => {
+    const address = 'GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57';
+    const earningAddress = `stellar:${address}`;
+    const submitRequest = jest.fn().mockResolvedValue({
+      signedMessage: Buffer.from([1, 2, 3]).toString('base64'),
+      signerAddress: address,
+    });
+    (
+      Engine.context.AccountsController.getAccountByAddress as jest.Mock
+    ).mockImplementation((lookup: string) =>
+      lookup === address
+        ? { id: 'xlm-account', address, type: XlmAccountType.Account }
+        : undefined,
+    );
+    (
+      Engine.context.KeyringController.withKeyringV2 as jest.Mock
+    ).mockImplementation(
+      async (
+        _filter: unknown,
+        operation: (args: {
+          keyring: { submitRequest: jest.Mock };
+        }) => Promise<unknown>,
+      ) => operation({ keyring: { submitRequest } }),
+    );
+    mockEngineCall.mockImplementation(
+      async (_action: string, _route: string, body: InitiateClaimBody) => {
+        if (!body.proofs) {
+          return {
+            kind: 'proof_required',
+            body: {
+              reason: 'PROOF_REQUIRED',
+              claim_intent_id: 'intent-xlm',
+              expires_at: '2026-09-29T00:00:00.000Z',
+              challenges: [
+                {
+                  earning_address: earningAddress,
+                  amount_musd_base_units: ONE_DOLLAR,
+                  message: 'stellar challenge',
+                },
+              ],
+            },
+          };
+        }
+        return authorized();
+      },
+    );
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(submitRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: XlmScope.Pubnet,
+        account: 'xlm-account',
+        request: {
+          method: 'signMessage',
+          params: { message: 'stellar challenge' },
+        },
+      }),
+    );
+    expect(mockEngineCall).toHaveBeenLastCalledWith(
+      'RewardsMoneyController:initiateClaim',
+      'referral-trade-fee-cashback',
+      {
+        money_account_address: MONEY_ACCOUNT,
+        claim_intent_id: 'intent-xlm',
+        proofs: [{ earning_address: earningAddress, signature: '0x010203' }],
+      },
+    );
+  });
+
+  it('leaves a Solana address this phone does not hold off the narrowed claim', async () => {
+    const solana = 'solana:So11111111111111111111111111111111111111112';
+    mockEngineCall.mockImplementation(
+      async (_action: string, _route: string, body: InitiateClaimBody) => {
+        if (body.proofs) {
+          return authorized();
+        }
+        if (body.earning_addresses) {
+          return {
+            kind: 'proof_required',
+            body: {
+              reason: 'PROOF_REQUIRED',
+              claim_intent_id: 'intent-narrow',
+              expires_at: '2026-09-29T00:00:00.000Z',
+              challenges: [
+                {
+                  earning_address: EARNING_ADDRESS,
+                  amount_musd_base_units: ONE_DOLLAR,
+                  message: 'sign the evm one',
+                },
+              ],
+            },
+          };
+        }
+        return {
+          kind: 'proof_required',
+          body: {
+            reason: 'PROOF_REQUIRED',
+            claim_intent_id: 'intent-narrow',
+            expires_at: '2026-09-29T00:00:00.000Z',
+            challenges: [
+              {
+                earning_address: solana,
+                amount_musd_base_units: ONE_DOLLAR,
+                message: 'not on this phone',
+              },
+              {
+                earning_address: EARNING_ADDRESS,
+                amount_musd_base_units: ONE_DOLLAR,
+                message: 'sign the evm one',
+              },
+            ],
+          },
+        };
+      },
+    );
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(mockEngineCall).toHaveBeenNthCalledWith(
+      2,
+      'RewardsMoneyController:initiateClaim',
+      'referral-trade-fee-cashback',
+      {
+        money_account_address: MONEY_ACCOUNT,
+        earning_addresses: [EARNING_ADDRESS],
+      },
+    );
+    expect(
+      Engine.context.KeyringController.withKeyringV2,
+    ).not.toHaveBeenCalled();
+    expect(mockSignPersonalMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the unavailable toast and leaves Claim disabled when this phone has no Bitcoin account', async () => {
     const bitcoin = `bc1q${'q'.repeat(38)}`;
     const pressed = summary(ONE_DOLLAR);
@@ -840,7 +1109,6 @@ describe('useClaimEarnings', () => {
     const { result, rerender } = renderHook(
       ({ live }) =>
         useClaimEarnings(PROFILE_ID, {
-          persona: 'referee',
           summary: live,
           onOpened,
           onSubmitted,
@@ -861,6 +1129,10 @@ describe('useClaimEarnings', () => {
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureUnavailableToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'unsupported',
+    });
     expect(result.current.isClaiming).toBe(true);
 
     mockEngineCall.mockClear();
@@ -935,7 +1207,6 @@ describe('useClaimEarnings', () => {
         });
 
         expect(mockSignPersonalMessage).not.toHaveBeenCalled();
-        expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
         expect(mockSubmitClaimVoucher).not.toHaveBeenCalled();
         expect(mockErrorToast).toHaveBeenCalledWith(
           localizedText.claimFailureRetryToast,
@@ -946,7 +1217,7 @@ describe('useClaimEarnings', () => {
     },
   );
 
-  it('goes back and shows the retry toast when the batch is rejected', async () => {
+  it('stays on the earnings tab and shows the retry toast when the batch is rejected', async () => {
     mockSubmitClaimVoucher.mockRejectedValue(new Error('User rejected'));
     const { result } = renderClaim();
 
@@ -954,30 +1225,52 @@ describe('useClaimEarnings', () => {
       await result.current.claim(summary(ONE_DOLLAR));
     });
 
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(queueClaimRewardsInPlaceOfSettledBanner).not.toHaveBeenCalled();
+    expect(suppressSettledClaimBatchBanner).not.toHaveBeenCalled();
+    expect(claimRewardsNotification).not.toHaveBeenCalled();
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureRetryToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'retry',
+    });
     expect(onOpened).toHaveBeenCalledTimes(1);
     expect(onSubmitted).not.toHaveBeenCalled();
   });
 
-  it('stays on the current screen when confirmation is no longer open', async () => {
-    mockSubmitClaimVoucher.mockRejectedValue(new Error('User rejected'));
-    mockGetCurrentRoute.mockReturnValue({ name: 'Rewards' });
-    const { result } = renderClaim();
+  it.each(['CONFIRMATION_FAILED', 'CONFIRMATION_TIMEOUT'] as const)(
+    'replaces the settled trade banner with the retry line when confirmation ends in %s',
+    async (reason) => {
+      mockSubmitClaimVoucher.mockImplementation(async (request) => {
+        request.onBatchSubmitted?.('0xbatch');
+        throw new ClaimBatchConfirmationError(reason, reason);
+      });
+      const { result } = renderClaim();
 
-    await act(async () => {
-      await result.current.claim(summary(ONE_DOLLAR));
-    });
+      await act(async () => {
+        await result.current.claim(summary(ONE_DOLLAR));
+      });
 
-    expect(mockGoBack).not.toHaveBeenCalled();
-    expect(mockErrorToast).toHaveBeenCalledWith(
-      localizedText.claimFailureRetryToast,
-    );
-  });
+      expect(suppressSettledClaimBatchBanner).toHaveBeenCalledWith('0xbatch');
+      expect(clearSettledClaimBatchBanners).toHaveBeenCalledWith('0xbatch');
+      expect(queueClaimRewardsInPlaceOfSettledBanner).toHaveBeenCalledTimes(1);
+      expect(claimRewardsNotification).toHaveBeenCalledWith(
+        expect.stringMatching(/^claim-rewards-\d+$/u),
+        localizedText.claimFailureRetryToast,
+        'error',
+      );
+      expect(mockErrorToast).not.toHaveBeenCalled();
+      expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+        claim_type: 'cashback',
+        failure_reason: 'retry',
+      });
+      expect(onOpened).toHaveBeenCalledTimes(1);
+      expect(onSubmitted).not.toHaveBeenCalled();
+    },
+  );
 
-  it('shows the generic failure toast without opening confirmation when the vault is missing', async () => {
+  it('shows the generic failure toast when the vault is missing', async () => {
     (selectMoneyAccountVaultConfig as unknown as jest.Mock).mockReturnValue(
       undefined,
     );
@@ -987,7 +1280,6 @@ describe('useClaimEarnings', () => {
       await result.current.claim(summary(ONE_DOLLAR));
     });
 
-    expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
     expect(mockSubmitClaimVoucher).not.toHaveBeenCalled();
     expect(mockEngineCall).not.toHaveBeenCalled();
     expect(mockErrorToast).toHaveBeenCalledWith(
@@ -1009,6 +1301,10 @@ describe('useClaimEarnings', () => {
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureAddressBlockedToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'address_blocked',
+    });
     expect(onOpened).not.toHaveBeenCalled();
   });
 
@@ -1044,6 +1340,10 @@ describe('useClaimEarnings', () => {
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureRetryToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'retry',
+    });
     expect(onSubmitted).not.toHaveBeenCalled();
   });
 
@@ -1060,6 +1360,10 @@ describe('useClaimEarnings', () => {
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureTooLargeToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'too_large',
+    });
     expect(onSubmitted).not.toHaveBeenCalled();
   });
 
@@ -1077,24 +1381,43 @@ describe('useClaimEarnings', () => {
       await result.current.claim(summary(ONE_DOLLAR));
     });
 
-    expect(mockSuccessToast).toHaveBeenCalledWith(
+    expect(claimRewardsNotification).toHaveBeenCalledWith(
+      expect.stringMatching(/^claim-rewards-\d+$/u),
       localizedText.claimSuccessToast,
+      'success',
     );
+    expect(mockSuccessToast).not.toHaveBeenCalled();
     expect(mockErrorToast).not.toHaveBeenCalled();
     expect(onSubmitted).toHaveBeenCalledTimes(1);
     expect(onOpened).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the tax flow instead of the paused sheet when tax documentation is required', async () => {
+    mockEngineCall.mockRejectedValue(
+      new RewardsMoneyClaimRefusalError(422, 'TAX_DETERMINATION_REQUIRED'),
+    );
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(onTaxRequired).toHaveBeenCalledTimes(1);
+    expect(onClaimsPaused).not.toHaveBeenCalled();
+    expect(mockErrorToast).not.toHaveBeenCalled();
+    expect(mockSuccessToast).not.toHaveBeenCalled();
+    expect(onSubmitted).not.toHaveBeenCalled();
+  });
+
   it.each([
-    'SUSPENDED',
-    'TAX_DETERMINATION_REQUIRED',
-    'MECHANISM_NOT_CLAIMABLE',
-    'EARNING_ADDRESS_UNSCREENABLE',
-    'UNDER_REVIEW',
-    'EARNING_ADDRESS_MISSING',
+    ['SUSPENDED', 'paused'],
+    ['MECHANISM_NOT_CLAIMABLE', 'not_claimable'],
+    ['EARNING_ADDRESS_UNSCREENABLE', 'paused'],
+    ['UNDER_REVIEW', 'paused'],
+    ['EARNING_ADDRESS_MISSING', 'paused'],
   ] as const)(
     'opens the paused sheet instead of a toast when the claim is refused as %s',
-    async (reason) => {
+    async (reason, failureReason) => {
       mockEngineCall.mockRejectedValue(
         new RewardsMoneyClaimRefusalError(422, reason),
       );
@@ -1105,19 +1428,108 @@ describe('useClaimEarnings', () => {
       });
 
       expect(onClaimsPaused).toHaveBeenCalledTimes(1);
+      expect(onTaxRequired).not.toHaveBeenCalled();
       expect(mockErrorToast).not.toHaveBeenCalled();
       expect(mockSuccessToast).not.toHaveBeenCalled();
       expect(onSubmitted).not.toHaveBeenCalled();
+      expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+        claim_type: 'cashback',
+        failure_reason: failureReason,
+      });
     },
   );
 
+  it('shows the unavailable toast when the payout address is not a Money account', async () => {
+    mockEngineCall.mockRejectedValue(
+      new RewardsMoneyClaimRefusalError(
+        422,
+        'PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT',
+      ),
+    );
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(mockErrorToast).toHaveBeenCalledWith(
+      localizedText.claimFailureUnavailableToast,
+    );
+    expect(onClaimsPaused).not.toHaveBeenCalled();
+    expect(onTaxRequired).not.toHaveBeenCalled();
+    expect(onSubmitted).not.toHaveBeenCalled();
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'other',
+    });
+  });
+
+  it('shows the contact-support toast when a missing earning address refusal rides with another route refusal', async () => {
+    // A pure missing-address refusal opens the paused sheet instead. The
+    // mapped toast only reaches the user when a second open route refused
+    // too, which is what keeps isClaimsPausedRefusal false.
+    jest.mocked(useClaimMechanisms).mockReturnValue({
+      followTradeClaimOpen: false,
+      revShareClaimOpen: true,
+    });
+    (selectReferralMeLocalizedText as jest.Mock).mockReturnValue({
+      ...localizedText,
+      taxFormUrl: 'https://rewards.example.test/tax-form',
+    });
+    const mixed = summary(ONE_DOLLAR);
+    mixed.earned_by_others.by_claim_family.REFERRAL_REV_SHARE = {
+      lifetime: '0',
+      claimable: ONE_DOLLAR,
+      pending: '0',
+      claimed: '0',
+      voided: '0',
+    };
+    let routeCall = 0;
+    mockEngineCall.mockImplementation(async () => {
+      routeCall += 1;
+      if (routeCall === 1) {
+        throw new RewardsMoneyClaimRefusalError(422, 'EARNING_ADDRESS_MISSING');
+      }
+      throw new RewardsMoneyClaimRefusalError(422, 'NO_ELIGIBLE_BALANCE');
+    });
+
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(mixed);
+    });
+
+    expect(mockErrorToast).toHaveBeenCalledWith(
+      localizedText.claimFailureContactSupportToast,
+    );
+    expect(onClaimsPaused).not.toHaveBeenCalled();
+    expect(onTaxRequired).not.toHaveBeenCalled();
+    expect(onSubmitted).not.toHaveBeenCalled();
+    const failedEvents = mockTrackEvent.mock.calls
+      .map(
+        ([event]) =>
+          event as { name: string; properties: { failure_reason?: string } },
+      )
+      .filter(
+        (event) =>
+          event.name === MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED.category,
+      );
+    expect(
+      failedEvents.map((event) => event.properties.failure_reason),
+    ).toEqual(['paused', 'nothing_to_claim']);
+  });
+
   it.each([
-    ['NO_ELIGIBLE_BALANCE', 'claimFailureNoEligibleBalanceToast'],
-    ['VOIDED', 'claimFailureToast'],
-    ['CLAIM_TOO_LARGE', 'claimFailureTooLargeToast'],
+    [
+      'NO_ELIGIBLE_BALANCE',
+      'claimFailureNoEligibleBalanceToast',
+      'nothing_to_claim',
+    ],
+    ['VOIDED', 'claimFailureToast', 'other'],
+    ['CLAIM_TOO_LARGE', 'claimFailureTooLargeToast', 'too_large'],
   ] as const)(
     'shows the %s toast when the route refuses the claim',
-    async (reason, toast) => {
+    async (reason, toast, failureReason) => {
       mockEngineCall.mockRejectedValue(
         new RewardsMoneyClaimRefusalError(422, reason),
       );
@@ -1128,6 +1540,10 @@ describe('useClaimEarnings', () => {
       });
 
       expect(mockErrorToast).toHaveBeenCalledWith(localizedText[toast]);
+      expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+        claim_type: 'cashback',
+        failure_reason: failureReason,
+      });
       expect(onClaimsPaused).not.toHaveBeenCalled();
       expect(onSubmitted).not.toHaveBeenCalled();
     },
@@ -1147,9 +1563,12 @@ describe('useClaimEarnings', () => {
       await result.current.claim(summary(ONE_DOLLAR));
     });
 
-    expect(mockSuccessToast).toHaveBeenCalledWith(
+    expect(claimRewardsNotification).toHaveBeenCalledWith(
+      expect.stringMatching(/^claim-rewards-\d+$/u),
       localizedText.claimSuccessToast,
+      'success',
     );
+    expect(mockSuccessToast).not.toHaveBeenCalled();
     expect(onClaimsPaused).not.toHaveBeenCalled();
     expect(mockErrorToast).not.toHaveBeenCalled();
     expect(onSubmitted).toHaveBeenCalledTimes(1);
@@ -1168,6 +1587,10 @@ describe('useClaimEarnings', () => {
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureMinimumToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'below_minimum',
+    });
   });
 
   it('shows the wait toast and does not ask for a signature when the hourly limit is short', async () => {
@@ -1181,10 +1604,13 @@ describe('useClaimEarnings', () => {
     });
 
     expect(mockSignPersonalMessage).not.toHaveBeenCalled();
-    expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
     expect(mockErrorToast).toHaveBeenCalledWith(
       localizedText.claimFailureWaitToast,
     );
+    expectClaimMetric(MetaMetricsEvents.REWARDS_MONEY_CLAIM_FAILED, {
+      claim_type: 'cashback',
+      failure_reason: 'wait',
+    });
     expect(onOpened).not.toHaveBeenCalled();
     expect(onSubmitted).not.toHaveBeenCalled();
   });
@@ -1204,6 +1630,28 @@ describe('useClaimEarnings', () => {
     );
   });
 
+  it('does not start a claim when no claimable address is on this phone', async () => {
+    const blocked = summary(ONE_DOLLAR);
+    blocked.self_earned.by_claim_family.REFERRAL_TRADE_FEE_CASHBACK.by_address =
+      [
+        {
+          address: 'eip155:0x3333333333333333333333333333333333333333',
+          lifetime: ONE_DOLLAR,
+          claimable: ONE_DOLLAR,
+          pending: '0',
+          claimed: '0',
+          voided: '0',
+        },
+      ];
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(blocked);
+    });
+
+    expect(mockEngineCall).not.toHaveBeenCalled();
+  });
+
   it('holds Claim until Retry-After elapses', async () => {
     jest.useFakeTimers();
     try {
@@ -1220,6 +1668,9 @@ describe('useClaimEarnings', () => {
         "You can't claim just yet. Try again in 1 minutes.",
       );
       expect(result.current.isClaimWaiting).toBe(true);
+      expect(result.current.claimWaitCaption).toBe(
+        "You can't claim just yet. Try again in 1 minutes.",
+      );
 
       mockEngineCall.mockClear();
       const trackedBeforeSecondPress = mockTrackEvent.mock.calls.length;
@@ -1233,6 +1684,39 @@ describe('useClaimEarnings', () => {
         jest.advanceTimersByTime(30_000);
       });
       expect(result.current.isClaimWaiting).toBe(false);
+      expect(result.current.claimWaitCaption).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('steps the wait caption down a minute at each minute boundary without a new refusal', async () => {
+    jest.useFakeTimers();
+    try {
+      mockEngineCall.mockRejectedValue(
+        new RewardsMoneyClaimRefusalError(429, 'CLAIM_COOLDOWN', 90),
+      );
+      const { result } = renderClaim();
+
+      await act(async () => {
+        await result.current.claim(summary(ONE_DOLLAR));
+      });
+      expect(result.current.claimWaitCaption).toBe(
+        "You can't claim just yet. Try again in 2 minutes.",
+      );
+
+      await act(async () => {
+        jest.advanceTimersByTime(30_000);
+      });
+      expect(result.current.claimWaitCaption).toBe(
+        "You can't claim just yet. Try again in 1 minutes.",
+      );
+
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(result.current.isClaimWaiting).toBe(false);
+      expect(result.current.claimWaitCaption).toBeNull();
     } finally {
       jest.useRealTimers();
     }

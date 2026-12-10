@@ -1,11 +1,13 @@
-///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
-import {
+// The `SamplePetnamesController` is only registered when
+// `INCLUDE_SAMPLE_FEATURE=true` (see Engine.ts and messengers/index.ts), so
+// this import must stay `import type` to avoid pulling the runtime module
+// into production bundles.
+import type {
   SamplePetnamesController,
   SamplePetnamesControllerState,
   SamplePetnamesControllerActions,
   SamplePetnamesControllerEvents,
 } from '@metamask/sample-controllers';
-///: END:ONLY_INCLUDE_IF
 import { ExtendedMessenger } from '../ExtendedMessenger';
 import {
   NftController,
@@ -13,14 +15,8 @@ import {
   NftControllerActions,
   NftControllerEvents,
   NftDetectionController,
-  TokenListService,
-  TokensController,
-  TokensControllerActions,
-  TokensControllerEvents,
-  TokensControllerState,
   AssetsContractController,
   AssetsContractControllerActions,
-  AssetsContractControllerEvents,
   DeFiPositionsController,
   DeFiPositionsControllerState,
   DeFiPositionsControllerEvents,
@@ -29,14 +25,11 @@ import {
   DeFiPositionsControllerV2State,
   DeFiPositionsControllerV2Events,
   DeFiPositionsControllerV2Actions,
-
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   TokenSearchDiscoveryDataController,
   TokenSearchDiscoveryDataControllerState,
   TokenSearchDiscoveryDataControllerActions,
   TokenSearchDiscoveryDataControllerEvents,
   CodefiTokenPricesServiceV2,
-  ///: END:ONLY_INCLUDE_IF
   // Legacy asset controller actions still referenced by external messenger
   // types. Only CurrencyRate and MultichainAssets have handlers
   // (`legacy-asset-state-compat.ts`).
@@ -44,6 +37,7 @@ import {
   // TransactionControllerInitMessenger uses the full actions union.
   type CurrencyRateControllerActions,
   type MultichainAssetsControllerGetStateAction,
+  type NftDetectionControllerDetectNftsAction,
 } from '@metamask/assets-controllers';
 import {
   AssetsController,
@@ -51,7 +45,6 @@ import {
   AssetsControllerEvents,
   AssetsControllerState,
 } from '@metamask/assets-controller';
-///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
 import {
   MultichainTransactionsController,
   MultichainTransactionsControllerState,
@@ -60,7 +53,6 @@ import {
   MultichainTransactionsControllerEvents,
   MultichainTransactionsControllerActions,
 } from './messengers/multichain-transactions-controller-messenger/types';
-///: END:ONLY_INCLUDE_IF
 import {
   AddressBookController,
   AddressBookControllerActions,
@@ -85,10 +77,10 @@ import {
   type ConfigRegistryControllerEvents,
   ConfigRegistryControllerActions,
   ConfigRegistryApiServiceActions,
-  ConfigRegistryApiServiceEvents,
   ConfigRegistryApiService,
 } from '@metamask/config-registry-controller';
 import {
+  KeyringBuilder,
   KeyringController,
   KeyringControllerActions,
   KeyringControllerEvents,
@@ -160,18 +152,16 @@ import {
   SelectedNetworkControllerState,
 } from '@metamask/selected-network-controller';
 import {
+  PermissionConstraint,
   PermissionController,
   PermissionControllerActions,
   PermissionControllerEvents,
   PermissionControllerState,
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   SubjectMetadataController,
   SubjectMetadataControllerActions,
   SubjectMetadataControllerEvents,
   SubjectMetadataControllerState,
-  ///: END:ONLY_INCLUDE_IF
 } from '@metamask/permission-controller';
-///: BEGIN:ONLY_INCLUDE_IF(snaps)
 import {
   SnapController,
   ExecutionService,
@@ -197,7 +187,6 @@ import {
   ExecutionServiceActions,
   ExecutionServiceEvents,
 } from '@metamask/snaps-controllers';
-///: END:ONLY_INCLUDE_IF
 import {
   LoggingController,
   LoggingControllerActions,
@@ -222,7 +211,6 @@ import {
   type SmartTransactionsControllerEvents,
   SmartTransactionsControllerState,
 } from '@metamask/smart-transactions-controller';
-///: BEGIN:ONLY_INCLUDE_IF(snaps)
 import {
   AuthenticationController,
   UserStorageController,
@@ -240,17 +228,17 @@ import type {
   NotificationServicesPushControllerState,
 } from '@metamask/notification-services-controller/push-services';
 
-///: END:ONLY_INCLUDE_IF
 import {
   BackendWebSocketService,
   BackendWebSocketServiceActions,
   BackendWebSocketServiceEvents,
   AccountActivityService,
-  AccountActivityServiceActions,
   AccountActivityServiceEvents,
   OHLCVService,
   OHLCVServiceActions,
   OHLCVServiceEvents,
+  MarketStatsServiceActions,
+  MarketStatsServiceEvents,
 } from '@metamask/core-backend';
 import {
   AccountsController,
@@ -258,7 +246,6 @@ import {
   AccountsControllerEvents,
   AccountsControllerState,
 } from '@metamask/accounts-controller';
-import { getPermissionSpecifications } from '../Permissions/specifications.js';
 import { STATELESS_NON_CONTROLLER_NAMES } from './constants';
 import {
   RemoteFeatureFlagController,
@@ -353,6 +340,22 @@ import {
   PredictControllerEvents,
 } from '../../components/UI/Predict/controllers/PredictController';
 import { CardController } from './controllers/card-controller/CardController';
+import {
+  CollectiblesController,
+  type CollectiblesControllerActions,
+  type CollectiblesControllerEvents,
+  type CollectiblesControllerState,
+} from '../../components/UI/Collectibles/controllers/CollectiblesController';
+import type {
+  CollectiblesApiDataService,
+  CollectiblesApiDataServiceActions,
+  CollectiblesApiDataServiceEvents,
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
+import type {
+  CollectiblesSocialApiDataService,
+  CollectiblesSocialApiDataServiceActions,
+  CollectiblesSocialApiDataServiceEvents,
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
 import { UiSlotsController } from './controllers/ui-slots-controller/UiSlotsController';
 import type {
   UiSlotsControllerActions,
@@ -379,6 +382,21 @@ import {
   type PredictOrderServiceActions,
   type PredictOrderServiceEvents,
 } from '../../components/UI/PredictNext/services/PredictOrderService';
+import {
+  PredictFundingService,
+  type PredictFundingServiceActions,
+  type PredictFundingServiceEvents,
+} from '../../components/UI/PredictNext/services/PredictFundingService';
+import {
+  PredictDeviceAuthService,
+  type PredictDeviceAuthServiceActions,
+} from '../../components/UI/PredictNext/services/PredictDeviceAuthService';
+import {
+  PredictVenueController,
+  type PredictVenueControllerActions,
+  type PredictVenueControllerEvents,
+  type PredictVenueControllerState,
+} from '../../components/UI/PredictNext/implementation/PredictVenueController';
 import {
   RecurringOrdersDataService,
   type RecurringOrdersDataServiceActions,
@@ -489,10 +507,7 @@ import type {
   DelegationControllerEvents,
 } from '@metamask/delegation-controller';
 type DelegationControllerState = DelegationController['state'];
-import {
-  ControllerGetStateAction,
-  ControllerStateChangeEvent,
-} from '@metamask/base-controller';
+import { ControllerGetStateAction } from '@metamask/base-controller';
 import {
   ProfileMetricsController,
   ProfileMetricsControllerActions,
@@ -500,21 +515,28 @@ import {
   ProfileMetricsControllerState,
   ProfileMetricsService,
   ProfileMetricsServiceActions,
-  ProfileMetricsServiceEvents,
   ProofOfOwnershipService,
   ProofOfOwnershipServiceActions,
-  ProofOfOwnershipServiceEvents,
 } from '@metamask/profile-metrics-controller';
 
-type NftDetectionControllerActions = ControllerGetStateAction<
-  'NftDetectionController',
-  NftDetectionController['state']
->;
+type NftDetectionControllerActions =
+  | ControllerGetStateAction<
+      'NftDetectionController',
+      NftDetectionController['state']
+    >
+  | NftDetectionControllerDetectNftsAction;
 
-type NftDetectionControllerEvents = ControllerStateChangeEvent<
-  'NftDetectionController',
-  NftDetectionController['state']
->;
+/** Immer patch shape, inlined so this file does not depend on `immer`. */
+interface StateChangePatch {
+  op: 'replace' | 'remove' | 'add';
+  path: (string | number)[];
+  value?: unknown;
+}
+
+interface NftDetectionControllerEvents {
+  type: 'NftDetectionController:stateChange';
+  payload: [NftDetectionController['state'], StateChangePatch[]];
+}
 import {
   TransactionPayController,
   TransactionPayControllerActions,
@@ -540,6 +562,7 @@ import {
 } from '@metamask/client-controller';
 import {
   SocialController,
+  SocialRealtimeService,
   SocialService,
   type SocialControllerActions,
   type SocialControllerEvents,
@@ -568,13 +591,16 @@ import {
   ComplianceControllerState,
   ComplianceService,
   ComplianceServiceActions,
-  ComplianceServiceEvents,
 } from '@metamask/compliance-controller';
 import {
   KycController,
   KycControllerActions,
   KycControllerEvents,
   KycControllerState,
+  VendorOnboardingController,
+  VendorOnboardingControllerActions,
+  VendorOnboardingControllerEvents,
+  VendorOnboardingControllerState,
   KycService,
   KycServiceActions,
   KycServiceEvents,
@@ -590,6 +616,22 @@ import {
   MoneyAccountUpgradeControllerEvents,
   MoneyAccountUpgradeControllerState,
 } from '@metamask/money-account-upgrade-controller';
+import type {
+  MoneyAccountLifecycleController,
+  MoneyAccountLifecycleControllerActions,
+  MoneyAccountLifecycleControllerEvents,
+  MoneyAccountLifecycleControllerState,
+} from '@metamask/money-account-lifecycle-controller';
+import type {
+  MfaRecoveryControllerActions,
+  MfaRecoveryControllerEvents,
+  MfaRecoveryControllerState,
+} from '@metamask/mfa-recovery-controller';
+import type { MobileMfaRecoveryController } from './controllers/mfa-recovery-controller/mobile-mfa-recovery-controller';
+import type {
+  WatchOnlyAccountService,
+  WatchOnlyAccountServiceActions,
+} from '@metamask/watch-only-account-service';
 import { captureException } from '@sentry/react-native';
 import { Wallet } from '@metamask/wallet';
 
@@ -609,6 +651,7 @@ type RequiredControllers = Omit<
   | 'ComplianceService'
   | 'KycService'
   | 'ChompApiService'
+  | 'WatchOnlyAccountService'
 >;
 
 /**
@@ -627,10 +670,8 @@ type OptionalControllers = Pick<
   | 'ComplianceService'
   | 'KycService'
   | 'ChompApiService'
+  | 'WatchOnlyAccountService'
 >;
-
-type PermissionsByRpcMethod = ReturnType<typeof getPermissionSpecifications>;
-type Permissions = PermissionsByRpcMethod[keyof PermissionsByRpcMethod];
 
 /**
  * Declared structurally to match `PerpsControllerAllowedActions`, which lists
@@ -645,7 +686,6 @@ interface SubscriptionControllerRegisterAddressAction {
   handler: (caipAccountId: string) => Promise<void>;
 }
 
-///: BEGIN:ONLY_INCLUDE_IF(snaps)
 // TODO: Abstract this into controller utils for SnapsController
 type SnapsGlobalActions =
   | SnapControllerActions
@@ -658,18 +698,14 @@ type SnapsGlobalEvents =
   | SnapRegistryControllerEvents
   | SubjectMetadataControllerEvents
   | PhishingControllerEvents;
-///: END:ONLY_INCLUDE_IF
 
 export type GlobalActions =
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
   | SamplePetnamesControllerActions
-  ///: END:ONLY_INCLUDE_IF
   | AssetsControllerActions
   | AccountTrackerControllerGetStateAction
   | CurrencyRateControllerActions
   | MultichainAssetsControllerGetStateAction
   | NftControllerActions
-  | TokensControllerActions
   | AddressBookControllerActions
   | ApprovalControllerActions
   | ConnectivityControllerActions
@@ -683,7 +719,6 @@ export type GlobalActions =
   | SignatureControllerActions
   | LoggingControllerActions
   | AnalyticsControllerActions
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   | SnapsGlobalActions
   | SnapInterfaceControllerActions
   | AuthenticationController.Actions
@@ -693,15 +728,11 @@ export type GlobalActions =
   | CronjobControllerActions
   | WebSocketServiceActions
   | ExecutionServiceActions
-  ///: END:ONLY_INCLUDE_IF
   | BackendWebSocketServiceActions
-  | AccountActivityServiceActions
   | OHLCVServiceActions
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   | MultichainTransactionsControllerActions
   | MultichainAccountServiceActions
   | SnapAccountServiceActions
-  ///: END:ONLY_INCLUDE_IF
   | AccountsControllerActions
   | AccountTreeControllerActions
   | PreferencesControllerActions
@@ -723,10 +754,16 @@ export type GlobalActions =
   | GeolocationApiServiceActions
   | PerpsControllerActions
   | PredictControllerActions
+  | CollectiblesControllerActions
+  | CollectiblesApiDataServiceActions
+  | CollectiblesSocialApiDataServiceActions
   | PredictMarketDataServiceActions
   | PredictLiveDataServiceActions
   | PredictPortfolioServiceActions
   | PredictOrderServiceActions
+  | PredictFundingServiceActions
+  | PredictDeviceAuthServiceActions
+  | PredictVenueControllerActions
   | RecurringOrdersDataServiceActions
   | LimitOrdersDataServiceActions
   | SentinelFeeTokensDataServiceActions
@@ -769,6 +806,7 @@ export type GlobalActions =
   | ComplianceControllerActions
   | ComplianceServiceActions
   | KycControllerActions
+  | VendorOnboardingControllerActions
   | KycServiceActions
   | TransakServiceActions
   | NeoBankServiceActions
@@ -776,20 +814,20 @@ export type GlobalActions =
   | ConfigRegistryApiServiceActions
   | ChompApiServiceActions
   | MoneyAccountUpgradeControllerActions
-  | SentinelApiServiceActions;
+  | MoneyAccountLifecycleControllerActions
+  | MfaRecoveryControllerActions
+  | SentinelApiServiceActions
+  | MarketStatsServiceActions
+  | WatchOnlyAccountServiceActions;
 
 export type GlobalEvents =
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
   | SamplePetnamesControllerEvents
-  ///: END:ONLY_INCLUDE_IF
   | AssetsControllerEvents
   | NftControllerEvents
-  | TokensControllerEvents
   | AddressBookControllerEvents
   | ApprovalControllerEvents
   | ConnectivityControllerEvents
   | ConfigRegistryControllerEvents
-  | ConfigRegistryApiServiceEvents
   | GasFeeControllerEvents
   | GatorPermissionsControllerEvents
   | KeyringControllerEvents
@@ -797,7 +835,6 @@ export type GlobalEvents =
   | NetworkEnablementControllerEvents
   | NetworkConnectionBannerControllerEvents
   | PermissionControllerEvents
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   | SnapsGlobalEvents
   | SnapInterfaceControllerEvents
   | AuthenticationController.Events
@@ -806,15 +843,12 @@ export type GlobalEvents =
   | NotificationServicesPushControllerEvents
   | CronjobControllerEvents
   | ExecutionServiceEvents
-  ///: END:ONLY_INCLUDE_IF
   | BackendWebSocketServiceEvents
   | AccountActivityServiceEvents
   | OHLCVServiceEvents
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   | MultichainTransactionsControllerEvents
   | MultichainAccountServiceEvents
   | SnapAccountServiceEvents
-  ///: END:ONLY_INCLUDE_IF
   | SignatureControllerEvents
   | LoggingControllerEvents
   | AnalyticsControllerEvents
@@ -831,7 +865,6 @@ export type GlobalEvents =
   | TransactionPayControllerEvents
   | SelectedNetworkControllerEvents
   | SmartTransactionsControllerEvents
-  | AssetsContractControllerEvents
   | RemoteFeatureFlagControllerEvents
   | TokenSearchDiscoveryDataControllerEvents
   | SnapKeyringEvents
@@ -845,10 +878,15 @@ export type GlobalEvents =
   | GeolocationControllerEvents
   | PerpsControllerEvents
   | PredictControllerEvents
+  | CollectiblesControllerEvents
+  | CollectiblesApiDataServiceEvents
+  | CollectiblesSocialApiDataServiceEvents
   | PredictMarketDataServiceEvents
   | PredictLiveDataServiceEvents
   | PredictPortfolioServiceEvents
   | PredictOrderServiceEvents
+  | PredictFundingServiceEvents
+  | PredictVenueControllerEvents
   | RecurringOrdersDataServiceEvents
   | LimitOrdersDataServiceEvents
   | SentinelFeeTokensDataServiceEvents
@@ -866,10 +904,10 @@ export type GlobalEvents =
   | DelegationControllerEvents
   | NftDetectionControllerEvents
   | ProfileMetricsControllerEvents
-  | ProfileMetricsServiceEvents
-  | ProofOfOwnershipServiceEvents
   | RampsControllerEvents
   | RampsServiceEvents
+  | TransakServiceEvents
+  | NeoBankServiceEvents
   | AiDigestControllerEvents
   | SocialControllerEvents
   | SocialServiceEvents
@@ -877,14 +915,15 @@ export type GlobalEvents =
   | ProfileServiceEvents
   | AuthenticatedUserStorageEvents
   | ComplianceControllerEvents
-  | ComplianceServiceEvents
   | KycControllerEvents
+  | VendorOnboardingControllerEvents
   | KycServiceEvents
-  | TransakServiceEvents
-  | NeoBankServiceEvents
   | ChompApiServiceEvents
   | MoneyAccountUpgradeControllerEvents
-  | SentinelApiServiceEvents;
+  | MoneyAccountLifecycleControllerEvents
+  | MfaRecoveryControllerEvents
+  | SentinelApiServiceEvents
+  | MarketStatsServiceEvents;
 
 /**
  * Type definition for the messenger used in the Engine.
@@ -911,12 +950,6 @@ export type RootMessenger<
   AllowedEvents extends GlobalEvents = GlobalEvents,
 > = Messenger<'Root', AllowedActions, AllowedEvents>;
 
-export const getRootMessenger = (): RootMessenger =>
-  new Messenger<'Root', GlobalActions, GlobalEvents>({
-    namespace: 'Root',
-    captureException,
-  });
-
 /**
  * All mobile controllers, keyed by name
  */
@@ -924,9 +957,8 @@ export const getRootMessenger = (): RootMessenger =>
 // Adding an index signature fixes this, but at the cost of widening the type unnecessarily.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type MessengerClients = {
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
-  SamplePetnamesController: SamplePetnamesController;
-  ///: END:ONLY_INCLUDE_IF
+  // Only registered when INCLUDE_SAMPLE_FEATURE=true.
+  SamplePetnamesController?: SamplePetnamesController;
   AccountsController: AccountsController;
   AccountTreeController: AccountTreeController;
   AddressBookController: AddressBookController;
@@ -946,7 +978,6 @@ export type MessengerClients = {
   NetworkController: NetworkController;
   NetworkEnablementController: NetworkEnablementController;
   NftController: NftController;
-  TokensController: TokensController;
   NftDetectionController: NftDetectionController;
   // TODO: Fix permission types
   // TODO: Replace "any" with type
@@ -971,7 +1002,6 @@ export type MessengerClients = {
   ShieldApiService: ShieldApiService;
   ClaimsController: ClaimsController;
   ClaimsService: ClaimsService;
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   ExecutionService: ExecutionService;
   SnapController: SnapController;
   SnapRegistryController: SnapRegistryController;
@@ -983,16 +1013,13 @@ export type MessengerClients = {
   SnapInterfaceController: SnapInterfaceController;
   CronjobController: CronjobController;
   WebSocketService: WebSocketService;
-  ///: END:ONLY_INCLUDE_IF
   BackendWebSocketService: BackendWebSocketService;
   AccountActivityService: AccountActivityService;
   OHLCVService: OHLCVService;
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   MultichainRoutingService: MultichainRoutingService;
   MultichainTransactionsController: MultichainTransactionsController;
   MultichainAccountService: MultichainAccountService;
   SnapAccountService: SnapAccountService;
-  ///: END:ONLY_INCLUDE_IF
   TokenSearchDiscoveryDataController: TokenSearchDiscoveryDataController;
   MultichainNetworkController: MultichainNetworkController;
   BridgeController: BridgeController;
@@ -1005,10 +1032,16 @@ export type MessengerClients = {
   GeolocationApiService: GeolocationApiService;
   PerpsController: PerpsController;
   PredictController: PredictController;
+  CollectiblesController: CollectiblesController;
+  CollectiblesApiDataService: CollectiblesApiDataService;
+  CollectiblesSocialApiDataService: CollectiblesSocialApiDataService;
   PredictMarketDataService: PredictMarketDataService;
   PredictLiveDataService: PredictLiveDataService;
   PredictPortfolioService: PredictPortfolioService;
   PredictOrderService: PredictOrderService;
+  PredictFundingService: PredictFundingService;
+  PredictDeviceAuthService: PredictDeviceAuthService;
+  PredictVenueController: PredictVenueController;
   RecurringOrdersDataService: RecurringOrdersDataService;
   LimitOrdersDataService: LimitOrdersDataService;
   SentinelFeeTokensDataService: SentinelFeeTokensDataService;
@@ -1031,6 +1064,7 @@ export type MessengerClients = {
   AiDigestController: AiDigestController;
   SocialController: SocialController;
   SocialService: SocialService;
+  SocialRealtimeService: SocialRealtimeService;
   ProfileController: ProfileController;
   ProfileService: ProfileService;
   AuthenticatedUserStorageService: AuthenticatedUserStorageService;
@@ -1038,10 +1072,14 @@ export type MessengerClients = {
   ComplianceController: ComplianceController;
   KycService: KycService;
   KycController: KycController;
+  VendorOnboardingController: VendorOnboardingController;
   TransakService: TransakService;
   NeoBankService: NeoBankService;
   ChompApiService: ChompApiService;
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
+  MoneyAccountLifecycleController: MoneyAccountLifecycleController;
+  MfaRecoveryController: MobileMfaRecoveryController;
+  WatchOnlyAccountService: WatchOnlyAccountService;
 };
 
 /**
@@ -1074,13 +1112,11 @@ export type EngineState = {
   TransactionPayController: TransactionPayControllerState;
   SmartTransactionsController: SmartTransactionsControllerState;
   GasFeeController: GasFeeState;
-  TokensController: TokensControllerState;
   SubscriptionController: SubscriptionControllerState;
   ShieldController: ShieldControllerState;
   ClaimsController: ClaimsControllerState;
   DeFiPositionsController: DeFiPositionsControllerState;
   DeFiPositionsControllerV2: DeFiPositionsControllerV2State;
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   SnapController: PersistedSnapControllerState;
   SnapRegistryController: SnapRegistryControllerState;
   SubjectMetadataController: SubjectMetadataControllerState;
@@ -1090,8 +1126,7 @@ export type EngineState = {
   NotificationServicesPushController: NotificationServicesPushControllerState;
   SnapInterfaceController: SnapInterfaceControllerState;
   CronjobController: CronjobControllerState;
-  ///: END:ONLY_INCLUDE_IF
-  PermissionController: PermissionControllerState<Permissions>;
+  PermissionController: PermissionControllerState<PermissionConstraint>;
   ApprovalController: ApprovalControllerState;
   LoggingController: LoggingControllerState;
   AnalyticsController: AnalyticsControllerState;
@@ -1099,9 +1134,7 @@ export type EngineState = {
   AccountTreeController: AccountTreeControllerState;
   SelectedNetworkController: SelectedNetworkControllerState;
   SignatureController: SignatureControllerState;
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   MultichainTransactionsController: MultichainTransactionsControllerState;
-  ///: END:ONLY_INCLUDE_IF
   TokenSearchDiscoveryDataController: TokenSearchDiscoveryDataControllerState;
   MultichainNetworkController: MultichainNetworkControllerState;
   BridgeController: BridgeControllerState;
@@ -1111,6 +1144,8 @@ export type EngineState = {
   GeolocationController: GeolocationControllerState;
   PerpsController: PerpsControllerState;
   PredictController: PredictControllerState;
+  PredictVenueController: PredictVenueControllerState;
+  CollectiblesController: CollectiblesControllerState;
   CardController: CardControllerState;
   UiSlotsController: UiSlotsControllerState;
   QrSyncController: QrSyncControllerState;
@@ -1118,9 +1153,8 @@ export type EngineState = {
   RewardsController: RewardsControllerState;
   RewardsMoneyController: RewardsMoneyControllerState;
   SeedlessOnboardingController: SeedlessOnboardingControllerState;
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
-  SamplePetnamesController: SamplePetnamesControllerState;
-  ///: END:ONLY_INCLUDE_IF
+  // Only registered when INCLUDE_SAMPLE_FEATURE=true.
+  SamplePetnamesController?: SamplePetnamesControllerState;
   GatorPermissionsController: GatorPermissionsControllerState;
   DelegationController: DelegationControllerState;
   ProfileMetricsController: ProfileMetricsControllerState;
@@ -1129,7 +1163,10 @@ export type EngineState = {
   ProfileController: ProfileControllerState;
   ComplianceController: ComplianceControllerState;
   KycController: KycControllerState;
+  VendorOnboardingController: VendorOnboardingControllerState;
   MoneyAccountUpgradeController: MoneyAccountUpgradeControllerState;
+  MoneyAccountLifecycleController: MoneyAccountLifecycleControllerState;
+  MfaRecoveryController: MfaRecoveryControllerState;
 };
 
 /** Messenger client names */
@@ -1158,14 +1195,11 @@ export type ControllerMessenger = Messenger<
  * Specify messenger clients to initialize.
  */
 export type MessengerClientsToInitialize =
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
   | 'SamplePetnamesController'
-  ///: END:ONLY_INCLUDE_IF
   | 'AssetsContractController'
   | 'AssetsController'
   | 'NetworkConnectionBannerController'
   | 'SentinelApiService'
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   | 'AuthenticationController'
   | 'CronjobController'
   | 'ExecutionService'
@@ -1177,16 +1211,13 @@ export type MessengerClientsToInitialize =
   | 'NotificationServicesPushController'
   | 'AppMetadataController'
   | 'UserStorageController'
-  ///: END:ONLY_INCLUDE_IF
   | 'BackendWebSocketService'
   | 'AccountActivityService'
   | 'OHLCVService'
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   | 'MultichainRoutingService'
   | 'MultichainTransactionsController'
   | 'MultichainAccountService'
   | 'SnapAccountService'
-  ///: END:ONLY_INCLUDE_IF
   | 'EarnController'
   | 'MoneyAccountController'
   | 'MoneyAccountBalanceService'
@@ -1194,23 +1225,25 @@ export type MessengerClientsToInitialize =
   | 'AccountTreeController'
   | 'DeFiPositionsController'
   | 'DeFiPositionsControllerV2'
-  | 'GeolocationController'
-  | 'GeolocationApiService'
   | 'MultichainNetworkController'
   | 'NftController'
-  | 'TokensController'
   | 'NftDetectionController'
   | 'PhishingController'
-  | 'SignatureController'
   | 'SmartTransactionsController'
   | 'TokenSearchDiscoveryDataController'
   | 'TransactionPayController'
   | 'PerpsController'
   | 'PredictController'
+  | 'CollectiblesController'
+  | 'CollectiblesApiDataService'
+  | 'CollectiblesSocialApiDataService'
   | 'PredictMarketDataService'
   | 'PredictLiveDataService'
   | 'PredictPortfolioService'
   | 'PredictOrderService'
+  | 'PredictFundingService'
+  | 'PredictDeviceAuthService'
+  | 'PredictVenueController'
   | 'RecurringOrdersDataService'
   | 'LimitOrdersDataService'
   | 'SentinelFeeTokensDataService'
@@ -1221,7 +1254,6 @@ export type MessengerClientsToInitialize =
   | 'PreferencesController'
   | 'BridgeController'
   | 'BridgeStatusController'
-  | 'NetworkEnablementController'
   | 'RewardsController'
   | 'RewardsDataService'
   | 'RewardsMoneyController'
@@ -1235,9 +1267,9 @@ export type MessengerClientsToInitialize =
   | 'ProfileMetricsController'
   | 'ProfileMetricsService'
   | 'ProofOfOwnershipService'
-  | 'AnalyticsController'
   | 'AiDigestController'
   | 'SocialService'
+  | 'SocialRealtimeService'
   | 'SocialController'
   | 'ProfileService'
   | 'ProfileController'
@@ -1246,8 +1278,12 @@ export type MessengerClientsToInitialize =
   | 'ComplianceController'
   | 'KycService'
   | 'KycController'
+  | 'VendorOnboardingController'
   | 'ChompApiService'
-  | 'MoneyAccountUpgradeController';
+  | 'MoneyAccountUpgradeController'
+  | 'MoneyAccountLifecycleController'
+  | 'MfaRecoveryController'
+  | 'WatchOnlyAccountService';
 
 /**
  * Callback that returns a controller messenger for a specific controller.
@@ -1264,13 +1300,8 @@ type MessengerClientPersistedState = Partial<{
   [Name in Exclude<
     MessengerClientName,
     (typeof STATELESS_NON_CONTROLLER_NAMES)[number]
-  >]: Partial<MessengerClientsByName[Name]['state']>;
+  >]: Partial<NonNullable<MessengerClientsByName[Name]>['state']>;
 }>;
-
-/**
- * Map of messenger client messengers by name.
- */
-export type MessengerClientMessengersByName = typeof MESSENGER_FACTORIES;
 
 /**
  * Request to initialize and return a messenger client instance.
@@ -1285,14 +1316,6 @@ export type MessengerClientInitRequest<
    * The token API service instance.
    */
   codefiTokenApiV2: CodefiTokenPricesServiceV2;
-
-  /**
-   * Shared token list service instance.
-   * Owns a TanStack Query cache (4-hour stale time) so that both
-   * TokenDetectionController and TokensController share the same in-memory
-   * cache without redundant network requests.
-   */
-  tokenListService: TokenListService;
 
   /**
    * Controller messenger for the client.
@@ -1330,14 +1353,12 @@ export type MessengerClientInitRequest<
    */
   analyticsId: string;
 
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   /**
    * Remove an account from all controllers that manage accounts.
    *
    * @param address - The address of the account to remove.
    */
   removeAccount(address: string): Promise<void>;
-  ///: END:ONLY_INCLUDE_IF
 
   /**
    * The initial state of the keyring controller, if applicable.
@@ -1362,7 +1383,7 @@ export type MessengerClientInitRequest<
  * Function to initialize a controller instance and return associated data.
  */
 export type MessengerClientInitFunction<
-  MessengerClientType extends MessengerClient,
+  MessengerClientType extends MessengerClient | undefined,
   ControllerMessengerType extends ControllerMessenger,
   InitMessengerType extends void | ControllerMessenger = void,
 > = (
@@ -1378,8 +1399,11 @@ export type MessengerClientInitFunction<
  * Map of messenger client init functions by messenger client name.
  */
 export type MessengerClientInitFunctionsByMessengerClientName = {
+  // Optional clients may be left uninitialized (see `EngineContext`).
   [Name in MessengerClientsToInitialize]: MessengerClientInitFunction<
-    MessengerClientsByName[Name],
+    Name extends keyof OptionalControllers
+      ? MessengerClientsByName[Name] | undefined
+      : MessengerClientsByName[Name],
     ReturnType<(typeof MESSENGER_FACTORIES)[Name]['getMessenger']>,
     ReturnType<(typeof MESSENGER_FACTORIES)[Name]['getInitMessenger']>
   >;
@@ -1393,10 +1417,7 @@ export interface InitMessengerClientsFunctionRequest {
   getState: () => RootState;
   analyticsId: string;
   codefiTokenApiV2: CodefiTokenPricesServiceV2;
-  tokenListService: TokenListService;
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   removeAccount: (address: string) => Promise<void>;
-  ///: END:ONLY_INCLUDE_IF
   persistedState: MessengerClientPersistedState;
 }
 
@@ -1408,6 +1429,14 @@ export interface InitMessengerClientsFunctionRequest {
 export type InitializedMessengerClientsByName = {
   [Name in MessengerClientsToInitialize]: MessengerClientsByName[Name];
 };
+
+/**
+ * A non-atomic keyring builder, callable without a `KeyringBuilderContext`.
+ */
+export type LegacyKeyringBuilder = Extract<
+  KeyringBuilder,
+  { atomic?: undefined }
+>;
 
 /**
  * Function to initialize the messenger clients in the engine.

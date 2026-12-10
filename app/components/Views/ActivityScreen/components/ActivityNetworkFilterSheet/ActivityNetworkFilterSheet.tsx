@@ -1,22 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+import { useNavigation } from '@react-navigation/native';
 import type { CaipChainId } from '@metamask/utils';
-import BottomSheet, {
-  BottomSheetRef,
-} from '../../../../../component-library/components/BottomSheets/BottomSheet';
-import Icon, {
-  IconName,
-  IconSize,
-} from '../../../../../component-library/components/Icons/Icon';
 import {
-  AvatarSize,
-  AvatarVariant,
-} from '../../../../../component-library/components/Avatars/Avatar';
-import Cell, {
-  CellVariant,
-} from '../../../../../component-library/components/Cells/Cell';
+  AvatarIcon,
+  AvatarIconSize,
+  AvatarNetwork,
+  AvatarNetworkSize,
+  BottomSheet,
+  type BottomSheetRef,
+  IconName,
+  ListItemSelect,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
@@ -26,6 +22,9 @@ import {
 import { useNetworkFilterOptions } from '../../hooks/useNetworkFilterOptions';
 import type { ProcessedNetwork } from '../../../../hooks/useNetworksByNamespace/useNetworksByNamespace';
 import { ActivityScreenSelectorsIDs } from '../../ActivityScreen.testIds';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 enum NetworkOption {
   AllNetworks = 'all',
@@ -34,6 +33,8 @@ enum NetworkOption {
 export interface ActivityNetworkFilterSheetParams {
   selectedNetwork?: CaipChainId[] | null;
   onNetworkSelect: (chainIds: CaipChainId[] | null) => void;
+  /** Only these networks are offered when given. */
+  enabledChainIds?: CaipChainId[];
 }
 
 export const createActivityNetworkFilterNavDetails =
@@ -46,10 +47,15 @@ const styles = StyleSheet.create({ optionsList: { paddingBottom: 16 } });
 
 /** ROOT_MODAL_FLOW network filter; writes via onNetworkSelect. */
 const ActivityNetworkFilterSheet: React.FC = () => {
+  const navigation = useNavigation();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
-  const { selectedNetwork: initialSelectedNetwork, onNetworkSelect } =
-    useParams<ActivityNetworkFilterSheetParams>();
-  const networks = useNetworkFilterOptions();
+  const {
+    selectedNetwork: initialSelectedNetwork,
+    onNetworkSelect,
+    enabledChainIds,
+  } = useParams<ActivityNetworkFilterSheetParams>();
+  const networks = useNetworkFilterOptions(enabledChainIds);
 
   const [selectedNetwork, setSelectedNetwork] = useState<
     CaipChainId[] | null | NetworkOption
@@ -101,51 +107,48 @@ const ActivityNetworkFilterSheet: React.FC = () => {
       onClose={() => undefined}
       onOpen={handleSheetOpen}
       isInteractable={isReady}
-      shouldNavigateBack
+      goBack={navigation.goBack}
       testID={ActivityScreenSelectorsIDs.NETWORK_FILTER_SHEET}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
+        isGlass={isGlassHeader}
         title={strings('trending.networks')}
         onClose={handleHeaderClose}
         closeButtonProps={{ testID: 'close-button' }}
       />
       <ScrollView style={styles.optionsList}>
-        <Cell
-          variant={CellVariant.Select}
+        <ListItemSelect
           title={strings('trending.all_networks')}
           isSelected={isAllNetworksSelected}
+          showSelectedIcon
           onPress={() => onNetworkOptionPress(NetworkOption.AllNetworks)}
-          avatarProps={{
-            variant: AvatarVariant.Icon,
-            name: IconName.Global,
-            size: AvatarSize.Sm,
-          }}
-        >
-          {isAllNetworksSelected ? (
-            <Icon name={IconName.Check} size={IconSize.Md} />
-          ) : null}
-        </Cell>
+          startAccessory={
+            <AvatarIcon iconName={IconName.Global} size={AvatarIconSize.Sm} />
+          }
+        />
         {networks.map((network) => {
           const isSelected = isNetworkSelected(network);
           return (
-            <Cell
+            <ListItemSelect
               testID={`${ActivityScreenSelectorsIDs.NETWORK_FILTER_OPTION_PREFIX}${network.caipChainId}`}
               key={network.caipChainId}
-              variant={CellVariant.Select}
               title={network.name}
               isSelected={isSelected}
+              showSelectedIcon
               onPress={() => onNetworkOptionPress(network)}
-              avatarProps={{
-                variant: AvatarVariant.Network,
-                name: network.name,
-                imageSource: network.imageSource,
-                size: AvatarSize.Sm,
-              }}
-            >
-              {isSelected ? (
-                <Icon name={IconName.Check} size={IconSize.Md} />
-              ) : null}
-            </Cell>
+              startAccessory={
+                <AvatarNetwork
+                  name={network.name}
+                  src={
+                    Array.isArray(network.imageSource)
+                      ? network.imageSource[0]
+                      : network.imageSource
+                  }
+                  size={AvatarNetworkSize.Sm}
+                />
+              }
+            />
           );
         })}
       </ScrollView>

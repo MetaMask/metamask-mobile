@@ -18,7 +18,7 @@
  * MOCKED:
  *   - Shape A/B I/O boundary mocks (SDK, wallet, subscriptions, readiness)
  *   - React Native runtime modules that do not affect perps logic
- *   - Toast ref implementation, captured for assertions
+ *   - MMDS `toast()` implementation, captured for assertions
  */
 
 jest.mock('react-native-reanimated', () => {
@@ -98,6 +98,13 @@ jest.mock('../../../../app/util/trace', () => ({
   trace: jest.fn(),
   endTrace: jest.fn(),
 }));
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 import React from 'react';
 import { View } from 'react-native';
@@ -105,7 +112,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ConnectionStatus } from '@metamask/hw-wallet-sdk';
-import { type PriceUpdate } from '@metamask/perps-controller';
+import {
+  type AccountState,
+  type PriceUpdate,
+} from '@metamask/perps-controller';
+import {
+  toast,
+  type ToastOptions as MmdsToastOptions,
+} from '@metamask/design-system-react-native';
 
 import { buildPerpsFlowHarness, type PerpsFlowHarness } from './perps-flow';
 import type { PerpsHarnessOptions } from './perps';
@@ -113,7 +127,6 @@ import renderWithProvider, {
   type DeepPartial,
 } from '../../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../../app/reducers';
-import { ToastContext } from '../../../../app/component-library/components/Toast';
 import {
   PerpsConnectionContext,
   type PerpsConnectionContextValue,
@@ -122,10 +135,6 @@ import {
   PerpsStreamProvider,
   type PerpsStreamManager,
 } from '../../../../app/components/UI/Perps/providers/PerpsStreamManager';
-import type {
-  ToastOptions,
-  ToastRef,
-} from '../../../../app/component-library/components/Toast/Toast.types';
 import { AccessRestrictedProvider } from '../../../../app/components/UI/Compliance';
 import Routes from '../../../../app/constants/navigation/Routes';
 import { initialStatePerps } from '../../../component-view/presets/perpsStatePreset';
@@ -133,7 +142,7 @@ import HardwareWalletContext, {
   type HardwareWalletContextValue,
 } from '../../../../app/core/HardwareWallet/contexts/HardwareWalletContext';
 
-type ToastOptionsForHarness = ToastOptions;
+type ToastOptionsForHarness = MmdsToastOptions;
 
 interface PerpsComponentRenderOptions {
   stateOverrides?: DeepPartial<RootState>;
@@ -144,7 +153,7 @@ interface PerpsComponentRenderOptions {
     >;
     topOfBook?: { bestBid?: string; bestAsk?: string; spread?: string };
     positions?: unknown[];
-    account?: unknown;
+    account?: AccountState;
   };
 }
 
@@ -314,16 +323,24 @@ function createTestStreamManager(
     returnOnEquity: '0',
   };
 
+  const accountChannel = {
+    ...channelWithInitialValue(account),
+    getAggregateMetadata: (): null => null,
+  } satisfies Pick<
+    PerpsStreamManager['account'],
+    'getSnapshot' | 'subscribe' | 'getAggregateMetadata'
+  >;
+  const oiCaps = channelWithInitialValue<string[]>([]);
   return {
     prices: pricesChannel(prices),
     topOfBook: topOfBookChannel(topOfBook),
     focusedPrice: focusedPriceChannel(),
     positions: channelWithInitialValue(streamOverrides.positions ?? []),
-    account: channelWithInitialValue(account),
+    account: accountChannel,
     orders: channelWithInitialValue([]),
     fills: channelWithInitialValue([]),
     marketData: channelWithInitialValue([]),
-    oiCaps: channelWithInitialValue([]),
+    oiCaps: { ...oiCaps, subscribeToSymbol: oiCaps.subscribe },
     candles: channelWithInitialValue([]),
     clearAllChannels: (): void => undefined,
   } as unknown as PerpsStreamManager;
@@ -333,11 +350,11 @@ export function buildPerpsComponentHarness(
   options: PerpsHarnessOptions = {},
 ): PerpsComponentHarness {
   const flowHarness = buildPerpsFlowHarness(options);
-  const showToast = jest.fn<void, [ToastOptionsForHarness]>();
-  const closeToast = jest.fn<void, []>();
-  const toastRef: React.RefObject<ToastRef | null> = {
-    current: { showToast, closeToast },
-  };
+  const showToast = toast as unknown as jest.Mock<
+    void,
+    [ToastOptionsForHarness]
+  >;
+  const closeToast = toast.dismiss as unknown as jest.Mock<void, []>;
 
   const renderWithFlow = (
     component: React.ReactElement,
@@ -361,15 +378,13 @@ export function buildPerpsComponentHarness(
       >
         <QueryClientBoundary>
           <HardwareWalletContext.Provider value={testHardwareWalletValue}>
-            <ToastContext.Provider value={{ toastRef }}>
-              <AccessRestrictedProvider>
-                <PerpsConnectionContext.Provider value={testConnectionValue}>
-                  <PerpsStreamProvider testStreamManager={streamManager}>
-                    {component}
-                  </PerpsStreamProvider>
-                </PerpsConnectionContext.Provider>
-              </AccessRestrictedProvider>
-            </ToastContext.Provider>
+            <AccessRestrictedProvider>
+              <PerpsConnectionContext.Provider value={testConnectionValue}>
+                <PerpsStreamProvider testStreamManager={streamManager}>
+                  {component}
+                </PerpsStreamProvider>
+              </PerpsConnectionContext.Provider>
+            </AccessRestrictedProvider>
           </HardwareWalletContext.Provider>
         </QueryClientBoundary>
       </SafeAreaProvider>
@@ -412,6 +427,8 @@ export function buildPerpsComponentHarness(
     },
     teardown: () => {
       flowHarness.harness.mocks.subscription.clearAll();
+      showToast.mockClear();
+      closeToast.mockClear();
     },
   };
 }

@@ -154,14 +154,6 @@ jest.mock('../../Perps/components/PerpsDiscoveryBanner', () => ({
 
 jest.mock('../../AssetOverview/TokenDetails', () => () => null);
 
-jest.mock(
-  '../../SecurityTrust/components/SecurityTrustEntryCard/SecurityTrustEntryCard',
-  () => ({
-    __esModule: true,
-    default: ({ testID }: { testID?: string }) => <MockView testID={testID} />,
-  }),
-);
-
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   const actualReact = jest.requireActual('react');
@@ -681,6 +673,32 @@ describe('AssetOverviewContent', () => {
       ).toBeNull();
     });
 
+    it('opens the market on the exchange that holds the position when its card is pressed', () => {
+      mockUsePerpsPositionForAsset.mockReturnValue({
+        position: {
+          symbol: 'ETH',
+          size: '1',
+          side: 'long',
+          providerId: 'lighter',
+        },
+        hasFundsInPerps: true,
+        isLoading: false,
+      });
+
+      const { getByTestId } = renderAssetOverviewContent(
+        <AssetOverviewContent {...trustworthyProps} />,
+        { state: createState(true) },
+      );
+      fireEvent.press(
+        getByTestId(TokenOverviewSelectorsIDs.PERPS_POSITION_CARD),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: expect.objectContaining({ providerId: 'lighter' }),
+      });
+    });
+
     it('renders discovery banner below market insights when no position exists', () => {
       const { getByTestId, queryByTestId } = renderAssetOverviewContent(
         <AssetOverviewContent {...trustworthyProps} />,
@@ -824,7 +842,7 @@ describe('AssetOverviewContent', () => {
       fireEvent.press(
         getByTestId(
           RecurringOrderDetailsViewSelectorsIDs.OPEN_ORDER_ROW(
-            MOCK_RECURRING_OPEN_ORDER.orderId,
+            MOCK_RECURRING_OPEN_ORDER.id,
           ),
         ),
       );

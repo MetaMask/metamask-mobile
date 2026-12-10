@@ -13,11 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 // External dependencies
 import { InternalAccount } from '@metamask/keyring-internal-api';
-import Text from '../../../component-library/components/Texts/Text/Text';
 import { View } from 'react-native-animatable';
-import { TextVariant } from '../../../component-library/components/Texts/Text';
 import { strings } from '../../../../locales/i18n';
-import TextField from '../../../component-library/components/Form/TextField/TextField';
 import { formatAddress, getAddressAccountType } from '../../../util/address';
 import { EditAccountNameSelectorIDs } from './EditAccountName.testIds';
 
@@ -25,6 +22,10 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
+  FontWeight,
+  Text,
+  TextField,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../component-library/hooks';
 import { getEditAccountNameNavBarOptions } from '../../../components/UI/Navbar';
@@ -42,6 +43,7 @@ import { toChecksumHexAddress } from '@metamask/controller-utils';
 import styleSheet from './EditAccountName.styles';
 import { getDecimalChainId } from '../../../util/networks';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
+import Routes from '../../../constants/navigation/Routes';
 
 interface RootNavigationParamList extends ParamListBase {
   EditAccountName: {
@@ -85,7 +87,7 @@ const EditAccountName = () => {
   }, [selectedChecksummedAddress, chainId]);
 
   useEffect(() => {
-    lookupEns();
+    void lookupEns();
   }, [lookupEns]);
 
   const updateNavBar = useCallback(() => {
@@ -109,7 +111,7 @@ const EditAccountName = () => {
     InteractionManager.runAfterInteractions(async () => {
       if (accountName && accountName.length > 0 && selectedAccount?.address) {
         Engine.setAccountLabel(selectedAccount?.address, accountName);
-        navigate('WalletView');
+        navigate(Routes.WALLET.HOME);
 
         try {
           const analyticsProperties = async () => {
@@ -135,26 +137,29 @@ const EditAccountName = () => {
     <SafeAreaView style={styles.screen}>
       <View style={styles.inputsContainer}>
         <View style={styles.inputContainer}>
-          <Text variant={TextVariant.BodyLGMedium}>
+          <Text variant={TextVariant.BodyLg} fontWeight={FontWeight.Medium}>
             {strings('address_book.name')}
           </Text>
           <TextField
-            value={accountName}
+            value={accountName ?? ''}
             onChangeText={onChangeName}
-            testID={EditAccountNameSelectorIDs.ACCOUNT_NAME_INPUT}
+            inputProps={{
+              testID: EditAccountNameSelectorIDs.ACCOUNT_NAME_INPUT,
+            }}
             autoFocus
           />
         </View>
         <View style={styles.inputContainer}>
-          <Text variant={TextVariant.BodyLGMedium}>
+          <Text variant={TextVariant.BodyLg} fontWeight={FontWeight.Medium}>
             {strings('address_book.address')}
           </Text>
           {selectedAccount?.address ? (
             <TextField
+              value=""
               isDisabled
               placeholder={formatAddress(selectedAccount?.address, 'mid')}
               autoFocus
-              testID="input"
+              inputProps={{ testID: 'input' }}
             />
           ) : null}
         </View>

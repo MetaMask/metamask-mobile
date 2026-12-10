@@ -140,7 +140,7 @@ jest.mock('@metamask/design-system-react-native', () => ({
 }));
 
 // Mock FlashList
-const mockScrollToIndex = jest.fn();
+const mockScrollToIndex = jest.fn().mockResolvedValue(undefined);
 jest.mock('@shopify/flash-list', () => {
   const React = jest.requireActual('react');
   const { FlatList } = jest.requireActual('react-native');
@@ -318,14 +318,23 @@ describe('TokenList', () => {
     expect(queryByTestId('token-item-0x123')).toBeNull();
   });
 
-  it('calls onRefresh when refresh control is triggered', () => {
+  it('calls onRefresh when refresh control is triggered', async () => {
     const onRefresh = jest.fn();
     const { getByTestId } = renderComponent({ onRefresh, isFullView: true });
 
     const flashList = getByTestId(WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST);
     const refreshControl = flashList.props.refreshControl;
 
-    refreshControl.props.onRefresh();
+    await act(async () => {
+      if (refreshControl?.props.enabled) {
+        refreshControl.props.onRefresh();
+      } else {
+        flashList.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
+    });
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
@@ -403,7 +412,11 @@ describe('TokenList', () => {
     const flashList = getByTestId(WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST);
     const refreshControl = flashList.props.refreshControl;
 
-    expect(refreshControl.props.refreshing).toBe(true);
+    if (refreshControl?.props.enabled) {
+      expect(refreshControl.props.refreshing).toBe(true);
+    } else {
+      expect(flashList.props.accessibilityState?.busy).toBe(true);
+    }
   });
 
   it('generates unique keys for token items', () => {
@@ -627,6 +640,48 @@ describe('TokenList', () => {
         animated: true,
         viewPosition: 0.5,
       });
+    });
+
+    it('matches a listed token address that differs only by case', () => {
+      mockUseSelector.mockImplementation((selector) => selector({}));
+
+      renderComponent({
+        isFullView: true,
+        tokenKeys: [
+          {
+            address: '0X123',
+            chainId: '0x1',
+            isStaked: false,
+          },
+        ],
+      });
+
+      act(() => {
+        DeviceEventEmitter.emit(SCROLL_TO_TOKEN_EVENT, {
+          address: '0x123',
+          chainId: '0x1',
+        });
+      });
+
+      expect(mockScrollToIndex).toHaveBeenCalledWith({
+        index: 0,
+        animated: true,
+        viewPosition: 0.5,
+      });
+    });
+
+    it('does not scroll when the event address is missing', () => {
+      mockUseSelector.mockImplementation((selector) => selector({}));
+
+      renderComponent({ isFullView: true });
+
+      act(() => {
+        DeviceEventEmitter.emit(SCROLL_TO_TOKEN_EVENT, {
+          chainId: '0x1',
+        });
+      });
+
+      expect(mockScrollToIndex).not.toHaveBeenCalled();
     });
 
     it('cleans up event listener on unmount', () => {

@@ -17,13 +17,14 @@ import SkipAccountSecurityModal from '../../page-objects/Onboarding/SkipAccountS
 import MetaMetricsOptInView from '../../page-objects/Onboarding/MetaMetricsOptInView.js';
 import {
   closePredictModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
 } from '../../flows/wallet.flow.js';
 import { withImplicitWait } from '../../framework/AppiumUtilities.js';
 import WalletView from '../../page-objects/wallet/WalletView.js';
 import AccountListBottomSheet from '../../page-objects/wallet/AccountListBottomSheet.js';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent.js';
+import { enableHermesAppProfiling } from '../helpers/appProfiling';
 
 const dismissProtectWalletModalIfPresent = async (
   timeoutMs = 1_000,
@@ -93,7 +94,7 @@ test.describe(`${Performance} ${System} ${PerformanceOnboarding} ${PerformanceAc
         MetaMetricsOptInView.screenTitle,
       );
       await MetaMetricsOptInView.tapAgreeButton();
-      await dismissOnboardingInterestQuestionnaire();
+      await dismissPostMetricsOnboardingSteps();
       await dismissPushNotificationExistingUserSheet();
       await closePredictModal();
       await dismissProtectWalletModalIfPresent();
@@ -122,6 +123,7 @@ test.describe(`${Performance} ${System} ${PerformanceOnboarding} ${PerformanceAc
         },
       );
 
+      await enableHermesAppProfiling();
       await WalletView.tapIdenticon();
       await screen1Timer.measure(
         async () =>

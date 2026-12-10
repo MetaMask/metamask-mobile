@@ -20,8 +20,10 @@ import { formatSignedAbbreviatedUsd } from '../../../../../UI/SocialFeed/utils/f
 import {
   getTopTraderAvatarTestId,
   getTopTraderCardTestId,
+  getTopTraderVerifiedBadgeTestId,
 } from './TopTraderCard.testIds';
 import TraderAvatar from '../../../../../UI/SocialFeed/components/TraderAvatar';
+import ProfileVerifiedBadge from '../../../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 
 export interface TopTraderCardProps {
   trader: TopTrader;
@@ -81,34 +83,47 @@ const TopTraderCard: React.FC<TopTraderCardProps> = ({
         )
       }
     >
-      <Box twClassName="gap-4 p-4">
+      <Box className="gap-4 p-4">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           <TraderAvatar
             imageUrl={trader.avatarUri}
             address={trader.address}
+            profileId={trader.id}
             size={AVATAR_SIZE}
             testID={getTopTraderAvatarTestId(trader.id)}
           />
 
-          <Box twClassName="flex-1 min-w-0">
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextDefault}
-              numberOfLines={1}
-              ellipsizeMode="tail"
+          <Box className="min-w-0 flex-1">
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              gap={1}
             >
-              {trader.username}
-            </Text>
+              <Text
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                color={TextColor.TextDefault}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                className="shrink"
+              >
+                {trader.username}
+              </Text>
+              {trader.verified ? (
+                <ProfileVerifiedBadge
+                  testID={getTopTraderVerifiedBadgeTestId(trader.id)}
+                />
+              ) : null}
+            </Box>
             <Text
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
               numberOfLines={1}
-              twClassName={
+              className={
                 isPnlPositive ? 'text-success-default' : 'text-error-default'
               }
             >

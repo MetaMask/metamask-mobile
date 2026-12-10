@@ -6,7 +6,14 @@ import React, {
   useRef,
   FC,
 } from 'react';
-import { TextInput, View, TouchableOpacity, Linking } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  TouchableOpacity,
+  Linking,
+} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   Box,
@@ -17,7 +24,6 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../hooks/useStyles';
 import styleSheet from './OtpCode.styles';
@@ -37,6 +43,8 @@ import {
   useClearByFocusCell,
 } from 'react-native-confirmation-code-field';
 import DepositProgressBar from '../../components/DepositProgressBar';
+import { useKycProgress } from '../../hooks/useKycProgress';
+import { KYC_STEP } from '../../utils/kycProgress';
 import Row from '../../Aggregator/components/Row';
 import { TRANSAK_SUPPORT_URL } from '../../constants';
 import PoweredByTransak from '../../components/PoweredByTransak';
@@ -51,8 +59,12 @@ import { useRampsController } from '../../hooks/useRampsController';
 import { parseUserFacingError } from '../../utils/parseUserFacingError';
 import { useHeadlessRampProps } from '../../headless/useHeadlessRampProps';
 import { getChainIdFromAssetId, getSession } from '../../headless';
+import { toHeadlessBuyError } from '../../headless/sessionRegistry';
 import { OtpCodeSelectorsIDs } from './OtpCode.testIds';
 import { hasTestOverrides } from '../../../../../util/test/utils';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface V2OtpCodeParams {
   email: string;
@@ -96,6 +108,8 @@ const ResendButton: FC<{
 };
 
 const V2OtpCode = () => {
+  const kycProgress = useKycProgress(KYC_STEP.OTP);
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});
   const { email, stateToken, amount, currency, assetId, headlessSessionId } =
@@ -250,7 +264,9 @@ const V2OtpCode = () => {
   ]);
 
   const handleContactSupport = useCallback(() => {
-    Linking.openURL(TRANSAK_SUPPORT_URL);
+    Linking.openURL(TRANSAK_SUPPORT_URL).catch((err) =>
+      Logger.error(err as Error, 'Failed to open Transak support URL'),
+    );
   }, []);
 
   const handleSubmit = useCallback(async () => {
@@ -284,22 +300,33 @@ const V2OtpCode = () => {
             .build(),
         );
 
-        if (amount && currency && assetId) {
+        const headlessSession = getSession(headlessSessionId);
+        const resolvedAmount =
+          amount ??
+          (headlessSession?.params.amount != null
+            ? String(headlessSession.params.amount)
+            : undefined);
+        const resolvedCurrency =
+          currency ??
+          headlessSession?.params.currency ??
+          userRegion?.country?.currency;
+        const resolvedAssetId = assetId ?? headlessSession?.params.assetId;
+
+        if (resolvedAmount && resolvedCurrency && resolvedAssetId) {
           try {
-            const headlessSession = getSession(headlessSessionId);
             const paymentMethod =
               headlessSession?.params.paymentMethodId ??
               headlessSession?.params.quote.quote.paymentMethod ??
               selectedPaymentMethod?.id ??
               '';
             const quoteArguments = [
-              currency,
-              assetId,
-              (headlessSessionId && getChainIdFromAssetId(assetId)) ||
+              resolvedCurrency,
+              resolvedAssetId,
+              (headlessSessionId && getChainIdFromAssetId(resolvedAssetId)) ||
                 selectedToken?.chainId ||
                 '',
               paymentMethod,
-              amount,
+              resolvedAmount,
             ] as const;
             // Fee-on-top: request the native quote with the default fee mode
             // (the fee is added on top of the amount).
@@ -311,9 +338,14 @@ const V2OtpCode = () => {
               strings('deposit.otp_code.error'),
             );
             if (headlessSessionId) {
+              const typedError = toHeadlessBuyError(routeError);
               navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
                 headlessSessionId,
                 nativeFlowError,
+                nativeFlowErrorCode: typedError.code,
+                ...(typedError.details
+                  ? { nativeFlowErrorDetails: typedError.details }
+                  : {}),
               });
             } else {
               navigation.navigate(Routes.RAMP.AMOUNT_INPUT, {
@@ -322,14 +354,14 @@ const V2OtpCode = () => {
             }
           }
         } else if (headlessSessionId) {
-          // Successful auth with no amount/currency/assetId: route back to the
-          // still-mounted Host. This is a programmatic refocus, not a user
-          // back-out, so flag it to disable the host's focus-dismissal
-          // heuristic — otherwise the regained focus would be misread as
-          // `user_dismissed` and kill the live session.
+          // Without amount/currency/assetId, OtpCode cannot re-fetch the
+          // quote and the Host's session is already `continued`, so returning
+          // silently would leave the consumer on an endless spinner. Surface
+          // an error so HeadlessHost fails the session and dismisses the
+          // modal.
           navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
             headlessSessionId,
-            suppressFocusDismissal: true,
+            nativeFlowError: strings('deposit.buildQuote.unexpectedError'),
           });
         } else {
           navigation.navigate(Routes.RAMP.AMOUNT_INPUT);
@@ -362,6 +394,7 @@ const V2OtpCode = () => {
     value,
     currentStateToken,
     userRegion?.regionCode,
+    userRegion?.country?.currency,
     trackEvent,
     createEventBuilder,
     amount,
@@ -396,7 +429,7 @@ const V2OtpCode = () => {
   useEffect(() => {
     if (value.length === CELL_COUNT && latestValueSubmitted !== value) {
       setLatestValueSubmitted(value);
-      handleSubmit();
+      void handleSubmit();
     }
   }, [value, handleSubmit, latestValueSubmitted]);
 
@@ -408,14 +441,16 @@ const V2OtpCode = () => {
   return (
     <ScreenLayout testID={OtpCodeSelectorsIDs.OTP_CODE_SCREEN}>
       <ScreenLayout.Body>
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={strings('deposit.otp_code.navbar_title')}
           onBack={handleHeaderBack}
           backButtonProps={{ testID: 'deposit-back-navbar-button' }}
           includesTopInset
         />
         <ScreenLayout.Content grow>
-          <DepositProgressBar steps={4} currentStep={1} />
+          <DepositProgressBar {...kycProgress} />
           <Text variant={TextVariant.HeadingLg} style={styles.title}>
             {strings('deposit.otp_code.title')}
           </Text>
@@ -434,32 +469,43 @@ const V2OtpCode = () => {
             </Text>
           </Box>
 
-          <CodeField
-            testID={OtpCodeSelectorsIDs.OTP_CODE_INPUT}
-            ref={inputRef as React.RefObject<TextInput>}
-            {...props}
-            value={value}
-            onChangeText={handleValueChange}
-            cellCount={CELL_COUNT}
-            rootStyle={styles.codeFieldRoot}
-            keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            editable={!isLoading}
-            renderCell={({ index, symbol, isFocused }) => (
-              <View
-                onLayout={getCellOnLayoutHandler(index)}
-                key={index}
-                style={[styles.cellRoot, isFocused && styles.focusCell]}
-              >
-                <Text style={styles.cellText}>
-                  {/* Cursor uses setInterval which keeps the JS thread non-idle,
+          <View style={styles.codeFieldRoot}>
+            <CodeField
+              testID={OtpCodeSelectorsIDs.OTP_CODE_INPUT}
+              ref={inputRef as React.RefObject<TextInput>}
+              {...props}
+              // The hidden input covers the boxes and keeps the tap without
+              // reopening the keyboard. The press layer below takes the tap.
+              pointerEvents="none"
+              value={value}
+              onChangeText={handleValueChange}
+              cellCount={CELL_COUNT}
+              rootStyle={styles.codeFieldCells}
+              keyboardType="number-pad"
+              textContentType="oneTimeCode"
+              editable={!isLoading}
+              renderCell={({ index, symbol, isFocused }) => (
+                <View
+                  onLayout={getCellOnLayoutHandler(index)}
+                  key={index}
+                  style={[styles.cellRoot, isFocused && styles.focusCell]}
+                >
+                  <Text style={styles.cellText}>
+                    {/* Cursor uses setInterval which keeps the JS thread non-idle,
                       stalling Detox synchronization. Omit it in E2E builds. */}
-                  {symbol ||
-                    (isFocused && !hasTestOverrides ? <Cursor /> : null)}
-                </Text>
-              </View>
-            )}
-          />
+                    {symbol ||
+                      (isFocused && !hasTestOverrides ? <Cursor /> : null)}
+                  </Text>
+                </View>
+              )}
+            />
+            <Pressable
+              accessible={false}
+              style={StyleSheet.absoluteFill}
+              onPress={() => inputRef.current?.focus()}
+              onPressOut={props.onPressOut}
+            />
+          </View>
 
           {error && (
             <Text variant={TextVariant.BodyMd} color={TextColor.ErrorDefault}>

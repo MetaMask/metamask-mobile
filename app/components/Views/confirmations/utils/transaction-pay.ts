@@ -8,9 +8,9 @@ import {
 import {
   PaymentOverride,
   TransactionFiatPayment,
+  TransactionPaymentToken,
   TransactionPayRequiredToken,
   TransactionPayTotals,
-  TransactionPaymentToken,
 } from '@metamask/transaction-pay-controller';
 import { PREDICT_MINIMUM_DEPOSIT } from '../constants/predict';
 import { Hex } from '@metamask/utils';
@@ -27,7 +27,12 @@ import Logger from '../../../../util/Logger';
 import Engine from '../../../../core/Engine';
 import { updateAtomicBatchData } from '../../../../util/transaction-controller';
 import { MUSD_TOKEN_ADDRESS } from '../../../UI/Earn/constants/musd';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../constants/confirmations';
 import { isTransactionPayWithdraw } from './transaction';
+import { isSameAssetId } from '../../../../util/transactions/payment-token';
 
 interface ResolvedPayTokenRequest {
   address: Hex;
@@ -94,7 +99,12 @@ export function replaceAccountInNestedTransactions({
 export function getRequiredBalance(
   transactionMeta: TransactionMeta,
 ): number | undefined {
-  if (hasTransactionType(transactionMeta, [TransactionType.perpsDeposit])) {
+  if (
+    hasTransactionType(transactionMeta, [
+      ...PERPS_DEPOSIT_TYPES,
+      TransactionType.perpsLighterDepositAndOrder,
+    ])
+  ) {
     return PERPS_MINIMUM_DEPOSIT;
   }
 
@@ -160,17 +170,19 @@ export function getTokenAddress(
 }
 
 export function getAvailableTokens({
+  blockedTokens,
+  fiatPayment,
+  minimumUsableTokenBalance = 0,
   payToken,
   requiredTokens,
   tokens,
-  blockedTokens,
-  fiatPayment,
 }: {
+  blockedTokens?: BlockedTokensListConfig;
+  fiatPayment?: TransactionFiatPayment;
+  minimumUsableTokenBalance?: number;
   payToken?: TransactionPaymentToken;
   requiredTokens?: TransactionPayRequiredToken[];
   tokens: AssetType[];
-  blockedTokens?: BlockedTokensListConfig;
-  fiatPayment?: TransactionFiatPayment;
 }): AssetType[] {
   const hasFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
 
@@ -185,9 +197,7 @@ export function getAvailableTokens({
         return false;
       }
 
-      const isSelected =
-        payToken?.address.toLowerCase() === token.address.toLowerCase() &&
-        payToken?.chainId === token.chainId;
+      const isSelected = isSameAssetId(payToken?.assetId, token.caipAssetId);
 
       if (isSelected) {
         return true;
@@ -208,17 +218,26 @@ export function getAvailableTokens({
     })
     .map((token) => {
       const blocked = isTokenBlocked(token, blockedTokens);
+      const tokenFiatBalance =
+        token.balanceInSelectedCurrencyAmount ?? token.fiat?.balance;
+      const isBelowMinimumBalance =
+        minimumUsableTokenBalance > 0 &&
+        tokenFiatBalance !== undefined &&
+        Number.isFinite(tokenFiatBalance) &&
+        tokenFiatBalance < minimumUsableTokenBalance;
 
-      const disabled = blocked;
+      const disabled = blocked || isBelowMinimumBalance;
 
-      const disabledMessage = blocked
-        ? strings('pay_with_modal.not_supported')
-        : undefined;
+      let disabledMessage: string | undefined;
+      if (blocked) {
+        disabledMessage = strings('pay_with_modal.not_supported');
+      } else if (isBelowMinimumBalance) {
+        disabledMessage = strings('pay_with_modal.balance_too_low');
+      }
 
       const isSelected = hasFiatPayment
         ? false
-        : payToken?.address.toLowerCase() === token.address.toLowerCase() &&
-          payToken?.chainId === token.chainId;
+        : isSameAssetId(payToken?.assetId, token.caipAssetId);
 
       return {
         ...token,
@@ -339,7 +358,7 @@ export function applyMoneyAccountOverride(
   transactionMeta: TransactionMeta | undefined,
 ): void {
   const isPerpsOrPredictWithdraw = hasTransactionType(transactionMeta, [
-    TransactionType.perpsWithdraw,
+    ...PERPS_WITHDRAW_TYPES,
     TransactionType.predictWithdraw,
   ]);
   const isWithdraw = isTransactionPayWithdraw(transactionMeta);

@@ -33,6 +33,7 @@ export type ReferralUserStatus = 'ACTIVE' | 'PAUSED';
 export type EarningOriginType =
   | 'SWAPS_FEE_CASHBACK'
   | 'PERPS_FEE_CASHBACK'
+  | 'PREDICT_FEE_CASHBACK'
   | 'REFERRAL_REV_SHARE'
   | 'SOCIAL_FOLLOW_TRADE';
 
@@ -72,16 +73,70 @@ export type ReferredByView = {
   referral_code: string | null;
 };
 
+/** One product's rate in `earn_rates.revshare_by_product` / `cashback_by_product`. */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type ProductRate = {
+  rate_bps: number;
+  /** Null at 0 bps and for a cashback program rate (no row of the caller's). */
+  source: 'OVERRIDE' | 'DEFAULT' | null;
+};
+
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type EarnRatesView = {
+  /**
+   * The lowest over enabled products in `cashback_by_product`, 0 % included;
+   * null when no product has a rate.
+   *
+   * @deprecated Summary only; use `cashback_by_product`.
+   */
   cashback_rate_bps: number | null;
-  /** Window of the cashback row that pays the caller now. Null when none does. */
+  /**
+   * Window of the cashback row that pays the caller now. Follows the
+   * product behind the lowest rate; null for a program rate or 0 %.
+   */
   cashback_earning_start: string | null;
   cashback_earning_end: string | null;
+  /**
+   * The lowest over enabled products in `revshare_by_product`, 0 % included;
+   * null when no row covers now.
+   *
+   * @deprecated Summary only; use `revshare_by_product`.
+   */
   revshare_rate_bps: number | null;
-  /** Window of the revenue-share row that pays the caller now. */
+  /**
+   * Window of the revenue-share row that pays the caller now. Follows the
+   * product behind the lowest rate; null when no row covers now or at 0 %.
+   */
   revshare_earning_start: string | null;
   revshare_earning_end: string | null;
+  /**
+   * The caller's own revenue share rate per product; null where no row covers now.
+   *
+   * Optional: absent in a payload persisted before the backend change, or from an older backend.
+   */
+  revshare_by_product?: Record<
+    'perps' | 'swaps' | 'predict',
+    ProductRate | null
+  >;
+  /**
+   * Cashback per product. A caller with any row sees only their rows, null on
+   * the other products. A prospective referee (no referee row, not a KOL, never
+   * in the cashback experiment) sees each product's program rate as the offer
+   * (`source` null). Any other caller with no row gets null on every product
+   * and a null `cashback_rate_bps`. `predict` is null while no policy pays it.
+   *
+   * Optional: absent in a payload persisted before the backend change, or from an older backend.
+   */
+  cashback_by_product?: Record<
+    'perps' | 'swaps' | 'predict',
+    ProductRate | null
+  >;
+  /**
+   * Copy-trading commission per product, in bps; null where no period covers now.
+   *
+   * Optional: absent in a payload persisted before the backend change, or from an older backend.
+   */
+  copy_trading_by_product?: Record<'perps' | 'swaps', number | null>;
 };
 
 /**
@@ -93,21 +148,30 @@ export type EarnRatesView = {
  */
 export type ReferralLocalizedTextKey =
   | 'waysToEarn'
+  | 'nextSteps'
+  | 'overviewTab'
   | 'earningsTab'
   | 'performanceTitle'
   | 'earnEligibleFees'
+  | 'earnEligibleFeesDescription'
+  | 'referFriends'
+  | 'tradeAndEarn'
+  | 'postTrades'
   | 'yourReferralCode'
   | 'share'
   | 'referrals'
   | 'tradeCommissions'
   | 'recordedEarnings'
   | 'availableToClaim'
+  | 'availableToClaimSubtext'
   | 'claim'
   | 'claimed'
   | 'held'
+  | 'heldSubtext'
   | 'blocked'
   | 'voided'
   | 'pending'
+  | 'pendingSubtext'
   | 'claimSuccessToast'
   | 'claimPartialSuccessToast'
   | 'claimFailureToast'
@@ -120,10 +184,13 @@ export type ReferralLocalizedTextKey =
   | 'claimFailureNoEligibleBalanceToast'
   | 'claimFailureUnavailableToast'
   | 'claimFailureContactSupportToast'
+  | 'claimFailurePayoutMigratedToast'
+  | 'earnedOnOtherAccounts'
   | 'historyClaimPending'
   | 'last7Days'
   | 'totalEarningsLabel'
   | 'breakdown'
+  | 'yourEarnings'
   | 'breakdownTrading'
   | 'breakdownTradingDescription'
   | 'breakdownReferralsDescription'
@@ -151,11 +218,16 @@ export type ReferralLocalizedTextKey =
   | 'funnelFeeGenerating'
   | 'funnelFeeGeneratingDescription'
   | 'tradingCommissionsSection'
+  | 'copyTradingEmptyDescription'
+  | 'copyTradingEmptyAction'
+  | 'copyTradingInfoDescription'
+  | 'copyTradingDescription'
   | 'tradingActivityEmptyDescription'
   | 'tradingActivityEmptyAction'
   | 'copiedOnce'
   | 'copiedTimes'
   | 'rebatePerpsVolume'
+  | 'rebatePerps'
   | 'rebateSwapsVolume'
   | 'rebatePredictions'
   | 'rebateSwaps'
@@ -165,6 +237,8 @@ export type ReferralLocalizedTextKey =
   | 'inviteReferralCode'
   | 'inviteDecline'
   | 'inviteAccept'
+  | 'inviteTermsLearnMore'
+  | 'inviteTermsUrl'
   | 'inviteAcceptedEyebrow'
   | 'inviteAcceptedTitle'
   | 'inviteAcceptedBody'
@@ -172,12 +246,14 @@ export type ReferralLocalizedTextKey =
   | 'inviteAcceptedViewRewards'
   | 'inviteAcceptedStartTrading'
   | 'invitedBenefitTitle'
+  | 'invitedBenefitDescription'
   | 'offerEndsIn'
   | 'offerDurationDay'
   | 'offerDurationDays'
   | 'offerDurationHour'
   | 'offerDurationHours'
   | 'invitedReferredBy'
+  | 'invitedOptInTitle'
   | 'invitedOptInDescription'
   | 'invitedOptInAction'
   | 'invitedOptInSuccessToast'
@@ -187,6 +263,7 @@ export type ReferralLocalizedTextKey =
   | 'termsLearnMore'
   | 'termsUrl'
   | 'balance'
+  | 'balanceSubtext'
   | 'mUSD'
   | 'paused'
   | 'claimsPausedTitle'
@@ -194,11 +271,144 @@ export type ReferralLocalizedTextKey =
   | 'rewardsPausedTitle'
   | 'rewardsPausedDescription'
   | 'rewardsPausedBanner'
-  | 'rewardsPausedLearnMore';
+  | 'rewardsPausedLearnMore'
+  | 'rewardsHeldTitle'
+  | 'rewardsHeldDescription'
+  | 'rewardsHeldBanner'
+  | 'rewardsHeldLearnMore'
+  | 'settingsReferralTitle'
+  | 'settingsReferralLinkedDescription'
+  | 'settingsReferralNotLinkedDescription'
+  | 'settingsReferralPlaceholder'
+  | 'settingsReferralApply'
+  | 'taxAttestationTitle'
+  | 'taxAttestationDescription'
+  | 'taxRenewalAttestationDescription'
+  | 'taxAttestationExpiredDescription'
+  | 'taxUsActivityTitle'
+  | 'taxUsActivityDescription'
+  | 'taxAnswerYes'
+  | 'taxAnswerNo'
+  | 'taxOpenFormTitle'
+  | 'taxFormRequiredDescription'
+  | 'taxFormFixDescription'
+  | 'taxFormUnsupportedDescription'
+  | 'taxTinMismatchDescription'
+  | 'taxFormExpiredDescription'
+  | 'taxRenewalFormDescription'
+  | 'taxOpenFormButton'
+  | 'taxNotNowButton'
+  | 'taxChangeAnswerButton'
+  | 'taxContactUsTitle'
+  | 'taxUsActivityBlockedDescription'
+  | 'taxContactSupportButton'
+  | 'taxFormPendingTitle'
+  | 'taxFormPendingDescription'
+  | 'taxDeterminationTitle'
+  | 'taxDeterminationDescription'
+  | 'taxAnswerSavedToast'
+  | 'taxNotNeededToast'
+  | 'taxFormRateLimitedToast'
+  | 'taxErrorToast'
+  | 'taxFormUrl';
 
 /** Resolved for the request's `Accept-Language`; defaults fill missing keys. */
 export type ReferralLocalizedText = {
   [key in ReferralLocalizedTextKey]: string;
+};
+
+/**
+ * `GET /tax/me` state. A string the client does not know yet still arrives;
+ * the sheet map treats that as the determination info sheet.
+ */
+export type TaxDocumentationState =
+  | 'COMPLETE_OR_VERIFIED'
+  | 'RENEWAL_REQUIRED'
+  | 'ACTION_REQUIRED'
+  | 'UNDER_REVIEW'
+  | (string & {});
+
+/** What the payee can do next. An unknown action uses the same fallback. */
+export type TaxNextAction =
+  | 'NONE'
+  | 'ANSWER_ATTESTATION'
+  | 'ANSWER_US_ACTIVITY'
+  | 'OPEN_FORM'
+  | (string & {});
+
+/** Why that action is next. Null when the state carries no reason. */
+export type TaxDocumentationReason =
+  | 'NO_ATTESTATION'
+  | 'ATTESTATION_EXPIRED'
+  | 'US_ACTIVITY_ANSWER_REQUIRED'
+  | 'NO_FORM'
+  | 'FORM_INVALID'
+  | 'NEEDS_RESUBMISSION'
+  | 'OPEN_ISSUE'
+  | 'UNSUPPORTED_FORM'
+  | 'TIN_NOT_MATCHED'
+  | 'FORM_EXPIRED'
+  | 'FORM_PENDING'
+  | 'REVIEW_PENDING'
+  | 'EXPIRY_UNKNOWN'
+  | 'FORM_NOT_AVAILABLE'
+  | 'US_ACTIVITY_BLOCKED'
+  | 'GATE_OFF'
+  | (string & {});
+
+/**
+ * `GET /tax/me`. The controller keeps this for five minutes per profile.
+ * A tax POST drops that entry. A read after the form, or after a claim
+ * refusal, passes `forceFresh`.
+ */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type TaxMeDto = {
+  state: TaxDocumentationState;
+  next_action: TaxNextAction;
+  reason: TaxDocumentationReason | null;
+  clears_until: string | null;
+  cleared: boolean;
+  can_change_answer: boolean;
+  /**
+   * When the current determination was stored, or null when no form is
+   * stored. Absent on a response from an API that predates the field.
+   */
+  stored_at?: string | null;
+};
+
+/**
+ * The `GET /tax/me` snapshot remembered when the form page reports success.
+ * Claim keeps showing "submitted, checking" while a later read still matches
+ * it. A webhook that changes the snapshot drops the marker.
+ */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type TaxFormSubmittedSnapshot = {
+  state: TaxDocumentationState;
+  next_action: TaxNextAction;
+  reason: TaxDocumentationReason | null;
+  /**
+   * `stored_at` from the read remembered at submit. Null when that read had
+   * no stored form. A missing value is a snapshot written before the field.
+   */
+  stored_at?: string | null;
+  /**
+   * False when both status reads failed at submit, so this marker is not a
+   * `stored_at` baseline. Absent on a snapshot taken from a successful read.
+   */
+  confirmed?: boolean;
+};
+
+/** `POST /wr/tax/attestation` and `POST /wr/tax/w8-us-activity`. */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type TaxAnswerResultDto = {
+  review: 'NONE' | 'PENDING' | (string & {});
+};
+
+/** `POST /wr/tax/form-token`. Held in memory for the WebView, never in state. */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type TaxFormTokenDto = {
+  token: string;
+  expires_at: string;
 };
 
 /** Light/dark Contentful asset URLs. Type alias (not interface) for Json/StateConstraint. */
@@ -336,7 +546,14 @@ export type SelfEarnedFamilyTotalsDto = SummaryTotalsDto & {
   by_address: AddressTotalsDto[];
 };
 
-export type EarnedByOthersFamilyTotalsDto = SummaryTotalsDto;
+export type EarnedByOthersFamilyTotalsDto = SummaryTotalsDto & {
+  /**
+   * Present for follow trading. Those accruals carry the caller's own social
+   * address, the key a claim is signed with. Revenue share has no address
+   * list: naming one would identify a referee.
+   */
+  by_address?: AddressTotalsDto[];
+};
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type BranchViewDto<F extends SummaryTotalsDto> = SummaryTotalsDto & {
@@ -497,7 +714,8 @@ export type ClaimHistoryPageDto = {
 /** Last path segment of `POST /wr/earnings/claim/<slug>`. */
 export type ClaimRouteSlug =
   | 'referral-trade-fee-cashback'
-  | 'referral-rev-share';
+  | 'referral-rev-share'
+  | 'social-follow-trade';
 
 export interface ClaimVoucherDto {
   claim_id: string;
@@ -612,6 +830,10 @@ export type CommissionsPageDto = {
 // ─── Request DTOs ─────────────────────────────────────────────────────────────
 
 export interface GetReferralMeDto {
+  forceFresh?: boolean;
+}
+
+export interface GetTaxMeDto {
   forceFresh?: boolean;
 }
 
@@ -797,6 +1019,13 @@ export type RewardsMoneyControllerState = {
   commissionsFirstPage: { [scopeKey: string]: CacheEntry<CommissionsPageDto> };
   /** Keyed by `${profileId}:${claimId}`. */
   claimById: { [scopeKey: string]: CacheEntry<ClaimDto> };
+  /** Keyed by Hydra profileId. */
+  taxMe: { [profileId: string]: CacheEntry<TaxMeDto> };
+  /**
+   * Keyed by Hydra profileId. Set when the form page reports success and the
+   * stored determination is still the pre-webhook open-form read.
+   */
+  taxFormSubmitted: { [profileId: string]: TaxFormSubmittedSnapshot };
   /** Persisted env URL override (non-production builds only). */
   rewardsMoneyEnvUrl: string | null;
 };

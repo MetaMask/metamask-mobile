@@ -1,6 +1,5 @@
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -36,8 +35,6 @@ import {
   Text,
   TextVariant,
   TextColor,
-  Button,
-  ButtonVariant,
   ButtonSize,
   Icon,
   IconName,
@@ -46,6 +43,8 @@ import {
   BoxFlexDirection,
   BoxAlignItems,
   FontWeight,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -56,6 +55,7 @@ import MarketInsightsTrendSourcesBottomSheet from '../../components/MarketInsigh
 import { MarketInsightsSelectorsIDs } from '../../MarketInsights.testIds';
 import { isSafeUrl } from '../../utils/marketInsightsFormatting';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import PerpsDirectionButton from '../../../Perps/components/PerpsDirectionButton';
 import type {
   MarketInsightsTweet,
   MarketInsightsTrend,
@@ -72,12 +72,6 @@ import {
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import MarketInsightsViewSkeleton from './MarketInsightsViewSkeleton';
 import MarketInsightsViewHeader from './MarketInsightsViewHeader';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
-import { IconName as ComponentLibraryIconName } from '../../../../../component-library/components/Icons/Icon';
-import { useAppThemeFromContext } from '../../../../../util/theme';
 import MarketInsightsFeedbackBottomSheet, {
   MarketInsightsFeedbackReason,
 } from '../../components/MarketInsightsFeedbackBottomSheet';
@@ -177,8 +171,6 @@ export interface MarketInsightsRouteParams {
   isAtOICap?: boolean;
   /** Surface from which Market Insights was accessed */
   source?: 'token_details' | 'perps' | 'unknown';
-  /** Whether the ambient price color A/B test treatment is active. */
-  useAmbientColor?: boolean;
 }
 
 /**
@@ -208,7 +200,6 @@ const MarketInsightsView: React.FC = () => {
     hasPerpsPosition = false,
     isAtOICap = false,
     source: routeSource = 'unknown',
-    useAmbientColor,
   } = route.params;
 
   const isMarketInsightsEnabled = isPerps
@@ -248,8 +239,6 @@ const MarketInsightsView: React.FC = () => {
   const { track } = usePerpsEventTracking();
 
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { toastRef } = useContext(ToastContext);
-  const theme = useAppThemeFromContext();
   const [videoEnded, setVideoEnded] = useState(false);
   const [showLastFrame, setShowLastFrame] = useState(false);
   const lastFrameImage = useMemo(
@@ -521,21 +510,19 @@ const MarketInsightsView: React.FC = () => {
         return;
       }
       trackMarketInsightsInteraction('source_click', { source_url: url });
-      Linking.openURL(url);
+      Linking.openURL(url).catch(() => undefined);
     },
     [trackMarketInsightsInteraction],
   );
 
   const showFeedbackSubmittedToast = useCallback(() => {
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      iconName: ComponentLibraryIconName.Confirmation,
-      iconColor: theme.colors.success.default,
-      backgroundColor: theme.colors.background.section,
-      labelOptions: [{ label: strings('market_insights.feedback_submitted') }],
+    toast({
+      title: strings('market_insights.feedback_submitted'),
+      severity: ToastSeverity.Success,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
-  }, [toastRef, theme.colors.success.default, theme.colors.background.section]);
+  }, []);
 
   useEffect(() => {
     hasTrackedViewRef.current = false;
@@ -604,13 +591,10 @@ const MarketInsightsView: React.FC = () => {
       trackMarketInsightsInteraction('source_click', { source_url: url });
       setSelectedTrend(null);
       navigation.navigate(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: url,
-          timestamp: Date.now(),
-          fromTrending: true,
-          fromMarketInsights: true,
-        },
+        newTabUrl: url,
+        timestamp: Date.now(),
+        fromTrending: true,
+        fromMarketInsights: true,
       });
     },
     [trackMarketInsightsInteraction, navigation, setSelectedTrend],
@@ -695,10 +679,11 @@ const MarketInsightsView: React.FC = () => {
 
   return (
     <Box
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       testID={MarketInsightsSelectorsIDs.VIEW_CONTAINER}
     >
-      <Box twClassName={`pt-[${insets.top}px]`}>
+      {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+      <Box className={`pt-[${insets.top}px]`}>
         <MarketInsightsViewHeader onBackPress={handleBackPress} />
       </Box>
 
@@ -708,7 +693,7 @@ const MarketInsightsView: React.FC = () => {
         showsVerticalScrollIndicator={false}
         testID={MarketInsightsSelectorsIDs.VIEW_SCROLL}
       >
-        <Box twClassName="w-full" style={{ aspectRatio: 786 / 340 }}>
+        <Box className="w-full" style={{ aspectRatio: 786 / 340 }}>
           {showLastFrame && (
             <Image
               source={lastFrameImage}
@@ -733,11 +718,11 @@ const MarketInsightsView: React.FC = () => {
           )}
         </Box>
         <AnimatedSection delay={SECTION_ANIMATION_DELAYS_MS.topArticle}>
-          <Box twClassName="px-4 pt-4 pb-3">
+          <Box className="px-4 pb-3 pt-4">
             <Text variant={TextVariant.HeadingMd}>{report.headline}</Text>
           </Box>
 
-          <Box twClassName="px-4 pb-3">
+          <Box className="px-4 pb-3">
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
@@ -749,7 +734,7 @@ const MarketInsightsView: React.FC = () => {
 
         <AnimatedSection delay={SECTION_ANIMATION_DELAYS_MS.closerLook}>
           {/* "A closer look" section */}
-          <Box twClassName="pb-6">
+          <Box className="pb-6">
             {report.trends.map((trend, index) => (
               <MarketInsightsTrendItem
                 key={`trend-${index}`}
@@ -762,7 +747,7 @@ const MarketInsightsView: React.FC = () => {
         </AnimatedSection>
 
         {!isPerps && Boolean(stickyFooterToken) && (
-          <Box alignItems={BoxAlignItems.Center} twClassName="px-4 pb-6">
+          <Box alignItems={BoxAlignItems.Center} className="px-4 pb-6">
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
@@ -775,9 +760,9 @@ const MarketInsightsView: React.FC = () => {
         {/* "What's being said" section */}
         {allTweets.length > 0 && (
           <AnimatedSection delay={SECTION_ANIMATION_DELAYS_MS.whatsBeingSaid}>
-            <Box twClassName="h-4 border-t border-muted" />
-            <Box twClassName="pb-6">
-              <Box twClassName="px-4 py-4">
+            <Box className="h-4 border-t border-muted" />
+            <Box className="pb-6">
+              <Box className="p-4">
                 <Text
                   variant={TextVariant.HeadingMd}
                   fontWeight={FontWeight.Bold}
@@ -786,7 +771,7 @@ const MarketInsightsView: React.FC = () => {
                 </Text>
               </Box>
 
-              <Box twClassName="px-4" gap={3}>
+              <Box className="px-4" gap={3}>
                 {allTweets.map((tweet, index) => (
                   <MarketInsightsTweetCard
                     key={`tweet-${index}`}
@@ -802,7 +787,7 @@ const MarketInsightsView: React.FC = () => {
 
         <Box
           alignItems={BoxAlignItems.Center}
-          twClassName="border-t border-muted px-4 pt-4"
+          className="border-t border-muted px-4 pt-4"
           testID={MarketInsightsSelectorsIDs.SOURCES_FOOTER}
         >
           <Box
@@ -861,7 +846,7 @@ const MarketInsightsView: React.FC = () => {
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="pt-1"
+            className="pt-1"
           >
             {strings('market_insights.helpful_prompt')}
           </Text>
@@ -869,7 +854,7 @@ const MarketInsightsView: React.FC = () => {
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              twClassName="pt-3"
+              className="pt-3"
             >
               {strings('market_insights.footer_disclaimer')}
             </Text>
@@ -883,29 +868,30 @@ const MarketInsightsView: React.FC = () => {
           // when the market is at its open interest cap.
           isAtOICap ? null : (
             <Box
-              twClassName={`border-t border-muted bg-default px-4 pt-4 pb-[${insets.bottom + 8}px]`}
+              // eslint-disable-next-line tailwindcss/classnames-order, tailwindcss/no-custom-classname
+              className={`border-t border-muted bg-default px-4 pt-4 pb-[${insets.bottom + 8}px]`}
             >
               <Box flexDirection={BoxFlexDirection.Row} gap={3}>
-                <Button
-                  variant={ButtonVariant.Primary}
+                <PerpsDirectionButton
+                  direction="long"
                   size={ButtonSize.Lg}
-                  twClassName="flex-1"
+                  className="flex-1"
                   onPress={() => handlePerpsDirectionPress('long')}
                   testID={MarketInsightsSelectorsIDs.LONG_BUTTON}
                 >
                   {strings('perps.market.long')}
-                </Button>
-                <Button
-                  variant={ButtonVariant.Primary}
+                </PerpsDirectionButton>
+                <PerpsDirectionButton
+                  direction="short"
                   size={ButtonSize.Lg}
-                  twClassName="flex-1"
+                  className="flex-1"
                   onPress={() => handlePerpsDirectionPress('short')}
                   testID={MarketInsightsSelectorsIDs.SHORT_BUTTON}
                 >
                   {strings('perps.market.short')}
-                </Button>
+                </PerpsDirectionButton>
               </Box>
-              <Box twClassName="pt-3" alignItems={BoxAlignItems.Center}>
+              <Box className="pt-3" alignItems={BoxAlignItems.Center}>
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
@@ -916,10 +902,7 @@ const MarketInsightsView: React.FC = () => {
             </Box>
           )
         ) : stickyFooterToken ? (
-          <Box
-            twClassName="bg-default"
-            style={{ paddingBottom: insets.bottom }}
-          >
+          <Box className="bg-default" style={{ paddingBottom: insets.bottom }}>
             <TokenDetailsStickyFooter
               token={stickyFooterToken}
               skipBottomInset
@@ -929,7 +912,6 @@ const MarketInsightsView: React.FC = () => {
               onBuyPress={handleStickyBuyPress}
               onQuickBuyPress={onQuickBuyPress}
               quickBuyTestID={MarketInsightsSelectorsIDs.QUICK_BUY_BUTTON}
-              useAmbientColor={useAmbientColor}
               sourcePage="MarketInsightsView"
             />
           </Box>

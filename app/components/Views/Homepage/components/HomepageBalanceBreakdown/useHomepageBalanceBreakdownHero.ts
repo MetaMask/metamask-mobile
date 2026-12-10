@@ -8,7 +8,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { TextColor } from '@metamask/design-system-react-native';
-import I18n, { strings } from '../../../../../../locales/i18n';
+import { strings } from '../../../../../../locales/i18n';
 import {
   getFormattedAmountChange,
   getFormattedPercentageChange,
@@ -18,7 +18,7 @@ import Engine from '../../../../../core/Engine';
 import { selectAccountGroupBalanceForEmptyState } from '../../../../../selectors/assets/balances';
 import { selectEvmChainId } from '../../../../../selectors/networkController';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
-import { useFormatters } from '../../../../hooks/useFormatters';
+import { getAppLocale, useFormatters } from '../../../../hooks/useFormatters';
 import type { HeroData } from '../../BalanceBreakdown/types';
 
 const getDeltaColor = (
@@ -44,12 +44,13 @@ export function useHomepageBalanceBreakdownHero(hero: HeroData) {
     selectAccountGroupBalanceForEmptyState,
   );
   const balanceOpacity = useSharedValue(1);
-  const locale = I18n.locale;
+  const locale = getAppLocale();
   const animatedBalanceStyle = useAnimatedStyle(() => ({
     opacity: balanceOpacity.value,
   }));
   const isLoading = hero.status === 'loading';
   const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedChainId);
+  // A zero subtotal is not proof that every venue is empty.
   const shouldShowEmptyState =
     hero.status === 'ready' &&
     hero.totalFiat === 0 &&

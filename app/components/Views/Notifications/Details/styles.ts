@@ -33,7 +33,7 @@ export const createStyles = ({ colors, typography }: Theme) =>
     row: {
       flexDirection: 'row',
       minWidth: '100%',
-      paddingVertical: 5,
+      paddingVertical: 4,
       gap: 16,
     },
     badgeWrapper: {
@@ -66,7 +66,7 @@ export const createStyles = ({ colors, typography }: Theme) =>
     ctaBtn: {
       width: '100%',
       alignSelf: 'center',
-      margin: 16,
+      marginTop: 16,
     },
     rightSection: {
       flex: 1,
@@ -76,11 +76,6 @@ export const createStyles = ({ colors, typography }: Theme) =>
     },
     copyTextBtn: {
       color: colors.primary.default,
-    },
-    ethLogo: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
     },
     gasDetails: {
       marginBottom: 80,
@@ -138,15 +133,6 @@ export const createStyles = ({ colors, typography }: Theme) =>
       flex: 1,
       backgroundColor: colors.background.default,
     },
-    navContainer: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: 16,
-    },
-    header: {
-      paddingInline: 4,
-      flex: 1,
-    },
     announcementDescriptionText: {
       ...typography.sBodyMD,
       fontFamily: getFontFamily(TextVariant.BodyMD),
@@ -155,8 +141,5 @@ export const createStyles = ({ colors, typography }: Theme) =>
       // Announcement Description has some underlying padding that we want to remove.
       marginTop: -16,
       textAlign: 'justify',
-    },
-    backIcon: {
-      marginLeft: 16,
     },
   });

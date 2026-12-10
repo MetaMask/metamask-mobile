@@ -1,9 +1,9 @@
 import React from 'react';
 import {
+  act,
   render,
   userEvent,
   fireEvent,
-  act,
 } from '@testing-library/react-native';
 import { Metrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
@@ -19,11 +19,13 @@ import {
   TimeOption,
   PriceChangeOption,
 } from '../../components/TrendingTokensBottomSheet';
-import { TrendingFilterContext } from '../../components/TrendingTokensList/TrendingTokensList';
+import type {
+  default as TrendingTokensList,
+  TrendingFilterContext,
+} from '../../components/TrendingTokensList/TrendingTokensList';
 import { mockTheme } from '../../../../../util/theme';
 
 import { useTrendingRequest } from '../../hooks/useTrendingRequest/useTrendingRequest';
-import type TrendingTokensList from '../../components/TrendingTokensList';
 import mockState from '../../../../../util/test/initial-root-state';
 
 const TEST_IDS = {
@@ -166,6 +168,15 @@ describe('TrendingTokensData', () => {
         isLoading: true,
       },
       elemsRendered: [TEST_IDS.skeleton],
+    },
+    {
+      testName:
+        'keeps the tokens list mounted instead of showing the skeleton while pull-to-refresh is active',
+      overrideProps: {
+        isLoading: true,
+        refreshing: true,
+      },
+      elemsRendered: [TEST_IDS.tokensList],
     },
     {
       testName: 'no loading skeleton when loading is false',
@@ -385,7 +396,7 @@ describe('TrendingTokensFullView', () => {
     });
   });
 
-  it('calls refetch when pull-to-refresh is triggered', () => {
+  it('calls refetch when pull-to-refresh is triggered', async () => {
     const mockTokens = [
       createMockToken({ name: 'Token 1', assetId: 'eip155:1/erc20:0x123' }),
     ];
@@ -399,9 +410,45 @@ describe('TrendingTokensFullView', () => {
     expect(getByTestId('trending-tokens-list')).toBeOnTheScreen();
     const { RefreshControl } = jest.requireActual('react-native');
     const refreshControl = UNSAFE_getByType(RefreshControl);
-    fireEvent(refreshControl, 'refresh');
+    await act(async () => {
+      fireEvent(refreshControl, 'refresh');
+      await Promise.resolve();
+    });
 
     expect(mocks.mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the refresh state active until the refetch resolves', async () => {
+    const mockTokens = [
+      createMockToken({ name: 'Token 1', assetId: 'eip155:1/erc20:0x123' }),
+    ];
+    const mocks = arrangeMocks();
+    let resolveRefetch: () => void = () => undefined;
+    mocks.mockRefetch.mockImplementation(
+      async () =>
+        new Promise<void>((resolve) => {
+          resolveRefetch = resolve;
+        }),
+    );
+    mocks.setTrendingRequestMock({ results: mockTokens });
+    mocks.setTrendingSearchMock({ data: mockTokens });
+
+    const { UNSAFE_getByType } = renderTrendingFullView();
+    const { RefreshControl } = jest.requireActual('react-native');
+
+    await act(async () => {
+      fireEvent(UNSAFE_getByType(RefreshControl), 'refresh');
+      await Promise.resolve();
+    });
+
+    expect(UNSAFE_getByType(RefreshControl).props.refreshing).toBe(true);
+
+    await act(async () => {
+      resolveRefetch();
+      await Promise.resolve();
+    });
+
+    expect(UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
   });
 
   const bottomSheetTests = [

@@ -1,7 +1,7 @@
 // Third party dependencies.
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 // Internal dependencies.
 import TitleStandard from './TitleStandard';
@@ -153,6 +153,18 @@ describe('TitleStandard', () => {
       expect(getByText('$4.42')).toBeOnTheScreen();
       expect(getByText('i')).toBeOnTheScreen();
       expect(getByText('0.002 ETH')).toBeOnTheScreen();
+    });
+  });
+
+  describe('className', () => {
+    it('applies className to the container', () => {
+      const { getByTestId } = render(
+        <TitleStandard title="Test" testID="container" className="mt-4" />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('container').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16 }),
+      );
     });
   });
 });

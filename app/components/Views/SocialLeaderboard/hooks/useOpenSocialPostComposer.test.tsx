@@ -1,20 +1,24 @@
-import React from 'react';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import type { Position } from '@metamask/social-controllers';
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast';
 import { selectInternalAccounts } from '../../../../selectors/accountsController';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { useOpenSocialPostComposer } from './useOpenSocialPostComposer';
 import type { UseMyProfileResult } from '../MyProfileView/hooks';
 
 const mockNavigate = jest.fn();
-const mockShowToast = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: jest.fn() },
-};
+const mockToast = jest.mocked(toast);
 const mockUseMyProfile = jest.fn<UseMyProfileResult, []>();
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
@@ -51,12 +55,6 @@ const otherAccount = {
   metadata: { name: 'Other' },
 };
 
-const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-    {children}
-  </ToastContext.Provider>
-);
-
 const mockSelectors = (
   internalAccounts: unknown[],
   selectedGroupAccounts: unknown[],
@@ -80,7 +78,6 @@ describe('useOpenSocialPostComposer', () => {
         profileId: 'current-user',
         displayName: 'Giga Whale',
         handle: 'giga-whale',
-        shareUrl: 'https://metamask.io/social/giga-whale',
         linkedAccountId: LINKED_ID,
         linkedAccountAddress: LINKED_ADDRESS,
       },
@@ -92,14 +89,12 @@ describe('useOpenSocialPostComposer', () => {
   });
 
   it('navigates to the post composer when the linked wallet is present', () => {
-    const { result } = renderHook(() => useOpenSocialPostComposer(), {
-      wrapper,
-    });
+    const { result } = renderHook(() => useOpenSocialPostComposer());
 
     result.current.openComposer();
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.POST_COMPOSER);
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('forwards share options to the composer as route params', () => {
@@ -107,9 +102,22 @@ describe('useOpenSocialPostComposer', () => {
       position: { positionId: 'btc-perp' } as Position,
       entryPoint: 'perps' as const,
     };
-    const { result } = renderHook(() => useOpenSocialPostComposer(), {
-      wrapper,
-    });
+    const { result } = renderHook(() => useOpenSocialPostComposer());
+
+    result.current.openComposer(options);
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.POST_COMPOSER,
+      options,
+    );
+  });
+
+  it('forwards the analytics source of a blank composer as a route param', () => {
+    const options = {
+      composerEntry: 'my_profile' as const,
+      analyticsSource: 'my_profile' as const,
+    };
+    const { result } = renderHook(() => useOpenSocialPostComposer());
 
     result.current.openComposer(options);
 
@@ -127,33 +135,31 @@ describe('useOpenSocialPostComposer', () => {
       refresh: jest.fn(),
     });
 
-    const { result } = renderHook(() => useOpenSocialPostComposer(), {
-      wrapper,
-    });
+    const { result } = renderHook(() => useOpenSocialPostComposer());
 
     result.current.openComposer();
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE_ONBOARDING);
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.PROFILE_ONBOARDING,
+      {
+        trigger: 'post_composer',
+      },
+    );
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it('shows an error toast and does not open the composer when the linked wallet is missing', () => {
     mockSelectors([otherAccount], [otherAccount]);
 
-    const { result } = renderHook(() => useOpenSocialPostComposer(), {
-      wrapper,
-    });
+    const { result } = renderHook(() => useOpenSocialPostComposer());
 
     result.current.openComposer();
 
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label: 'social_leaderboard.composer.linked_account_missing',
-          },
-        ],
+        severity: ToastSeverity.Danger,
+        title: 'social_leaderboard.composer.linked_account_missing',
       }),
     );
   });
@@ -161,20 +167,15 @@ describe('useOpenSocialPostComposer', () => {
   it('shows an info toast then opens the composer when a different group is selected', () => {
     mockSelectors([linkedAccount, otherAccount], [otherAccount]);
 
-    const { result } = renderHook(() => useOpenSocialPostComposer(), {
-      wrapper,
-    });
+    const { result } = renderHook(() => useOpenSocialPostComposer());
 
     result.current.openComposer();
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label:
-              'social_leaderboard.composer.showing_linked_account:{"account":"Social Wallet"}',
-          },
-        ],
+        title:
+          'social_leaderboard.composer.showing_linked_account:{"account":"Social Wallet"}',
+        startAccessory: expect.anything(),
       }),
     );
     expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.POST_COMPOSER);

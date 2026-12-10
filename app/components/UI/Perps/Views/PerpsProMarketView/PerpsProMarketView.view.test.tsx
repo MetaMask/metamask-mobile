@@ -20,28 +20,36 @@ import {
   type PerpsProviderType,
   type TwapOrder,
   type TwapOrderFill,
+  PERPS_EVENT_PROPERTY,
 } from '@metamask/perps-controller';
 import { Platform } from 'react-native';
 import type { ComponentType } from 'react';
 import { renderPerpsProMarketView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { wirePerpsControllerForStore } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
+import { withWatchOnlyKeyring } from '../../../../../util/test/watchOnlyKeyring';
+import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import {
   describeForPlatforms,
   itForPlatforms,
 } from '../../../../../../tests/component-view/platform';
 import {
+  createBtcMarketForViews,
+  createCrossMarginAccountForViews,
   createFundedAccountForViews,
   createEthMarketForViews,
   createLongPositionForViews,
+  createShortPositionForViews,
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
 import Logger from '../../../../../util/Logger';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { PerpsConnectionManager } from '../../services/PerpsConnectionManager';
 import { PerpsCacheInvalidator } from '../../services/PerpsCacheInvalidator';
+import { FEE_DISPLAY_AB_TEST_KEY } from '../../abTestConfig';
 import { PERPS_TWAP_UI_CONFIG } from '../../constants/perpsConfig';
 import { resetPerpsChaseOrdersStoreForTests } from '../../hooks/usePerpsChaseOrders';
 import {
@@ -54,6 +62,7 @@ import {
   PerpsOrderTypeBottomSheetSelectorsIDs,
   PerpsProOrderFormSelectorsIDs,
   PerpsProMarketViewSelectorsIDs,
+  getPerpsProPositionRowSelector,
   PerpsTPSLViewSelectorsIDs,
   getPerpsProChaseDistanceSelector,
   getPerpsProChaseHandleSelector,
@@ -79,7 +88,6 @@ import PerpsTPSLView from '../PerpsTPSLView/PerpsTPSLView';
 
 const ids = PerpsProOrderFormSelectorsIDs;
 const orderBookValueHeaderId = `${PerpsProMarketViewSelectorsIDs.ORDER_BOOK_PANEL}-column-header-value`;
-const TIMEOUT_MS = 5000;
 const activeChase: ChaseOrder = {
   handle: 'chase-view-1',
   symbol: 'ETH',
@@ -441,6 +449,7 @@ const renderProMarketWithTriggeredOrdersFlag = (
 const renderProMarketWithTwapFlag = (
   enabled: boolean,
   activeProvider: 'hyperliquid' | 'lighter' = 'hyperliquid',
+  includeToasts = false,
 ) => {
   jest
     .mocked(Engine.context.PerpsController.getOrderCapabilities)
@@ -459,6 +468,7 @@ const renderProMarketWithTwapFlag = (
     );
 
   return renderPerpsProMarketView({
+    includeToasts,
     streamOverrides: {
       account: createFundedAccountForViews('1000'),
     },
@@ -546,32 +556,19 @@ const renderProMarketWithScaleFlag = (
   });
 };
 
-const findSizeInput = () =>
-  screen.findByTestId(ids.SIZE_INPUT, {}, { timeout: TIMEOUT_MS });
+const findSizeInput = () => screen.findByTestId(ids.SIZE_INPUT);
 
 const findPriceInput = (testID: string) =>
-  screen.findByTestId(
-    testID,
-    { includeHiddenElements: true },
-    { timeout: TIMEOUT_MS },
-  );
+  screen.findByTestId(testID, { includeHiddenElements: true });
 
 const openTwapOrderForm = async () => {
   const sizeInput = await findSizeInput();
   fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
-  await screen.findByTestId(
-    PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB,
-    {},
-    { timeout: TIMEOUT_MS },
-  );
+  await screen.findByTestId(PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB);
   fireEvent.press(
     screen.getByTestId(PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB),
   );
-  await screen.findByTestId(
-    PerpsOrderTypeBottomSheetSelectorsIDs.TWAP_OPTION,
-    {},
-    { timeout: TIMEOUT_MS },
-  );
+  await screen.findByTestId(PerpsOrderTypeBottomSheetSelectorsIDs.TWAP_OPTION);
   fireEvent.press(
     screen.getByTestId(PerpsOrderTypeBottomSheetSelectorsIDs.TWAP_OPTION),
   );
@@ -590,14 +587,10 @@ const openScaleOrderForm = async () => {
   fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
   const advancedTab = await screen.findByTestId(
     PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB,
-    {},
-    { timeout: TIMEOUT_MS },
   );
   fireEvent.press(advancedTab);
   const scaleOption = await screen.findByTestId(
     PerpsOrderTypeBottomSheetSelectorsIDs.SCALE_OPTION,
-    {},
-    { timeout: TIMEOUT_MS },
   );
   fireEvent.press(scaleOption);
 
@@ -606,11 +599,7 @@ const openScaleOrderForm = async () => {
 
 const openTwapDurationSheet = async () => {
   fireEvent.press(screen.getByTestId(ids.TWAP_DURATION_BUTTON));
-  await screen.findByTestId(
-    ids.TWAP_DURATION_SHEET,
-    {},
-    { timeout: TIMEOUT_MS },
-  );
+  await screen.findByTestId(ids.TWAP_DURATION_SHEET);
 
   return screen.getByTestId(ids.TWAP_DURATION_PICKER);
 };
@@ -662,8 +651,6 @@ const deliverProOrderBook = (bidPrice: string) => {
 const pressTopBid = () =>
   screen.findByTestId(
     `${PerpsProMarketViewSelectorsIDs.ORDER_BOOK_PANEL}-bid-row-0`,
-    {},
-    { timeout: TIMEOUT_MS },
   );
 
 const renderChaseProMarket = () => {
@@ -709,18 +696,14 @@ const openChaseOrderForm = async () => {
   fireEvent.press(
     await screen.findByTestId(
       PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB,
-      {},
-      { timeout: TIMEOUT_MS },
     ),
   );
   fireEvent.press(
     await screen.findByTestId(
       PerpsOrderTypeBottomSheetSelectorsIDs.CHASE_OPTION,
-      {},
-      { timeout: TIMEOUT_MS },
     ),
   );
-  await screen.findByTestId(ids.CHASE_FORM, {}, { timeout: TIMEOUT_MS });
+  await screen.findByTestId(ids.CHASE_FORM);
 };
 
 const selectTriggeredOrderType = async (
@@ -730,13 +713,9 @@ const selectTriggeredOrderType = async (
   fireEvent.press(
     await screen.findByTestId(
       PerpsOrderTypeBottomSheetSelectorsIDs.TRIGGERED_TAB,
-      {},
-      { timeout: TIMEOUT_MS },
     ),
   );
-  fireEvent.press(
-    await screen.findByTestId(optionTestID, {}, { timeout: TIMEOUT_MS }),
-  );
+  fireEvent.press(await screen.findByTestId(optionTestID));
 };
 
 const emitEthPrice = (
@@ -2353,9 +2332,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
         ),
       );
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
-      await waitFor(() => expect(placeOrderButton).toBeEnabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(placeOrderButton).toBeEnabled());
 
       fireEvent.press(placeOrderButton);
 
@@ -2743,8 +2720,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(
         await screen.findByTestId(
           PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       );
       const limitPriceInput = await findPriceInput(ids.LIMIT_PRICE_INPUT);
@@ -2765,8 +2740,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       expect(
         await screen.findByTestId(
           PerpsOrderTypeBottomSheetSelectorsIDs.TRIGGERED_TAB,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       ).toBeOnTheScreen();
       expect(
@@ -3009,8 +2982,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
       await screen.findByTestId(
         PerpsOrderTypeBottomSheetSelectorsIDs.MARKET_OPTION,
-        {},
-        { timeout: TIMEOUT_MS },
       );
 
       expect(
@@ -3102,16 +3073,13 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     fireEvent.changeText(sizeInput, '100');
     fireEvent.press(randomize);
 
-    await waitFor(
-      () => {
-        expect(randomize).toBeChecked();
-        expect(screen.getByTestId(ids.TWAP_DURATION_VALUE)).toHaveTextContent(
-          '0h 30m',
-        );
-        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(randomize).toBeChecked();
+      expect(screen.getByTestId(ids.TWAP_DURATION_VALUE)).toHaveTextContent(
+        '0h 30m',
+      );
+      expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
+    });
   });
 
   itForPlatforms(
@@ -3123,8 +3091,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
       await screen.findByTestId(
         PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB,
-        {},
-        { timeout: TIMEOUT_MS },
       );
 
       expect(
@@ -3165,8 +3131,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
       const advancedTab = await screen.findByTestId(
         PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB,
-        {},
-        { timeout: TIMEOUT_MS },
       );
       fireEvent.press(advancedTab);
 
@@ -3179,8 +3143,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       expect(
         await screen.findByTestId(
           PerpsOrderTypeBottomSheetSelectorsIDs.SCALE_OPTION,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       ).toBeOnTheScreen();
       expect(
@@ -3196,11 +3158,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       await findSizeInput();
 
       fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
-      await screen.findByTestId(
-        PerpsOrderTypeBottomSheetSelectorsIDs.TABS,
-        {},
-        { timeout: TIMEOUT_MS },
-      );
+      await screen.findByTestId(PerpsOrderTypeBottomSheetSelectorsIDs.TABS);
 
       expect(
         screen.getByTestId(PerpsOrderTypeBottomSheetSelectorsIDs.BASIC_TAB),
@@ -3231,8 +3189,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
     await screen.findByTestId(
       PerpsOrderTypeBottomSheetSelectorsIDs.MARKET_OPTION,
-      {},
-      { timeout: TIMEOUT_MS },
     );
 
     expect(
@@ -3252,8 +3208,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
       await screen.findByTestId(
         PerpsOrderTypeBottomSheetSelectorsIDs.MARKET_OPTION,
-        {},
-        { timeout: TIMEOUT_MS },
       );
 
       expect(
@@ -3295,6 +3249,78 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     },
   );
 
+  itForPlatforms('keeps coin sizing after opening another market', async () => {
+    const { store } = renderPerpsProMarketView({
+      streamOverrides: {
+        account: createFundedAccountForViews('1000'),
+        marketData: [
+          createEthMarketForViews({ providerId: 'hyperliquid' }),
+          createBtcMarketForViews({ providerId: 'hyperliquid' }),
+        ],
+        prices: {
+          ETH: {
+            symbol: 'ETH',
+            price: '2500',
+            markPrice: '2500',
+            percentChange24h: '2',
+            timestamp: 1,
+            isTradable: true,
+          },
+          BTC: {
+            symbol: 'BTC',
+            price: '50000',
+            markPrice: '50000',
+            percentChange24h: '1',
+            timestamp: 1,
+            isTradable: true,
+          },
+        },
+        positions: [createShortPositionForViews()],
+      },
+    });
+    const unwire = wirePerpsControllerForStore(store);
+    const sizeInput = await findSizeInput();
+    fireEvent.changeText(sizeInput, '100');
+    await waitFor(() => expect(sizeInput).toHaveProp('value', '100'));
+    fireEvent.press(screen.getByTestId(ids.SIZE_UNIT_BUTTON));
+    await waitFor(() => {
+      expect(sizeInput).toHaveProp('value', '0.04');
+      expect(screen.getByTestId(ids.SIZE_UNIT_LABEL)).toHaveTextContent(
+        'Size (ETH)',
+      );
+    });
+    // ETH szDecimals is 2, so a third decimal place is rejected.
+    fireEvent.changeText(sizeInput, '0.123');
+    expect(sizeInput).toHaveProp('value', '0.04');
+    expect(
+      (
+        store.getState().engine.backgroundState.PerpsController as {
+          orderBookPreferences?: { currency?: string };
+        }
+      ).orderBookPreferences?.currency,
+    ).toBe('base');
+
+    const btcRow = await screen.findByTestId(
+      getPerpsProPositionRowSelector('BTC'),
+    );
+    fireEvent.press(within(btcRow).getByText('BTC'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId(ids.SIZE_UNIT_LABEL)).toHaveTextContent(
+        'Size (BTC)',
+      );
+    });
+    const nextSizeInput = screen.getByTestId(ids.SIZE_INPUT);
+    // BTC szDecimals is 5. A sixth decimal is rejected once market data lands.
+    // Stay under the balance cap so the draft is not clamped back to USD.
+    await waitFor(() => {
+      fireEvent.changeText(nextSizeInput, '0.00123');
+      fireEvent.changeText(nextSizeInput, '0.001234');
+      expect(nextSizeInput).toHaveProp('value', '0.00123');
+    });
+    unwire();
+  });
+
   itForPlatforms(
     'opens the size field and order book in the saved coin denomination',
     async () => {
@@ -3314,11 +3340,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
         },
       });
       await findSizeInput();
-      await screen.findByTestId(
-        orderBookValueHeaderId,
-        {},
-        { timeout: TIMEOUT_MS },
-      );
+      await screen.findByTestId(orderBookValueHeaderId);
 
       expect(screen.getByTestId(ids.SIZE_UNIT_LABEL)).toHaveTextContent(
         'Size (ETH)',
@@ -3350,11 +3372,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       try {
         const sizeInput = await findSizeInput();
-        await screen.findByTestId(
-          orderBookValueHeaderId,
-          {},
-          { timeout: TIMEOUT_MS },
-        );
+        await screen.findByTestId(orderBookValueHeaderId);
 
         expect(screen.getByTestId(ids.SIZE_UNIT_LABEL)).toHaveTextContent(
           'Size (USD)',
@@ -3486,25 +3504,21 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.changeText(screen.getByTestId(ids.SCALE_END_PRICE), '2200');
       fireEvent.press(screen.getByTestId(`${ids.SCALE_TOTAL_ORDERS}-field`));
       fireEvent.changeText(screen.getByTestId(ids.SCALE_TOTAL_ORDERS), '3');
-      await waitFor(
-        () => expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled(),
-        { timeout: TIMEOUT_MS },
+      await waitFor(() =>
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled(),
       );
 
       fireEvent.press(screen.getByTestId(ids.PLACE_ORDER_BUTTON));
 
-      await waitFor(
-        () => {
-          expect(placeOrder).toHaveBeenCalledTimes(1);
-          expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp('value', '');
-          expect(screen.getByTestId(ids.SCALE_START_PRICE)).toHaveProp(
-            'value',
-            '',
-          );
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(placeOrder).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp('value', '');
+        expect(screen.getByTestId(ids.SCALE_START_PRICE)).toHaveProp(
+          'value',
+          '',
+        );
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeDisabled();
+      });
     },
   );
 
@@ -3559,13 +3573,16 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent(sizeInput, 'blur');
 
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
-      await waitFor(() => expect(placeOrderButton).toBeEnabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(placeOrderButton).toBeEnabled());
 
       validateOrder.mockReturnValue(pendingValidation);
-      await new Promise<void>((resolve) => setTimeout(resolve, 1100));
       emitEthPrice(stream);
+
+      // The emitted price re-runs validation through the form's debounce;
+      // wait until the pending read is genuinely in flight on the new price
+      // before asserting the CTA state, so this case exercises the
+      // live-price path and not the already-settled first validation.
+      await waitFor(() => expect(validateOrder).toHaveBeenCalledTimes(2));
 
       await waitFor(() => {
         expect(placeOrderButton).toBeOnTheScreen();
@@ -3748,28 +3765,22 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.changeText(triggerInput, '1000');
 
       // Mid-typing, the form stays quiet rather than judging a half-entered price.
-      await waitFor(
-        () => {
-          expect(
-            screen.queryByTestId(ids.PRICE_CARD_MESSAGE),
-          ).not.toBeOnTheScreen();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(ids.PRICE_CARD_MESSAGE),
+        ).not.toBeOnTheScreen();
+      });
 
       fireEvent(triggerInput, 'blur');
 
       // A stop on the wrong side of mid is advice, not a blocker: the user is
       // told about it and can still place the order.
-      await waitFor(
-        () => {
-          expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
-            strings('perps.order.validation.trigger_must_be_above_mid'),
-          );
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
+          strings('perps.order.validation.trigger_must_be_above_mid'),
+        );
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
+      });
     },
   );
 
@@ -3788,15 +3799,12 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.changeText(triggerInput, '3000');
       fireEvent(triggerInput, 'blur');
 
-      await waitFor(
-        () => {
-          expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
-            strings('perps.order.validation.trigger_must_be_below_mid'),
-          );
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
+          strings('perps.order.validation.trigger_must_be_below_mid'),
+        );
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
+      });
     },
   );
 
@@ -3824,15 +3832,12 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       fireEvent(triggerInput, 'blur');
 
-      await waitFor(
-        () => {
-          expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
-            strings('perps.order.validation.trigger_must_be_below_mid'),
-          );
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
+          strings('perps.order.validation.trigger_must_be_below_mid'),
+        );
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
+      });
     },
   );
 
@@ -3860,15 +3865,12 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       fireEvent(triggerInput, 'blur');
 
-      await waitFor(
-        () => {
-          expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
-            strings('perps.order.validation.trigger_must_be_above_mid'),
-          );
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
+          strings('perps.order.validation.trigger_must_be_above_mid'),
+        );
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled();
+      });
     },
   );
 
@@ -3884,27 +3886,21 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     const triggerInput = await findPriceInput(ids.TRIGGER_PRICE_INPUT);
     const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
 
-    await waitFor(
-      () => {
-        expect(
-          screen.queryByTestId(ids.PRICE_CARD_MESSAGE),
-        ).not.toBeOnTheScreen();
-        expect(placeOrderButton).toBeDisabled();
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId(ids.PRICE_CARD_MESSAGE),
+      ).not.toBeOnTheScreen();
+      expect(placeOrderButton).toBeDisabled();
+    });
 
     fireEvent(triggerInput, 'blur');
 
-    await waitFor(
-      () => {
-        expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
-          strings('perps.order.validation.please_set_a_trigger_price'),
-        );
-        expect(placeOrderButton).toBeDisabled();
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
+        strings('perps.order.validation.please_set_a_trigger_price'),
+      );
+      expect(placeOrderButton).toBeDisabled();
+    });
   });
 
   itForPlatforms(
@@ -3918,8 +3914,6 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(
         await screen.findByTestId(
           PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       );
 
@@ -3932,15 +3926,12 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       fireEvent(limitInput, 'blur');
 
-      await waitFor(
-        () => {
-          expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
-            strings('perps.order.validation.limit_price_required'),
-          );
-          expect(placeOrderButton).toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
+          strings('perps.order.validation.limit_price_required'),
+        );
+        expect(placeOrderButton).toBeDisabled();
+      });
     },
   );
 
@@ -3958,27 +3949,21 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
     fireEvent.changeText(triggerInput, '2600');
 
-    await waitFor(
-      () => {
-        expect(
-          screen.queryByTestId(ids.PRICE_CARD_MESSAGE),
-        ).not.toBeOnTheScreen();
-        expect(placeOrderButton).toBeDisabled();
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId(ids.PRICE_CARD_MESSAGE),
+      ).not.toBeOnTheScreen();
+      expect(placeOrderButton).toBeDisabled();
+    });
 
     fireEvent(limitInput, 'blur');
 
-    await waitFor(
-      () => {
-        expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
-          strings('perps.order.validation.limit_price_required'),
-        );
-        expect(placeOrderButton).toBeDisabled();
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId(ids.PRICE_CARD_MESSAGE)).toHaveTextContent(
+        strings('perps.order.validation.limit_price_required'),
+      );
+      expect(placeOrderButton).toBeDisabled();
+    });
   });
 
   itForPlatforms(
@@ -4007,44 +3992,35 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
       let finalValidation: Promise<unknown> | undefined;
-      await waitFor(
-        () => {
-          const validationCallIndex = validateOrder.mock.calls.findIndex(
-            ([params]) =>
-              params.orderType === 'stop_limit' &&
-              params.triggerPrice === '2600' &&
-              params.price === '2650',
-          );
-          expect(validationCallIndex).toBeGreaterThanOrEqual(0);
-          finalValidation = validateOrder.mock.results[validationCallIndex]
-            ?.value as Promise<unknown>;
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        const validationCallIndex = validateOrder.mock.calls.findIndex(
+          ([params]) =>
+            params.orderType === 'stop_limit' &&
+            params.triggerPrice === '2600' &&
+            params.price === '2650',
+        );
+        expect(validationCallIndex).toBeGreaterThanOrEqual(0);
+        finalValidation = validateOrder.mock.results[validationCallIndex]
+          ?.value as Promise<unknown>;
+      });
       await act(async () => {
         await finalValidation;
       });
-      await waitFor(
-        () => {
-          expect(placeOrderButton).not.toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(placeOrderButton).not.toBeDisabled();
+      });
       fireEvent.press(placeOrderButton);
 
-      await waitFor(
-        () => {
-          expect(placeOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              symbol: 'ETH',
-              orderType: 'stop_limit',
-              triggerPrice: '2600',
-              price: '2650',
-            }),
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(placeOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            symbol: 'ETH',
+            orderType: 'stop_limit',
+            triggerPrice: '2600',
+            price: '2650',
+          }),
+        );
+      });
       expect(placeOrder.mock.calls[0][0]).not.toHaveProperty('takeProfitPrice');
     },
   );
@@ -4076,22 +4052,17 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent(limitInput, 'blur');
 
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
-      await waitFor(() => expect(placeOrderButton).toBeEnabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(placeOrderButton).toBeEnabled());
 
-      await waitFor(
-        () => {
-          const validationCallIndex = validateOrder.mock.calls.findIndex(
-            ([params]) =>
-              params.orderType === 'stop_limit' &&
-              params.triggerPrice === '2600' &&
-              params.price === '2650',
-          );
-          expect(validationCallIndex).toBeGreaterThanOrEqual(0);
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        const validationCallIndex = validateOrder.mock.calls.findIndex(
+          ([params]) =>
+            params.orderType === 'stop_limit' &&
+            params.triggerPrice === '2600' &&
+            params.price === '2650',
+        );
+        expect(validationCallIndex).toBeGreaterThanOrEqual(0);
+      });
       const validationCallIndex = validateOrder.mock.calls.findIndex(
         ([params]) =>
           params.orderType === 'stop_limit' &&
@@ -4102,22 +4073,21 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
         await validateOrder.mock.results[validationCallIndex]?.value;
       });
 
+      const unclassifiedValidationError = 'Final validation failed';
       validateOrder.mockResolvedValueOnce({
         isValid: false,
-        error: 'Final validation failed',
+        error: unclassifiedValidationError,
       });
       fireEvent.press(placeOrderButton);
 
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(`${ids.NOTICE}-validation-0`),
-          ).toHaveTextContent('Final validation failed');
-          expect(placeOrder).not.toHaveBeenCalled();
-          expect(placeOrderButton).toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(`${ids.NOTICE}-validation-0`),
+        ).toHaveTextContent(strings('perps.order.validation.failed'));
+        expect(screen.queryByText(unclassifiedValidationError)).toBeNull();
+        expect(placeOrder).not.toHaveBeenCalled();
+        expect(placeOrderButton).toBeDisabled();
+      });
     },
   );
 
@@ -4142,39 +4112,30 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
     const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
     let finalValidation: Promise<unknown> | undefined;
-    await waitFor(
-      () => {
-        const idx = validateOrder.mock.calls.findIndex(
-          ([params]) =>
-            params.orderType === 'stop_market' &&
-            params.triggerPrice === '2600',
-        );
-        expect(idx).toBeGreaterThanOrEqual(0);
-        finalValidation = validateOrder.mock.results[idx]
-          ?.value as Promise<unknown>;
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      const idx = validateOrder.mock.calls.findIndex(
+        ([params]) =>
+          params.orderType === 'stop_market' && params.triggerPrice === '2600',
+      );
+      expect(idx).toBeGreaterThanOrEqual(0);
+      finalValidation = validateOrder.mock.results[idx]
+        ?.value as Promise<unknown>;
+    });
     await act(async () => {
       await finalValidation;
     });
-    await waitFor(() => expect(placeOrderButton).not.toBeDisabled(), {
-      timeout: TIMEOUT_MS,
-    });
+    await waitFor(() => expect(placeOrderButton).not.toBeDisabled());
     fireEvent.press(placeOrderButton);
 
-    await waitFor(
-      () => {
-        expect(placeOrder).toHaveBeenCalledWith(
-          expect.objectContaining({
-            symbol: 'ETH',
-            orderType: 'stop_market',
-            triggerPrice: '2600',
-          }),
-        );
-      },
-      { timeout: TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(placeOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'ETH',
+          orderType: 'stop_market',
+          triggerPrice: '2600',
+        }),
+      );
+    });
     expect(placeOrder.mock.calls[0][0]).not.toHaveProperty('price');
   });
 
@@ -4205,41 +4166,33 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
       let finalValidation: Promise<unknown> | undefined;
-      await waitFor(
-        () => {
-          const idx = validateOrder.mock.calls.findIndex(
-            ([params]) =>
-              params.orderType === 'take_profit_limit' &&
-              params.triggerPrice === '2600' &&
-              params.price === '2650',
-          );
-          expect(idx).toBeGreaterThanOrEqual(0);
-          finalValidation = validateOrder.mock.results[idx]
-            ?.value as Promise<unknown>;
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        const idx = validateOrder.mock.calls.findIndex(
+          ([params]) =>
+            params.orderType === 'take_profit_limit' &&
+            params.triggerPrice === '2600' &&
+            params.price === '2650',
+        );
+        expect(idx).toBeGreaterThanOrEqual(0);
+        finalValidation = validateOrder.mock.results[idx]
+          ?.value as Promise<unknown>;
+      });
       await act(async () => {
         await finalValidation;
       });
-      await waitFor(() => expect(placeOrderButton).not.toBeDisabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(placeOrderButton).not.toBeDisabled());
       fireEvent.press(placeOrderButton);
 
-      await waitFor(
-        () => {
-          expect(placeOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              symbol: 'ETH',
-              orderType: 'take_profit_limit',
-              triggerPrice: '2600',
-              price: '2650',
-            }),
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(placeOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            symbol: 'ETH',
+            orderType: 'take_profit_limit',
+            triggerPrice: '2600',
+            price: '2650',
+          }),
+        );
+      });
     },
   );
 
@@ -4266,39 +4219,31 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
       let finalValidation: Promise<unknown> | undefined;
-      await waitFor(
-        () => {
-          const idx = validateOrder.mock.calls.findIndex(
-            ([params]) =>
-              params.orderType === 'take_profit_market' &&
-              params.triggerPrice === '2000',
-          );
-          expect(idx).toBeGreaterThanOrEqual(0);
-          finalValidation = validateOrder.mock.results[idx]
-            ?.value as Promise<unknown>;
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        const idx = validateOrder.mock.calls.findIndex(
+          ([params]) =>
+            params.orderType === 'take_profit_market' &&
+            params.triggerPrice === '2000',
+        );
+        expect(idx).toBeGreaterThanOrEqual(0);
+        finalValidation = validateOrder.mock.results[idx]
+          ?.value as Promise<unknown>;
+      });
       await act(async () => {
         await finalValidation;
       });
-      await waitFor(() => expect(placeOrderButton).not.toBeDisabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(placeOrderButton).not.toBeDisabled());
       fireEvent.press(placeOrderButton);
 
-      await waitFor(
-        () => {
-          expect(placeOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              symbol: 'ETH',
-              orderType: 'take_profit_market',
-              triggerPrice: '2000',
-            }),
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(placeOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            symbol: 'ETH',
+            orderType: 'take_profit_market',
+            triggerPrice: '2000',
+          }),
+        );
+      });
       expect(placeOrder.mock.calls[0][0]).not.toHaveProperty('price');
     },
   );
@@ -4314,24 +4259,19 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.changeText(sizeInput, '100');
 
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
-      await waitFor(() => expect(placeOrderButton).not.toBeDisabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(placeOrderButton).not.toBeDisabled());
       fireEvent.press(placeOrderButton);
 
-      await waitFor(
-        () => {
-          expect(placeOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              symbol: 'ETH',
-              orderType: 'twap',
-              twapDuration: 30,
-              twapRandomize: false,
-            }),
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(placeOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            symbol: 'ETH',
+            orderType: 'twap',
+            twapDuration: 30,
+            twapRandomize: false,
+          }),
+        );
+      });
     },
   );
 
@@ -4356,15 +4296,12 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(screen.getByTestId(`${ids.SCALE_TOTAL_ORDERS}-field`));
       fireEvent.changeText(screen.getByTestId(ids.SCALE_TOTAL_ORDERS), '3');
 
-      await waitFor(
-        () => {
-          expect(screen.getByTestId(`${ids.NOTICE}-scale`)).toHaveTextContent(
-            strings('perps.pro_order_form.scale.validation.invalid_range'),
-          );
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(screen.getByTestId(`${ids.NOTICE}-scale`)).toHaveTextContent(
+          strings('perps.pro_order_form.scale.validation.invalid_range'),
+        );
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeDisabled();
+      });
     },
   );
 
@@ -4393,26 +4330,21 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.changeText(screen.getByTestId(ids.SCALE_TOTAL_ORDERS), '3');
 
       const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
-      await waitFor(() => expect(placeOrderButton).not.toBeDisabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(placeOrderButton).not.toBeDisabled());
       fireEvent.press(placeOrderButton);
 
-      await waitFor(
-        () => {
-          expect(placeOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              symbol: 'ETH',
-              orderType: 'scale',
-              scaleMinPrice: '2200',
-              scaleMaxPrice: '2600',
-              scaleNumOrders: 3,
-              scaleSkew: 1,
-            }),
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(placeOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            symbol: 'ETH',
+            orderType: 'scale',
+            scaleMinPrice: '2200',
+            scaleMaxPrice: '2600',
+            scaleNumOrders: 3,
+            scaleSkew: 1,
+          }),
+        );
+      });
     },
   );
 
@@ -4467,15 +4399,11 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
       fireEvent.press(
         await screen.findByTestId(
           PerpsOrderTypeBottomSheetSelectorsIDs.ADVANCED_TAB,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       );
       fireEvent.press(
         await screen.findByTestId(
           PerpsOrderTypeBottomSheetSelectorsIDs.CHASE_OPTION,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       );
 
@@ -4489,15 +4417,12 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
         '0',
       );
 
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(`${ids.NOTICE}-chase-max-distance`),
-          ).toBeOnTheScreen();
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(`${ids.NOTICE}-chase-max-distance`),
+        ).toBeOnTheScreen();
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeDisabled();
+      });
     },
   );
 
@@ -4612,6 +4537,42 @@ describe('PerpsProMarketView header actions', () => {
     fireEvent.press(
       screen.getByTestId(PerpsProMarketViewSelectorsIDs.HEADER_WALLET_BUTTON),
     );
+
+    expect(
+      await screen.findByTestId(PerpsBalanceBottomSheetSelectorsIDs.CONTAINER),
+    ).toBeOnTheScreen();
+  });
+
+  it('badges the wallet button from a critical cross margin ratio and opens the balance sheet', async () => {
+    renderPerpsProMarketView({
+      crossMarginEnabled: true,
+      streamOverrides: {
+        account: createCrossMarginAccountForViews({
+          maintenanceMargin: '800',
+          marginUsed: '800',
+          notional: '2000',
+        }),
+      },
+    });
+
+    const walletButton = await screen.findByTestId(
+      PerpsProMarketViewSelectorsIDs.HEADER_WALLET_BUTTON,
+    );
+
+    expect(walletButton).toHaveProp(
+      'accessibilityLabel',
+      `${strings('perps.market_details.wallet')}, ${strings(
+        'perps.crossMarginSummary.account_ratio',
+      )}`,
+    );
+    expect(
+      screen.getByTestId(
+        `${PerpsProMarketViewSelectorsIDs.HEADER_WALLET_BUTTON}-risk-badge`,
+        { includeHiddenElements: true },
+      ),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(walletButton);
 
     expect(
       await screen.findByTestId(PerpsBalanceBottomSheetSelectorsIDs.CONTAINER),
@@ -4786,9 +4747,7 @@ describe('Pro market order liquidity', () => {
           ? 'perps.slippage.insufficient_depth'
           : 'perps.slippage.cannot_fill',
       );
-      expect(
-        await screen.findByText(message, {}, { timeout: TIMEOUT_MS }),
-      ).toBeOnTheScreen();
+      expect(await screen.findByText(message)).toBeOnTheScreen();
       const submit = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
       expect(submit).toBeDisabled();
       fireEvent.press(submit);
@@ -4797,26 +4756,22 @@ describe('Pro market order liquidity', () => {
       await act(async () => {
         deliver?.(makeBook([level(2500, 1)]));
       });
-      await waitFor(
-        () =>
-          expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).not.toBeDisabled(),
-        { timeout: TIMEOUT_MS },
+      await waitFor(() =>
+        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).not.toBeDisabled(),
       );
       expect(screen.queryByText(message)).not.toBeOnTheScreen();
       await act(async () => {
         fireEvent.press(screen.getByTestId(ids.PLACE_ORDER_BUTTON));
       });
-      await waitFor(
-        () =>
-          expect(placeOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              symbol: 'ETH',
-              isBuy: true,
-              orderType: 'market',
-              usdAmount: '100',
-            }),
-          ),
-        { timeout: TIMEOUT_MS },
+      await waitFor(() =>
+        expect(placeOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            symbol: 'ETH',
+            isBuy: true,
+            orderType: 'market',
+            usdAmount: '100',
+          }),
+        ),
       );
     },
   );
@@ -4832,41 +4787,33 @@ describe('Pro market order liquidity', () => {
     renderFundedProMarket();
     fireEvent.changeText(await findSizeInput(), '100');
     const message = strings('perps.slippage.insufficient_depth');
-    expect(
-      await screen.findByText(message, {}, { timeout: TIMEOUT_MS }),
-    ).toBeOnTheScreen();
+    expect(await screen.findByText(message)).toBeOnTheScreen();
 
     fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
     fireEvent.press(
       await screen.findByTestId(
         PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
-        {},
-        { timeout: TIMEOUT_MS },
       ),
     );
     const limitInput = await findPriceInput(ids.LIMIT_PRICE_INPUT);
     fireEvent.changeText(limitInput, '2500');
     fireEvent(limitInput, 'blur');
 
-    await waitFor(
-      () =>
-        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).not.toBeDisabled(),
-      { timeout: TIMEOUT_MS },
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).not.toBeDisabled(),
     );
     expect(screen.queryByText(message)).not.toBeOnTheScreen();
     await act(async () => {
       fireEvent.press(screen.getByTestId(ids.PLACE_ORDER_BUTTON));
     });
-    await waitFor(
-      () =>
-        expect(placeOrder).toHaveBeenCalledWith(
-          expect.objectContaining({
-            symbol: 'ETH',
-            orderType: 'limit',
-            price: '2500',
-          }),
-        ),
-      { timeout: TIMEOUT_MS },
+    await waitFor(() =>
+      expect(placeOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'ETH',
+          orderType: 'limit',
+          price: '2500',
+        }),
+      ),
     );
   });
 
@@ -4874,10 +4821,8 @@ describe('Pro market order liquidity', () => {
     renderFundedProMarket();
     fireEvent.changeText(await findSizeInput(), '100');
 
-    await waitFor(
-      () =>
-        expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).not.toBeDisabled(),
-      { timeout: TIMEOUT_MS },
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).not.toBeDisabled(),
     );
     expect(
       Engine.context.PerpsController.subscribeToOrderBook,
@@ -4889,6 +4834,584 @@ describe('Pro market order liquidity', () => {
       screen.queryByText(strings('perps.slippage.cannot_fill')),
     ).not.toBeOnTheScreen();
   });
+});
+
+describe('Pro order book size on click', () => {
+  const panelId = PerpsProMarketViewSelectorsIDs.ORDER_BOOK_PANEL;
+  const bidRowId = `${panelId}-bid-row-0`;
+  const settingsApplyId = `${panelId}-config-sheet-apply`;
+  const ladderLevel = (price: string, size: string): OrderBookLevel => ({
+    price,
+    size,
+    total: size,
+    notional: String(Number(price) * Number(size)),
+    totalNotional: String(Number(price) * Number(size)),
+  });
+  let ladderSpy: jest.SpyInstance | undefined;
+  let unwireController: (() => void) | undefined;
+
+  // The ladder streams on its own Hyperliquid socket, not the Engine. Serving
+  // it at that socket wrapper is the transport boundary, like nock for HTTP.
+  const serveLadder = (bid: OrderBookLevel, midPrice = '2500') => {
+    ladderSpy = jest
+      .spyOn(AggregatedOrderBookConnection.prototype, 'subscribe')
+      .mockImplementation(({ callback, onStatusChange }) => {
+        onStatusChange?.('connected');
+        callback({
+          bids: [bid],
+          asks: [],
+          midPrice,
+          spread: '0',
+          spreadPercentage: '0',
+          lastUpdated: Date.now(),
+          maxTotal: bid.size,
+        });
+        return () => undefined;
+      });
+  };
+
+  const renderProBook = (currency: 'usd' | 'base' = 'usd') =>
+    renderPerpsProMarketView({
+      streamOverrides: { account: createFundedAccountForViews('1000') },
+      overrides: {
+        engine: {
+          backgroundState: {
+            PerpsController: {
+              orderBookPreferences: { currency, metric: 'size' },
+              proLayoutPreferences: { orderBookExpanded: true },
+            },
+          },
+        },
+      },
+    });
+
+  const turnOnSizeOnClick = async () => {
+    fireEvent.press(await screen.findByTestId(`${panelId}-grouping-trigger`));
+    fireEvent(
+      await screen.findByTestId(
+        PerpsProMarketViewSelectorsIDs.ORDER_BOOK_SIZE_ON_CLICK_SWITCH,
+      ),
+      'valueChange',
+      true,
+    );
+    fireEvent.press(screen.getByTestId(settingsApplyId));
+    await waitFor(() =>
+      expect(screen.queryByTestId(settingsApplyId)).not.toBeOnTheScreen(),
+    );
+  };
+
+  const tapBid = async () =>
+    fireEvent.press(await screen.findByTestId(bidRowId));
+
+  const placeAndReadOrder = async () => {
+    const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled(),
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(ids.PLACE_ORDER_BUTTON));
+    });
+    await waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(1));
+    return placeOrder.mock.calls[0][0];
+  };
+
+  afterEach(() => {
+    ladderSpy?.mockRestore();
+    ladderSpy = undefined;
+    unwireController?.();
+    unwireController = undefined;
+  });
+
+  it('fills only the price while size on click is off', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    renderProBook();
+    const sizeBefore = (await findSizeInput()).props.value;
+
+    await tapBid();
+
+    const limitInput = await findPriceInput(ids.LIMIT_PRICE_INPUT);
+    await waitFor(() =>
+      expect(limitInput).toHaveProp('value', formatPerpsInput('2490')),
+    );
+    expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp('value', sizeBefore);
+  });
+
+  it('fills the row price and size and places exactly the row size', async () => {
+    // $722.10 at 2,490 would size 0.30 ETH through the USD amount alone.
+    serveLadder(ladderLevel('2490', '0.29'));
+    renderProBook();
+    await findSizeInput();
+    await turnOnSizeOnClick();
+
+    await tapBid();
+
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
+        'value',
+        formatPerpsInput('722.1'),
+      ),
+    );
+    const order = await placeAndReadOrder();
+    expect(order).toEqual(
+      expect.objectContaining({
+        orderType: 'limit',
+        price: '2490',
+        size: '0.29',
+      }),
+    );
+    // Providers re-derive the size from a USD amount, so none is sent.
+    expect(order).not.toHaveProperty('usdAmount');
+  });
+
+  it('shows the row size in coin and places it', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    renderProBook('base');
+    await findSizeInput();
+    await turnOnSizeOnClick();
+
+    await tapBid();
+
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp('value', '0.29'),
+    );
+    const order = await placeAndReadOrder();
+    expect(order).toEqual(
+      expect.objectContaining({ price: '2490', size: '0.29' }),
+    );
+    expect(order).not.toHaveProperty('usdAmount');
+  });
+
+  it('fills the trigger price and size of a stop-market order', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    const { store } = renderProMarketWithTriggeredOrdersFlag(true);
+    unwireController = wirePerpsControllerForStore(store);
+    await findSizeInput();
+    fireEvent.press(
+      await screen.findByTestId(
+        PerpsProMarketViewSelectorsIDs.ORDER_BOOK_EXPAND_BUTTON,
+      ),
+    );
+    await turnOnSizeOnClick();
+    await selectTriggeredOrderType(
+      PerpsOrderTypeBottomSheetSelectorsIDs.STOP_MARKET_OPTION,
+    );
+
+    await tapBid();
+
+    const triggerInput = await findPriceInput(ids.TRIGGER_PRICE_INPUT);
+    await waitFor(() =>
+      expect(triggerInput).toHaveProp('value', formatPerpsInput('2490')),
+    );
+    const order = await placeAndReadOrder();
+    expect(order).toEqual(
+      expect.objectContaining({
+        orderType: 'stop_market',
+        triggerPrice: '2490',
+        size: '0.29',
+      }),
+    );
+    expect(order).not.toHaveProperty('usdAmount');
+  });
+
+  it('fills the limit price and size of a stop-limit order', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    const { store } = renderProMarketWithTriggeredOrdersFlag(true);
+    unwireController = wirePerpsControllerForStore(store);
+    await findSizeInput();
+    fireEvent.press(
+      await screen.findByTestId(
+        PerpsProMarketViewSelectorsIDs.ORDER_BOOK_EXPAND_BUTTON,
+      ),
+    );
+    await turnOnSizeOnClick();
+    await selectTriggeredOrderType(
+      PerpsOrderTypeBottomSheetSelectorsIDs.STOP_LIMIT_OPTION,
+    );
+
+    await tapBid();
+    const triggerInput = await findPriceInput(ids.TRIGGER_PRICE_INPUT);
+    fireEvent.changeText(triggerInput, '2600');
+    fireEvent(triggerInput, 'blur');
+
+    expect(await findPriceInput(ids.LIMIT_PRICE_INPUT)).toHaveProp(
+      'value',
+      formatPerpsInput('2490'),
+    );
+    const order = await placeAndReadOrder();
+    expect(order).toEqual(
+      expect.objectContaining({
+        orderType: 'stop_limit',
+        price: '2490',
+        triggerPrice: '2600',
+        size: '0.29',
+      }),
+    );
+    expect(order).not.toHaveProperty('usdAmount');
+  });
+
+  // A sell stop-limit at 2,400 with its trigger focused takes the 2,490 tap.
+  const tapIntoFocusedStopLimitTrigger = async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    const { store } = renderProMarketWithTriggeredOrdersFlag(true);
+    unwireController = wirePerpsControllerForStore(store);
+    await findSizeInput();
+    fireEvent.press(
+      await screen.findByTestId(
+        PerpsProMarketViewSelectorsIDs.ORDER_BOOK_EXPAND_BUTTON,
+      ),
+    );
+    await turnOnSizeOnClick();
+    await selectTriggeredOrderType(
+      PerpsOrderTypeBottomSheetSelectorsIDs.STOP_LIMIT_OPTION,
+    );
+    fireEvent.press(screen.getByTestId(ids.DIRECTION_SHORT));
+    const limitInput = await findPriceInput(ids.LIMIT_PRICE_INPUT);
+    fireEvent.changeText(limitInput, '2400');
+    fireEvent(limitInput, 'blur');
+    const triggerInput = await findPriceInput(ids.TRIGGER_PRICE_INPUT);
+    fireEvent(triggerInput, 'focus');
+
+    await tapBid();
+
+    await waitFor(() =>
+      expect(triggerInput).toHaveProp('value', formatPerpsInput('2490')),
+    );
+    expect(limitInput).toHaveProp('value', formatPerpsInput('2400'));
+    return triggerInput;
+  };
+
+  it('keeps the row size when the tap fills a focused stop-limit trigger', async () => {
+    await tapIntoFocusedStopLimitTrigger();
+
+    // $722.10 at the 2,400 limit would size 0.31 ETH through the amount alone.
+    const order = await placeAndReadOrder();
+    expect(order).toEqual(
+      expect.objectContaining({
+        orderType: 'stop_limit',
+        isBuy: false,
+        price: '2400',
+        triggerPrice: '2490',
+        size: '0.29',
+      }),
+    );
+    expect(order).not.toHaveProperty('usdAmount');
+  });
+
+  it('sizes from the amount again once the filled trigger changes', async () => {
+    const triggerInput = await tapIntoFocusedStopLimitTrigger();
+
+    fireEvent.changeText(triggerInput, '2480');
+    fireEvent(triggerInput, 'blur');
+
+    expect(await placeAndReadOrder()).toEqual(
+      expect.objectContaining({
+        price: '2400',
+        triggerPrice: '2480',
+        size: '0.31',
+        usdAmount: '722.1',
+      }),
+    );
+  });
+
+  it('keeps the row size when the tap fills a focused Scale start price', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    const { store } = renderProMarketWithScaleFlag(true);
+    unwireController = wirePerpsControllerForStore(store);
+    await findSizeInput();
+    fireEvent.press(
+      await screen.findByTestId(
+        PerpsProMarketViewSelectorsIDs.ORDER_BOOK_EXPAND_BUTTON,
+      ),
+    );
+    await turnOnSizeOnClick();
+    await openScaleOrderForm();
+    fireEvent(screen.getByTestId(ids.SCALE_START_PRICE), 'focus');
+
+    await tapBid();
+
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SCALE_START_PRICE)).toHaveProp(
+        'value',
+        formatPerpsInput('2490'),
+      ),
+    );
+    fireEvent.press(screen.getByTestId(`${ids.SCALE_END_PRICE}-field`));
+    fireEvent.changeText(screen.getByTestId(ids.SCALE_END_PRICE), '2990');
+    fireEvent.press(screen.getByTestId(`${ids.SCALE_TOTAL_ORDERS}-field`));
+    fireEvent.changeText(screen.getByTestId(ids.SCALE_TOTAL_ORDERS), '3');
+
+    // $722.10 over a 2,490 to 2,990 ladder would size 0.27 ETH from the amount.
+    expect(await placeAndReadOrder()).toEqual(
+      expect.objectContaining({
+        orderType: 'scale',
+        scaleMinPrice: '2490',
+        scaleMaxPrice: '2990',
+        scaleNumOrders: 3,
+        size: '0.29',
+      }),
+    );
+  });
+
+  it('keeps the row size when the tap fills a focused Chase distance', async () => {
+    serveLadder(ladderLevel('2400', '0.29'));
+    const { store } = renderChaseProMarket();
+    unwireController = wirePerpsControllerForStore(store);
+    await findSizeInput();
+    fireEvent.press(
+      await screen.findByTestId(
+        PerpsProMarketViewSelectorsIDs.ORDER_BOOK_EXPAND_BUTTON,
+      ),
+    );
+    await turnOnSizeOnClick();
+    await openChaseOrderForm();
+    fireEvent(screen.getByTestId(ids.CHASE_MAX_DISTANCE_INPUT), 'focus');
+
+    await tapBid();
+
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.CHASE_MAX_DISTANCE_INPUT)).toHaveProp(
+        'value',
+        formatPerpsInput('100'),
+      ),
+    );
+    // $696.00 at the 2,500 live price would size 0.28 ETH from the amount.
+    const order = await placeAndReadOrder();
+    expect(order).toEqual(
+      expect.objectContaining({ orderType: 'chase', size: '0.29' }),
+    );
+    expect(order).not.toHaveProperty('usdAmount');
+  });
+
+  // 0.0002 BTC at 49,990 is $9.998, which reads as $10.00 once rounded to cents.
+  it.each(['0.0001', '0.0002'])(
+    'raises a %s BTC row below the market minimum to that minimum',
+    async (rowSize) => {
+      const market = {
+        ...createBtcMarketForViews(),
+        providerId: 'hyperliquid' as const,
+        szDecimals: 5,
+      };
+      serveLadder(ladderLevel('49990', rowSize), '50000');
+      renderPerpsProMarketView({
+        initialParams: { market },
+        streamOverrides: {
+          account: createFundedAccountForViews('1000'),
+          marketData: [market],
+          prices: {
+            BTC: {
+              symbol: 'BTC',
+              price: '50000',
+              markPrice: '50000',
+              percentChange24h: '0',
+              timestamp: Date.now(),
+              isTradable: true,
+            },
+          },
+        },
+        overrides: {
+          engine: {
+            backgroundState: {
+              PerpsController: {
+                proLayoutPreferences: { orderBookExpanded: true },
+              },
+            },
+          },
+        },
+      });
+      await findSizeInput();
+      await turnOnSizeOnClick();
+
+      await tapBid();
+
+      await waitFor(() =>
+        expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
+          'value',
+          formatPerpsInput('10'),
+        ),
+      );
+      expect(await placeAndReadOrder()).toEqual(
+        expect.objectContaining({ price: '49990', usdAmount: '10' }),
+      );
+    },
+  );
+
+  it('caps a row above the margin limit at the maximum size', async () => {
+    // 2 ETH at 2,490 is $4,980, above what $1,000 of margin can open.
+    serveLadder(ladderLevel('2490', '2'));
+    renderProBook();
+    const sizeBefore = (await findSizeInput()).props.value;
+    await turnOnSizeOnClick();
+
+    await tapBid();
+    let filledSize = sizeBefore;
+    await waitFor(() => {
+      filledSize = screen.getByTestId(ids.SIZE_INPUT).props.value;
+      expect(filledSize).not.toBe(sizeBefore);
+    });
+    fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'valueChange', 100);
+    fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'dragEnd', 100);
+
+    // Dragging to MAX at the same price leaves the filled size unchanged.
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
+        'value',
+        filledSize,
+      ),
+    );
+    const order = await placeAndReadOrder();
+    expect(order).toEqual(expect.objectContaining({ price: '2490' }));
+    expect(order.size).not.toBe('2');
+  });
+
+  it('sizes from the amount again once the filled price changes', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    renderProBook();
+    await findSizeInput();
+    await turnOnSizeOnClick();
+    await tapBid();
+    const limitInput = await findPriceInput(ids.LIMIT_PRICE_INPUT);
+    await waitFor(() =>
+      expect(limitInput).toHaveProp('value', formatPerpsInput('2490')),
+    );
+
+    fireEvent.changeText(limitInput, '2400');
+    fireEvent(limitInput, 'blur');
+
+    // $722.10 at 2,400 covers 0.31 ETH; the row's 0.29 no longer applies.
+    expect(await placeAndReadOrder()).toEqual(
+      expect.objectContaining({
+        price: '2400',
+        size: '0.31',
+        usdAmount: '722.1',
+      }),
+    );
+  });
+
+  it('sizes from the amount after the size is typed away and back', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    renderProBook();
+    await findSizeInput();
+    await turnOnSizeOnClick();
+    await tapBid();
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
+        'value',
+        formatPerpsInput('722.1'),
+      ),
+    );
+
+    fireEvent.changeText(screen.getByTestId(ids.SIZE_INPUT), '600');
+    fireEvent(screen.getByTestId(ids.SIZE_INPUT), 'blur');
+    fireEvent.changeText(screen.getByTestId(ids.SIZE_INPUT), '722.1');
+    fireEvent(screen.getByTestId(ids.SIZE_INPUT), 'blur');
+
+    // Typed back to $722.10, the amount sizes the order, not the row's 0.29.
+    expect(await placeAndReadOrder()).toEqual(
+      expect.objectContaining({
+        price: '2490',
+        size: '0.30',
+        usdAmount: '722.1',
+      }),
+    );
+  });
+
+  it('sizes from the amount after the price is changed away and back', async () => {
+    serveLadder(ladderLevel('2490', '0.29'));
+    renderProBook();
+    await findSizeInput();
+    await turnOnSizeOnClick();
+    await tapBid();
+    const limitInput = await findPriceInput(ids.LIMIT_PRICE_INPUT);
+    await waitFor(() =>
+      expect(limitInput).toHaveProp('value', formatPerpsInput('2490')),
+    );
+
+    fireEvent.changeText(limitInput, '2400');
+    fireEvent(limitInput, 'blur');
+    fireEvent.changeText(limitInput, '2490');
+    fireEvent(limitInput, 'blur');
+
+    // Back at 2,490, the amount sizes the order, not the row's 0.29.
+    expect(await placeAndReadOrder()).toEqual(
+      expect.objectContaining({
+        price: '2490',
+        size: '0.30',
+        usdAmount: '722.1',
+      }),
+    );
+  });
+
+  it('sizes a slider preview from the previewed amount after a row fill', async () => {
+    const marginText = () =>
+      within(screen.getByTestId(ids.SUMMARY_MARGIN)).getByText(/^\$/).props
+        .children;
+    serveLadder(ladderLevel('2490', '0.29'));
+    renderProBook();
+    await findSizeInput();
+    await turnOnSizeOnClick();
+    await tapBid();
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
+        'value',
+        formatPerpsInput('722.1'),
+      ),
+    );
+    const filledMargin = marginText();
+
+    fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'valueChange', 50);
+
+    let previewSize = '';
+    let previewMargin = filledMargin;
+    await waitFor(() => {
+      previewSize = screen.getByTestId(ids.SIZE_INPUT).props.value;
+      previewMargin = marginText();
+      expect(previewSize).not.toBe(formatPerpsInput('722.1'));
+      expect(previewMargin).not.toBe(filledMargin);
+    });
+    fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'dragEnd', 50);
+
+    // The preview already showed the size and margin the release commits.
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
+        'value',
+        previewSize,
+      ),
+    );
+    expect(marginText()).toBe(previewMargin);
+  });
+
+  it('fills only the price when the row price is missing', async () => {
+    serveLadder(ladderLevel('', '1.5'));
+    renderProBook();
+    const sizeBefore = (await findSizeInput()).props.value;
+    await turnOnSizeOnClick();
+
+    await tapBid();
+
+    expect(await findPriceInput(ids.LIMIT_PRICE_INPUT)).toHaveProp('value', '');
+    expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp('value', sizeBefore);
+  });
+
+  it.each(['', 'abc', '0'])(
+    'fills only the price when the row size is %p',
+    async (size) => {
+      serveLadder(ladderLevel('2490', size));
+      renderProBook();
+      const sizeBefore = (await findSizeInput()).props.value;
+      await turnOnSizeOnClick();
+
+      await tapBid();
+
+      const limitInput = await findPriceInput(ids.LIMIT_PRICE_INPUT);
+      await waitFor(() =>
+        expect(limitInput).toHaveProp('value', formatPerpsInput('2490')),
+      );
+      expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
+        'value',
+        sizeBefore,
+      );
+    },
+  );
 });
 
 describe('Pro market Lighter limit order take profit and stop loss', () => {
@@ -4920,8 +5443,6 @@ describe('Pro market Lighter limit order take profit and stop loss', () => {
     fireEvent.press(
       await screen.findByTestId(
         PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
-        {},
-        { timeout: TIMEOUT_MS },
       ),
     );
     fireEvent.changeText(await findPriceInput(ids.LIMIT_PRICE_INPUT), '2600');
@@ -4957,5 +5478,248 @@ describe('Pro market Lighter limit order take profit and stop loss', () => {
       ),
     ).toBeOnTheScreen();
     await waitFor(() => expect(submit).toBeDisabled());
+  });
+});
+
+describe('PerpsProMarketView section header button location', () => {
+  const market = createEthMarketForViews();
+
+  const screenViewedEvent = (trackEventSpy: jest.SpyInstance) =>
+    trackEventSpy.mock.calls
+      .map(
+        ([event]) =>
+          event as {
+            name?: string;
+            properties?: Record<string, unknown>;
+          },
+      )
+      .find(
+        (event) =>
+          event.name === MetaMetricsEvents.PERPS_SCREEN_VIEWED.category,
+      );
+
+  it('forwards button_location on Perp Screen Viewed for a section header tap', async () => {
+    const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+
+    try {
+      renderPerpsProMarketView({
+        initialParams: {
+          market,
+          source: 'home_section',
+          button_location: 'perps_section_header',
+        },
+      });
+
+      await waitFor(() => {
+        expect(screenViewedEvent(trackEventSpy)?.properties).toEqual(
+          expect.objectContaining({
+            [PERPS_EVENT_PROPERTY.BUTTON_LOCATION]: 'perps_section_header',
+            source: 'home_section',
+          }),
+        );
+      });
+    } finally {
+      trackEventSpy.mockRestore();
+    }
+  });
+
+  it('omits button_location on Perp Screen Viewed when the route param is absent', async () => {
+    const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+
+    try {
+      renderPerpsProMarketView({
+        initialParams: {
+          market,
+          source: 'home_section',
+        },
+      });
+
+      await waitFor(() => {
+        expect(screenViewedEvent(trackEventSpy)).toEqual(
+          expect.objectContaining({
+            name: MetaMetricsEvents.PERPS_SCREEN_VIEWED.category,
+          }),
+        );
+      });
+
+      expect(screenViewedEvent(trackEventSpy)?.properties).not.toHaveProperty(
+        PERPS_EVENT_PROPERTY.BUTTON_LOCATION,
+      );
+    } finally {
+      trackEventSpy.mockRestore();
+    }
+  });
+});
+
+describe('Pro fee display format', () => {
+  const calculateFees = () =>
+    Engine.context.PerpsController.calculateFees as jest.Mock;
+
+  afterEach(() => {
+    calculateFees().mockReset().mockResolvedValue({});
+  });
+
+  const renderTreatmentProMarket = ({
+    positionSize,
+  }: {
+    positionSize?: string;
+  } = {}) =>
+    renderPerpsProMarketView({
+      streamOverrides: {
+        account: createFundedAccountForViews('10000'),
+        positions: positionSize
+          ? [createLongPositionForViews({ size: positionSize })]
+          : [],
+        orders: [],
+      },
+      overrides: {
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                [FEE_DISPLAY_AB_TEST_KEY]: 'treatment',
+              },
+            },
+          },
+        },
+      },
+    });
+
+  it('renders taker and maker rates for treatment and dollars after reduce-only', async () => {
+    calculateFees().mockImplementation(({ isMaker }: { isMaker: boolean }) =>
+      Promise.resolve(
+        isMaker
+          ? { protocolFeeRate: 0.00015, metamaskFeeRate: 0.00005 }
+          : { protocolFeeRate: 0.00045, metamaskFeeRate: 0.00005 },
+      ),
+    );
+    renderTreatmentProMarket({ positionSize: '-1' });
+    const sizeInput = await findSizeInput();
+    fireEvent.changeText(sizeInput, '120');
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(ids.SUMMARY_FEES_VALUE_TAKER),
+      ).toHaveTextContent('Taker 0.050% /');
+      expect(
+        screen.getByTestId(ids.SUMMARY_FEES_VALUE_MAKER),
+      ).toHaveTextContent('Maker 0.020%');
+    });
+    expect(calculateFees()).toHaveBeenCalledWith(
+      expect.objectContaining({ orderType: 'limit', isMaker: true }),
+    );
+
+    fireEvent.press(screen.getByTestId(ids.REDUCE_ONLY));
+
+    await waitFor(() => {
+      expect(screen.getByTestId(ids.SUMMARY_FEES_VALUE)).toHaveTextContent(
+        '$0.06',
+      );
+    });
+    expect(
+      screen.queryByTestId(ids.SUMMARY_FEES_VALUE_TAKER),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(ids.SUMMARY_FEES_VALUE_MAKER),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps a treatment TWAP order on the dollar fee', async () => {
+    calculateFees().mockImplementation(() =>
+      Promise.resolve({
+        protocolFeeRate: 0.0005,
+        metamaskFeeRate: 0,
+      }),
+    );
+    const { store } = renderProMarketWithTwapFlag(true);
+    const remoteFeatureFlagController = store.getState().engine.backgroundState
+      .RemoteFeatureFlagController as unknown as {
+      remoteFeatureFlags: Record<string, unknown>;
+    };
+    act(() => {
+      syncEngineControllerState(store, 'RemoteFeatureFlagController', {
+        ...remoteFeatureFlagController,
+        remoteFeatureFlags: {
+          ...remoteFeatureFlagController.remoteFeatureFlags,
+          [FEE_DISPLAY_AB_TEST_KEY]: 'treatment',
+        },
+      });
+    });
+    const { sizeInput } = await openTwapOrderForm();
+    calculateFees().mockClear();
+    fireEvent.changeText(sizeInput, '120');
+
+    await waitFor(() => {
+      expect(screen.getByTestId(ids.SUMMARY_FEES_VALUE)).toHaveTextContent(
+        '$0.06',
+      );
+    });
+    expect(
+      screen.queryByTestId(ids.SUMMARY_FEES_VALUE_TAKER),
+    ).not.toBeOnTheScreen();
+    expect(calculateFees()).toHaveBeenCalledWith(
+      expect.objectContaining({ orderType: 'twap' }),
+    );
+    expect(calculateFees()).not.toHaveBeenCalledWith(
+      expect.objectContaining({ orderType: 'limit' }),
+    );
+  });
+});
+
+describeForPlatforms('Pro watch-only account', () => {
+  withWatchOnlyKeyring();
+  withWatchOnlyBuildEnabled();
+
+  it('refuses TWAP termination with the watch-only message and sends no request', async () => {
+    mockTwapOrders([activeTwap]);
+    renderProMarketWithTwapFlag(true, 'hyperliquid', true);
+    await openTwapManagementTab();
+
+    fireEvent.press(
+      await screen.findByTestId(
+        getPerpsProTwapTerminateSelector(
+          getTwapOrderProviderId(activeTwap),
+          activeTwap.orderId,
+        ),
+      ),
+    );
+    fireEvent.press(
+      await screen.findByTestId(
+        PerpsProMarketViewSelectorsIDs.TWAP_TERMINATE_CONFIRM,
+      ),
+    );
+
+    expect(
+      await screen.findByText(strings('watch_only.blocked_message')),
+    ).toBeOnTheScreen();
+    expect(Engine.context.PerpsController.cancelOrder).not.toHaveBeenCalled();
+  });
+
+  it('refuses Chase termination with the watch-only message and sends no request', async () => {
+    jest
+      .mocked(Engine.context.PerpsController.getChaseOrders)
+      .mockResolvedValue([activeChase]);
+    jest.mocked(Engine.context.PerpsController.cancelOrder).mockClear();
+    renderPerpsProMarketView({
+      includeToasts: true,
+      streamOverrides: { account: createFundedAccountForViews('1000') },
+    });
+    await openChaseManagementTab();
+
+    fireEvent.press(
+      await screen.findByTestId(
+        getPerpsProChaseTerminateSelector(
+          'active',
+          'ETH',
+          activeChase.handle,
+          true,
+        ),
+      ),
+    );
+
+    expect(
+      await screen.findByText(strings('watch_only.blocked_message')),
+    ).toBeOnTheScreen();
+    expect(Engine.context.PerpsController.cancelOrder).not.toHaveBeenCalled();
   });
 });

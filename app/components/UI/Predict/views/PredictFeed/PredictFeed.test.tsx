@@ -12,6 +12,7 @@ import {
 } from '../../Predict.testIds';
 import { PREDICT_WIMBLEDON_DEFAULT_QUERY_PARAMS } from '../../constants/flags';
 import { PredictFeedBannerPosition } from '../../constants/feedBanner';
+import Routes from '../../../../../constants/navigation/Routes';
 
 jest.mock('react-native-reanimated', () => {
   const Reanimated = jest.requireActual('react-native-reanimated/mock');
@@ -119,6 +120,27 @@ let mockWimbledonTabFlag = {
 let mockIsFeaturedCarouselEnabled = false;
 let mockIsUpDownEnabled = false;
 let mockIsPredictPortfolioEnabled = false;
+let mockIsPredictBrandRefreshEnabled = false;
+
+jest.mock(
+  '../../../../../selectors/featureFlagController/predictBrandRefresh',
+  () => ({
+    selectPredictBrandRefreshEnabled: 'selectPredictBrandRefreshEnabled',
+  }),
+);
+
+jest.mock(
+  '../../../../../component-library/components-temp/CapsuleGlass',
+  () => {
+    const { View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      default: ({ children }: { children: React.ReactNode }) => (
+        <View testID="capsule">{children}</View>
+      ),
+    };
+  },
+);
 
 jest.mock('react-redux', () => {
   const actualReactRedux = jest.requireActual('react-redux');
@@ -128,7 +150,13 @@ jest.mock('react-redux', () => {
   };
 });
 
+// The venue picker is a PredictNext module with its own view tests.
+jest.mock('../../../PredictNext/venueSelection', () => ({
+  PredictVenueSelectorButton: () => null,
+}));
+
 jest.mock('../../selectors/featureFlags', () => ({
+  ...jest.requireActual('../../selectors/featureFlags'),
   selectPredictFeaturedCarouselEnabledFlag:
     'selectPredictFeaturedCarouselEnabledFlag',
   selectPredictHotTabFlag: 'selectPredictHotTabFlag',
@@ -348,8 +376,11 @@ describe('PredictFeed', () => {
     mockIsFeaturedCarouselEnabled = false;
     mockIsUpDownEnabled = false;
     mockIsPredictPortfolioEnabled = false;
+    mockIsPredictBrandRefreshEnabled = false;
     mockUseSelector.mockImplementation((selector: string) => {
       switch (selector) {
+        case 'selectPredictBrandRefreshEnabled':
+          return mockIsPredictBrandRefreshEnabled;
         case 'selectPredictFeaturedCarouselEnabledFlag':
           return mockIsFeaturedCarouselEnabled;
         case 'selectPredictHotTabFlag':
@@ -510,6 +541,32 @@ describe('PredictFeed', () => {
 
       fireEvent.press(getByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON));
 
+      expect(mockNavigation.goBack).toHaveBeenCalled();
+    });
+
+    it('navigates to the wallet tab when back is pressed from the root', () => {
+      mockNavigation.canGoBack.mockReturnValueOnce(false);
+
+      const { getByTestId } = render(<PredictFeed />);
+
+      fireEvent.press(getByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON));
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+    });
+
+    it('renders header buttons without glass capsules when the brand refresh is off', () => {
+      const { queryByTestId } = render(<PredictFeed />);
+
+      expect(queryByTestId('capsule')).toBeNull();
+    });
+
+    it('renders back and search in glass capsules when the brand refresh is on', () => {
+      mockIsPredictBrandRefreshEnabled = true;
+
+      const { getAllByTestId, getByTestId } = render(<PredictFeed />);
+      fireEvent.press(getByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON));
+
+      expect(getAllByTestId('capsule')).toHaveLength(2);
       expect(mockNavigation.goBack).toHaveBeenCalled();
     });
   });

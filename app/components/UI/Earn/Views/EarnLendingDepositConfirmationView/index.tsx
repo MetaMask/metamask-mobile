@@ -20,8 +20,10 @@ import {
   addCurrencySymbol,
   renderFromTokenMinimalUnit,
 } from '../../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../../util/isCryptoDisplayCurrency';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import { useStyles } from '../../../../hooks/useStyles';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import {
   MetaMetricsEvents,
@@ -53,6 +55,8 @@ import BN from 'bnjs4';
 import { endTrace, trace, TraceName } from '../../../../../util/trace';
 import { EVM_SCOPE } from '../../constants/networks';
 import Logger from '../../../../../util/Logger';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface LendingDepositViewRouteParams {
   token?: TokenI;
@@ -78,8 +82,10 @@ const Steps = {
 };
 
 const EarnLendingDepositConfirmationView = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
   const currentCurrency = useSelector(selectCurrentCurrency);
+  const { formatCurrency } = useFormatters();
   const { params } =
     useRoute<EarnLendingDepositConfirmationViewProps['route']>();
 
@@ -524,7 +530,7 @@ const EarnLendingDepositConfirmationView = () => {
 
   useEffect(() => {
     if (!outputToken) {
-      getTokenSnapshot(
+      void getTokenSnapshot(
         earnToken?.chainId as Hex,
         earnToken?.experience.market?.outputToken?.address as Hex,
       );
@@ -787,7 +793,9 @@ const EarnLendingDepositConfirmationView = () => {
 
   return (
     <View style={styles.pageContainer}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={headerTitle}
         onBack={handleHeaderBackPress}
         backButtonProps={{
@@ -830,10 +838,14 @@ const EarnLendingDepositConfirmationView = () => {
               tokenSnapshot?.token.symbol ||
               '')
           }
-          receiptTokenAmountFiat={addCurrencySymbol(
-            amountFiat,
-            currentCurrency,
-          )}
+          receiptTokenAmountFiat={
+            isCryptoDisplayCurrency(currentCurrency)
+              ? addCurrencySymbol(amountFiat, currentCurrency)
+              : formatCurrency(
+                  Number.parseFloat(amountFiat) || 0,
+                  currentCurrency.toUpperCase(),
+                )
+          }
         />
       </ScrollView>
       <ConfirmationFooter

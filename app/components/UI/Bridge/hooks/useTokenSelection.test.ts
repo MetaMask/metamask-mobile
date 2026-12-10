@@ -92,6 +92,14 @@ jest.mock('../../../../core/Engine/index', () => ({
   },
 }));
 
+const mockUpgradeMoneyAccount = jest.fn((signal: AbortSignal) => ({
+  type: 'upgradeMoneyAccount',
+  signal,
+}));
+jest.mock('../../../../actions/money', () => ({
+  upgradeMoneyAccount: (signal: AbortSignal) => mockUpgradeMoneyAccount(signal),
+}));
+
 jest.mock('../../../../util/networks/customNetworks', () => {
   const actual = jest.requireActual('../../../../util/networks/customNetworks');
 
@@ -102,7 +110,6 @@ jest.mock('../../../../util/networks/customNetworks', () => {
         chainId: '0xa',
         nickname: 'OP',
         rpcUrl: 'https://op-mainnet.infura.io/v3/mock',
-        failoverRpcUrls: [],
         ticker: 'ETH',
         rpcPrefs: {
           blockExplorerUrl: 'https://optimistic.etherscan.io',
@@ -142,7 +149,7 @@ const defaultSelectorState: SelectorState = {
   networkConfigurations: {
     '0x1': { name: 'Ethereum Mainnet' },
     '0xa': { name: 'OP Mainnet' },
-  } as Record<string, unknown>,
+  },
 };
 
 const renderTokenSelectionHook = (
@@ -227,6 +234,52 @@ describe('useTokenSelection', () => {
       const { result } = renderTokenSelectionHook(TokenSelectorType.Source);
 
       expect(result.current.selectedToken).toBe(mockSourceToken);
+    });
+
+    it('upgrades the money account when the selected token is a money token', async () => {
+      const moneyToken = createMockToken({
+        address: '0xmoney',
+        symbol: 'MUSD',
+        isMoneyToken: true,
+      });
+      const { result } = renderTokenSelectionHook(TokenSelectorType.Source, {
+        destToken: mockDestToken,
+      });
+
+      await act(async () => {
+        await result.current.handleTokenPress(moneyToken);
+      });
+
+      expect(mockUpgradeMoneyAccount).toHaveBeenCalledWith(
+        expect.any(AbortSignal),
+      );
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'upgradeMoneyAccount',
+        signal: expect.any(AbortSignal),
+      });
+    });
+
+    it('keeps the money account upgrade alive after the token selector unmounts', async () => {
+      const moneyToken = createMockToken({
+        address: '0xmoney',
+        symbol: 'MUSD',
+        isMoneyToken: true,
+      });
+      const { result, unmount } = renderTokenSelectionHook(
+        TokenSelectorType.Source,
+      );
+
+      await act(async () => {
+        await result.current.handleTokenPress(moneyToken);
+      });
+
+      const signal = mockUpgradeMoneyAccount.mock.calls[0][0];
+      expect(mockGoBack).toHaveBeenCalled();
+      expect(signal.aborted).toBe(false);
+
+      unmount();
+
+      expect(signal.aborted).toBe(false);
     });
 
     it('does not swap when dest network is disabled', async () => {
@@ -412,6 +465,77 @@ describe('useTokenSelection', () => {
       expect(mockDispatch).toHaveBeenCalledWith(setSourceAmount(undefined));
       expect(mockAutoUpdateDestToken).toHaveBeenCalledWith(sameChainToken);
       expect(mockHandleSwitchTokens).not.toHaveBeenCalled();
+    });
+
+    it('swaps when the picked token differs from the other token only by address casing', async () => {
+      const checksummedUsdc = createMockToken({
+        address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+        symbol: 'USDC',
+        chainId: '0x1',
+      });
+      const lowercaseUsdc = createMockToken({
+        ...checksummedUsdc,
+        address: checksummedUsdc.address.toLowerCase(),
+      });
+      const { result } = renderTokenSelectionHook(TokenSelectorType.Dest, {
+        sourceToken: checksummedUsdc,
+      });
+
+      await act(async () => {
+        await result.current.handleTokenPress(lowercaseUsdc);
+      });
+
+      expect(mockHandleSwitchTokens).toHaveBeenCalledWith(mockDestAmount);
+      expect(mockHandleSwitchTokensInner).toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        setDestToken(lowercaseUsdc),
+      );
+    });
+
+    it('selects the Money token as dest instead of swapping when the source is wallet mUSD', async () => {
+      const walletMusd = createMockToken({
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        chainId: '0x1',
+      });
+      const moneyToken = createMockToken({
+        ...walletMusd,
+        isMoneyToken: true,
+      });
+      const { result } = renderTokenSelectionHook(TokenSelectorType.Dest, {
+        sourceToken: walletMusd,
+      });
+
+      await act(async () => {
+        await result.current.handleTokenPress(moneyToken);
+      });
+
+      expect(mockHandleSwitchTokens).not.toHaveBeenCalled();
+      expect(mockDispatch).toHaveBeenCalledWith(setDestToken(moneyToken));
+    });
+
+    it('selects lowercase wallet mUSD as dest instead of swapping when the source is the Money token', async () => {
+      const moneyToken = createMockToken({
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        chainId: '0x1',
+        isMoneyToken: true,
+      });
+      const walletMusd = createMockToken({
+        address: moneyToken.address.toLowerCase(),
+        symbol: 'MUSD',
+        chainId: '0x1',
+      });
+      const { result } = renderTokenSelectionHook(TokenSelectorType.Dest, {
+        sourceToken: moneyToken,
+      });
+
+      await act(async () => {
+        await result.current.handleTokenPress(walletMusd);
+      });
+
+      expect(mockHandleSwitchTokens).not.toHaveBeenCalled();
+      expect(mockDispatch).toHaveBeenCalledWith(setDestToken(walletMusd));
     });
 
     it('falls back to empty network configurations when selector returns undefined', async () => {

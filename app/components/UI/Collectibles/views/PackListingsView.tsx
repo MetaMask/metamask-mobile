@@ -1,0 +1,135 @@
+import React, { useState } from 'react';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import { FlashList } from '@shopify/flash-list';
+import {
+  ButtonIcon,
+  FontWeight,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
+  Text,
+  TextColor,
+  TextFieldSearch,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../locales/i18n';
+import { View } from '../../primitives/View';
+import { collectiblesTestIds } from '../Collectibles.testIds';
+import type { ListedPack } from '../types/packs';
+import { usePacksCatalog } from '../hooks/usePacksCatalog';
+import { useAnnounce } from '../hooks/useAnnounce';
+import { PackCategoryFilter } from '../components/PackCategoryFilter';
+import { PackListingTile } from '../components/PackListingTile';
+import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+
+const keyExtractor = (pack: ListedPack) => pack.code;
+
+export function PackListingsView() {
+  const { packs, categories, isLoading } = usePacksCatalog();
+  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const activeCategoryId = categories.some(
+    (category) => category.id === selectedCategoryId,
+  )
+    ? selectedCategoryId
+    : undefined;
+
+  const visiblePacks = activeCategoryId
+    ? packs.filter((pack) => pack.categoryId === activeCategoryId)
+    : packs;
+
+  const isEmpty = !isLoading && !packs.length;
+
+  useAnnounce(isEmpty, strings('collectibles.packs.empty'));
+
+  const openBuySheet = (pack: ListedPack) =>
+    navigation.navigate(collectiblesRoutes.buySheet, { packType: pack.code });
+
+  const renderItem = ({ item }: { item: ListedPack }) => (
+    <View className="flex-1 px-2 pb-6">
+      <PackListingTile pack={item} onOpenBuy={openBuySheet} />
+    </View>
+  );
+
+  if (isLoading) {
+    return <PackListingsSkeleton />;
+  }
+
+  if (isEmpty) {
+    return (
+      <View
+        className="flex-1 items-center gap-2 px-6 py-10"
+        testID={collectiblesTestIds.packsEmpty}
+      >
+        <Icon
+          name={IconName.Info}
+          size={IconSize.Xl}
+          color={IconColor.IconAlternative}
+        />
+        <Text
+          variant={TextVariant.HeadingSm}
+          fontWeight={FontWeight.Bold}
+          className="text-center"
+        >
+          {strings('collectibles.packs.empty')}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      className="flex-1 gap-2 px-4 pt-2"
+      testID={collectiblesTestIds.packsView}
+    >
+      <TextFieldSearch
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder={strings('collectibles.packs.search_placeholder')}
+        inputAccessibilityLabel={strings(
+          'collectibles.packs.search_placeholder',
+        )}
+        onPressClearButton={() => setSearchQuery('')}
+      />
+
+      <View className="flex-row items-center gap-2">
+        <PackCategoryFilter
+          categories={categories}
+          selectedId={activeCategoryId}
+          onSelect={setSelectedCategoryId}
+        />
+        <ButtonIcon
+          iconName={IconName.Customize}
+          accessibilityLabel={`${strings('collectibles.packs.filter')}, ${strings('collectibles.packs.sort')}`}
+          testID={collectiblesTestIds.packsFilterSortButton}
+        />
+      </View>
+
+      <Text
+        variant={TextVariant.BodyXs}
+        color={TextColor.TextAlternative}
+        testID={collectiblesTestIds.packsFilterSortLine}
+      >
+        {strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.packs.pack_count', {
+            count: visiblePacks.length,
+          }),
+          sort: strings('collectibles.packs.lowest_price'),
+        })}
+      </Text>
+
+      <FlashList
+        data={visiblePacks}
+        numColumns={2}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        testID={collectiblesTestIds.packsGrid}
+      />
+    </View>
+  );
+}

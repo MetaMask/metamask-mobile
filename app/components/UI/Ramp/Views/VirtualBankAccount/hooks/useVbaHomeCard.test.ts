@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import {
   AutorampStatus,
   type AutorampAccount,
@@ -15,9 +15,14 @@ import type {
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
+import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
+import { selectBasicFunctionalityEnabled } from '../../../../../../selectors/settings';
 import {
   selectRampsControllerState,
   selectSelectedVbaWalletAddress,
+  selectUsableVbaAutoramp,
 } from '../../../../../../selectors/rampsController';
 import {
   selectKycProviderFlowStatus,
@@ -26,10 +31,18 @@ import {
 import { useVbaEligibility, type VbaEligibility } from './useVbaEligibility';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { hasAcceptedVbaVendorTerms } from '../vbaVendorTermsStorage';
+import {
+  hasViewedVbaAccountDetails,
+  subscribeVbaAccountDetailsViewed,
+} from '../vbaAccountDetailsViewedStorage';
 import { getVbaKycStatusOverride } from '../vbaDevOverrides';
+import { VBA_KYC_VENDOR } from '../constants';
+import { shouldShowVbaSplashForState } from './useVbaOnboardingRouting';
 import {
   getVbaHomeCard,
+  resetVbaAccountDiscoveryForTests,
   shouldRefreshKycSessionOnFocus,
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
   type VbaHomeCardInputs,
@@ -42,6 +55,7 @@ jest.mock('../../../../../../core/Engine', () => ({
     context: {
       KycController: {
         fetchSessionStatusOnce: jest.fn(),
+        getSessionStatusForVendor: jest.fn(),
         refreshSessionStatus: jest.fn(),
         startSessionStatusPolling: jest.fn(),
         clearState: jest.fn(),
@@ -57,9 +71,19 @@ jest.mock('../../../../../../core/Engine', () => ({
 }));
 jest.mock('../../../../../../selectors/rampsController');
 jest.mock('../../../../../../selectors/kycController');
+jest.mock('../../../../../../selectors/keyringController');
+jest.mock('../../../../../../selectors/identity');
+jest.mock('../../../../../../selectors/settings');
+jest.mock('./useVbaOnboardingRouting', () => ({
+  shouldShowVbaSplashForState: jest.fn(),
+}));
 jest.mock('./useVbaEligibility');
 jest.mock('../../../../../../hooks/useNetworkTier');
 jest.mock('../vbaVendorTermsStorage');
+jest.mock('../vbaAccountDetailsViewedStorage', () => ({
+  hasViewedVbaAccountDetails: jest.fn(),
+  subscribeVbaAccountDetailsViewed: jest.fn(),
+}));
 jest.mock('../vbaDevOverrides', () => ({
   ...jest.requireActual('../vbaDevOverrides'),
   getVbaKycStatusOverride: jest.fn(),
@@ -69,16 +93,31 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const mockUseSelector = jest.mocked(useSelector);
+const mockUseStore = jest.mocked(useStore);
+const mockSelectIsUnlocked = jest.mocked(selectIsUnlocked);
+const mockSelectIsSignedIn = jest.mocked(selectIsSignedIn);
+const mockSelectBasicFunctionalityEnabled = jest.mocked(
+  selectBasicFunctionalityEnabled,
+);
+const mockShouldShowVbaSplashForState = jest.mocked(
+  shouldShowVbaSplashForState,
+);
 const mockUseVbaEligibility = jest.mocked(useVbaEligibility);
 const mockSelectSelectedVbaWalletAddress = jest.mocked(
   selectSelectedVbaWalletAddress,
 );
 const mockSelectRampsControllerState = jest.mocked(selectRampsControllerState);
+const mockSelectUsableVbaAutoramp = jest.mocked(selectUsableVbaAutoramp);
 const mockSelectKycSessionStatus = jest.mocked(selectKycSessionStatus);
 const mockSelectKycProviderFlowStatus = jest.mocked(
   selectKycProviderFlowStatus,
 );
 const mockHasAcceptedVbaVendorTerms = jest.mocked(hasAcceptedVbaVendorTerms);
+const mockHasViewedVbaAccountDetails = jest.mocked(hasViewedVbaAccountDetails);
+const mockSubscribeVbaAccountDetailsViewed = jest.mocked(
+  subscribeVbaAccountDetailsViewed,
+);
+const mockUnsubscribeDetailsViewed = jest.fn();
 const mockGetVbaKycStatusOverride = jest.mocked(getVbaKycStatusOverride);
 const mockUseFocusEffect = useFocusEffect as jest.MockedFunction<
   typeof useFocusEffect
@@ -88,6 +127,9 @@ const mockHydrateVbaOnboarding = jest.mocked(
 );
 const mockFetchSessionStatusOnce = jest.mocked(
   Engine.context.KycController.fetchSessionStatusOnce,
+);
+const mockGetSessionStatusForVendor = jest.mocked(
+  Engine.context.KycController.getSessionStatusForVendor,
 );
 const mockClearState = jest.mocked(Engine.context.KycController.clearState);
 const mockRefreshSessionStatus = jest.mocked(
@@ -110,6 +152,7 @@ const makeEligibility = (
   isRegionEligible: true,
   isDevBypassEnabled: false,
   location: 'BR',
+  market: undefined,
   ...overrides,
 });
 
@@ -154,8 +197,10 @@ const baseInputs: VbaHomeCardInputs = {
   sessionStatus: null,
   providerFlowStatus: 'not_started',
   hasAcceptedVendorTerms: false,
+  hasViewedAccountDetails: false,
   autoramps: [],
   walletRegistrations: [],
+  hasUsableAutoramp: false,
 };
 
 describe('getVbaHomeCard', () => {
@@ -188,7 +233,7 @@ describe('getVbaHomeCard', () => {
     expect(card).toEqual({ type: 'none' });
   });
 
-  it('renders account_is_ready for an approved session with a usable autoramp (decision rule 3)', () => {
+  it('renders account_is_ready for an approved session with a usable autoramp (decision rule 2 wins over identity_verified)', () => {
     const card = getVbaHomeCard({
       ...baseInputs,
       sessionStatus: makeSession({
@@ -196,6 +241,7 @@ describe('getVbaHomeCard', () => {
         kycStatus: 'approved',
       }),
       autoramps: [makeAutoramp()],
+      hasUsableAutoramp: true,
     });
 
     expect(card).toEqual({ type: 'account_is_ready' });
@@ -272,7 +318,7 @@ describe('getVbaHomeCard', () => {
     expect(active).toEqual({ type: 'none' });
   });
 
-  it('renders account_is_ready for an approved session while no usable autoramp exists (decision rule 3)', () => {
+  it('renders identity_verified for an approved session while no usable autoramp exists (decision rule 3)', () => {
     const card = getVbaHomeCard({
       ...baseInputs,
       sessionStatus: makeSession({
@@ -281,11 +327,27 @@ describe('getVbaHomeCard', () => {
       }),
     });
 
-    expect(card).toEqual({ type: 'account_is_ready' });
+    expect(card).toEqual({ type: 'identity_verified' });
+  });
+
+  it('renders identity_verified for an approved session with no autoramp at all, even with terms and a submitted flow', () => {
+    const card = getVbaHomeCard({
+      ...baseInputs,
+      hasAcceptedVendorTerms: true,
+      providerFlowStatus: 'submitted',
+      autoramps: [],
+      hasUsableAutoramp: false,
+      sessionStatus: makeSession({
+        finalStatus: 'approved',
+        kycStatus: 'approved',
+      }),
+    });
+
+    expect(card).toEqual({ type: 'identity_verified' });
   });
 
   it.each([AutorampStatus.Rejected, AutorampStatus.Cancelled])(
-    'renders account_is_ready for an approved session whose only autoramp is %s (decision rule 3)',
+    'renders identity_verified for an approved session whose only autoramp is %s (decision rule 3)',
     (status) => {
       const card = getVbaHomeCard({
         ...baseInputs,
@@ -296,24 +358,23 @@ describe('getVbaHomeCard', () => {
         autoramps: [makeAutoramp({ status })],
       });
 
-      expect(card).toEqual({ type: 'account_is_ready' });
+      expect(card).toEqual({ type: 'identity_verified' });
     },
   );
 
-  it('renders account_is_ready when only kycStatus is approved (relay approval counts)', () => {
+  it('renders kyc_pending when only the relay kycStatus is approved', () => {
     const card = getVbaHomeCard({
       ...baseInputs,
       sessionStatus: makeSession({
         finalStatus: 'pending',
         kycStatus: 'approved',
       }),
-      autoramps: [makeAutoramp()],
     });
 
-    expect(card).toEqual({ type: 'account_is_ready' });
+    expect(card).toEqual({ type: 'kyc_pending' });
   });
 
-  it('renders the kyc_decision stub when finalStatus is rejected (decision rule 5)', () => {
+  it('renders the terminal kyc_decision card when finalStatus is rejected', () => {
     const card = getVbaHomeCard({
       ...baseInputs,
       sessionStatus: makeSession({
@@ -326,7 +387,7 @@ describe('getVbaHomeCard', () => {
     expect(card).toEqual({ type: 'kyc_decision' });
   });
 
-  it('renders the kyc_decision stub when finalStatus is retry (decision rule 5)', () => {
+  it('renders the kyc_retry card when finalStatus is retry', () => {
     const card = getVbaHomeCard({
       ...baseInputs,
       sessionStatus: makeSession({
@@ -335,7 +396,7 @@ describe('getVbaHomeCard', () => {
       }),
     });
 
-    expect(card).toEqual({ type: 'kyc_decision' });
+    expect(card).toEqual({ type: 'kyc_retry' });
   });
 
   it('renders kyc_pending when the relay kycStatus is pending (decision rule 5)', () => {
@@ -437,6 +498,138 @@ describe('getVbaHomeCard', () => {
 
     expect(card).toEqual({ type: 'none' });
   });
+
+  it('bypasses the eligibility guard when a usable autoramp exists', () => {
+    const card = getVbaHomeCard({
+      ...baseInputs,
+      isEligible: false,
+      isEligibilityLoading: true,
+      hasUsableAutoramp: true,
+      sessionStatus: makeSession({
+        finalStatus: 'approved',
+        kycStatus: 'approved',
+      }),
+    });
+
+    expect(card).toEqual({ type: 'account_is_ready' });
+  });
+
+  it.each(['rejected', 'retry'] as const)(
+    'renders account_is_ready over a stale %s session when a usable autoramp exists',
+    (finalStatus) => {
+      const card = getVbaHomeCard({
+        ...baseInputs,
+        hasUsableAutoramp: true,
+        hasAcceptedVendorTerms: true,
+        sessionStatus: makeSession({ finalStatus, kycStatus: finalStatus }),
+      });
+
+      expect(card).toEqual({ type: 'account_is_ready' });
+    },
+  );
+
+  it('renders account_is_ready via the grandfather rule when every session-based rule fails', () => {
+    // No session, terms, or registration (rules 2 and 6 fail), but a usable
+    // autoramp exists on the Money account.
+    const card = getVbaHomeCard({
+      ...baseInputs,
+      hasUsableAutoramp: true,
+      autoramps: [makeAutoramp({ status: AutorampStatus.Rejected })],
+    });
+
+    expect(card).toEqual({ type: 'account_is_ready' });
+  });
+
+  it.each([
+    ['viewed', true],
+    ['still loading', null],
+  ] as const)(
+    'renders no card for a usable autoramp once its details are %s',
+    (_label, hasViewedAccountDetails) => {
+      const card = getVbaHomeCard({
+        ...baseInputs,
+        hasUsableAutoramp: true,
+        hasViewedAccountDetails,
+        sessionStatus: makeSession({
+          finalStatus: 'approved',
+          kycStatus: 'approved',
+        }),
+      });
+
+      expect(card).toEqual({ type: 'none' });
+    },
+  );
+
+  it('ignores the details-viewed flag for an approved session without a usable autoramp', () => {
+    // Its CTA is how the account gets (re)created, so the flag must not hide
+    // it. Compared against the not-viewed result so this holds whichever card
+    // the session rules pick for that state.
+    const approvedWithoutAccount = {
+      ...baseInputs,
+      sessionStatus: makeSession({
+        finalStatus: 'approved',
+        kycStatus: 'approved',
+      }),
+    };
+    const notViewedCard = getVbaHomeCard({
+      ...approvedWithoutAccount,
+      hasViewedAccountDetails: false,
+    });
+
+    expect(notViewedCard).not.toEqual({ type: 'none' });
+    for (const hasViewedAccountDetails of [true, null]) {
+      expect(
+        getVbaHomeCard({ ...approvedWithoutAccount, hasViewedAccountDetails }),
+      ).toEqual(notViewedCard);
+    }
+  });
+
+  it.each([
+    ['get_started', {}],
+    ['kyc_pending', { sessionStatus: makeSession() }],
+    ['finish_verification', { hasAcceptedVendorTerms: true }],
+    [
+      'kyc_decision',
+      {
+        sessionStatus: makeSession({
+          finalStatus: 'rejected',
+          kycStatus: 'rejected',
+        }),
+      },
+    ],
+    [
+      'kyc_retry',
+      {
+        sessionStatus: makeSession({
+          finalStatus: 'retry',
+          kycStatus: 'retry',
+        }),
+      },
+    ],
+  ] as const)(
+    'leaves %s unchanged whatever the details-viewed flag says',
+    (type, overrides) => {
+      for (const hasViewedAccountDetails of [true, false, null]) {
+        expect(
+          getVbaHomeCard({
+            ...baseInputs,
+            ...overrides,
+            hasViewedAccountDetails,
+          }),
+        ).toEqual({ type });
+      }
+    },
+  );
+
+  it('still renders no card when there is no usable autoramp and no rule matches', () => {
+    const card = getVbaHomeCard({
+      ...baseInputs,
+      hasUsableAutoramp: false,
+      autoramps: [makeAutoramp({ status: AutorampStatus.Rejected })],
+    });
+
+    expect(card).toEqual({ type: 'none' });
+  });
 });
 
 describe('shouldRefreshKycSessionOnFocus', () => {
@@ -467,6 +660,7 @@ describe('useVbaHomeCard', () => {
     providerFlowStatus = 'not_started',
     autoramps = [],
     walletRegistrations = [],
+    hasUsableAutoramp = false,
   }: {
     eligibility?: Partial<VbaEligibility>;
     walletAddress?: string | null;
@@ -474,6 +668,7 @@ describe('useVbaHomeCard', () => {
     providerFlowStatus?: KycProviderFlowStatus;
     autoramps?: AutorampAccount[];
     walletRegistrations?: MoneyAccountWalletRegistration[];
+    hasUsableAutoramp?: boolean;
   } = {}) => {
     mockUseVbaEligibility.mockReturnValue(makeEligibility(eligibility));
     mockSelectSelectedVbaWalletAddress.mockReturnValue(walletAddress);
@@ -483,7 +678,11 @@ describe('useVbaHomeCard', () => {
       autoramps,
       moneyAccountWalletRegistrations: walletRegistrations,
     } as RampsControllerState);
+    mockSelectUsableVbaAutoramp.mockReturnValue(
+      hasUsableAutoramp ? makeAutoramp() : undefined,
+    );
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
+    mockHasViewedVbaAccountDetails.mockResolvedValue(false);
   };
 
   beforeEach(() => {
@@ -493,27 +692,37 @@ describe('useVbaHomeCard', () => {
       selector(undefined as never),
     );
     mockHydrateVbaOnboarding.mockResolvedValue({} as VbaOnboardingSnapshot);
+    mockSubscribeVbaAccountDetailsViewed.mockReturnValue(
+      mockUnsubscribeDetailsViewed,
+    );
   });
 
-  it('does not hit the network on load', () => {
+  it('does not hit the network on load', async () => {
     setupSelectors();
 
     renderHook(() => useVbaHomeCard());
+    // Let the local storage reads settle so their state updates stay in act().
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     expect(mockHydrateVbaOnboarding).not.toHaveBeenCalled();
   });
 
-  it('resolves the card from Redux state', () => {
+  it('resolves the card from Redux state', async () => {
     setupSelectors({
       sessionStatus: makeSession(),
     });
 
     const { result } = renderHook(() => useVbaHomeCard());
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     expect(result.current).toEqual({ type: 'kyc_pending' });
   });
 
-  it('honors the dev KYC status override for the card decision', () => {
+  it('honors the dev KYC status override for the card decision', async () => {
     mockGetVbaKycStatusOverride.mockReturnValue('rejected');
     setupSelectors({
       sessionStatus: makeSession({
@@ -523,8 +732,28 @@ describe('useVbaHomeCard', () => {
     });
 
     const { result } = renderHook(() => useVbaHomeCard());
+    await act(async () => {
+      await Promise.resolve();
+    });
 
     expect(result.current).toEqual({ type: 'kyc_decision' });
+  });
+
+  it('honors a retry dev KYC status override as the needs-more-info card', async () => {
+    mockGetVbaKycStatusOverride.mockReturnValue('retry');
+    setupSelectors({
+      sessionStatus: makeSession({
+        finalStatus: 'pending',
+        kycStatus: 'new',
+      }),
+    });
+
+    const { result } = renderHook(() => useVbaHomeCard());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current).toEqual({ type: 'kyc_retry' });
   });
 
   it('treats local vendor terms as not accepted while loading, then flips once accepted', async () => {
@@ -588,6 +817,134 @@ describe('useVbaHomeCard', () => {
       2,
       OTHER_WALLET,
     );
+  });
+
+  describe('account details viewed flag', () => {
+    const readyAccount = {
+      hasUsableAutoramp: true,
+      sessionStatus: makeSession({
+        finalStatus: 'approved',
+        kycStatus: 'approved',
+      }),
+    };
+
+    it('hides account_is_ready while the flag loads, then shows it when details were never viewed', async () => {
+      setupSelectors(readyAccount);
+      let resolveViewed: (viewed: boolean) => void = () => undefined;
+      mockHasViewedVbaAccountDetails.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveViewed = resolve;
+          }),
+      );
+
+      const { result } = renderHook(() => useVbaHomeCard());
+      expect(result.current).toEqual({ type: 'none' });
+
+      await act(async () => {
+        resolveViewed(false);
+      });
+
+      expect(result.current).toEqual({ type: 'account_is_ready' });
+      expect(mockHasViewedVbaAccountDetails).toHaveBeenCalledWith(WALLET);
+    });
+
+    it('keeps account_is_ready hidden when details were already viewed', async () => {
+      setupSelectors(readyAccount);
+      mockHasViewedVbaAccountDetails.mockResolvedValue(true);
+
+      const { result } = renderHook(() => useVbaHomeCard());
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(result.current).toEqual({ type: 'none' });
+    });
+
+    it('falls back to showing account_is_ready when the flag read fails', async () => {
+      setupSelectors(readyAccount);
+      mockHasViewedVbaAccountDetails.mockRejectedValue(new Error('read'));
+      const loggerSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      const { result } = renderHook(() => useVbaHomeCard());
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(result.current).toEqual({ type: 'account_is_ready' });
+      expect(loggerSpy).toHaveBeenCalled();
+      loggerSpy.mockRestore();
+    });
+
+    it('hides account_is_ready as soon as the details screen records this wallet', async () => {
+      setupSelectors(readyAccount);
+      const { result } = renderHook(() => useVbaHomeCard());
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(result.current).toEqual({ type: 'account_is_ready' });
+
+      const listener = mockSubscribeVbaAccountDetailsViewed.mock.calls[0][0];
+      act(() => {
+        listener(OTHER_WALLET.toLowerCase());
+      });
+      expect(result.current).toEqual({ type: 'account_is_ready' });
+
+      act(() => {
+        listener(WALLET.toLowerCase());
+      });
+      expect(result.current).toEqual({ type: 'none' });
+    });
+
+    it('lets a mark that lands mid-read win over a stale not-viewed read', async () => {
+      setupSelectors(readyAccount);
+      let resolveViewed: (viewed: boolean) => void = () => undefined;
+      mockHasViewedVbaAccountDetails.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveViewed = resolve;
+          }),
+      );
+      const { result } = renderHook(() => useVbaHomeCard());
+      const listener = mockSubscribeVbaAccountDetailsViewed.mock.calls[0][0];
+
+      act(() => {
+        listener(WALLET.toLowerCase());
+      });
+      await act(async () => {
+        resolveViewed(false);
+      });
+
+      expect(result.current).toEqual({ type: 'none' });
+    });
+
+    it('re-reads the flag per wallet and unsubscribes from the previous one', async () => {
+      setupSelectors(readyAccount);
+      mockHasViewedVbaAccountDetails
+        .mockResolvedValueOnce(true) // WALLET
+        .mockResolvedValueOnce(false); // OTHER_WALLET
+
+      const { result, rerender } = renderHook(() => useVbaHomeCard());
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(result.current).toEqual({ type: 'none' });
+
+      mockSelectSelectedVbaWalletAddress.mockReturnValue(OTHER_WALLET);
+      rerender();
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(result.current).toEqual({ type: 'account_is_ready' });
+      expect(mockHasViewedVbaAccountDetails).toHaveBeenNthCalledWith(
+        2,
+        OTHER_WALLET,
+      );
+      expect(mockUnsubscribeDetailsViewed).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
@@ -884,5 +1241,304 @@ describe('useVbaHomeCardRefresh', () => {
     focusCallback();
     expect(mockFetchSessionStatusOnce).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
+  });
+});
+
+describe('useVbaAccountDiscovery', () => {
+  let storedFocusCallback: (() => undefined | (() => void)) | undefined;
+  let storedCleanup: (() => void) | undefined;
+  let isFocused = false;
+  const mockDispatch = jest.fn();
+  const mockGetState = jest.fn();
+
+  const focusCallback = (): void => {
+    isFocused = true;
+    const cleanup = storedFocusCallback?.();
+    storedCleanup = typeof cleanup === 'function' ? cleanup : undefined;
+  };
+
+  const blurCallback = (): void => {
+    isFocused = false;
+    storedCleanup?.();
+    storedCleanup = undefined;
+  };
+
+  const setupDiscovery = ({
+    isEligible = true,
+    walletAddress = WALLET,
+    isUnlocked = true,
+    isSignedIn = true,
+    isBasicFunctionalityEnabled = true,
+    shouldShowSplash = true,
+  }: {
+    isEligible?: boolean;
+    walletAddress?: string | null;
+    isUnlocked?: boolean;
+    isSignedIn?: boolean;
+    isBasicFunctionalityEnabled?: boolean;
+    shouldShowSplash?: boolean;
+  } = {}): void => {
+    mockUseVbaEligibility.mockReturnValue(makeEligibility({ isEligible }));
+    mockSelectSelectedVbaWalletAddress.mockReturnValue(walletAddress);
+    mockSelectIsUnlocked.mockReturnValue(isUnlocked);
+    mockSelectIsSignedIn.mockReturnValue(isSignedIn);
+    mockSelectBasicFunctionalityEnabled.mockReturnValue(
+      isBasicFunctionalityEnabled,
+    );
+    mockShouldShowVbaSplashForState.mockReturnValue(shouldShowSplash);
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetVbaAccountDiscoveryForTests();
+    storedFocusCallback = undefined;
+    storedCleanup = undefined;
+    isFocused = false;
+    mockGetState.mockReturnValue({ stateMarker: 'test-store' });
+    mockUseStore.mockReturnValue({
+      getState: mockGetState,
+      dispatch: mockDispatch,
+    } as unknown as ReturnType<typeof useStore>);
+    mockUseSelector.mockImplementation((selector) => selector({}));
+    mockUseFocusEffect.mockImplementation((callback) => {
+      const next = callback as () => undefined | (() => void);
+      const changed = storedFocusCallback !== next;
+      storedFocusCallback = next;
+      if (changed && isFocused) {
+        storedCleanup?.();
+        const cleanup = next();
+        storedCleanup = typeof cleanup === 'function' ? cleanup : undefined;
+      }
+    });
+    mockUseNetworkTier.mockReturnValue(null);
+    mockGetSessionStatusForVendor.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    resetVbaAccountDiscoveryForTests();
+  });
+
+  it('does not query during initial render before focus', () => {
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+  });
+
+  it('dispatches setVbaSplashSeen(true) when all gates pass and a session exists', async () => {
+    setupDiscovery();
+    mockGetSessionStatusForVendor.mockResolvedValue(makeSession());
+
+    renderHook(() => useVbaAccountDiscovery());
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledWith(VBA_KYC_VENDOR);
+    expect(mockShouldShowVbaSplashForState).toHaveBeenCalledWith({
+      stateMarker: 'test-store',
+    });
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it.each([
+    ['ineligible', { isEligible: false }],
+    ['no selected wallet', { walletAddress: null }],
+    ['locked', { isUnlocked: false }],
+    ['signed out', { isSignedIn: false }],
+    ['Basic Functionality off', { isBasicFunctionalityEnabled: false }],
+    ['splash already seen', { shouldShowSplash: false }],
+  ])('skips the lookup when %s', (_label, overrides) => {
+    setupDiscovery(overrides);
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it('skips the lookup when the network tier is NONE', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+  });
+
+  it('remembers a null result per wallet regardless of casing and does not resend on repeat focus', async () => {
+    setupDiscovery({ walletAddress: WALLET });
+    mockGetSessionStatusForVendor.mockResolvedValue(null);
+
+    const { rerender } = renderHook(() => useVbaAccountDiscovery());
+    await act(async () => {
+      focusCallback();
+    });
+    blurCallback();
+    mockSelectSelectedVbaWalletAddress.mockReturnValue(WALLET.toLowerCase());
+    rerender();
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).not.toHaveBeenCalled();
+
+    // A different wallet is not suppressed by the first wallet's 404.
+    mockSelectSelectedVbaWalletAddress.mockReturnValue(OTHER_WALLET);
+    await act(async () => {
+      rerender();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing without logging Logger.error when the lookup rejects and retries next focus', async () => {
+    const errorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    setupDiscovery();
+    mockGetSessionStatusForVendor
+      .mockRejectedValueOnce(new Error('transient 503'))
+      .mockResolvedValueOnce(makeSession());
+
+    renderHook(() => useVbaAccountDiscovery());
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+
+    await act(async () => {
+      blurCallback();
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(2);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+    errorSpy.mockRestore();
+  });
+
+  it('shares one in-flight request per wallet across overlapping focuses', async () => {
+    let resolveSession!: (value: KycSessionStatus | null) => void;
+    mockGetSessionStatusForVendor.mockReturnValue(
+      new Promise<KycSessionStatus | null>((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+    blurCallback();
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSession(makeSession());
+    });
+
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('cancels side effects when cleaned up before the request settles', async () => {
+    let resolveSession!: (value: KycSessionStatus | null) => void;
+    mockGetSessionStatusForVendor.mockReturnValue(
+      new Promise<KycSessionStatus | null>((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+    blurCallback();
+
+    await act(async () => {
+      resolveSession(makeSession());
+    });
+
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it('retries on the next focus when a null lookup is cancelled before settling', async () => {
+    let resolveFirst!: (value: KycSessionStatus | null) => void;
+    mockGetSessionStatusForVendor
+      .mockReturnValueOnce(
+        new Promise<KycSessionStatus | null>((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(makeSession());
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+    blurCallback();
+
+    await act(async () => {
+      resolveFirst(null);
+    });
+
+    expect(mockDispatch).not.toHaveBeenCalled();
+
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(2);
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('runs once sign-in finishes while Money home is already focused', async () => {
+    setupDiscovery({ isSignedIn: false });
+    mockGetSessionStatusForVendor.mockResolvedValue(makeSession());
+
+    const { rerender } = renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+
+    mockSelectIsSignedIn.mockReturnValue(true);
+    await act(async () => {
+      rerender();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('waits for the next focus after network recovery instead of refiring mid-focus', async () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    setupDiscovery();
+    mockGetSessionStatusForVendor.mockResolvedValue(makeSession());
+
+    const { rerender } = renderHook(() => useVbaAccountDiscovery());
+    const callbackBefore = storedFocusCallback;
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+
+    mockUseNetworkTier.mockReturnValue(null);
+    rerender();
+
+    expect(storedFocusCallback).toBe(callbackBefore);
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
   });
 });

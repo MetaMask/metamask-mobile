@@ -571,6 +571,35 @@ class TestSnaps {
     }
   }
 
+  /**
+   * Opens the Dialog Snap custom sheet. Retries the WebView button when the
+   * first CDP/native tap is swallowed (Custom Dialog never appears).
+   */
+  async openCustomDialog(): Promise<void> {
+    await Utilities.executeWithRetry(
+      async () => {
+        if (
+          await Utilities.isElementVisible(
+            Matchers.getElementByText(/^Custom Dialog$/i),
+            1_000,
+          )
+        ) {
+          return;
+        }
+        await this.tapButton('sendCustomButton');
+        await Assertions.expectTextDisplayed('Custom Dialog', {
+          timeout: 5_000,
+          description: 'Custom Dialog heading',
+        });
+      },
+      {
+        timeout: 30_000,
+        interval: 1_000,
+        description: 'open Custom Dialog from test-snaps',
+      },
+    );
+  }
+
   async fillCustomDialogInput(text: string) {
     const input = resolve({
       androidAppiumTestID: SnapUIInputSelectorIDs.customDialogInput,
@@ -584,10 +613,10 @@ class TestSnaps {
       hideKeyboard: !PlatformDetector.isIOSAppium(),
     });
     if (PlatformDetector.isIOSAppium()) {
-      await Gestures.tap(Matchers.getElementByText(/^Custom Dialog$/i), {
-        checkEnabled: false,
-        elemDescription: 'Custom Dialog heading — dismiss keyboard',
-      });
+      // Do not tap the Custom Dialog heading to dismiss — under the keyboard it
+      // often is missing / displayed=false (#37999 residual). Use the same
+      // header-region coordinate dismiss as other Snap UI inputs.
+      await this.dismissSnapUiKeyboard();
     }
   }
 
@@ -812,10 +841,13 @@ class TestSnaps {
 
   async approveNativeConfirmation() {
     // Network-added toasts can sit above the confirmation footer and steal hit tests.
-    await Assertions.expectElementToNotBeVisible(ToastModal.container, {
-      description: 'network toast dismissed before confirming snap signature',
-      timeout: 15_000,
-    });
+    await Assertions.expectElementToNotBeVisible(
+      ToastModal.designSystemContainer,
+      {
+        description: 'network toast dismissed before confirming snap signature',
+        timeout: 15_000,
+      },
+    );
     await this.blurActiveWebViewInput();
     await Utilities.waitForElementToStopMoving(this.confirmSignatureButton, {
       stableCount: 2,
@@ -827,14 +859,17 @@ class TestSnaps {
   }
 
   async approveSolanaConfirmation() {
-    await Assertions.expectElementToNotBeVisible(ToastModal.container, {
-      description:
-        'network toast dismissed before confirming Solana snap signature',
-      timeout: 15_000,
-    });
+    await Assertions.expectElementToNotBeVisible(
+      ToastModal.designSystemContainer,
+      {
+        description:
+          'network toast dismissed before confirming Solana snap signature',
+        timeout: 15_000,
+      },
+    );
     await this.blurActiveWebViewInput();
     // Multichain Solana signing can use SnapDialog/BottomSheetFooter instead of
-    // redesigned `confirm-button`.
+    // confirmation `confirm-button`.
     await Gestures.waitAndTap(
       Matchers.getElementByID(
         SolanaTestDappSelectorsWebIDs.CONFIRM_SIGN_MESSAGE_BUTTON,

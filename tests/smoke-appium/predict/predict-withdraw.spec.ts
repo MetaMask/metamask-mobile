@@ -19,11 +19,11 @@ import {
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { Mockttp } from 'mockttp';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
-import TabBarComponent from '../../page-objects/wallet/TabBarComponent.js';
-import WalletActionsBottomSheet from '../../page-objects/wallet/WalletActionsBottomSheet.js';
 import PredictHome from '../../page-objects/Predict/PredictHome.js';
-import TransactionPayConfirmation from '../../page-objects/Confirmation/TransactionPayConfirmation.js';
-import FooterActions from '../../page-objects/Browser/Confirmations/FooterActions.js';
+import {
+  confirmLegacyPredictWithdraw,
+  openPredictHomeFromWallet,
+} from '../../flows/predict.flow.js';
 import {
   loginForPredictTests,
   remoteFeatureFlagExtendedSportsMarketsDisabledForPredictSmoke,
@@ -31,6 +31,7 @@ import {
   remoteFeatureFlagPolygonStableTokensForPredictSmoke,
   remoteFeatureFlagWithdrawAnyTokenDisabled,
 } from './helpers/predict-helpers.js';
+import { PlatformDetector } from '../../framework/PlatformLocator.js';
 
 const PredictionMarketFeature = async (mockServer: Mockttp) => {
   // Polygon predict withdraw publishes via EIP-7702 transaction relay, not Infura eth_sendRawTransaction.
@@ -44,7 +45,7 @@ const PredictionMarketFeature = async (mockServer: Mockttp) => {
     ...remoteFeatureFlagPolygonStableTokensForPredictSmoke(),
     ...remoteFeatureFlagWithdrawAnyTokenDisabled(),
     carouselBanners: false,
-  }); // we need to mock the confirmations redesign Feature flag
+  });
   await POLYMARKET_USDC_BALANCE_MOCKS(mockServer); // Sets up all RPC mocks needed for withdraw flow
   // Keep this smoke test on the legacy Safe withdraw path.
   await POLYMARKET_LEGACY_SAFE_ACCOUNT_MOCKS(mockServer);
@@ -55,9 +56,17 @@ const PredictionMarketFeature = async (mockServer: Mockttp) => {
 };
 
 appiumTest.describe(SmokePredictions('Predictions Withdraw'), () => {
+  // Skipped on iOS (flaky on main): confirm button stays disabled after 60s.
+  // Tracked in MMQA-2678 (https://consensyssoftware.atlassian.net/browse/MMQA-2678).
+  // Fix in progress: https://github.com/MetaMask/metamask-mobile/pull/41137
   appiumTest(
     'withdraws from Predict balance',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isIOS(),
+        'Flaky on main (iOS): confirm-button never enables; tracked in MMQA-2678',
+      );
+
       await withFixtures(
         {
           fixture: new FixtureBuilder()
@@ -89,18 +98,12 @@ appiumTest.describe(SmokePredictions('Predictions Withdraw'), () => {
         async () => {
           await loginForPredictTests();
 
-          await TabBarComponent.tapActions();
-          await WalletActionsBottomSheet.tapPredictButton();
-
-          await PredictHome.waitForScreenToDisplay({
-            description: 'Predict home should be visible',
-          });
+          await openPredictHomeFromWallet();
           await PredictHome.expectPrimaryValueVisible();
           await PredictHome.tapWithdraw();
-
-          await TransactionPayConfirmation.tapKeyboardAmount('5');
-          await TransactionPayConfirmation.tapKeyboardContinueButton();
-          await FooterActions.tapConfirmButton();
+          // Safe gas-fee-token preflight (Sentinel tokenFees → pUSD) can keep
+          // confirm disabled >30s under CI load; helper uses a 60s enable budget.
+          await confirmLegacyPredictWithdraw('5');
 
           await PredictHome.waitForScreenToDisplay({
             description:

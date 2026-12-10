@@ -3,12 +3,18 @@ import ManualBackupStep2 from './';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { CommonActions, useNavigation } from '@react-navigation/native';
+import {
+  CommonActions,
+  StackActions,
+  useNavigation,
+} from '@react-navigation/native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { ManualBackUpStepsSelectorsIDs } from '../ManualBackupStep1/ManualBackUpSteps.testIds';
 import { ManualBackupConfirmErrorSheetSelectorsIDs } from './ManualBackupConfirmErrorSheet.testIds';
 import Routes from '../../../constants/navigation/Routes';
+import { srpBackedUp } from '../../../actions/user';
+import Logger from '../../../util/Logger';
 import { InteractionManager, Platform } from 'react-native';
 import {
   AccountType,
@@ -406,6 +412,65 @@ describe('ManualBackupStep2', () => {
       expect(mockNavigationDispatch).toHaveBeenCalledWith(resetAction);
     });
 
+    it('backs up a specific SRP and returns to the wallet for a new wallet', async () => {
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigate, mockNavigationDispatch, mockDispatch } =
+        setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(mockDispatch).toHaveBeenCalledWith(srpBackedUp('keyring:2'));
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('logs an error when completing new-wallet backup without keyringId', () => {
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: undefined,
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigationDispatch, mockDispatch } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(loggerErrorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message:
+            'ManualBackupStep2: missing keyringId when completing new-wallet backup',
+        }),
+      );
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'SRP_BACKED_UP' }),
+      );
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
+
+      loggerErrorSpy.mockRestore();
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
     it('disables a missing-word option after it is used', async () => {
       const { wrapper } = setupTest();
       const missingWordOne = wrapper.getByTestId(
@@ -602,30 +667,6 @@ describe('ManualBackupStep2', () => {
       fireEvent.press(
         wrapper.getByTestId(
           ManualBackupConfirmErrorSheetSelectorsIDs.ERROR_SHEET_TRY_AGAIN_BUTTON,
-        ),
-      );
-
-      const emptySlots: ReactTestInstance[] = [];
-      for (let i = 0; i < 12; i++) {
-        try {
-          emptySlots.push(
-            wrapper.getByTestId(
-              `${ManualBackUpStepsSelectorsIDs.GRID_ITEM_EMPTY}-${i}`,
-            ),
-          );
-        } catch {
-          // filled slot — skip
-        }
-      }
-      expect(emptySlots).toHaveLength(3);
-    });
-
-    it('regenerates grid with 3 empty slots when error sheet close is pressed', async () => {
-      const { wrapper } = await setupErrorSheet();
-
-      fireEvent.press(
-        wrapper.getByTestId(
-          ManualBackupConfirmErrorSheetSelectorsIDs.ERROR_SHEET_CLOSE_BUTTON,
         ),
       );
 

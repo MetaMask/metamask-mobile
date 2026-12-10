@@ -2,10 +2,9 @@ import { ApprovalType } from '@metamask/controller-utils';
 import enContent from '../../../../locales/languages/en.json';
 
 export const ConfirmationTopSheetSelectorsIDs = {
-  SECURITY_ALERT_BANNER: 'security-alert-banner',
   SECURITY_ALERT_RESPONSE_FAILED_BANNER:
     'security-alert-response-failed-banner',
-  SECURITY_ALERT_BANNER_REDESIGNED: 'security-alert-banner-0',
+  SECURITY_ALERT_BANNER: 'security-alert-banner-0',
 } as const;
 
 export const ConfirmationTopSheetSelectorsText = {
@@ -32,10 +31,12 @@ export const ConfirmationRowComponentIDs = {
   ADVANCED_DETAILS: 'advanced-details',
   APPROVE_ROW: 'approve-row',
   BRIDGE_TIME: 'bridge-time',
+  DEPOSIT_TO: 'deposit-to',
   FROM_TO: 'from-to',
   GAS_FEES_DETAILS: 'gas-fees-details',
   GAS_FEE_TOKEN_PILL: 'selected-gas-fee-token',
   MESSAGE: 'message',
+  MONEY_DEPOSIT_TO: 'money-deposit-to',
   NETWORK: 'network',
   ORIGIN_INFO: 'origin-info',
   PAID_BY_METAMASK: 'paid-by-metamask',
@@ -46,7 +47,9 @@ export const ConfirmationRowComponentIDs = {
   TOKEN_HERO: 'token-hero',
   TOTAL: 'total',
   RECEIVE: 'receive',
+  RECEIVE_PRESSABLE: 'receive-pressable',
   TRANSACTION_FEE: 'transaction-fee',
+  TRANSACTION_FEE_PRESSABLE: 'transaction-fee-pressable',
   AMOUNT: 'amount',
 } as const;
 
@@ -112,6 +115,18 @@ export const PerpsAccountPickerSelectorsIDs = {
   ACCOUNT_ITEM: 'perps-account-picker-item',
 } as const;
 
+export const PerpsReceiveToSelectorsIDs = {
+  ROW: 'perps-receive-to-row',
+  SHEET: 'perps-receive-to-sheet',
+  OPTION: 'perps-receive-to-option',
+} as const;
+
+export const PerpsWithdrawFromSelectorsIDs = {
+  ROW: 'perps-withdraw-from-row',
+  SHEET: 'perps-withdraw-from-sheet',
+  OPTION: 'perps-withdraw-from-option',
+} as const;
+
 export const PredictAccountPickerSelectorsIDs = {
   ROW: 'predict-account-picker-row',
   SHEET: 'predict-account-picker-sheet',
@@ -143,7 +158,18 @@ export const PayWithBottomSheetIDs = {
   MONEY_ACCOUNT_ROW: 'pay-with-money-account-row',
   PERPS_SECTION: 'pay-with-section-perps',
   PERPS_BALANCE_ROW: 'pay-with-perps-section-balance-row',
+  PERPS_ACCOUNT_SECTION: 'pay-with-section-perps-account',
+  PERPS_ACCOUNT_ROW: 'pay-with-perps-account-row',
   PREDICT_SECTION: 'pay-with-section-predict',
   PREDICT_BALANCE_ROW: 'pay-with-predict-section-balance-row',
   BANK_CARD_SECTION: 'pay-with-section-bank-card',
 };
+
+export const GasModalSelectorsIDs = {
+  GAS_INPUT: 'gas-input',
+  GAS_OPTION_LOW: 'gas-option-low',
+  GAS_OPTION_MEDIUM: 'gas-option-medium',
+  GAS_OPTION_HIGH: 'gas-option-high',
+  GAS_OPTION_ADVANCED: 'gas-option-advanced',
+  SAVE_GAS_PRICE_BUTTON: 'save-gas-price-button',
+} as const;

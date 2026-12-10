@@ -1,6 +1,7 @@
 /* eslint-disable import-x/no-namespace */
 import * as Sentry from '@sentry/react-native';
 import { Breadcrumb, Event as SentryEvent } from '@sentry/core';
+import { Platform } from 'react-native';
 import {
   updateId,
   manifest,
@@ -8,18 +9,27 @@ import {
   runtimeVersion,
 } from 'expo-updates';
 import extractEthJsErrorMessage from '../extractEthJsErrorMessage';
+import { isFiatOrderDeclineError } from '../errorHandling/isFiatOrderDeclineError';
 import { regex } from '../regex';
 import { hasTestOverrides, isE2EOrExpEnvironment } from '../test/utils';
 import { store } from '../../store';
 import { Performance } from '../../core/Performance';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import Device from '../device';
-import { TraceName, hasMetricsConsent } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
+import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
+import {
+  installStandaloneOutgoingFetchSpan,
+  isNetInfoReachabilityUrl,
+  registerOutgoingRequestAnnotation,
+} from './outgoingRequestContext';
 import { getTraceTags } from './tags';
 import {
   groupDiskSpaceSentryReport,
   isDiskSpaceSentryReport,
 } from './diskSpaceSentry';
 import { ReduxStore } from '../../core/redux';
+import { selectSentryTransactionSampleRates } from '../../selectors/featureFlagController/sentry';
 import { OTA_VERSION } from '../../constants/ota';
 
 /**
@@ -451,6 +461,18 @@ export function rewriteReport(report: SentryEvent): SentryEvent {
 }
 
 /**
+ * Drops expected product outcomes that are not app errors.
+ */
+export function excludeExpectedErrors(
+  event: SentryEvent | null,
+): SentryEvent | null {
+  if (!event) return null;
+
+  const message = event.exception?.values?.[0]?.value ?? event.message;
+  return isFiatOrderDeclineError(message) ? null : event;
+}
+
+/**
  * This function excludes events from being logged in the performance portion of the app.
  *
  * @param event - to be logged
@@ -463,7 +485,7 @@ export function excludeEvents(event: SentryEvent | null): SentryEvent | null {
   if (event?.transaction === TraceName.UIStartup) {
     event.tags = getTraceTags((store as ReduxStore).getState());
 
-    if (Device.isAndroid()) {
+    if (Device.isAndroid() && typeof Performance.appLaunchTime === 'number') {
       const appLaunchTime = Performance.appLaunchTime;
       const formattedAppLaunchTime = (event.start_timestamp = Number(
         `${appLaunchTime.toString().slice(0, 10)}.${appLaunchTime
@@ -483,6 +505,14 @@ export function excludeEvents(event: SentryEvent | null): SentryEvent | null {
   if (event?.transaction === 'Route Change') {
     //Route change is dropped because is does not reflect a screen we can action on.
     //Don't send the event to Sentry
+    return null;
+  }
+
+  // NavigationChildren is the root native-stack wrapper in NavigationProvider,
+  // not a screen. Its ui.load transaction shadows the real screen in Mobile
+  // Vitals, reporting a TTID that starts at navigator mount instead of route
+  // start. App start is reported separately via standalone app start tracing.
+  if (event?.transaction === 'NavigationChildren') {
     return null;
   }
 
@@ -653,6 +683,26 @@ export function getNavIntegration(): ReturnType<
   return _navIntegration;
 }
 
+/**
+ * Remote `sentry.transactionSampleRates[name][Platform.OS]` rate for a root
+ * transaction (setting one changes Sentry volume and cost). Undefined until
+ * the store has loaded flags, or once the entry's `expiresAt` has passed;
+ * the sampler must not throw.
+ */
+function getRemoteTraceSampleRate(name: string): number | undefined {
+  try {
+    const entry = selectSentryTransactionSampleRates(store.getState())[name];
+    if (!entry || entry.expiresAt <= Date.now()) {
+      return undefined;
+    }
+    return Platform.OS === 'android' || Platform.OS === 'ios'
+      ? entry[Platform.OS]
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // Setup sentry remote error reporting
 export async function setupSentry(
   forceEnabled: boolean = false,
@@ -670,14 +720,24 @@ export async function setupSentry(
     // Ensure consent cache is populated early
     const hasConsent = await hasMetricsConsent();
 
-    // reactNativeTracingIntegration is intentionally omitted here: getDefaultIntegrations()
-    // already pushes it whenever tracesSampleRate is set and enableAutoPerformanceTracing
-    // is true (both hold for this config). Adding it explicitly would be a no-op after
-    // the SDK's name-deduplication pass.
+    // Replaces the default ReactNativeTracing integration. traceFetch wraps
+    // global.fetch, which this app has already replaced with nitro-fetch.
+    // The default leaves fetch tracing off and only instruments XHR.
     const integrations = [
       Sentry.dedupeIntegration(),
       Sentry.extraErrorDataIntegration(),
+      Sentry.reactNativeTracingIntegration({
+        traceFetch: true,
+        // Skip the span for NetInfo's reachability ping request to clients3.google.com.
+        // NetInfo uses this URL to check if the device has an internet connection.
+        shouldCreateSpanForRequest: (url: string) =>
+          !isNetInfoReachabilityUrl(url),
+      }),
       getNavIntegration(),
+      // Sentry Spotlight integration for observing Sentry span and perforance metrics locally.
+      ...(isDev && process.env.SENTRY_SPOTLIGHT === 'true'
+        ? [Sentry.spotlightIntegration()]
+        : []),
     ];
     const environment = deriveSentryEnvironment(
       __DEV__,
@@ -685,16 +745,33 @@ export async function setupSentry(
       METAMASK_BUILD_TYPE,
     );
 
+    // Dev and E2E/exp builds send every transaction to Sentry.
+    const isFullSampling = isDev || isE2EOrExpEnvironment;
+    const tracesSampleRate = isFullSampling ? 1.0 : 0.03;
+
     Sentry.init({
       dsn,
       debug: isDev && process.env.SENTRY_DEBUG_DEV !== 'false',
       environment,
       integrations: integrations as Sentry.ReactNativeOptions['integrations'],
-      // Set tracesSampleRate to 1.0, as that ensures that every transaction will be sent to Sentry for development builds.
-      tracesSampleRate: isDev || isE2EOrExpEnvironment ? 1.0 : 0.03,
+      tracesSampleRate,
+      // Takes precedence over tracesSampleRate. A per-name rate pins
+      // regardless of the parent; otherwise this reproduces the SDK default.
+      tracesSampler: ({ name, parentSampled }) => {
+        if (isFullSampling) {
+          return 1;
+        }
+        return (
+          getRemoteTraceSampleRate(name) ?? parentSampled ?? tracesSampleRate
+        );
+      },
       profilesSampleRate: 1.0,
       beforeSend: (report) => {
-        const rewritten = rewriteReport(report as SentryEvent);
+        const expected = excludeExpectedErrors(report as SentryEvent);
+        if (!expected) {
+          return null;
+        }
+        const rewritten = rewriteReport(expected);
         return rewritten as typeof report;
       },
       beforeBreadcrumb: (breadcrumb) => rewriteBreadcrumb(breadcrumb),
@@ -710,10 +787,37 @@ export async function setupSentry(
       enabled: forceEnabled || hasConsent,
       // Use tracePropagationTargets from v5 SDK as default
       tracePropagationTargets: ['localhost', /^\/(?!\/)/],
+      _experiments: {
+        // Send app start as its own `App Start` transaction instead of
+        // attaching it to the first ui.load. Without this the app start spans
+        // land on the dropped NavigationChildren transaction and are lost.
+        enableStandaloneAppStartTracing: true,
+      },
     });
+
+    // Startup traces (UI Startup, Store Initialization) start before consent is
+    // loaded and sit in the buffer. For a user who has already opted in, nothing
+    // else flushes them: the opt-in screen only runs during onboarding. Flushing
+    // needs the client above, so it can't happen any earlier.
+    if (hasConsent) {
+      await flushBufferedTraces();
+    }
+
+    // Route and connection type are captured here, at request start.
+    // beforeSendSpan runs when the span is sent, after the parent has ended,
+    // so it would record a later screen.
+    const client = Sentry.getClient();
+    if (client && typeof client.on === 'function') {
+      registerOutgoingRequestAnnotation(client);
+    }
+    // Fetch spans created above are still dropped unless a parent is active.
+    installStandaloneOutgoingFetchSpan();
+
+    beginNavigationInitializationAppStart();
 
     // Set EAS update context after Sentry initialization
     setEASUpdateContext();
+    flushStartupStageSpans();
   };
   await init();
 }

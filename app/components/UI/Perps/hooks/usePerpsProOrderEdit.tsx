@@ -28,6 +28,7 @@ import { usePerpsMarketData } from './usePerpsMarketData';
 import { usePerpsSelector } from './usePerpsSelector';
 import { usePerpsTrading } from './usePerpsTrading';
 import usePerpsToasts from './usePerpsToasts';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
 
 const PRO_MARKET_SOURCE = PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN;
 
@@ -64,6 +65,7 @@ export const usePerpsProOrderEdit = ({
   const stream = usePerpsStream();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { playImpact } = useHaptics();
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
 
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [editingOrderSheet, setEditingOrderSheet] =
@@ -169,7 +171,7 @@ export const usePerpsProOrderEdit = ({
 
   const handleConfirmEdit = useCallback(
     async (field: OrderEditField, newValue: string) => {
-      if (isSubmittingEditRef.current) {
+      if (isSubmittingEditRef.current || guardWatchOnly()) {
         return;
       }
 
@@ -215,7 +217,13 @@ export const usePerpsProOrderEdit = ({
       isSubmittingEditRef.current = true;
       closeEditSheet();
       setEditingOrderId(orderToEdit.orderId);
-      stream.orders.updateOrderOptimistic(orderToEdit.orderId, optimisticEdit);
+      stream.orders.updateOrderOptimistic(
+        orderToEdit.orderId,
+        optimisticEdit,
+        // Scope the optimistic paint to the venue the order rests on
+        // (TAT-4407): both venues can use the same order id.
+        orderToEdit.providerId,
+      );
       showToast(PerpsToastOptions.orderManagement.limit.editSubmitting());
 
       try {
@@ -255,10 +263,13 @@ export const usePerpsProOrderEdit = ({
             stream.orders.updateOrderOptimistic(
               orderToEdit.orderId,
               buildOrderOptimisticEdit(field, previousValue),
+              orderToEdit.providerId,
             );
           }
           showToast(
-            PerpsToastOptions.orderManagement.limit.editFailed(result.error),
+            PerpsToastOptions.orderManagement.limit.editFailed(
+              result.rejection,
+            ),
           );
         }
       } catch {
@@ -266,6 +277,7 @@ export const usePerpsProOrderEdit = ({
           stream.orders.updateOrderOptimistic(
             orderToEdit.orderId,
             buildOrderOptimisticEdit(field, previousValue),
+            orderToEdit.providerId,
           );
         }
         showToast(PerpsToastOptions.orderManagement.limit.editFailed());
@@ -280,6 +292,7 @@ export const usePerpsProOrderEdit = ({
       editingOrder,
       editingOrderId,
       editingOrderLeverage,
+      guardWatchOnly,
       isMutationBlocked,
       PerpsToastOptions,
       playImpact,

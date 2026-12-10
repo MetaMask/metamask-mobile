@@ -8,7 +8,6 @@ import {
 
 import BoxGlass from '../BoxGlass';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
-import { useTheme } from '../../../util/theme';
 
 export type ButtonGlassVariant =
   | typeof ButtonVariant.Primary
@@ -18,7 +17,7 @@ export type ButtonGlassVariant =
 export type ButtonGlassProps = ButtonBaseProps & {
   /** The screen's flag. False, or an OS without glass, renders the plain `Button`. */
   isGlass?: boolean;
-  /** Primary: tinted with its fill. Secondary: brand sheen. Tertiary: the plain button. */
+  /** Primary and tertiary: the plain button. Secondary: brand sheen. */
   variant?: ButtonGlassVariant;
   containerStyle?: StyleProp<ViewStyle>;
   /** Optional prop to show the danger state of the button. */
@@ -30,43 +29,44 @@ export type ButtonGlassProps = ButtonBaseProps & {
 /**
  * The design-system `Button` drawn on Liquid Glass, kept out of the package
  * until the design system takes it. Callers pass their screen flag as `isGlass`.
- * Tertiary stays the plain button: a ghost control has no glass container.
+ * Primary and tertiary stay the plain button.
  */
 const ButtonGlass = ({
   isGlass = true,
   variant = ButtonVariant.Secondary,
   containerStyle,
-  twClassName,
+  className,
   ...props
 }: ButtonGlassProps) => {
-  const { colors } = useTheme();
   const { isGlassEnabled } = useLiquidGlass();
 
-  if (!isGlass || !isGlassEnabled || variant === ButtonVariant.Tertiary) {
+  if (
+    !isGlass ||
+    !isGlassEnabled ||
+    variant === ButtonVariant.Primary ||
+    variant === ButtonVariant.Tertiary
+  ) {
     return (
       <Button
         {...props}
         variant={variant}
-        twClassName={twClassName}
+        className={className}
         style={props.style ?? containerStyle}
       />
     );
   }
 
-  const isPrimary = variant === ButtonVariant.Primary;
-
   return (
     <BoxGlass
       radiusClassName="rounded-full"
       isInteractive={!props.isDisabled}
-      hasSheen={variant === ButtonVariant.Secondary}
-      tintColor={isPrimary ? colors.icon.default : undefined}
+      hasSheen
       containerStyle={containerStyle}
     >
       <Button
         {...props}
         variant={variant}
-        twClassName="bg-transparent border-transparent"
+        className="border-transparent bg-transparent"
         // Fills a sized wrapper; otherwise hugs its label, as the plain Button does.
         isFullWidth={props.isFullWidth ?? containerStyle !== undefined}
       />

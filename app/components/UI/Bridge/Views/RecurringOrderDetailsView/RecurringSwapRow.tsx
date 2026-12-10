@@ -13,7 +13,10 @@ import {
   RecurringSwapStatus,
 } from '../../api/recurringOrders.types';
 import type { BridgeToken } from '../../types';
-import { formatRecurringTokenAmount } from '../../utils/recurringOrders';
+import {
+  formatRecurringTokenAmount,
+  getRecurringSwapSkipReasonLabel,
+} from '../../utils/recurringOrders';
 import { RecurringOrderDetailsViewSelectorsIDs } from './RecurringOrderDetailsView.testIds';
 
 interface RecurringSwapRowProps {
@@ -40,7 +43,19 @@ function getSkippedSwapLabel(swap: RecurringSwap) {
     return strings('bridge.recurring.failed');
   }
 
-  return strings(`bridge.recurring.${swap.skipReason}`);
+  return getRecurringSwapSkipReasonLabel(swap.skipReason);
+}
+
+function getSwapSubtitle(swap: RecurringSwap) {
+  if (swap.status === RecurringSwapStatus.Skipped) {
+    return getSkippedSwapLabel(swap);
+  }
+
+  if (swap.status === RecurringSwapStatus.Submitted) {
+    return strings('bridge.limit.submitted');
+  }
+
+  return '';
 }
 
 export function RecurringSwapRow({
@@ -67,7 +82,7 @@ export function RecurringSwapRow({
         source: sourceToken.symbol,
         dest: destinationToken.symbol,
       })}
-      subtitle={isSkipped ? getSkippedSwapLabel(swap) : ''}
+      subtitle={getSwapSubtitle(swap)}
       primaryValue={`+${destinationAmount} ${destinationToken.symbol}`}
       secondaryValue={`-${sourceAmount} ${sourceToken.symbol}`}
       titleColor={getSwapTitleColor(swap)}
@@ -77,6 +92,7 @@ export function RecurringSwapRow({
             name={IconName.Warning}
             color={IconColor.WarningDefault}
             size={IconSize.Sm}
+            accessibilityLabel={strings('bridge.recurring.skipped')}
           />
         ) : undefined
       }
@@ -87,7 +103,7 @@ export function RecurringSwapRow({
         hasZeroAmounts ? TextColor.TextAlternative : TextColor.SuccessDefault
       }
       onPress={onPress}
-      testID={RecurringOrderDetailsViewSelectorsIDs.HISTORY_ROW(swap.swapId)}
+      testID={RecurringOrderDetailsViewSelectorsIDs.HISTORY_ROW(swap.id)}
     />
   );
 }

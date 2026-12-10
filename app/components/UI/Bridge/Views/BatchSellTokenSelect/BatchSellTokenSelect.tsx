@@ -25,7 +25,6 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
@@ -97,6 +96,8 @@ import { useTrackBatchSellTokenPageContinueClicked } from '../../hooks/useTrackB
 import type { BatchSellTokenSelectRouteParams } from './types';
 import { safeToChecksumAddress } from '../../../../../util/address';
 import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const getTokenKey = (token: BridgeToken) =>
   `${formatChainIdToCaip(token.chainId)}:${normalizeTokenAddress(
@@ -245,6 +246,7 @@ interface TokenPriceDisplay {
 const EMPTY_TOKEN_PRICE_DISPLAY: TokenPriceDisplay = {};
 
 export function BatchSellTokenSelect() {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<
     RouteProp<
@@ -622,7 +624,7 @@ export function BatchSellTokenSelect() {
               size={AvatarNetworkSize.Xs}
               name={label}
               shape={AvatarBaseShape.Square}
-              twClassName="rounded translate-y-px"
+              className="translate-y-px rounded"
             />
             <Text
               variant={TextVariant.BodyMd}
@@ -690,15 +692,21 @@ export function BatchSellTokenSelect() {
       style={tw.style('flex-1 bg-default')}
       edges={['bottom', 'left', 'right']}
     >
-      <Box twClassName="flex-1">
-        <HeaderStandard title="" onBack={handleBackPress} includesTopInset />
+      <Box className="flex-1">
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
+          title=""
+          onBack={handleBackPress}
+          includesTopInset
+        />
         {sortedEligibleChains.length === 0 ? (
           <BatchSellEmptyState
             onExploreTokensPress={handleExploreTokensPress}
           />
         ) : (
           <>
-            <Box twClassName="px-4 pt-2">
+            <Box className="px-4 pt-3">
               <Text
                 variant={TextVariant.HeadingLg}
                 color={TextColor.TextDefault}
@@ -708,12 +716,12 @@ export function BatchSellTokenSelect() {
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}
-                twClassName="mt-1"
+                className="mt-1"
               >
                 {strings('bridge.batch_sell_select_subtitle')}
               </Text>
             </Box>
-            <Box twClassName="py-4 pl-4">
+            <Box className="pb-4 pl-4 pt-3">
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -733,7 +741,7 @@ export function BatchSellTokenSelect() {
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="px-4 py-2"
+              className="px-4 py-2"
             >
               <Pressable
                 accessibilityRole="button"
@@ -771,7 +779,7 @@ export function BatchSellTokenSelect() {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={tw.style('pb-4')}
             />
-            <Box twClassName="border-t border-muted px-4 pb-4 pt-3">
+            <Box className="border-t border-muted px-4 pb-4 pt-3">
               <Button
                 variant={ButtonVariant.Primary}
                 size={ButtonSize.Lg}

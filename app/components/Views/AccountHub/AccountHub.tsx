@@ -16,9 +16,7 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  ButtonIcon,
   ButtonIconSize,
-  HeaderStandard,
   IconName,
   MainActionButton,
   Text,
@@ -55,8 +53,12 @@ import {
 import { isNotificationsFeatureEnabled } from '../../../util/notifications';
 import AccountListBalanceProviders from '../../hooks/AccountListBalanceProviders';
 import { AccountHubSelectorsIDs } from './AccountHub.testIds';
+import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 const AccountHub = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -176,7 +178,7 @@ const AccountHub = () => {
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="px-4 pt-8 pb-6 gap-3"
+          className="gap-3 px-4 pb-6 pt-8"
         >
           {selectedInternalAccount ? (
             <AvatarAccount
@@ -197,10 +199,10 @@ const AccountHub = () => {
 
         <Box
           flexDirection={BoxFlexDirection.Row}
-          twClassName="px-4 pb-4 gap-2 justify-between"
+          className="justify-between gap-2 px-4 pb-4"
         >
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.Info}
             label={strings('account_hub.info')}
             onPress={handleInfoPress}
@@ -208,14 +210,14 @@ const AccountHub = () => {
             testID={AccountHubSelectorsIDs.INFO_BUTTON}
           />
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.QrCode}
             label={strings('account_hub.scan')}
             onPress={openQRScanner}
             testID={AccountHubSelectorsIDs.SCAN_BUTTON}
           />
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.Clock}
             label={strings('account_hub.activity')}
             onPress={handleActivityPress}
@@ -240,11 +242,13 @@ const AccountHub = () => {
       style={tw.style('flex-1 bg-default')}
       testID={AccountHubSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         onBack={handleBack}
         backButtonProps={{ testID: AccountHubSelectorsIDs.BACK_BUTTON }}
         endAccessory={
-          <Box flexDirection={BoxFlexDirection.Row} twClassName="gap-2">
+          <Box flexDirection={BoxFlexDirection.Row} className="gap-2">
             {isNotificationsFeatureEnabled() && (
               <BadgeWrapper
                 position={BadgeWrapperPosition.TopRight}
@@ -258,7 +262,8 @@ const AccountHub = () => {
                   ) : null
                 }
               >
-                <ButtonIcon
+                <ButtonIconGlass
+                  isCapsule={isGlassHeader}
                   iconName={IconName.Notification}
                   size={ButtonIconSize.Md}
                   onPress={handleNotificationsPress}
@@ -266,7 +271,8 @@ const AccountHub = () => {
                 />
               </BadgeWrapper>
             )}
-            <ButtonIcon
+            <ButtonIconGlass
+              isCapsule={isGlassHeader}
               iconName={IconName.Setting}
               size={ButtonIconSize.Md}
               onPress={handleManageAccountsPress}
@@ -285,7 +291,8 @@ const AccountHub = () => {
                 ) : null
               }
             >
-              <ButtonIcon
+              <ButtonIconGlass
+                isCapsule={isGlassHeader}
                 iconName={IconName.Menu}
                 size={ButtonIconSize.Md}
                 onPress={handleMenuPress}

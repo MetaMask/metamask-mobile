@@ -7,7 +7,6 @@ import { SmokeSwap } from '../../tags.js';
 import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
 import QuoteView from '../../page-objects/swaps/QuoteView.js';
 import { GASLESS_SWAP_QUOTES_ETH_MUSD_7702 } from '../../helpers/swap/constants.js';
-import { prepareSwapsTestEnvironment } from '../../helpers/swap/prepareSwapsTestEnvironment.js';
 import { checkSwapActivity } from '../../helpers/swap/swap-unified-ui.js';
 import {
   buildLocalhostFixture,
@@ -41,7 +40,6 @@ appiumTest.describe(SmokeSwap('Gasless Swap - 7702 ETH to MUSD'), () => {
         },
         async () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });
-          await prepareSwapsTestEnvironment();
           await WalletView.tapWalletSwapButton();
 
           await Assertions.expectElementToBeVisible(QuoteView.sourceTokenArea, {
@@ -54,18 +52,7 @@ appiumTest.describe(SmokeSwap('Gasless Swap - 7702 ETH to MUSD'), () => {
           await QuoteView.tapDestinationToken();
           await QuoteView.tapToken('0x1', 'MUSD');
 
-          // QuoteDetailsCard (Network fee / Included) only renders after the SSE
-          // quote arrives. dismissKeypad taps the Rate label so the keypad does
-          // not occlude Confirm — avoid tapping scroll/rate-value (opens providers).
-          await Assertions.expectElementToBeVisible(QuoteView.networkFeeLabel, {
-            timeout: 60000,
-            description: 'Network fee label visible',
-          });
-          await QuoteView.dismissKeypad();
-          await Assertions.expectElementToBeVisible(QuoteView.includedLabel, {
-            timeout: 10000,
-            description: 'Gas fee included in quote (7702)',
-          });
+          await QuoteView.verifyGaslessNetworkFeeDisplayed();
 
           await Assertions.expectElementToBeVisible(QuoteView.confirmSwap, {
             description: 'Confirm swap button visible',

@@ -27,6 +27,18 @@ interface HomepageBalanceBreakdownHeroProps {
   hero: HeroData;
 }
 
+/**
+ * Keeps the aggregate muted only while another balance slice is unresolved.
+ * Settled slice errors are incomplete data, but no longer a loading state.
+ *
+ * @param isPartiallyLoaded - Whether an eligible slice is still loading.
+ * @returns The semantic color for the aggregate balance.
+ */
+export const getHomepageBalanceColor = (
+  isPartiallyLoaded: boolean | undefined,
+): TextColor =>
+  isPartiallyLoaded ? TextColor.TextMuted : TextColor.TextDefault;
+
 const HomepageBalanceBreakdownHero = ({
   hero,
 }: HomepageBalanceBreakdownHeroProps) => {
@@ -62,20 +74,16 @@ const HomepageBalanceBreakdownHero = ({
       accessibilityLabel={accessibilityLabel}
       contentWrapperProps={{
         testID: HomepageBalanceBreakdownTestIds.HERO_CONTENT,
-        twClassName: 'w-full flex-col items-start gap-1',
+        className: 'w-full flex-col items-start gap-1',
       }}
       onPress={togglePrivacy}
       testID={HomepageBalanceBreakdownTestIds.HERO}
-      twClassName="mx-4 h-auto self-stretch flex-col items-start justify-start overflow-visible rounded-none bg-transparent p-0"
+      className="mx-4 h-auto flex-col items-start justify-start self-stretch overflow-visible rounded-none bg-transparent p-0"
     >
       <Animated.View style={animatedBalanceStyle}>
         {privacyMode ? (
           <SensitiveText
-            color={
-              hero.isPartiallyLoaded || hero.hasErroredSlice
-                ? TextColor.TextMuted
-                : TextColor.TextDefault
-            }
+            color={getHomepageBalanceColor(hero.isPartiallyLoaded)}
             isHidden={privacyMode}
             length={SensitiveTextLength.Long}
             testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
@@ -87,11 +95,7 @@ const HomepageBalanceBreakdownHero = ({
         ) : (
           <AnimatedBalanceText
             accessible={false}
-            color={
-              hero.isPartiallyLoaded || hero.hasErroredSlice
-                ? TextColor.TextMuted
-                : TextColor.TextDefault
-            }
+            color={getHomepageBalanceColor(hero.isPartiallyLoaded)}
             isLoading={isLoading}
             loadingValue={zeroBalance}
             testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
@@ -106,7 +110,7 @@ const HomepageBalanceBreakdownHero = ({
           <Box
             alignItems={BoxAlignItems.Center}
             flexDirection={BoxFlexDirection.Row}
-            twClassName="gap-1.5"
+            className="gap-1.5"
           >
             <SensitiveText
               color={deltaColor}

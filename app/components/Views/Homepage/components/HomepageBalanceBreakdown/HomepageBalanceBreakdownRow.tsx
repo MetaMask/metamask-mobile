@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Modal, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -7,32 +9,52 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
+  BottomSheet,
+  ButtonIcon,
+  ButtonIconSize,
+  ButtonIconVariant,
   FontWeight,
+  IconColor,
+  IconName,
+  IconSize,
   ListItem,
   ListItemVariant,
   SensitiveText,
   SensitiveTextLength,
+  Tag,
   Text,
   TextColor,
   TextVariant,
+  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
-import I18n, { strings } from '../../../../../../locales/i18n';
+import { strings } from '../../../../../../locales/i18n';
+import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { formatWithThreshold } from '../../../../../util/assets';
 import { getIntlNumberFormatter } from '../../../../../util/intl';
+import Logger from '../../../../../util/Logger';
 import { useTheme } from '../../../../../util/theme';
-import { useFormatters } from '../../../../hooks/useFormatters';
+import { getAppLocale, useFormatters } from '../../../../hooks/useFormatters';
 import DottedUnderline from '../../../../UI/DottedUnderline';
 import {
   COMPONENT_NAMES,
+  MONEY_BUTTON_TYPES,
   SCREEN_NAMES,
 } from '../../../../UI/Money/constants/moneyEvents';
-import { useMoneyAddMoney } from '../../../../UI/Money/hooks/useMoneyAddMoney';
+import { useMoneyDepositNavigation } from '../../../../UI/Money/hooks/useMoneyDepositNavigation';
 import { useMoneyAnalytics } from '../../../../UI/Money/hooks/useMoneyAnalytics';
-import type { SliceData } from '../../BalanceBreakdown/types';
+import { hasSliceValue, type SliceData } from '../../BalanceBreakdown/types';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { getSliceLabel } from './homepageBalanceBreakdown.constants';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+
+const styles = StyleSheet.create({
+  gestureRoot: {
+    flex: 1,
+  },
+});
 
 interface HomepageBalanceBreakdownMoneyAddButtonProps {
   accessibilityLabel: string;
@@ -45,21 +67,48 @@ const HomepageBalanceBreakdownMoneyAddButton = ({
 }: HomepageBalanceBreakdownMoneyAddButtonProps) => {
   const { trackButtonClicked } = useMoneyAnalytics({
     screen_name: SCREEN_NAMES.WALLET_HOME,
-    component_name: COMPONENT_NAMES.MONEY_ACTION_BUTTON_ROW,
+    component_name: COMPONENT_NAMES.MONEY_ROW_BALANCE_BREAKDOWN,
   });
-  const { handleAddPress } = useMoneyAddMoney({
-    buttonLabelKey: 'money.balance_card.add',
-    logTag: '[HomepageBalanceBreakdownRow]',
-    trackButtonClicked,
-  });
+  const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
 
-  return (
+  const handleAddPress = useCallback(async () => {
+    try {
+      await navigateToMoneyDeposit({
+        track: ({ button_intent, redirect_target }) => {
+          trackButtonClicked({
+            button_type: MONEY_BUTTON_TYPES.TEXT,
+            button_intent,
+            label_key: 'money.balance_card.add',
+            redirect_target,
+          });
+        },
+      });
+    } catch (error) {
+      Logger.error(
+        error as Error,
+        '[HomepageBalanceBreakdownRow] Failed to initiate deposit',
+      );
+    }
+  }, [navigateToMoneyDeposit, trackButtonClicked]);
+
+  return label.length > 3 ? (
+    <ButtonIcon
+      accessibilityLabel={accessibilityLabel}
+      iconName={IconName.Add}
+      iconProps={{ size: IconSize.Sm }}
+      onPress={handleAddPress}
+      size={ButtonIconSize.Sm}
+      testID={HomepageBalanceBreakdownTestIds.MONEY_BUY}
+      className="mx-1 w-10"
+      variant={ButtonIconVariant.Filled}
+    />
+  ) : (
     <Button
       accessibilityLabel={accessibilityLabel}
       onPress={handleAddPress}
       size={ButtonSize.Sm}
       testID={HomepageBalanceBreakdownTestIds.MONEY_BUY}
-      twClassName="h-7 shrink-0 px-4"
+      className="h-7 shrink-0 px-4"
       variant={ButtonVariant.Secondary}
     >
       {label}
@@ -78,15 +127,20 @@ const HomepageBalanceBreakdownRow = ({
   userCurrency,
   onPress,
 }: HomepageBalanceBreakdownRowProps) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const privacyMode = useSelector(selectPrivacyMode);
   const { colors } = useTheme();
   const { formatCurrency } = useFormatters();
+  const errorSheetRef = useRef<BottomSheetRef>(null);
+  const [isErrorSheetVisible, setIsErrorSheetVisible] = useState(false);
   const isLoading = slice.status === 'loading';
+  const hasError = slice.status === 'error';
   const isMoneyRow = slice.key === 'money';
+  // A subtotal is displayable, but not a complete allocation percentage.
   const percentageLabel =
     slice.status !== 'ready'
       ? null
-      : formatWithThreshold(slice.percentOfTotal, 0.01, I18n.locale, {
+      : formatWithThreshold(slice.percentOfTotal, 0.01, getAppLocale(), {
           style: 'percent',
           maximumFractionDigits: 0,
         });
@@ -99,13 +153,13 @@ const HomepageBalanceBreakdownRow = ({
         ? `<${formattedValue}`
         : formattedValue;
   const valueColor =
-    slice.status === 'ready' && slice.valueFiat === 0
+    hasSliceValue[slice.status] && slice.valueFiat === 0
       ? TextColor.TextAlternative
       : TextColor.TextDefault;
   const moneyApy = slice.apyPercent;
   const formattedMoneyApy =
     moneyApy !== undefined
-      ? getIntlNumberFormatter(I18n.locale, {
+      ? getIntlNumberFormatter(getAppLocale(), {
           maximumFractionDigits: 1,
         }).format(moneyApy)
       : undefined;
@@ -116,9 +170,12 @@ const HomepageBalanceBreakdownRow = ({
   const moneyAddLabel = strings('money.balance_card.add');
   const rowAccessibilityLabel = [
     getSliceLabel(slice.key),
-    !privacyMode && slice.status === 'ready' ? displayValue : undefined,
+    !privacyMode && hasSliceValue[slice.status] ? displayValue : undefined,
     !privacyMode ? percentageLabel : undefined,
     !privacyMode ? apyLabel : undefined,
+    hasError
+      ? strings('balance_breakdown.error.accessibility_label')
+      : undefined,
   ]
     .filter(Boolean)
     .join(', ');
@@ -128,24 +185,40 @@ const HomepageBalanceBreakdownRow = ({
   ]
     .filter(Boolean)
     .join(', ');
+  const handleErrorPress = useCallback(() => {
+    setIsErrorSheetVisible(true);
+  }, []);
+  const handleErrorSheetClose = useCallback(() => {
+    setIsErrorSheetVisible(false);
+  }, []);
+  const handleErrorSheetRequestClose = useCallback(() => {
+    errorSheetRef.current?.onCloseBottomSheet();
+  }, []);
+
+  useEffect(() => {
+    if (isErrorSheetVisible) {
+      errorSheetRef.current?.onOpenBottomSheet();
+    }
+  }, [isErrorSheetVisible]);
+
   const title = (
     <Box
       alignItems={BoxAlignItems.Center}
       flexDirection={BoxFlexDirection.Row}
-      twClassName="min-w-0 flex-1"
+      className="min-w-0 flex-1"
       gap={2}
     >
       <Box
         alignItems={BoxAlignItems.Center}
         flexDirection={BoxFlexDirection.Row}
-        twClassName="min-w-0 shrink"
+        className="min-w-0 shrink"
         gap={1}
       >
         <Text
           color={TextColor.TextDefault}
           fontWeight={FontWeight.Medium}
           numberOfLines={1}
-          twClassName="shrink"
+          className="shrink-0"
           variant={TextVariant.BodyMd}
         >
           {getSliceLabel(slice.key)}
@@ -161,8 +234,11 @@ const HomepageBalanceBreakdownRow = ({
             <SensitiveText
               color={TextColor.TextAlternative}
               isHidden={privacyMode}
+              ellipsizeMode="clip"
               length={SensitiveTextLength.Short}
+              numberOfLines={1}
               testID={HomepageBalanceBreakdownTestIds.PERCENTAGE(slice.key)}
+              className="shrink"
               variant={TextVariant.BodyMd}
             >
               {percentageLabel}
@@ -174,13 +250,13 @@ const HomepageBalanceBreakdownRow = ({
         <Skeleton
           height={20}
           testID={HomepageBalanceBreakdownTestIds.APY_SKELETON}
-          twClassName="shrink-0"
+          className="shrink-0"
           width={60}
         />
       ) : moneyApy !== undefined ? (
-        <Box
+        <Tag
           testID={HomepageBalanceBreakdownTestIds.APY}
-          twClassName="shrink-0 rounded-md bg-success-muted px-1.5 py-0.5"
+          className="shrink-0 self-center py-0.5"
         >
           <Text
             color={TextColor.SuccessDefault}
@@ -189,9 +265,21 @@ const HomepageBalanceBreakdownRow = ({
           >
             {apyLabel}
           </Text>
-        </Box>
+        </Tag>
       ) : null}
     </Box>
+  );
+
+  const balanceText = (
+    <SensitiveText
+      color={valueColor}
+      isHidden={privacyMode}
+      length={SensitiveTextLength.Medium}
+      testID={HomepageBalanceBreakdownTestIds.VALUE(slice.key)}
+      variant={TextVariant.BodyMd}
+    >
+      {displayValue}
+    </SensitiveText>
   );
 
   const balanceValue = (
@@ -199,22 +287,35 @@ const HomepageBalanceBreakdownRow = ({
       hideChildren={isLoading}
       testID={HomepageBalanceBreakdownTestIds.SKELETON(slice.key)}
     >
-      <DottedUnderline
-        color={colors.text.alternative}
-        testID={HomepageBalanceBreakdownTestIds.VALUE_UNDERLINE(slice.key)}
-      >
-        <SensitiveText
-          color={valueColor}
-          isHidden={privacyMode}
-          length={SensitiveTextLength.Medium}
-          testID={HomepageBalanceBreakdownTestIds.VALUE(slice.key)}
-          variant={TextVariant.BodyMd}
+      {hasError ? (
+        balanceText
+      ) : (
+        <DottedUnderline
+          color={colors.text.alternative}
+          testID={HomepageBalanceBreakdownTestIds.VALUE_UNDERLINE(slice.key)}
         >
-          {displayValue}
-        </SensitiveText>
-      </DottedUnderline>
+          {balanceText}
+        </DottedUnderline>
+      )}
     </Skeleton>
   );
+
+  const errorIndicator = hasError ? (
+    <ButtonIcon
+      accessibilityLabel={strings(
+        'balance_breakdown.error.accessibility_label',
+      )}
+      iconName={IconName.Danger}
+      iconProps={{
+        color: IconColor.IconAlternative,
+        size: IconSize.Sm,
+      }}
+      onPress={handleErrorPress}
+      size={ButtonIconSize.Sm}
+      testID={HomepageBalanceBreakdownTestIds.ERROR_WARNING(slice.key)}
+      className="self-center"
+    />
+  ) : null;
 
   const value = isMoneyRow ? (
     <Box
@@ -226,25 +327,82 @@ const HomepageBalanceBreakdownRow = ({
         accessibilityLabel={accessibilityLabel}
         label={moneyAddLabel}
       />
+      {errorIndicator}
       {balanceValue}
     </Box>
   ) : (
-    balanceValue
+    <Box
+      alignItems={BoxAlignItems.Center}
+      flexDirection={BoxFlexDirection.Row}
+      gap={2}
+    >
+      {errorIndicator}
+      {balanceValue}
+    </Box>
   );
 
   return (
-    <ListItem
-      accessibilityLabel={
-        isMoneyRow ? rowAccessibilityLabel : accessibilityLabel
-      }
-      isInteractive
-      onPress={onPress}
-      testID={HomepageBalanceBreakdownTestIds.ROW(slice.key)}
-      title={title}
-      twClassName="min-h-10 py-0"
-      value={value}
-      variant={ListItemVariant.OneLine}
-    />
+    <>
+      <ListItem
+        accessibilityLabel={
+          isMoneyRow ? rowAccessibilityLabel : accessibilityLabel
+        }
+        isInteractive
+        onPress={onPress}
+        testID={HomepageBalanceBreakdownTestIds.ROW(slice.key)}
+        title={title}
+        className="min-h-10 py-0"
+        value={value}
+        variant={ListItemVariant.OneLine}
+      />
+      {hasError && isErrorSheetVisible ? (
+        <Modal
+          animationType="none"
+          onRequestClose={handleErrorSheetRequestClose}
+          presentationStyle="overFullScreen"
+          statusBarTranslucent
+          transparent
+          visible
+        >
+          <ModalSafeAreaProvider>
+            <GestureHandlerRootView
+              style={styles.gestureRoot}
+              testID={HomepageBalanceBreakdownTestIds.ERROR_SHEET_GESTURE_ROOT(
+                slice.key,
+              )}
+            >
+              <BottomSheet
+                ref={errorSheetRef}
+                onClose={handleErrorSheetClose}
+                testID={HomepageBalanceBreakdownTestIds.ERROR_SHEET(slice.key)}
+              >
+                <BottomSheetHeaderGlass
+                  isGlass={isGlassHeader}
+                  onClose={handleErrorSheetRequestClose}
+                >
+                  <Text variant={TextVariant.HeadingSm}>
+                    {strings('balance_breakdown.error.title')}
+                  </Text>
+                </BottomSheetHeaderGlass>
+                <Box className="px-4 pb-8">
+                  <Text
+                    color={TextColor.TextAlternative}
+                    testID={HomepageBalanceBreakdownTestIds.ERROR_SHEET_DESCRIPTION(
+                      slice.key,
+                    )}
+                    variant={TextVariant.BodyMd}
+                  >
+                    {strings('balance_breakdown.error.description', {
+                      primitive: getSliceLabel(slice.key),
+                    })}
+                  </Text>
+                </Box>
+              </BottomSheet>
+            </GestureHandlerRootView>
+          </ModalSafeAreaProvider>
+        </Modal>
+      ) : null}
+    </>
   );
 };
 

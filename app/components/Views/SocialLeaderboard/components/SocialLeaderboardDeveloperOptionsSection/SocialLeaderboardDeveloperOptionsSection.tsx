@@ -13,19 +13,19 @@ import { useStyles } from '../../../../../component-library/hooks';
 import styleSheet from './SocialLeaderboardDeveloperOptionsSection.styles';
 import { SocialLeaderboardDeveloperOptionsSectionSelectorsIDs } from './SocialLeaderboardDeveloperOptionsSection.testIds';
 import {
-  hasSeenSocialLeaderboardOnboarding,
-  resetSocialLeaderboardOnboardingSeen,
-} from '../../Onboarding/socialLeaderboardOnboardingNavigation';
+  hasAcceptedSocialTerms,
+  resetSocialTermsAcceptance,
+} from '../../terms/socialTermsAcceptance';
 
 export default function SocialLeaderboardDeveloperOptionsSection() {
   const { styles } = useStyles(styleSheet, {});
-  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(
-    hasSeenSocialLeaderboardOnboarding,
+  const [hasAcceptedTerms, setHasAcceptedTerms] = useState(
+    hasAcceptedSocialTerms,
   );
 
-  const handleResetOnboarding = useCallback(async () => {
-    await resetSocialLeaderboardOnboardingSeen();
-    setHasSeenOnboarding(hasSeenSocialLeaderboardOnboarding());
+  const handleResetTerms = useCallback(async () => {
+    await resetSocialTermsAcceptance();
+    setHasAcceptedTerms(hasAcceptedSocialTerms());
   }, []);
 
   return (
@@ -45,31 +45,22 @@ export default function SocialLeaderboardDeveloperOptionsSection() {
         style={styles.desc}
       >
         {strings(
-          'app_settings.developer_options.social_leaderboard.description',
-        )}
-      </Text>
-      <Text
-        color={TextColor.TextAlternative}
-        variant={TextVariant.BodyMd}
-        style={styles.desc}
-      >
-        {strings(
-          'app_settings.developer_options.social_leaderboard.onboarding_seen',
-          { seen: String(hasSeenOnboarding) },
+          'app_settings.developer_options.social_leaderboard.terms_accepted',
+          { accepted: String(hasAcceptedTerms) },
         )}
       </Text>
       <Button
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Lg}
-        onPress={handleResetOnboarding}
+        onPress={handleResetTerms}
         isFullWidth
         style={styles.accessory}
         testID={
-          SocialLeaderboardDeveloperOptionsSectionSelectorsIDs.RESET_ONBOARDING_BUTTON
+          SocialLeaderboardDeveloperOptionsSectionSelectorsIDs.RESET_TERMS_BUTTON
         }
       >
         {strings(
-          'app_settings.developer_options.social_leaderboard.reset_onboarding',
+          'app_settings.developer_options.social_leaderboard.reset_terms',
         )}
       </Button>
     </Box>

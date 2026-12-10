@@ -1,6 +1,7 @@
-import PerpsFeeDiscountLabel from '../../components/PerpsFeesDisplay/PerpsFeeDiscountLabel';
+import PerpsFeeCaption from '../../components/PerpsFeesDisplay/PerpsFeeCaption';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -10,9 +11,6 @@ import {
   ButtonSize,
   ButtonVariant,
   SectionDivider,
-  Text,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import { type OrdinaryOrderType } from '@metamask/perps-controller';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -28,6 +26,10 @@ import PerpsRebateBanner from '../../components/PerpsRebateBanner';
 import { usePerpsClosePositionForm } from '../../hooks/usePerpsClosePositionForm';
 import { usePerpsLimitPriceInput } from '../../hooks/usePerpsLimitPriceInput';
 import { formatPositionSize } from '../../utils/formatUtils';
+import {
+  formatCombinedFeePercentage,
+  formatOriginalCombinedFeePercentage,
+} from '../../utils/feeDiscount';
 import PerpsCloseTotals from './components/PerpsCloseTotals';
 import PerpsClosePositionSheetHeader from './components/PerpsClosePositionSheetHeader';
 import PerpsLimitPriceRow from './components/PerpsLimitPriceRow';
@@ -79,8 +81,9 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
     handleDonePress,
     confirmButtonProps,
     feeResults,
-    summaryMargin,
+    summaryMarginMode,
     summaryPnl,
+    summaryRoePercentage,
     receiveAmount,
     filteredErrors,
     isClosing,
@@ -106,6 +109,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
   );
 
   const limitPriceInput = usePerpsLimitPriceInput({
+    providerId: position.providerId,
     asset: position.symbol,
     currentPrice,
     // Closing a long is a sell, so the presets mirror the opposite direction.
@@ -159,14 +163,15 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
     handleOrderTypeChange(effectiveOrderType === 'market' ? 'limit' : 'market');
   }, [effectiveOrderType, handleOrderTypeChange, fireImpact]);
 
-  const totalFeeRate =
-    (feeResults.protocolFeeRate ?? 0) + (feeResults.metamaskFeeRate ?? 0);
-  const feePercentage =
-    totalFeeRate > 0 ? (totalFeeRate * 100).toFixed(3) : undefined;
-  const summaryPnlPercentage =
-    summaryMargin !== 0
-      ? (summaryPnl / Math.abs(summaryMargin)) * 100
-      : undefined;
+  const feePercentage = formatCombinedFeePercentage(
+    feeResults.protocolFeeRate,
+    feeResults.metamaskFeeRate,
+  );
+  const originalFeePercentage = formatOriginalCombinedFeePercentage(
+    feeResults.protocolFeeRate,
+    feeResults.metamaskFeeRate,
+    feeResults.originalMetamaskFeeRate,
+  );
 
   const displayedErrors = useMemo(
     () =>
@@ -191,6 +196,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
       testID={PerpsClosePositionBottomSheetSelectorsIDs.CONTAINER}
     >
       <PerpsClosePositionSheetHeader
+        providerId={position.providerId}
         symbol={position.symbol}
         isLong={isLong}
         leverage={livePosition.leverage?.value}
@@ -227,7 +233,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
       />
 
       {!isEditingLimitPrice && !isInputFocused && (
-        <Box twClassName="px-4 py-4" onTouchCancel={handleSliderDragCancel}>
+        <Box className="p-4" onTouchCancel={handleSliderDragCancel}>
           <PerpsSlider
             value={displayClosePercentage}
             onValueChange={handleSliderValueChange}
@@ -250,8 +256,9 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
       {!isEditingLimitPrice && !isInputFocused && (
         <PerpsCloseTotals
           pnl={summaryPnl}
-          pnlPercentage={summaryPnlPercentage}
+          roePercentage={summaryRoePercentage}
           receiveAmount={receiveAmount}
+          marginMode={summaryMarginMode}
         />
       )}
 
@@ -266,17 +273,17 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             coin={position.symbol}
             direction={isLong ? 'short' : 'long'}
             notionalUsd={closeAmountUSDString}
-            containerTwClassName="px-4 mb-3"
+            containerClassName="px-4 mb-3"
           />
 
-          <SectionDivider marginVertical={1} twClassName="mx-4" />
+          <SectionDivider marginVertical={1} className="mx-4" />
 
           {/* One BodySm line stays reserved so an error appearing while the
               user drags the slider does not resize the sheet under them. */}
           <PerpsValidationErrors
             errors={displayedErrors}
             alignment="start"
-            twClassName="min-h-[22px] justify-center px-4"
+            className="min-h-[22px] justify-center px-4"
           />
 
           <BottomSheetFooter
@@ -288,38 +295,29 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
                 ),
               }),
             }}
-            twClassName="pt-3"
+            className="pt-3"
           />
 
           {feePercentage ? (
-            <Box
-              twClassName="flex-row items-center justify-center gap-2 pt-2"
+            <PerpsFeeCaption
+              feePercentage={feePercentage}
+              originalFeePercentage={originalFeePercentage}
+              feeDiscountPercentage={feeResults.feeDiscountPercentage}
+              feeDiscountKind={feeResults.feeDiscountKind}
               testID={PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER}
-            >
-              <PerpsFeeDiscountLabel
-                feeDiscountPercentage={feeResults.feeDiscountPercentage}
-                feeDiscountKind={feeResults.feeDiscountKind}
-              />
-              <Text
-                variant={TextVariant.BodyXs}
-                color={TextColor.TextAlternative}
-              >
-                {strings('perps.trade_sheet.includes_fee', {
-                  feePercentage,
-                })}
-              </Text>
-            </Box>
+              className="pt-2"
+            />
           ) : null}
         </>
       )}
 
       {isInputFocused && (
         <>
-          <Box twClassName="flex-row gap-2 px-4 pt-3 mb-3">
+          <Box className="mb-3 flex-row gap-2 px-4 pt-3">
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
-              twClassName="flex-1"
+              className="flex-1"
               onPress={() => handlePercentagePress(0.25)}
             >
               25%
@@ -327,7 +325,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
-              twClassName="flex-1"
+              className="flex-1"
               onPress={() => handlePercentagePress(0.5)}
             >
               50%
@@ -335,7 +333,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
-              twClassName="flex-1"
+              className="flex-1"
               onPress={handleMaxPress}
             >
               {strings('perps.deposit.max_button')}
@@ -349,7 +347,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             </Button>
           </Box>
 
-          <Box twClassName="mb-4 px-4">
+          <Box className="mb-4 px-4">
             <Keypad
               value={showTokenAmount ? amountKeypadValue : closeAmountUSDString}
               onChange={handleKeypadChange}
@@ -362,14 +360,14 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
 
       {isEditingLimitPrice && (
         <>
-          <Box twClassName="flex-row gap-2 px-4 pt-3 mb-3">
+          <Box className="mb-3 flex-row gap-2 px-4 pt-3">
             {limitPriceInput.presets.map((preset) => (
               <Button
                 key={preset.testID}
                 testID={preset.testID}
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Md}
-                twClassName="flex-1 rounded-xl"
+                className="flex-1 rounded-xl"
                 onPress={preset.onPress}
               >
                 {preset.label}
@@ -378,14 +376,14 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
-              twClassName="rounded-xl"
+              className="rounded-xl"
               onPress={handleLimitPriceDone}
             >
               {strings('perps.deposit.done_button')}
             </Button>
           </Box>
 
-          <Box twClassName="mb-4 px-4">
+          <Box className="mb-4 px-4">
             <Keypad
               value={limitPrice}
               currency="USD_PERPS"

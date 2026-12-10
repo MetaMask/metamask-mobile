@@ -8,12 +8,19 @@ import {
   PERPS_EVENT_VALUE,
   PerpsMode,
 } from '@metamask/perps-controller';
-import React, { useCallback, useEffect, useEffectEvent, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import PerpsModeSelectionBottomSheet from '../../components/PerpsModeSelectionBottomSheet';
+import { usePerpsHeaderEntryNavigation } from '../../hooks/usePerpsHeaderEntryNavigation';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsMode } from '../../hooks/usePerpsMode';
 import { selectPerpsLastViewedMarketSymbol } from '../../selectors/perpsController';
@@ -27,11 +34,9 @@ import {
   PERPS_MODE_SELECTION_SCREEN_TYPE,
 } from '../../utils/openPerpsModeSelection';
 import {
-  buildDefaultProMarket,
   dropPerpsHomeFromStackHistory,
   resolvePerpsHomeNavigationTarget,
   toPerpsNavigatorScreenParams,
-  withHomeDroppedFromHistory,
 } from '../../utils/perpsModeSwitch';
 
 type ModeSelectionRoute = RouteProp<
@@ -64,6 +69,16 @@ const PerpsModeSelectionView: React.FC = () => {
   const { mode: selectedMode, setMode } = usePerpsMode();
   const isProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
   const lastViewedMarketSymbol = useSelector(selectPerpsLastViewedMarketSymbol);
+  const [trackProEntryExposure, setTrackProEntryExposure] = useState(false);
+  const [pendingProEntry, setPendingProEntry] = useState<PerpsMode | null>(
+    null,
+  );
+  // Keep this above the leave effect. useABTest emits Experiment Viewed from
+  // an effect, and effects run in hook order, so exposure lands before the
+  // sheet unmounts.
+  const { getProSwitchTarget } = usePerpsHeaderEntryNavigation({
+    trackExposure: trackProEntryExposure,
+  });
 
   const hasSelectedRef = useRef(false);
   const dismissEmittedRef = useRef(false);
@@ -86,38 +101,22 @@ const PerpsModeSelectionView: React.FC = () => {
 
   const continueAfterSelection = useCallback(
     (mode: PerpsMode) => {
-      if (entry === 'home' && mode === PerpsMode.Pro) {
-        // Modal is nested under the Perps stack when opened from home.
-        // Reset that parent stack so Perps Home is discarded while Pro is
-        // active (TAT-3612) — same behavior as the old direct header switch.
-        navigation.getParent()?.reset({
-          index: 0,
-          routes: [
-            {
-              name: Routes.PERPS.MARKET_DETAILS,
-              params: withHomeDroppedFromHistory({
-                market: buildDefaultProMarket(lastViewedMarketSymbol),
-                source,
-              }),
-            },
-          ],
-        });
-        return;
-      }
-
       if (entry === 'trade') {
         // Derive the destination from the mode just selected, not from the
         // Pro-mode selector: `setMode` has run but this closure still holds the
         // pre-selection render's value, so reading it back would send a user who
         // picked Pro to Lite Home.
+        const enteringPro = isProModeEnabled && mode === PerpsMode.Pro;
         navigation.navigate(
           Routes.PERPS.ROOT,
           toPerpsNavigatorScreenParams(
-            resolvePerpsHomeNavigationTarget(
-              isProModeEnabled && mode === PerpsMode.Pro,
-              { source },
-              lastViewedMarketSymbol,
-            ),
+            enteringPro
+              ? getProSwitchTarget({ source })
+              : resolvePerpsHomeNavigationTarget(
+                  false,
+                  { source },
+                  lastViewedMarketSymbol,
+                ),
           ),
         );
         return;
@@ -132,11 +131,43 @@ const PerpsModeSelectionView: React.FC = () => {
           dropPerpsHomeFromStackHistory(perpsStack);
         }
       }
-
-      // `home` + Lite: dismiss only — already on Perps Home.
     },
-    [entry, isProModeEnabled, lastViewedMarketSymbol, navigation, source],
+    [
+      entry,
+      getProSwitchTarget,
+      isProModeEnabled,
+      lastViewedMarketSymbol,
+      navigation,
+      source,
+    ],
   );
+
+  const leaveChooserAfterSelection = useCallback(
+    (mode: PerpsMode) => {
+      // Market → Pro must drop Home while the modal is still nested under the
+      // Perps stack — after goBack the parent relationship is gone.
+      if (entry === 'market' && mode === PerpsMode.Pro) {
+        continueAfterSelection(mode);
+        navigation.goBack();
+        return;
+      }
+
+      navigation.goBack();
+      requestAnimationFrame(() => {
+        continueAfterSelection(mode);
+      });
+    },
+    [continueAfterSelection, entry, navigation],
+  );
+
+  const hasLeftAfterProEntryRef = useRef(false);
+  useEffect(() => {
+    if (pendingProEntry === null || hasLeftAfterProEntryRef.current) {
+      return;
+    }
+    hasLeftAfterProEntryRef.current = true;
+    leaveChooserAfterSelection(pendingProEntry);
+  }, [leaveChooserAfterSelection, pendingProEntry]);
 
   const continueAsPreselectedIfNeeded = useCallback(() => {
     if (
@@ -178,6 +209,8 @@ const PerpsModeSelectionView: React.FC = () => {
   const handleSelect = useCallback(
     async (mode: PerpsMode) => {
       hasSelectedRef.current = true;
+      const shouldTrackProEntry =
+        mode === PerpsMode.Pro && isProModeEnabled && entry === 'trade';
       setMode(mode);
       await markPerpsModeSelectionCompleted();
 
@@ -189,26 +222,24 @@ const PerpsModeSelectionView: React.FC = () => {
         entry,
       });
 
-      // Home → Pro resets the parent Perps stack (clears the modal too).
-      if (entry === 'home' && mode === PerpsMode.Pro) {
-        continueAfterSelection(mode);
+      if (shouldTrackProEntry) {
+        // Arm exposure and leave on the next effect flush. Navigating in this
+        // turn unmounts the sheet before useABTest can emit Experiment Viewed.
+        setTrackProEntryExposure(true);
+        setPendingProEntry(mode);
         return;
       }
 
-      // Market → Pro must drop Home while the modal is still nested under the
-      // Perps stack — after goBack the parent relationship is gone.
-      if (entry === 'market' && mode === PerpsMode.Pro) {
-        continueAfterSelection(mode);
-        navigation.goBack();
-        return;
-      }
-
-      navigation.goBack();
-      requestAnimationFrame(() => {
-        continueAfterSelection(mode);
-      });
+      leaveChooserAfterSelection(mode);
     },
-    [continueAfterSelection, entry, navigation, setMode, source, track],
+    [
+      entry,
+      isProModeEnabled,
+      leaveChooserAfterSelection,
+      setMode,
+      source,
+      track,
+    ],
   );
 
   return (

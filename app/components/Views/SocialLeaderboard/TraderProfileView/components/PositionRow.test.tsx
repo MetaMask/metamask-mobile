@@ -1,13 +1,38 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { lightTheme } from '@metamask/design-tokens';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import PositionRow from './PositionRow';
+import { formatTradeDate } from '../../../../UI/SocialFeed/utils/formatters';
 import type { Position } from '@metamask/social-controllers';
 
 const colorOf = (node: ReturnType<typeof screen.getByText>) =>
   (StyleSheet.flatten(node.props.style) as { color?: string } | undefined)
     ?.color;
+
+const opacityOf = (node: ReturnType<typeof screen.getByTestId>) =>
+  (StyleSheet.flatten(node.props.style) as { opacity?: number } | undefined)
+    ?.opacity;
+
+const rowCopy = (symbol: string) => {
+  const subtitleNode = screen.getByTestId(`position-row-subtitle-${symbol}`);
+  const flagSuffix = screen.queryByTestId(`position-row-flag-suffix-${symbol}`);
+  const subtitle = flagSuffix
+    ? `${subtitleNode.props.children as string}${flagSuffix.props.children as string}`
+    : (subtitleNode.props.children as string);
+
+  return {
+    subtitle,
+    flagLine:
+      (screen.queryByTestId(`position-row-flag-label-${symbol}`)?.props
+        .children as string | undefined) ?? null,
+    accessibilityLabel:
+      (screen.getByTestId(`position-row-${symbol}`).props.accessibilityLabel as
+        | string
+        | undefined) ?? null,
+  };
+};
 
 jest.mock('../../../../UI/SocialFeed/components/PositionTokenAvatar', () => ({
   __esModule: true,
@@ -72,11 +97,62 @@ describe('PositionRow', () => {
     expect(screen.getByText('1.50B STARKBOT')).toBeOnTheScreen();
   });
 
-  it('renders last trade date instead of token amount when showTradeDate is set', () => {
-    renderWithProvider(<PositionRow position={basePosition} showTradeDate />);
+  it('renders the opened date instead of token amount on an open row when showTradeDate is set', () => {
+    renderWithProvider(
+      <PositionRow
+        position={{ ...basePosition, lastTradeAt: 2_000 }}
+        showTradeDate
+      />,
+    );
 
     expect(screen.getByText('Apr 15 at 2:00 pm')).toBeOnTheScreen();
     expect(screen.queryByText('1.50B STARKBOT')).toBeNull();
+  });
+
+  it('formats firstTradeAt as the open date when the API sends it', () => {
+    renderWithProvider(
+      <PositionRow
+        position={
+          {
+            ...basePosition,
+            lastTradeAt: 2_000,
+            firstTradeAt: 1_000,
+          } as Position
+        }
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(1_000);
+  });
+
+  it('falls back to lastTradeAt for the open date when firstTradeAt is absent', () => {
+    renderWithProvider(
+      <PositionRow
+        position={{ ...basePosition, lastTradeAt: 2_000 }}
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(2_000);
+  });
+
+  it('renders the close date on a closed row with showTradeDate, ignoring firstTradeAt', () => {
+    renderWithProvider(
+      <PositionRow
+        position={
+          {
+            ...closedPosition,
+            lastTradeAt: 4_000,
+            firstTradeAt: 1_000,
+          } as Position
+        }
+        isClosed
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(4_000);
   });
 
   it('renders current value formatted as USD on the top-right', () => {
@@ -211,6 +287,82 @@ describe('PositionRow', () => {
 
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(onPress).toHaveBeenCalledWith(basePosition);
+  });
+
+  it('greys an excluded insider row, mutes P&L, and ignores onPress', () => {
+    const onPress = jest.fn();
+    const position = { ...basePosition, flags: ['insider'] };
+
+    renderWithProvider(
+      <PositionRow
+        position={position}
+        onPress={onPress}
+        flaggedPresentation="excluded"
+      />,
+    );
+
+    const row = screen.getByTestId('position-row-STARKBOT');
+
+    expect(rowCopy('STARKBOT')).toMatchInlineSnapshot(`
+      {
+        "accessibilityLabel": null,
+        "flagLine": "Insider allocation - excluded",
+        "subtitle": "1.50B STARKBOT",
+      }
+    `);
+    expect(opacityOf(row)).toBe(0.5);
+    expect(colorOf(screen.getByText('+182.00%'))).toBe(
+      colorOf(screen.getByText('Insider allocation - excluded')),
+    );
+    expect(screen.UNSAFE_queryAllByType(TouchableOpacity)).toHaveLength(0);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('keeps a subline insider row in full color, labelled, and pressable', () => {
+    const onPress = jest.fn();
+    const position = { ...basePosition, flags: ['insider'] };
+    const { unmount } = renderWithProvider(<PositionRow position={position} />);
+    const unflaggedPercentColor = colorOf(screen.getByText('+182.00%'));
+    unmount();
+
+    renderWithProvider(
+      <PositionRow
+        position={position}
+        onPress={onPress}
+        flaggedPresentation="subline"
+      />,
+    );
+
+    const row = screen.getByTestId('position-row-STARKBOT');
+
+    expect(rowCopy('STARKBOT')).toMatchInlineSnapshot(`
+      {
+        "accessibilityLabel": "STARKBOT, $2,259.96, up 182.00%, not counted in P&L, insider",
+        "flagLine": null,
+        "subtitle": "1.50B STARKBOT · Insider",
+      }
+    `);
+    expect(opacityOf(row)).not.toBe(0.5);
+    expect(colorOf(screen.getByText('+182.00%'))).toBe(unflaggedPercentColor);
+
+    fireEvent.press(row);
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith(position);
+  });
+
+  it('keeps a flagged row pressable when flagged presentation is omitted', () => {
+    const onPress = jest.fn();
+    const position = { ...basePosition, flags: ['insider'] };
+
+    renderWithProvider(<PositionRow position={position} onPress={onPress} />);
+
+    expect(screen.queryByTestId('position-row-flag-label-STARKBOT')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('position-row-STARKBOT'));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith(position);
   });
 
   it('renders the row without a token image when the chain is not recognized', () => {
@@ -351,35 +503,46 @@ describe('PositionRow', () => {
       positionAmountWithLeverage: 25,
     };
 
-    it('renders the leverage and LONG direction badges for a long perp', () => {
+    it('renders one success tag with leverage and direction for a long perp', () => {
       renderWithProvider(<PositionRow position={perpPosition} />);
 
-      expect(screen.getByText('5x')).toBeOnTheScreen();
-      expect(screen.getByText('LONG')).toBeOnTheScreen();
+      expect(screen.getByText('5x Long')).toBeOnTheScreen();
+      expect(screen.getByTestId('position-row-perp-tag-ETH')).toHaveStyle({
+        backgroundColor: lightTheme.colors.success.muted,
+      });
+      expect(colorOf(screen.getByText('5x Long'))).toBe(
+        lightTheme.colors.success.default,
+      );
     });
 
-    it('renders a SHORT badge for a short perp', () => {
+    it('renders one error tag for a short perp', () => {
       const position = { ...perpPosition, perpPositionType: 'short' as const };
 
       renderWithProvider(<PositionRow position={position} />);
 
-      expect(screen.getByText('SHORT')).toBeOnTheScreen();
+      expect(screen.getByText('5x Short')).toBeOnTheScreen();
+      expect(screen.getByTestId('position-row-perp-tag-ETH')).toHaveStyle({
+        backgroundColor: lightTheme.colors.error.muted,
+      });
+      expect(colorOf(screen.getByText('5x Short'))).toBe(
+        lightTheme.colors.error.default,
+      );
     });
 
-    it('omits the leverage badge when perpLeverage is null', () => {
+    it('omits the leverage from the tag when perpLeverage is null', () => {
       const position = { ...perpPosition, perpLeverage: null };
 
       renderWithProvider(<PositionRow position={position} />);
 
-      expect(screen.queryByText('5x')).not.toBeOnTheScreen();
-      expect(screen.getByText('LONG')).toBeOnTheScreen();
+      expect(screen.getByText('Long')).toBeOnTheScreen();
+      expect(screen.queryByText('5x Long')).not.toBeOnTheScreen();
     });
 
-    it('does not render perp badges for a spot position', () => {
+    it('does not render a perp tag for a spot position', () => {
       renderWithProvider(<PositionRow position={basePosition} />);
 
-      expect(screen.queryByText('LONG')).not.toBeOnTheScreen();
-      expect(screen.queryByText('SHORT')).not.toBeOnTheScreen();
+      expect(screen.queryByText('Long')).not.toBeOnTheScreen();
+      expect(screen.queryByText('Short')).not.toBeOnTheScreen();
     });
 
     it('hides the HIP-3 provider prefix in the symbol and amount subtitle', () => {

@@ -8,6 +8,7 @@ export enum MONEY_BUTTON_INTENTS {
   GET_STARTED = 'get_started',
   GO_TO_MONEY_HOME = 'go_to_money_home',
   GO_TO_MONEY_ONBOARDING = 'go_to_money_onboarding',
+  GO_TO_MONEY_SPLASH = 'go_to_money_splash',
   TRANSFER_MONEY = 'transfer_money',
   LEARN_MORE = 'learn_more',
   OPEN_MORE_MENU = 'open_more_menu',
@@ -18,6 +19,10 @@ export enum MONEY_BUTTON_INTENTS {
   BANK_DETAILS = 'bank_details',
   GET_PRO = 'get_pro',
   OPEN_PRO_HUB = 'open_pro_hub',
+  ENABLE_MFA = 'enable_mfa',
+  DISABLE_MFA = 'disable_mfa',
+  RETRY_MFA_SETUP = 'retry_mfa_setup',
+  VIEW_MFA_STATUS = 'view_mfa_status',
 }
 
 export enum MONEY_BUTTON_TYPES {

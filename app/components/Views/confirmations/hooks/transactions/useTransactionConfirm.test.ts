@@ -26,13 +26,17 @@ import { TransactionPayQuote } from '@metamask/transaction-pay-controller';
 import { Json } from '@metamask/utils';
 import { useIsGaslessSupported } from '../gas/useIsGaslessSupported';
 import { useGaslessSupportedSmartTransactions } from '../gas/useGaslessSupportedSmartTransactions';
-import { isHardwareAccount } from '../../../../../util/address';
+import {
+  isHardwareAccount,
+  isMpcMoneyAccount,
+} from '../../../../../util/address';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import {
   ConfirmationLaunchSource,
   PayWithOption,
 } from '../../components/confirm/confirm-component';
 import { useFiatConfirm } from '../pay/useFiatConfirm';
+import { useIsMoneyAccountPaymentOverride } from '../pay/useIsMoneyAccountPaymentOverride';
 import { useHandleHwSend } from '../../../../UI/HardwareWallet/Swaps/useHandleHwSend';
 import { StackActions } from '@react-navigation/native';
 
@@ -53,6 +57,7 @@ jest.mock('../gas/useIsGaslessSupported');
 jest.mock('../gas/useGaslessSupportedSmartTransactions');
 jest.mock('../../../../../util/address');
 jest.mock('../pay/useFiatConfirm');
+jest.mock('../pay/useIsMoneyAccountPaymentOverride');
 jest.mock('../../../../../util/navigation/navUtils', () => ({
   ...jest.requireActual('../../../../../util/navigation/navUtils'),
   useParams: jest.fn(),
@@ -89,20 +94,54 @@ const useTransactionMetadataRequestMock = jest.mocked(
   useTransactionMetadataRequest,
 );
 const isHardwareAccountMock = jest.mocked(isHardwareAccount);
+const isMpcMoneyAccountMock = jest.mocked(isMpcMoneyAccount);
+const useIsMoneyAccountPaymentOverrideMock = jest.mocked(
+  useIsMoneyAccountPaymentOverride,
+);
+const MPC_MONEY_ADDRESS = '0x3be95e6b8af3c8bb3bb24177a4721de27ef479c6';
+jest.mock('../../../../../selectors/moneyAccountController', () => ({
+  ...jest.requireActual('../../../../../selectors/moneyAccountController'),
+  selectPrimaryMoneyAccount: () => ({
+    address: '0x3be95e6b8af3c8bb3bb24177a4721de27ef479c6',
+  }),
+}));
 const useHandleHwSendMock = jest.mocked(useHandleHwSend);
 const onFiatConfirmMock = jest.fn();
 const useParamsMock = jest.mocked(useParams);
 
-function renderHook() {
+function renderHook(stateOverrides?: Record<string, unknown>) {
   return renderHookWithProvider(() => useTransactionConfirm(), {
     state: merge(
       {},
       simpleSendTransactionControllerMock,
       transactionApprovalControllerMock,
       otherControllersMock,
+      stateOverrides ?? {},
     ),
   });
 }
+
+const MONEY_ACCOUNT_ADDRESS = '0xAbC0000000000000000000000000000000000001';
+
+/**
+ * State in which `MONEY_ACCOUNT_ADDRESS` is held by a Money keyring, which
+ * implements message signing only and has no `signTransaction`.
+ */
+const moneyKeyringState = {
+  engine: {
+    backgroundState: {
+      KeyringController: {
+        keyrings: [
+          {
+            type: 'Money Keyring',
+            accounts: [MONEY_ACCOUNT_ADDRESS],
+            metadata: { id: 'money-keyring-id', name: '' },
+          },
+        ],
+      },
+    },
+  },
+};
 
 // ---------- Hardware-wallet send helpers (shared by the HW-send branch tests) ----------
 
@@ -249,9 +288,7 @@ describe('useTransactionConfirm', () => {
   });
 
   it('sets waitForResult true when not smart tx, no quotes, no fee token', async () => {
-    useSelectedGasFeeTokenMock.mockReturnValue(
-      undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-    );
+    useSelectedGasFeeTokenMock.mockReturnValue(undefined);
     const { result } = renderHook();
 
     await act(async () => {
@@ -264,6 +301,62 @@ describe('useTransactionConfirm', () => {
       }),
       expect.anything(),
     );
+  });
+
+  describe('Money MPC account', () => {
+    beforeEach(() => {
+      useGaslessSupportedSmartTransactionsMock.mockReturnValue({
+        isSupported: true,
+        isSmartTransaction: true,
+        pending: false,
+      });
+    });
+
+    it('waits for the result when an MPC account signs', async () => {
+      isMpcMoneyAccountMock.mockReturnValue(true);
+      const { result } = renderHook();
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: true }),
+        expect.anything(),
+      );
+    });
+
+    it('waits for the result when the MPC Money account pays', async () => {
+      isMpcMoneyAccountMock.mockImplementation(
+        (address: string) => address === MPC_MONEY_ADDRESS,
+      );
+      useIsMoneyAccountPaymentOverrideMock.mockReturnValue(true);
+      const { result } = renderHook();
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: true }),
+        expect.anything(),
+      );
+    });
+
+    it('does not wait for the result when the Money account is not MPC', async () => {
+      isMpcMoneyAccountMock.mockReturnValue(false);
+      useIsMoneyAccountPaymentOverrideMock.mockReturnValue(true);
+      const { result } = renderHook();
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: false }),
+        expect.anything(),
+      );
+    });
   });
 
   it('does not wait for result if smart transaction', async () => {
@@ -812,9 +905,7 @@ describe('useTransactionConfirm', () => {
         pending: false,
       });
 
-      useSelectedGasFeeTokenMock.mockReturnValue(
-        undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-      );
+      useSelectedGasFeeTokenMock.mockReturnValue(undefined);
 
       useTransactionMetadataRequestMock.mockReturnValue({
         id: transactionIdMock,
@@ -880,9 +971,7 @@ describe('useTransactionConfirm', () => {
     });
 
     it('does nothing if selectedGasFeeToken missing', async () => {
-      useSelectedGasFeeTokenMock.mockReturnValue(
-        undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-      );
+      useSelectedGasFeeTokenMock.mockReturnValue(undefined);
 
       const { result } = renderHook();
 
@@ -987,9 +1076,7 @@ describe('useTransactionConfirm', () => {
     });
 
     it('does nothing if selectedGasFeeToken is missing', async () => {
-      useSelectedGasFeeTokenMock.mockReturnValue(
-        undefined as unknown as ReturnType<typeof useSelectedGasFeeToken>,
-      );
+      useSelectedGasFeeTokenMock.mockReturnValue(undefined);
 
       const { result } = renderHook();
 
@@ -1091,6 +1178,247 @@ describe('useTransactionConfirm', () => {
           isGasFeeSponsored: true,
         }),
       });
+    });
+  });
+
+  describe('money account signer', () => {
+    // Regression: Money keyrings implement message signing only. Clearing
+    // `isExternalSign` for a money-account sender makes TransactionController
+    // sign locally, which throws "The keyring for the current address does not
+    // support the method signTransaction" and fails the deposit.
+    const setupMoneyAccountTransaction = (
+      overrides: Partial<TransactionMeta> = {},
+    ) => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: transactionIdMock,
+        chainId: CHAIN_ID_MOCK,
+        isGasFeeSponsored: true,
+        isExternalSign: true,
+        txParams: { from: MONEY_ACCOUNT_ADDRESS },
+        ...overrides,
+      } as unknown as TransactionMeta);
+    };
+
+    it('keeps isExternalSign and sponsorship for a money account deposit when gasless is unsupported', async () => {
+      useIsGaslessSupportedMock.mockReturnValue({
+        isSupported: false,
+        isSmartTransaction: false,
+        pending: false,
+      });
+      setupMoneyAccountTransaction({
+        type: TransactionType.moneyAccountDeposit,
+      });
+
+      const { result } = renderHook(moneyKeyringState);
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(expect.anything(), {
+        txMeta: expect.objectContaining({
+          isExternalSign: true,
+          isGasFeeSponsored: true,
+        }),
+      });
+    });
+
+    it('keeps isExternalSign for a money account withdraw when gasless is unsupported', async () => {
+      useIsGaslessSupportedMock.mockReturnValue({
+        isSupported: false,
+        isSmartTransaction: false,
+        pending: false,
+      });
+      setupMoneyAccountTransaction({
+        type: TransactionType.moneyAccountWithdraw,
+      });
+
+      const { result } = renderHook(moneyKeyringState);
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(expect.anything(), {
+        txMeta: expect.objectContaining({
+          isExternalSign: true,
+          isGasFeeSponsored: true,
+        }),
+      });
+    });
+
+    it('does not mark a money account transaction as sponsored when the controller did not sponsor it', async () => {
+      useIsGaslessSupportedMock.mockReturnValue({
+        isSupported: false,
+        isSmartTransaction: false,
+        pending: false,
+      });
+      setupMoneyAccountTransaction({
+        isGasFeeSponsored: false,
+        isExternalSign: false,
+      });
+
+      const { result } = renderHook(moneyKeyringState);
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(expect.anything(), {
+        txMeta: expect.objectContaining({ isGasFeeSponsored: false }),
+      });
+    });
+
+    it('still reverts isExternalSign for a non-money sender when gasless is unsupported', async () => {
+      useIsGaslessSupportedMock.mockReturnValue({
+        isSupported: false,
+        isSmartTransaction: false,
+        pending: false,
+      });
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: transactionIdMock,
+        chainId: CHAIN_ID_MOCK,
+        isGasFeeSponsored: true,
+        isExternalSign: true,
+        type: TransactionType.moneyAccountDeposit,
+        txParams: { from: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' },
+      } as unknown as TransactionMeta);
+
+      const { result } = renderHook(moneyKeyringState);
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onApprovalConfirm).toHaveBeenCalledWith(expect.anything(), {
+        txMeta: expect.objectContaining({
+          isExternalSign: false,
+          isGasFeeSponsored: false,
+        }),
+      });
+    });
+
+    const buildStateWithAccountOverride = (
+      accountId: string,
+      address: string,
+      keyringType: string,
+    ) =>
+      merge({}, moneyKeyringState, {
+        engine: {
+          backgroundState: {
+            AccountsController: {
+              internalAccounts: {
+                accounts: {
+                  [accountId]: {
+                    address,
+                    id: accountId,
+                    metadata: { keyring: { type: keyringType }, name: 'HW' },
+                    type: 'eip155:eoa',
+                  },
+                },
+              },
+            },
+            TransactionPayController: {
+              transactionData: {
+                [transactionIdMock]: { accountOverride: accountId },
+              },
+            },
+          },
+        },
+      });
+
+    it.each([
+      {
+        accountId: 'ledger-recipient-id',
+        address: '0x3333333333333333333333333333333333333333',
+        keyringType: 'Ledger Hardware',
+        label: 'Ledger',
+      },
+      {
+        accountId: 'qr-recipient-id',
+        address: '0x4444444444444444444444444444444444444444',
+        keyringType: 'QR Hardware Wallet Device',
+        label: 'QR',
+      },
+      {
+        accountId: 'onekey-recipient-id',
+        address: '0x5555555555555555555555555555555555555555',
+        keyringType: 'OneKey Hardware',
+        label: 'OneKey',
+      },
+    ])(
+      'confirms money account withdraw with the Money Account when recipient is a $label hardware wallet',
+      async ({ accountId, address, keyringType }) => {
+        const deferSpy = jest.fn();
+        useHandleHwSendMock.mockReturnValue({
+          shouldDefer: jest.fn(() => false),
+          defer: deferSpy,
+        });
+        isHardwareAccountMock.mockImplementation(
+          (addr) => addr.toLowerCase() === address.toLowerCase(),
+        );
+        useTransactionPayQuotesMock.mockReturnValue([
+          {} as TransactionPayQuote<Json>,
+        ]);
+        setupMoneyAccountTransaction({
+          type: TransactionType.moneyAccountWithdraw,
+        });
+
+        const { result } = renderHook(
+          buildStateWithAccountOverride(accountId, address, keyringType),
+        );
+
+        await act(async () => {
+          await result.current.onConfirm();
+        });
+
+        expect(isHardwareAccountMock).toHaveBeenCalledWith(
+          MONEY_ACCOUNT_ADDRESS,
+        );
+        expect(isHardwareAccountMock).not.toHaveBeenCalledWith(address);
+        expect(deferSpy).not.toHaveBeenCalled();
+        expect(onApprovalConfirm).toHaveBeenCalledWith(
+          expect.objectContaining({ waitForResult: false }),
+          {
+            txMeta: expect.objectContaining({
+              isExternalSign: true,
+              isGasFeeSponsored: true,
+              txParams: { from: MONEY_ACCOUNT_ADDRESS },
+            }),
+          },
+        );
+      },
+    );
+
+    it('treats hardware accountOverride as hardware payer for money account deposit', async () => {
+      const ledgerPayerAddress = '0x3333333333333333333333333333333333333333';
+      isHardwareAccountMock.mockImplementation(
+        (addr) => addr.toLowerCase() === ledgerPayerAddress.toLowerCase(),
+      );
+      useTransactionPayQuotesMock.mockReturnValue([
+        {} as TransactionPayQuote<Json>,
+      ]);
+      setupMoneyAccountTransaction({
+        type: TransactionType.moneyAccountDeposit,
+      });
+
+      const { result } = renderHook(
+        buildStateWithAccountOverride(
+          'ledger-payer-id',
+          ledgerPayerAddress,
+          'Ledger Hardware',
+        ),
+      );
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(isHardwareAccountMock).toHaveBeenCalledWith(ledgerPayerAddress);
+      expect(onApprovalConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ waitForResult: true }),
+        expect.anything(),
+      );
     });
   });
 

@@ -1,18 +1,13 @@
-import React, { useContext, useMemo } from 'react';
-import {
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
-} from '@metamask/design-system-react-native';
+import { useMemo } from 'react';
+import { Platform } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
+import Routes from '../../../../../../constants/navigation/Routes';
+import type { AppStackNavigationProp } from '../../../../../../core/NavigationService/types';
 import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../../component-library/components/Toast';
-import {
-  usePushProvisioning,
   getWalletName,
+  usePushProvisioning,
   type ProvisioningError,
 } from '../../../pushProvisioning';
 import { ProvisioningErrorCode } from '../../../pushProvisioning/types';
@@ -46,9 +41,12 @@ export function resolveWalletEntry({
 
 export function useCardWalletProvisioning(
   data: CardHomeData | null | undefined,
-  platformWalletSupported: boolean,
+  options?: {
+    onSuccess?: () => void;
+    platformWalletSupported?: boolean;
+  },
 ) {
-  const { toastRef } = useContext(ToastContext);
+  const navigation = useNavigation<AppStackNavigationProp>();
   const walletProvisioning = data?.walletProvisioning ?? null;
 
   const userAddressForProvisioning = useMemo(() => {
@@ -79,6 +77,7 @@ export function useCardWalletProvisioning(
     pendingVerificationDevices,
     canOpenInWallet,
     openInWallet,
+    hideProvisioningUi,
   } = usePushProvisioning({
     cardId: data?.card?.id,
     walletProvisioning,
@@ -87,57 +86,44 @@ export function useCardWalletProvisioning(
       if (result?.activationState === 'requires_activation') {
         return;
       }
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Plain,
-        labelOptions: [
-          {
-            label: strings('card.push_provisioning.success_message', {
-              walletName: getWalletName(),
-            }),
-          },
-        ],
-        startAccessory: (
-          <Icon
-            name={IconName.Confirmation}
-            color={IconColor.SuccessDefault}
-            size={IconSize.Lg}
-          />
-        ),
-        hasNoTimeout: false,
-      });
+      if (Platform.OS === 'ios') {
+        navigation.replace(Routes.CARD.APPLE_PAY_CONFIRMATION);
+      } else {
+        toast({
+          title: strings('card.push_provisioning.success_message', {
+            walletName: getWalletName(),
+          }),
+          severity: ToastSeverity.Success,
+          hasNoTimeout: false,
+          showCloseButton: false,
+        });
+      }
+      options?.onSuccess?.();
     },
     onError: (provisioningError: ProvisioningError) => {
       if (provisioningError.code === ProvisioningErrorCode.WALLET_DECLINED) {
         return;
       }
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Plain,
-        labelOptions: [
-          {
-            label:
-              provisioningError.message ||
-              strings('card.push_provisioning.error_unknown'),
-          },
-        ],
-        startAccessory: (
-          <Icon
-            name={IconName.Danger}
-            color={IconColor.ErrorDefault}
-            size={IconSize.Lg}
-          />
-        ),
+      toast({
+        title:
+          provisioningError.message ||
+          strings('card.push_provisioning.error_unknown'),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
+        showCloseButton: false,
       });
     },
   });
 
-  const walletEntry = resolveWalletEntry({
-    cardStatus: data?.card?.status,
-    isEligibilityLoading: isLoading,
-    canAddToWallet,
-    isCardInWallet,
-    platformWalletSupported,
-  });
+  const walletEntry = hideProvisioningUi
+    ? 'none'
+    : resolveWalletEntry({
+        cardStatus: data?.card?.status,
+        isEligibilityLoading: isLoading,
+        canAddToWallet,
+        isCardInWallet,
+        platformWalletSupported: options?.platformWalletSupported ?? false,
+      });
 
   return {
     initiateProvisioning,

@@ -5,13 +5,18 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
+  HelpText,
+  HelpTextSeverity,
   IconName,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import type { MfaMethod } from '../../../../../util/identity/mfa/engine/types';
+import type {
+  MfaFlowErrorCode,
+  MfaMethod,
+} from '../../../../../util/identity/mfa/engine/types';
 import { MfaFlowSelectorsIDs } from '../../Mfa.testIds';
 import { MfaShield, StepError, StepHeader, type StepProps } from './StepLayout';
 
@@ -20,6 +25,13 @@ const PICKER_LABEL_KEYS: Record<MfaMethod, string> = {
   passkey: 'mfa.picker.passkey',
   totp: 'mfa.picker.totp',
 };
+
+// The sheet was closed or the passkey was refused: the user can try again or
+// choose another method from the same list.
+const PASSKEY_ERRORS = new Set<MfaFlowErrorCode>([
+  'passkey_ceremony_cancelled',
+  'invalid_assertion',
+]);
 
 /**
  * The picker sheet's content: a passkey, when offered, is the main button,
@@ -49,7 +61,9 @@ const PickerStep = ({ step, state, reason, onAction }: StepProps<'picker'>) => {
             })
           : undefined
       }
-      onPress={() => onAction({ type: 'choose', method })}
+      onPress={() => {
+        onAction({ type: 'choose', method });
+      }}
       testID={`${MfaFlowSelectorsIDs.PICKER_OPTION}-${method}`}
     >
       {strings(PICKER_LABEL_KEYS[method])}
@@ -57,7 +71,7 @@ const PickerStep = ({ step, state, reason, onAction }: StepProps<'picker'>) => {
   );
 
   return (
-    <Box twClassName="px-4 pb-4 gap-4">
+    <Box className="gap-4 px-4 pb-4">
       <MfaShield />
       <StepHeader
         title={strings('mfa.picker.title')}
@@ -66,16 +80,27 @@ const PickerStep = ({ step, state, reason, onAction }: StepProps<'picker'>) => {
         }
         isCentered
       />
-      {state.error ? <StepError code={state.error} /> : null}
-      <Box twClassName="pt-4 gap-4">
+      {state.error && PASSKEY_ERRORS.has(state.error) ? (
+        <HelpText
+          severity={HelpTextSeverity.Danger}
+          accessibilityRole="alert"
+          testID={MfaFlowSelectorsIDs.ERROR}
+        >
+          {strings('mfa.picker.passkey_failed')}
+        </HelpText>
+      ) : null}
+      {state.error && !PASSKEY_ERRORS.has(state.error) ? (
+        <StepError code={state.error} onAction={onAction} />
+      ) : null}
+      <Box className="gap-4 pt-4">
         {hasPasskey ? renderOption('passkey', true) : null}
         {hasPasskey && others.length > 0 ? (
-          <Box twClassName="flex-row items-center gap-4">
-            <Box twClassName="flex-1 border-t border-muted" />
+          <Box className="flex-row items-center gap-4">
+            <Box className="flex-1 border-t border-muted" />
             <Text variant={TextVariant.BodyMd} color={TextColor.TextMuted}>
               {strings('mfa.picker.or')}
             </Text>
-            <Box twClassName="flex-1 border-t border-muted" />
+            <Box className="flex-1 border-t border-muted" />
           </Box>
         ) : null}
         {others.map((method) => renderOption(method, false))}

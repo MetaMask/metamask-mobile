@@ -18,8 +18,13 @@ import { strings } from '../../../../../locales/i18n';
 import TraderAvatar from './TraderAvatar';
 import type { SocialV1FeedAuthor } from '../types';
 import RotatingTraderStat from './RotatingTraderStat';
-import { buildTraderStatLabels } from '../utils/traderStats';
-import { formatFeedPostAge } from '../utils/formatters';
+import XTrustMark from './XTrustMark';
+import ProfileVerifiedBadge from './ProfileVerifiedBadge';
+import {
+  buildInlineTraderStatLabels,
+  buildTraderStatLabels,
+} from '../utils/traderStats';
+import FeedPostAge from './FeedPostAge';
 import {
   SocialTraderIdentityRowSelectorsIDs,
   type SocialTraderIdentityRowTestIds,
@@ -27,6 +32,12 @@ import {
 
 /** Matches `AvatarAccountSize.Lg`. */
 const AVATAR_SIZE = 40;
+
+/**
+ * `rotating` cycles the stats one at a time. `inline` shows them all on one
+ * static line, for surfaces where the rotation would hide stats.
+ */
+export type TraderStatDisplay = 'rotating' | 'inline';
 
 export interface SocialTraderIdentityRowProps {
   author: SocialV1FeedAuthor;
@@ -36,12 +47,15 @@ export interface SocialTraderIdentityRowProps {
   recyclingKey: string;
   onMorePress: () => void;
   onIdentityPress?: () => void;
+  /** How the stat line under the handle is shown. Defaults to `rotating`. */
+  statDisplay?: TraderStatDisplay;
   /**
    * Wall-clock instant for the relative timestamp. Defaults to `Date.now()`.
    */
   now?: number;
   testIDs?: SocialTraderIdentityRowTestIds;
-  twClassName?: string;
+  /** Additional Tailwind classes for the row. */
+  className?: string;
   /** Post content, stacked under the header and aligned with the handle. */
   children?: React.ReactNode;
 }
@@ -59,21 +73,27 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
   recyclingKey,
   onMorePress,
   onIdentityPress,
+  statDisplay = 'rotating',
   now,
   testIDs,
-  twClassName,
+  className,
   children,
 }) => {
   const tw = useTailwind();
-  const statLabels = useMemo(() => buildTraderStatLabels(author), [author]);
+  const statLabels = useMemo(
+    () => (statDisplay === 'rotating' ? buildTraderStatLabels(author) : []),
+    [author, statDisplay],
+  );
+  const inlineStatLabels = useMemo(
+    () => (statDisplay === 'inline' ? buildInlineTraderStatLabels(author) : []),
+    [author, statDisplay],
+  );
 
   const avatar = (
     <TraderAvatar
       imageUrl={imageUrl}
-      // Profile id seeds the Maskicon. Ids that do not start with `0x`
-      // are hashed in full, so each trader stays distinct once wallet
-      // addresses leave the feed payload.
-      address={author.id}
+      address={author.address}
+      profileId={author.id}
       size={AVATAR_SIZE}
       recyclingKey={recyclingKey}
       testID={testIDs?.avatar ?? SocialTraderIdentityRowSelectorsIDs.AVATAR}
@@ -81,40 +101,99 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
   );
 
   const identity = (
-    <Box twClassName="min-w-0">
+    <Box className="min-w-0">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
       >
-        <Text
-          variant={TextVariant.BodySm}
-          fontWeight={FontWeight.Bold}
-          color={TextColor.TextDefault}
-          numberOfLines={1}
-          twClassName="shrink min-w-0"
-          testID={testIDs?.handle ?? SocialTraderIdentityRowSelectorsIDs.HANDLE}
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={1}
+          className="min-w-0 shrink"
         >
-          {handle}
-        </Text>
-        <Text
+          <Text
+            variant={TextVariant.BodySm}
+            fontWeight={FontWeight.Bold}
+            color={TextColor.TextDefault}
+            numberOfLines={1}
+            className="min-w-0 shrink"
+            testID={
+              testIDs?.handle ?? SocialTraderIdentityRowSelectorsIDs.HANDLE
+            }
+          >
+            {handle}
+          </Text>
+          {author.verified ? (
+            <ProfileVerifiedBadge
+              testID={
+                testIDs?.verifiedBadge ??
+                SocialTraderIdentityRowSelectorsIDs.VERIFIED_BADGE
+              }
+            />
+          ) : null}
+          {author.xHandle ? <XTrustMark /> : null}
+        </Box>
+        <FeedPostAge
+          timestampMs={timestampMs}
+          now={now}
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
           color={TextColor.TextMuted}
-          twClassName="shrink-0"
+          className="shrink-0"
           testID={
             testIDs?.timestamp ?? SocialTraderIdentityRowSelectorsIDs.TIMESTAMP
           }
-        >
-          {formatFeedPostAge(timestampMs, now)}
-        </Text>
+        />
       </Box>
-      <RotatingTraderStat
-        labels={statLabels}
-        testID={
-          testIDs?.traderStat ?? SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
-        }
-      />
+      {statDisplay === 'inline' ? (
+        inlineStatLabels.length > 0 ? (
+          // Separate texts with a gap, not one joined string: a plain space
+          // leaves the dot touching a negative P&L's minus sign.
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={2}
+            className="overflow-hidden"
+            testID={
+              testIDs?.traderStat ??
+              SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
+            }
+          >
+            {inlineStatLabels.map((label, index) => (
+              <React.Fragment key={label}>
+                {index > 0 ? (
+                  <Text
+                    variant={TextVariant.BodyXs}
+                    fontWeight={FontWeight.Medium}
+                    color={TextColor.TextAlternative}
+                  >
+                    ·
+                  </Text>
+                ) : null}
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
+                  numberOfLines={1}
+                  className="min-w-0 shrink"
+                >
+                  {label}
+                </Text>
+              </React.Fragment>
+            ))}
+          </Box>
+        ) : null
+      ) : (
+        <RotatingTraderStat
+          labels={statLabels}
+          testID={
+            testIDs?.traderStat ??
+            SocialTraderIdentityRowSelectorsIDs.TRADER_STAT
+          }
+        />
+      )}
     </Box>
   );
 
@@ -122,8 +201,8 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Start}
-      gap={2}
-      twClassName={twClassName}
+      gap={3}
+      className={className}
       testID={
         testIDs?.container ?? SocialTraderIdentityRowSelectorsIDs.CONTAINER
       }
@@ -139,7 +218,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
       ) : (
         avatar
       )}
-      <Box twClassName="flex-1 min-w-0" gap={2}>
+      <Box className="min-w-0 flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Start}
@@ -155,7 +234,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
               {identity}
             </Pressable>
           ) : (
-            <Box twClassName="flex-1 min-w-0">{identity}</Box>
+            <Box className="min-w-0 flex-1">{identity}</Box>
           )}
           <ButtonIcon
             iconName={IconName.MoreHorizontal}
@@ -165,7 +244,7 @@ const SocialTraderIdentityRow: React.FC<SocialTraderIdentityRowProps> = ({
             accessibilityLabel={strings(
               'social_leaderboard.entry_options.title',
             )}
-            twClassName="shrink-0"
+            className="shrink-0"
             testID={testIDs?.more ?? SocialTraderIdentityRowSelectorsIDs.MORE}
           />
         </Box>

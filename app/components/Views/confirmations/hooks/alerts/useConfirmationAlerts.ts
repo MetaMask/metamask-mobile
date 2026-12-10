@@ -13,6 +13,10 @@ import { useBatchedUnusedApprovalsAlert } from './useBatchedUnusedApprovalsAlert
 import { useInsufficientPayTokenBalanceAlert } from './useInsufficientPayTokenBalanceAlert';
 import { useNoPayTokenQuotesAlert } from './useNoPayTokenQuotesAlert';
 import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
+import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
+import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
+import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
+import { useLighterReceiveMinimumAlert } from './useLighterReceiveMinimumAlert';
 import { useBurnAddressAlert } from './useBurnAddressAlert';
 import { useTokenTrustSignalAlerts } from './useTokenTrustSignalAlerts';
 import { useAddressTrustSignalAlerts } from './useAddressTrustSignalAlerts';
@@ -24,6 +28,13 @@ import { useTokenContractAlert } from './useTokenContractAlert';
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
+import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
+import { usePredictDepositConfirmation } from '../../../../UI/PredictNext';
+import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { usePredictDepositAccountAlert } from './usePredictDepositAccountAlert';
+import { usePredictDepositMinimumAlert } from './usePredictDepositMinimumAlert';
+import { usePredictDepositPlanAlert } from './usePredictDepositPlanAlert';
+import { useWatchOnlyAccountAlert } from './useWatchOnlyAccountAlert';
 
 function useSignatureAlerts(): Alert[] {
   const domainMismatchAlerts = useDomainMismatchAlerts();
@@ -43,6 +54,13 @@ function useTransactionAlerts(): Alert[] {
     useInsufficientPayTokenBalanceAlert();
   const noPayTokenQuotesAlert = useNoPayTokenQuotesAlert();
   const fiatBuyLimitAlert = useFiatBuyLimitAlert();
+  // Reads the pending keypad amount from confirmation context, so the max
+  // deposit cap is captured in alert metrics even when the user backs out
+  // without ever committing the over-cap amount.
+  const depositLimitAlert = useTransactionDepositLimitAlert();
+  const lighterDepositMinimumAlert = useLighterDepositMinimumAlert();
+  const lighterWithdrawMinimumAlert = useLighterWithdrawMinimumAlert();
+  const lighterReceiveMinimumAlert = useLighterReceiveMinimumAlert();
   const burnAddressAlert = useBurnAddressAlert();
   const headlessBuyErrorAlert = useHeadlessBuyErrorAlert();
   const tokenTrustSignalAlerts = useTokenTrustSignalAlerts();
@@ -52,6 +70,14 @@ function useTransactionAlerts(): Alert[] {
   const accountNoFundsAlert = useAccountNoFundsAlert();
   const mmPayHardwareAccountAlert = useMMPayHardwareAccountAlert();
   const suggestedGasFeeHighAlert = useSuggestedGasFeeHighAlert();
+  const lighterAccountLookupAlert = useLighterAccountLookupAlert();
+  const transactionMeta = useTransactionMetadataRequest();
+  const deposit = usePredictDepositConfirmation(transactionMeta);
+  const predictAccountAlert = usePredictDepositAccountAlert(deposit);
+  const predictMinimumAlert = usePredictDepositMinimumAlert(
+    deposit.isPredictDeposit ? deposit.minimumAmountUsd : undefined,
+  );
+  const predictPlanAlert = usePredictDepositPlanAlert(deposit);
 
   return useMemo(
     () => [
@@ -66,6 +92,10 @@ function useTransactionAlerts(): Alert[] {
       ...insufficientPayTokenBalanceAlert,
       ...noPayTokenQuotesAlert,
       ...fiatBuyLimitAlert,
+      ...depositLimitAlert,
+      ...lighterDepositMinimumAlert,
+      ...lighterWithdrawMinimumAlert,
+      ...lighterReceiveMinimumAlert,
       ...burnAddressAlert,
       ...headlessBuyErrorAlert,
       ...tokenTrustSignalAlerts,
@@ -74,6 +104,10 @@ function useTransactionAlerts(): Alert[] {
       ...tokenContractAlert,
       ...accountNoFundsAlert,
       ...mmPayHardwareAccountAlert,
+      ...predictAccountAlert,
+      ...predictMinimumAlert,
+      ...predictPlanAlert,
+      ...lighterAccountLookupAlert,
     ],
     [
       gasEstimateFailedAlert,
@@ -87,6 +121,10 @@ function useTransactionAlerts(): Alert[] {
       insufficientPayTokenBalanceAlert,
       noPayTokenQuotesAlert,
       fiatBuyLimitAlert,
+      depositLimitAlert,
+      lighterDepositMinimumAlert,
+      lighterWithdrawMinimumAlert,
+      lighterReceiveMinimumAlert,
       burnAddressAlert,
       headlessBuyErrorAlert,
       tokenTrustSignalAlerts,
@@ -95,6 +133,10 @@ function useTransactionAlerts(): Alert[] {
       tokenContractAlert,
       accountNoFundsAlert,
       mmPayHardwareAccountAlert,
+      predictAccountAlert,
+      predictMinimumAlert,
+      predictPlanAlert,
+      lighterAccountLookupAlert,
     ],
   );
 }
@@ -105,9 +147,11 @@ export default function useConfirmationAlerts(): Alert[] {
   const accountTypeUpgrade = useAccountTypeUpgrade();
   const urlTrustSignalAlerts = useOriginTrustSignalAlerts();
   const addressTrustSignalAlerts = useAddressTrustSignalAlerts();
+  const watchOnlyAccountAlert = useWatchOnlyAccountAlert();
 
   return useMemo(
     () => [
+      ...watchOnlyAccountAlert,
       ...blockaidAlerts,
       ...signatureAlerts,
       ...transactionAlerts,
@@ -116,6 +160,7 @@ export default function useConfirmationAlerts(): Alert[] {
       ...addressTrustSignalAlerts,
     ],
     [
+      watchOnlyAccountAlert,
       blockaidAlerts,
       signatureAlerts,
       transactionAlerts,

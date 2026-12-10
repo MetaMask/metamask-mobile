@@ -1,19 +1,33 @@
 import { playImpact, ImpactMoment } from '../../util/haptics';
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 import Engine from '../../core/Engine';
+import { resyncFollowingIfSyncInFlight } from '../../util/social/followingSync';
 import { reportSocialServiceFailure } from '../../util/social/socialServiceTelemetry';
 import { selectSelectedInternalAccountAddress } from '../../selectors/accountsController';
 import { selectIsUnlocked } from '../../selectors/keyringController';
 import { selectFollowingProfileIds } from '../../selectors/socialController';
+import { selectIsSocialV1Enabled } from '../../selectors/featureFlagController/socialV1';
 import {
   SocialLeaderboardEventProperties,
   SocialLeaderboardEventValues,
+  getSocialTraderFollowMilestone,
   useSocialLeaderboardAnalytics,
   type TraderFollowInteractionSource,
 } from '../Views/SocialLeaderboard/analytics';
 import { MetaMetricsEvents } from '../../core/Analytics';
 import { hasRealAvatar } from '../UI/SocialFeed/utils/avatarFallback';
+import {
+  clearOptimisticFollowerCounts,
+  commitOptimisticFollowerCount,
+  recordOptimisticFollowerCount,
+  rollbackOptimisticFollowerCount,
+} from './optimisticFollowerCount';
+import {
+  clearPopularTraderDismissals,
+  dismissPopularTrader,
+  restorePopularTrader,
+} from '../Views/SocialLeaderboard/SocialV1View/feed/hooks/popularTraderSessionDismiss';
 
 /**
  * Analytics context attached to a follow/unfollow action so the
@@ -41,10 +55,16 @@ export interface FollowToggleAnalyticsContext {
 }
 
 export interface UseFollowToggleManyResult {
-  isFollowing: (addressOrId: string) => boolean;
+  /**
+   * @param knownFollowing - Pass true when the caller already knows the viewer
+   * follows this trader (e.g. a row from the server's following list), so a
+   * stale `followingProfileIds` cannot report it as not followed.
+   */
+  isFollowing: (addressOrId: string, knownFollowing?: boolean) => boolean;
   toggleFollow: (
     addressOrId: string,
     analyticsContext?: FollowToggleAnalyticsContext,
+    knownFollowing?: boolean,
   ) => Promise<void>;
 }
 
@@ -103,6 +123,8 @@ const getFollowToggleSessionKey = (
 
 const clearFollowToggleSharedState = (): void => {
   inflightIds.clear();
+  clearOptimisticFollowerCounts();
+  clearPopularTraderDismissals();
   if (Object.keys(optimisticFollowState).length === 0) {
     return;
   }
@@ -126,6 +148,27 @@ const syncFollowToggleSession = (sessionKey: string): void => {
   lastFollowToggleSessionKey = sessionKey;
 };
 
+/**
+ * Drops overrides that `followingProfileIds` now agrees with. In-flight ids
+ * keep theirs until the following lists refetch; callers that pass
+ * `knownFollowing` would otherwise flip back to "Following" before the row
+ * leaves the list.
+ */
+const pruneSettledOverrides = (followingProfileIds: string[]): void => {
+  updateOptimisticFollowState((prev) => {
+    let changed = false;
+    const next: Record<string, boolean> = {};
+    for (const [id, value] of Object.entries(prev)) {
+      if (!inflightIds.has(id) && followingProfileIds.includes(id) === value) {
+        changed = true;
+        continue;
+      }
+      next[id] = value;
+    }
+    return changed ? next : prev;
+  });
+};
+
 /** Clears shared follow-toggle state between unit tests. */
 export const resetFollowToggleSharedStateForTests = (): void => {
   lastFollowToggleSessionKey = undefined;
@@ -144,6 +187,9 @@ const invalidateFollowingQuery = async (): Promise<void> => {
     '../../core/ReactQueryService'
   );
   await Promise.all([
+    ReactQueryService.queryClient.invalidateQueries({
+      queryKey: ['SocialService:fetchFeed', { scope: 'following' }],
+    }),
     ReactQueryService.queryClient.invalidateQueries({
       queryKey: FOLLOWING_QUERY_KEY,
     }),
@@ -173,6 +219,7 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
   const isUnlocked = useSelector(selectIsUnlocked);
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const followingProfileIds = useSelector(selectFollowingProfileIds);
+  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
   const { track } = useSocialLeaderboardAnalytics();
   const sessionKey = getFollowToggleSessionKey(isUnlocked, selectedAddress);
 
@@ -186,10 +233,13 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
     getOptimisticFollowState,
   );
 
+  const followingProfileIdsRef = useRef(followingProfileIds);
+  followingProfileIdsRef.current = followingProfileIds;
+
   const isFollowing = useCallback(
-    (addressOrId: string): boolean =>
+    (addressOrId: string, knownFollowing = false): boolean =>
       optimisticOverrides[addressOrId] ??
-      followingProfileIds.includes(addressOrId),
+      (knownFollowing || followingProfileIds.includes(addressOrId)),
     [optimisticOverrides, followingProfileIds],
   );
 
@@ -197,10 +247,11 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
     async (
       addressOrId: string,
       analyticsContext?: FollowToggleAnalyticsContext,
+      knownFollowing = false,
     ): Promise<void> => {
       const currentlyFollowing =
         optimisticFollowState[addressOrId] ??
-        followingProfileIds.includes(addressOrId);
+        (knownFollowing || followingProfileIds.includes(addressOrId));
       const nextValue = !currentlyFollowing;
       const requestEpoch = followToggleSessionEpoch;
 
@@ -214,10 +265,17 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
       }
       inflightIds.add(addressOrId);
 
+      // Same turn as the button flip. The profile query still has the old
+      // followerCount until it refetches; the displayed count adds this delta
+      // and drops it once that refetch includes the change.
+      recordOptimisticFollowerCount(addressOrId, nextValue ? 1 : -1);
       updateOptimisticFollowState((prev) => ({
         ...prev,
         [addressOrId]: nextValue,
       }));
+      if (nextValue) {
+        dismissPopularTrader(addressOrId);
+      }
 
       try {
         const opts = { targets: [addressOrId] };
@@ -230,7 +288,41 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
         if (requestEpoch !== followToggleSessionEpoch) {
           return;
         }
-        await invalidateFollowingQuery();
+        resyncFollowingIfSyncInFlight().catch((err: unknown) => {
+          reportSocialServiceFailure(
+            err,
+            {
+              surface: 'follow',
+              operation: 'resync_following',
+              extraMessage: 'Following state resync failed',
+              source: 'useFollowToggle',
+              endpoint: 'following',
+            },
+            { breadcrumb: false },
+          );
+        });
+        // The V1 Following feed stays cached so a viewer can follow several
+        // traders before it reloads. FollowingView refreshes it on return
+        // and before a pull-to-refresh refetch. The older following feed
+        // reloads with the follow lists, in the background, so the count
+        // commit and the analytics event do not wait on that refetch.
+        invalidateFollowingQuery().catch((err: unknown) => {
+          reportSocialServiceFailure(
+            err,
+            {
+              surface: 'follow',
+              operation: 'invalidate_following_feed',
+              extraMessage: 'Following feed refresh failed',
+              source: 'useFollowToggle',
+              endpoint: 'feed',
+            },
+            { breadcrumb: false },
+          );
+        });
+        if (requestEpoch !== followToggleSessionEpoch) {
+          return;
+        }
+        commitOptimisticFollowerCount(addressOrId);
         if (analyticsContext) {
           track(MetaMetricsEvents.SOCIAL_TRADER_FOLLOW_INTERACTION, {
             [SocialLeaderboardEventProperties.ACTION]: nextValue
@@ -246,14 +338,27 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
             [SocialLeaderboardEventProperties.TRADER_HAS_PROFILE_PICTURE_SET]:
               hasRealAvatar(analyticsContext.traderAvatarUri),
           });
+          // TODO(TSA-1860): the legacy `Trader Follow Interaction` emit above
+          // stays for backward compatibility; remove it with the other legacy events.
+          if (isSocialV1Enabled) {
+            const milestone = getSocialTraderFollowMilestone(
+              nextValue ? 'follow' : 'unfollow',
+              analyticsContext.source,
+            );
+            track(milestone.event, milestone.properties);
+          }
         }
       } catch (err) {
         if (requestEpoch === followToggleSessionEpoch) {
+          rollbackOptimisticFollowerCount(addressOrId);
           updateOptimisticFollowState((prev) => {
             const next = { ...prev };
             delete next[addressOrId];
             return next;
           });
+          if (nextValue) {
+            restorePopularTrader(addressOrId);
+          }
         }
         reportSocialServiceFailure(
           err,
@@ -271,25 +376,15 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
       } finally {
         if (requestEpoch === followToggleSessionEpoch) {
           inflightIds.delete(addressOrId);
+          pruneSettledOverrides(followingProfileIdsRef.current);
         }
       }
     },
-    [followingProfileIds, track],
+    [followingProfileIds, isSocialV1Enabled, track],
   );
 
   useEffect(() => {
-    updateOptimisticFollowState((prev) => {
-      let changed = false;
-      const next: Record<string, boolean> = {};
-      for (const [id, value] of Object.entries(prev)) {
-        if (followingProfileIds.includes(id) === value) {
-          changed = true;
-          continue;
-        }
-        next[id] = value;
-      }
-      return changed ? next : prev;
-    });
+    pruneSettledOverrides(followingProfileIds);
   }, [followingProfileIds]);
 
   return { isFollowing, toggleFollow };

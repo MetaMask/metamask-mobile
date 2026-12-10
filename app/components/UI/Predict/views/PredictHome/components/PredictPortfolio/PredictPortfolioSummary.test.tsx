@@ -7,6 +7,7 @@ import PredictPortfolioSummary from './PredictPortfolioSummary';
 import { PREDICT_PORTFOLIO_TEST_IDS } from './PredictPortfolio.testIds';
 
 jest.mock('../../../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string, params?: Record<string, string>) => {
     const mockStrings: Record<string, string> = {
       'predict.portfolio.available_amount': `${params?.amount} available`,
@@ -101,7 +102,9 @@ describe('PredictPortfolioSummary', () => {
 
     expect(primarySkeleton).toBeOnTheScreen();
     expect(secondarySkeleton).toBeOnTheScreen();
-    expect(StyleSheet.flatten(primarySkeleton.props.style).height).toBe(56);
+    expect(StyleSheet.flatten(primarySkeleton.props.style).height).toBe(
+      typography.sAmountDisplayLg.lineHeight,
+    );
     expect(StyleSheet.flatten(secondarySkeleton.props.style).height).toBe(
       typography.sBodySM.lineHeight,
     );

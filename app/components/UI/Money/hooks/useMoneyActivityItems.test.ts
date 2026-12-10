@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
@@ -7,6 +7,7 @@ import {
   CardTransactionType,
   type CardTransaction,
 } from '../../../../core/Engine/controllers/card-controller/provider-types';
+import type { CardCashbackClaim } from '../../../../core/Engine/controllers/card-controller/types';
 import {
   mergeMoneyActivity,
   buildMoneyActivityBuckets,
@@ -14,25 +15,45 @@ import {
   AUTO_FILL_MAX_PAGES,
 } from './useMoneyActivityItems';
 import { MoneyActivityFilter } from '../constants/moneyActivity';
-import type { AccountsApiActivity } from '../types/moneyActivity';
+import type {
+  AccountsApiActivity,
+  NeobankBankTransferActivity,
+} from '../types/moneyActivity';
+import { cashbackClaim } from '../__fixtures__/cashbackClaim';
 import { useMoneyAccountTransactions } from './useMoneyAccountTransactions';
 import { useMoneyAccountApiActivity } from './useMoneyAccountApiActivity';
+import { useMoneyVbaTransfers } from './useMoneyVbaTransfers';
+import { useMoneyMicrodeposits } from './useMoneyMicrodeposits';
 import { useCardTransactionIndex } from '../../Card/hooks/useCardTransactionIndex';
 import { useCardCapabilities } from '../../Card/hooks/useCardCapabilities';
+import { selectIsImmersveCardHistoryInMoney } from '../../Card/hooks/useCardTransactionHistoryDestination';
 import { selectCardTransactionHistoryEnabled } from '../../../../selectors/featureFlagController/card';
 import {
   selectMoneyEnableCardActivityEnrichmentFlag,
   selectMoneyEnableMoneyAccountFlag,
+  selectMoneyVbaCompletedActivityEnabled,
+  selectMoneyVbaPendingActivityEnabled,
 } from '../selectors/featureFlags';
 import { selectIsMoneyAccountGeoEligible } from '../selectors/eligibility';
+import { selectCardCashbackClaim } from '../../../../selectors/cardController';
+import Engine from '../../../../core/Engine';
 
 jest.mock('./useMoneyAccountTransactions');
 jest.mock('./useMoneyAccountApiActivity');
+jest.mock('./useMoneyVbaTransfers');
+jest.mock('./useMoneyMicrodeposits');
 jest.mock('../../Card/hooks/useCardTransactionIndex', () => ({
   useCardTransactionIndex: jest.fn(),
 }));
 jest.mock('../../Card/hooks/useCardCapabilities', () => ({
   useCardCapabilities: jest.fn(),
+}));
+jest.mock('../../../../core/Engine', () => ({
+  context: {
+    CardController: {
+      clearCashbackClaim: jest.fn(),
+    },
+  },
 }));
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -43,9 +64,13 @@ const mockUseMoneyAccountTransactions = jest.mocked(
   useMoneyAccountTransactions,
 );
 const mockUseMoneyAccountApiActivity = jest.mocked(useMoneyAccountApiActivity);
+const mockUseMoneyVbaTransfers = jest.mocked(useMoneyVbaTransfers);
+const mockUseMoneyMicrodeposits = jest.mocked(useMoneyMicrodeposits);
 const mockUseCardTransactionIndex = jest.mocked(useCardTransactionIndex);
 const mockUseCardCapabilities = jest.mocked(useCardCapabilities);
 const mockUseSelector = jest.mocked(useSelector);
+const mockClearCashbackClaim = Engine.context.CardController
+  .clearCashbackClaim as jest.Mock;
 
 const defaultIndexResult = {
   bySettlementHash: new Map<string, CardTransaction>(),
@@ -61,11 +86,17 @@ function mockEnrichmentFlags({
   enrichment = false,
   moneyAccount = false,
   geoEligible = false,
+  pendingActivity = true,
+  immersveCardHistoryInMoney = false,
+  claim = null,
 }: {
   master?: boolean;
   enrichment?: boolean;
   moneyAccount?: boolean;
   geoEligible?: boolean;
+  pendingActivity?: boolean;
+  immersveCardHistoryInMoney?: boolean;
+  claim?: CardCashbackClaim | null;
 } = {}) {
   mockUseSelector.mockImplementation((selector: unknown) => {
     if (selector === selectCardTransactionHistoryEnabled) {
@@ -79,6 +110,18 @@ function mockEnrichmentFlags({
     }
     if (selector === selectIsMoneyAccountGeoEligible) {
       return geoEligible;
+    }
+    if (selector === selectMoneyVbaPendingActivityEnabled) {
+      return pendingActivity;
+    }
+    if (selector === selectMoneyVbaCompletedActivityEnabled) {
+      return false;
+    }
+    if (selector === selectIsImmersveCardHistoryInMoney) {
+      return immersveCardHistoryInMoney;
+    }
+    if (selector === selectCardCashbackClaim) {
+      return claim;
     }
     return false;
   });
@@ -94,6 +137,7 @@ function enableEnrichment() {
   mockUseCardCapabilities.mockReturnValue({
     supportsTransactionHistory: true,
     supportsMoneyAccountLinking: true,
+    reportsVerificationStatus: true,
   } as never);
 }
 
@@ -155,8 +199,88 @@ describe('mergeMoneyActivity', () => {
     expect(items[0]).toMatchObject({ kind: 'accountsApi', id: '0xabc123' });
   });
 
+  it('replaces a local incoming row with the completed VBA bank-transfer row', () => {
+    const hash = `0x${'a'.repeat(64)}` as Hex;
+    const local = onchainTx('local-id', 100, hash);
+    const completed: AccountsApiActivity = {
+      kind: 'bank_transfer',
+      hash,
+      time: 100,
+      chainId: '0x8f',
+      token: { address: '0xmusd' as Hex, symbol: 'mUSD', decimals: 6 },
+      amount: '1000000',
+      receivedFrom: '0xsender' as Hex,
+      status: 'confirmed',
+    };
+
+    expect(mergeMoneyActivity([local], [completed])).toEqual([
+      expect.objectContaining({ kind: 'accountsApi', id: hash }),
+    ]);
+  });
+
   it('returns an empty list when both sources are empty', () => {
     expect(mergeMoneyActivity([], [])).toEqual([]);
+  });
+
+  it('drops an in-flight provider row already rendered from the Accounts API', () => {
+    const hash = `0x${'b'.repeat(64)}` as Hex;
+    const completed: AccountsApiActivity = {
+      kind: 'bank_transfer',
+      hash,
+      time: 100,
+      chainId: '0x8f',
+      token: { address: '0xmusd' as Hex, symbol: 'mUSD', decimals: 6 },
+      amount: '1000000',
+      receivedFrom: '0xsender' as Hex,
+      status: 'confirmed',
+    };
+    const neobank: NeobankBankTransferActivity[] = [
+      {
+        id: 'neo-1',
+        autorampId: 'ar-1',
+        status: 'Pending',
+        time: 100,
+        destinationAmount: '15',
+        transactionHash: hash,
+      },
+    ];
+
+    expect(mergeMoneyActivity([], [completed], [], neobank)).toEqual([
+      expect.objectContaining({ kind: 'accountsApi', id: hash }),
+    ]);
+  });
+
+  it('merges pending NeoBank bank transfers into the feed', () => {
+    const neobank: NeobankBankTransferActivity[] = [
+      {
+        id: 'neo-1',
+        autorampId: 'ar-1',
+        status: 'Pending',
+        time: 250,
+        destinationAmount: '15',
+      },
+    ];
+
+    const items = mergeMoneyActivity([], [], [], neobank);
+
+    expect(items).toEqual([
+      expect.objectContaining({ kind: 'neobank', id: 'neo-1', time: 250 }),
+    ]);
+  });
+
+  it('excludes completed provider rows and deduplicates stable ids', () => {
+    const items = mergeMoneyActivity(
+      [],
+      [],
+      [],
+      [
+        { id: 'same', autorampId: 'ar-1', status: 'Pending', time: 200 },
+        { id: 'same', autorampId: 'ar-1', status: 'Pending', time: 100 },
+        { id: 'done', autorampId: 'ar-1', status: 'Completed', time: 300 },
+      ],
+    );
+
+    expect(items.map((item) => item.id)).toEqual(['same']);
   });
 
   it('orders rows sharing a timestamp deterministically by id', () => {
@@ -173,6 +297,29 @@ describe('mergeMoneyActivity', () => {
     expect(forward).toEqual(['0xaaa', '0xccc', 'zzz']);
     expect(reversed).toEqual(forward);
   });
+
+  it('merges bank microdeposits into the feed by time', () => {
+    const items = mergeMoneyActivity(
+      [onchainTx('a', 100)],
+      [],
+      [],
+      [],
+      [
+        {
+          id: 'micro|0.34|USD|CHASE',
+          amount: '0.34',
+          currencyCode: 'USD',
+          counterpartyName: 'CHASE',
+          time: 200,
+        },
+      ],
+    );
+
+    expect(items.map((i) => [i.kind, i.id, i.time])).toEqual([
+      ['microdeposit', 'micro|0.34|USD|CHASE', 200],
+      ['onchain', 'a', 100],
+    ]);
+  });
 });
 
 describe('buildMoneyActivityBuckets', () => {
@@ -184,6 +331,61 @@ describe('buildMoneyActivityBuckets', () => {
   const card = cardTx('0xcard' as Hex, 200);
   const cashback = cashbackTx('0xback' as Hex, 300);
   const refund = refundTx('0xrefund' as Hex, 250);
+
+  it('shows only active NeoBank deposits in All and Deposits', () => {
+    const neobank: NeobankBankTransferActivity[] = [
+      { id: 'pending', autorampId: 'ar-1', status: 'Pending', time: 400 },
+      { id: 'failed', autorampId: 'ar-1', status: 'Failed', time: 300 },
+      { id: 'completed', autorampId: 'ar-1', status: 'Completed', time: 500 },
+    ];
+    const buckets = buildMoneyActivityBuckets(
+      { all: [], deposits: [], transfers: [] },
+      [],
+      Number.NEGATIVE_INFINITY,
+      [],
+      neobank,
+    );
+
+    expect(buckets[MoneyActivityFilter.All].map((item) => item.id)).toEqual([
+      'pending',
+      'failed',
+    ]);
+    expect(
+      buckets[MoneyActivityFilter.Deposits].map((item) => item.id),
+    ).toEqual(['pending', 'failed']);
+    expect(buckets[MoneyActivityFilter.Transfers]).toEqual([]);
+    expect(buckets[MoneyActivityFilter.Purchases]).toEqual([]);
+  });
+
+  it('shows microdeposits in All and Deposits only, even below the watermark', () => {
+    // Microdeposits are fetched whole, so there is no un-fetched page they
+    // could pop in above, and the watermark must not hide them.
+    const buckets = buildMoneyActivityBuckets(
+      { all: [], deposits: [], transfers: [] },
+      [],
+      500,
+      [],
+      [],
+      [
+        {
+          id: 'micro-1',
+          amount: '0.34',
+          currencyCode: 'USD',
+          counterpartyName: 'CHASE',
+          time: 100,
+        },
+      ],
+    );
+
+    expect(buckets[MoneyActivityFilter.All].map((i) => i.id)).toEqual([
+      'micro-1',
+    ]);
+    expect(buckets[MoneyActivityFilter.Deposits].map((i) => i.id)).toEqual([
+      'micro-1',
+    ]);
+    expect(buckets[MoneyActivityFilter.Transfers]).toEqual([]);
+    expect(buckets[MoneyActivityFilter.Purchases]).toEqual([]);
+  });
 
   it('keeps card spends and cashback out of Deposits and Sends; both into All', () => {
     const buckets = buildMoneyActivityBuckets(onchain, [card, cashback]);
@@ -278,6 +480,33 @@ describe('buildMoneyActivityBuckets', () => {
     ]);
   });
 
+  it('keeps in-flight VBA rows below the watermark', () => {
+    // Pending provider rows are pinned to the top of the list, so the
+    // watermark cannot reorder them; withholding one would hide a deposit
+    // already known to be in progress.
+    const neobank: NeobankBankTransferActivity[] = [
+      { id: 'pending-old', autorampId: 'ar-1', status: 'Pending', time: 50 },
+      { id: 'failed-old', autorampId: 'ar-1', status: 'Failed', time: 40 },
+    ];
+
+    const buckets = buildMoneyActivityBuckets(
+      onchain,
+      [card, cashback],
+      100,
+      [],
+      neobank,
+    );
+
+    expect(buckets[MoneyActivityFilter.All].map((i) => i.id)).toEqual([
+      '0xback',
+      '0xcard',
+      'pending-old',
+    ]);
+    expect(buckets[MoneyActivityFilter.Deposits].map((i) => i.id)).toEqual([
+      'pending-old',
+    ]);
+  });
+
   it('shows everything when the watermark is -Infinity (fully loaded)', () => {
     const buckets = buildMoneyActivityBuckets(
       onchain,
@@ -336,6 +565,66 @@ describe('buildMoneyActivityBuckets', () => {
       buckets[MoneyActivityFilter.Purchases].map((i) => i.id),
     ).not.toContain('declined-old');
   });
+  it('injects the cashback claim into All and Purchases only', () => {
+    const claim = cashbackClaim();
+
+    const buckets = buildMoneyActivityBuckets(
+      { all: [], deposits: [], transfers: [] },
+      [card],
+      Number.NEGATIVE_INFINITY,
+      [],
+      [],
+      [],
+      claim,
+    );
+
+    const containsClaim = (filter: MoneyActivityFilter) =>
+      buckets[filter].some((item) => item.kind === 'cashbackClaim');
+
+    expect(containsClaim(MoneyActivityFilter.All)).toBe(true);
+    expect(containsClaim(MoneyActivityFilter.Purchases)).toBe(true);
+    expect(containsClaim(MoneyActivityFilter.Deposits)).toBe(false);
+    expect(containsClaim(MoneyActivityFilter.Transfers)).toBe(false);
+  });
+
+  it('keeps a pending cashback claim at the watermark', () => {
+    const claim = cashbackClaim({ submittedAt: 200 });
+
+    const buckets = buildMoneyActivityBuckets(
+      { all: [], deposits: [], transfers: [] },
+      [],
+      200,
+      [],
+      [],
+      [],
+      claim,
+    );
+
+    expect(buckets[MoneyActivityFilter.All]).toEqual([
+      expect.objectContaining({ kind: 'cashbackClaim' }),
+    ]);
+  });
+
+  it('sorts a failed cashback claim with the confirmed rows', () => {
+    const claim = cashbackClaim({ status: 'failed', submittedAt: 100 });
+    const newerHash: Hex =
+      '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+    const buckets = buildMoneyActivityBuckets(
+      { all: [], deposits: [], transfers: [] },
+      [cardTx(newerHash, 200)],
+      Number.NEGATIVE_INFINITY,
+      [],
+      [],
+      [],
+      claim,
+    );
+
+    expect(buckets[MoneyActivityFilter.All].map((item) => item.id)).toEqual([
+      newerHash,
+      'cashback-claim-100',
+    ]);
+  });
 });
 
 describe('useMoneyActivityItems', () => {
@@ -363,6 +652,7 @@ describe('useMoneyActivityItems', () => {
       loadMore: jest.fn(),
       isLoadingMore: false,
       isLoading: false,
+      isValuationSettling: false,
       error: false,
       refetch: jest.fn(),
       ...overrides,
@@ -376,6 +666,15 @@ describe('useMoneyActivityItems', () => {
     jest.clearAllMocks();
     mockUseMoneyAccountTransactions.mockReturnValue(txResult());
     mockUseMoneyAccountApiActivity.mockReturnValue(apiResult());
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: undefined,
+      refetch: jest.fn().mockResolvedValue(undefined),
+    } as never);
+    mockUseMoneyMicrodeposits.mockReturnValue({
+      microdeposits: [],
+      isLoading: false,
+      refetch: jest.fn(),
+    });
     mockUseCardTransactionIndex.mockReturnValue(defaultIndexResult);
     mockUseCardCapabilities.mockReturnValue(null);
     mockEnrichmentFlags();
@@ -401,6 +700,320 @@ describe('useMoneyActivityItems', () => {
       result.current.buckets[MoneyActivityFilter.All].map((i) => i.id),
     ).toEqual(['0xnew']);
     expect(result.current.hasMore).toBe(true);
+  });
+
+  it('includes completed API deposits in All and Deposits and deduplicates local settlement', () => {
+    const completed = {
+      kind: 'bank_transfer' as const,
+      hash: `0x${'a'.repeat(64)}` as Hex,
+      time: 300,
+      chainId: '0x8f' as Hex,
+      token: { address: '0xmusd' as Hex, symbol: 'mUSD', decimals: 6 },
+      amount: '15000000',
+      receivedFrom: '0xsender' as Hex,
+      status: 'confirmed' as const,
+    };
+    mockUseSelector.mockImplementation((selector: unknown) => {
+      if (selector === selectMoneyVbaCompletedActivityEnabled) return true;
+      if (selector === selectMoneyVbaPendingActivityEnabled) return true;
+      return false;
+    });
+    mockUseMoneyAccountTransactions.mockReturnValue(
+      txResult({
+        allTransactions: [onchainTx('local-duplicate', 300, completed.hash)],
+        deposits: [onchainTx('local-duplicate', 300, completed.hash)],
+      }),
+    );
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: {
+        transfers: [
+          {
+            event_id: 'event-1',
+            transfer_id: 'transfer-1',
+            status: 'confirmed',
+            event_timestamp: '2026-10-21T14:59:26.769Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: completed.hash,
+            },
+          },
+        ],
+      },
+      refetch: jest.fn(),
+    } as never);
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    expect(result.current.buckets[MoneyActivityFilter.All]).toHaveLength(1);
+    expect(result.current.buckets[MoneyActivityFilter.All][0]).toMatchObject({
+      kind: 'accountsApi',
+      id: completed.hash,
+      tx: { kind: 'bank_transfer', amount: '15000000' },
+    });
+    expect(result.current.buckets[MoneyActivityFilter.Deposits]).toHaveLength(
+      1,
+    );
+    expect(result.current.buckets[MoneyActivityFilter.Deposits][0].id).toBe(
+      completed.hash,
+    );
+    expect(result.current.buckets[MoneyActivityFilter.Transfers]).toEqual([]);
+  });
+
+  it('keeps the local settlement when the completed VBA row is below the watermark', () => {
+    // The transfer was initiated before the paging boundary and confirmed
+    // after it. Its row is stamped with the older event time and withheld by
+    // the watermark, so it must not suppress the newer local settlement row.
+    const hash = `0x${'a'.repeat(64)}` as Hex;
+    const settlementTime = Date.parse('2026-10-22T12:00:00.000Z');
+    mockUseSelector.mockImplementation((selector: unknown) => {
+      if (selector === selectMoneyVbaCompletedActivityEnabled) return true;
+      if (selector === selectMoneyVbaPendingActivityEnabled) return true;
+      return false;
+    });
+    mockUseMoneyAccountApiActivity.mockReturnValue(
+      apiResult({
+        activity: [cardTx('0xnew' as Hex, settlementTime + 1000)],
+        watermark: Date.parse('2026-10-22T00:00:00.000Z'),
+        isComplete: false,
+        hasMore: true,
+      }),
+    );
+    mockUseMoneyAccountTransactions.mockReturnValue(
+      txResult({
+        allTransactions: [onchainTx('local-settlement', settlementTime, hash)],
+        deposits: [onchainTx('local-settlement', settlementTime, hash)],
+      }),
+    );
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: {
+        transfers: [
+          {
+            event_id: 'event-1',
+            transfer_id: 'transfer-1',
+            status: 'confirmed',
+            event_timestamp: '2026-10-21T14:59:26.769Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: hash,
+            },
+          },
+        ],
+      },
+      refetch: jest.fn(),
+    } as never);
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    expect(
+      result.current.buckets[MoneyActivityFilter.All].map((item) => item.id),
+    ).toEqual(['0xnew', 'local-settlement']);
+    expect(
+      result.current.buckets[MoneyActivityFilter.Deposits].map((i) => i.id),
+    ).toEqual(['local-settlement']);
+  });
+
+  it('keeps the empty feed settling while completed activity is still loading', () => {
+    mockUseSelector.mockImplementation((selector: unknown) => {
+      if (selector === selectMoneyVbaCompletedActivityEnabled) return true;
+      if (selector === selectMoneyVbaPendingActivityEnabled) return false;
+      return false;
+    });
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      refetch: jest.fn(),
+    } as never);
+
+    const { result } = renderHook(() => useMoneyActivityItems(fillAll(5)));
+
+    expect(result.current.isSettling).toBe(true);
+  });
+
+  it('merges microdeposits into All and Deposits', () => {
+    mockUseMoneyMicrodeposits.mockReturnValue({
+      microdeposits: [
+        {
+          id: 'micro-1',
+          amount: '0.34',
+          currencyCode: 'USD',
+          counterpartyName: 'CHASE',
+          time: 900,
+        },
+      ],
+      isLoading: false,
+      refetch: jest.fn(),
+    });
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    expect(
+      result.current.buckets[MoneyActivityFilter.All].map((item) => item.id),
+    ).toContain('micro-1');
+    expect(
+      result.current.buckets[MoneyActivityFilter.Deposits].map(
+        (item) => item.id,
+      ),
+    ).toContain('micro-1');
+  });
+
+  it('refetches microdeposits with the feed', () => {
+    const refetchMicrodeposits = jest.fn();
+    mockUseMoneyMicrodeposits.mockReturnValue({
+      microdeposits: [],
+      isLoading: false,
+      refetch: refetchMicrodeposits,
+    });
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    act(() => {
+      result.current.refetch();
+    });
+
+    expect(refetchMicrodeposits).toHaveBeenCalled();
+  });
+
+  it('keeps the empty feed settling while microdeposits load', () => {
+    mockUseMoneyMicrodeposits.mockReturnValue({
+      microdeposits: [],
+      isLoading: true,
+      refetch: jest.fn(),
+    });
+
+    const { result } = renderHook(() => useMoneyActivityItems(fillAll(5)));
+
+    expect(result.current.isSettling).toBe(true);
+  });
+
+  it('shows API pending/error rows without completed rows when only pending is enabled', () => {
+    mockEnrichmentFlags({ pendingActivity: true });
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: {
+        transfers: [
+          {
+            event_id: 'processing-event',
+            transfer_id: 'processing-id',
+            status: 'processing',
+            event_timestamp: '2026-10-22T12:00:00.000Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: null,
+            },
+          },
+          {
+            event_id: 'error-event',
+            transfer_id: 'error-id',
+            status: 'error',
+            event_timestamp: '2026-10-22T11:00:00.000Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: null,
+            },
+          },
+          {
+            event_id: 'confirmed-event',
+            transfer_id: 'confirmed-id',
+            status: 'confirmed',
+            event_timestamp: '2026-10-22T10:00:00.000Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: `0x${'c'.repeat(64)}`,
+            },
+          },
+        ],
+      },
+      refetch: jest.fn(),
+    } as never);
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+    const all = result.current.buckets[MoneyActivityFilter.All];
+    const deposits = result.current.buckets[MoneyActivityFilter.Deposits];
+
+    expect(all.map((item) => [item.kind, item.id])).toEqual([
+      ['neobank', 'processing-id'],
+      ['neobank', 'error-id'],
+    ]);
+    expect(deposits.map((item) => item.id)).toEqual([
+      'processing-id',
+      'error-id',
+    ]);
+  });
+
+  it('shows completed rows without pending/error rows when only completed is enabled', () => {
+    mockEnrichmentFlags({ pendingActivity: false });
+    mockUseSelector.mockImplementation((selector: unknown) => {
+      if (selector === selectMoneyVbaCompletedActivityEnabled) return true;
+      if (selector === selectMoneyVbaPendingActivityEnabled) return false;
+      return false;
+    });
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: {
+        transfers: [
+          {
+            event_id: 'processing-event',
+            transfer_id: 'processing-id',
+            status: 'processing',
+            event_timestamp: '2026-10-22T12:00:00.000Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: null,
+            },
+          },
+          {
+            event_id: 'confirmed-event',
+            transfer_id: 'confirmed-id',
+            status: 'confirmed',
+            event_timestamp: '2026-10-22T10:00:00.000Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: `0x${'c'.repeat(64)}`,
+            },
+          },
+        ],
+      },
+      refetch: jest.fn(),
+    } as never);
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+    const all = result.current.buckets[MoneyActivityFilter.All];
+
+    expect(all.map((item) => item.kind)).toEqual(['accountsApi']);
+    expect(all[0].id).toBe(`0x${'c'.repeat(64)}`);
   });
 
   it('fetches more pages until the fill bucket reaches its count', () => {
@@ -463,6 +1076,68 @@ describe('useMoneyActivityItems', () => {
     renderHook(() => useMoneyActivityItems(fillAll(2)));
 
     expect(loadMore).not.toHaveBeenCalled();
+  });
+
+  it('stops auto-filling at a caller-provided page cap', () => {
+    const loadMore = jest.fn();
+    mockUseMoneyAccountApiActivity.mockReturnValue(
+      apiResult({
+        activity: [cardTx('0xa' as Hex, 200)],
+        hasMore: true,
+        pageCount: 1,
+        loadMore,
+      }),
+    );
+
+    renderHook(() =>
+      useMoneyActivityItems({
+        fill: {
+          bucket: MoneyActivityFilter.All,
+          count: 5,
+          maxPages: 1,
+        },
+      }),
+    );
+
+    expect(loadMore).not.toHaveBeenCalled();
+  });
+
+  it('keeps fetching past a caller-provided page cap while the list is empty', () => {
+    const loadMore = jest.fn();
+    mockUseMoneyAccountApiActivity.mockReturnValue(
+      apiResult({
+        activity: [],
+        hasMore: true,
+        pageCount: 1,
+        loadMore,
+      }),
+    );
+
+    renderHook(() =>
+      useMoneyActivityItems({
+        fill: {
+          bucket: MoneyActivityFilter.All,
+          count: 5,
+          maxPages: 1,
+        },
+      }),
+    );
+
+    expect(loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes valuation settling without hiding populated activity', () => {
+    mockUseMoneyAccountApiActivity.mockReturnValue(
+      apiResult({
+        activity: [cardTx('0xa' as Hex, 200)],
+        isValuationSettling: true,
+      }),
+    );
+
+    const { result } = renderHook(() => useMoneyActivityItems(fillAll(5)));
+
+    expect(result.current.isSettling).toBe(false);
+    expect(result.current.isValuationSettling).toBe(true);
   });
 
   it('keeps fetching while the list is empty and the page budget remains', () => {
@@ -617,6 +1292,7 @@ describe('useMoneyActivityItems', () => {
     mockUseCardCapabilities.mockReturnValue({
       supportsTransactionHistory: true,
       supportsMoneyAccountLinking: false,
+      reportsVerificationStatus: false,
     } as never);
 
     const declined: CardTransaction = {
@@ -642,6 +1318,54 @@ describe('useMoneyActivityItems', () => {
     expect(mockUseCardTransactionIndex).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: false }),
     );
+  });
+
+  describe('when an Immersve card moves its history to Money', () => {
+    const immersveDecline: CardTransaction = {
+      id: 'declined-immersve',
+      providerId: 'immersve',
+      timestamp: 280,
+      status: CardTransactionStatus.Failed,
+      type: CardTransactionType.Purchase,
+      isDebit: true,
+      billingAmount: { value: '1.00', currency: 'USD' },
+      fundingSources: [],
+    };
+
+    beforeEach(() => {
+      mockEnrichmentFlags({ immersveCardHistoryInMoney: true });
+      mockUseCardTransactionIndex.mockReturnValue({
+        ...defaultIndexResult,
+        declined: [immersveDecline],
+      });
+    });
+
+    it('turns on the Card index without the enrichment flag', () => {
+      renderHook(() => useMoneyActivityItems());
+
+      expect(mockUseCardTransactionIndex).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: true }),
+      );
+    });
+
+    it('shows Immersve declines in All and Purchases', () => {
+      const { result } = renderHook(() => useMoneyActivityItems());
+
+      const ids = (filter: MoneyActivityFilter) =>
+        result.current.buckets[filter].map((i) => i.id);
+      expect(ids(MoneyActivityFilter.All)).toContain('declined-immersve');
+      expect(ids(MoneyActivityFilter.Purchases)).toContain('declined-immersve');
+    });
+
+    it('keeps the Card index off while history stays on Card Home', () => {
+      mockEnrichmentFlags({ immersveCardHistoryInMoney: false });
+
+      renderHook(() => useMoneyActivityItems());
+
+      expect(mockUseCardTransactionIndex).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
   });
 
   it('drops declined rows and enrichment when the Card index errors', () => {
@@ -761,5 +1485,121 @@ describe('useMoneyActivityItems', () => {
     expect(mockUseCardTransactionIndex).toHaveBeenCalledWith(
       expect.objectContaining({ oldestVisibleTime: undefined }),
     );
+  });
+
+  it('deduplicates API processing rows against local settlement hashes', () => {
+    const hash = `0x${'d'.repeat(64)}` as Hex;
+    mockUseMoneyAccountTransactions.mockReturnValue(
+      txResult({
+        allTransactions: [onchainTx('local-settlement', 300, hash)],
+        deposits: [onchainTx('local-settlement', 300, hash)],
+      }),
+    );
+    mockEnrichmentFlags({ pendingActivity: true });
+    mockUseMoneyVbaTransfers.mockReturnValue({
+      data: {
+        transfers: [
+          {
+            event_id: 'processing-event',
+            transfer_id: 'processing-id',
+            status: 'processing',
+            event_timestamp: '2026-10-22T12:00:00.000Z',
+            updated_at: '2026-10-22T12:00:00.000Z',
+            transfer: {
+              sender_address: '0xsender',
+              recipient_address: '0xmoney',
+              network: 'Monad',
+              amount: '15.000000',
+              asset: 'mUSD',
+              transaction_hash: hash,
+            },
+          },
+        ],
+      },
+      refetch: jest.fn(),
+    } as never);
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    expect(result.current.buckets[MoneyActivityFilter.All]).toEqual([
+      expect.objectContaining({ kind: 'onchain', id: 'local-settlement' }),
+    ]);
+  });
+
+  it('shows a pending cashback claim in All and Purchases', () => {
+    const claim = cashbackClaim({
+      submittedAt: Date.now(),
+      moneyAddress: '0xmoney',
+    });
+    mockEnrichmentFlags({ claim });
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    expect(result.current.buckets[MoneyActivityFilter.All]).toEqual([
+      expect.objectContaining({
+        kind: 'cashbackClaim',
+        id: `cashback-claim-${claim.submittedAt}`,
+      }),
+    ]);
+    expect(result.current.buckets[MoneyActivityFilter.Purchases]).toHaveLength(
+      1,
+    );
+    expect(result.current.buckets[MoneyActivityFilter.Deposits]).toEqual([]);
+    expect(result.current.buckets[MoneyActivityFilter.Transfers]).toEqual([]);
+  });
+
+  it('hides a cashback claim for another Money account', () => {
+    mockEnrichmentFlags({
+      claim: cashbackClaim({
+        submittedAt: Date.now(),
+        moneyAddress: '0xother',
+      }),
+    });
+
+    const { result } = renderHook(() => useMoneyActivityItems());
+
+    expect(result.current.buckets[MoneyActivityFilter.All]).toEqual([]);
+  });
+
+  it('polls activity while a cashback claim exists', () => {
+    mockEnrichmentFlags({
+      claim: cashbackClaim({ submittedAt: Date.now() }),
+    });
+
+    renderHook(() => useMoneyActivityItems());
+
+    expect(mockUseMoneyAccountApiActivity).toHaveBeenCalledWith({
+      refetchIntervalMs: 30_000,
+    });
+  });
+
+  it('clears a cashback claim once the API reports the settlement', () => {
+    const hash: Hex =
+      '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    mockEnrichmentFlags({
+      claim: cashbackClaim({
+        submittedAt: Date.now(),
+        txHash: hash,
+      }),
+    });
+    mockUseMoneyAccountApiActivity.mockReturnValue(
+      apiResult({ activity: [cashbackTx(hash, Date.now())] }),
+    );
+
+    renderHook(() => useMoneyActivityItems());
+
+    expect(mockClearCashbackClaim).toHaveBeenCalled();
+  });
+
+  it('clears an expired cashback claim', () => {
+    mockEnrichmentFlags({
+      claim: cashbackClaim({
+        submittedAt: Date.now() - 11 * 60 * 1000,
+      }),
+    });
+
+    renderHook(() => useMoneyActivityItems());
+
+    expect(mockClearCashbackClaim).toHaveBeenCalled();
   });
 });

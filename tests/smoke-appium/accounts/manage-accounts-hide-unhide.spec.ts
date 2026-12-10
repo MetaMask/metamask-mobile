@@ -1,24 +1,18 @@
 import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
 import { SmokeAccounts } from '../../tags.js';
-import {
-  assertAccountCount,
-  importAccountViaPrivateKey,
-} from '../../flows/accounts.flow.js';
+import { assertAccountCount } from '../../flows/accounts.flow.js';
 import ManageAccounts from '../../page-objects/MultichainAccounts/ManageAccounts.js';
 import FixtureBuilder, {
   DEFAULT_FIXTURE_HD_KEYRING_1_ID,
 } from '../../framework/fixtures/FixtureBuilder.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import Assertions from '../../framework/Assertions.js';
-import { IDENTITY_TEAM_IMPORTED_PRIVATE_KEY } from '../../smoke/identity/utils/constants.js';
 import {
   MANAGE_ACCOUNTS_ACCOUNT_1,
   MANAGE_ACCOUNTS_ACCOUNT_1_HD_IMPORT_COUNT,
   MANAGE_ACCOUNTS_ACCOUNT_2_CONTROL_NAME,
   MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_GROUP_ID,
   MANAGE_ACCOUNTS_HARDWARE_ACCOUNT_NAME,
-  MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_GROUP_ID,
-  MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_NAME,
   manageAccountsBackAndReopenAccountList,
   manageAccountsLoginAndOpenAccountList,
 } from './manage-accounts-utils.js';
@@ -41,9 +35,9 @@ const ACCOUNT_2_GROUP_ID = `entropy:${DEFAULT_FIXTURE_HD_KEYRING_1_ID}/1`;
  * otherwise unhiding could never restore the group.
  *
  * Imported accounts are NOT hideable (product decision 2026-09-10,
- * docs/account-management/manage-accounts-screen.md) — the remove-only test
- * below pins that gating. Their removal flow lives in
- * `manage-accounts-delete-accounts.spec.ts`.
+ * docs/account-management/manage-accounts-screen.md) — that gating is pinned
+ * in `manage-accounts-remove-only-private-key.spec.ts`. Their removal flow
+ * lives in `manage-accounts-delete-accounts.spec.ts`.
  *
  * Hardware accounts ARE hideable and are NOT removable from this screen
  * (product decision 2026-09-16).
@@ -113,63 +107,6 @@ appiumTest.describe(SmokeAccounts('Manage accounts hide/unhide'), () => {
             MANAGE_ACCOUNTS_ACCOUNT_1_HD_IMPORT_COUNT,
             5000,
             true,
-          );
-        },
-      );
-    },
-  );
-
-  /**
-   * Product decision 2026-09-10 (docs/account-management/manage-accounts-screen.md):
-   * imported accounts are NOT hideable — the row exposes the remove control
-   * only. Removal flow coverage lives in
-   * `manage-accounts-delete-accounts.spec.ts`.
-   */
-  appiumTest(
-    'renders remove-only controls for an imported private key account',
-    async ({ driver: _driver, currentDeviceDetails }) => {
-      await withFixtures(
-        {
-          fixture: new FixtureBuilder().build(),
-          restartDevice: true,
-          currentDeviceDetails,
-        },
-        async () => {
-          await manageAccountsLoginAndOpenAccountList();
-
-          // Import a private key account through the UI.
-          await importAccountViaPrivateKey(IDENTITY_TEAM_IMPORTED_PRIVATE_KEY);
-          await assertAccountCount(MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_NAME, 1);
-          // Exact-match control: 'Imported Account 1' substring-matches
-          // 'Account 1', so the control needs exactMatch.
-          await assertAccountCount(MANAGE_ACCOUNTS_ACCOUNT_1, 1, 5000, true);
-
-          await ManageAccounts.tapManageAccountsButton();
-          await Assertions.expectElementToBeVisible(
-            ManageAccounts.getRow(MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_GROUP_ID),
-            {
-              timeout: 10_000,
-              description: 'Imported account row should be visible',
-            },
-          );
-          await Assertions.expectElementToBeVisible(
-            ManageAccounts.getRemoveButton(
-              MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_GROUP_ID,
-            ),
-            {
-              timeout: 10_000,
-              description: 'Imported account remove control should be visible',
-            },
-          );
-          await Assertions.expectElementToNotBeVisible(
-            ManageAccounts.getHideToggle(
-              MANAGE_ACCOUNTS_IMPORTED_ACCOUNT_GROUP_ID,
-            ),
-            {
-              timeout: 5_000,
-              description:
-                'Imported account hide toggle should not be present (not hideable)',
-            },
           );
         },
       );

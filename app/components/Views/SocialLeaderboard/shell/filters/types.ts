@@ -1,5 +1,3 @@
-import type { SocialShellTab } from '../types';
-
 /**
  * Asset-class filter for the unified Filters sheet. Extends the V0
  * `SocialTypeFilter` with `predictions` (per TSA-1115 designs).
@@ -8,7 +6,7 @@ export type SocialFilterType = 'all' | 'tokens' | 'perps' | 'predictions';
 
 /**
  * Trader cohort filter. `following` is tab-specific; `verified` is a
- * Leaderboard Traders chip (Following / Live trades use `verification`).
+ * Leaderboard Traders chip (Following / Live use `verification`).
  */
 export type SocialTraderCohort =
   | 'all'
@@ -19,6 +17,18 @@ export type SocialTraderCohort =
   | 'verified';
 
 export type SocialFilterVerification = 'all' | 'verified' | 'unverified';
+
+/**
+ * Open versus closed positions. `all` leaves both in the feed. Composer
+ * `spotShare` cards match neither Open nor Closed.
+ */
+export type SocialFilterPositionStatus = 'all' | 'open' | 'closed';
+
+/** Feed-tab minimum 30-day win rate, as a whole percent. */
+export type SocialFilterMinWinRate = 'all' | '25' | '50' | '75';
+
+/** Feed-tab minimum position size, in USD put into the position. */
+export type SocialFilterMinPositionSize = 'all' | '100' | '1000' | '10000';
 
 /**
  * Trailing window for the unified Filters sheet. The V0 sheet only offered
@@ -57,6 +67,18 @@ export interface SocialShellFilters {
   type: SocialFilterType;
   traderCohort: SocialTraderCohort;
   verification: SocialFilterVerification;
+  /**
+   * Trending-only. Other tabs keep the default and the sheet does not show
+   * the section, so a leftover value must not light their filter icon.
+   */
+  positionStatus: SocialFilterPositionStatus;
+  /**
+   * Trending, Following, and Live. Applied on the client to posts already
+   * loaded. The Leaderboard does not show the section.
+   */
+  minWinRate: SocialFilterMinWinRate;
+  /** Same tabs and behavior as `minWinRate`. */
+  minPositionSize: SocialFilterMinPositionSize;
   timeframe: SocialFilterTimeframe;
   network: SocialFilterNetwork;
   marketCap: SocialRangeFilter;
@@ -72,11 +94,6 @@ export interface SocialShellTabFilterState {
   applied: SocialShellFilters;
   draft: SocialShellFilters;
 }
-
-export type SocialShellFilterState = Record<
-  SocialShellTab,
-  SocialShellTabFilterState
->;
 
 /**
  * API-ready params derived from a tab's `applied` filters. The fields are

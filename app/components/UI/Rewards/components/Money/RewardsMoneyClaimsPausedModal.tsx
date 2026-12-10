@@ -4,10 +4,10 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   Box,
   ButtonSize,
   FontWeight,
+  IconName,
   KeyValueRow,
   KeyValueRowVariant,
   SectionDivider,
@@ -16,7 +16,17 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { formatMusdBaseUnits } from '../../utils/formatUtils';
+import {
+  formatMusdBaseUnits,
+  isPositiveBaseUnits,
+} from '../../utils/formatUtils';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import type { RootState } from '../../../../../reducers';
+import { selectReferralMeLocalizedText } from '../../../../../reducers/rewardsMoney/selectors';
+import { selectSessionProfileId } from '../../../../../selectors/identity';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import Routes from '../../../../../constants/navigation/Routes';
 
 export const REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS = {
   CONTAINER: 'rewards-money-claims-paused-modal',
@@ -27,6 +37,9 @@ export const REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS = {
   TOTALS: 'rewards-money-claims-paused-modal-totals',
   CLOSE: 'rewards-money-claims-paused-modal-close',
   GOT_IT: 'rewards-money-claims-paused-modal-got-it',
+  TERMS: 'rewards-money-claims-paused-modal-terms',
+  TERMS_DIVIDER: 'rewards-money-claims-paused-modal-terms-divider',
+  TERMS_DESCRIPTION: 'rewards-money-claims-paused-modal-terms-description',
 } as const;
 
 /**
@@ -61,9 +74,14 @@ export interface ClaimsPausedLabels {
 
 export interface RewardsMoneyClaimsPausedModalParams {
   title: string;
-  description: string;
+  description?: string;
   totals?: ClaimsPausedTotals;
   labels?: ClaimsPausedLabels;
+  /**
+   * `breakdown` is the info sheet beside the earnings amount. It shows the
+   * same rows as the paused sheet, without the paused title and description.
+   */
+  variant?: 'paused' | 'breakdown';
 }
 
 function musdAmount(baseUnits: string | null | undefined): string {
@@ -91,19 +109,29 @@ const TOTAL_ROWS: {
     key: 'claimable',
     label: (labels) => labels.availableToClaim,
   },
+  { key: 'pending', label: (labels) => labels.pending },
   { key: 'held', label: (labels) => labels.held },
   { key: 'blocked', label: (labels) => labels.blocked },
   { key: 'voided', label: (labels) => labels.voided },
-  { key: 'pending', label: (labels) => labels.pending },
   { key: 'claimed', label: (labels) => labels.claimed },
 ];
+
+/** Held, blocked, and voided stay off the sheet when they are zero. */
+const HIDE_WHEN_ZERO = new Set<ClaimsPausedAmountKey>([
+  'held',
+  'blocked',
+  'voided',
+]);
 
 const ClaimsPausedTotalsRows: React.FC<{
   totals: ClaimsPausedTotals;
   labels: ClaimsPausedLabels;
 }> = ({ totals, labels }) => (
   <>
-    {TOTAL_ROWS.map((row) => (
+    {TOTAL_ROWS.filter(
+      (row) =>
+        !HIDE_WHEN_ZERO.has(row.key) || isPositiveBaseUnits(totals[row.key]),
+    ).map((row) => (
       <KeyValueRow
         key={row.key}
         variant={KeyValueRowVariant.Summary}
@@ -122,25 +150,50 @@ interface RewardsMoneyClaimsPausedModalProps {
 }
 
 /**
- * Claims paused sheet: the shared title and description, plus the root
- * summary totals. The under-review banner stays on the generic info sheet.
+ * Claims paused sheet, and the balance breakdown opened from the earnings
+ * amount. Both show the same root summary totals. The under-review banner
+ * stays on the generic info sheet.
  */
 const RewardsMoneyClaimsPausedModal: React.FC<
   RewardsMoneyClaimsPausedModalProps
 > = ({ route }) => {
-  const { title, description, totals, labels } = route.params;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const {
+    title,
+    description,
+    totals,
+    labels,
+    variant = 'paused',
+  } = route.params;
+  const isBalanceBreakdown = variant === 'breakdown';
   const navigation = useNavigation<AppNavigationProp>();
+  const profileId = useSelector(selectSessionProfileId);
+  const localizedText = useSelector((state: RootState) =>
+    selectReferralMeLocalizedText(state, profileId),
+  );
+  const termsDescription = localizedText?.termsDescription?.trim() ?? '';
+  const termsLearnMore = localizedText?.termsLearnMore?.trim() ?? '';
+  const termsUrl = localizedText?.termsUrl?.trim() ?? '';
 
   const handleClose = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
+
+  const handleTerms = useCallback(() => {
+    navigation.navigate(Routes.BROWSER.HOME, {
+      newTabUrl: termsUrl,
+      timestamp: Date.now(),
+      fromRewards: true,
+    });
+  }, [navigation, termsUrl]);
 
   return (
     <BottomSheet
       onClose={handleClose}
       testID={REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.CONTAINER}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{
           testID: REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.CLOSE,
@@ -148,22 +201,24 @@ const RewardsMoneyClaimsPausedModal: React.FC<
         testID={REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.TITLE}
       >
         {title}
-      </BottomSheetHeader>
-      <Box
-        twClassName="px-4"
-        testID={REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.DESCRIPTION}
-      >
-        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {description}
-        </Text>
-      </Box>
-      {totals && labels ? (
+      </BottomSheetHeaderGlass>
+      {isBalanceBreakdown ? null : (
+        <Box
+          className="px-4"
+          testID={REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.DESCRIPTION}
+        >
+          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+            {description}
+          </Text>
+        </Box>
+      )}
+      {!isBalanceBreakdown && totals && labels ? (
         <>
           <SectionDivider
             marginVertical={4}
             testID={REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.DIVIDER}
           />
-          <Box twClassName="px-4 mb-2">
+          <Box className="mb-2 px-4">
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
@@ -175,17 +230,48 @@ const RewardsMoneyClaimsPausedModal: React.FC<
               {labels.breakdown}
             </Text>
           </Box>
-          <ClaimsPausedTotalsRows totals={totals} labels={labels} />
+        </>
+      ) : null}
+      {totals && labels ? (
+        <ClaimsPausedTotalsRows totals={totals} labels={labels} />
+      ) : null}
+      {termsDescription.length > 0 ? (
+        <>
+          <SectionDivider
+            marginVertical={4}
+            testID={REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.TERMS_DIVIDER}
+          />
+          <Box className="px-4">
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextAlternative}
+              testID={
+                REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.TERMS_DESCRIPTION
+              }
+            >
+              {termsDescription}
+            </Text>
+          </Box>
         </>
       ) : null}
       <BottomSheetFooter
-        primaryButtonProps={{
-          children: strings('rewards.upcoming_rewards.cta_label'),
-          onPress: handleClose,
-          size: ButtonSize.Lg,
-          testID: REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.GOT_IT,
-        }}
-        twClassName="px-4 pt-4"
+        primaryButtonProps={
+          termsUrl.length > 0
+            ? {
+                children: termsLearnMore,
+                onPress: handleTerms,
+                size: ButtonSize.Lg,
+                endIconName: IconName.ArrowSquareOut,
+                testID: REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.TERMS,
+              }
+            : {
+                children: strings('rewards.upcoming_rewards.cta_label'),
+                onPress: handleClose,
+                size: ButtonSize.Lg,
+                testID: REWARDS_MONEY_CLAIMS_PAUSED_MODAL_TEST_IDS.GOT_IT,
+              }
+        }
+        className="px-4 pt-4"
       />
     </BottomSheet>
   );

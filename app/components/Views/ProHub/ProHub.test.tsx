@@ -1,12 +1,22 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import {
+  render,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { IconColor } from '@metamask/design-system-react-native';
+import BigNumber from 'bignumber.js';
 import { Provider } from 'react-redux';
 import {
+  PAYMENT_TYPES,
   PRODUCT_TYPES,
+  RECURRING_INTERVALS,
   SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
+import { TransactionType } from '@metamask/transaction-controller';
 import type { RootState } from '../../../reducers';
 import configureStore from '../../../util/test/configureStore';
 import ProHub from './ProHub';
@@ -20,6 +30,7 @@ import {
 import { MemberPricingOnTradesTestIds } from './components/MemberPricingOnTrades';
 import {
   getMembershipBannerModel,
+  MembershipAlertAction,
   MembershipStatusKind,
 } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
@@ -30,6 +41,30 @@ import {
   MoneyAccountPlusBenefitsStatus,
   useMoneyAccountPlusBenefits,
 } from './hooks/useMoneyAccountPlusBenefits';
+import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
+import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
+import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
+import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
+
+const mockCheckMoneyAccountBalance = jest.fn();
+
+jest.mock('../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      SubscriptionDelegationService: {
+        checkMoneyAccountBalance: (...args: unknown[]) =>
+          mockCheckMoneyAccountBalance(...args),
+      },
+    },
+  },
+}));
+
+const mockInitiateDeposit = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('../../UI/Money/hooks/useMoneyAccount', () => ({
+  useMoneyAccountDeposit: () => ({ initiateDeposit: mockInitiateDeposit }),
+}));
 
 // ─── Navigation ───────────────────────────────────────────────────────────────
 
@@ -40,7 +75,11 @@ jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   return {
     ...actual,
-    useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate }),
+    useNavigation: () => ({
+      goBack: mockGoBack,
+      navigate: mockNavigate,
+      isFocused: () => true,
+    }),
   };
 });
 
@@ -55,9 +94,17 @@ jest.mock('@metamask/design-system-twrnc-preset', () => ({
 // ─── Plus access ──────────────────────────────────────────────────────────────
 
 const mockUseMoneyAccountPlusAccess = jest.fn();
+let mockSubscriptionsSettled: boolean | undefined;
 jest.mock('../../../hooks/useMoneyAccountPlusAccess', () => ({
   ...jest.requireActual('../../../hooks/useMoneyAccountPlusAccess'),
   useMoneyAccountPlusAccess: () => mockUseMoneyAccountPlusAccess(),
+  useMoneyAccountPlusAccessState: () => {
+    const access = mockUseMoneyAccountPlusAccess();
+    return {
+      access,
+      isSubscriptionsSettled: mockSubscriptionsSettled ?? access !== 'unknown',
+    };
+  },
 }));
 
 const mockUseMoneyAccountPlusBenefits = jest.mocked(
@@ -68,41 +115,137 @@ jest.mock('./hooks/useMoneyAccountPlusBenefits', () => ({
   useMoneyAccountPlusBenefits: jest.fn(),
 }));
 
+const mockUseMoneyPremiumAccountInterest = jest.mocked(
+  useMoneyPremiumAccountInterest,
+);
+jest.mock('../../UI/Money/hooks/useMoneyPremiumAccountInterest', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+const mockUseMoneyAccountSinceInceptionInterest = jest.mocked(
+  useMoneyAccountSinceInceptionInterest,
+);
+jest.mock('../../UI/Money/hooks/useMoneyAccountInterest', () => ({
+  __esModule: true,
+  default: jest.fn(),
+  useMoneyAccountSinceInceptionInterest: jest.fn(),
+}));
+
+const mockUseMoneyAccountBalance = jest.mocked(useMoneyAccountBalance);
+jest.mock('../../UI/Money/hooks/useMoneyAccountBalance', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+const mockUseMoneyPremiumVaultRate = jest.mocked(useMoneyPremiumVaultRate);
+jest.mock('../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 const mockUseMembershipBannerModel = jest.mocked(useMembershipBannerModel);
 jest.mock('./hooks/useMembershipBannerModel', () => ({
   useMembershipBannerModel: jest.fn(),
 }));
 
+let mockResumeMembership: jest.Mock;
+let mockIsResuming = false;
+let mockResumeErrorMessage: string | null = null;
+
+jest.mock('./hooks/useResumeMembership', () => ({
+  useResumeMembership: () => ({
+    resumeMembership: mockResumeMembership,
+    isResuming: mockIsResuming,
+    errorMessage: mockResumeErrorMessage,
+  }),
+}));
+
+const mockGetHardwareTier = jest.fn();
+jest.mock('../../../util/deviceCapability', () => ({
+  getHardwareTier: () => mockGetHardwareTier(),
+}));
+
+const mockUseNetworkTier = jest.fn();
+jest.mock('../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockUseNetworkTier(),
+}));
+
+const mockOnRefresh = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('./hooks/useProHubRefresh', () => ({
+  useProHubRefresh: () => ({
+    refreshing: false,
+    onRefresh: mockOnRefresh,
+  }),
+}));
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const createPlusSubscription = (status: Subscription['status']): Subscription =>
+const createPlusSubscription = (
+  status: Subscription['status'],
+  trialPeriodDays?: number,
+  interval: Subscription['interval'] = RECURRING_INTERVALS.year,
+): Subscription =>
   ({
     id: 'sub-plus',
     products: [{ name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS }],
     status,
+    interval,
+    ...(trialPeriodDays === undefined ? {} : { trialPeriodDays }),
   }) as Subscription;
 
-const createState = (isTrialing: boolean): RootState =>
+const createState = ({
+  status = SUBSCRIPTION_STATUSES.active,
+  trialPeriodDays,
+  subscriptions,
+}: {
+  status?: Subscription['status'];
+  trialPeriodDays?: number;
+  subscriptions?: Subscription[];
+} = {}): RootState =>
   ({
     engine: {
       backgroundState: {
         SubscriptionController: {
-          subscriptions: [
-            createPlusSubscription(
-              isTrialing
-                ? SUBSCRIPTION_STATUSES.trialing
-                : SUBSCRIPTION_STATUSES.active,
-            ),
+          subscriptions: subscriptions ?? [
+            createPlusSubscription(status, trialPeriodDays),
           ],
-          trialedProducts: isTrialing ? [PRODUCT_TYPES.MONEY_ACCOUNT_PLUS] : [],
+          trialedProducts:
+            status === SUBSCRIPTION_STATUSES.trialing ||
+            (trialPeriodDays ?? 0) > 0
+              ? [PRODUCT_TYPES.MONEY_ACCOUNT_PLUS]
+              : [],
         },
       },
     },
   }) as unknown as RootState;
 
-const renderProHub = ({ isTrialing = false } = {}) =>
+const renderProHub = ({
+  isTrialing = false,
+  status,
+  trialPeriodDays,
+  subscriptions,
+}: {
+  isTrialing?: boolean;
+  status?: Subscription['status'];
+  trialPeriodDays?: number;
+  subscriptions?: Subscription[];
+} = {}) =>
   render(
-    <Provider store={configureStore(createState(isTrialing))}>
+    <Provider
+      store={configureStore(
+        createState({
+          status:
+            status ??
+            (isTrialing
+              ? SUBSCRIPTION_STATUSES.trialing
+              : SUBSCRIPTION_STATUSES.active),
+          trialPeriodDays,
+          subscriptions,
+        }),
+      )}
+    >
       <ProHub />
     </Provider>,
   );
@@ -120,17 +263,35 @@ const ACTIVE_MEMBERSHIP_BANNER = getMembershipBannerModel(
   createPlusSubscription(SUBSCRIPTION_STATUSES.active),
 );
 
-// Earnings are still mock data. Access and benefits still depend on the
-// subscriptions query, so this screen test mocks those hooks. The banner
-// model and the displayed-subscription selector have their own unit tests.
+// Interest totals are covered by mocking useMoneyPremiumAccountInterest,
+// useMoneyAccountSinceInceptionInterest, and useMoneyPremiumVaultRate.
+// Access and benefits still depend on the subscriptions query, so this
+// screen test mocks those hooks. The banner model and the
+// displayed-subscription selector have their own unit tests.
 
 // ─── Suite ────────────────────────────────────────────────────────────────────
 
+const globalWithDev = global as typeof global & { __DEV__: boolean };
+const originalDev = globalWithDev.__DEV__;
+const setDevBuild = (isDev: boolean): void => {
+  globalWithDev.__DEV__ = isDev;
+};
+
 describe('ProHub', () => {
+  afterEach(() => {
+    setDevBuild(originalDev);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetHardwareTier.mockReturnValue('HIGH');
+    mockUseNetworkTier.mockReturnValue('WIFI');
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
+    mockResumeMembership = jest.fn();
+    mockIsResuming = false;
+    mockResumeErrorMessage = null;
+    mockSubscriptionsSettled = undefined;
     mockUseMoneyAccountPlusAccess.mockReturnValue(
       MoneyAccountPlusAccess.Subscriber,
     );
@@ -139,25 +300,68 @@ describe('ProHub', () => {
       items: MOCK_TRADE_ALLOWANCES,
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      benefitsPaused: false,
     });
+    mockUseMoneyPremiumAccountInterest.mockReturnValue({
+      sinceInceptionQuery: {
+        data: { interest_earned_usd: '12.5' },
+        isError: false,
+      },
+      sinceInceptionInterest: '+$12.50',
+    } as ReturnType<typeof useMoneyPremiumAccountInterest>);
+    mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
+      data: undefined,
+      isError: false,
+    } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
+    mockUseMoneyPremiumVaultRate.mockReturnValue({
+      vaultRateQuery: { data: undefined },
+      rate: '0.041',
+      ratePercent: 4.1,
+      ratePercentFormatted: '4.1%',
+    } as ReturnType<typeof useMoneyPremiumVaultRate>);
     mockUseMembershipBannerModel.mockReturnValue({
       model: ACTIVE_MEMBERSHIP_BANNER,
       subscription: undefined,
     });
+    mockUseMoneyAccountBalance.mockReturnValue({
+      totalFiatFormatted: '$948.86',
+      tokenTotal: new BigNumber('948.86'),
+    } as ReturnType<typeof useMoneyAccountBalance>);
   });
 
   // ── Access guard ───────────────────────────────────────────────────────────
 
   describe('Access guard', () => {
-    it.each([
-      ['disabled', MoneyAccountPlusAccess.Disabled],
-      ['eligible but not entitled', MoneyAccountPlusAccess.Eligible],
-    ])('navigates back when Pro access is %s', (_label, access) => {
-      mockUseMoneyAccountPlusAccess.mockReturnValue(access);
+    it('navigates back when Pro is disabled', () => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Disabled,
+      );
 
       renderProHub();
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('navigates back when there is no Plus membership', () => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Eligible,
+      );
+
+      renderProHub({ subscriptions: [] });
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays open while an entitlement refetch has not settled', () => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Subscriber,
+      );
+      mockSubscriptionsSettled = false;
+
+      const { queryByTestId } = renderProHub({ subscriptions: [] });
+
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
     it('stays open while Plus access is unresolved', () => {
@@ -165,10 +369,40 @@ describe('ProHub', () => {
         MoneyAccountPlusAccess.Unknown,
       );
 
-      const { queryByTestId } = renderProHub();
+      const { queryByTestId } = renderProHub({ subscriptions: [] });
 
       expect(mockGoBack).not.toHaveBeenCalled();
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
+    });
+
+    it('hides the status pill in the header while the hub is pending', () => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Unknown,
+      );
+
+      const { getByTestId, queryByTestId } = renderProHub({
+        subscriptions: [],
+      });
+
+      expect(getByTestId(ProHubTestIds.HEADER_ROOT)).toBeOnTheScreen();
+      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL)).toBeNull();
+    });
+
+    it.each([
+      SUBSCRIPTION_STATUSES.pastDue,
+      SUBSCRIPTION_STATUSES.awaitingFunds,
+      SUBSCRIPTION_STATUSES.unpaid,
+    ])('shows the hub for a %s plan while access is unresolved', (status) => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Unknown,
+      );
+
+      const { getByTestId } = renderProHub({
+        subscriptions: [createPlusSubscription(status)],
+      });
+
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(getByTestId(ProHubTestIds.HERO)).toBeOnTheScreen();
     });
 
     it('stays open for an entitled subscriber', () => {
@@ -189,10 +423,41 @@ describe('ProHub', () => {
         subscription: { id: 'sub-last' } as Subscription,
       });
 
-      const { queryByTestId } = renderProHub();
+      const { queryByTestId } = renderProHub({
+        subscriptions: [createPlusSubscription(SUBSCRIPTION_STATUSES.canceled)],
+      });
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
+    });
+
+    it('stays open for a paused plan without an entitlement', () => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Eligible,
+      );
+
+      const { getByTestId } = renderProHub({
+        subscriptions: [createPlusSubscription(SUBSCRIPTION_STATUSES.paused)],
+      });
+
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(getByTestId(ProHubTestIds.HERO)).toBeOnTheScreen();
+    });
+
+    it.each([
+      SUBSCRIPTION_STATUSES.incomplete,
+      SUBSCRIPTION_STATUSES.incompleteExpired,
+    ])('leaves when the Plus plan is %s', (status) => {
+      mockUseMoneyAccountPlusAccess.mockReturnValue(
+        MoneyAccountPlusAccess.Eligible,
+      );
+
+      const { queryByTestId } = renderProHub({
+        subscriptions: [createPlusSubscription(status)],
+      });
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
     it('leaves when Pro is disabled even if a plan is still displayed', () => {
@@ -210,23 +475,27 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
 
-    it('does not render subscriber content without access', () => {
+    it('does not render subscriber content without a membership', () => {
       mockUseMoneyAccountPlusAccess.mockReturnValue(
         MoneyAccountPlusAccess.Eligible,
       );
 
-      const { queryByTestId } = renderProHub();
+      const { queryByTestId } = renderProHub({ subscriptions: [] });
 
-      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(queryByTestId(ProHubTestIds.HERO)).toBeNull();
     });
   });
 
   // ── Rendering ──────────────────────────────────────────────────────────────
 
   describe('Rendering', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
     it('renders the pro hub container', () => {
       const { getByTestId } = renderProHub();
 
@@ -235,12 +504,57 @@ describe('ProHub', () => {
       expect(container).toBeOnTheScreen();
     });
 
-    it('renders the title from i18n', () => {
+    it('renders the title from i18n in the hero', () => {
+      const { getByTestId } = renderProHub();
+
+      const heroTitle = getByTestId(ProHubTestIds.HERO_TITLE);
+
+      expect(heroTitle).toHaveTextContent(strings('pro_hub.title'));
+    });
+
+    it('marks the section titles as headings for screen readers', () => {
+      const { getByTestId } = renderProHub();
+
+      [
+        ProHubTestIds.HERO_TITLE,
+        ProHubTestIds.UNLOCK_MORE_VALUE_TITLE,
+        ProHubTestIds.YOUR_BENEFITS_TITLE,
+      ].forEach((testID) => {
+        expect(getByTestId(testID).props.accessibilityRole).toBe('header');
+      });
+    });
+
+    it('drops the banner gradient on a low-end device', () => {
+      mockGetHardwareTier.mockReturnValue('LOW');
+      const { UNSAFE_queryByProps } = renderProHub();
+
+      expect(
+        UNSAFE_queryByProps({ name: 'orange-card-background' }),
+      ).toBeNull();
+    });
+
+    it('renders the membership status pill in the header', () => {
       const { getByTestId } = renderProHub();
 
       const header = getByTestId(ProHubTestIds.HEADER_ROOT);
+      const pill = getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL);
 
-      expect(header).toHaveTextContent(strings('pro_hub.title'));
+      expect(header).toContainElement(pill);
+      expect(
+        getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+      ).toHaveTextContent(strings('pro_hub.membership_status.active'));
+    });
+
+    it('shows the membership value with a leading plus in the hero', () => {
+      const { getByTestId } = renderProHub();
+
+      const heroValue = getByTestId(ProHubTestIds.HERO_VALUE);
+
+      expect(heroValue).toHaveTextContent('+$12.50');
+      expect(getByTestId(ProHubTestIds.HERO)).toHaveTextContent(
+        strings('pro_hub.membership_value'),
+        { exact: false },
+      );
     });
 
     it('renders the header bar', () => {
@@ -267,54 +581,316 @@ describe('ProHub', () => {
       expect(managePlansButton).toBeOnTheScreen();
     });
 
-    it('renders membership card, lifetime earnings, and stat rows', () => {
+    it('renders the benefit rows and no banner for a membership without an alert', () => {
       const { getByTestId, queryByTestId } = renderProHub();
 
-      const membershipBanner = getByTestId(ProHubTestIds.MEMBERSHIP_BANNER);
-      const lifetimeEarningsSection = getByTestId(
-        ProHubTestIds.LIFETIME_EARNINGS_SECTION,
-      );
-      const moneyBalanceRow = getByTestId(ProHubTestIds.MONEY_BALANCE_ROW);
-      const musdBackRow = getByTestId(ProHubTestIds.MUSD_BACK_ROW);
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
+      const cardRow = ProHubTestIds.BENEFIT_ROW('card');
 
-      expect(membershipBanner).toHaveTextContent(
-        toRegex(strings('pro_hub.title')),
+      expect(queryByTestId(ProHubTestIds.MEMBERSHIP_BANNER)).toBeNull();
+      expect(getByTestId(ProHubTestIds.YOUR_BENEFITS_TITLE)).toHaveTextContent(
+        strings('pro_hub.your_benefits.title'),
       );
-      expect(membershipBanner).toHaveTextContent(
-        toRegex(strings('pro_hub.membership_status.active')),
+      expect(getByTestId(`${moneyRow}-title`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.money'),
       );
-      expect(lifetimeEarningsSection).toHaveTextContent(
-        toRegex(strings('pro_hub.lifetime_earnings')),
+      expect(getByTestId(`${moneyRow}-header-label`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.apy', { apy: '4.1%' }),
       );
-      expect(moneyBalanceRow).toHaveTextContent(
-        toRegex(
-          strings('pro_hub.money_balance', {
-            apy: `${MOCK_PRO_HUB_STATS.moneyBalanceApy}%`,
-          }),
-        ),
+      expect(getByTestId(`${moneyRow}-used`)).toHaveTextContent('$948.86');
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.earned', { amount: '+$12.50' }),
       );
-      expect(musdBackRow).toHaveTextContent(
-        toRegex(
-          strings('pro_hub.musd_back', {
-            rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
-          }),
-        ),
+      expect(getByTestId(`${cardRow}-title`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.card'),
       );
-      expect(musdBackRow).toHaveTextContent(
-        toRegex(MOCK_PRO_HUB_STATS.musdBack),
+      expect(getByTestId(`${cardRow}-header-label`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.back', {
+          rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
+        }),
       );
-      expect(queryByTestId(`${ProHubTestIds.MUSD_BACK_ROW}-lock`)).toBeNull();
+      // Mock card earnings are zero, so no earned label shows.
+      expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
     });
 
-    it('shows a lock instead of the mUSD back amount during a free trial', () => {
-      const { getByTestId, queryByText } = renderProHub({ isTrialing: true });
+    describe('in a dev build', () => {
+      beforeEach(() => {
+        setDevBuild(true);
+      });
 
-      const musdBackRow = getByTestId(ProHubTestIds.MUSD_BACK_ROW);
-      const lock = getByTestId(`${ProHubTestIds.MUSD_BACK_ROW}-lock`);
+      it('shows how much to add so the membership pays for itself', () => {
+        const { getByTestId } = renderProHub();
 
-      expect(lock).toBeOnTheScreen();
-      expect(musdBackRow).toContainElement(lock);
-      expect(queryByText(MOCK_PRO_HUB_STATS.musdBack)).toBeNull();
+        // 4.1% APY: break-even is $1,511. Balance is $948.86.
+        expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+          'Your membership could pay for itself if you add +$562.14 to MetaMask Money',
+        );
+      });
+
+      it('opens the add money sheet when the money message is pressed', () => {
+        const { getByTestId } = renderProHub();
+
+        fireEvent.press(getByTestId(ProHubTestIds.MONEY_UPSELL));
+
+        expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MONEY_MODALS, {
+          screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+        });
+      });
+
+      it('shows the funds available outside the Money account', () => {
+        const { getByTestId } = renderProHub();
+
+        expect(
+          getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toHaveTextContent(
+          strings('pro_hub.member_pricing.available_currency', {
+            amount: '$15,435.48',
+          }),
+        );
+      });
+    });
+
+    it('hides the money message when the live APY is zero', () => {
+      mockUseMoneyPremiumVaultRate.mockReturnValue({
+        vaultRateQuery: { data: undefined },
+        rate: '0',
+        ratePercent: 0,
+        ratePercentFormatted: '0%',
+      } as ReturnType<typeof useMoneyPremiumVaultRate>);
+
+      const { queryByTestId } = renderProHub();
+
+      expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+    });
+
+    it('hides the money message while the live APY loads', () => {
+      mockUseMoneyPremiumVaultRate.mockReturnValue({
+        vaultRateQuery: { data: undefined },
+        rate: undefined,
+        ratePercent: undefined,
+        ratePercentFormatted: undefined,
+      } as unknown as ReturnType<typeof useMoneyPremiumVaultRate>);
+
+      const { queryByTestId } = renderProHub();
+
+      expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+    });
+
+    describe('in a production build', () => {
+      beforeEach(() => {
+        setDevBuild(false);
+      });
+
+      it('hides the mock money message', () => {
+        const { queryByTestId } = renderProHub();
+
+        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+      });
+
+      it('hides the mock funds available line', () => {
+        const { queryByTestId } = renderProHub();
+
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
+      });
+    });
+
+    it('hides the money message and available balance while the balance loads', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        tokenTotal: undefined,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { queryByTestId } = renderProHub();
+
+      expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+      ).toBeNull();
+    });
+
+    it('shows a placeholder, not $0.00, while the balance loads', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        lastKnownTotalFiatFormatted: undefined,
+        tokenTotal: undefined,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+      ).toHaveTextContent('—');
+    });
+
+    it('shows the last known balance when the balance fetch fails', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: undefined,
+        lastKnownTotalFiatFormatted: '$500.00',
+        tokenTotal: undefined,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+      ).toHaveTextContent('$500.00');
+    });
+
+    it('shows $12,000 available on the card row for an annual plan', () => {
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-used`),
+      ).toHaveTextContent('$12,000 available');
+    });
+
+    it('shows $1,000 available on the card row for a monthly plan', () => {
+      const { getByTestId } = renderProHub({
+        subscriptions: [
+          createPlusSubscription(
+            SUBSCRIPTION_STATUSES.active,
+            undefined,
+            RECURRING_INTERVALS.month,
+          ),
+        ],
+      });
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-used`),
+      ).toHaveTextContent('$1,000 available');
+    });
+
+    it('shows an empty balance and the start earning label when there are no funds', () => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        totalFiatFormatted: '$0.00',
+        tokenTotal: new BigNumber(0),
+      } as ReturnType<typeof useMoneyAccountBalance>);
+      mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
+        data: undefined,
+        isError: false,
+      } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
+      mockUseMoneyPremiumAccountInterest.mockReturnValue({
+        sinceInceptionQuery: { data: undefined },
+        sinceInceptionInterest: '$0.00',
+      } as ReturnType<typeof useMoneyPremiumAccountInterest>);
+
+      const { getByTestId } = renderProHub();
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
+
+      expect(getByTestId(`${moneyRow}-used`)).toHaveTextContent('$0.00');
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.money_card.start_earning'),
+      );
+    });
+
+    it('shows a locked label on the card row while a provisional free trial is still funding', () => {
+      const { getByTestId } = renderProHub({
+        status: SUBSCRIPTION_STATUSES.provisional,
+        trialPeriodDays: 14,
+      });
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-trailing`),
+      ).toHaveTextContent(strings('pro_hub.musd_back_locked'));
+      expect(
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
+      ).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.trial_description'),
+      );
+    });
+
+    it('shows a locked label on the card row during a free trial', () => {
+      const { getByTestId } = renderProHub({ isTrialing: true });
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('card')}-trailing`),
+      ).toHaveTextContent(strings('pro_hub.musd_back_locked'));
+    });
+
+    it('hides the start earning label while earnings are loading', () => {
+      mockUseMoneyPremiumAccountInterest.mockReturnValue({
+        sinceInceptionQuery: { data: undefined, isLoading: true },
+        sinceInceptionInterest: '$0.00',
+      } as ReturnType<typeof useMoneyPremiumAccountInterest>);
+
+      const { queryByTestId } = renderProHub();
+
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+      ).toBeNull();
+    });
+
+    it('shows the start earning label when funded and nothing is earned yet', () => {
+      mockUseMoneyPremiumAccountInterest.mockReturnValue({
+        sinceInceptionQuery: { data: undefined },
+        sinceInceptionInterest: '$0.00',
+      } as ReturnType<typeof useMoneyPremiumAccountInterest>);
+
+      const { getByTestId } = renderProHub();
+
+      expect(
+        getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+      ).toHaveTextContent(strings('pro_hub.money_card.start_earning'));
+    });
+
+    it('shows a placeholder APY and the start earning label while premium interest and vault rate are unavailable', () => {
+      mockUseMoneyPremiumAccountInterest.mockReturnValue({
+        sinceInceptionQuery: { data: undefined },
+        sinceInceptionInterest: '$0.00',
+      } as ReturnType<typeof useMoneyPremiumAccountInterest>);
+      mockUseMoneyPremiumVaultRate.mockReturnValue({
+        vaultRateQuery: { data: undefined },
+        rate: undefined,
+        ratePercent: undefined,
+        ratePercentFormatted: undefined,
+      } as ReturnType<typeof useMoneyPremiumVaultRate>);
+
+      const { getByTestId, queryByTestId } = renderProHub();
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
+
+      expect(getByTestId(`${moneyRow}-header-label`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.apy', { apy: '—' }),
+      );
+      // A zero amount has nothing earned to show.
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.money_card.start_earning'),
+      );
+      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
+        /^\$0\.00$/,
+      );
+    });
+
+    it('shows premium plus base interest on the hero and the money row', () => {
+      mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
+        data: { interest_earned_usd: '2.5' },
+        isError: false,
+      } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
+
+      const { getByTestId } = renderProHub();
+      const moneyRow = ProHubTestIds.BENEFIT_ROW('money');
+
+      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
+        '+$15.00',
+      );
+      expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.earned', { amount: '+$15.00' }),
+      );
+    });
+
+    it('shows an em dash on the hero and no earned label when base-vault interest failed', () => {
+      mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
+        data: undefined,
+        isError: true,
+      } as ReturnType<typeof useMoneyAccountSinceInceptionInterest>);
+
+      const { getByTestId, queryByTestId } = renderProHub();
+
+      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent('—');
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+      ).toBeNull();
     });
 
     it('renders an active plan without a membership alert', () => {
@@ -334,7 +910,27 @@ describe('ProHub', () => {
       ).toBeNull();
     });
 
-    it('opens add money when the overdue alert action is pressed', () => {
+    it('opens a membership top-up for the shortfall when the overdue alert action is pressed', async () => {
+      mockCheckMoneyAccountBalance.mockResolvedValueOnce({
+        hasSufficientBalance: false,
+        balance: '4989989',
+        requiredBalance: '4990000',
+      });
+      const subscription: Subscription = {
+        ...createPlusSubscription(
+          SUBSCRIPTION_STATUSES.pastDue,
+          undefined,
+          RECURRING_INTERVALS.month,
+        ),
+        paymentMethod: {
+          type: PAYMENT_TYPES.byCrypto,
+          crypto: {
+            payerAddress: '0x1111111111111111111111111111111111111111',
+            chainId: '0x1',
+            tokenSymbol: 'mUSD',
+          },
+        },
+      };
       mockUseMembershipBannerModel.mockReturnValue({
         model: {
           statusKind: MembershipStatusKind.Overdue,
@@ -349,7 +945,7 @@ describe('ProHub', () => {
             action: 'addFunds' as const,
           },
         },
-        subscription: undefined,
+        subscription,
       });
 
       const { getByTestId } = renderProHub();
@@ -360,8 +956,12 @@ describe('ProHub', () => {
         ),
       );
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
-        screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
+      await waitFor(() => {
+        expect(mockInitiateDeposit).toHaveBeenCalledWith({
+          amount: '0.01',
+          transactionType: TransactionType.membershipSubscription,
+          forceBottomSheet: true,
+        });
       });
     });
 
@@ -390,34 +990,136 @@ describe('ProHub', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_SUBSCRIPTION.ROOT);
+      expect(mockResumeMembership).not.toHaveBeenCalled();
     });
 
-    it('renders the physical card banner with title and description', () => {
+    it('resumes a pending cancellation instead of opening the subscription screen', () => {
+      mockUseMembershipBannerModel.mockReturnValue({
+        model: {
+          statusKind: MembershipStatusKind.Active,
+          statusKey: 'pro_hub.membership_status.active',
+          alert: {
+            severity: 'warning' as const,
+            titleKey: 'pro_hub.membership_alert.cancelled.title',
+            descriptionKey: 'pro_hub.membership_alert.cancelled.description',
+            actionKey: 'pro_hub.membership.resume_membership',
+            action: MembershipAlertAction.Resume,
+          },
+        },
+        subscription: { id: 'sub-pending' } as Subscription,
+      });
+
       const { getByTestId } = renderProHub();
 
-      const banner = getByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER);
-      const title = getByTestId(ProHubTestIds.PHYSICAL_CARD_TITLE);
-      const description = getByTestId(ProHubTestIds.PHYSICAL_CARD_DESCRIPTION);
-
-      expect(banner).toBeOnTheScreen();
-      expect(title).toHaveTextContent(strings('pro_hub.physical_card.title'));
-      expect(description).toHaveTextContent(
-        strings('pro_hub.physical_card.description'),
+      fireEvent.press(
+        getByTestId(
+          ProHubTestIds.MEMBERSHIP_ALERT_ACTION(MembershipStatusKind.Active),
+        ),
       );
-      expect(banner).toHaveProp(
-        'accessibilityLabel',
-        `${strings('pro_hub.physical_card.title')}. ${strings('pro_hub.physical_card.description')}`,
+
+      expect(mockResumeMembership).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.PRO_SUBSCRIPTION.ROOT,
       );
     });
 
-    it('renders the member pricing section title', () => {
+    it('announces resume and shows the failure on the banner', () => {
+      const announceSpy = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      mockIsResuming = true;
+      mockResumeErrorMessage = strings('pro_hub.membership.resume_failed');
+      mockUseMembershipBannerModel.mockReturnValue({
+        model: {
+          statusKind: MembershipStatusKind.Active,
+          statusKey: 'pro_hub.membership_status.active',
+          alert: {
+            severity: 'warning' as const,
+            titleKey: 'pro_hub.membership_alert.cancelled.title',
+            actionKey: 'pro_hub.membership.resume_membership',
+            action: MembershipAlertAction.Resume,
+          },
+        },
+        subscription: { id: 'sub-pending' } as Subscription,
+      });
+
+      const { getByTestId } = renderProHub();
+
+      expect(announceSpy).toHaveBeenCalledWith(
+        strings('pro_hub.membership.resume_in_progress'),
+      );
+      expect(announceSpy).toHaveBeenCalledWith(
+        strings('pro_hub.membership.resume_failed'),
+      );
+      expect(
+        getByTestId(ProHubTestIds.MEMBERSHIP_RESUME_ERROR),
+      ).toHaveTextContent(strings('pro_hub.membership.resume_failed'));
+    });
+
+    it('renders the unlock more value section with copy and action', () => {
+      const { getByTestId } = renderProHub();
+
+      const section = getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE);
+      const rate = `${MOCK_PRO_HUB_STATS.musdBackRate}%`;
+
+      expect(section).toBeOnTheScreen();
+      expect(
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_TITLE),
+      ).toHaveTextContent(strings('pro_hub.unlock_more_value.title'));
+      expect(
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
+      ).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.description', { rate }),
+      );
+      expect(getByTestId(ProHubTestIds.GET_CARD_BUTTON)).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.cta', { rate }),
+      );
+    });
+
+    describe('on a monthly plan', () => {
+      const monthlySubscription = (status: Subscription['status']) => [
+        createPlusSubscription(status, undefined, RECURRING_INTERVALS.month),
+      ];
+
+      it('hides the unlock more value section in a production build', () => {
+        setDevBuild(false);
+
+        const { queryByTestId } = renderProHub({
+          subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.active),
+        });
+
+        expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
+        expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_TITLE)).toBeNull();
+      });
+
+      it('hides the unlock more value section for a free trial in a production build', () => {
+        setDevBuild(false);
+
+        const { queryByTestId } = renderProHub({
+          subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.trialing),
+        });
+
+        expect(queryByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeNull();
+      });
+
+      it('shows the unlock more value section in a dev build', () => {
+        setDevBuild(true);
+
+        const { getByTestId } = renderProHub({
+          subscriptions: monthlySubscription(SUBSCRIPTION_STATUSES.active),
+        });
+
+        expect(getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE)).toBeOnTheScreen();
+      });
+    });
+
+    it('renders the member pricing rows', () => {
       const { getByTestId } = renderProHub();
 
       const section = getByTestId(MemberPricingOnTradesTestIds.SECTION);
-      const title = getByTestId(MemberPricingOnTradesTestIds.TITLE);
 
       expect(section).toBeOnTheScreen();
-      expect(title).toHaveTextContent(strings('pro_hub.member_pricing.title'));
 
       TRADE_ALLOWANCE_ID_LIST.forEach((id) => {
         const row = getByTestId(MemberPricingOnTradesTestIds.ROW(id));
@@ -443,11 +1145,6 @@ describe('ProHub', () => {
 
         expect(row).toBeOnTheScreen();
         expect(row).toHaveTextContent(toRegex(strings(item.titleKey)));
-        expect(row).toHaveTextContent(toRegex(strings(item.subtitleKey)));
-
-        if (item.badgeKey) {
-          expect(row).toHaveTextContent(toRegex(strings(item.badgeKey)));
-        }
       });
 
       expect(getByTestId(ProHubTestIds.DISCLAIMER_TEXT)).toHaveTextContent(
@@ -456,6 +1153,42 @@ describe('ProHub', () => {
       expect(getByTestId(ProHubTestIds.MANAGE_BUTTON)).toHaveTextContent(
         strings('pro_hub.manage_membership'),
       );
+    });
+  });
+
+  // ── Pull to refresh ───────────────────────────────────────────────────────
+
+  describe('pull to refresh', () => {
+    it('reloads the hub data when the user pulls the content down', () => {
+      const { getByTestId } = renderProHub();
+
+      getByTestId(
+        ProHubTestIds.SCROLL_VIEW,
+      ).props.refreshControl.props.onRefresh();
+
+      expect(mockOnRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends no request when there is no network', () => {
+      mockUseNetworkTier.mockReturnValue('NONE');
+      const { getByTestId } = renderProHub();
+
+      getByTestId(
+        ProHubTestIds.SCROLL_VIEW,
+      ).props.refreshControl.props.onRefresh();
+
+      expect(mockOnRefresh).not.toHaveBeenCalled();
+    });
+
+    it('reloads the hub data when the network tier is unknown', () => {
+      mockUseNetworkTier.mockReturnValue(null);
+      const { getByTestId } = renderProHub();
+
+      getByTestId(
+        ProHubTestIds.SCROLL_VIEW,
+      ).props.refreshControl.props.onRefresh();
+
+      expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -496,36 +1229,33 @@ describe('ProHub', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MEMBERSHIP);
     });
 
-    it('navigates to Card when physical card banner is pressed', () => {
+    it('navigates to Card when the get card button is pressed', () => {
       const { getByTestId } = renderProHub();
 
-      fireEvent.press(getByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER));
+      fireEvent.press(getByTestId(ProHubTestIds.GET_CARD_BUTTON));
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.ROOT);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        { screen: Routes.CARD.ROOT },
+        { pop: true },
+      );
     });
 
-    it('shows unlock copy and does not navigate when the banner is pressed during a free trial', () => {
+    it('shows unlock copy and does not navigate when the button is pressed during a free trial', () => {
       const { getByTestId } = renderProHub({ isTrialing: true });
 
-      const banner = getByTestId(ProHubTestIds.PHYSICAL_CARD_BANNER);
+      const button = getByTestId(ProHubTestIds.GET_CARD_BUTTON);
 
-      expect(getByTestId(ProHubTestIds.PHYSICAL_CARD_TITLE)).toHaveTextContent(
-        strings('pro_hub.physical_card.trial_title', {
-          rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
-        }),
-      );
       expect(
-        getByTestId(ProHubTestIds.PHYSICAL_CARD_DESCRIPTION),
-      ).toHaveTextContent(strings('pro_hub.physical_card.trial_description'));
-      expect(banner).toHaveProp(
-        'accessibilityLabel',
-        `${strings('pro_hub.physical_card.trial_title', {
-          rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
-        })}. ${strings('pro_hub.physical_card.trial_description')}`,
+        getByTestId(ProHubTestIds.UNLOCK_MORE_VALUE_DESCRIPTION),
+      ).toHaveTextContent(
+        strings('pro_hub.unlock_more_value.trial_description'),
       );
-      expect(banner).not.toHaveProp('onPress');
+      expect(button.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
 
-      fireEvent.press(banner);
+      fireEvent.press(button);
 
       expect(mockNavigate).not.toHaveBeenCalled();
     });
@@ -534,6 +1264,55 @@ describe('ProHub', () => {
       renderProHub();
 
       expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'membership value row',
+        ProHubTestIds.HERO_VALUE_LINK,
+        Routes.PRO_HUB.MEMBERSHIP_VALUE,
+      ],
+      [
+        'Money benefit row',
+        `${ProHubTestIds.BENEFIT_ROW('money')}-link`,
+        Routes.PRO_HUB.MONEY_EARNINGS,
+      ],
+      [
+        'Card benefit row',
+        `${ProHubTestIds.BENEFIT_ROW('card')}-link`,
+        Routes.PRO_HUB.CARD_EARNINGS,
+      ],
+      [
+        'Swaps allowance row',
+        MemberPricingOnTradesTestIds.ROW_LINK('swaps'),
+        Routes.PRO_HUB.SWAPS_EARNINGS,
+      ],
+      [
+        'Perps allowance row',
+        MemberPricingOnTradesTestIds.ROW_LINK('perps'),
+        Routes.PRO_HUB.PERPS_EARNINGS,
+      ],
+      [
+        'Predict allowance row',
+        MemberPricingOnTradesTestIds.ROW_LINK('predict'),
+        Routes.PRO_HUB.PREDICT_EARNINGS,
+      ],
+      [
+        'Transaction protection row',
+        ProHubTestIds.ALSO_INCLUDED_ROW('transaction_protection'),
+        Routes.PRO_HUB.TRANSACTION_PROTECTION,
+      ],
+      [
+        'Priority support row',
+        ProHubTestIds.ALSO_INCLUDED_ROW('priority_support'),
+        Routes.PRO_HUB.PRIORITY_SUPPORT,
+      ],
+    ])('opens its detail screen from the %s', (_name, testId, route) => {
+      const { getByTestId } = renderProHub();
+
+      fireEvent.press(getByTestId(testId));
+
+      expect(mockNavigate).toHaveBeenCalledWith(route);
     });
   });
 });

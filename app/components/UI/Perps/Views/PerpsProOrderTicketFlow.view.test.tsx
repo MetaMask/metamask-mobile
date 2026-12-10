@@ -26,6 +26,7 @@ import {
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import {
@@ -62,7 +63,6 @@ import {
 } from '../Perps.testIds';
 import { getPerpsProCompactFieldTestId } from './PerpsProMarketView/components/PerpsProOrderForm/PerpsProCompactInput';
 
-const TIMEOUT_MS = 5000;
 const ids = PerpsProOrderFormSelectorsIDs;
 const panelIds = PerpsProMarketViewSelectorsIDs;
 const sheetIds = PerpsOrderTypeBottomSheetSelectorsIDs;
@@ -154,6 +154,7 @@ interface RenderTicketOptions {
   positions?: unknown[];
   orders?: unknown[];
   extraRoutes?: PerpsExtraRoute[];
+  includeToasts?: boolean;
 }
 
 const renderTicket = ({
@@ -164,6 +165,7 @@ const renderTicket = ({
   positions = [],
   orders = [],
   extraRoutes,
+  includeToasts,
 }: RenderTicketOptions = {}) => {
   jest
     .mocked(Engine.context.PerpsController.getOrderCapabilities)
@@ -200,6 +202,7 @@ const renderTicket = ({
       orders,
     },
     extraRoutes,
+    includeToasts,
     overrides: {
       engine: {
         backgroundState: {
@@ -221,56 +224,33 @@ const placeOrderMock = () =>
 const validateOrderMock = () =>
   jest.mocked(Engine.context.PerpsController.validateOrder);
 
-const findSizeInput = () =>
-  screen.findByTestId(ids.SIZE_INPUT, {}, { timeout: TIMEOUT_MS });
+const findSizeInput = () => screen.findByTestId(ids.SIZE_INPUT);
 
 const findPriceInput = (testID: string) =>
-  screen.findByTestId(
-    testID,
-    { includeHiddenElements: true },
-    { timeout: TIMEOUT_MS },
-  );
+  screen.findByTestId(testID, { includeHiddenElements: true });
 
 const openOrderTypeSheet = async () => {
   fireEvent.press(screen.getByTestId(ids.ORDER_TYPE_BUTTON));
-  await screen.findByTestId(sheetIds.CONTAINER, {}, { timeout: TIMEOUT_MS });
+  await screen.findByTestId(sheetIds.CONTAINER);
 };
 
 const selectBasicOrderType = async (
   optionTestID: typeof sheetIds.MARKET_OPTION | typeof sheetIds.LIMIT_OPTION,
 ) => {
   await openOrderTypeSheet();
-  fireEvent.press(
-    await screen.findByTestId(optionTestID, {}, { timeout: TIMEOUT_MS }),
-  );
+  fireEvent.press(await screen.findByTestId(optionTestID));
 };
 
 const selectTriggeredOrderType = async (optionTestID: string) => {
   await openOrderTypeSheet();
-  fireEvent.press(
-    await screen.findByTestId(
-      sheetIds.TRIGGERED_TAB,
-      {},
-      { timeout: TIMEOUT_MS },
-    ),
-  );
-  fireEvent.press(
-    await screen.findByTestId(optionTestID, {}, { timeout: TIMEOUT_MS }),
-  );
+  fireEvent.press(await screen.findByTestId(sheetIds.TRIGGERED_TAB));
+  fireEvent.press(await screen.findByTestId(optionTestID));
 };
 
 const selectAdvancedOrderType = async (optionTestID: string) => {
   await openOrderTypeSheet();
-  fireEvent.press(
-    await screen.findByTestId(
-      sheetIds.ADVANCED_TAB,
-      {},
-      { timeout: TIMEOUT_MS },
-    ),
-  );
-  fireEvent.press(
-    await screen.findByTestId(optionTestID, {}, { timeout: TIMEOUT_MS }),
-  );
+  fireEvent.press(await screen.findByTestId(sheetIds.ADVANCED_TAB));
+  fireEvent.press(await screen.findByTestId(optionTestID));
 };
 
 /** Waits for capability discovery so Advanced strategies are selectable. */
@@ -294,47 +274,40 @@ const awaitValidatedPlaceOrderButton = async (
 ) => {
   const validateOrder = validateOrderMock();
   let finalValidation: Promise<unknown> | undefined;
-  await waitFor(
-    () => {
-      const idx = validateOrder.mock.calls.findIndex(([params]) =>
-        predicate(params),
-      );
-      expect(idx).toBeGreaterThanOrEqual(0);
-      finalValidation = validateOrder.mock.results[idx]
-        ?.value as Promise<unknown>;
-    },
-    { timeout: TIMEOUT_MS },
-  );
+  await waitFor(() => {
+    const idx = validateOrder.mock.calls.findIndex(([params]) =>
+      predicate(params),
+    );
+    expect(idx).toBeGreaterThanOrEqual(0);
+    finalValidation = validateOrder.mock.results[idx]
+      ?.value as Promise<unknown>;
+  });
   await act(async () => {
     await finalValidation;
   });
   const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
-  await waitFor(() => expect(placeOrderButton).toBeEnabled(), {
-    timeout: TIMEOUT_MS,
-  });
+  await waitFor(() => expect(placeOrderButton).toBeEnabled());
   return placeOrderButton;
 };
 
 const awaitEnabledPlaceOrderButton = async () => {
   const placeOrderButton = screen.getByTestId(ids.PLACE_ORDER_BUTTON);
-  await waitFor(() => expect(placeOrderButton).toBeEnabled(), {
-    timeout: TIMEOUT_MS,
-  });
+  await waitFor(() => expect(placeOrderButton).toBeEnabled());
   return placeOrderButton;
 };
 
 const expectPlaceOrderCalledWith = async (expected: Record<string, unknown>) =>
-  waitFor(
-    () =>
-      expect(placeOrderMock()).toHaveBeenCalledWith(
-        expect.objectContaining(expected),
-      ),
-    { timeout: TIMEOUT_MS },
+  waitFor(() =>
+    expect(placeOrderMock()).toHaveBeenCalledWith(
+      expect.objectContaining(expected),
+    ),
   );
 
 /**
- * Join fire-and-forget toast/haptic work so mutations cannot finish after Jest
- * tears down the environment.
+ * Teardown settle, not an assertion race: fire-and-forget toast/haptic work
+ * must finish before Jest tears down the test environment, and there is no
+ * observable signal for "no more completions pending". Drain a macrotask turn
+ * so those completions cannot surface after teardown.
  */
 const flushAsyncSideEffects = async (delayMs = 50) => {
   await act(async () => {
@@ -361,6 +334,10 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       .spyOn(PerpsConnectionManager, 'subscribeToInitializedUserContext')
       .mockImplementation(() => () => undefined);
     validateOrderMock().mockReset().mockResolvedValue({ isValid: true });
+    jest
+      .mocked(Engine.context.PerpsController.calculateFees)
+      .mockReset()
+      .mockResolvedValue({});
     placeOrderMock()
       .mockReset()
       .mockResolvedValue({ success: true, orderId: 'component-view-order' });
@@ -413,11 +390,7 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
 
       fireEvent.press(screen.getByTestId(ids.LEVERAGE_BUTTON));
       fireEvent.press(
-        await screen.findByTestId(
-          getPerpsLeveragePickerItemTestId(20),
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
+        await screen.findByTestId(getPerpsLeveragePickerItemTestId(20)),
       );
       fireEvent.press(
         screen.getByTestId(PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON),
@@ -441,8 +414,6 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       fireEvent.press(screen.getByTestId(ids.MARGIN_MODE_BUTTON));
       const marginSheet = await screen.findByTestId(
         PerpsMarginModeBottomSheetSelectorsIDs.CONTAINER,
-        {},
-        { timeout: TIMEOUT_MS },
       );
       expect(
         within(marginSheet).getByTestId(
@@ -552,6 +523,112 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       expect(placeOrderMock().mock.calls[0][0]).not.toHaveProperty('price');
     },
   );
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // Fee-adjusted max size (quote -> sizing wiring)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  describe('fee-adjusted max size', () => {
+    const LEVERAGE = 3;
+    const BALANCE = 1000;
+    const LOW_FEE_QUOTE = { protocolFeeRate: 0.0045, metamaskFeeRate: 0.0005 };
+    const HIGH_FEE_QUOTE = { protocolFeeRate: 0.0095, metamaskFeeRate: 0.0005 };
+    const budgetCeiling = (feeRate: number) =>
+      BALANCE / (1 / LEVERAGE + feeRate);
+
+    const mockQuote = (quote: object) =>
+      (
+        Engine.context.PerpsController.calculateFees as jest.Mock
+      ).mockResolvedValue(quote);
+
+    const readSizeInput = () =>
+      Number(
+        String(screen.getByTestId(ids.SIZE_INPUT).props.value).replace(
+          /[^0-9.]/g,
+          '',
+        ),
+      );
+
+    const typeSize = async (size: string) => {
+      const sizeInput = await findSizeInput();
+      fireEvent.changeText(sizeInput, size);
+      fireEvent(sizeInput, 'blur');
+    };
+
+    const waitForSize = (matches: (size: number) => boolean) =>
+      waitFor(() => expect(matches(readSizeInput())).toBe(true));
+
+    itForPlatforms(
+      'reserves the quoted fee when the size is capped at the max and shrinks it when the quote rises',
+      async () => {
+        mockQuote(LOW_FEE_QUOTE);
+        renderTicket({ balance: String(BALANCE) });
+
+        await typeSize('100000');
+        await waitForSize(
+          (size) => size <= budgetCeiling(0.005) && size > budgetCeiling(0.01),
+        );
+        const lowFeeMax = readSizeInput();
+
+        // The next size edit resolves a new, higher quote.
+        mockQuote(HIGH_FEE_QUOTE);
+        await typeSize('50');
+        await waitForSize((size) => size === 50);
+        await typeSize('100000');
+        await waitForSize(
+          (size) => size < lowFeeMax && size <= budgetCeiling(0.01),
+        );
+        const displayedSize = readSizeInput();
+
+        fireEvent.press(await awaitEnabledPlaceOrderButton());
+        await expectPlaceOrderCalledWith({ leverage: LEVERAGE });
+        const usdAmount = Number(placeOrderMock().mock.calls[0][0].usdAmount);
+        expect(usdAmount).toBe(displayedSize);
+        expect(usdAmount / LEVERAGE + usdAmount * 0.01).toBeLessThanOrEqual(
+          BALANCE,
+        );
+      },
+    );
+
+    itForPlatforms('leaves a partial size untouched', async () => {
+      mockQuote(HIGH_FEE_QUOTE);
+      renderTicket({ balance: String(BALANCE) });
+
+      await typeSize('50');
+      await waitForSize((size) => size === 50);
+      fireEvent.press(await awaitEnabledPlaceOrderButton());
+
+      await expectPlaceOrderCalledWith({ usdAmount: '50' });
+    });
+
+    itForPlatforms(
+      'leaves a reduce-only close above the margin ceiling untouched',
+      async () => {
+        mockQuote(HIGH_FEE_QUOTE);
+        renderTicket({
+          balance: '100',
+          positions: [createLongPositionForViews({ size: '1' })],
+        });
+        const sizeInput = await findSizeInput();
+        fireEvent.press(screen.getByTestId(ids.DIRECTION_SHORT));
+        fireEvent.press(screen.getByTestId(ids.REDUCE_ONLY));
+        fireEvent.changeText(sizeInput, '2400');
+        fireEvent(sizeInput, 'blur');
+
+        await waitForSize((size) => size === 2400);
+        const placeOrderButton = await awaitValidatedPlaceOrderButton(
+          (params) => params.reduceOnly === true && params.isBuy === false,
+        );
+        fireEvent.press(placeOrderButton);
+
+        await expectPlaceOrderCalledWith({
+          isBuy: false,
+          reduceOnly: true,
+          usdAmount: '2400',
+        });
+      },
+    );
+  });
 
   // ─────────────────────────────────────────────────────────────────────────
   // Reduce-only × order type
@@ -745,11 +822,7 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       await awaitEnabledPlaceOrderButton();
 
       fireEvent.press(screen.getByTestId(ids.TPSL));
-      const probeParams = await screen.findByTestId(
-        TPSL_PROBE_IDS.PARAMS,
-        {},
-        { timeout: TIMEOUT_MS },
-      );
+      const probeParams = await screen.findByTestId(TPSL_PROBE_IDS.PARAMS);
 
       const paramsJson = probeParams.props.children as string;
       expect(JSON.parse(paramsJson)).toEqual(
@@ -780,14 +853,13 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       expect(placeOrderMock().mock.calls[0][0]).not.toHaveProperty(
         'takeProfitPrice',
       );
-      await waitFor(
-        () =>
-          expect(updatePositionTPSL).toHaveBeenCalledWith({
-            symbol: 'ETH',
-            takeProfitPrice: PROBE_TAKE_PROFIT,
-            stopLossPrice: PROBE_STOP_LOSS,
-          }),
-        { timeout: TIMEOUT_MS },
+      await waitFor(() =>
+        expect(updatePositionTPSL).toHaveBeenCalledWith({
+          symbol: 'ETH',
+          providerId: 'hyperliquid',
+          takeProfitPrice: PROBE_TAKE_PROFIT,
+          stopLossPrice: PROBE_STOP_LOSS,
+        }),
       );
     },
   );
@@ -801,23 +873,15 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       renderTicket();
       await findSizeInput();
 
-      fireEvent.press(
-        await screen.findByTestId(
-          ids.ADD_FUNDS_BUTTON,
-          {},
-          { timeout: TIMEOUT_MS },
-        ),
-      );
+      fireEvent.press(await screen.findByTestId(ids.ADD_FUNDS_BUTTON));
 
       // The ticket reuses the home deposit flow: a bare deposit prep with no
       // preset amount and no order attached.
-      await waitFor(
-        () =>
-          expect(depositWithConfirmation).toHaveBeenCalledWith({
-            amount: undefined,
-            placeOrder: false,
-          }),
-        { timeout: TIMEOUT_MS },
+      await waitFor(() =>
+        expect(depositWithConfirmation).toHaveBeenCalledWith({
+          amount: undefined,
+          placeOrder: false,
+        }),
       );
       expect(depositWithConfirmation).toHaveBeenCalledTimes(1);
       expect(placeOrderMock()).not.toHaveBeenCalled();
@@ -834,25 +898,15 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       const editOrder = jest.mocked(Engine.context.PerpsController.editOrder);
       const restingOrder = createLimitOrderForViews({ price: '2400' });
       renderTicket({ orders: [restingOrder] });
-      await screen.findByTestId(
-        panelIds.POSITIONS_PANEL,
-        {},
-        {
-          timeout: TIMEOUT_MS,
-        },
-      );
+      await screen.findByTestId(panelIds.POSITIONS_PANEL);
 
       fireEvent.press(screen.getByTestId(panelIds.POSITIONS_PANEL_TAB_ORDERS));
       const orderRow = await screen.findByTestId(
         getPerpsProOrderRowSelector('ETH', 0),
-        {},
-        { timeout: TIMEOUT_MS },
       );
       fireEvent.press(within(orderRow).getByTestId(panelIds.ORDER_PRICE_EDIT));
       await screen.findByTestId(
         PerpsLimitPriceBottomSheetSelectorsIDs.PRICE_DISPLAY,
-        {},
-        { timeout: TIMEOUT_MS },
       );
       // The sheet opens on the resting price before any preset is applied.
       expect(screen.getByDisplayValue(/2,?400/u)).toBeOnTheScreen();
@@ -868,19 +922,17 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
         ),
       );
 
-      await waitFor(
-        () =>
-          expect(editOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              orderId: restingOrder.orderId,
-              newOrder: expect.objectContaining({
-                symbol: 'ETH',
-                orderType: 'limit',
-                price: expect.stringMatching(/^2500(\.0+)?$/u),
-              }),
+      await waitFor(() =>
+        expect(editOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderId: restingOrder.orderId,
+            newOrder: expect.objectContaining({
+              symbol: 'ETH',
+              orderType: 'limit',
+              price: expect.stringMatching(/^2500(\.0+)?$/u),
             }),
-          ),
-        { timeout: TIMEOUT_MS },
+          }),
+        ),
       );
       await waitFor(() =>
         expect(
@@ -896,6 +948,61 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
   );
 
   itForPlatforms(
+    'explains a price edit that the venue refused and cancelled the order',
+    async () => {
+      jest.mocked(Engine.context.PerpsController.editOrder).mockResolvedValue({
+        success: false,
+        error: 'ORDER_POST_ONLY_WOULD_CROSS',
+        errorCode: 'ORDER_POST_ONLY_WOULD_CROSS',
+        errorDetails: {
+          code: 'ORDER_POST_ONLY_WOULD_CROSS',
+          provider: 'hyperliquid',
+        },
+      } as never);
+      renderTicket({
+        orders: [createLimitOrderForViews({ price: '2400' })],
+        includeToasts: true,
+      });
+      await screen.findByTestId(panelIds.POSITIONS_PANEL);
+
+      fireEvent.press(screen.getByTestId(panelIds.POSITIONS_PANEL_TAB_ORDERS));
+      const orderRow = await screen.findByTestId(
+        getPerpsProOrderRowSelector('ETH', 0),
+      );
+      fireEvent.press(within(orderRow).getByTestId(panelIds.ORDER_PRICE_EDIT));
+      await screen.findByTestId(
+        PerpsLimitPriceBottomSheetSelectorsIDs.PRICE_DISPLAY,
+      );
+      fireEvent.press(
+        screen.getByTestId(PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_MID),
+      );
+      await waitFor(() =>
+        expect(screen.getByDisplayValue(/2,?500/u)).toBeOnTheScreen(),
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByText(strings('perps.order.order_update_failed')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          strings('perps.order.order_update_post_only_would_cross'),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByText(strings('perps.order.order_update_failed_subtitle')),
+      ).toBeNull();
+      expect(
+        screen.queryByText(/bbo|2503\.1|immediately matched/iu),
+      ).toBeNull();
+    },
+  );
+
+  itForPlatforms(
     'flips an open long from the Pro position card after confirming the sheet',
     async () => {
       const flipPosition = jest.mocked(
@@ -907,8 +1014,6 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       });
       const positionRow = await screen.findByTestId(
         getPerpsProPositionRowSelector('ETH'),
-        {},
-        { timeout: TIMEOUT_MS },
       );
 
       fireEvent.press(
@@ -916,22 +1021,16 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       );
       const flipButton = await screen.findByTestId(
         PerpsFlipPositionConfirmSheetSelectorsIDs.FLIP_BUTTON,
-        {},
-        { timeout: TIMEOUT_MS },
       );
-      await waitFor(() => expect(flipButton).toBeEnabled(), {
-        timeout: TIMEOUT_MS,
-      });
+      await waitFor(() => expect(flipButton).toBeEnabled());
       fireEvent.press(flipButton);
 
-      await waitFor(
-        () =>
-          expect(flipPosition).toHaveBeenCalledWith(
-            expect.objectContaining({
-              position: expect.objectContaining({ symbol: 'ETH', size: '1' }),
-            }),
-          ),
-        { timeout: TIMEOUT_MS },
+      await waitFor(() =>
+        expect(flipPosition).toHaveBeenCalledWith(
+          expect.objectContaining({
+            position: expect.objectContaining({ symbol: 'ETH', size: '1' }),
+          }),
+        ),
       );
       await waitFor(() =>
         expect(

@@ -46,6 +46,7 @@ import TagColored, {
 } from '../../../../../component-library/components-temp/TagColored';
 import { useShouldRenderGasSponsoredBanner } from '../../hooks/useShouldRenderGasSponsoredBanner';
 import { isGaslessQuote } from '../../utils/isGaslessQuote';
+import { getNetworkFeeTooltipData } from '../../utils/getNetworkFeeTooltipData';
 import { QuoteDetailsCardProps } from './QuoteDetailsCard.types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -55,11 +56,11 @@ import {
 import KeyValueRow from '../../../../../component-library/components-temp/KeyValueRow';
 import { PriceImpactModalType } from '../PriceImpactModal/constants';
 import { formatPriceImpact } from '../../utils/formatPriceImpact';
-import KeyValueRowLabel from '../../../../../component-library/components-temp/KeyValueRow/KeyValueLabel/KeyValueLabel';
+import TooltipLabel from '../TooltipLabel';
 import { usePriceImpactViewData } from '../../hooks/usePriceImpactViewData';
 import formatFiat from '../../../../../util/formatFiat';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
-
+import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';
 if (
   Platform.OS === 'android' &&
   UIManager.setLayoutAnimationEnabledExperimental
@@ -70,8 +71,7 @@ if (
 const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
   hasInsufficientBalance,
   location,
-  isGaslessSwapRedesignTreatment = false,
-  gaslessFeeAsset,
+  networkFeeAsset,
 }) => {
   const tw = useTailwind();
   const theme = useTheme();
@@ -146,6 +146,12 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
   };
 
   const isGasless = isGaslessQuote(activeQuote?.quote);
+  const { isHighFee, tooltipContent: networkFeeTooltipContent } =
+    getNetworkFeeTooltipData(
+      activeQuote?.quote,
+      networkFeeAsset?.symbol,
+      nativeTokenName,
+    );
 
   const relayerFee = activeQuote?.quote?.feeData?.relayer;
   const formattedRelayerFee = useMemo(() => {
@@ -172,6 +178,9 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
   const shouldShowPriceImpactRow =
     activeQuote?.quote.priceData?.priceImpact?.amount != null;
 
+  // Hide recipient row to prevent changing the recipient money account
+  const shouldShowRecipientRow = !destToken?.isMoneyToken;
+
   // Early return for invalid states
   if (
     !sourceToken?.chainId ||
@@ -190,28 +199,20 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
           alignItems={BoxAlignItems.Center}
           gap={1}
         >
-          <KeyValueRowLabel
-            label={
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Center}
-                gap={1}
-              >
-                <Text
-                  variant={TextVariant.BodyMd}
-                  color={TextColor.TextAlternative}
-                >
-                  {strings('bridge.rate')}
-                </Text>
-                <QuoteCountdownTimer />
-              </Box>
-            }
-            tooltip={{
-              title: strings('bridge.quote_info_title'),
-              content: strings('bridge.quote_info_content'),
-              iconName: IconNameLegacy.Info,
-            }}
-          />
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={4}
+          >
+            <TooltipLabel
+              label={strings('bridge.rate')}
+              tooltipTitle={strings('bridge.quote_info_title')}
+              tooltipContent={strings('bridge.quote_info_content')}
+            />
+            <QuoteCountdownTimer
+              testID={BridgeViewSelectorsIDs.QUOTE_KEYPAD_DISMISS_TARGET}
+            />
+          </Box>
           <TouchableOpacity
             style={tw`flex-1 items-end`}
             onPress={handleRatePress}
@@ -243,17 +244,16 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
         {shouldShowGasSponsored ? (
           <KeyValueRow
             field={{
-              label: {
-                text: strings('bridge.network_fee'),
-                variant: TextVariantLegacy.BodyMDMedium,
-              },
-              tooltip: {
-                title: strings('bridge.network_fee_info_title'),
-                content: strings('bridge.network_fee_info_content_sponsored', {
-                  nativeToken: nativeTokenName,
-                }),
-                iconName: IconNameLegacy.Info,
-              },
+              label: (
+                <TooltipLabel
+                  label={strings('bridge.network_fee')}
+                  tooltipTitle={strings('bridge.network_fee_info_title')}
+                  tooltipContent={strings(
+                    'bridge.network_fee_info_content_sponsored',
+                    { nativeToken: nativeTokenName },
+                  )}
+                />
+              ),
             }}
             value={{
               label: (
@@ -274,19 +274,16 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
               ),
             }}
           />
-        ) : isGasless && isGaslessSwapRedesignTreatment ? (
+        ) : (
           <KeyValueRow
             field={{
-              label: {
-                text: toSentenceCase(strings('bridge.network_fee')),
-                variant: TextVariantLegacy.BodyMD,
-                color: TextColorLegacy.Alternative,
-              },
-              tooltip: {
-                title: strings('bridge.network_fee_info_title'),
-                content: strings('bridge.network_fee_info_content_gasless'),
-                iconName: IconNameLegacy.Info,
-              },
+              label: (
+                <TooltipLabel
+                  label={toSentenceCase(strings('bridge.network_fee'))}
+                  tooltipTitle={strings('bridge.network_fee_info_title')}
+                  tooltipContent={networkFeeTooltipContent}
+                />
+              ),
             }}
             value={{
               label: (
@@ -294,25 +291,34 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
                   gap={1}
+                  testID={
+                    isGasless
+                      ? BridgeViewSelectorsIDs.GASLESS_NETWORK_FEE
+                      : undefined
+                  }
                 >
                   <Text
                     variant={TextVariant.BodyMd}
-                    color={TextColor.TextDefault}
+                    color={
+                      isHighFee
+                        ? TextColor.WarningDefault
+                        : TextColor.TextDefault
+                    }
                   >
                     {formattedQuoteData?.networkFee}
                   </Text>
-                  {gaslessFeeAsset ? (
+                  {networkFeeAsset ? (
                     <Box
                       flexDirection={BoxFlexDirection.Row}
                       alignItems={BoxAlignItems.Center}
                       gap={1}
-                      twClassName="rounded-md bg-muted px-1.5"
+                      className="rounded-md bg-muted px-1.5"
                     >
                       <AvatarToken
-                        name={gaslessFeeAsset.symbol}
+                        name={networkFeeAsset.symbol}
                         src={
-                          gaslessFeeAsset.iconUrl
-                            ? { uri: gaslessFeeAsset.iconUrl }
+                          networkFeeAsset.iconUrl
+                            ? { uri: networkFeeAsset.iconUrl }
                             : undefined
                         }
                         size={AvatarTokenSize.Xs}
@@ -321,63 +327,12 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                         variant={TextVariant.BodyXs}
                         color={TextColor.TextAlternative}
                       >
-                        {gaslessFeeAsset.symbol}
+                        {networkFeeAsset.symbol}
                       </Text>
                     </Box>
                   ) : null}
                 </Box>
               ),
-            }}
-          />
-        ) : isGasless ? (
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Between}
-          >
-            <Text
-              variant={TextVariant.BodyMd}
-              color={TextColor.TextAlternative}
-            >
-              {toSentenceCase(strings('bridge.network_fee'))}
-            </Text>
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              gap={2}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextDefault}
-                style={styles.strikethroughText}
-              >
-                {formattedQuoteData.networkFee}
-              </Text>
-              <Text variant={TextVariant.BodyMd} color={TextColor.TextDefault}>
-                {strings('bridge.included')}
-              </Text>
-            </Box>
-          </Box>
-        ) : (
-          <KeyValueRow
-            field={{
-              label: {
-                text: toSentenceCase(strings('bridge.network_fee')),
-                variant: TextVariantLegacy.BodyMD,
-                color: TextColorLegacy.Alternative,
-              },
-              tooltip: {
-                title: strings('bridge.network_fee_info_title'),
-                content: strings('bridge.network_fee_info_content'),
-                iconName: IconNameLegacy.Info,
-              },
-            }}
-            value={{
-              label: {
-                text: formattedQuoteData.networkFee,
-                variant: TextVariantLegacy.BodyMD,
-                color: TextColorLegacy.Default,
-              },
             }}
           />
         )}
@@ -403,16 +358,13 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
 
         <KeyValueRow
           field={{
-            label: {
-              text: strings('bridge.slippage'),
-              variant: TextVariantLegacy.BodyMD,
-              color: TextColorLegacy.Alternative,
-            },
-            tooltip: {
-              title: strings('bridge.slippage_info_title'),
-              content: strings('bridge.slippage_info_description'),
-              iconName: IconNameLegacy.Info,
-            },
+            label: (
+              <TooltipLabel
+                label={strings('bridge.slippage')}
+                tooltipTitle={strings('bridge.slippage_info_title')}
+                tooltipContent={strings('bridge.slippage_info_description')}
+              />
+            ),
           }}
           value={{
             label: (
@@ -441,16 +393,17 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
         {activeQuote?.quote.dest?.minAmountNormalized && (
           <KeyValueRow
             field={{
-              label: {
-                text: toSentenceCase(strings('bridge.minimum_received')),
-                variant: TextVariantLegacy.BodyMD,
-                color: TextColorLegacy.Alternative,
-              },
-              tooltip: {
-                title: strings('bridge.minimum_received_tooltip_title'),
-                content: strings('bridge.minimum_received_tooltip_content'),
-                iconName: IconNameLegacy.Info,
-              },
+              label: (
+                <TooltipLabel
+                  label={toSentenceCase(strings('bridge.minimum_received'))}
+                  tooltipTitle={strings(
+                    'bridge.minimum_received_tooltip_title',
+                  )}
+                  tooltipContent={strings(
+                    'bridge.minimum_received_tooltip_content',
+                  )}
+                />
+              ),
             }}
             value={{
               label: {
@@ -465,16 +418,15 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
         {shouldShowPriceImpactRow && (
           <KeyValueRow
             field={{
-              label: {
-                text: toSentenceCase(strings('bridge.price_impact')),
-                variant: TextVariantLegacy.BodyMD,
-                color: TextColorLegacy.Alternative,
-              },
-              tooltip: {
-                title: strings('bridge.price_impact_info_title'),
-                content: strings('bridge.price_impact_info_description'),
-                iconName: IconNameLegacy.Info,
-              },
+              label: (
+                <TooltipLabel
+                  label={toSentenceCase(strings('bridge.price_impact'))}
+                  tooltipTitle={strings('bridge.price_impact_info_title')}
+                  tooltipContent={strings(
+                    'bridge.price_impact_info_description',
+                  )}
+                />
+              ),
             }}
             value={{
               label: (
@@ -493,7 +445,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                         name={priceImpactViewData.icon.name}
                         size={IconSize.Sm}
                         color={priceImpactViewData.icon.color}
-                        twClassName="mt-[2px]"
+                        className="mt-[2px]"
                       />
                     )}
                     <Text
@@ -509,24 +461,23 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
           />
         )}
 
-        <QuoteDetailsRecipientKeyValueRow />
+        {shouldShowRecipientRow && <QuoteDetailsRecipientKeyValueRow />}
 
         {/* Estimated Points */}
         {shouldShowRewardsRow && (
           <Box testID="bridge-rewards-row">
             <KeyValueRow
               field={{
-                label: {
-                  text: toSentenceCase(strings('bridge.points')),
-                  variant: TextVariantLegacy.BodyMD,
-                },
-                tooltip: {
-                  title: strings('bridge.points_tooltip'),
-                  content: `${strings(
-                    'bridge.points_tooltip_content_1',
-                  )}\n\n${strings('bridge.points_tooltip_content_2')}`,
-                  iconName: IconNameLegacy.Info,
-                },
+                label: (
+                  <TooltipLabel
+                    label={toSentenceCase(strings('bridge.points'))}
+                    tooltipTitle={strings('bridge.points_tooltip')}
+                    tooltipContent={`${strings(
+                      'bridge.points_tooltip_content_1',
+                    )}\n\n${strings('bridge.points_tooltip_content_2')}`}
+                    color={TextColor.TextDefault}
+                  />
+                ),
               }}
               value={{
                 label: (

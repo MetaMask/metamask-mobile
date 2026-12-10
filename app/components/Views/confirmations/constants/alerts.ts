@@ -24,7 +24,12 @@ export enum AlertKeys {
   OriginTrustSignalWarning = 'origin_trust_signal_warning',
   PendingTransaction = 'pending_transaction',
   PerpsDepositMinimum = 'perps_deposit_minimum',
+  PredictDepositAccountUnsupported = 'predict_deposit_account_unsupported',
+  PredictDepositMinimum = 'predict_deposit_minimum',
+  PredictDepositPlanExpiring = 'predict_deposit_plan_expiring',
   HeadlessBuyError = 'headless_buy_error',
+  LighterAccountLookupPending = 'lighter_account_lookup_pending',
+  LighterAccountLookupFailed = 'lighter_account_lookup_failed',
   MMPayHardwareAccount = 'mmpay_hardware_account',
   DepositLimit = 'deposit_limit',
   SignedOrSubmitted = 'signed_or_submitted',
@@ -32,4 +37,5 @@ export enum AlertKeys {
   TokenContractAddress = 'token_contract_address',
   TokenTrustSignalMalicious = 'token_trust_signal_malicious',
   TokenTrustSignalWarning = 'token_trust_signal_warning',
+  WatchOnlyAccount = 'watch_only_account',
 }

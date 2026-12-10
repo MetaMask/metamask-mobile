@@ -8,26 +8,31 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
   IconSize,
   ListItem,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import { useMfa } from '../../../../util/identity/mfa';
 import { getActivePasskeys } from '../credentials';
-import { getAddedOn, getPasskeyName } from '../labels';
+import { getLastUsedLine, getPasskeyName } from '../labels';
 import { MfaPasskeysSelectorsIDs } from '../Mfa.testIds';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 /**
  * The profile's passkeys: each opens its details, and the footer adds
  * another.
  */
 const MfaPasskeys = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation();
   const { credentials, enroll } = useMfa();
@@ -37,7 +42,15 @@ const MfaPasskeys = () => {
     enroll({
       method: 'passkey',
       reason: { operation: 'settings.addPasskey' },
-    }).catch(() => undefined);
+    })
+      .then(() =>
+        toast({
+          severity: ToastSeverity.Success,
+          title: strings('mfa.settings.passkey_added'),
+          showCloseButton: false,
+        }),
+      )
+      .catch(() => undefined);
   };
 
   return (
@@ -46,7 +59,9 @@ const MfaPasskeys = () => {
       style={tw.style('flex-1 bg-default')}
       testID={MfaPasskeysSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings('mfa.settings.passkeys')}
         onBack={() => navigation.goBack()}
         includesTopInset
@@ -58,7 +73,7 @@ const MfaPasskeys = () => {
             isInteractive
             avatar={<AvatarIcon iconName={IconName.Key} />}
             title={getPasskeyName(passkey, index)}
-            description={getAddedOn(passkey)}
+            description={getLastUsedLine(passkey)}
             endAccessory={
               <Icon
                 name={IconName.ArrowRight}
@@ -76,7 +91,7 @@ const MfaPasskeys = () => {
           />
         ))}
       </ScrollView>
-      <Box twClassName="p-4">
+      <Box className="p-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

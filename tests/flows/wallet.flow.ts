@@ -44,53 +44,84 @@ import AppiumUtilities, {
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import { isPerformanceSuiteActive } from '../framework/ai-locator/PerformanceLocatorRecovery.ts';
 import MetaMetricsOptInView from '../page-objects/Onboarding/MetaMetricsOptInView';
+import OnboardingNotificationPermissionView from '../page-objects/Onboarding/OnboardingNotificationPermissionView';
 import OnboardingInterestQuestionnaireView from '../page-objects/Onboarding/OnboardingInterestQuestionnaireView';
 import ExperienceEnhancerBottomSheet from '../page-objects/Onboarding/ExperienceEnhancerBottomSheet';
-import MoneyOnboardingView from '../page-objects/Money/MoneyOnboardingView';
 import { ExistingUserSheetSelectorsIDs } from '../../app/components/Views/Notifications/PushNotificationOnboarding/ExistingUserSheet/ExistingUserSheet.testIds';
+import { NewUserSheetSelectorsIDs } from '../../app/components/Views/Notifications/PushNotificationOnboarding/NewUserSheet/NewUserSheet.testIds';
 import type { CurrentDeviceDetails } from '../framework/fixtures/playwright';
-import { startPhase } from '../framework/telemetry/PhaseTimer.ts';
+import {
+  recordElapsedPhase,
+  startPhase,
+} from '../framework/telemetry/PhaseTimer.ts';
+import { interruptingScreenGuard } from '../framework/interrupting-screens/InterruptingScreenGuard.ts';
 import {
   isLoginScreenDisplayed,
   isWalletHomeReadyOnAndroidStable,
   isWalletHomeReadyOnAppium,
 } from './wallet-home-readiness';
+import { waitForWalletHomeReady } from './wallet-home-wait';
 
 const logger = createLogger({
   name: 'WalletFlow',
 });
 
-const WALLET_HOME_POLL_INTERVAL_MS = 250;
+const WALLET_HOME_INTENT = 'wait for wallet home';
+
+const pollWalletHome = async (timeout: number): Promise<void> => {
+  const isAndroid = PlatformDetector.isAndroid();
+  const platform = isAndroid ? 'Android' : 'iOS';
+
+  const ready = await waitForWalletHomeReady(
+    {
+      isReady: isWalletHomeReadyOnAppium,
+      onNotReady: async () => {
+        if (isAndroid) {
+          await dismissAndroidSystemOverlaysPlaywright();
+        }
+      },
+      dismissInterruption: () =>
+        interruptingScreenGuard.dismissKnownScreen(WALLET_HOME_INTENT),
+      sleep,
+      now: () => Date.now(),
+    },
+    { timeoutMs: timeout },
+  );
+  if (ready) {
+    logger.debug(`Wallet home ready on ${platform}`);
+    return;
+  }
+
+  await interruptingScreenGuard.capturePageSource('wallet-home-timeout');
+  throw new Error(
+    `Wallet home not ready within ${timeout}ms (${platform} wallet readiness indicators not satisfied)`,
+  );
+};
 
 /**
  * Waits for the wallet home screen to be ready after login.
  * On iOS, `wallet-screen` may exist but report `displayed === false` while
  * child indicators are visible — mirrors Detox `toExist` readiness checks.
- * On Android, polls readiness helpers and re-dismisses system overlays during
- * the wait (avoids a single visibility assert that can fail under shade/overlays).
+ * On Android, polls login-hidden plus a displayed child (or the parent
+ * container) and re-dismisses system overlays during the wait. Mere
+ * `wallet-screen` hierarchy existence is not readiness — that node can sit
+ * under the lock screen. Child chrome covers the post-Perps withdraw case
+ * where the parent `isDisplayed` probe fails.
+ *
+ * A sheet that slides up after Unlock (e.g. Experience Enhancer) hides the
+ * wallet chrome, so readiness can never pass while it is up. In performance
+ * runs the interrupting-screen guard checks for known sheets after every
+ * failed readiness pass, and a dismissal extends the deadline so readiness is
+ * re-checked. On timeout it attaches the page source and gets one
+ * dismiss-and-retry (AI fallback included).
  */
 export const waitForWalletHomePlaywright = async (
   timeout: number = resolveE2EWaitTimeoutMs(30_000),
-): Promise<void> => {
-  const deadline = Date.now() + timeout;
-  const isAndroid = PlatformDetector.isAndroid();
-  const platform = isAndroid ? 'Android' : 'iOS';
-
-  while (Date.now() < deadline) {
-    if (await isWalletHomeReadyOnAppium()) {
-      logger.debug(`Wallet home ready on ${platform}`);
-      return;
-    }
-    if (isAndroid) {
-      await dismissAndroidSystemOverlaysPlaywright();
-    }
-    await sleep(WALLET_HOME_POLL_INTERVAL_MS);
-  }
-
-  throw new Error(
-    `Wallet home not ready within ${timeout}ms (${platform} wallet readiness indicators not satisfied)`,
+): Promise<void> =>
+  interruptingScreenGuard.retryAfterInterruption(
+    () => pollWalletHome(timeout),
+    { intent: WALLET_HOME_INTENT, trigger: 'wait-failure' },
   );
-};
 
 const isUnlockedWalletHomeReady = async (): Promise<boolean> => {
   if (PlatformDetector.isAndroid()) {
@@ -102,10 +133,15 @@ const isUnlockedWalletHomeReady = async (): Promise<boolean> => {
   return !(await isLoginScreenDisplayed());
 };
 
+const LOGIN_APP_READY_PHASE = 'login_app_ready';
+const LOGIN_WALLET_HOME_PHASE = 'login_wallet_home';
+
 const completeUnlockedWalletHome = async (
   dismissPostLoginModals: () => Promise<void>,
 ): Promise<void> => {
-  await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(30_000));
+  await recordElapsedPhase(LOGIN_WALLET_HOME_PHASE, () =>
+    waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(30_000)),
+  );
   await dismissPostLoginModals();
 };
 
@@ -344,55 +380,71 @@ const ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS = 3_000;
 const ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_INTERVAL_MS = 250;
 
 /**
- * Advances past the optional onboarding interest questionnaire (Playwright / Appium only).
+ * Advances past the onboarding steps that follow MetaMetrics: the notification
+ * permission screen and the optional interest questionnaire.
  * No-op when the app navigates straight to the wallet home (common on some builds/flags).
  */
-export const dismissOnboardingInterestQuestionnaire =
-  async (): Promise<void> => {
-    const deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
+export const dismissPostMetricsOnboardingSteps = async (): Promise<void> => {
+  let deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
 
-    while (Date.now() < deadline) {
-      try {
-        if (await isWalletHomeReadyOnAppium()) {
-          logger.debug(
-            'Wallet home already visible; skipping interest questionnaire',
-          );
-          return;
-        }
-
-        if (
-          await isOptionalElementVisible(
-            () => OnboardingInterestQuestionnaireView.skipButton,
-            OPTIONAL_SHEET_MAX_ABSENT_MS,
-          )
-        ) {
-          await Gestures.waitAndTap(
-            OnboardingInterestQuestionnaireView.skipButton,
-            {
-              timeout: isPerformanceSuiteActive() ? 2000 : 5000,
-              checkForDisplayed: true,
-              checkEnabled: true,
-            },
-          );
-          await Assertions.expectElementToNotBeVisible(
-            OnboardingInterestQuestionnaireView.skipButton,
-            {
-              timeout: isPerformanceSuiteActive() ? 2000 : 5000,
-              description: 'Interest questionnaire skip should close',
-            },
-          );
-          return;
-        }
-      } catch {
-        // Stale element / screen transition while the next route loads.
+  while (Date.now() < deadline) {
+    try {
+      if (await isWalletHomeReadyOnAppium()) {
+        logger.debug(
+          'Wallet home already visible; skipping interest questionnaire',
+        );
+        return;
       }
-      await sleep(ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_INTERVAL_MS);
-    }
 
-    logger.debug(
-      'Onboarding Interest Questionnaire not shown within poll window; continuing',
-    );
-  };
+      if (
+        await isOptionalElementVisible(
+          async () => OnboardingNotificationPermissionView.skipButton,
+          OPTIONAL_SHEET_MAX_ABSENT_MS,
+        )
+      ) {
+        try {
+          await OnboardingNotificationPermissionView.skip();
+        } finally {
+          // Android may invalidate the tapped element during navigation.
+          // Still give the next route its full appearance window.
+          deadline = Date.now() + ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_MS;
+        }
+        continue;
+      }
+
+      if (
+        await isOptionalElementVisible(
+          () => OnboardingInterestQuestionnaireView.skipButton,
+          OPTIONAL_SHEET_MAX_ABSENT_MS,
+        )
+      ) {
+        await Gestures.waitAndTap(
+          OnboardingInterestQuestionnaireView.skipButton,
+          {
+            timeout: isPerformanceSuiteActive() ? 2000 : 5000,
+            checkForDisplayed: true,
+            checkEnabled: true,
+          },
+        );
+        await Assertions.expectElementToNotBeVisible(
+          OnboardingInterestQuestionnaireView.skipButton,
+          {
+            timeout: isPerformanceSuiteActive() ? 2000 : 5000,
+            description: 'Interest questionnaire skip should close',
+          },
+        );
+        return;
+      }
+    } catch {
+      // Stale element / screen transition while the next route loads.
+    }
+    await sleep(ONBOARDING_INTEREST_QUESTIONNAIRE_POLL_INTERVAL_MS);
+  }
+
+  logger.debug(
+    'Onboarding Interest Questionnaire not shown within poll window; continuing',
+  );
+};
 
 /**
  * Imports a wallet using a secret recovery phrase during the onboarding process.
@@ -413,12 +465,14 @@ export const importWalletWithRecoveryPhrase = async ({
   optInToMetrics = true,
   optInToMarketing = false,
   fromResetWallet = false,
+  stopAtNotificationPermission = false,
 }: {
   seedPhrase?: string;
   password?: string;
   optInToMetrics?: boolean;
   optInToMarketing?: boolean;
   fromResetWallet?: boolean;
+  stopAtNotificationPermission?: boolean;
 }): Promise<void> => {
   // tap on import seed phrase button
 
@@ -463,8 +517,20 @@ export const importWalletWithRecoveryPhrase = async ({
 
     await MetaMetricsOptInView.tapAgreeButton();
   }
+  if (stopAtNotificationPermission) {
+    await Assertions.expectElementToBeVisible(
+      OnboardingNotificationPermissionView.enableButton,
+      {
+        timeout: 15000,
+        description: 'Notification consent is shown after wallet import',
+      },
+    );
+    return;
+  }
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissPostMetricsOnboardingSteps();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
   }
   //'Should dismiss Enable device Notifications checks alert'
@@ -582,8 +648,10 @@ export const CreateNewWallet = async ({
 
   await MetaMetricsOptInView.tapAgreeButton();
 
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissPostMetricsOnboardingSteps();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
     // iOS Appium: wallet-screen often exists but reports displayed=false; use readiness helpers.
     await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(15_000));
   }
@@ -617,8 +685,14 @@ export const switchToSepoliaNetwork = async (): Promise<void> => {
   await NetworkEducationModal.tapGotItButton();
   await Assertions.expectElementToNotBeVisible(NetworkEducationModal.container);
   try {
-    await Assertions.expectElementToBeVisible(ToastModal.container);
-    await Assertions.expectElementToNotBeVisible(ToastModal.container);
+    await Assertions.expectElementToBeVisible(
+      ToastModal.designSystemContainer,
+      { description: 'Network toast visible after switching to Sepolia' },
+    );
+    await Assertions.expectElementToNotBeVisible(
+      ToastModal.designSystemContainer,
+      { description: 'Network toast dismissed after switching to Sepolia' },
+    );
   } catch {
     logger.error('Toast is not visible');
   }
@@ -681,14 +755,26 @@ export const loginToApp = async (password?: string): Promise<void> => {
 export const dismissPushNotificationExistingUserSheet =
   async (): Promise<void> => {
     // The sheet is absent when notifications are pre-granted (e.g. Perps).
-    const sheetPresent = await isOptionalElementVisible(
-      () => Matchers.getElementByExactText('Never miss a move'),
-      OPTIONAL_SHEET_MAX_ABSENT_MS,
-    );
-    if (!sheetPresent) {
+    // It has an existing-user and a new-user copy; both close with "Not now".
+    let titleId: string | undefined;
+    for (const id of [
+      ExistingUserSheetSelectorsIDs.TITLE,
+      NewUserSheetSelectorsIDs.TITLE,
+    ]) {
+      if (
+        await isOptionalElementVisible(
+          () => Matchers.getElementByID(id),
+          OPTIONAL_SHEET_MAX_ABSENT_MS,
+        )
+      ) {
+        titleId = id;
+        break;
+      }
+    }
+    if (!titleId) {
       return;
     }
-    const sheetTitle = Matchers.getElementByExactText('Never miss a move');
+    const sheetTitle = Matchers.getElementByID(titleId);
 
     try {
       try {
@@ -747,18 +833,6 @@ export const closePredictModal = async (
 };
 
 /**
- * Taps through the Money intro onboarding modal if it appears, then waits for
- * it to dismiss. Safe to call when the modal is not shown (returns false).
- *
- * Delegates to MoneyOnboardingView.dismissIfPresent().
- *
- * @returns true when dismissed, false when it did not appear in time
- */
-export const dismissMoneyOnboardingIfPresent = async (
-  options: { timeoutMs?: number } = {},
-): Promise<boolean> => MoneyOnboardingView.dismissIfPresent(options);
-
-/**
  * Dismisses the marketing consent (Experience Enhancer) modal if it appears
  * after login. Safe to call when the modal is not shown.
  */
@@ -769,10 +843,12 @@ export const dismissExperienceEnhancerModal = async (): Promise<void> => {
 /**
  * Logs into the application using the provided password or a default password.
  *
- * Default fixtures suppress push / marketing pre-prompts, so this path does
- * not probe or dismiss those sheets (MMQA-2214). Call
- * {@link dismissPushNotificationExistingUserSheet} /
- * {@link dismissExperienceEnhancerModal} explicitly when a flow needs them.
+ * Default fixtures suppress push / marketing pre-prompts, so smoke runs do
+ * not probe or dismiss those sheets (MMQA-2214). Performance runs configure
+ * the interrupting-screen guard, which watches for known sheets (e.g. the
+ * Experience Enhancer consent that slides up ~2s after unlock on the
+ * imported-wallet TestMu app) during a short settle window inside the `login`
+ * phase, before `test_body` starts. Outside performance the settle is a no-op.
  *
  * @async
  * @function loginToAppPlaywright
@@ -782,10 +858,13 @@ export const loginToAppPlaywright = async (
 ): Promise<void> => {
   const { scenarioType = 'login' } = options;
 
+  const startTestBody = async (): Promise<void> => {
+    await interruptingScreenGuard.settle();
+    startPhase('test_body');
+  };
+
   const afterWalletHomeReady = async (): Promise<void> => {
-    await completeUnlockedWalletHome(async () => {
-      startPhase('test_body');
-    });
+    await completeUnlockedWalletHome(startTestBody);
   };
 
   startPhase('login');
@@ -797,7 +876,9 @@ export const loginToAppPlaywright = async (
     return;
   }
 
-  const readyScreen = await waitForAppReady(resolveE2EWaitTimeoutMs(60_000));
+  const readyScreen = await recordElapsedPhase(LOGIN_APP_READY_PHASE, () =>
+    waitForAppReady(resolveE2EWaitTimeoutMs(60_000)),
+  );
 
   if (readyScreen === 'wallet') {
     await afterWalletHomeReady();
@@ -824,8 +905,10 @@ export const loginToAppPlaywright = async (
   await LoginView.enterPassword(password ?? '');
   await LoginView.tapLoginButton();
 
-  await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(30_000));
-  startPhase('test_body');
+  await recordElapsedPhase(LOGIN_WALLET_HOME_PHASE, () =>
+    waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(30_000)),
+  );
+  await startTestBody();
 };
 
 const MM_CONNECT_UNLOCK_ATTEMPTS = 3;
@@ -1024,7 +1107,7 @@ export const onboardingFlowImportSRPPlaywright = async (
   await CreatePasswordView.tapPasswordWarningConfirmButton();
   await Assertions.expectElementToBeVisible(MetaMetricsOptInView.iAgreeButton);
   await MetaMetricsOptInView.tapIAgreeButton();
-  await dismissOnboardingInterestQuestionnaire();
+  await dismissPostMetricsOnboardingSteps();
   await dismissPushNotificationExistingUserSheet();
   // Predict GTM is A/B — may sit on top of wallet home after Agree.
   await closePredictModal();

@@ -2,6 +2,11 @@ import { renderHook, act } from '@testing-library/react-native';
 import { useLiveCryptoPrices } from './useLiveCryptoPrices';
 import Engine from '../../../../core/Engine';
 import { CryptoPriceUpdate } from '../types';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -10,6 +15,24 @@ jest.mock('../../../../core/Engine', () => ({
       getConnectionStatus: jest.fn(),
     },
   },
+}));
+
+let mockSelectedEvmAccount: { address: string } | null = {
+  address: '0xabc',
+};
+
+jest.mock(
+  '../../../../selectors/multichainAccounts/accountTreeController',
+  () => ({
+    selectSelectedAccountGroupEvmInternalAccount: jest.fn(
+      () => mockSelectedEvmAccount,
+    ),
+  }),
+);
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: (selector: () => unknown) => selector(),
 }));
 
 describe('useLiveCryptoPrices', () => {
@@ -22,6 +45,7 @@ describe('useLiveCryptoPrices', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
+    mockSelectedEvmAccount = { address: '0xabc' };
 
     mockSubscribeToCryptoPrices.mockReturnValue(mockUnsubscribe);
     mockGetConnectionStatus.mockReturnValue({
@@ -32,6 +56,7 @@ describe('useLiveCryptoPrices', () => {
   });
 
   afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
     jest.useRealTimers();
   });
 
@@ -58,12 +83,37 @@ describe('useLiveCryptoPrices', () => {
       );
     });
 
+    it('subscribes to the provider the market settles against', () => {
+      renderHook(() =>
+        useLiveCryptoPrices('btc/usd', jest.fn(), undefined, 'binance'),
+      );
+
+      expect(mockSubscribeToCryptoPrices).toHaveBeenCalledWith(
+        ['btc/usd'],
+        expect.any(Function),
+        { twapWindowSeconds: undefined, provider: 'binance' },
+      );
+    });
+
     it('does not subscribe when symbol is empty string', () => {
       const onUpdate = jest.fn();
 
       renderHook(() => useLiveCryptoPrices('', onUpdate));
 
       expect(mockSubscribeToCryptoPrices).not.toHaveBeenCalled();
+    });
+
+    it('does not subscribe while edge blocked and subscribes once cleared', () => {
+      markPolymarketEdgeBlocked();
+      renderHook(() => useLiveCryptoPrices('btc/usd', jest.fn()));
+
+      expect(mockSubscribeToCryptoPrices).not.toHaveBeenCalled();
+
+      act(() => {
+        clearPolymarketEdgeBlocked();
+      });
+
+      expect(mockSubscribeToCryptoPrices).toHaveBeenCalledTimes(1);
     });
 
     it('unsubscribes on unmount', () => {
@@ -90,6 +140,47 @@ describe('useLiveCryptoPrices', () => {
 
       expect(mockUnsubscribe).toHaveBeenCalled();
       expect(mockSubscribeToCryptoPrices).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('selected account', () => {
+    it('resubscribes when an EVM account becomes selected', () => {
+      mockSelectedEvmAccount = null;
+      const { rerender } = renderHook(() =>
+        useLiveCryptoPrices('btc/usd', jest.fn()),
+      );
+
+      expect(mockSubscribeToCryptoPrices).toHaveBeenCalledTimes(1);
+
+      mockSelectedEvmAccount = { address: '0xabc' };
+      rerender({});
+
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+      expect(mockSubscribeToCryptoPrices).toHaveBeenCalledTimes(2);
+    });
+
+    it('resubscribes when the selected account group changes', () => {
+      const { rerender } = renderHook(() =>
+        useLiveCryptoPrices('btc/usd', jest.fn()),
+      );
+
+      mockSelectedEvmAccount = { address: '0xdef' };
+      rerender({});
+
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+      expect(mockSubscribeToCryptoPrices).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the subscription while the selected account is unchanged', () => {
+      const { rerender } = renderHook(() =>
+        useLiveCryptoPrices('btc/usd', jest.fn()),
+      );
+
+      mockSelectedEvmAccount = { address: '0xabc' };
+      rerender({});
+
+      expect(mockUnsubscribe).not.toHaveBeenCalled();
+      expect(mockSubscribeToCryptoPrices).toHaveBeenCalledTimes(1);
     });
   });
 

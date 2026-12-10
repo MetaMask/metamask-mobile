@@ -7,7 +7,6 @@ import type {
 } from '@metamask/assets-controllers';
 import type { FungibleAssetPrice } from '@metamask/assets-controller';
 import i18n, { strings } from '../../../../../locales/i18n';
-import type { TokenAssetLaunchpadData } from '../queries/tokenAssetQuery';
 import type { TokenMarketData } from '../queries/tokenMarketData';
 import { getIntlDateTimeFormatter } from '../../../../util/intl';
 import { TokenStatKey, type TokenStatValues } from '../constants/tokenStats';
@@ -57,11 +56,23 @@ const LISTED_ON_EXCHANGE_FEATURE_ID = 'LISTED_ON_CENTRALIZED_EXCHANGE';
 
 export interface UseTokenStatsParams {
   /** Resolved by `useTokenMarketData`, in the user's selected currency. */
-  marketData: TokenMarketData | null;
+  marketData:
+    | (Pick<
+        TokenMarketData,
+        | 'marketCap'
+        | 'dilutedMarketCap'
+        | 'liquidity'
+        | 'totalVolume'
+        | 'high1d'
+        | 'low1d'
+        | 'circulatingSupply'
+        | 'price'
+      > &
+        Partial<Pick<FungibleAssetPrice, 'usdPrice'>>)
+    | null;
   /** True while the market-data fetch is in flight. */
   isMarketDataLoading: boolean;
   securityData?: TokenSecurityData | null;
-  launchpadData?: TokenAssetLaunchpadData | null;
   /** `holders.count` from the token API. Blockaid is the fallback. */
   tokenApiHoldersCount?: number | null;
   currentCurrency: string;
@@ -96,7 +107,7 @@ const getLiquidityUsd = (
  * decides whether to show an unconverted figure or nothing.
  */
 const getUsdToSelectedCurrencyRate = (
-  marketData: FungibleAssetPrice | null,
+  marketData: UseTokenStatsParams['marketData'],
 ): number | null => {
   const { price, usdPrice } = marketData ?? {};
 
@@ -206,12 +217,10 @@ export const useTokenStats = ({
   marketData,
   isMarketDataLoading,
   securityData,
-  launchpadData,
   tokenApiHoldersCount,
   currentCurrency,
 }: UseTokenStatsParams): TokenStatValues =>
   useMemo(() => {
-    const { locale } = i18n;
     const financialStats = securityData?.financialStats;
     const features = securityData?.features ?? [];
     const markets = financialStats?.markets ?? [];
@@ -262,8 +271,7 @@ export const useTokenStats = ({
       },
       [TokenStatKey.Top10]: {
         value: formatPercent(
-          Number(launchpadData?.top10HeldPercent) ||
-            sumTopTenPercentage(financialStats),
+          sumTopTenPercentage(financialStats),
           PERCENT_DECIMALS,
         ),
       },
@@ -285,7 +293,6 @@ export const useTokenStats = ({
           marketData?.high1d,
           marketData?.low1d,
           currentCurrency,
-          locale,
         ),
         isLoading: isMarketDataLoading,
       },
@@ -320,7 +327,6 @@ export const useTokenStats = ({
     marketData,
     isMarketDataLoading,
     securityData,
-    launchpadData,
     tokenApiHoldersCount,
     currentCurrency,
   ]);

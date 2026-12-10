@@ -4,6 +4,8 @@ import styleSheet from './KycProcessing.styles';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import DepositProgressBar from '../../components/DepositProgressBar';
+import { useKycProgress } from '../../hooks/useKycProgress';
+import { KYC_STEP } from '../../utils/kycProgress';
 import { useStyles } from '../../../../hooks/useStyles';
 import ScreenLayout from '../../Aggregator/components/ScreenLayout';
 import { strings } from '../../../../../../locales/i18n';
@@ -18,7 +20,6 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import PoweredByTransak from '../../components/PoweredByTransak';
 import { KycStatus } from '../../constants';
@@ -37,6 +38,9 @@ import {
   RAMP_SCREEN_CONTENT_STATE,
   RAMP_V2_SCREEN_ID,
 } from '../../constants/rampScreenPerformance';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface V2KycProcessingParams {
   /**
@@ -48,6 +52,8 @@ export interface V2KycProcessingParams {
 }
 
 const V2KycProcessing = () => {
+  const kycProgress = useKycProgress(KYC_STEP.PROCESSING);
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { styles, theme } = useStyles(styleSheet, {});
   const trackEvent = useAnalytics();
@@ -107,7 +113,7 @@ const V2KycProcessing = () => {
           );
         }
       };
-      fetchKycForms();
+      void fetchKycForms();
     }, [getAdditionalRequirements, quoteId]),
   );
 
@@ -136,9 +142,9 @@ const V2KycProcessing = () => {
 
   const startPolling = useCallback(() => {
     stopPolling();
-    fetchUserDetailsCallback();
+    void fetchUserDetailsCallback();
     pollingRef.current = setInterval(() => {
-      fetchUserDetailsCallback();
+      void fetchUserDetailsCallback();
     }, 10000);
   }, [fetchUserDetailsCallback, stopPolling]);
 
@@ -216,14 +222,16 @@ const V2KycProcessing = () => {
     return (
       <ScreenLayout>
         <ScreenLayout.Body>
-          <HeaderStandard
+          <HeaderStandardGlass
+            isGlass={isGlassHeader}
+            isFloating={false}
             title={strings('deposit.kyc_processing.navbar_title')}
             onBack={handleHeaderBack}
             backButtonProps={{ testID: 'deposit-back-navbar-button' }}
             includesTopInset
           />
           <ScreenLayout.Content grow>
-            <DepositProgressBar steps={4} currentStep={3} />
+            <DepositProgressBar {...kycProgress} />
             <View style={styles.container}>
               <Icon
                 name={IconName.CircleX}
@@ -261,14 +269,16 @@ const V2KycProcessing = () => {
     return (
       <ScreenLayout>
         <ScreenLayout.Body>
-          <HeaderStandard
+          <HeaderStandardGlass
+            isGlass={isGlassHeader}
+            isFloating={false}
             title={strings('deposit.kyc_processing.navbar_title')}
             onBack={handleHeaderBack}
             backButtonProps={{ testID: 'deposit-back-navbar-button' }}
             includesTopInset
           />
           <ScreenLayout.Content grow>
-            <DepositProgressBar steps={4} currentStep={3} />
+            <DepositProgressBar {...kycProgress} />
             <View style={styles.container}>
               <View style={styles.iconContainer}>
                 <Icon
@@ -311,14 +321,16 @@ const V2KycProcessing = () => {
   return (
     <ScreenLayout>
       <ScreenLayout.Body>
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={strings('deposit.kyc_processing.navbar_title')}
           onBack={handleHeaderBack}
           backButtonProps={{ testID: 'deposit-back-navbar-button' }}
           includesTopInset
         />
         <ScreenLayout.Content grow>
-          <DepositProgressBar steps={4} currentStep={3} />
+          <DepositProgressBar {...kycProgress} />
           <View style={styles.container}>
             <ActivityIndicator
               size="large"

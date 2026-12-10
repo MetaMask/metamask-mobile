@@ -10,6 +10,10 @@ import {
   type PerpsUiScope,
 } from '../utils/perpsUiObservations';
 import { selectPerpsTerminalBackendEnabledFlag } from '../selectors/featureFlags';
+import {
+  normalizeOrderEditRejection,
+  type OrderEditRejection,
+} from '../utils/translatePerpsError';
 import { usePerpsNetworkManagement } from './usePerpsNetworkManagement';
 import {
   type AccountState,
@@ -43,6 +47,7 @@ import {
   type SubscribePositionsParams,
   type UpdateMarginParams,
   type UpdatePositionTPSLParams,
+  type PerpsProviderType,
   type WithdrawParams,
   type WithdrawResult,
 } from '@metamask/perps-controller';
@@ -70,6 +75,9 @@ import {
  * should only describe query intent (symbols, dex, standalone, filters, etc.).
  */
 export type MobileGetMarketsParams = Omit<GetMarketsParams, 'useTerminalApi'>;
+
+/** A controller edit result, with a refused edit's outcome normalized for the UI. */
+export type EditOrderResult = OrderResult & { rejection?: OrderEditRejection };
 
 type MobileCancelOrderParams = CancelOrderParams & {
   skipCufConfirmationTrace?: boolean;
@@ -207,7 +215,7 @@ export function usePerpsTrading() {
          */
         watchPriceUpdate?: boolean;
       },
-    ): Promise<OrderResult> => {
+    ): Promise<EditOrderResult> => {
       const { watchPriceUpdate, ...controllerParams } = params;
       const controller = Engine.context.PerpsController;
       const editCufOpId = startPerpsCufTrace({
@@ -249,7 +257,13 @@ export function usePerpsTrading() {
             },
           });
         }
-        return result;
+        return result?.success
+          ? result
+          : {
+              ...result,
+              success: false,
+              rejection: normalizeOrderEditRejection(result),
+            };
       } catch (error) {
         endPerpsCufTrace({
           id: editCufOpId,
@@ -326,23 +340,41 @@ export function usePerpsTrading() {
   const depositWithConfirmation = useCallback(
     async (
       amount?: string,
+      options?: { providerId?: PerpsProviderType },
     ): Promise<{
       result: Promise<string>;
     }> => {
       await ensureArbitrumNetworkExists();
       const controller = Engine.context.PerpsController;
-      return controller.depositWithConfirmation({ amount, placeOrder: false });
+      return controller.depositWithConfirmation({
+        amount,
+        placeOrder: false,
+        ...(options?.providerId ? { providerId: options.providerId } : {}),
+      });
     },
     [ensureArbitrumNetworkExists],
   );
 
-  const depositWithOrder = useCallback(async (): Promise<{
-    result: Promise<string>;
-  }> => {
-    await ensureArbitrumNetworkExists();
-    const controller = Engine.context.PerpsController;
-    return controller.depositWithOrder();
-  }, [ensureArbitrumNetworkExists]);
+  const depositWithOrder = useCallback(
+    async (options?: {
+      providerId?: PerpsProviderType;
+    }): Promise<{
+      result: Promise<string>;
+    }> => {
+      await ensureArbitrumNetworkExists();
+      const controller = Engine.context.PerpsController;
+      // An explicit venue goes through depositWithConfirmation; otherwise keep
+      // the controller's default-routed depositWithOrder.
+      if (options?.providerId) {
+        return controller.depositWithConfirmation({
+          placeOrder: true,
+          providerId: options.providerId,
+        });
+      }
+      return controller.depositWithOrder();
+    },
+    [ensureArbitrumNetworkExists],
+  );
 
   const clearDepositResult = useCallback((): void => {
     const controller = Engine.context.PerpsController;

@@ -25,7 +25,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 export const BASIC_FUNCTIONALITY_MIGRATION_BLOG_POST_LINK =
   'https://metamask.io/news/basic-functionality-profile-setting';
 export const BASIC_FUNCTIONALITY_MIGRATION_PRIVACY_NOTICE_LINK =
-  'https://metamask.io/privacy-notice';
+  'https://metamask.com/privacy-notice';
 
 export const SOCIAL_BF_PRIVACY_NOTICE_NAME = 'social_bf_privacy_notice';
 
@@ -76,13 +76,13 @@ const BasicFunctionalityMigrationBottomSheet = () => {
       testID="basic-functionality-migration-bottom-sheet"
     >
       <ScrollView>
-        <Box twClassName="items-center gap-4 px-6 pt-11 pb-4">
+        <Box className="items-center gap-4 px-6 pb-4 pt-11">
           <Icon name={IconName.ShieldLock} size={IconSize.Xl} />
           <Text variant={TextVariant.HeadingSm}>
             {strings('basic_functionality_migration.social_title')}
           </Text>
         </Box>
-        <Box twClassName="px-6 pb-8">
+        <Box className="px-6 pb-8">
           <Text variant={TextVariant.BodyMd}>
             {strings('basic_functionality_migration.social_body_1')}{' '}
             {strings('basic_functionality_migration.social_body_2_prefix')}{' '}
@@ -120,7 +120,7 @@ const BasicFunctionalityMigrationBottomSheet = () => {
           onPress: handleAccept,
           testID: 'basic-functionality-migration-accept',
         }}
-        twClassName="px-6"
+        className="px-6"
       />
     </BottomSheet>
   );

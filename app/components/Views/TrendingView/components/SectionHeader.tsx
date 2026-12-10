@@ -11,6 +11,7 @@ import {
   type ExploreTabName,
   type ExploreSectionName,
 } from '../search/analytics';
+import type { PredictActiveVenueAnalyticsProperties } from '../../../UI/PredictNext';
 
 export interface SectionHeaderProps {
   title: string;
@@ -22,9 +23,15 @@ export interface SectionHeaderProps {
   tabName?: ExploreTabName;
   /** Section context for analytics — required when onViewAll is set. */
   sectionName?: ExploreSectionName;
+  /** The Active Venue, sent with a Predictions section's View all. */
+  predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
   /** Extra Tailwind classes for the title row (e.g. bottom padding overrides). */
+  titleClassName?: string;
+  /** @deprecated Use `titleClassName` instead. */
   titleTwClassName?: string;
   /** Extra Tailwind classes for the optional subtitle. */
+  subtitleClassName?: string;
+  /** @deprecated Use `subtitleClassName` instead. */
   subtitleTwClassName?: string;
 }
 
@@ -35,20 +42,29 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   testID,
   tabName,
   sectionName,
+  predictActiveVenueProperties,
+  titleClassName,
   titleTwClassName,
+  subtitleClassName,
   subtitleTwClassName,
 }) => {
   const handleViewAll = useCallback(() => {
     if (tabName && sectionName) {
-      trackExploreSectionSeeAll({ tabName, sectionName });
+      trackExploreSectionSeeAll({
+        tabName,
+        sectionName,
+        predictActiveVenueProperties,
+      });
     }
     onViewAll?.();
-  }, [onViewAll, tabName, sectionName]);
+  }, [onViewAll, tabName, sectionName, predictActiveVenueProperties]);
 
-  const resolvedTitleTwClassName =
-    titleTwClassName ?? (subtitle ? 'pb-1' : undefined);
-  const resolvedSubtitleTwClassName =
-    subtitleTwClassName ?? (subtitle ? 'mb-3 px-4' : undefined);
+  const resolvedTitleClassName =
+    titleClassName ?? titleTwClassName ?? (subtitle ? 'pb-1' : undefined);
+  const resolvedSubtitleClassName =
+    subtitleClassName ??
+    subtitleTwClassName ??
+    (subtitle ? 'mb-3 px-4' : undefined);
 
   return (
     <Box>
@@ -57,13 +73,13 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
         title={title}
         isInteractive={Boolean(onViewAll)}
         onPress={onViewAll ? handleViewAll : undefined}
-        twClassName={resolvedTitleTwClassName}
+        className={resolvedTitleClassName}
       />
       {subtitle ? (
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          twClassName={resolvedSubtitleTwClassName}
+          className={resolvedSubtitleClassName}
         >
           {subtitle}
         </Text>

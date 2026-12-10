@@ -1,27 +1,88 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import {
   Box,
   BoxFlexDirection,
-  FontWeight,
   Skeleton,
-  Text,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
-import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
-import { TokenOverviewSelectorsIDs } from '../../AssetOverview/TokenOverview.testIds';
+import {
+  MarketInsightsEntryCardSkeleton,
+  selectMarketInsightsEnabled,
+} from '../../MarketInsights';
 import { TokenDetailsInlineHeader } from '../components/TokenDetailsInlineHeader';
-import TokenDetailsStickyFooter from '../components/TokenDetailsStickyFooter';
+import { TokenDetailsActionsSkeleton } from '../components/TokenDetailsActions';
 import type { TokenDetailsRouteParams } from '../constants/constants';
-import { useTokenPrice } from '../hooks/useTokenPrice';
+import { TokenDetailsIds } from '../testIds';
+import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
+import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
+import ChartCandleSkeleton from '../../Charts/ChartCandleSkeleton';
+import ChartLineSkeleton from '../../Charts/ChartLineSkeleton';
+import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
+import { getMALabel } from '../../Charts/AdvancedChart/indicatorRegistry';
+import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
+import TimeRangeSelector, {
+  type TimeRange,
+} from '../../Charts/AdvancedChart/TimeRangeSelector';
+import { useTokenChartPreferences } from '../../AssetOverview/Price/hooks/useTokenChartPreferences';
+import { TokenPriceTitleHub } from '../../AssetOverview/Price/TokenPriceTitleHub';
+import {
+  LINE_CHART_TIME_RANGES,
+  TOKEN_OVERVIEW_CHART_HEIGHT,
+} from '../../AssetOverview/Price/tokenOverviewChart.constants';
 
-export const TOKEN_DETAILS_PAGE_PENDING_TEST_ID = 'token-details-page-pending';
+const PENDING_BODY_SKELETON_TEST_ID = 'token-details-pending-body-skeleton';
+
+/**
+ * Fills the space under the action buttons the way the loaded page does:
+ * the market-insights card when that flag is on, then a balance row, a
+ * second card, and the position line plus Buy button.
+ */
+const PendingBodySkeleton = (): React.ReactElement => {
+  const isMarketInsightsEnabled = useSelector(selectMarketInsightsEnabled);
+
+  return (
+    <Box className="w-full flex-1" testID={PENDING_BODY_SKELETON_TEST_ID}>
+      {isMarketInsightsEnabled ? <MarketInsightsEntryCardSkeleton /> : null}
+      <Box className="mt-6 gap-3 px-4">
+        <Skeleton className="h-5 w-28 rounded-md" />
+        <Box className="flex-row items-center gap-3">
+          <Skeleton className="size-10 rounded-full" />
+          <Box className="flex-1 gap-2">
+            <Skeleton className="h-4 w-2/5 rounded-md" />
+            <Skeleton className="h-3.5 w-1/4 rounded-md" />
+          </Box>
+          <Skeleton className="h-4 w-16 rounded-md" />
+        </Box>
+      </Box>
+      <Box className="mt-4 px-4">
+        <Skeleton className="h-[72px] w-full rounded-xl" />
+      </Box>
+      <Box className="mt-auto gap-3 px-4 pb-6 pt-4">
+        <Box className="flex-row items-center justify-between">
+          <Skeleton className="h-4 w-24 rounded-md" />
+          <Skeleton className="h-4 w-12 rounded-md" />
+        </Box>
+        <Skeleton className="h-12 w-full rounded-full" />
+      </Box>
+    </Box>
+  );
+};
 
 /**
  * Shown while `/v2/assets` is still deciding the new page versus the legacy
- * page. The header and Swap / Buy footer use the route token so a fast tap
- * does not wait on that request.
+ * page. The header uses the route token so it is visible immediately.
+ *
+ * The subtitle intentionally hides the contract address and omits the live
+ * price: we do not yet know whether the token resolves to the memecoin TDP
+ * (which hides the address) or the legacy TDP (which shows it). Displaying
+ * either one here would cause a visible flicker on the transition.
+ *
+ * The body mirrors the loaded price section. The price stays a skeleton
+ * because it is not known yet. The interval controls are the real small
+ * buttons. The action row stays the four-square skeleton from the loading
+ * comp. Below that, a body skeleton stands in for the insights card, the
+ * balance block, and the position line with its Buy button.
  */
 const TokenDetailsPagePending = ({
   token,
@@ -29,47 +90,116 @@ const TokenDetailsPagePending = ({
   token: TokenDetailsRouteParams;
 }) => {
   const navigation = useNavigation();
-  const { currentPrice, currentCurrency, isLoading } = useTokenPrice({
-    token,
-  });
-  const priceLabel =
-    !isLoading && Number.isFinite(currentPrice) && currentPrice > 0
-      ? formatPriceWithSubscriptNotation(currentPrice, currentCurrency ?? 'usd')
-      : null;
-  const priceDescription = priceLabel ? (
-    <Text
-      variant={TextVariant.BodySm}
-      fontWeight={FontWeight.Medium}
-      color={TextColor.TextAlternative}
-      numberOfLines={1}
+  const {
+    chartType,
+    chartInterval,
+    indicators,
+    setChartType,
+    setChartInterval,
+    setIndicators,
+  } = useTokenChartPreferences();
+  const isTechnicalIndicatorsEnabled = useSelector(
+    selectTokenDetailsTechnicalIndicatorsEnabled,
+  );
+  const [timeRange, setTimeRange] = useState<TimeRange>('1D');
+  const isLineMode = chartType === ChartType.Line;
+
+  const handleLineRange = (range: string): void => {
+    const match = LINE_CHART_TIME_RANGES.find((item) => item === range);
+    if (!match) {
+      return;
+    }
+    setTimeRange(match);
+  };
+
+  const handleIndicatorToggle = (name: string): void => {
+    const next = new Set(indicators);
+    if (next.has(name)) {
+      next.delete(name);
+    } else {
+      next.add(name);
+    }
+    setIndicators([...next]);
+  };
+
+  const toggleChartType = (): void => {
+    setChartType(
+      chartType === ChartType.Candles ? ChartType.Line : ChartType.Candles,
+    );
+  };
+
+  const chart = (
+    <Box
+      className={`w-full ${isTechnicalIndicatorsEnabled ? 'mt-1' : 'mt-3'}`}
+      style={{ height: TOKEN_OVERVIEW_CHART_HEIGHT }}
     >
-      {priceLabel}
-    </Text>
-  ) : undefined;
+      {chartType === ChartType.Candles ? (
+        <ChartCandleSkeleton height={TOKEN_OVERVIEW_CHART_HEIGHT} />
+      ) : (
+        <ChartLineSkeleton height={TOKEN_OVERVIEW_CHART_HEIGHT} />
+      )}
+    </Box>
+  );
 
   return (
     <Box
       flexDirection={BoxFlexDirection.Column}
-      twClassName="flex-1"
-      testID={TOKEN_DETAILS_PAGE_PENDING_TEST_ID}
+      className="flex-1"
+      testID={TokenDetailsIds.pending}
     >
       <TokenDetailsInlineHeader
         token={token}
         securityData={null}
         onBackPress={() => navigation.goBack()}
-        description={priceDescription}
+        hideContractAddress
       />
-      <Box twClassName="flex-1 gap-4 px-4 pt-6">
-        <Skeleton height={180} width="100%" twClassName="rounded-xl" />
-        <Skeleton height={20} width="70%" twClassName="rounded-md" />
-        <Skeleton height={20} width="45%" twClassName="rounded-md" />
-      </Box>
-      <TokenDetailsStickyFooter
-        token={token}
-        sourcePage="TokenDetailsView"
-        swapTestID={TokenOverviewSelectorsIDs.SWAP_BUTTON}
-        buyTestID={TokenOverviewSelectorsIDs.BUY_BUTTON}
+      <TokenPriceTitleHub
+        price={0}
+        displayDiff={null}
+        comparePrice={null}
+        periodLabel={undefined}
+        currentCurrency=""
+        isLoading
       />
+      {isTechnicalIndicatorsEnabled ? (
+        <>
+          <Box className="w-full py-2">
+            <IntervalBar
+              intervals={isLineMode ? LINE_CHART_TIME_RANGES : undefined}
+              selectedInterval={isLineMode ? timeRange : chartInterval}
+              onIntervalSelect={isLineMode ? handleLineRange : setChartInterval}
+              chartType={chartType}
+              onChartTypeSelect={setChartType}
+            />
+          </Box>
+          {chart}
+          {isLineMode ? (
+            <Box className="pb-4" />
+          ) : (
+            <Box className="my-4 w-full">
+              <IndicatorBar
+                maLabel={getMALabel(indicators)}
+                activeIndicators={new Set(indicators)}
+                onIndicatorToggle={handleIndicatorToggle}
+              />
+            </Box>
+          )}
+        </>
+      ) : (
+        <>
+          {chart}
+          <Box className="w-full pb-6 pt-3">
+            <TimeRangeSelector
+              selected={timeRange}
+              onSelect={setTimeRange}
+              chartType={chartType}
+              onChartTypeToggle={toggleChartType}
+            />
+          </Box>
+        </>
+      )}
+      <TokenDetailsActionsSkeleton />
+      <PendingBodySkeleton />
     </Box>
   );
 };

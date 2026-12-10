@@ -119,6 +119,44 @@ describe('usePerpsMarketStats', () => {
     ],
   };
 
+  it('shows placeholders, not the previous exchange stats, on the first render after an exchange switch', () => {
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      callback([{ ...mockPriceData.BTC, providerId: 'hyperliquid' }]);
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+    const renders: ReturnType<typeof usePerpsMarketStats>[] = [];
+    const initialProps: { providerId?: 'hyperliquid' | 'lighter' } = {
+      providerId: 'hyperliquid',
+    };
+    const { rerender } = renderHook(
+      ({ providerId }: { providerId?: 'hyperliquid' | 'lighter' }) => {
+        const stats = usePerpsMarketStats('BTC', providerId);
+        renders.push(stats);
+        return stats;
+      },
+      { initialProps },
+    );
+    expect(renders[renders.length - 1].volume24h).toBe('$1.23B');
+    const rendersBeforeSwitch = renders.length;
+
+    rerender({ providerId: 'lighter' });
+
+    // Every render after the switch, including the first one before the
+    // reset effect runs, must hide the outgoing exchange's numbers.
+    for (const stats of renders.slice(rendersBeforeSwitch)) {
+      expect(stats.volume24h).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
+      expect(stats.openInterest).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
+    }
+  });
+
   it('formats and displays all market statistics when data is available', () => {
     // Arrange: Set up market data with funding, volume, and open interest
     mockSubscribeToPrices.mockImplementation(({ callback }) => {
@@ -146,6 +184,63 @@ describe('usePerpsMarketStats', () => {
     expect(result.current.openInterest).toBe('$990.00M');
     expect(result.current.fundingRate).toBe('1.0000%');
     expect(result.current.isLoading).toBe(false);
+  });
+
+  it('uses only the market exchange for live stats and 24h candles', () => {
+    const hyperliquidUpdate = {
+      ...mockPriceData.BTC,
+      providerId: 'hyperliquid' as const,
+      volume24h: 1000,
+      openInterest: 2000,
+    };
+    const lighterUpdate = {
+      ...mockPriceData.BTC,
+      providerId: 'lighter' as const,
+      volume24h: 5000000,
+      openInterest: 6000000,
+    };
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      // The merged aggregated stream lists the other exchange first.
+      callback([hyperliquidUpdate, lighterUpdate]);
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+
+    const { result } = renderHook(() => usePerpsMarketStats('BTC', 'lighter'));
+
+    expect(result.current.volume24h).toBe('$5.00M');
+    expect(result.current.openInterest).toBe('$6.00M');
+    expect(mockedUsePerpsLiveCandles).toHaveBeenLastCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+  });
+
+  it('accepts untagged updates when the market names an exchange', () => {
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      callback([mockPriceData.BTC]);
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+
+    const { result } = renderHook(() =>
+      usePerpsMarketStats('BTC', 'hyperliquid'),
+    );
+
+    expect(result.current.volume24h).toBe('$1.23B');
   });
 
   it('indicates loading state when candle data is not yet available', () => {
@@ -193,7 +288,9 @@ describe('usePerpsMarketStats', () => {
     expect(result.current.openInterest).toBe(
       PERPS_CONSTANTS.FallbackPriceDisplay,
     );
-    expect(result.current.fundingRate).toBe('0.0000%');
+    expect(result.current.fundingRate).toBe(
+      PERPS_CONSTANTS.FallbackPercentageDisplay,
+    );
   });
 
   it('formats extremely large numbers with appropriate suffixes', () => {

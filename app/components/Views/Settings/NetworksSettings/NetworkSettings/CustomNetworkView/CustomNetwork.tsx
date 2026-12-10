@@ -4,7 +4,6 @@ import { View, TouchableOpacity } from 'react-native';
 import { useSelector } from 'react-redux';
 import WarningIcon from 'react-native-vector-icons/FontAwesome';
 import { toHex } from '@metamask/controller-utils';
-import CustomText from '../../../../../Base/Text';
 import EmptyPopularList from '../emptyList';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
@@ -18,28 +17,29 @@ import {
   selectChainId,
   selectNetworkConfigurations,
 } from '../../../../../../selectors/networkController';
-import AvatarNetwork from '../../../../../../component-library/components/Avatars/Avatar/variants/AvatarNetwork';
-import { AvatarSize } from '../../../../../../component-library/components/Avatars/Avatar';
 import { isNetworkUiRedesignEnabled } from '../../../../../../util/networks/isNetworkUiRedesignEnabled';
 import { useSafeChains } from '../../../../../../components/hooks/useSafeChains';
 import { isNonEvmChainId } from '../../../../../../core/Multichain/utils';
 import { NetworkConfiguration } from '@metamask/network-controller';
 import { MultichainNetworkConfiguration } from '@metamask/multichain-network-controller';
-import Text, {
-  TextVariant,
-} from '../../../../../../component-library/components/Texts/Text';
-import Icon, {
-  IconSize,
+import {
+  AvatarNetwork,
+  AvatarNetworkSize,
+  Box,
+  FontWeight,
+  Icon,
   IconName,
-} from '../../../../../../component-library/components/Icons/Icon';
+  IconSize,
+  Tag,
+  TagSeverity,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import { selectAdditionalNetworksBlacklistFeatureFlag } from '../../../../../../selectors/featureFlagController/networkBlacklist';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../../../selectors/featureFlagController/gasFeesSponsored';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../../selectors/accountsController';
 import { isHardwareAccount } from '../../../../../../util/address';
-import TagColored, {
-  TagColor,
-} from '../../../../../../component-library/components-temp/TagColored';
-import { Box } from '@metamask/design-system-react-native';
 import styleSheet from './CustomNetworkView.styles.ts';
 import { useStyles } from '../../../../../../component-library/hooks';
 
@@ -150,7 +150,8 @@ const CustomNetwork = ({
       {!!listHeader && filteredPopularList.length > 0 && (
         <Text
           style={customNetworkStyles.listHeader}
-          variant={TextVariant.BodyMDMedium}
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
         >
           {listHeader}
         </Text>
@@ -175,41 +176,51 @@ const CustomNetwork = ({
             <View style={networkSettingsStyles.popularNetworkImage}>
               <AvatarNetwork
                 name={networkConfiguration.nickname}
-                size={AvatarSize.Md}
-                imageSource={
-                  networkConfiguration.rpcPrefs.imageSource ||
-                  (networkConfiguration.rpcPrefs.imageUrl
-                    ? {
-                        uri: networkConfiguration.rpcPrefs.imageUrl,
-                      }
-                    : undefined)
+                size={AvatarNetworkSize.Md}
+                src={
+                  Array.isArray(networkConfiguration.rpcPrefs.imageSource)
+                    ? networkConfiguration.rpcPrefs.imageSource[0]
+                    : networkConfiguration.rpcPrefs.imageSource ||
+                      (networkConfiguration.rpcPrefs.imageUrl
+                        ? {
+                            uri: networkConfiguration.rpcPrefs.imageUrl,
+                          }
+                        : undefined)
                 }
               />
             </View>
             <View style={customNetworkStyles.nameAndTagContainer}>
-              <Box twClassName="flex-row gap-2">
-                <CustomText bold={!isNetworkUiRedesignEnabled()}>
+              <Box className="flex-row gap-2">
+                <Text
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.TextDefault}
+                  fontWeight={
+                    isNetworkUiRedesignEnabled()
+                      ? FontWeight.Regular
+                      : FontWeight.Bold
+                  }
+                >
                   {networkConfiguration.nickname}
-                </CustomText>
+                </Text>
                 {!isHardwareWallet &&
                 isGasFeesSponsoredNetworkEnabled(
                   networkConfiguration.chainId,
                 ) ? (
-                  <TagColored
-                    color={TagColor.Success}
+                  <Tag
+                    severity={TagSeverity.Success}
                     style={styles.noNetworkFeeContainer}
-                    labelProps={{
-                      variant: TextVariant.BodySM,
+                    textProps={{
+                      variant: TextVariant.BodySm,
+                      fontWeight: FontWeight.Regular,
                       style: {
                         textTransform: 'none',
                         textAlign: 'center',
                         bottom: 1,
-                        fontWeight: 'normal',
                       },
                     }}
                   >
                     {strings('networks.no_network_fee')}
-                  </TagColored>
+                  </Tag>
                 ) : null}
               </Box>
             </View>
@@ -230,10 +241,15 @@ const CustomNetwork = ({
 
             {displayContinue &&
             networkConfiguration.chainId === selectedChainId ? (
-              <CustomText link>{strings('networks.continue')}</CustomText>
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.PrimaryDefault}
+              >
+                {strings('networks.continue')}
+              </Text>
             ) : (
               showActionLabels && (
-                <Text variant={TextVariant.BodyMD}>
+                <Text variant={TextVariant.BodyMd}>
                   {networkConfiguration.isAdded
                     ? strings('networks.switch')
                     : strings('networks.add')}

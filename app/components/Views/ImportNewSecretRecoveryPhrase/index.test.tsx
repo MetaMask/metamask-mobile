@@ -1,4 +1,3 @@
-import { useContext } from 'react';
 import { renderScreen } from '../../../util/test/renderWithProvider';
 import ImportNewSecretRecoveryPhrase from './';
 import { ImportSRPIDs } from './SRPImport.testIds';
@@ -9,22 +8,21 @@ import {
   MOCK_HD_ACCOUNTS,
   MOCK_HD_KEYRING_METADATA,
 } from '../../../selectors/keyringController/testUtils';
-import { KeyringTypes } from '@metamask/keyring-controller';
+import {
+  KeyringControllerErrorMessage,
+  KeyringTypes,
+} from '@metamask/keyring-controller';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
+import Routes from '../../../constants/navigation/Routes';
 import type { UseAnalyticsHook } from '../../hooks/useAnalytics/useAnalytics.types';
 import {
   ImportNewSecretRecoveryPhraseOptions,
   ImportNewSecretRecoveryPhraseReturnType,
 } from '../../../actions/multiSrp';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../component-library/components/Toast';
-import { IconName } from '../../../component-library/components/Icons/Icon';
 import { Alert } from 'react-native';
-import { mockTheme } from '../../../util/theme';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 
 // Mock for keyboard state visibility
 const mockUseKeyboardState = jest.fn();
@@ -66,7 +64,6 @@ const mockSetOptions = jest.fn();
 const mockImportNewSecretRecoveryPhrase = jest.fn();
 const mockTrackEvent = jest.fn();
 const mockCheckIsSeedlessPasswordOutdated = jest.fn();
-const mockShowToast = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
@@ -105,10 +102,18 @@ jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: jest.fn(),
 }));
 
-jest.mock('react', () => ({
-  ...jest.requireActual('react'),
-  useContext: jest.fn(),
-}));
+jest.mock('@metamask/design-system-react-native', () => {
+  const actualDesignSystem = jest.requireActual(
+    '@metamask/design-system-react-native',
+  );
+
+  return {
+    ...actualDesignSystem,
+    toast: Object.assign(jest.fn(), {
+      dismiss: jest.fn(),
+    }),
+  };
+});
 
 jest.mock('../../hooks/useAccountsWithNetworkActivitySync', () => ({
   useAccountsWithNetworkActivitySync: () => ({
@@ -158,20 +163,6 @@ describe('ImportNewSecretRecoveryPhrase', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetString.mockResolvedValue('');
-
-    (useContext as jest.Mock).mockImplementation((context) => {
-      if (context === ToastContext) {
-        return {
-          toastRef: {
-            current: {
-              showToast: mockShowToast,
-              closeToast: jest.fn(),
-            },
-          },
-        };
-      }
-      return jest.requireActual('react').useContext(context);
-    });
 
     mockImportNewSecretRecoveryPhrase.mockImplementation(
       (
@@ -267,7 +258,7 @@ describe('ImportNewSecretRecoveryPhrase', () => {
       undefined,
       expect.any(Function),
     );
-    expect(mockNavigate).toHaveBeenCalledWith('WalletView');
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
   });
 
   it('imports valid pasted 24-word SRP', async () => {
@@ -303,7 +294,7 @@ describe('ImportNewSecretRecoveryPhrase', () => {
       undefined,
       expect.any(Function),
     );
-    expect(mockNavigate).toHaveBeenCalledWith('WalletView');
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
   });
 
   it('disables import button when SRP is empty', () => {
@@ -468,19 +459,14 @@ describe('ImportNewSecretRecoveryPhrase', () => {
     });
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('WalletView');
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: 'Wallet 2 imported',
-        },
-      ],
-      iconName: IconName.Confirmation,
-      iconColor: mockTheme.colors.success.default,
+    expect(toast).toHaveBeenCalledWith({
+      title: 'Wallet 2 imported',
+      severity: ToastSeverity.Success,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
   });
 
@@ -591,9 +577,7 @@ describe('ImportNewSecretRecoveryPhrase', () => {
     it('displays error when import fails with duplicate account', async () => {
       const mockAlert = jest.spyOn(Alert, 'alert');
       mockImportNewSecretRecoveryPhrase.mockRejectedValueOnce(
-        new Error(
-          'KeyringController - The account you are trying to import is a duplicate',
-        ),
+        new Error(KeyringControllerErrorMessage.DuplicatedAccount),
       );
       mockGetString.mockResolvedValue(valid12WordMnemonic);
 

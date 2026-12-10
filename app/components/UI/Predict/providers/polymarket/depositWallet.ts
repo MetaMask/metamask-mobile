@@ -13,15 +13,20 @@ import {
 import Engine from '../../../../../core/Engine';
 import { isSmartContractAddress } from '../../../../../util/transactions';
 import { POLYGON_MAINNET_CHAIN_ID } from './constants';
-import type {
-  BasePolymarketPositionsProtocolDefinition,
-  PolymarketProtocolDefinition,
+import {
+  POLYMARKET_POSITIONS_PROTOCOL,
+  type BasePolymarketPositionsProtocolDefinition,
+  type PolymarketProtocolDefinition,
 } from './protocol/definitions';
 import type { SafeTransaction } from './safe/types';
 import type { ApiKeyCreds } from './types';
 import type { Signer } from '../types';
 import { getL2Headers, getPolymarketEndpoints } from './utils';
-import { fetchWithTimeout } from './fetchWithTimeout';
+import {
+  fetchWithTimeout,
+  PolymarketRequestTimeoutError,
+  POLYMARKET_REQUEST_TIMEOUT_MS,
+} from './fetchWithTimeout';
 
 export const DEPOSIT_WALLET_FACTORY_ADDRESS =
   '0x00000000000Fb5C9ADea0298D729A0CB3823Cc07';
@@ -32,9 +37,10 @@ const DEPOSIT_WALLET_FACTORY_BEACON_SELECTOR = '0x49493a4d';
 
 const DEPOSIT_WALLET_DOMAIN_NAME = 'DepositWallet';
 const DEPOSIT_WALLET_DOMAIN_VERSION = '1';
-// Polymarket's relayer rejects deadlines above 300s, so use the maximum
-// allowed window to reduce intermittent "deadline too soon" failures.
-const DEPOSIT_WALLET_BATCH_DEADLINE_SECONDS = 300;
+// Polymarket's relayer rejects batches whose deadline is less than ~240s
+// ahead of its own clock ("deadline too soon"). 600s matches Polymarket's
+// SDKs and leaves room for device clocks that run behind.
+const DEPOSIT_WALLET_BATCH_DEADLINE_SECONDS = 600;
 
 const RELAYER_SUCCESS_STATES = new Set(['STATE_CONFIRMED']);
 const RELAYER_FAILURE_STATES = new Set(['STATE_FAILED', 'STATE_INVALID']);
@@ -69,6 +75,68 @@ export interface DepositWalletCall {
   target: string;
   value: string;
   data: string;
+}
+
+/**
+ * Calls per claim batch. Polymarket's relayer rejects a `/submit` whose
+ * `depositWalletParams.calls` has more than 128 entries. Half of that is a
+ * call cap, not a measured gas bound: at an estimated 150k-250k gas per redeem
+ * it leaves headroom under Polygon's block gas limit, but a worst-case batch
+ * through the relayer has not been measured.
+ */
+export const CLAIM_MAX_CALLS_PER_BATCH = 64;
+
+/**
+ * Router calls per claim batch. The relayer rejects a `/submit` with more than
+ * 20 position deltas (`CLOB prepare failed: too many deltas: N > 20`). In the
+ * observed errors N equals the number of Protocol V2 Router redeems in the
+ * batch; CTF redeems and approvals did not count. The limit is inferred from
+ * those errors and not yet confirmed by Polymarket.
+ */
+export const CLAIM_MAX_ROUTER_CALLS_PER_BATCH = 20;
+
+/**
+ * Splits planned claim calls into relayer batches, preserving order, so no
+ * batch exceeds `CLAIM_MAX_CALLS_PER_BATCH` calls or
+ * `CLAIM_MAX_ROUTER_CALLS_PER_BATCH` Router calls.
+ *
+ * @param calls - Planned deposit-wallet claim calls, approvals first.
+ * @returns The calls grouped into batches to submit in order.
+ */
+export function batchDepositWalletClaimCalls(
+  calls: DepositWalletCall[],
+): DepositWalletCall[][] {
+  const routerAddress =
+    POLYMARKET_POSITIONS_PROTOCOL.contracts.router.toLowerCase();
+  const batches: DepositWalletCall[][] = [];
+  let batch: DepositWalletCall[] = [];
+  let batchRouterCallCount = 0;
+
+  for (const call of calls) {
+    const isRouterCall = call.target.toLowerCase() === routerAddress;
+
+    if (
+      batch.length === CLAIM_MAX_CALLS_PER_BATCH ||
+      (isRouterCall &&
+        batchRouterCallCount === CLAIM_MAX_ROUTER_CALLS_PER_BATCH)
+    ) {
+      batches.push(batch);
+      batch = [];
+      batchRouterCallCount = 0;
+    }
+
+    batch.push(call);
+
+    if (isRouterCall) {
+      batchRouterCallCount += 1;
+    }
+  }
+
+  if (batch.length > 0) {
+    batches.push(batch);
+  }
+
+  return batches;
 }
 
 export interface DepositWalletRelayerResponse {
@@ -263,16 +331,21 @@ function decodeBeaconAddress(response: unknown): Hex | undefined {
   }
 }
 
-export async function readDepositWalletFactoryBeacon(): Promise<
-  Hex | undefined
-> {
+function getPolygonEthQuery(): EthQuery {
   const { NetworkController } = Engine.context;
   const networkClientId = NetworkController.findNetworkClientIdByChainId(
     numberToHex(POLYGON_MAINNET_CHAIN_ID),
   );
-  const ethQuery = new EthQuery(
+
+  return new EthQuery(
     NetworkController.getNetworkClientById(networkClientId).provider,
   );
+}
+
+export async function readDepositWalletFactoryBeacon(): Promise<
+  Hex | undefined
+> {
+  const ethQuery = getPolygonEthQuery();
 
   try {
     const response = await query(ethQuery, 'call', [
@@ -310,15 +383,31 @@ export async function resolveDepositWalletAddress({
   isWalletDeployed?: (walletAddress: Hex) => Promise<boolean>;
 }): Promise<Hex> {
   const uupsWalletAddress = deriveDepositWalletUupsAddress(ownerAddress);
-  const beaconAddress = await readFactoryBeacon();
+  const beaconPromise = readFactoryBeacon();
+  const deployedPromise = isWalletDeployed(uupsWalletAddress);
+  // The UUPS address is derived locally, so this code check shares no data
+  // with the beacon read. Settle it here so a missing beacon can return
+  // without leaving a rejection unhandled.
+  const deployedSettled = deployedPromise.then(
+    (isDeployed): { ok: true; isDeployed: boolean } => ({
+      ok: true,
+      isDeployed,
+    }),
+    (error: unknown): { ok: false; error: unknown } => ({ ok: false, error }),
+  );
+  const beaconAddress = await beaconPromise;
 
   if (!beaconAddress) {
     return uupsWalletAddress;
   }
 
-  const uupsWalletIsDeployed = await isWalletDeployed(uupsWalletAddress);
+  const deployed = await deployedSettled;
 
-  if (uupsWalletIsDeployed) {
+  if (!deployed.ok) {
+    throw deployed.error;
+  }
+
+  if (deployed.isDeployed) {
     return uupsWalletAddress;
   }
 
@@ -337,13 +426,18 @@ export function toDepositWalletCalls(
 
 async function postRelayerProxy<TResponse>(
   envelope: RelayerProxyEnvelope,
+  { timeoutMs }: { timeoutMs?: number } = {},
 ): Promise<TResponse> {
   const { CLOB_RELAYER } = getPolymarketEndpoints();
-  const response = await fetchWithTimeout(`${CLOB_RELAYER}/transaction`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(envelope),
-  });
+  const response = await fetchWithTimeout(
+    `${CLOB_RELAYER}/transaction`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(envelope),
+    },
+    { timeoutMs },
+  );
   const responseText = await response.text();
 
   if (!response.ok) {
@@ -438,23 +532,60 @@ const DEPOSIT_WALLET_EIP712_TYPES = {
   ],
 };
 
+async function readPolygonBlockTimestamp(): Promise<number | undefined> {
+  try {
+    const block = await query(getPolygonEthQuery(), 'getBlockByNumber', [
+      'latest',
+      false,
+    ]);
+    const timestamp = Number(block?.timestamp);
+
+    return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The deadline is counted from the later of the device clock and the latest
+ * Polygon block, so a device clock running behind can't push it under the
+ * relayer's minimum.
+ */
+async function getDepositWalletBatchDeadline(): Promise<string> {
+  const deviceTimestamp = Math.floor(Date.now() / 1000);
+  const chainTimestamp = await readPolygonBlockTimestamp();
+
+  return String(
+    Math.max(deviceTimestamp, chainTimestamp ?? 0) +
+      DEPOSIT_WALLET_BATCH_DEADLINE_SECONDS,
+  );
+}
+
+export class DepositWalletBatchSubmissionDeadlineError extends Error {
+  constructor() {
+    super('Polymarket deposit wallet batch submission deadline reached');
+  }
+}
+
 export async function executeDepositWalletBatch({
   signer,
   walletAddress,
   calls,
+  submitByMs,
 }: {
   signer: Signer;
   walletAddress: string;
   calls: DepositWalletCall[];
+  submitByMs?: number;
 }): Promise<DepositWalletRelayerResponse> {
   if (calls.length === 0) {
     throw new Error('Deposit wallet batch requires at least one call');
   }
 
-  const nonce = await getDepositWalletNonce({ ownerAddress: signer.address });
-  const deadline = String(
-    Math.floor(Date.now() / 1000) + DEPOSIT_WALLET_BATCH_DEADLINE_SECONDS,
-  );
+  const [nonce, deadline] = await Promise.all([
+    getDepositWalletNonce({ ownerAddress: signer.address }),
+    getDepositWalletBatchDeadline(),
+  ]);
   const normalizedWalletAddress = getAddress(walletAddress);
 
   const signature = await signer.signTypedMessage(
@@ -479,6 +610,11 @@ export async function executeDepositWalletBatch({
     },
     SignTypedDataVersion.V4,
   );
+
+  // Nonce lookup and signing can consume the time reserved for confirmation.
+  if (submitByMs !== undefined && Date.now() > submitByMs) {
+    throw new DepositWalletBatchSubmissionDeadlineError();
+  }
 
   return postRelayerProxy<DepositWalletRelayerResponse>({
     path: '/submit',
@@ -508,51 +644,95 @@ function getTransactionResponse(
   return Array.isArray(response) ? response[0] : response;
 }
 
+export class DepositWalletTransactionWaitTimeoutError extends Error {
+  constructor(transactionID: string) {
+    super(
+      `Timed out waiting for Polymarket deposit wallet relayer transaction ${transactionID}`,
+    );
+  }
+}
+
+export const DEPOSIT_WALLET_TRANSACTION_POLL_INTERVAL_MS = 1_000;
+
 export async function waitForDepositWalletTransaction({
   transactionID,
   requireCompletion = false,
   maxPolls = 20,
-  pollIntervalMs = 1000,
+  pollIntervalMs = DEPOSIT_WALLET_TRANSACTION_POLL_INTERVAL_MS,
+  deadlineMs,
 }: {
   transactionID: string;
   requireCompletion?: boolean;
   maxPolls?: number;
   pollIntervalMs?: number;
+  deadlineMs?: number;
 }): Promise<Hex> {
-  for (let poll = 0; poll < maxPolls; poll++) {
-    const response = await postRelayerProxy<
-      DepositWalletRelayerResponse | DepositWalletRelayerResponse[]
-    >({
-      path: '/transaction',
-      method: 'GET',
-      query: { id: transactionID },
-    });
-    const transaction = getTransactionResponse(response);
-    const state = transaction?.state;
-    const transactionHash = transaction?.transactionHash;
-
-    if (state && RELAYER_FAILURE_STATES.has(state)) {
-      throw new Error(
-        `Polymarket deposit wallet relayer transaction ${transactionID} ${state}`,
-      );
-    }
-
-    if (state && RELAYER_SUCCESS_STATES.has(state) && transactionHash) {
-      return transactionHash as Hex;
-    }
-
-    if (!requireCompletion && transactionHash) {
-      return transactionHash as Hex;
-    }
-
-    if (poll < maxPolls - 1) {
-      await sleep(pollIntervalMs);
-    }
-  }
-
-  throw new Error(
-    `Timed out waiting for Polymarket deposit wallet relayer transaction ${transactionID}`,
+  const timeoutError = new DepositWalletTransactionWaitTimeoutError(
+    transactionID,
   );
+  const pollTransaction = async (): Promise<Hex> => {
+    for (let poll = 0; poll < maxPolls; poll++) {
+      const remainingMs = deadlineMs ? deadlineMs - Date.now() : undefined;
+      if (remainingMs !== undefined && remainingMs <= 0) {
+        throw timeoutError;
+      }
+      const requestTimeoutMs =
+        remainingMs === undefined
+          ? undefined
+          : Math.min(remainingMs, POLYMARKET_REQUEST_TIMEOUT_MS);
+
+      let response:
+        | DepositWalletRelayerResponse
+        | DepositWalletRelayerResponse[];
+      try {
+        response = await postRelayerProxy<
+          DepositWalletRelayerResponse | DepositWalletRelayerResponse[]
+        >(
+          {
+            path: '/transaction',
+            method: 'GET',
+            query: { id: transactionID },
+          },
+          { timeoutMs: requestTimeoutMs },
+        );
+      } catch (error) {
+        // Bound the read by the deadline; a confirmation that arrives during
+        // the last read is kept rather than dropped at the timeout.
+        if (
+          remainingMs !== undefined &&
+          error instanceof PolymarketRequestTimeoutError
+        ) {
+          throw timeoutError;
+        }
+        throw error;
+      }
+
+      const transaction = getTransactionResponse(response);
+      const state = transaction?.state;
+      const transactionHash = transaction?.transactionHash;
+
+      if (state && RELAYER_FAILURE_STATES.has(state)) {
+        throw new Error(
+          `Polymarket deposit wallet relayer transaction ${transactionID} ${state}`,
+        );
+      }
+
+      if (state && RELAYER_SUCCESS_STATES.has(state) && transactionHash) {
+        return transactionHash as Hex;
+      }
+
+      if (!requireCompletion && transactionHash) {
+        return transactionHash as Hex;
+      }
+
+      if (poll < maxPolls - 1) {
+        await sleep(pollIntervalMs);
+      }
+    }
+    throw timeoutError;
+  };
+
+  return pollTransaction();
 }
 
 export async function executeDepositWalletBatchAndWaitForCompletion({

@@ -1,6 +1,6 @@
 import Matchers from '../../framework/Matchers';
 import Gestures from '../../framework/Gestures';
-import { OnboardingSheetSelectorIDs } from '../../../app/components/Views/OnboardingSheet/OnboardingSheet.testIds';
+import { OnboardingSheetSelectorIDs } from '../../../app/components/Views/Onboarding/OnboardingSheet/OnboardingSheet.testIds';
 import type { AppiumElement } from '../../framework/AppiumElement';
 
 class OnboardingSheet {
@@ -23,6 +23,12 @@ class OnboardingSheet {
   get telegramLoginButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(
       OnboardingSheetSelectorIDs.TELEGRAM_LOGIN_BUTTON,
+    );
+  }
+
+  get importOptionsButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON,
     );
   }
 
@@ -53,6 +59,21 @@ class OnboardingSheet {
   async tapImportSeedButton(): Promise<void> {
     await Gestures.waitAndTap(this.importSeedButton, {
       elemDescription: 'Import Seed Button in Onboarding Sheet',
+    });
+  }
+
+  get importFromExtensionButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON,
+    );
+  }
+
+  async tapImportFromExtensionButton(): Promise<void> {
+    await Gestures.waitAndTap(this.importOptionsButton, {
+      elemDescription: 'Import wallet options button in Onboarding Sheet',
+    });
+    await Gestures.waitAndTap(this.importFromExtensionButton, {
+      elemDescription: 'Import from MetaMask extension button',
     });
   }
 }

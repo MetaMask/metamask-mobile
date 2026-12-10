@@ -1,12 +1,28 @@
-import React, { useCallback, useEffect, useReducer, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Pressable,
+  TextInput,
+} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   Box,
+  BoxAlignItems,
+  BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
   HelpText,
+  HelpTextSeverity,
+  IconName,
+  Spinner,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -18,13 +34,27 @@ import {
   useClearByFocusCell,
 } from 'react-native-confirmation-code-field';
 import { strings } from '../../../../../../locales/i18n';
-import { getErrorHandling } from '../../../../../util/identity/mfa/engine/errors';
+import {
+  getErrorHandling,
+  isCooldownCountdown,
+} from '../../../../../util/identity/mfa/engine/errors';
 import { hasTestOverrides } from '../../../../../util/test/utils';
 import { maskEmail } from '../../labels';
 import { MfaFlowSelectorsIDs } from '../../Mfa.testIds';
 import StepLayout, { StepError, type StepProps } from './StepLayout';
 
 const CELL_COUNT = 6;
+
+/** Copy and extras that override this screen's defaults, for flows that reuse it. */
+export interface CodeStepOverridesProps {
+  title?: string;
+  description?: string;
+  /** Replaces the error copy shown under the boxes. */
+  errorMessage?: string;
+  /** A full-width secondary button under the resend button. */
+  secondaryAction?: { label: string; onPress: () => void };
+}
+
 /**
  * Keeps the digits of typed or pasted text, up to a full code.
  *
@@ -33,8 +63,6 @@ const CELL_COUNT = 6;
  */
 const getCodeDigits = (text: string) =>
   text.replace(/\D/g, '').slice(0, CELL_COUNT);
-
-const COOLDOWN_CODES = new Set(['otp_resend_cooldown', 'rate_limited']);
 
 // The clock is state, as the React Compiler caches what render computes:
 // `Date.now()` read during render would never move. Being up to a second
@@ -53,7 +81,12 @@ const useSecondsUntil = (at?: number) => {
   return at === undefined ? 0 : Math.max(0, Math.ceil((at - now) / 1000));
 };
 
-const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
+const CodeStep = ({
+  step,
+  state,
+  onAction,
+  overrides,
+}: StepProps<'otp'> & { overrides?: CodeStepOverridesProps }) => {
   const tw = useTailwind();
   const [code, setCode] = useState('');
   const inputRef = useBlurOnFulfill({ value: code, cellCount: CELL_COUNT });
@@ -62,12 +95,15 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
     setValue: setCode,
   });
   const secondsLeft = useSecondsUntil(state.resendAvailableAt);
-  const { busy, error, codeResent, resendAvailableAt } = state;
+  const { busy, error, codeResent } = state;
   const { codeSent } = step;
   // Authenticator app codes are on the user's app, so nothing is sent or
   // resent.
   const isTotp = step.method === 'totp';
   const isCoolingDown = secondsLeft > 0;
+  // Every OTP method uses this shared screen, so email and future phone/SMS
+  // codes get the same progress state as authenticator app codes.
+  const isVerifying = busy && codeSent && code.length === CELL_COUNT;
 
   // React Native ignores focus() on an input it considers focused, so a
   // keyboard hidden without a blur (Android's back button, switching apps to
@@ -97,19 +133,6 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
     }
   }, [error, codeResent, focusInput]);
 
-  // The first email code of a flow can hit the cooldown left by the previous
-  // one.
-  useEffect(() => {
-    if (
-      !isTotp &&
-      !codeSent &&
-      resendAvailableAt !== undefined &&
-      secondsLeft === 0
-    ) {
-      onAction({ type: 'resend' });
-    }
-  }, [isTotp, codeSent, resendAvailableAt, secondsLeft, onAction]);
-
   // Submits a complete code once it was sent, so digits typed or pasted while
   // it was still sending are not left on screen.
   useEffect(() => {
@@ -131,30 +154,85 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
     setCode(getCodeDigits(text));
   };
 
-  const paste = async () => handleChange(await Clipboard.getString());
+  const paste = async () => {
+    const clipboardText = await Clipboard.getString();
+    handleChange(clipboardText);
+  };
+
+  // A long press on the boxes pastes, like a regular text field.
+  const isLongPress = useRef(false);
+  const handleLongPress = () => {
+    isLongPress.current = true;
+    // An unreadable clipboard leaves the boxes as they are.
+    paste().catch(() => undefined);
+  };
+  // Releasing a long press would otherwise clear the pasted digits from the
+  // pressed box onward.
+  const handlePressOut: typeof cellProps.onPressOut = (event) => {
+    if (isLongPress.current) {
+      isLongPress.current = false;
+      return;
+    }
+    cellProps.onPressOut(event);
+  };
 
   // An email cooldown with a wait time shows as the countdown on the resend
   // button, also once it ended. Authenticator app errors always show.
-  const showError =
-    error !== undefined &&
-    (isTotp || !(resendAvailableAt !== undefined && COOLDOWN_CODES.has(error)));
+  const showError = error !== undefined && !isCooldownCountdown(state);
   // The code on screen can no longer be used: the main action is a new one.
   const needsNewCode =
     showError && error !== undefined && getErrorHandling(error) === 'restart';
+  // A wrong code clears the boxes; the error goes once the user types again.
+  const showErrorState = showError && code.length === 0;
+  const overrideError =
+    showErrorState && error ? overrides?.errorMessage : undefined;
+
+  // An alert role alone is not read out on iOS, so speak the error.
+  useEffect(() => {
+    if (overrideError) {
+      AccessibilityInfo.announceForAccessibility(overrideError);
+    }
+  }, [overrideError]);
+  // Matches the design system's text field: red on an error, else darker
+  // when focused.
+  const getCellBorder = (isFocused: boolean) => {
+    if (showErrorState) {
+      return 'border-error-default';
+    }
+    return isFocused ? 'border-default' : 'border-muted';
+  };
 
   const getResendLabel = () => {
     if (isCoolingDown) {
+      if (needsNewCode) {
+        return strings('mfa.otp.get_new_code_in', { seconds: secondsLeft });
+      }
       return strings(codeSent ? 'mfa.otp.resend_in' : 'mfa.otp.send_in', {
         seconds: secondsLeft,
       });
     }
-    return strings(busy && !codeSent ? 'mfa.otp.sending' : 'mfa.otp.resend');
+    if (busy && !codeSent) {
+      return strings('mfa.otp.sending');
+    }
+    // A first code that hit the resend limit is sent when the user asks.
+    return strings(codeSent ? 'mfa.otp.resend' : 'mfa.otp.send');
   };
   const canResend = !isCoolingDown && !busy;
 
   const getDescription = () => {
+    if (overrides?.description) {
+      return overrides.description;
+    }
     if (isTotp) {
       return strings('mfa.otp.description_totp');
+    }
+    // A first code that hit the resend limit isn't sent until the user asks.
+    if (!codeSent) {
+      return step.email
+        ? strings('mfa.otp.description_unsent_with_email', {
+            email: maskEmail(step.email),
+          })
+        : strings('mfa.otp.description_unsent');
     }
     return step.email
       ? strings('mfa.otp.description_with_email', {
@@ -165,67 +243,70 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
 
   return (
     <StepLayout
-      title={strings('mfa.otp.title')}
+      onAction={onAction}
+      title={overrides?.title ?? strings('mfa.otp.title')}
       description={getDescription()}
       footer={
         isTotp && !codeSent && !busy ? (
           // The verification failed to start: start it again, after any
-          // cooldown.
+          // cooldown. A started verification has no button: a complete code
+          // submits itself.
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
             isFullWidth
             isDisabled={isCoolingDown}
-            onPress={() => onAction({ type: 'resend' })}
+            onPress={() => {
+              onAction({ type: 'errorCtaClicked', cta: 'try_again' });
+              onAction({ type: 'resend' });
+            }}
             testID={MfaFlowSelectorsIDs.RESEND_BUTTON}
           >
             {isCoolingDown
               ? strings('mfa.otp.retry_in', { seconds: secondsLeft })
               : strings('mfa.otp.retry')}
           </Button>
-        ) : isTotp ? (
-          <Button
-            variant={ButtonVariant.Primary}
-            size={ButtonSize.Lg}
-            isFullWidth
-            // A complete code is submitted as it is typed; this shows the
-            // verification starting or the code being checked, or submits it
-            // again after an error.
-            isLoading={busy}
-            isDisabled={!codeSent || code.length < CELL_COUNT}
-            onPress={() => onAction({ type: 'submitCode', code })}
-            testID={MfaFlowSelectorsIDs.PRIMARY_BUTTON}
-          >
-            {strings('mfa.otp.verify')}
-          </Button>
-        ) : (
-          <Button
-            variant={
-              canResend ? ButtonVariant.Primary : ButtonVariant.Secondary
-            }
-            size={ButtonSize.Lg}
-            isFullWidth
-            // No submit button: this shows the code being checked.
-            isLoading={busy && codeSent}
-            onPress={canResend ? () => onAction({ type: 'resend' }) : undefined}
-            testID={MfaFlowSelectorsIDs.RESEND_BUTTON}
-          >
-            {needsNewCode ? strings('mfa.otp.get_new_code') : getResendLabel()}
-          </Button>
+        ) : isTotp ? undefined : (
+          <>
+            <Button
+              variant={
+                canResend ? ButtonVariant.Primary : ButtonVariant.Secondary
+              }
+              size={ButtonSize.Lg}
+              isFullWidth
+              // A complete code submits itself; the line under the boxes shows
+              // it being checked.
+              isDisabled={!canResend}
+              onPress={() => {
+                onAction({ type: 'resend' });
+              }}
+              testID={MfaFlowSelectorsIDs.RESEND_BUTTON}
+            >
+              {needsNewCode && !isCoolingDown
+                ? strings('mfa.otp.get_new_code')
+                : getResendLabel()}
+            </Button>
+            {overrides?.secondaryAction ? (
+              <Button
+                variant={ButtonVariant.Secondary}
+                size={ButtonSize.Lg}
+                isFullWidth
+                // Like resend: a send or check in flight must finish first.
+                isDisabled={busy}
+                onPress={overrides.secondaryAction.onPress}
+                testID={MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION}
+              >
+                {overrides.secondaryAction.label}
+              </Button>
+            ) : null}
+          </>
         )
       }
     >
-      <Box twClassName="gap-2">
-        <Button
-          variant={ButtonVariant.Tertiary}
-          // The button aligns itself to the start; the design puts it at the end.
-          twClassName="self-end px-0"
-          onPress={paste}
-          testID={MfaFlowSelectorsIDs.PASTE_BUTTON}
-        >
-          {strings('mfa.otp.paste')}
-        </Button>
-        <View>
+      {/* Keep this container and the code field at the screen's available
+          width so entering digits cannot change the row's measurements. */}
+      <Box className="w-full gap-2">
+        <Box className="w-full">
           <CodeField
             ref={inputRef as React.RefObject<TextInput>}
             {...cellProps}
@@ -235,39 +316,84 @@ const CodeStep = ({ step, state, onAction }: StepProps<'otp'>) => {
             value={code}
             onChangeText={handleChange}
             cellCount={CELL_COUNT}
-            rootStyle={tw.style('gap-2')}
+            // Cells space themselves: a `gap` here also spaced the hidden input.
+            rootStyle={tw.style('w-full')}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
+            // Lets Android offer the code from a message, as iOS does above.
+            autoComplete="one-time-code"
             testID={MfaFlowSelectorsIDs.CODE_INPUT}
             renderCell={({ index, symbol, isFocused }) => (
-              <View
+              <Box
                 key={index}
                 onLayout={getCellOnLayoutHandler(index)}
-                style={tw.style(
-                  'flex-1 h-14 items-center justify-center rounded-xl border-[1.5px] bg-muted',
-                  isFocused ? 'border-primary-default' : 'border-muted',
-                )}
+                alignItems={BoxAlignItems.Center}
+                justifyContent={BoxJustifyContent.Center}
+                className={`h-14 flex-1 rounded-xl border bg-muted ${
+                  index > 0 ? 'ml-2' : ''
+                } ${getCellBorder(isFocused)}`}
+                testID={`${MfaFlowSelectorsIDs.CODE_CELL}-${index}`}
               >
-                <Text variant={TextVariant.HeadingMd} twClassName="text-[22px]">
+                <Text variant={TextVariant.HeadingLg}>
                   {symbol ||
                     (isFocused && !hasTestOverrides ? <Cursor /> : null)}
                 </Text>
-              </View>
+              </Box>
             )}
           />
           <Pressable
             accessible={false}
-            style={StyleSheet.absoluteFill}
+            style={tw.style('absolute inset-0')}
             onPress={() => focusInput(true)}
-            onPressOut={cellProps.onPressOut}
+            onLongPress={handleLongPress}
+            onPressOut={handlePressOut}
             testID={MfaFlowSelectorsIDs.CODE_TAP_AREA}
           />
-        </View>
-        {showError && error ? (
-          <StepError code={error} method={step.method} />
+        </Box>
+        {isVerifying ? (
+          <Box
+            className="flex-row items-center justify-center gap-2 pt-2"
+            accessibilityRole="progressbar"
+            accessibilityLabel={strings('mfa.otp.verifying')}
+            testID={MfaFlowSelectorsIDs.VERIFYING_INDICATOR}
+          >
+            <Spinner />
+            <Text variant={TextVariant.BodySm}>
+              {strings('mfa.otp.verifying')}
+            </Text>
+          </Box>
+        ) : null}
+        {overrideError ? (
+          <HelpText
+            severity={HelpTextSeverity.Danger}
+            accessibilityRole="alert"
+            testID={MfaFlowSelectorsIDs.ERROR}
+          >
+            {overrideError}
+          </HelpText>
+        ) : showErrorState && error ? (
+          <StepError code={error} method={step.method} onAction={onAction} />
         ) : null}
         {codeResent && !error ? (
           <HelpText>{strings('mfa.otp.resent')}</HelpText>
+        ) : null}
+        {/* Codes are often copied from another app, so every code offers
+            Paste once it was sent. */}
+        {codeSent && !isVerifying ? (
+          <Button
+            variant={ButtonVariant.Tertiary}
+            size={ButtonSize.Md}
+            startIconName={IconName.Clipboard}
+            isDisabled={busy}
+            onPress={() => {
+              // An unreadable clipboard leaves the boxes as they are.
+              paste().catch(() => undefined);
+            }}
+            className="self-end"
+            testID={MfaFlowSelectorsIDs.PASTE_BUTTON}
+          >
+            {strings('mfa.otp.paste')}
+          </Button>
         ) : null}
       </Box>
     </StepLayout>

@@ -64,6 +64,16 @@ jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQueryClient: jest.fn(() => ({
     removeQueries: mockRemoveQueries,
+    invalidateQueries: jest.fn().mockResolvedValue(undefined),
+  })),
+  // The registration-status poll inside useCardSetupPendingRefresh only
+  // runs while the signed-out pending state is on screen; the tests never
+  // exercise it, so a settled empty query keeps the hook inert.
+  useQuery: jest.fn(() => ({
+    data: undefined,
+    isLoading: false,
+    isFetching: false,
+    error: null,
   })),
 }));
 
@@ -74,11 +84,25 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { type ReactTestInstance } from 'react-test-renderer';
 import { strings } from '../../../../../../locales/i18n';
-import { Alert, Linking } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Platform,
+  RefreshControl,
+  StyleSheet,
+} from 'react-native';
 import { useSelector } from 'react-redux';
 import React from 'react';
 import CardHome from './CardHome';
+import { METAL_CARD_ART_FILL } from '../../components/CardImage/CardImage';
+import { CardHomeStatusViewSelectors } from './components/CardHomeStatusView';
+import { useCardEnableCard } from './hooks/useCardEnableCard';
+import {
+  CARD_SETUP_CREATING_POLL_MS,
+  CARD_SETUP_PENDING_POLL_MS,
+} from './hooks/useCardSetupPendingRefresh';
 import { renderScreen } from '../../../../../util/test/renderWithProvider';
 import { withCardSDK } from '../../sdk';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
@@ -95,22 +119,25 @@ import type { TokenI } from '../../../Tokens/types';
 import { useCardHomeData } from '../../hooks/useCardHomeData';
 import { useOpenSwaps } from '../../hooks/useOpenSwaps';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import { ToastContext } from '../../../../../component-library/components/Toast';
+import { toast } from '@metamask/design-system-react-native';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { TOKEN_RATE_UNDEFINED } from '../../../Tokens/constants';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
+import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import {
   selectDepositActiveFlag,
   selectDepositMinimumVersionFlag,
 } from '../../../../../selectors/featureFlagController/deposit';
 import {
+  selectApplePayLearnMoreUrl,
   selectMetalCardCheckoutFeatureFlag,
   selectCardIntercomSupportEnabled,
+  selectCardTravelEnabled,
 } from '../../../../../selectors/featureFlagController/card';
 import {
   selectIsCardAuthenticated,
+  selectHasCard,
   selectCardLastUnauthenticatedReason,
-  selectCardholderAccounts,
   selectCardUserLocation,
   selectCardHomeDataStatus,
   selectMoneyAccountVedaTokenConfig,
@@ -118,22 +145,37 @@ import {
   selectCardProviderUserId,
   selectCardSelectedCountry,
   selectHasCompletedCardMigration,
+  selectIsCardResidencyBlocked,
 } from '../../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { useIsSwapEnabledForPriorityToken } from '../../hooks/useIsSwapEnabledForPriorityToken';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
+import useCreditBalance from '../../hooks/useCreditBalance';
 import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import useImmersveSupportedRegions from '../../hooks/useImmersveSupportedRegions';
 import useCardDetailsToken from '../../hooks/useCardDetailsToken';
 import useCardPinToken from '../../hooks/useCardPinToken';
 import type { UseMoneyAccountCardLinkageReturn } from '../../hooks/useMoneyAccountCardLinkage';
+import { MONEY_HOME_CARD_ORIGIN } from '../../hooks/useCardPostAuthRedirect';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockSetNavigationOptions = jest.fn();
 const mockNavigationDispatch = jest.fn();
 let mockIsFocused = true;
+let mockRouteParams: Record<string, unknown> = {};
+let mockCardNavigationParent:
+  | {
+      getState: () => { routes: { params?: Record<string, unknown> }[] };
+      getParent: () => undefined;
+    }
+  | undefined;
+let mockArrivalOverride: {
+  usesRiveCard: boolean;
+  playReveal: boolean;
+  hasStartedReveal?: boolean;
+} | null = null;
 
 import {
   useFocusEffect,
@@ -152,9 +194,11 @@ jest.mock('@react-navigation/native', () => {
       goBack: mockGoBack,
       setOptions: mockSetNavigationOptions,
       dispatch: mockNavigationDispatch,
+      addListener: jest.fn(() => jest.fn()),
+      getParent: () => mockCardNavigationParent,
     }),
     useRoute: () => ({
-      params: {},
+      params: mockRouteParams,
     }),
     StackActions: {
       replace: jest.fn((routeName: string) => ({
@@ -334,18 +378,118 @@ jest.mock('../../hooks/useImmersveSupportedRegions', () => ({
 }));
 
 const mockEnableCard = jest.fn();
+const mockRecheckProvisioning = jest.fn();
 let mockCanEnableCard = false;
+let mockIsEnableCardPending = false;
 let mockProvisioningView:
   | 'reconciling'
   | 'hidden'
   | 'kyc_under_review'
   | 'provisioning' = 'provisioning';
+let mockIsProvisioningPollActive = false;
+let mockIsSignedOutKycPending = false;
+let mockNetworkTier:
+  | 'NONE'
+  | 'SLOW_CELLULAR'
+  | 'FAST_CELLULAR'
+  | 'WIFI'
+  | null = null;
+let mockHardwareTier: 'LOW' | 'MID' | 'HIGH' | null = null;
+jest.mock('../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockNetworkTier,
+}));
+jest.mock('../../../../../util/deviceCapability', () => ({
+  getHardwareTier: () => mockHardwareTier,
+}));
+jest.mock('./hooks/useSignedOutKycPending', () => ({
+  __esModule: true,
+  default: () => mockIsSignedOutKycPending,
+}));
+
+const mockRefreshRegistrationStatus = jest.fn().mockResolvedValue(undefined);
+const mockUseCardSetupPendingRefresh = jest.fn((_options: unknown) => ({
+  refreshRegistrationStatus: mockRefreshRegistrationStatus,
+}));
+jest.mock('./hooks/useCardSetupPendingRefresh', () => {
+  const actual = jest.requireActual('./hooks/useCardSetupPendingRefresh');
+  const mockedHook = (options: unknown) =>
+    mockUseCardSetupPendingRefresh(options);
+  return {
+    ...actual,
+    __esModule: true,
+    default: mockedHook,
+    useCardSetupPendingRefresh: mockedHook,
+  };
+});
+
 jest.mock('./hooks/useCardEnableCard', () => ({
-  useCardEnableCard: () => ({
+  useCardEnableCard: jest.fn(() => ({
     canEnableCard: mockCanEnableCard,
     enableCard: mockCanEnableCard ? mockEnableCard : null,
     provisioningView: mockProvisioningView,
+    isEnableCardPending: mockIsEnableCardPending,
+    isProvisioningPollActive: mockIsProvisioningPollActive,
+    recheck: mockRecheckProvisioning,
+  })),
+}));
+
+jest.mock('../../../../hooks/useIsGlassSurfaceEnabled', () => ({
+  useIsGlassSurfaceEnabled: () => false,
+}));
+
+const mockUseCardRecentTransactions = jest.fn(
+  (_options?: { enabled?: boolean }) => ({
+    transactions: [],
+    isLoading: false,
+    error: null,
+    refetch: jest.fn(),
   }),
+);
+
+let mockReduceMotion: boolean | null = false;
+jest.mock('../../../Money/hooks/useReduceMotion', () => ({
+  ...jest.requireActual('../../../Money/hooks/useReduceMotion'),
+  useReduceMotionState: () => mockReduceMotion,
+}));
+
+jest.mock('./hooks/useCardArrivalAnimation', () => {
+  const actual = jest.requireActual('./hooks/useCardArrivalAnimation');
+  return {
+    ...actual,
+    useCardArrivalAnimation: (params: unknown) => {
+      if (mockArrivalOverride) {
+        return {
+          usesRiveCard: mockArrivalOverride.usesRiveCard,
+          playReveal: mockArrivalOverride.playReveal,
+          hasStartedReveal:
+            mockArrivalOverride.hasStartedReveal ??
+            mockArrivalOverride.usesRiveCard,
+          revealKey: 1,
+          revealDelayMs: 0,
+          cardStyle: {},
+        };
+      }
+      return actual.useCardArrivalAnimation(params);
+    },
+  };
+});
+
+jest.mock('../../../Money/components/MoneyCardTiltAnimation', () => {
+  const ReactActual = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  const MockTilt = ({ testID }: { testID?: string }) =>
+    ReactActual.createElement(View, { testID });
+  return { __esModule: true, default: MockTilt };
+});
+
+jest.mock('../../hooks/useCardRecentTransactions', () => ({
+  useCardRecentTransactions: (options?: { enabled?: boolean }) =>
+    mockUseCardRecentTransactions(options),
+}));
+
+let mockTransactionHistoryDestination: 'card' | 'money' | null = 'card';
+jest.mock('../../hooks/useCardTransactionHistoryDestination', () => ({
+  useCardTransactionHistoryDestination: () => mockTransactionHistoryDestination,
 }));
 
 jest.mock('../../hooks/useCreditBalance', () => ({
@@ -425,6 +569,7 @@ const createDefaultMoneyAccountCardLinkageMock =
     canLink: false,
     isMoneyAccountLinkingSupported: true,
     isMoneyCardSectionAvailable: true,
+    reportsVerificationStatus: true,
     status: 'idle' as const,
     isLinking: false,
     error: null,
@@ -524,9 +669,40 @@ jest.mock(
   }),
 );
 
+// Mock the design-system BottomSheet: the real sheet does not render its
+// children in the test environment, and the More sheet holds the TOS and
+// Contact support rows.
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  const ReactActual = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  const MockBottomSheet = ReactActual.forwardRef(
+    (
+      props: {
+        children?: React.ReactNode;
+        testID?: string;
+      },
+      ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
+    ) => {
+      const { children, ...rest } = props;
+      ReactActual.useImperativeHandle(ref, () => ({
+        onCloseBottomSheet: (cb?: () => void) => cb?.(),
+        onOpenBottomSheet: jest.fn(),
+      }));
+      return ReactActual.createElement(View, { ...rest }, children);
+    },
+  );
+  return {
+    ...actual,
+    BottomSheet: MockBottomSheet,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
+
 // Mock react-native-device-info
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '1.0.0'),
+  getTotalMemorySync: jest.fn(() => 8 * 1024 * 1024 * 1024),
 }));
 
 // Mock deposit feature flag selectors
@@ -579,13 +755,6 @@ jest.mock('@metamask/bridge-controller', () => ({
   isSolanaChainId: jest.fn(),
 }));
 
-// Mock authentication error utility
-const mockIsAuthenticationError = jest.fn();
-jest.mock('../../util/isAuthenticationError', () => ({
-  isAuthenticationError: (...args: unknown[]) =>
-    mockIsAuthenticationError(...args),
-}));
-
 // Mock card token vault
 const mockRemoveCardBaanxToken = jest.fn();
 jest.mock('../../util/cardTokenVault', () => ({
@@ -619,6 +788,8 @@ jest.mock('../../../Tokens/constants', () => ({
   TOKEN_RATE_UNDEFINED: 'tokenRateUndefined',
 }));
 
+const mockCardControllerState = { isAuthenticated: false };
+
 // Mock Engine properly to match how it's used in the component
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
@@ -637,6 +808,9 @@ jest.mock('../../../../../core/Engine', () => ({
         setSelectedAccount: jest.fn(),
       },
       CardController: {
+        get state() {
+          return mockCardControllerState;
+        },
         validateAndRefreshSession: jest.fn().mockResolvedValue(undefined),
         getCapabilities: jest.fn().mockReturnValue(null),
         logout: jest.fn().mockResolvedValue(undefined),
@@ -650,6 +824,7 @@ jest.mock('../../../../../core/Engine', () => ({
 // Import the Engine to get typed references to the mocked functions
 import Engine from '../../../../../core/Engine';
 import { CardHomeSelectors } from './CardHome.testIds';
+import { MoneyBalanceSummaryTestIds } from '../../../Money/components/MoneyBalanceSummary/MoneyBalanceSummary.testIds';
 import { CARD_SUPPORT_EMAIL } from '../../constants';
 import { isSolanaChainId } from '@metamask/bridge-controller';
 import { CardEntryPoint } from '../../util/metrics';
@@ -681,8 +856,6 @@ const mockSetSelectedAddress = Engine.setSelectedAddress as jest.MockedFunction<
 >;
 const mockGetCapabilities = Engine.context.CardController
   .getCapabilities as jest.Mock;
-const mockCardControllerLogout = Engine.context.CardController
-  .logout as jest.MockedFunction<typeof Engine.context.CardController.logout>;
 const mockClearLastUnauthenticatedReason = Engine.context.CardController
   .clearLastUnauthenticatedReason as jest.MockedFunction<
   typeof Engine.context.CardController.clearLastUnauthenticatedReason
@@ -706,21 +879,20 @@ const BAANX_CAPABILITIES = {
   supportsTransactionHistory: true,
   supportsContactDetails: false,
   supportsMoneyAccountLinking: true,
+  reportsVerificationStatus: true,
 };
 
 const mockIsSolanaChainId = isSolanaChainId as jest.MockedFunction<
   typeof isSolanaChainId
 >;
-const mockShowToast = jest.fn();
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: mockCloseToast,
-  },
-};
-
 jest.mock('../../../../../../locales/i18n', () => ({
+  // MarketingMomentTitle (rendered by the waiting view) subscribes to locale
+  // changes; provide a no-op emitter so the mock stays inert.
+  I18nEvents: {
+    addListener: jest.fn(() => jest.fn()),
+    removeListener: jest.fn(),
+    emit: jest.fn(),
+  },
   strings: (key: string, params?: Record<string, unknown>) => {
     const strings: { [key: string]: string } = {
       'card.card_home.spending_with': 'Spending with',
@@ -733,13 +905,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.try_again': 'Try again',
       'card.card_home.onboarding_token_revoked':
         'We couldn’t continue your Card session. Please log in again.',
-      'card.card_home.logout': 'Logout',
-      'card.card_home.logout_description': 'Logout of your Card account',
-      'card.card_home.logout_confirmation_title': 'Confirm Logout',
-      'card.card_home.logout_confirmation_message':
-        'Are you sure you want to logout?',
-      'card.card_home.logout_confirmation_cancel': 'Cancel',
-      'card.card_home.logout_confirmation_confirm': 'Logout',
       'card.card_home.kyc_status.pending.title': 'Verification in Progress',
       'card.card_home.kyc_status.pending.description':
         'Your identity verification is being processed. This usually takes a few minutes. Please check back shortly to enable your card.',
@@ -766,6 +931,8 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'See your full card number, expiry date, and CVV',
       'card.card_home.manage_card_options.freeze_card': 'Freeze card',
       'card.card_home.manage_card_options.unfreeze_card': 'Unfreeze card',
+      'card.card_home.action_buttons.freeze': 'Freeze',
+      'card.card_home.action_buttons.unfreeze': 'Unfreeze',
       'card.card_home.manage_card_options.freeze_card_description':
         'Temporarily disable your card',
       'card.card_home.manage_card_options.unfreeze_card_description':
@@ -782,6 +949,28 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'Authentication required to resume spending on your card.',
       'card.password_bottomsheet.description_unfreeze':
         'Enter your wallet password to unfreeze your card.',
+      'card.card_home.setup_pending.reviewing.title':
+        "We're reviewing your identity",
+      'card.card_home.setup_pending.reviewing.description':
+        "This can take a little while. We'll update this screen when it's ready.",
+      'card.card_home.setup_pending.creating.title': 'Creating your card',
+      'card.card_home.setup_pending.creating.description':
+        'This only takes a moment.',
+      'card.card_home.setup_pending.checking.title': 'Checking your card',
+      'card.card_home.setup_pending.checking.description':
+        "We'll update this screen when it's ready.",
+      'card.card_home.setup_pending.signed_out_pending.title':
+        'Setting up your card',
+      'card.card_home.setup_pending.signed_out_pending.description':
+        "We'll update this screen when it's ready. You can leave and come back anytime.",
+      'card.card_home.segments.activity': 'Activity',
+      'card.card_home.segments.manage': 'Manage',
+      'card.card_home.recent_activity.see_all': 'See all',
+      'card.card_home.activity_empty_title': 'No transactions yet',
+      'card.card_home.activity_empty_description':
+        'Your card purchases will show here.',
+      'card.card_home.manage_card_options.manage_spending_limit':
+        'Manage limit',
       'card.card_home.manage_card_options.view_pin': 'View PIN',
       'card.card_home.manage_card_options.view_pin_description':
         'View your card PIN securely',
@@ -789,22 +978,25 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'Failed to load PIN. Please try again.',
       'card.password_bottomsheet.description_view_pin':
         'Enter your wallet password to view your card PIN.',
+      'card.card_home.manage_card_options.cashback': 'mUSD back',
       'card.card_home.manage_card_options.cashback_description':
-        'Earn on all spending',
+        'View your balance',
       'card.card_home.manage_card_options.unlink_money_account':
-        'Unlink Money account',
+        'Unlink MetaMask Money',
       'card.card_home.manage_card_options.unlink_money_account_description':
-        'Change your Card funding source',
+        'Stop spending from your Money balance',
       'card.card_home.manage_card_options.unlink_funding_account':
         'Unlink card',
       'card.card_home.manage_card_options.unlink_funding_account_description':
         'Prevent future purchases from {{accountName}}',
       'money.metamask_card.unlink_card_sheet_another_money_account':
-        'another Money account',
+        'another MetaMask Money balance',
       'money.metamask_card.link_title': 'Link card',
       'money.metamask_card.link_card': 'Link card',
       'money.metamask_card.link_subtitle_no_apy':
-        'Spend your balance and earn on purchases.',
+        'Spend your balance while it earns, anywhere Mastercard is accepted.',
+      'card.card_home.manage_card_options.manage_spending_limit_description_remaining':
+        '{{remaining}} {{symbol}} of {{total}} {{symbol}} left',
     };
     const value = strings[key];
     if (value) {
@@ -820,26 +1012,30 @@ jest.mock('../../../../../../locales/i18n', () => ({
           String((params as { accountName?: string }).accountName ?? ''),
         );
       }
+      if (
+        key ===
+          'card.card_home.manage_card_options.manage_spending_limit_description_remaining' &&
+        params &&
+        typeof params === 'object'
+      ) {
+        const limitParams = params as {
+          remaining?: string | number;
+          total?: string | number;
+          symbol?: string;
+        };
+        return value
+          .replaceAll('{{remaining}}', String(limitParams.remaining ?? ''))
+          .replaceAll('{{total}}', String(limitParams.total ?? ''))
+          .replaceAll('{{symbol}}', String(limitParams.symbol ?? ''));
+      }
       return value;
     }
     if (key === 'money.metamask_card.link_subtitle') {
-      return 'Spend your balance and earn on purchases.';
-    }
-    if (key === 'money.metamask_card.link_bullet_cashback') {
-      const percentage = (
-        params as { percentage?: number | string } | undefined
-      )?.percentage;
-      return `Get ${percentage}% mUSD back`;
+      return 'Spend your balance while it earns, anywhere Mastercard is accepted.';
     }
     if (key === 'money.metamask_card.link_bullet_apy') {
       const apy = (params as { apy?: number | string } | undefined)?.apy;
       return `Earn up to ~${apy}% APY`;
-    }
-    if (key === 'card.card_home.manage_card_options.cashback') {
-      const cashbackPercentage = (
-        params as { cashbackPercentage?: number | string } | undefined
-      )?.cashbackPercentage;
-      return `${cashbackPercentage}% mUSD Back`;
     }
     return key;
   },
@@ -882,9 +1078,9 @@ function setupMockSelectors(
     depositActive: boolean;
     depositMinVersion: string;
     chainId: string;
-    cardholderAccounts: string[];
     selectedAccount: typeof mockSelectedInternalAccount;
     isAuthenticated: boolean;
+    hasCard: boolean;
     lastUnauthenticatedReason: 'onboarding_token_revoked' | null;
     userLocation: 'us' | 'international';
     isMetalCardCheckoutEnabled: boolean;
@@ -903,8 +1099,10 @@ function setupMockSelectors(
     activeProviderId: string;
     selectedCountry: string | null;
     isCardIntercomSupportEnabled: boolean;
+    isTravelEnabled: boolean;
     providerUserId: string | null;
     hasCompletedMigration: boolean;
+    isResidencyBlocked: boolean;
   }>,
 ) {
   const defaults = {
@@ -912,9 +1110,9 @@ function setupMockSelectors(
     depositActive: true,
     depositMinVersion: '0.9.0',
     chainId: '0xe708',
-    cardholderAccounts: [mockCurrentAddress],
     selectedAccount: mockSelectedInternalAccount,
-    isAuthenticated: false,
+    isAuthenticated: true,
+    hasCard: true,
     lastUnauthenticatedReason: null,
     userLocation: 'international' as const,
     isMetalCardCheckoutEnabled: true,
@@ -926,11 +1124,14 @@ function setupMockSelectors(
     cardHomeDataStatus: 'success' as const,
     primaryMoneyAccount: { address: mockCurrentAddress },
     vedaConfig: null,
+    currentCurrency: 'usd',
     activeProviderId: 'baanx',
     selectedCountry: null,
     isCardIntercomSupportEnabled: false,
+    isTravelEnabled: true,
     providerUserId: 'cardholder-1',
     hasCompletedMigration: false,
+    isResidencyBlocked: false,
   };
 
   const config = { ...defaults, ...overrides };
@@ -939,11 +1140,12 @@ function setupMockSelectors(
     if (!selector) return [];
 
     if (selector === selectPrivacyMode) return config.privacyMode;
+    if (selector === selectCurrentCurrency) return config.currentCurrency;
     if (selector === selectDepositActiveFlag) return config.depositActive;
     if (selector === selectDepositMinimumVersionFlag)
       return config.depositMinVersion;
-    if (selector === selectCardholderAccounts) return config.cardholderAccounts;
     if (selector === selectIsCardAuthenticated) return config.isAuthenticated;
+    if (selector === selectHasCard) return config.hasCard;
     if (selector === selectCardLastUnauthenticatedReason)
       return config.lastUnauthenticatedReason;
     if (selector === selectCardUserLocation) return config.userLocation;
@@ -956,11 +1158,16 @@ function setupMockSelectors(
       return config.vedaConfig;
     if (selector === selectMetalCardCheckoutFeatureFlag)
       return config.isMetalCardCheckoutEnabled;
+    if (selector === selectApplePayLearnMoreUrl)
+      return 'https://metamask.io/card';
     if (selector === selectCardIntercomSupportEnabled)
       return config.isCardIntercomSupportEnabled;
+    if (selector === selectCardTravelEnabled) return config.isTravelEnabled;
     if (selector === selectCardProviderUserId) return config.providerUserId;
     if (selector === selectHasCompletedCardMigration)
       return config.hasCompletedMigration;
+    if (selector === selectIsCardResidencyBlocked)
+      return config.isResidencyBlocked;
 
     if (selector === selectSelectedInternalAccountByScope)
       return () => config.selectedAccount;
@@ -969,8 +1176,6 @@ function setupMockSelectors(
       typeof selector === 'function' ? selector.toString() : '';
     if (selectorString.includes('selectSelectedInternalAccount'))
       return config.selectedAccount;
-    if (selectorString.includes('selectCardholderAccounts'))
-      return config.cardholderAccounts;
 
     return [];
   });
@@ -1020,6 +1225,7 @@ function setupLoadCardDataMock(
     delegationSettings: Record<string, unknown> | null;
     countryOfResidence: string | null;
     alerts: { type: string; dismissable: boolean }[];
+    tokenBalance: number;
   }>,
 ) {
   const defaults = {
@@ -1029,7 +1235,7 @@ function setupLoadCardDataMock(
     isLoading: false,
     error: null,
     warning: null,
-    isAuthenticated: false,
+    isAuthenticated: true,
     isCardholder: true,
     kycStatus: {
       verificationState: 'VERIFIED' as const,
@@ -1179,8 +1385,8 @@ function setupLoadCardDataMock(
         ...config.priorityToken,
         balanceFiat: '$1,000.00',
         balanceFormatted: '1000.000000 USDC',
-        rawFiatNumber: 1000,
-        rawTokenBalance: 1000,
+        rawFiatNumber: config.tokenBalance ?? 1000,
+        rawTokenBalance: config.tokenBalance ?? 1000,
       }
     : null;
 
@@ -1232,6 +1438,7 @@ function setupLoadCardDataMock(
 function overrideCardHomeDataBalance(
   assetOverrides: Partial<CardFundingTokenWithBalance>,
   once = false,
+  cardOverrides: Record<string, unknown> = {},
 ) {
   const mockReturn = {
     data: {
@@ -1242,6 +1449,7 @@ function overrideCardHomeDataBalance(
         id: 'card-123',
         status: 'ACTIVE',
         lastFour: '1234',
+        ...cardOverrides,
         type: CardType.VIRTUAL,
       },
       account: null,
@@ -1269,15 +1477,31 @@ function overrideCardHomeDataBalance(
   }
 }
 
-const CardHomeWithToast = () => (
-  <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-    <CardHome />
-  </ToastContext.Provider>
-);
+const CardHomeWithToast = () => <CardHome />;
 
 // Helper: Render component with proper wrapper
-function render() {
-  return renderScreen(
+// Terms and Contact support live in the header's More sheet.
+function artHasProp(
+  node: ReactTestInstance,
+  expected: Record<string, unknown>,
+): boolean {
+  const props = node.props as Record<string, unknown>;
+  const matches = Object.entries(expected).every(
+    ([key, value]) => props[key] === value,
+  );
+  if (matches) return true;
+  return node.children.some(
+    (child: ReactTestInstance | string) =>
+      typeof child !== 'string' && artHasProp(child, expected),
+  );
+}
+
+function openMoreSheet() {
+  fireEvent.press(screen.getByTestId(CardHomeSelectors.MORE_BUTTON));
+}
+
+function render(options?: { segment?: 'activity' | 'manage' }) {
+  const view = renderScreen(
     withCardSDK(CardHomeWithToast),
     {
       name: Routes.CARD.HOME,
@@ -1290,6 +1514,27 @@ function render() {
       },
     },
   );
+  if (options?.segment) {
+    const segmentTestId =
+      options.segment === 'manage'
+        ? CardHomeSelectors.MANAGE_SEGMENT
+        : CardHomeSelectors.ACTIVITY_SEGMENT;
+    const expectedTestId =
+      options.segment === 'manage'
+        ? CardHomeSelectors.CHANGE_ASSET_BUTTON
+        : CardHomeSelectors.RECENT_ACTIVITY;
+    const segmentButton = screen.queryByTestId(segmentTestId);
+    if (segmentButton) {
+      fireEvent.press(segmentButton);
+      if (screen.queryByTestId(expectedTestId) == null) {
+        const control = screen.queryByTestId(CardHomeSelectors.HOME_SEGMENTS);
+        if (control) {
+          fireEvent(control, 'onChange', options.segment);
+        }
+      }
+    }
+  }
+  return view;
 }
 
 const authTransitionListeners = new Set<() => void>();
@@ -1303,11 +1548,7 @@ const CardHomeAuthTransitionProbe = () => {
       authTransitionListeners.delete(listener);
     };
   }, []);
-  return (
-    <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-      <CardHome />
-    </ToastContext.Provider>
-  );
+  return <CardHome />;
 };
 
 function renderAuthTransition() {
@@ -1334,18 +1575,46 @@ function renderAuthTransition() {
 
 describe('CardHome Component', () => {
   beforeEach(() => {
+    mockCardControllerState.isAuthenticated = false;
     authTransitionListeners.clear();
     mockIsFocused = true;
+    mockCardNavigationParent = undefined;
+    mockArrivalOverride = null;
+    mockReduceMotion = false;
     mockCanEnableCard = false;
+    mockIsEnableCardPending = false;
+    mockIsSignedOutKycPending = false;
+    mockNetworkTier = null;
+    mockHardwareTier = null;
     mockProvisioningView = 'provisioning';
+    mockIsProvisioningPollActive = false;
+    mockNetworkTier = null;
     mockEnableCard.mockClear();
+    mockUseCardRecentTransactions.mockReturnValue({
+      transactions: [],
+      isLoading: false,
+      error: null,
+      refetch: jest.fn(),
+    });
+    mockTransactionHistoryDestination = 'card';
+    mockRecheckProvisioning.mockClear();
     jest.clearAllMocks();
+    jest.mocked(useCreditBalance).mockReturnValue({
+      wallet: null,
+      creditBalance: '0',
+      creditBalanceNumber: 0,
+      creditCurrency: undefined,
+      creditFiatNumber: undefined,
+      hasCredit: false,
+      isLoading: false,
+      error: null,
+    });
 
     // Mock Alert.alert
     jest
       .spyOn(Alert, 'alert')
       .mockImplementation((_title, _message, buttons) => {
-        // For logout confirmation, immediately call the confirm button's onPress
+        // Immediately confirm the second button of any confirmation alert.
         if (buttons && buttons.length > 1 && buttons[1].onPress) {
           buttons[1].onPress();
         }
@@ -1357,9 +1626,6 @@ describe('CardHome Component', () => {
     mockLogoutFromProvider.mockClear();
     mockSetIsAuthenticated.mockClear();
 
-    // Clear authentication error handling mocks
-    mockIsAuthenticationError.mockClear();
-    mockIsAuthenticationError.mockReturnValue(false); // Default to no auth error
     mockRemoveCardBaanxToken.mockClear();
     mockRemoveCardBaanxToken.mockResolvedValue(undefined);
     mockClearAllCache.mockClear();
@@ -1385,9 +1651,9 @@ describe('CardHome Component', () => {
       methods: [],
     });
     mockSetSelectedAccount.mockClear();
-    mockCardControllerLogout.mockClear();
-    mockCardControllerLogout.mockResolvedValue(undefined);
     mockIsSolanaChainId.mockReturnValue(false);
+
+    mockRouteParams = {};
 
     // Reset freeze hook mock
     mockFreezeMutate.mockClear();
@@ -1507,6 +1773,19 @@ describe('CardHome Component', () => {
     );
   });
 
+  it('rechecks the left-off setup step when Card home regains focus', () => {
+    render();
+
+    expect(jest.mocked(useCardEnableCard)).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        recheckOnFocus: true,
+        kycReviewSelfCheck: true,
+        pollIntervalMs: 5_000,
+      },
+    );
+  });
+
   it('renders card title, action buttons, and manage spending limit item', async () => {
     // Given: default state with priority token
     // When: component renders
@@ -1536,7 +1815,7 @@ describe('CardHome Component', () => {
 
     // Then: should show privacy indicators
     expect(
-      screen.getByTestId(CardHomeSelectors.PRIVACY_TOGGLE_BUTTON),
+      screen.getByTestId(MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE),
     ).toBeOnTheScreen();
     expect(screen.getByText('••••••••••••')).toBeOnTheScreen();
     expect(screen.getByTestId('card-view-title')).toBeOnTheScreen();
@@ -1563,17 +1842,60 @@ describe('CardHome Component', () => {
         routes: [{ name: Routes.CARD.AUTHENTICATION }],
       },
     });
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label: strings('card.card_home.onboarding_token_revoked'),
-          },
-        ],
+        title: strings('card.card_home.onboarding_token_revoked'),
+        severity: 'warning',
+        hasNoTimeout: false,
+        showCloseButton: false,
       }),
     );
     expect(mockClearLastUnauthenticatedReason).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a warning toast once when opened from the already-enabled deeplink', () => {
+    mockRouteParams = { showDeeplinkToast: true };
+    setupMockSelectors({ isAuthenticated: true });
+
+    render();
+
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({
+      title: strings('card.card_button_already_enabled_toast'),
+      severity: 'warning',
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  });
+
+  it.each(['freeze', 'unfreeze'] as const)(
+    'shows a warning toast when %s fails',
+    (action) => {
+      const idle = {
+        isError: false,
+        isPending: false,
+        isSuccess: false,
+        mutate: jest.fn(),
+        data: undefined,
+        error: null,
+      };
+      mockUseCardFreeze.mockReturnValue({
+        freeze: idle,
+        unfreeze: idle,
+        [action]: { ...idle, isError: true, error: new Error('failed') },
+      });
+      setupMockSelectors({ isAuthenticated: true });
+
+      render();
+
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('card.card_home.manage_card_options.freeze_error'),
+        severity: 'warning',
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
+    },
+  );
 
   it('replaces with authentication when the user logs out while Card Home is focused', () => {
     mockIsFocused = true;
@@ -1636,6 +1958,50 @@ describe('CardHome Component', () => {
 
     expect(StackActions.replace).not.toHaveBeenCalled();
     expect(mockNavigationDispatch).not.toHaveBeenCalled();
+  });
+
+  it('keeps postAuthRedirect when a logged-out cardholder is sent to login', () => {
+    mockCardNavigationParent = {
+      getState: () => ({
+        routes: [
+          {
+            params: {
+              postAuthRedirect: MONEY_HOME_CARD_ORIGIN,
+            },
+          },
+        ],
+      }),
+      getParent: () => undefined,
+    };
+    setupMockSelectors({ isAuthenticated: false, hasCard: true });
+
+    render();
+
+    expect(StackActions.replace).toHaveBeenCalledWith(
+      Routes.CARD.AUTHENTICATION,
+      { postAuthRedirect: MONEY_HOME_CARD_ORIGIN },
+    );
+  });
+
+  it.each([true, false])(
+    'stays on Card Home when the controller is signed in before Redux catches up and hasCard is %s',
+    (hasCard) => {
+      mockCardControllerState.isAuthenticated = true;
+      setupMockSelectors({ isAuthenticated: false, hasCard });
+
+      render();
+
+      expect(StackActions.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sends a logged-out user with no card to welcome', () => {
+    setupMockSelectors({ isAuthenticated: false, hasCard: false });
+
+    render();
+
+    expect(StackActions.replace).toHaveBeenCalledWith(Routes.CARD.WELCOME);
+    expect(screen.queryByTestId('card-view-title')).toBeNull();
   });
 
   it('navigates to add funds modal when add funds button is pressed with USDC token', async () => {
@@ -1744,9 +2110,9 @@ describe('CardHome Component', () => {
       expect(
         screen.queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
       ).not.toBeOnTheScreen();
-      expect(screen.getByText('Unlink Money account')).toBeOnTheScreen();
+      expect(screen.getByText('Unlink MetaMask Money')).toBeOnTheScreen();
       expect(
-        screen.getByText('Change your Card funding source'),
+        screen.getByText('Stop spending from your Money balance'),
       ).toBeOnTheScreen();
     });
 
@@ -1935,7 +2301,7 @@ describe('CardHome Component', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
         screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
         params: {
-          fundingSource: 'another Money account',
+          fundingSource: 'another MetaMask Money balance',
           entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
         },
       });
@@ -1986,6 +2352,7 @@ describe('CardHome Component', () => {
     setupLoadCardDataMock({ isAuthenticated: true });
 
     render();
+    openMoreSheet();
 
     const tosItem = screen.getByTestId(CardHomeSelectors.CARD_TOS_ITEM);
     fireEvent.press(tosItem);
@@ -2085,6 +2452,7 @@ describe('CardHome Component', () => {
     setupLoadCardDataMock({ isAuthenticated: true });
 
     render();
+    openMoreSheet();
 
     const contactSupportItem = screen.getByTestId(
       CardHomeSelectors.CONTACT_SUPPORT_ITEM,
@@ -2103,6 +2471,7 @@ describe('CardHome Component', () => {
     setupLoadCardDataMock({ isAuthenticated: true });
 
     render();
+    openMoreSheet();
 
     const contactSupportItem = screen.getByTestId(
       CardHomeSelectors.CONTACT_SUPPORT_ITEM,
@@ -2126,6 +2495,7 @@ describe('CardHome Component', () => {
     setupLoadCardDataMock({ isAuthenticated: true });
 
     render();
+    openMoreSheet();
     mockNavigate.mockClear();
 
     fireEvent.press(screen.getByTestId(CardHomeSelectors.CONTACT_SUPPORT_ITEM));
@@ -2157,6 +2527,7 @@ describe('CardHome Component', () => {
     setupLoadCardDataMock({ isAuthenticated: true });
 
     render();
+    openMoreSheet();
 
     fireEvent.press(screen.getByTestId(CardHomeSelectors.CONTACT_SUPPORT_ITEM));
 
@@ -2177,7 +2548,7 @@ describe('CardHome Component', () => {
     });
 
     it('hides the instructions while push eligibility is loading', () => {
-      mockUsePushProvisioning.mockReturnValueOnce({
+      mockUsePushProvisioning.mockReturnValue({
         initiateProvisioning: mockInitiateProvisioning,
         resetStatus: mockResetProvisioningStatus,
         status: 'idle' as const,
@@ -2395,6 +2766,206 @@ describe('CardHome Component', () => {
     });
   });
 
+  describe('Apple Pay learn more', () => {
+    const originalPlatform = Platform.OS;
+
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: 'ios', writable: true });
+      setupMockSelectors({
+        isAuthenticated: true,
+        activeProviderId: 'baanx',
+      });
+      setupLoadCardDataMock({ isAuthenticated: true });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(Platform, 'OS', {
+        value: originalPlatform,
+        writable: true,
+      });
+    });
+
+    it('drops the learn-more link from the wallet section; the Manage row covers it', () => {
+      mockUsePushProvisioning.mockReturnValueOnce({
+        initiateProvisioning: mockInitiateProvisioning,
+        resetStatus: mockResetProvisioningStatus,
+        status: 'idle' as const,
+        error: null,
+        isProvisioning: false,
+        isSuccess: false,
+        isError: false,
+        isLoading: false,
+        canAddToWallet: true,
+        isCardInWallet: false,
+        pendingVerificationDevices: [],
+        canOpenInWallet: false,
+        openInWallet: mockOpenInWallet,
+      });
+
+      render();
+
+      // The learn-more link is gone from the wallet section (the Manage
+      // list's how-to-use row covers the already-added-card state).
+      expect(
+        screen.queryByTestId(CardHomeSelectors.APPLE_PAY_LEARN_MORE_BUTTON),
+      ).toBeNull();
+    });
+
+    it('hides learn more when the card is already on a device', () => {
+      mockUsePushProvisioning.mockReturnValue({
+        initiateProvisioning: mockInitiateProvisioning,
+        resetStatus: mockResetProvisioningStatus,
+        status: 'idle' as const,
+        error: null,
+        isProvisioning: false,
+        isSuccess: false,
+        isError: false,
+        isLoading: false,
+        canAddToWallet: true,
+        isCardInWallet: true,
+        pendingVerificationDevices: [],
+        canOpenInWallet: true,
+        openInWallet: mockOpenInWallet,
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.APPLE_PAY_LEARN_MORE_BUTTON),
+      ).toBeNull();
+    });
+
+    it('hides learn more when the card cannot be added to Apple Wallet', () => {
+      mockUsePushProvisioning.mockReturnValue({
+        initiateProvisioning: mockInitiateProvisioning,
+        resetStatus: mockResetProvisioningStatus,
+        status: 'idle' as const,
+        error: null,
+        isProvisioning: false,
+        isSuccess: false,
+        isError: false,
+        isLoading: false,
+        canAddToWallet: false,
+        isCardInWallet: false,
+        pendingVerificationDevices: [],
+        canOpenInWallet: false,
+        openInWallet: mockOpenInWallet,
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.APPLE_PAY_LEARN_MORE_BUTTON),
+      ).toBeNull();
+    });
+
+    it('hides learn more on Android even when the card can be added', () => {
+      Object.defineProperty(Platform, 'OS', {
+        value: 'android',
+        writable: true,
+      });
+      mockUsePushProvisioning.mockReturnValue({
+        initiateProvisioning: mockInitiateProvisioning,
+        resetStatus: mockResetProvisioningStatus,
+        status: 'idle' as const,
+        error: null,
+        isProvisioning: false,
+        isSuccess: false,
+        isError: false,
+        isLoading: false,
+        canAddToWallet: true,
+        isCardInWallet: false,
+        pendingVerificationDevices: [],
+        canOpenInWallet: false,
+        openInWallet: mockOpenInWallet,
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.APPLE_PAY_LEARN_MORE_BUTTON),
+      ).toBeNull();
+    });
+  });
+
+  describe('How to use Apple Pay', () => {
+    const originalPlatform = Platform.OS;
+
+    const mockWalletState = ({
+      canAddToWallet,
+      isCardInWallet,
+    }: {
+      canAddToWallet: boolean;
+      isCardInWallet: boolean;
+    }) => {
+      mockUsePushProvisioning.mockReturnValue({
+        initiateProvisioning: mockInitiateProvisioning,
+        resetStatus: mockResetProvisioningStatus,
+        status: 'idle' as const,
+        error: null,
+        isProvisioning: false,
+        isSuccess: false,
+        isError: false,
+        isLoading: false,
+        canAddToWallet,
+        isCardInWallet,
+        pendingVerificationDevices: [],
+        canOpenInWallet: false,
+        openInWallet: mockOpenInWallet,
+      });
+    };
+
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: 'ios', writable: true });
+      setupMockSelectors({
+        isAuthenticated: true,
+        activeProviderId: 'baanx',
+      });
+      setupLoadCardDataMock({ isAuthenticated: true });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(Platform, 'OS', {
+        value: originalPlatform,
+        writable: true,
+      });
+    });
+
+    it('hides the row when the card is still missing from a device', () => {
+      mockWalletState({ canAddToWallet: true, isCardInWallet: true });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.APPLE_PAY_USAGE_ITEM),
+      ).toBeNull();
+    });
+
+    it('opens the usage sheet when the card is on every device', () => {
+      mockWalletState({ canAddToWallet: false, isCardInWallet: true });
+
+      render();
+      mockNavigate.mockClear();
+      fireEvent.press(
+        screen.getByTestId(CardHomeSelectors.APPLE_PAY_USAGE_ITEM),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+        screen: Routes.CARD.MODALS.APPLE_PAY_USAGE,
+      });
+    });
+
+    it('hides the row when the card is on no devices', () => {
+      mockWalletState({ canAddToWallet: true, isCardInWallet: false });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.APPLE_PAY_USAGE_ITEM),
+      ).toBeNull();
+    });
+  });
+
   it('shows the Enable card button for provider pending actions and resumes from it', () => {
     mockCanEnableCard = true;
     mockProvisioningView = 'hidden';
@@ -2416,6 +2987,80 @@ describe('CardHome Component', () => {
     expect(mockEnableCard).toHaveBeenCalledTimes(1);
   });
 
+  it('disables Enable card while the Money account approval is running', () => {
+    mockCanEnableCard = true;
+    mockIsEnableCardPending = true;
+    mockProvisioningView = 'hidden';
+    setupMockSelectors({ isAuthenticated: true, activeProviderId: 'immersve' });
+    setupLoadCardDataMock({
+      isAuthenticated: true,
+      warning: CardStateWarning.NoCard,
+      kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+      hasExternalWallets: true,
+    });
+
+    render();
+
+    expect(
+      screen.getByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
+    ).toBeDisabled();
+  });
+
+  it('shows the card skeleton and disables Enable card while setup is being checked', () => {
+    mockCanEnableCard = true;
+    mockProvisioningView = 'reconciling';
+    setupMockSelectors({ isAuthenticated: true, activeProviderId: 'immersve' });
+    setupLoadCardDataMock({
+      isAuthenticated: true,
+      warning: CardStateWarning.NoCard,
+      kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+      hasExternalWallets: true,
+    });
+
+    render();
+
+    // No card face exists yet, so reconciliation keeps the image skeleton
+    // instead of the virtual freeze animation.
+    expect(screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE)).toBeNull();
+    expect(
+      screen.getByTestId(CardHomeSelectors.CARD_IMAGE_SKELETON),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
+    ).toBeDisabled();
+    expect(screen.queryByTestId('card-provisioning-alert-skeleton')).toBeNull();
+    // The provisioning alert renders nothing while reconciling, so no empty
+    // banner block is left under the header.
+    expect(
+      screen.queryByTestId(CardHomeSelectors.DASHBOARD_BANNERS),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('does not flash the creating copy while an Immersve check is in flight', () => {
+    mockProvisioningView = 'reconciling';
+    setupMockSelectors({ isAuthenticated: true, activeProviderId: 'immersve' });
+    setupLoadCardDataMock({
+      isAuthenticated: true,
+      warning: CardStateWarning.NoCard,
+      alerts: [{ type: 'card_provisioning', dismissable: false }],
+      kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+    });
+
+    render();
+
+    expect(
+      screen.getByTestId(CardHomeSelectors.SETUP_PENDING_STATUS_VIEW),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(CardHomeStatusViewSelectors.TITLE),
+    ).toHaveTextContent(strings('card.card_home.setup_pending.checking.title'));
+    expect(
+      screen.queryByText(
+        strings('card.card_home.setup_pending.creating.title'),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
   it('shows the KYC under review banner without Enable card when KYC is pending', () => {
     mockCanEnableCard = false;
     mockProvisioningView = 'kyc_under_review';
@@ -2429,10 +3074,55 @@ describe('CardHome Component', () => {
 
     render();
 
-    expect(screen.getByTestId('card-message-box')).toBeOnTheScreen();
+    // The waiting view replaces the dashboard; the reviewing copy shows and
+    // no Enable card button or dashboard banner does.
+    expect(
+      screen.getByTestId(CardHomeSelectors.SETUP_PENDING_STATUS_VIEW),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(CardHomeStatusViewSelectors.TITLE),
+    ).toHaveTextContent(
+      strings('card.card_home.setup_pending.reviewing.title'),
+    );
+    expect(screen.queryByTestId('card-message-box')).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
     ).not.toBeOnTheScreen();
+  });
+
+  describe('when card history lives in Money activity', () => {
+    beforeEach(() => {
+      mockTransactionHistoryDestination = 'money';
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+    });
+
+    it('hides the Activity and Manage tabs', () => {
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.HOME_SEGMENTS),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('does not fetch provider transactions', () => {
+      render();
+
+      expect(mockUseCardRecentTransactions).not.toHaveBeenCalledWith({
+        enabled: true,
+      });
+    });
+
+    it('hides the transaction history row', () => {
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   it('shows the Immersve privacy policy and contact support before a card exists', () => {
@@ -2462,6 +3152,7 @@ describe('CardHome Component', () => {
     });
 
     render();
+    openMoreSheet();
 
     expect(useImmersveSupportedRegions).toHaveBeenCalledWith('GB', {
       enabled: true,
@@ -2555,13 +3246,20 @@ describe('CardHome Component', () => {
     expect(screen.getByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeOnTheScreen();
   });
 
+  it('hides the travel item when the travel flag is off', () => {
+    setupMockSelectors({ isAuthenticated: true, isTravelEnabled: false });
+    render();
+
+    expect(screen.queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
+  });
+
   it('toggles privacy mode when privacy toggle button is pressed', async () => {
     // Given: privacy mode is off
     // When: user presses privacy toggle button
     render();
 
     const privacyToggleButton = screen.getByTestId(
-      CardHomeSelectors.PRIVACY_TOGGLE_BUTTON,
+      MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE,
     );
     fireEvent.press(privacyToggleButton);
 
@@ -2612,8 +3310,8 @@ describe('CardHome Component', () => {
     });
   });
 
-  it('shows restricted manage spending limit description when allowance state is limited', () => {
-    // Given: priority token has limited allowance
+  it('shows the remaining spending limit when the allowance is limited', () => {
+    // Given: priority token has a limited allowance with a cap
     const limitedAllowanceToken = {
       ...mockPriorityToken,
       fundingStatus: FundingStatus.Limited,
@@ -2626,11 +3324,9 @@ describe('CardHome Component', () => {
     // When: component renders
     render();
 
-    // Then: restricted spending limit description is shown
+    // Then: the Manage limit row shows the remaining and total amounts
     expect(
-      screen.getByText(
-        'card.card_home.manage_card_options.manage_spending_limit_description_restricted',
-      ),
+      screen.getByText('500000000 USDC of 500000000 USDC left'),
     ).toBeOnTheScreen();
   });
 
@@ -2967,46 +3663,6 @@ describe('CardHome Component', () => {
   });
 
   describe('CARD_HOME_VIEWED state property', () => {
-    it('includes state UNAUTHENTICATED when user is not authenticated', async () => {
-      // Given: user is not authenticated (default beforeEach state)
-      setupLoadCardDataMock({ isAuthenticated: false });
-
-      // When: component renders and fires metrics
-      render();
-      await new Promise((r) => setTimeout(r, 0));
-
-      // Then: state should be UNAUTHENTICATED
-      expect(mockEventBuilder.addProperties).toHaveBeenCalledWith(
-        expect.objectContaining({
-          state: 'UNAUTHENTICATED',
-        }),
-      );
-    });
-
-    it('includes state UNAUTHENTICATED with undefined token fields when no priority token', async () => {
-      // Given: user is not authenticated and has no priority token
-      setupLoadCardDataMock({
-        isAuthenticated: false,
-        priorityToken: null,
-        allTokens: [],
-      });
-
-      // When: component renders and fires metrics
-      render();
-      await new Promise((r) => setTimeout(r, 0));
-
-      // Then: state should be UNAUTHENTICATED with undefined token fields
-      expect(mockEventBuilder.addProperties).toHaveBeenCalledWith(
-        expect.objectContaining({
-          state: 'UNAUTHENTICATED',
-          token_symbol_priority: undefined,
-          token_raw_balance_priority: undefined,
-          token_fiat_balance_priority: undefined,
-          token_chain_id_priority: undefined,
-        }),
-      );
-    });
-
     it('includes state PENDING when kycStatus is PENDING', async () => {
       // Given: user is authenticated with PENDING KYC
       setupLoadCardDataMock({
@@ -3419,23 +4075,6 @@ describe('CardHome Component', () => {
       ).toBeOnTheScreen();
     });
 
-    it('navigates to authentication when change asset pressed and not authenticated', () => {
-      // Given: user is not authenticated
-      setupMockSelectors({ isAuthenticated: false });
-
-      // When: user presses change asset button
-      render();
-      const changeAssetButton = screen.getByTestId(
-        CardHomeSelectors.CHANGE_ASSET_BUTTON,
-      );
-      fireEvent.press(changeAssetButton);
-
-      // Then: should navigate to authentication screen
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.AUTHENTICATION, {
-        showAuthPrompt: true,
-      });
-    });
-
     it('navigates to asset selection modal when change asset pressed and authenticated', () => {
       // Given: user is authenticated
       setupMockSelectors({ isAuthenticated: true });
@@ -3467,115 +4106,6 @@ describe('CardHome Component', () => {
       expect(
         screen.getByTestId(CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM),
       ).toBeOnTheScreen();
-    });
-
-    it('navigates to authentication when manage spending limit pressed and not authenticated', () => {
-      // Given: user is not authenticated
-      setupMockSelectors({ isAuthenticated: false });
-
-      // When: user presses manage spending limit
-      render();
-      const manageSpendingLimitItem = screen.getByTestId(
-        CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM,
-      );
-      fireEvent.press(manageSpendingLimitItem);
-
-      // Then: should navigate to authentication screen
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.AUTHENTICATION, {
-        showAuthPrompt: true,
-      });
-    });
-
-    it('shows logout button when user is authenticated', () => {
-      // Given: user is authenticated
-      setupMockSelectors({ isAuthenticated: true });
-      setupLoadCardDataMock({ isAuthenticated: true });
-
-      // When: component renders
-      render();
-
-      // Then: should show logout button
-      expect(screen.getByText('Logout')).toBeOnTheScreen();
-    });
-
-    it('shows logout confirmation alert when logout button pressed', () => {
-      // Given: user is authenticated
-      setupMockSelectors({ isAuthenticated: true });
-      setupLoadCardDataMock({ isAuthenticated: true });
-
-      render();
-
-      // When: user presses logout button
-      const logoutButton = screen.getByText('Logout');
-      fireEvent.press(logoutButton);
-
-      // Then: should show confirmation alert with correct buttons
-      expect(Alert.alert).toHaveBeenCalledWith(
-        'Confirm Logout',
-        'Are you sure you want to logout?',
-        expect.arrayContaining([
-          expect.objectContaining({ text: 'Cancel', style: 'cancel' }),
-          expect.objectContaining({
-            text: 'Logout',
-            style: 'destructive',
-            onPress: expect.any(Function),
-          }),
-        ]),
-      );
-    });
-
-    it('calls controller logout and navigates back when logout confirmed', async () => {
-      // Given: user is authenticated
-      setupMockSelectors({ isAuthenticated: true });
-      setupLoadCardDataMock({ isAuthenticated: true });
-
-      render();
-
-      // When: user presses logout and confirms the Alert
-      const logoutButton = screen.getByText('Logout');
-      fireEvent.press(logoutButton);
-
-      // Then: should call controller logout and navigate back
-      await waitFor(() => {
-        expect(mockCardControllerLogout).toHaveBeenCalled();
-      });
-      await waitFor(() => {
-        expect(mockGoBack).toHaveBeenCalled();
-      });
-    });
-
-    it('does not logout when alert is cancelled', () => {
-      // Given: user is authenticated and Alert will be cancelled
-      setupMockSelectors({ isAuthenticated: true });
-      setupLoadCardDataMock({ isAuthenticated: true });
-
-      jest
-        .spyOn(Alert, 'alert')
-        .mockImplementation((_title, _message, buttons) => {
-          // Simulate pressing Cancel button (button at index 0)
-          buttons?.[0].onPress?.();
-        });
-
-      render();
-
-      // When: user presses logout but cancels the Alert
-      const logoutButton = screen.getByText('Logout');
-      fireEvent.press(logoutButton);
-
-      // Then: should not call logout or navigate back
-      expect(mockCardControllerLogout).not.toHaveBeenCalled();
-      expect(mockGoBack).not.toHaveBeenCalled();
-    });
-
-    it('does not show logout button when user is not authenticated', () => {
-      // Given: user is not authenticated
-      setupMockSelectors({ isAuthenticated: false });
-
-      // When: component renders
-      render();
-
-      // Then: should not show logout button
-      expect(screen.queryByText('Logout')).not.toBeOnTheScreen();
     });
   });
 
@@ -3693,9 +4223,9 @@ describe('CardHome Component', () => {
         screen.getByTestId(CardHomeSelectors.BALANCE_SKELETON),
       ).toBeOnTheScreen();
 
-      // Add funds button should also show skeleton
+      // The full-screen skeleton also shows the card art placeholder
       expect(
-        screen.getByTestId(CardHomeSelectors.ADD_FUNDS_BUTTON_SKELETON),
+        screen.getByTestId(CardHomeSelectors.CARD_ART_SKELETON),
       ).toBeOnTheScreen();
     });
 
@@ -3715,7 +4245,7 @@ describe('CardHome Component', () => {
         screen.getByTestId(CardHomeSelectors.BALANCE_SKELETON),
       ).toBeOnTheScreen();
       expect(
-        screen.getByTestId(CardHomeSelectors.ADD_FUNDS_BUTTON_SKELETON),
+        screen.getByTestId(CardHomeSelectors.CARD_ART_SKELETON),
       ).toBeOnTheScreen();
     });
 
@@ -3736,30 +4266,6 @@ describe('CardHome Component', () => {
   });
 
   describe('Limited Allowance Warning', () => {
-    it('shows restricted manage spending limit description when not authenticated and allowance is limited', () => {
-      // Given: not authenticated and allowance is limited
-      setupMockSelectors({ isAuthenticated: false });
-      const limitedAllowanceToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
-      };
-      setupLoadCardDataMock({
-        priorityToken: limitedAllowanceToken,
-        allTokens: [limitedAllowanceToken],
-        isAuthenticated: false,
-      });
-
-      // When: component renders
-      render();
-
-      // Then: restricted spending limit description is shown
-      expect(
-        screen.getByText(
-          'card.card_home.manage_card_options.manage_spending_limit_description_restricted',
-        ),
-      ).toBeOnTheScreen();
-    });
-
     it('does not show limited allowance warning when authenticated', () => {
       // Given: authenticated with limited allowance
       setupMockSelectors({ isAuthenticated: true });
@@ -3805,61 +4311,82 @@ describe('CardHome Component', () => {
     });
   });
 
-  describe('SpendingLimitProgressBar', () => {
-    it('renders when authenticated and allowance is limited on EVM chain', () => {
-      // Given: authenticated with limited allowance on EVM chain
-      // originalSpendingCap = 1000 (original cap), spendingCap = 500 (remaining allowance)
-      // consumed = 1000 - 500 = 500
+  describe('Manage limit row', () => {
+    // The progress bar is gone from Card home; the Manage limit row shows
+    // the remaining and total amounts instead.
+    const limitedToken = (overrides: Record<string, unknown> = {}) => ({
+      ...mockPriorityToken,
+      fundingStatus: FundingStatus.Limited,
+      spendingCap: '500',
+      spendableBalance: '500',
+      originalSpendingCap: '1000',
+      caipChainId: 'eip155:59144',
+      ...overrides,
+    });
+
+    it('shows the remaining and total amounts on the Activity segment', () => {
       setupMockSelectors({ isAuthenticated: true });
-      const limitedAllowanceToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
-        spendingCap: '500',
-        spendableBalance: '500',
-        originalSpendingCap: '1000',
-        caipChainId: 'eip155:59144',
-      };
       setupLoadCardDataMock({
-        priorityToken: limitedAllowanceToken,
-        allTokens: [limitedAllowanceToken],
+        priorityToken: limitedToken(),
+        allTokens: [limitedToken()],
         isAuthenticated: true,
         warning: null,
       });
 
-      // When: component renders
-      render();
+      render({ segment: 'activity' });
 
-      // Then: should display spending limit progress bar with consumed/total
-      expect(screen.getByText('Spending Limit')).toBeOnTheScreen();
-      expect(screen.getByText('500/1000 USDC')).toBeOnTheScreen();
+      expect(screen.getByText('500 USDC of 1000 USDC left')).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
+      ).toBeNull();
     });
 
-    it('does not render when not authenticated', () => {
-      // Given: not authenticated with limited allowance
-      setupMockSelectors({ isAuthenticated: false });
-      const limitedAllowanceToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
-        spendingCap: '500',
-        spendableBalance: '500',
-        originalSpendingCap: '1000',
-        caipChainId: 'eip155:59144',
-      };
+    it('shows the remaining and total amounts when the token balance is zero', () => {
+      setupMockSelectors({ isAuthenticated: true });
       setupLoadCardDataMock({
-        priorityToken: limitedAllowanceToken,
-        allTokens: [limitedAllowanceToken],
+        priorityToken: limitedToken(),
+        allTokens: [limitedToken()],
+        isAuthenticated: true,
+        warning: null,
+        tokenBalance: 0,
+      });
+
+      render();
+
+      expect(screen.getByText('500 USDC of 1000 USDC left')).toBeOnTheScreen();
+    });
+
+    it('shows the remaining and total amounts when authenticated and limited', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        priorityToken: limitedToken(),
+        allTokens: [limitedToken()],
+        isAuthenticated: true,
+        warning: null,
+      });
+
+      render();
+
+      expect(screen.getByText('Manage limit')).toBeOnTheScreen();
+      expect(screen.getByText('500 USDC of 1000 USDC left')).toBeOnTheScreen();
+    });
+
+    it('does not show the amounts when not authenticated', () => {
+      setupMockSelectors({ isAuthenticated: false });
+      setupLoadCardDataMock({
+        priorityToken: limitedToken(),
+        allTokens: [limitedToken()],
         isAuthenticated: false,
       });
 
-      // When: component renders
       render();
 
-      // Then: should not display spending limit progress bar
-      expect(screen.queryByText('Spending Limit')).not.toBeOnTheScreen();
+      expect(
+        screen.queryByText('500 USDC of 1000 USDC left'),
+      ).not.toBeOnTheScreen();
     });
 
-    it('does not render when allowance is enabled', () => {
-      // Given: authenticated with enabled allowance (unlimited)
+    it('does not show the amounts when the allowance is enabled', () => {
       setupMockSelectors({ isAuthenticated: true });
       const enabledAllowanceToken = {
         ...mockPriorityToken,
@@ -3874,50 +4401,34 @@ describe('CardHome Component', () => {
         isAuthenticated: true,
       });
 
-      // When: component renders
       render();
 
-      // Then: should not display spending limit progress bar
-      expect(screen.queryByText('Spending Limit')).not.toBeOnTheScreen();
+      expect(
+        screen.queryByText('1000 USDC of 1000 USDC left'),
+      ).not.toBeOnTheScreen();
     });
 
-    it('renders compact "available" indicator for Solana chain assets without originalSpendingCap', () => {
+    it('falls back to the spending cap as the total when no original cap exists', () => {
       setupMockSelectors({ isAuthenticated: true });
-      const limitedSolanaToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
-        spendingCap: '500',
-        spendableBalance: '500',
+      const solanaToken = limitedToken({
         caipChainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
-      };
+        originalSpendingCap: undefined,
+      });
       setupLoadCardDataMock({
-        priorityToken: limitedSolanaToken,
-        allTokens: [limitedSolanaToken],
+        priorityToken: solanaToken,
+        allTokens: [solanaToken],
         isAuthenticated: true,
         warning: null,
       });
 
-      // When: component renders
       render();
 
-      // Then: should display compact spending-limit indicator
-      expect(screen.getByText('Spending Limit')).toBeOnTheScreen();
-      expect(screen.getByText('500 USDC available')).toBeOnTheScreen();
-      expect(screen.queryByText('0/500 USDC')).not.toBeOnTheScreen();
+      expect(screen.getByText('500 USDC of 500 USDC left')).toBeOnTheScreen();
     });
 
-    it('does not render for unsupported tokens (AUSDC, AMUSD)', () => {
-      // Given: authenticated with limited allowance on an unsupported token
+    it('does not show the amounts for unsupported tokens', () => {
       setupMockSelectors({ isAuthenticated: true });
-      const unsupportedToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
-        spendingCap: '500',
-        spendableBalance: '500',
-        originalSpendingCap: '1000',
-        symbol: 'AUSDC',
-        caipChainId: 'eip155:59144',
-      };
+      const unsupportedToken = limitedToken({ symbol: 'AUSDC' });
       setupLoadCardDataMock({
         priorityToken: unsupportedToken,
         allTokens: [unsupportedToken],
@@ -3925,88 +4436,465 @@ describe('CardHome Component', () => {
         warning: null,
       });
 
-      // When: component renders
       render();
 
-      // Then: should not display spending limit progress bar (AUSDC not supported)
-      expect(screen.queryByText('Spending Limit')).not.toBeOnTheScreen();
+      expect(screen.queryByText(/of 1000 \S+ left/)).not.toBeOnTheScreen();
     });
 
-    it('displays correct consumed and total amounts', () => {
-      // Given: authenticated with specific allowance values
-      // originalSpendingCap = 200, spendingCap = 150 (remaining), consumed = 50
+    it('shows the consumed and total amounts', () => {
       setupMockSelectors({ isAuthenticated: true });
-      const limitedAllowanceToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
+      const consumedToken = limitedToken({
         spendingCap: '150',
         spendableBalance: '150',
         originalSpendingCap: '200',
-        symbol: 'USDC',
-        caipChainId: 'eip155:59144',
-      };
+      });
       setupLoadCardDataMock({
-        priorityToken: limitedAllowanceToken,
-        allTokens: [limitedAllowanceToken],
+        priorityToken: consumedToken,
+        allTokens: [consumedToken],
         isAuthenticated: true,
-        warning: null,
       });
 
-      // When: component renders
       render();
 
-      // Then: should display correct consumed amount (50/200)
-      expect(screen.getByText('50/200 USDC')).toBeOnTheScreen();
+      expect(screen.getByText('150 USDC of 200 USDC left')).toBeOnTheScreen();
     });
 
-    it('handles zero remaining allowance (fully consumed)', () => {
-      // Given: authenticated with zero remaining allowance (all spent)
-      // originalSpendingCap = 1000, spendingCap = 0 (all consumed)
+    it('shows zero remaining when the allowance is fully consumed', () => {
       setupMockSelectors({ isAuthenticated: true });
-      const limitedAllowanceToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
+      const fullyConsumedToken = limitedToken({
         spendingCap: '0',
         spendableBalance: '0',
         originalSpendingCap: '1000',
-        caipChainId: 'eip155:59144',
-      };
+      });
       setupLoadCardDataMock({
-        priorityToken: limitedAllowanceToken,
-        allTokens: [limitedAllowanceToken],
+        priorityToken: fullyConsumedToken,
+        allTokens: [fullyConsumedToken],
         isAuthenticated: true,
         warning: null,
       });
 
-      // When: component renders
       render();
 
-      // Then: should display fully consumed allowance
-      expect(screen.getByText('1000/1000 USDC')).toBeOnTheScreen();
+      expect(screen.getByText('0 USDC of 1000 USDC left')).toBeOnTheScreen();
     });
 
-    it('handles undefined allowance values', () => {
+    it('does not show amounts when the allowance values are missing', () => {
       setupMockSelectors({ isAuthenticated: true });
-      const limitedAllowanceToken = {
-        ...mockPriorityToken,
-        fundingStatus: FundingStatus.Limited,
+      const missingToken = limitedToken({
         spendingCap: undefined as unknown as string,
         spendableBalance: undefined as unknown as string,
-        caipChainId: 'eip155:59144',
-      };
+        originalSpendingCap: undefined,
+      });
       setupLoadCardDataMock({
-        priorityToken: limitedAllowanceToken,
-        allTokens: [limitedAllowanceToken],
+        priorityToken: missingToken,
+        allTokens: [missingToken],
         isAuthenticated: true,
         warning: null,
       });
 
-      // When: component renders
       render();
 
-      // Then: should display compact zero-fallback indicator
-      expect(screen.getByText('0 USDC available')).toBeOnTheScreen();
-      expect(screen.queryByText('0/0 USDC')).not.toBeOnTheScreen();
+      expect(screen.queryByText('0 USDC of 0 USDC left')).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('Freeze animation persistence', () => {
+    it('shows the freeze animation for a card that loads already frozen', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.FROZEN },
+      });
+
+      render();
+
+      // The freeze animation renders in place of the static card art
+      // (the CARD_ART wrapper stays, wrapping the animation).
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the freeze card art while the reduce motion setting is unresolved', () => {
+      mockReduceMotion = null;
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the Rive card mounted for a signed-in cardholder with no freeze action', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      // The Rive card stays mounted whenever the signed-in card is shown, so
+      // a later freeze/unfreeze only fires triggers — no swapping layers.
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the animation up after a freeze succeeds while the card is frozen', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.FROZEN },
+      });
+      mockUseCardFreeze.mockReturnValue({
+        freeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: true,
+          mutate: mockFreezeMutate,
+          data: undefined,
+          error: null,
+        },
+        unfreeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: false,
+          mutate: mockUnfreezeMutate,
+          data: undefined,
+          error: null,
+        },
+      });
+      const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+      // A frozen card never schedules the return to static — both mutations
+      // keep isSuccess after they settle, so the timer is keyed off the
+      // card's current state instead.
+      const scheduledTimers = setTimeoutSpy.mock.calls.filter(
+        (call) => call[1] === 4000,
+      );
+      expect(scheduledTimers).toHaveLength(0);
+      setTimeoutSpy.mockRestore();
+    });
+
+    it('schedules the return to static 4s after an unfreeze when the card is not frozen', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+      mockUseCardFreeze.mockReturnValue({
+        freeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: false,
+          mutate: mockFreezeMutate,
+          data: undefined,
+          error: null,
+        },
+        unfreeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: true,
+          mutate: mockUnfreezeMutate,
+          data: undefined,
+          error: null,
+        },
+      });
+      const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+      const scheduledTimers = setTimeoutSpy.mock.calls.filter(
+        (call) => call[1] === 4000,
+      );
+      expect(scheduledTimers).toHaveLength(1);
+      setTimeoutSpy.mockRestore();
+    });
+
+    it('does not schedule the return to static while the card is still frozen', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.FROZEN },
+      });
+      mockUseCardFreeze.mockReturnValue({
+        freeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: false,
+          mutate: mockFreezeMutate,
+          data: undefined,
+          error: null,
+        },
+        unfreeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: true,
+          mutate: mockUnfreezeMutate,
+          data: undefined,
+          error: null,
+        },
+      });
+      const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
+
+      render();
+
+      const scheduledTimers = setTimeoutSpy.mock.calls.filter(
+        (call) => call[1] === 4000,
+      );
+      expect(scheduledTimers).toHaveLength(0);
+      setTimeoutSpy.mockRestore();
+    });
+
+    it('keeps metal card art instead of the virtual freeze animation', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.METAL, status: CardStatus.ACTIVE },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeNull();
+      expect(
+        artHasProp(screen.getByTestId(CardHomeSelectors.CARD_ART), {
+          fill: METAL_CARD_ART_FILL,
+        }),
+      ).toBe(true);
+    });
+
+    it('dims a blocked card instead of playing the freeze animation', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.BLOCKED },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeNull();
+      expect(
+        artHasProp(screen.getByTestId(CardHomeSelectors.CARD_ART), {
+          opacity: 0.5,
+        }),
+      ).toBe(true);
+    });
+
+    it('shows the static card face instead of Rive while offline', () => {
+      mockNetworkTier = 'NONE';
+      mockHardwareTier = null;
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeNull();
+      expect(screen.getByTestId(CardHomeSelectors.CARD_ART)).toBeOnTheScreen();
+    });
+
+    it('shows the static card face on a low-end phone with a slow connection', () => {
+      mockNetworkTier = 'SLOW_CELLULAR';
+      mockHardwareTier = 'LOW';
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeNull();
+    });
+
+    it('keeps the freeze animation on a low-end phone with a fast connection', () => {
+      mockNetworkTier = 'WIFI';
+      mockHardwareTier = 'LOW';
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+    });
+
+    it('plays the arrival reveal instead of the freeze animation', () => {
+      mockArrivalOverride = { usesRiveCard: true, playReveal: true };
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_ARRIVAL_RIVE),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeNull();
+    });
+
+    it('shows the static card image instead of the freeze animation under Reduce Motion', () => {
+      mockReduceMotion = true;
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.FROZEN },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).not.toBeOnTheScreen();
+      expect(screen.getByTestId(CardHomeSelectors.CARD_ART)).toBeOnTheScreen();
+    });
+
+    it('hands the card from the arrival reveal to the freeze animation after a freeze', () => {
+      mockArrivalOverride = { usesRiveCard: true, playReveal: false };
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.FROZEN },
+      });
+      mockUseCardFreeze.mockReturnValue({
+        freeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: true,
+          mutate: mockFreezeMutate,
+          data: undefined,
+          error: null,
+        },
+        unfreeze: {
+          isError: false,
+          isPending: false,
+          isSuccess: false,
+          mutate: mockUnfreezeMutate,
+          data: undefined,
+          error: null,
+        },
+      });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_ARRIVAL_RIVE),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the freeze animation unmounted while card details cover the arrival card', () => {
+      mockArrivalOverride = {
+        usesRiveCard: false,
+        playReveal: false,
+        hasStartedReveal: true,
+      };
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeNull();
+    });
+
+    it('shows the static card face instead of the arrival reveal while offline', () => {
+      mockArrivalOverride = { usesRiveCard: true, playReveal: true };
+      mockNetworkTier = 'NONE';
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({
+        isAuthenticated: true,
+        cardDetails: { type: CardType.VIRTUAL, status: CardStatus.ACTIVE },
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_ARRIVAL_RIVE),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+      ).toBeNull();
+    });
+
+    it('stacks the card art wrapper above the content below so the drips fall over the action buttons', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      // The card art wrapper Box has no testID; walk up from the card art box
+      // to the ancestor carrying the z-20 stacking class. The animation
+      // overlay itself ignores touches (pointerEvents="none"), so the action
+      // buttons below stay tappable.
+      let cardArtWrapper = screen.getByTestId(
+        CardHomeSelectors.CARD_ART,
+      ).parent;
+      while (
+        cardArtWrapper &&
+        StyleSheet.flatten([cardArtWrapper.props.style])?.zIndex !== 20
+      ) {
+        cardArtWrapper = cardArtWrapper.parent;
+      }
+      expect(cardArtWrapper).not.toBeNull();
+    });
+
+    it('keeps every card art wrapper unclipped so the drips can reach the buttons on Android', () => {
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      // Android clips overflow by default, so each view from the card art up
+      // to the z-20 wrapper must be overflow-visible.
+      let node: ReactTestInstance | null = screen.getByTestId(
+        CardHomeSelectors.CARD_ART,
+      );
+      const clipped: unknown[] = [];
+      while (node) {
+        const style = StyleSheet.flatten([node.props.style]);
+        if (typeof node.type === 'string' && style?.overflow !== 'visible') {
+          clipped.push(style);
+        }
+        if (style?.zIndex === 20) {
+          break;
+        }
+        node = node.parent;
+      }
+      expect(node).not.toBeNull();
+      expect(clipped).toEqual([]);
     });
   });
 
@@ -4112,9 +5000,9 @@ describe('CardHome Component', () => {
 
         render();
 
-        // When loading, the button skeleton is shown instead
+        // When loading, the full-screen skeleton is shown instead
         expect(
-          screen.getByTestId(CardHomeSelectors.ADD_FUNDS_BUTTON_SKELETON),
+          screen.getByTestId(CardHomeSelectors.CARD_ART_SKELETON),
         ).toBeOnTheScreen();
         expect(
           screen.queryByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
@@ -4304,7 +5192,7 @@ describe('CardHome Component', () => {
         render();
 
         expect(
-          screen.getByTestId(CardHomeSelectors.ADD_FUNDS_BUTTON_SKELETON),
+          screen.getByTestId(CardHomeSelectors.CARD_ART_SKELETON),
         ).toBeOnTheScreen();
       });
     });
@@ -4344,11 +5232,10 @@ describe('CardHome Component', () => {
         expect(screen.getByTestId('try-again-button')).toBeOnTheScreen();
       });
 
-      it('shows error view for unauthenticated users with error', () => {
+      it('sends a logged-out user to login instead of the error view', () => {
         setupMockSelectors({ isAuthenticated: false });
         setupLoadCardDataMock({
           isAuthenticated: false,
-
           warning: CardStateWarning.NoCard,
           kycStatus: null,
           error: 'KYC fetch failed',
@@ -4357,8 +5244,10 @@ describe('CardHome Component', () => {
 
         render();
 
-        expect(screen.getByText('Unable to load card')).toBeOnTheScreen();
-        expect(screen.getByTestId('try-again-button')).toBeOnTheScreen();
+        expect(screen.queryByText('Unable to load card')).toBeNull();
+        expect(StackActions.replace).toHaveBeenCalledWith(
+          Routes.CARD.AUTHENTICATION,
+        );
       });
 
       it('shows error view when loading with error', () => {
@@ -4478,27 +5367,6 @@ describe('CardHome Component', () => {
     });
 
     describe('KYC Warning Display', () => {
-      it('displays KYC warning for PENDING user without card', () => {
-        // Given: PENDING user without card
-        setupMockSelectors({ isAuthenticated: true });
-        setupLoadCardDataMock({
-          isAuthenticated: true,
-
-          warning: CardStateWarning.NoCard,
-          priorityToken: mockPriorityToken,
-          kycStatus: { verificationState: 'PENDING', userId: 'user-123' },
-          isLoading: false,
-        });
-
-        // When: component renders
-        render();
-
-        // Then: KYC warning is displayed
-        expect(
-          screen.getByText('card.card_home.warnings.kyc_pending.title'),
-        ).toBeOnTheScreen();
-      });
-
       it('displays KYC warning for UNVERIFIED user without card', () => {
         // Given: UNVERIFIED user without card
         setupMockSelectors({ isAuthenticated: true });
@@ -4514,10 +5382,15 @@ describe('CardHome Component', () => {
         // When: component renders
         render();
 
-        // Then: KYC warning is displayed
+        // Then: the waiting view shows with the reviewing copy
         expect(
-          screen.getByText('card.card_home.warnings.kyc_pending.title'),
+          screen.getByTestId(CardHomeSelectors.SETUP_PENDING_STATUS_VIEW),
         ).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(CardHomeStatusViewSelectors.TITLE),
+        ).toHaveTextContent(
+          strings('card.card_home.setup_pending.reviewing.title'),
+        );
       });
 
       it('does not display KYC warning for VERIFIED user', () => {
@@ -4555,17 +5428,285 @@ describe('CardHome Component', () => {
         // When: component renders
         render();
 
-        // Then: no Enable Card button shown, only warning is visible
+        // Then: the waiting view shows — no Enable Card button, no Add funds
         expect(
           screen.queryByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
-        ).toBeNull();
+        ).not.toBeOnTheScreen();
         expect(
           screen.queryByTestId(CardHomeSelectors.ADD_FUNDS_BUTTON),
-        ).toBeNull();
-        // KYC warning is shown
+        ).not.toBeOnTheScreen();
         expect(
-          screen.getByText('card.card_home.warnings.kyc_pending.title'),
-        ).toBeOnTheScreen();
+          screen.getByTestId(CardHomeStatusViewSelectors.TITLE),
+        ).toHaveTextContent(
+          strings('card.card_home.setup_pending.reviewing.title'),
+        );
+      });
+    });
+
+    describe('Signed out while identity is in review', () => {
+      it('does not show the pending banner when signed out and not in review', () => {
+        setupMockSelectors({ isAuthenticated: false });
+
+        render();
+
+        expect(
+          screen.queryByText('card.card_home.warnings.kyc_pending.title'),
+        ).toBeNull();
+        expect(screen.queryByTestId(CardHomeSelectors.CARD_ART)).toBeNull();
+        expect(StackActions.replace).toHaveBeenCalledWith(
+          Routes.CARD.AUTHENTICATION,
+        );
+      });
+    });
+
+    describe('Setup pending re-check cadence', () => {
+      // Server shape for A07/A08: alert, no card, no actions.
+      const setupPendingAlert = (
+        alertType: 'kyc_pending' | 'card_provisioning',
+      ) => {
+        setupMockSelectors({ isAuthenticated: true });
+        if (alertType === 'kyc_pending') {
+          setupLoadCardDataMock({
+            isAuthenticated: true,
+            warning: CardStateWarning.NoCard,
+            kycStatus: { verificationState: 'PENDING', userId: 'user-123' },
+            isLoading: false,
+          });
+          return;
+        }
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+          warning: CardStateWarning.NoCard,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+          hasExternalWallets: true,
+        });
+      };
+
+      it('polls faster while the card is being created (A08)', () => {
+        mockProvisioningView = 'provisioning';
+        setupPendingAlert('card_provisioning');
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            isPending: true,
+            isAuthenticated: true,
+            pollIntervalMs: CARD_SETUP_CREATING_POLL_MS,
+            suspendSignedInPoll: false,
+          }),
+        );
+      });
+
+      it('does not poll while the network tier is offline', () => {
+        mockNetworkTier = 'NONE';
+        setupPendingAlert('kyc_pending');
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            isPending: true,
+            pollIntervalMs: null,
+          }),
+        );
+      });
+
+      it('uses the rare cadence on a slow cellular link while creating', () => {
+        mockNetworkTier = 'SLOW_CELLULAR';
+        mockProvisioningView = 'provisioning';
+        setupPendingAlert('card_provisioning');
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            pollIntervalMs: CARD_SETUP_PENDING_POLL_MS,
+          }),
+        );
+      });
+
+      it('does not stack a second poll on Immersve’s provisioning interval', () => {
+        mockIsProvisioningPollActive = true;
+        mockProvisioningView = 'provisioning';
+        setupPendingAlert('card_provisioning');
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            isPending: true,
+            suspendSignedInPoll: true,
+          }),
+        );
+      });
+
+      it('polls the slow cadence while identity is in review (A07)', () => {
+        setupPendingAlert('kyc_pending');
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            isPending: true,
+            isAuthenticated: true,
+            pollIntervalMs: CARD_SETUP_PENDING_POLL_MS,
+          }),
+        );
+      });
+
+      it('polls the slow cadence while the Immersve review is up', () => {
+        mockCanEnableCard = false;
+        mockProvisioningView = 'kyc_under_review';
+        setupMockSelectors({
+          isAuthenticated: true,
+          activeProviderId: 'immersve',
+        });
+        setupPendingAlert('card_provisioning');
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            isPending: true,
+            isAuthenticated: true,
+            pollIntervalMs: CARD_SETUP_PENDING_POLL_MS,
+          }),
+        );
+      });
+
+      it('leaves the refresh off for a ready card', () => {
+        setupMockSelectors({ isAuthenticated: true });
+        setupLoadCardDataMock({ isAuthenticated: true });
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({ isPending: false }),
+        );
+      });
+
+      it('keeps the refresh off while an actionable step owns the screen (A06)', () => {
+        mockCanEnableCard = true;
+        mockProvisioningView = 'hidden';
+        setupMockSelectors({ isAuthenticated: true });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+          warning: CardStateWarning.NoCard,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+          hasExternalWallets: true,
+        });
+
+        render();
+
+        expect(mockUseCardSetupPendingRefresh).toHaveBeenLastCalledWith(
+          expect.objectContaining({ isPending: false }),
+        );
+      });
+    });
+
+    describe('Waiting re-checks on pull to refresh', () => {
+      // The waiting view hands RefreshControl a void wrapper, so awaiting
+      // onRefresh does not wait for the refresh; wait for it to settle.
+      const pullToRefresh = async () => {
+        const refreshControl = screen.UNSAFE_getByType(RefreshControl);
+        await act(async () => {
+          await refreshControl.props.onRefresh();
+        });
+        await waitFor(() =>
+          expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(
+            false,
+          ),
+        );
+      };
+
+      it('re-checks a card that is still being created', async () => {
+        mockCanEnableCard = false;
+        mockProvisioningView = 'provisioning';
+        setupMockSelectors({
+          isAuthenticated: true,
+          activeProviderId: 'immersve',
+        });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+          warning: CardStateWarning.NoCard,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+          hasExternalWallets: true,
+        });
+
+        render();
+        await pullToRefresh();
+
+        expect(mockRecheckProvisioning).toHaveBeenCalledTimes(1);
+        expect(mockRefetchAllData).toHaveBeenCalled();
+      });
+
+      it('re-checks the Immersve review and the data when signed in', async () => {
+        mockCanEnableCard = false;
+        mockProvisioningView = 'kyc_under_review';
+        setupMockSelectors({
+          isAuthenticated: true,
+          activeProviderId: 'immersve',
+        });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+          warning: CardStateWarning.NoCard,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+          hasExternalWallets: true,
+        });
+
+        render();
+        await pullToRefresh();
+
+        // Both things the review waits on: the provisioning reconcile and
+        // fresh card home data.
+        expect(mockRecheckProvisioning).toHaveBeenCalledTimes(1);
+        expect(mockRefetchAllData).toHaveBeenCalled();
+      });
+
+      it('does not re-check the reconcile while it is reconciling', async () => {
+        mockCanEnableCard = false;
+        mockProvisioningView = 'reconciling';
+        setupMockSelectors({
+          isAuthenticated: true,
+          activeProviderId: 'immersve',
+        });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+          warning: CardStateWarning.NoCard,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+          hasExternalWallets: true,
+        });
+
+        render();
+        await pullToRefresh();
+
+        // The check is already in flight; only the data refresh runs.
+        expect(mockRecheckProvisioning).not.toHaveBeenCalled();
+        expect(mockRefetchAllData).toHaveBeenCalled();
+      });
+
+      it('re-checks registration status instead of card data when signed out and pending', async () => {
+        mockIsSignedOutKycPending = true;
+        setupMockSelectors({ isAuthenticated: false });
+
+        render();
+        await pullToRefresh();
+
+        expect(mockRefreshRegistrationStatus).toHaveBeenCalledTimes(1);
+        expect(mockRefetchAllData).not.toHaveBeenCalled();
+      });
+
+      it('keeps refreshing card data for a ready card', async () => {
+        setupMockSelectors({ isAuthenticated: true });
+        setupLoadCardDataMock({ isAuthenticated: true });
+
+        render();
+        await pullToRefresh();
+
+        expect(mockRefetchAllData).toHaveBeenCalled();
+        expect(mockRecheckProvisioning).not.toHaveBeenCalled();
+        expect(mockRefreshRegistrationStatus).not.toHaveBeenCalled();
       });
     });
 
@@ -4661,25 +5802,6 @@ describe('CardHome Component', () => {
         mockReauthenticate.mockClear();
         // Default: biometric authentication succeeds
         mockReauthenticate.mockResolvedValue(undefined);
-      });
-
-      it('shows card details button as teaser when user is not authenticated', () => {
-        // Given: User is not authenticated
-        setupMockSelectors({ isAuthenticated: false });
-        setupLoadCardDataMock({
-          isAuthenticated: false,
-
-          cardDetails: { type: CardType.VIRTUAL },
-          isLoading: false,
-        });
-
-        // When: component renders
-        render();
-
-        // Then: card details button is shown as a teaser option
-        expect(
-          screen.getByTestId(CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON),
-        ).toBeOnTheScreen();
       });
 
       it('does not show card details button when user has no card', () => {
@@ -4848,8 +5970,8 @@ describe('CardHome Component', () => {
         });
       });
 
-      it('clears image and shows error when image fails to load', async () => {
-        // Given: Authenticated user with card and image URL returned (image loading)
+      it('shows the revealed card details over the still-mounted, hidden Rive card', () => {
+        // Given: Authenticated user with card and image URL returned (details showing)
         setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
           isAuthenticated: true,
@@ -4870,15 +5992,149 @@ describe('CardHome Component', () => {
           clearImageUrl: mockClearCardDetailsImageUrl,
         });
 
-        // When: component renders and image fails to load
         render();
-        const image = screen.getByTestId(CardHomeSelectors.CARD_DETAILS_IMAGE);
-        fireEvent(image, 'error');
 
-        // Then: clearImageUrl is called to reset the state
-        await waitFor(() => {
-          expect(mockClearCardDetailsImageUrl).toHaveBeenCalled();
+        // The details render on top of the card art while it is revealed.
+        expect(
+          screen.getByTestId(CardHomeSelectors.CARD_DETAILS_IMAGE),
+        ).toBeOnTheScreen();
+        // The Rive card is never unmounted — it is only hidden while the
+        // details are up, so a later freeze never replays its first frame.
+        expect(
+          screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+        ).toBeOnTheScreen();
+        expect(
+          StyleSheet.flatten([
+            screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE_WRAPPER).props
+              .style,
+          ])?.opacity,
+        ).toBe(0);
+      });
+
+      it('returns to the Rive card when the details are hidden', () => {
+        // Given: Authenticated user with the details currently revealed
+        setupMockSelectors({ isAuthenticated: true });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+
+          cardDetails: { type: CardType.VIRTUAL },
+          isLoading: false,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
         });
+
+        let tokenState: {
+          imageUrl: string | null;
+          [key: string]: unknown;
+        } = {
+          fetchCardDetailsToken: mockFetchCardDetailsToken,
+          isLoading: false,
+          isImageLoading: false,
+          onImageLoad: mockOnCardDetailsImageLoad,
+          error: null,
+          imageUrl: 'https://example.com/image',
+          clearImageUrl: mockClearCardDetailsImageUrl,
+        };
+        mockClearCardDetailsImageUrl.mockImplementation(() => {
+          tokenState = { ...tokenState, imageUrl: null };
+        });
+        (useCardDetailsToken as jest.Mock).mockImplementation(() => tokenState);
+
+        const view = renderAuthTransition();
+
+        expect(
+          screen.getByTestId(CardHomeSelectors.CARD_DETAILS_IMAGE),
+        ).toBeOnTheScreen();
+
+        // When: the details toggle is pressed (hide)
+        fireEvent.press(
+          screen.getByTestId(CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON),
+        );
+
+        // Then: the details swap out and the Rive card is visible again
+        view.update();
+        expect(
+          screen.queryByTestId(CardHomeSelectors.CARD_DETAILS_IMAGE),
+        ).toBeNull();
+        expect(
+          screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+        ).toBeOnTheScreen();
+        expect(
+          StyleSheet.flatten([
+            screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE_WRAPPER).props
+              .style,
+          ])?.opacity,
+        ).toBeUndefined();
+      });
+
+      it('closes the revealed details as soon as a freeze starts', () => {
+        // Given: Authenticated user with the details currently revealed
+        setupMockSelectors({ isAuthenticated: true });
+        setupLoadCardDataMock({
+          isAuthenticated: true,
+
+          cardDetails: { type: CardType.VIRTUAL },
+          isLoading: false,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
+        });
+
+        let tokenState: {
+          imageUrl: string | null;
+          [key: string]: unknown;
+        } = {
+          fetchCardDetailsToken: mockFetchCardDetailsToken,
+          isLoading: false,
+          isImageLoading: false,
+          onImageLoad: mockOnCardDetailsImageLoad,
+          error: null,
+          imageUrl: 'https://example.com/image',
+          clearImageUrl: mockClearCardDetailsImageUrl,
+        };
+        mockClearCardDetailsImageUrl.mockImplementation(() => {
+          tokenState = { ...tokenState, imageUrl: null };
+        });
+        (useCardDetailsToken as jest.Mock).mockImplementation(() => tokenState);
+
+        const view = renderAuthTransition();
+
+        expect(
+          screen.getByTestId(CardHomeSelectors.CARD_DETAILS_IMAGE),
+        ).toBeOnTheScreen();
+
+        // When: a freeze starts while the details are open
+        mockUseCardFreeze.mockReturnValue({
+          freeze: {
+            isError: false,
+            isPending: true,
+            isSuccess: false,
+            mutate: mockFreezeMutate,
+            data: undefined,
+            error: null,
+          },
+          unfreeze: {
+            isError: false,
+            isPending: false,
+            isSuccess: false,
+            mutate: mockUnfreezeMutate,
+            data: undefined,
+            error: null,
+          },
+        });
+        view.update();
+        view.update();
+
+        // Then: the details are gone and the freeze animation shows
+        expect(
+          screen.queryByTestId(CardHomeSelectors.CARD_DETAILS_IMAGE),
+        ).toBeNull();
+        expect(
+          screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE),
+        ).toBeOnTheScreen();
+        expect(
+          StyleSheet.flatten([
+            screen.getByTestId(CardHomeSelectors.CARD_FREEZE_RIVE_WRAPPER).props
+              .style,
+          ])?.opacity,
+        ).toBeUndefined();
       });
 
       describe('Biometric Authentication', () => {
@@ -4997,25 +6253,6 @@ describe('CardHome Component', () => {
         mockReauthenticate.mockClear();
         mockReauthenticate.mockResolvedValue(undefined);
         mockGetCapabilities.mockReturnValue({ supportsPinView: true });
-      });
-
-      it('shows view pin button as teaser when user is not authenticated', () => {
-        // Given: User is not authenticated but capabilities support PIN view
-        setupMockSelectors({ isAuthenticated: false });
-        setupLoadCardDataMock({
-          isAuthenticated: false,
-
-          cardDetails: { type: CardType.VIRTUAL },
-          isLoading: false,
-        });
-
-        // When: component renders
-        render();
-
-        // Then: view pin button is shown as a teaser option
-        expect(
-          screen.getByTestId(CardHomeSelectors.VIEW_PIN_BUTTON),
-        ).toBeOnTheScreen();
       });
 
       it('does not show view pin button when user has no card', () => {
@@ -5295,7 +6532,7 @@ describe('CardHome Component', () => {
     });
   });
 
-  describe('Freeze Card Toggle', () => {
+  describe('Freeze button', () => {
     const freezableCardDetails = {
       type: CardType.VIRTUAL,
       id: 'card-123',
@@ -5314,7 +6551,7 @@ describe('CardHome Component', () => {
     });
 
     describe('Visibility', () => {
-      it('shows freeze toggle when authenticated with a freezable active card', () => {
+      it('shows freeze button when authenticated with a freezable active card', () => {
         setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
           isAuthenticated: true,
@@ -5327,24 +6564,39 @@ describe('CardHome Component', () => {
         render();
 
         expect(
-          screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
+          screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON),
         ).toBeOnTheScreen();
       });
 
-      it('shows freeze toggle as teaser when user is not authenticated', () => {
-        setupMockSelectors({ isAuthenticated: false });
+      it('disables the freeze toggle while card details are loading', () => {
+        setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
-          isAuthenticated: false,
-
+          isAuthenticated: true,
           cardDetails: freezableCardDetails,
           isLoading: false,
+          kycStatus: { verificationState: 'VERIFIED', userId: 'user-123' },
         });
+        const defaultTokenState = (
+          useCardDetailsToken as jest.Mock
+        ).getMockImplementation();
+        (useCardDetailsToken as jest.Mock).mockImplementation(() => ({
+          fetchCardDetailsToken: mockFetchCardDetailsToken,
+          isLoading: true,
+          isImageLoading: false,
+          onImageLoad: mockOnCardDetailsImageLoad,
+          error: null,
+          imageUrl: null,
+          clearImageUrl: mockClearCardDetailsImageUrl,
+        }));
 
         render();
 
         expect(
-          screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
-        ).toBeOnTheScreen();
+          screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON),
+        ).toBeDisabled();
+        (useCardDetailsToken as jest.Mock).mockImplementation(
+          defaultTokenState,
+        );
       });
 
       it('does not show freeze toggle when card is not freezable', () => {
@@ -5360,11 +6612,11 @@ describe('CardHome Component', () => {
         render();
 
         expect(
-          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
+          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON),
         ).toBeNull();
       });
 
-      it('does not show freeze toggle when card is blocked', () => {
+      it('does not show freeze button when card is blocked', () => {
         setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
           isAuthenticated: true,
@@ -5380,11 +6632,11 @@ describe('CardHome Component', () => {
         render();
 
         expect(
-          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
+          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON),
         ).toBeNull();
       });
 
-      it('does not show freeze toggle while loading', () => {
+      it('does not show freeze button while loading', () => {
         setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
           isAuthenticated: true,
@@ -5396,11 +6648,11 @@ describe('CardHome Component', () => {
         render();
 
         expect(
-          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
+          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON),
         ).toBeNull();
       });
 
-      it('does not show freeze toggle when cardDetails is null', () => {
+      it('does not show freeze button when cardDetails is null', () => {
         setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
           isAuthenticated: true,
@@ -5413,7 +6665,7 @@ describe('CardHome Component', () => {
         render();
 
         expect(
-          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
+          screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON),
         ).toBeNull();
       });
     });
@@ -5474,8 +6726,8 @@ describe('CardHome Component', () => {
 
         render();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', true);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockFreezeMutate).toHaveBeenCalledTimes(1);
@@ -5518,8 +6770,8 @@ describe('CardHome Component', () => {
         mockEventBuilder.addProperties.mockClear();
         mockCreateEventBuilder.mockReturnValue(mockEventBuilder);
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', true);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockTrackEvent).toHaveBeenCalledTimes(1);
@@ -5566,8 +6818,8 @@ describe('CardHome Component', () => {
         render();
         mockTrackEvent.mockClear();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', true);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockFreezeMutate).toHaveBeenCalledTimes(1);
@@ -5625,8 +6877,8 @@ describe('CardHome Component', () => {
 
         render();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockReauthenticate).toHaveBeenCalledTimes(1);
@@ -5655,8 +6907,8 @@ describe('CardHome Component', () => {
 
         render();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockReauthenticate).toHaveBeenCalledTimes(1);
@@ -5685,8 +6937,8 @@ describe('CardHome Component', () => {
 
         render();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockReauthenticate).toHaveBeenCalledTimes(1);
@@ -5727,8 +6979,8 @@ describe('CardHome Component', () => {
 
         render();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockReauthenticate).toHaveBeenCalledTimes(1);
@@ -5757,8 +7009,8 @@ describe('CardHome Component', () => {
         mockEventBuilder.addProperties.mockClear();
         mockCreateEventBuilder.mockReturnValue(mockEventBuilder);
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockTrackEvent).toHaveBeenCalledTimes(1);
@@ -5791,8 +7043,8 @@ describe('CardHome Component', () => {
         render();
         mockTrackEvent.mockClear();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockUnfreezeMutate).toHaveBeenCalledTimes(1);
@@ -5825,8 +7077,8 @@ describe('CardHome Component', () => {
         mockEventBuilder.addProperties.mockClear();
         mockCreateEventBuilder.mockReturnValue(mockEventBuilder);
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockNavigate).toHaveBeenCalledWith(
@@ -5880,8 +7132,8 @@ describe('CardHome Component', () => {
         render();
         mockTrackEvent.mockClear();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
-        fireEvent(toggle, 'valueChange', false);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
+        fireEvent.press(toggle);
 
         await waitFor(() => {
           expect(mockNavigate).toHaveBeenCalledWith(
@@ -5911,7 +7163,7 @@ describe('CardHome Component', () => {
     });
 
     describe('Display state', () => {
-      it('shows "Freeze card" title and description when card is active', () => {
+      it('shows the Freeze tile when card is active', () => {
         setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
           isAuthenticated: true,
@@ -5942,13 +7194,11 @@ describe('CardHome Component', () => {
 
         render();
 
-        expect(screen.getByText('Freeze card')).toBeOnTheScreen();
-        expect(
-          screen.getByText('Temporarily disable your card'),
-        ).toBeOnTheScreen();
+        // The freeze action's label now lives on the quick-action tile.
+        expect(screen.getByText('Freeze')).toBeOnTheScreen();
       });
 
-      it('shows "Unfreeze card" title and description when card is frozen', () => {
+      it('shows the Unfreeze tile when card is frozen', () => {
         setupMockSelectors({ isAuthenticated: true });
         setupLoadCardDataMock({
           isAuthenticated: true,
@@ -5982,10 +7232,8 @@ describe('CardHome Component', () => {
 
         render();
 
-        expect(screen.getByText('Unfreeze card')).toBeOnTheScreen();
-        expect(
-          screen.getByText('Reactivate your card to resume transactions'),
-        ).toBeOnTheScreen();
+        // The unfreeze action's label now lives on the quick-action tile.
+        expect(screen.getByText('Unfreeze')).toBeOnTheScreen();
       });
 
       it('shows switch as disabled while toggling', () => {
@@ -6019,7 +7267,7 @@ describe('CardHome Component', () => {
 
         render();
 
-        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE);
+        const toggle = screen.getByTestId(CardHomeSelectors.FREEZE_CARD_BUTTON);
         expect(
           toggle.props.accessibilityState?.disabled ?? toggle.props.disabled,
         ).toBe(true);
@@ -6754,28 +8002,6 @@ describe('CardHome Component', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows cashback item as teaser when user is not authenticated', () => {
-      // Given: unauthenticated cardholder
-      setupMockSelectors({
-        isAuthenticated: false,
-        userLocation: 'international',
-      });
-      setupLoadCardDataMock({
-        isAuthenticated: false,
-
-        cardDetails: { type: CardType.VIRTUAL },
-        isLoading: false,
-      });
-
-      // When: component renders
-      render();
-
-      // Then: cashback item is rendered as a teaser
-      expect(
-        screen.getByTestId(CardHomeSelectors.CASHBACK_ITEM),
-      ).toBeOnTheScreen();
-    });
-
     it('hides cashback item when KYC is not verified', () => {
       // Given: authenticated international user with pending KYC
       setupMockSelectors({
@@ -6799,7 +8025,7 @@ describe('CardHome Component', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows standard cashback title for virtual card', () => {
+    it('shows the cashback row without a rate for a virtual card', () => {
       // Given: authenticated international user with virtual card
       setupMockSelectors({
         isAuthenticated: true,
@@ -6816,11 +8042,13 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: standard 1% title is shown
-      expect(screen.getByText('1% mUSD Back')).toBeOnTheScreen();
+      // Then: the row names the balance and does not promise a rate
+      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
+      expect(screen.getByText('View your balance')).toBeOnTheScreen();
+      expect(screen.queryByText('1% mUSD Back')).not.toBeOnTheScreen();
     });
 
-    it('shows metal cashback title for metal card', () => {
+    it('shows the cashback row without a metal rate', () => {
       // Given: authenticated international user with metal card
       setupMockSelectors({
         isAuthenticated: true,
@@ -6837,8 +8065,9 @@ describe('CardHome Component', () => {
       // When: component renders
       render();
 
-      // Then: metal 3% title is shown
-      expect(screen.getByText('3% mUSD Back')).toBeOnTheScreen();
+      // Then: metal cards do not advertise a higher mUSD back rate
+      expect(screen.getByText('mUSD back')).toBeOnTheScreen();
+      expect(screen.queryByText('3% mUSD Back')).not.toBeOnTheScreen();
     });
 
     it('navigates to cashback screen on press', () => {
@@ -7199,12 +8428,16 @@ describe('CardHome Component', () => {
 
     it('hides all manage options except Change asset when priority token balance is zero', () => {
       setupLoadCardDataMock({ isAuthenticated: true });
-      overrideCardHomeDataBalance({
-        rawTokenBalance: 0,
-        rawFiatNumber: 0,
-        balanceFiat: '$0.00',
-        balanceFormatted: '0.000000 USDC',
-      });
+      overrideCardHomeDataBalance(
+        {
+          rawTokenBalance: 0,
+          rawFiatNumber: 0,
+          balanceFiat: '$0.00',
+          balanceFormatted: '0.000000 USDC',
+        },
+        false,
+        { type: CardType.VIRTUAL, isFreezable: true },
+      );
 
       render();
 
@@ -7212,12 +8445,6 @@ describe('CardHome Component', () => {
         screen.getByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
       ).toBeOnTheScreen();
 
-      expect(
-        screen.queryByTestId(CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON),
-      ).toBeNull();
-      expect(
-        screen.queryByTestId(CardHomeSelectors.VIEW_PIN_BUTTON),
-      ).toBeNull();
       expect(
         screen.queryByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
       ).toBeNull();
@@ -7227,6 +8454,32 @@ describe('CardHome Component', () => {
       expect(screen.queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
       expect(screen.queryByTestId(CardHomeSelectors.TRAVEL_ITEM)).toBeNull();
     });
+
+    it.each([
+      CardHomeSelectors.ADD_FUNDS_BUTTON,
+      CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON,
+      CardHomeSelectors.VIEW_PIN_BUTTON,
+      CardHomeSelectors.FREEZE_CARD_BUTTON,
+    ])(
+      'keeps the %s quick action visible and enabled at a $0.00 balance',
+      (testId) => {
+        setupLoadCardDataMock({ isAuthenticated: true });
+        overrideCardHomeDataBalance(
+          {
+            rawTokenBalance: 0,
+            rawFiatNumber: 0,
+            balanceFiat: '$0.00',
+            balanceFormatted: '0.000000 USDC',
+          },
+          false,
+          { type: CardType.VIRTUAL, isFreezable: true },
+        );
+
+        render();
+
+        expect(screen.getByTestId(testId)).toBeEnabled();
+      },
+    );
 
     it('shows all manage options when priority token balance is positive', () => {
       setupLoadCardDataMock({ isAuthenticated: true });
@@ -7251,152 +8504,6 @@ describe('CardHome Component', () => {
       expect(
         screen.getByTestId(CardHomeSelectors.TRAVEL_ITEM),
       ).toBeOnTheScreen();
-    });
-
-    it('still shows teaser options for unauthenticated users regardless of balance', () => {
-      setupMockSelectors({ isAuthenticated: false });
-      setupLoadCardDataMock({ isAuthenticated: false });
-
-      render();
-
-      expect(
-        screen.getByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON),
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(CardHomeSelectors.VIEW_PIN_BUTTON),
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
-      ).toBeOnTheScreen();
-    });
-  });
-
-  describe('Unauthenticated cardholder teaser options', () => {
-    beforeEach(() => {
-      setupMockSelectors({ isAuthenticated: false });
-      mockGetCapabilities.mockReturnValue(BAANX_CAPABILITIES);
-    });
-
-    it('shows view card details as teaser when unauthenticated', () => {
-      render();
-      expect(
-        screen.getByTestId(CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON),
-      ).toBeOnTheScreen();
-    });
-
-    it('shows view pin as teaser when unauthenticated', () => {
-      render();
-      expect(
-        screen.getByTestId(CardHomeSelectors.VIEW_PIN_BUTTON),
-      ).toBeOnTheScreen();
-    });
-
-    it('shows freeze card as teaser when unauthenticated', () => {
-      render();
-      expect(
-        screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
-      ).toBeOnTheScreen();
-    });
-
-    it('shows cashback as teaser when unauthenticated', () => {
-      render();
-      expect(
-        screen.getByTestId(CardHomeSelectors.CASHBACK_ITEM),
-      ).toBeOnTheScreen();
-    });
-
-    it('shows travel as teaser when unauthenticated', () => {
-      render();
-      expect(
-        screen.getByTestId(CardHomeSelectors.TRAVEL_ITEM),
-      ).toBeOnTheScreen();
-    });
-
-    it('navigates to authentication when view card details pressed', () => {
-      render();
-      fireEvent.press(
-        screen.getByTestId(CardHomeSelectors.VIEW_CARD_DETAILS_BUTTON),
-      );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.AUTHENTICATION, {
-        showAuthPrompt: true,
-      });
-    });
-
-    it('navigates to authentication when view pin pressed', () => {
-      render();
-      fireEvent.press(screen.getByTestId(CardHomeSelectors.VIEW_PIN_BUTTON));
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.AUTHENTICATION, {
-        showAuthPrompt: true,
-      });
-    });
-
-    it('navigates to authentication when freeze card toggled', () => {
-      render();
-      fireEvent(
-        screen.getByTestId(CardHomeSelectors.FREEZE_CARD_TOGGLE),
-        'valueChange',
-        true,
-      );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.AUTHENTICATION, {
-        showAuthPrompt: true,
-      });
-    });
-
-    it('navigates to authentication when cashback pressed', () => {
-      render();
-      fireEvent.press(screen.getByTestId(CardHomeSelectors.CASHBACK_ITEM));
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.AUTHENTICATION, {
-        showAuthPrompt: true,
-      });
-    });
-
-    it('does not show metal card option when unauthenticated', () => {
-      render();
-      expect(
-        screen.queryByTestId(CardHomeSelectors.ORDER_METAL_CARD_ITEM),
-      ).toBeNull();
-    });
-
-    it('does not show push provisioning button when unauthenticated', () => {
-      mockUsePushProvisioning.mockReturnValue({
-        initiateProvisioning: mockInitiateProvisioning,
-        resetStatus: mockResetProvisioningStatus,
-        status: 'idle' as const,
-        error: null,
-        isProvisioning: false,
-        isSuccess: false,
-        isError: false,
-        isLoading: false,
-        canAddToWallet: false,
-        isCardInWallet: false,
-        pendingVerificationDevices: [],
-        canOpenInWallet: false,
-        openInWallet: mockOpenInWallet,
-      });
-      render();
-      expect(screen.queryByTestId('add-to-wallet-button')).toBeNull();
-    });
-
-    it('shows terms and conditions when unauthenticated', () => {
-      render();
-      expect(
-        screen.getByTestId(CardHomeSelectors.CARD_TOS_ITEM),
-      ).toBeOnTheScreen();
-    });
-
-    it('shows contact support when unauthenticated', () => {
-      render();
-      expect(
-        screen.getByTestId(CardHomeSelectors.CONTACT_SUPPORT_ITEM),
-      ).toBeOnTheScreen();
-    });
-
-    it('does not show logout when unauthenticated', () => {
-      render();
-      expect(screen.queryByTestId(CardHomeSelectors.LOGOUT_ITEM)).toBeNull();
     });
   });
 
@@ -7444,6 +8551,7 @@ describe('CardHome Component', () => {
         canLink: true,
         isMoneyAccountLinkingSupported: true,
         isMoneyCardSectionAvailable: true,
+        reportsVerificationStatus: true,
         status: 'idle' as const,
         isLinking: false,
         error: null,
@@ -7462,9 +8570,7 @@ describe('CardHome Component', () => {
 
       render();
 
-      fireEvent.press(
-        screen.getByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
-      );
+      fireEvent.press(screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT));
 
       expect(mockStartMoneyAccountLinkFlow).toHaveBeenCalledTimes(1);
       expect(mockStartMoneyAccountLinkFlow).toHaveBeenCalledWith({
@@ -7480,11 +8586,13 @@ describe('CardHome Component', () => {
       render();
 
       expect(
-        screen.getByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
-      ).toBeOnTheScreen();
-      expect(
         screen.getByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
 
     it('hides link-mode content when Money Account linking is unavailable', () => {
@@ -7493,7 +8601,7 @@ describe('CardHome Component', () => {
       render();
 
       expect(
-        screen.queryByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
+        screen.queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).not.toBeOnTheScreen();
     });
 
@@ -7511,7 +8619,57 @@ describe('CardHome Component', () => {
       render();
 
       expect(
-        screen.queryByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
+        screen.queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('hides link-mode content while an Immersve setup step is pending', () => {
+      setupMockSelectors({ cardHomeDataStatus: 'success' });
+      setupLinkageMock();
+      mockCanEnableCard = true;
+
+      render();
+
+      expect(
+        screen.queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
+      ).not.toBeOnTheScreen();
+    });
+
+    it.each(['kyc_pending', 'card_provisioning', 'allowance_revoked'])(
+      'hides link-mode content while the %s setup alert is showing',
+      (alertType) => {
+        setupMockSelectors({ cardHomeDataStatus: 'success' });
+        setupLinkageMock();
+        setupLoadCardDataMock({
+          alerts: [{ type: alertType, dismissable: false }],
+        });
+
+        render();
+
+        expect(
+          screen.queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
+        ).not.toBeOnTheScreen();
+      },
+    );
+
+    it('hides link-mode content before card home data has loaded', () => {
+      setupMockSelectors({ cardHomeDataStatus: 'loading' });
+      setupLinkageMock();
+      (useCardHomeData as jest.Mock).mockReturnValue({
+        data: null,
+        primaryToken: null,
+        availableTokens: [],
+        fundingTokens: [],
+        balanceMap: new Map(),
+        isLoading: true,
+        isError: false,
+        refetch: mockRefetchAllData,
+      });
+
+      render();
+
+      expect(
+        screen.queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).not.toBeOnTheScreen();
     });
 
@@ -7522,7 +8680,7 @@ describe('CardHome Component', () => {
       render();
 
       expect(
-        screen.getByTestId(MoneyMetaMaskCardTestIds.LINK_CONTAINER),
+        screen.getByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).toBeOnTheScreen();
     });
 
@@ -7541,58 +8699,6 @@ describe('CardHome Component', () => {
       });
     });
 
-    it('advertises 1% mUSD back for virtual cardholders', () => {
-      setupMockSelectors({ cardHomeDataStatus: 'success' });
-      setupLinkageMock();
-      mockUseMoneyVaultApy.mockReturnValue({ apyPercent: 4 });
-
-      render();
-
-      expect(screen.getByText('Get 1% mUSD back')).toBeOnTheScreen();
-      expect(screen.queryByText('Get 3% mUSD back')).not.toBeOnTheScreen();
-    });
-
-    it('advertises 3% mUSD back for metal cardholders', () => {
-      setupMockSelectors({ cardHomeDataStatus: 'success' });
-      setupLinkageMock();
-      setupLoadCardDataMock();
-      (useCardHomeData as jest.Mock).mockReturnValue({
-        data: {
-          primaryFundingAsset: mockPrimaryFundingAsset,
-          fundingAssets: [mockPrimaryFundingAsset],
-          availableFundingAssets: [mockPrimaryFundingAsset],
-          card: {
-            id: 'card-123',
-            status: 'ACTIVE',
-            lastFour: '1234',
-            type: CardType.METAL,
-          },
-          account: null,
-          alerts: [],
-          actions: [{ type: 'add_funds', enabled: true }],
-        },
-        primaryToken: mockPrimaryAssetWithBalance,
-        availableTokens: [mockPrimaryAssetWithBalance],
-        fundingTokens: [mockPrimaryAssetWithBalance],
-        balanceMap: createMockAssetBalancesMap({
-          balanceFiat: '$1,000.00',
-          asset: { symbol: 'USDC', image: 'usdc-image-url' },
-          balanceFormatted: '1000.000000 USDC',
-          rawTokenBalance: 1000,
-          rawFiatNumber: 1000,
-        }),
-        isLoading: false,
-        isError: false,
-        refetch: mockRefetchAllData,
-      });
-      mockUseMoneyVaultApy.mockReturnValue({ apyPercent: 4 });
-
-      render();
-
-      expect(screen.getByText('Get 3% mUSD back')).toBeOnTheScreen();
-      expect(screen.queryByText('Get 1% mUSD back')).not.toBeOnTheScreen();
-    });
-
     it('renders the no-APY subtitle and omits the APY bullet when apyPercent is undefined', () => {
       setupMockSelectors({ cardHomeDataStatus: 'success' });
       setupLinkageMock();
@@ -7604,6 +8710,11 @@ describe('CardHome Component', () => {
         screen.getByText(strings('money.metamask_card.link_subtitle_no_apy')),
       ).toBeOnTheScreen();
       expect(screen.queryByText(/Earn up to .* APY/)).not.toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
 
     it('interpolates apyPercent into the subtitle and APY bullet when defined', () => {
@@ -7619,6 +8730,11 @@ describe('CardHome Component', () => {
         ),
       ).toBeOnTheScreen();
       expect(screen.getByText('Earn up to ~4% APY')).toBeOnTheScreen();
+      expect(
+        within(
+          screen.getByTestId(MoneyMetaMaskCardTestIds.CONTENT),
+        ).queryByText(/mUSD back/),
+      ).not.toBeOnTheScreen();
     });
   });
 
@@ -7836,6 +8952,43 @@ describe('CardHome Component', () => {
         badge_reasons: ['card_migration'],
       });
       expect(mockTrackEvent).toHaveBeenCalled();
+    });
+  });
+
+  describe('credit claim banner', () => {
+    const withCredit = {
+      wallet: null,
+      creditBalance: '10',
+      creditBalanceNumber: 10,
+      creditCurrency: 'mUSD',
+      creditFiatNumber: 10,
+      hasCredit: true,
+      isLoading: false,
+      error: null,
+    };
+
+    it('shows the claim banner when the user has credit', () => {
+      jest.mocked(useCreditBalance).mockReturnValue(withCredit);
+      setupMockSelectors({ isAuthenticated: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      expect(
+        screen.getByTestId(CardHomeSelectors.CREDIT_BANNER),
+      ).toBeOnTheScreen();
+    });
+
+    it('hides the claim banner when the user lives in a blocked region', () => {
+      jest.mocked(useCreditBalance).mockReturnValue(withCredit);
+      setupMockSelectors({ isAuthenticated: true, isResidencyBlocked: true });
+      setupLoadCardDataMock({ isAuthenticated: true });
+
+      render();
+
+      expect(
+        screen.queryByTestId(CardHomeSelectors.CREDIT_BANNER),
+      ).not.toBeOnTheScreen();
     });
   });
 });

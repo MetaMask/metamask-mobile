@@ -1,8 +1,10 @@
-import { DiscountType } from '@metamask/bridge-controller';
 import {
   NavigationProp,
+  ParamListBase,
   RouteProp,
   StackActions,
+  StackNavigationState,
+  StackRouter,
 } from '@react-navigation/native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import React from 'react';
@@ -48,6 +50,7 @@ jest.spyOn(Alert, 'alert').mockImplementation(mockAlert);
 
 // Mock navigation hooks
 const mockGoBack = jest.fn();
+const mockGetState = jest.fn();
 const mockDispatch = jest.fn();
 const mockUseNavigation = jest.fn();
 const mockUseRoute = jest.fn();
@@ -157,6 +160,7 @@ interface MockPreview {
   timestamp: number;
   side: string;
   sharePrice: number;
+  worstFillPrice?: number;
   maxAmountSpent: number;
   minAmountReceived: number;
   slippage: number;
@@ -166,7 +170,6 @@ interface MockPreview {
   fees?: MockFees;
   originalFees?: MockFees;
   feePolicy?: {
-    discountType: DiscountType;
     builderCode: string;
   };
 }
@@ -200,12 +203,15 @@ let mockPreview: MockPreview | null = {
 };
 let mockPreviewError: string | null = null;
 let mockIsCalculating = false;
+// Cash Out re-fetches the book before submitting; resolves with the fresh preview.
+const mockRefetchPreview = jest.fn();
 jest.mock('../../hooks/usePredictOrderPreview', () => ({
   usePredictOrderPreview: () => ({
     preview: mockPreview,
     isCalculating: mockIsCalculating,
     isLoading: mockPreview === null && !mockPreviewError && mockIsCalculating,
     error: mockPreviewError,
+    refetchPreview: mockRefetchPreview,
   }),
 }));
 
@@ -294,8 +300,17 @@ const mockNavigation: NavigationProp<PredictNavigationParamList> = {
   canGoBack: jest.fn(),
   isFocused: jest.fn(),
   getParent: jest.fn(),
-  getState: jest.fn(),
+  getState: mockGetState,
   getId: jest.fn(),
+};
+
+const STACK_KEY = 'stack-key';
+
+// The pop must target this route inside its own stack.
+const expectedPop = {
+  ...StackActions.pop(),
+  source: mockRoute.key,
+  target: STACK_KEY,
 };
 
 const initialState = {
@@ -340,11 +355,16 @@ describe('PredictSellPreview', () => {
 
     // Setup default navigation mocks
     mockUseNavigation.mockReturnValue(mockNavigation);
+    mockGetState.mockReturnValue({ key: STACK_KEY });
     mockUseRoute.mockReturnValue(mockRoute);
 
     // Reset mock functions
     mockPlaceOrder.mockReset();
     mockReset.mockReset();
+    mockRefetchPreview.mockImplementation(async () => ({
+      status: 'ok',
+      preview: { ...mockPreview, worstFillPrice: mockPreview?.sharePrice },
+    }));
   });
 
   afterEach(() => {
@@ -442,11 +462,7 @@ describe('PredictSellPreview', () => {
   });
 
   describe('user interactions', () => {
-    it('invokes placeOrder with correct parameters when cash out button pressed', () => {
-      mockPlaceOrderResult = {
-        success: true,
-        response: { transactionHash: '0xabc123' },
-      };
+    it('re-fetches the order book and invokes placeOrder with the fresh preview when cash out button pressed', async () => {
       const { getByTestId, rerender } = renderWithProvider(
         <PredictSellPreview />,
         {
@@ -455,8 +471,11 @@ describe('PredictSellPreview', () => {
       );
       const cashOutButton = getByTestId('predict-sell-preview-cash-out-button');
 
-      fireEvent.press(cashOutButton);
+      await act(async () => {
+        fireEvent.press(cashOutButton);
+      });
 
+      expect(mockRefetchPreview).toHaveBeenCalledTimes(1);
       expect(mockPlaceOrder).toHaveBeenCalledWith({
         analyticsProperties: expect.objectContaining({
           marketId: 'market-123',
@@ -475,11 +494,82 @@ describe('PredictSellPreview', () => {
           outcomeTokenId: 'outcome-token-789',
           side: 'SELL',
           minAmountReceived: 60,
+          worstFillPrice: 0.5,
         }),
       });
+      mockPlaceOrderResult = {
+        success: true,
+        response: { transactionHash: '0xabc123' },
+      };
       rerender(<PredictSellPreview />);
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
 
-      expect(mockDispatch).toHaveBeenCalledWith(StackActions.pop());
+      expect(mockDispatch).toHaveBeenCalledWith(expectedPop);
+    });
+
+    it('asks to confirm the new price instead of submitting when the price moved more than one tick', async () => {
+      mockRefetchPreview.mockResolvedValue({
+        status: 'ok',
+        preview: { ...mockPreview, sharePrice: 0.45, worstFillPrice: 0.45 },
+      });
+      const { getByTestId, findByText } = renderWithProvider(
+        <PredictSellPreview />,
+        { state: initialState },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId('predict-sell-preview-cash-out-button'));
+      });
+
+      expect(
+        await findByText(strings('predict.order.price_moved_title')),
+      ).toBeOnTheScreen();
+      expect(mockPlaceOrder).not.toHaveBeenCalled();
+    });
+
+    it('shows no match without submitting when the order book cannot fill the position', async () => {
+      mockRefetchPreview.mockResolvedValue({ status: 'no_match' });
+      const { getByTestId, findByText } = renderWithProvider(
+        <PredictSellPreview />,
+        { state: initialState },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId('predict-sell-preview-cash-out-button'));
+      });
+
+      expect(
+        await findByText(strings('predict.order.no_match_title')),
+      ).toBeOnTheScreen();
+      expect(mockPlaceOrder).not.toHaveBeenCalled();
+    });
+
+    it('sends outcome version v2 with the cash out order of a Protocol V2 outcome', async () => {
+      mockUseRoute.mockReturnValue({
+        ...mockRoute,
+        params: {
+          ...mockRoute.params,
+          outcome: { ...mockOutcome, version: 'v2' },
+        },
+      });
+      const { getByTestId } = renderWithProvider(<PredictSellPreview />, {
+        state: initialState,
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('predict-sell-preview-cash-out-button'));
+      });
+
+      expect(mockPlaceOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          analyticsProperties: expect.objectContaining({
+            transactionType: 'mm_predict_sell',
+            outcomeVersion: 'v2',
+          }),
+        }),
+      );
     });
 
     it('shows loading text when order executes', () => {
@@ -564,11 +654,7 @@ describe('PredictSellPreview', () => {
   });
 
   describe('navigation after successful order', () => {
-    it('dispatches navigation pop action when placeOrder succeeds', () => {
-      mockPlaceOrderResult = {
-        success: true,
-        response: { transactionHash: '0xabc123' },
-      };
+    it('dispatches navigation pop action when placeOrder succeeds', async () => {
       const { getByTestId, rerender } = renderWithProvider(
         <PredictSellPreview />,
         {
@@ -577,12 +663,145 @@ describe('PredictSellPreview', () => {
       );
       const cashOutButton = getByTestId('predict-sell-preview-cash-out-button');
 
-      fireEvent.press(cashOutButton);
+      await act(async () => {
+        fireEvent.press(cashOutButton);
+      });
 
       expect(mockPlaceOrder).toHaveBeenCalled();
+      mockPlaceOrderResult = {
+        success: true,
+        response: { transactionHash: '0xabc123' },
+      };
+      rerender(<PredictSellPreview />);
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockDispatch).toHaveBeenCalledWith(expectedPop);
+    });
+
+    it('pops exactly once, after the timer, when a successful result arrives on a rerender', () => {
+      const { rerender } = renderWithProvider(<PredictSellPreview />, {
+        state: initialState,
+      });
+      expect(mockDispatch).not.toHaveBeenCalled();
+
+      mockPlaceOrderResult = {
+        success: true,
+        response: { transactionHash: '0xabc123' },
+      };
       rerender(<PredictSellPreview />);
 
-      expect(mockDispatch).toHaveBeenCalledWith(StackActions.pop());
+      // Popping inside the result commit makes Fabric mount both the removal of
+      // this screen and its re-render in one batch, which crashes on Android.
+      expect(mockDispatch).not.toHaveBeenCalled();
+
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+      expect(mockDispatch).toHaveBeenCalledWith(expectedPop);
+
+      rerender(<PredictSellPreview />);
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      expect(mockDispatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not pop when unmounted before the deferred pop runs', () => {
+      mockPlaceOrderResult = {
+        success: true,
+        response: { transactionHash: '0xabc123' },
+      };
+      const { unmount } = renderWithProvider(<PredictSellPreview />, {
+        state: initialState,
+      });
+
+      unmount();
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('disables the cash-out button once the sell succeeded and starts no new check on a tap', async () => {
+      mockPlaceOrderResult = {
+        success: true,
+        response: { transactionHash: '0xabc123' },
+      };
+      renderWithProvider(<PredictSellPreview />, { state: initialState });
+      mockRefetchPreview.mockClear();
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId('predict-sell-preview-cash-out-button'),
+        );
+      });
+
+      expect(
+        screen.getByTestId('predict-sell-preview-cash-out-button'),
+      ).toBeDisabled();
+      expect(mockRefetchPreview).not.toHaveBeenCalled();
+      expect(mockPlaceOrder).not.toHaveBeenCalled();
+    });
+
+    describe('pop target in navigation state', () => {
+      const router = StackRouter({});
+      const buildStack = (
+        routeNames: string[],
+      ): StackNavigationState<ParamListBase> => ({
+        stale: false,
+        type: 'stack',
+        key: STACK_KEY,
+        index: routeNames.length - 1,
+        routeNames,
+        preloadedRoutes: [],
+        routes: routeNames.map((name) => ({
+          key: name === 'Sell' ? mockRoute.key : `${name}-key`,
+          name,
+        })),
+      });
+      const applyDispatchedPop = (
+        state: StackNavigationState<ParamListBase>,
+      ) => {
+        const action = mockDispatch.mock.calls[0][0];
+        return router.getStateForAction(state, action, {
+          routeNames: state.routeNames,
+          routeParamList: {},
+          routeGetIdList: {},
+        });
+      };
+
+      beforeEach(() => {
+        mockPlaceOrderResult = {
+          success: true,
+          response: { transactionHash: '0xabc123' },
+        };
+        renderWithProvider(<PredictSellPreview />, { state: initialState });
+        act(() => {
+          jest.advanceTimersByTime(0);
+        });
+      });
+
+      it('removes only the sell preview when it is on top', () => {
+        const next = applyDispatchedPop(buildStack(['Home', 'Sell']));
+
+        expect(next?.routes.map((r) => r.name)).toEqual(['Home']);
+      });
+
+      it('pops nothing when Back already removed the sell preview', () => {
+        const next = applyDispatchedPop(buildStack(['Home', 'Details']));
+
+        expect(next).toBeNull();
+      });
+
+      it('removes the sell preview, not the route pushed on top of it', () => {
+        const next = applyDispatchedPop(buildStack(['Home', 'Sell', 'Modal']));
+
+        expect(next?.routes.map((r) => r.name)).toEqual(['Home', 'Modal']);
+      });
     });
 
     it('reads market and position data from route params', () => {
@@ -639,8 +858,14 @@ describe('PredictSellPreview', () => {
         state: initialState,
       });
 
-      expect(sheetContentProps.onClose).toHaveBeenCalled();
-      expect(mockDispatch).not.toHaveBeenCalledWith(StackActions.pop());
+      expect(sheetContentProps.onClose).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+
+      expect(sheetContentProps.onClose).toHaveBeenCalledTimes(1);
+      expect(mockDispatch).not.toHaveBeenCalled();
     });
 
     it('shows skeleton in sheet mode when preview is loading', () => {
@@ -705,7 +930,6 @@ describe('PredictSellPreview', () => {
         },
         originalFees: mockFees,
         feePolicy: {
-          discountType: DiscountType.SUBSCRIPTION,
           builderCode: 'predict-pro-builder',
         },
       };
