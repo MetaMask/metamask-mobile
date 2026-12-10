@@ -18,6 +18,7 @@ import handleRampReturnUrl from '../legacy/handleRampReturnUrl';
 import { navigateToHomeUrl } from '../legacy/handleHomeUrl';
 import { SHIELD_WEBSITE_URL } from '../../../../constants/shield';
 import { handleSocialLeaderboardUrl } from '../legacy/handleSocialLeaderboardUrl';
+import { handleSocialPostPageUrl } from '../legacy/handleSocialPostPageUrl';
 import { handleSocialTraderUrl } from '../legacy/handleSocialTraderUrl';
 import { handleSocialTraderPositionUrl } from '../legacy/handleSocialTraderPositionUrl';
 import { handleWhatsHappeningUrl } from '../legacy/handleWhatsHappeningUrl';
@@ -102,6 +103,9 @@ jest.mock('../legacy/handleFastOnboarding');
 jest.mock('../intent/handleTrendingUrl');
 jest.mock('../legacy/handleWhatsHappeningUrl');
 jest.mock('../legacy/handleSocialLeaderboardUrl');
+jest.mock('../legacy/handleSocialPostPageUrl', () => ({
+  handleSocialPostPageUrl: jest.fn(),
+}));
 jest.mock('../legacy/handleSocialTraderUrl');
 jest.mock('../legacy/handleSocialTraderPositionUrl');
 jest.mock('../../../redux', () => ({
@@ -1870,6 +1874,30 @@ describe('handleUniversalLink', () => {
   });
 
   describe('ACTIONS.SOCIAL', () => {
+    it('passes cold-start context to the shared post handler', async () => {
+      const actionPath = '/post/81fe2047-87cc-460e-ad3e-d1768d34e165';
+      const socialUrl = `https://${AppConstants.MM_UNIVERSAL_LINK_HOST}/social${actionPath}`;
+
+      await handleUniversalLink({
+        instance,
+        handled,
+        urlObj: {
+          ...urlObj,
+          href: socialUrl,
+          hostname: AppConstants.MM_UNIVERSAL_LINK_HOST,
+          pathname: `/social${actionPath}`,
+        },
+        url: socialUrl,
+        source: 'test-source',
+        isColdStart: true,
+      });
+
+      expect(handleSocialPostPageUrl).toHaveBeenCalledWith({
+        actionPath,
+        isColdStart: true,
+      });
+    });
+
     it.each([
       ['?tab=following', handleSocialLeaderboardUrl],
       ['/profile?traderId=trader-1', handleSocialTraderUrl],

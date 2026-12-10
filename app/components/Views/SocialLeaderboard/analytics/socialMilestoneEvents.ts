@@ -13,6 +13,7 @@ import {
   type SocialFailureReason,
   type SocialOnboardingPath,
   type SocialOnboardingStep,
+  type SocialPostViewSource,
   type SocialScreenName,
   type SocialScreenViewedProperties,
   type SocialTabName,
@@ -93,6 +94,14 @@ export type SocialMilestoneEmission =
         has_gif?: boolean;
         source?: SocialEventSource;
         post_id?: string;
+      };
+    }
+  | {
+      event: (typeof MetaMetricsEvents)['SOCIAL_POST_VIEWED'];
+      properties: {
+        source: SocialPostViewSource;
+        post_id: string;
+        has_position: boolean;
       };
     }
   | {
@@ -428,6 +437,26 @@ export const getSocialScreenViewedMilestones = (
       {
         event: MetaMetricsEvents.SOCIAL_ERROR_OCCURRED,
         properties: { error_area: 'screen_load' },
+      },
+    ];
+  }
+  if (
+    properties.screen_name === Screen.POST_VIEWED &&
+    properties.outcome === Outcome.CONTENT &&
+    (properties.source === SocialEvent.Source.DEEPLINK ||
+      properties.source === SocialEvent.Source.FEED ||
+      properties.source === SocialEvent.Source.NOTIFICATION) &&
+    properties.post_id &&
+    properties.has_position !== undefined
+  ) {
+    return [
+      {
+        event: MetaMetricsEvents.SOCIAL_POST_VIEWED,
+        properties: {
+          source: properties.source,
+          post_id: properties.post_id,
+          has_position: properties.has_position,
+        },
       },
     ];
   }

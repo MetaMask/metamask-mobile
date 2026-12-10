@@ -659,6 +659,7 @@ const mapSocialSegmentsToRoute = (pathSegments: string[]): DeepLinkRoute => {
     case 'post-decision':
       return DeepLinkRoute.SOCIAL_POST_DECISION;
     case 'post':
+    case 'post-page':
       return DeepLinkRoute.SOCIAL_POST;
     default:
       return DeepLinkRoute.TOP_TRADERS;

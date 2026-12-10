@@ -355,8 +355,9 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
       authorId: post.item.author.id,
       authorHandle: post.authorHandle,
       commentId: post.commentId,
+      post,
     }),
-    [post.authorHandle, post.commentId, post.id, post.item.author.id],
+    [post],
   );
   const {
     open: openOptions,

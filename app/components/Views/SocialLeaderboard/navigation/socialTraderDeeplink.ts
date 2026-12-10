@@ -1,9 +1,11 @@
+import Clipboard from '@react-native-clipboard/clipboard';
 import { Platform } from 'react-native';
 import branch from 'react-native-branch';
 import Share from 'react-native-share';
 import { ACTIONS, PROTOCOLS } from '../../../../constants/deeplinks';
 import AppConstants from '../../../../core/AppConstants';
 import {
+  SOCIAL_POST_SUBPATH,
   SOCIAL_PROFILE_POSITION_SUBPATH,
   SOCIAL_PROFILE_SUBPATH,
 } from '../../../../core/DeeplinkManager/util/deeplinks/socialDeeplinkPath';
@@ -24,6 +26,7 @@ const SHORT_LINK_TIMEOUT_MS = 8000;
 const OG_IMAGE_TIMEOUT_MS = 6000;
 const PROFILE_DEEPLINK_PATH = `${ACTIONS.SOCIAL}/${SOCIAL_PROFILE_SUBPATH}`;
 const POSITION_DEEPLINK_PATH = `${ACTIONS.SOCIAL}/${SOCIAL_PROFILE_POSITION_SUBPATH}`;
+const POST_DEEPLINK_PATH = `${ACTIONS.SOCIAL}/${SOCIAL_POST_SUBPATH}`;
 type SocialShareLinkMode = 'long' | 'branch-short';
 
 /**
@@ -98,6 +101,18 @@ export const buildSocialTraderPositionDeeplink = (
     `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${POSITION_DEEPLINK_PATH}`,
   );
   url.searchParams.set('positionId', positionId);
+  url.searchParams.set('traderId', traderId);
+  return url.toString();
+};
+
+/** Universal link for a post, keyed by its published comment ID. */
+export const buildSocialPostDeeplink = (
+  commentId: string,
+  traderId: string,
+): string => {
+  const url = new URL(
+    `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${POST_DEEPLINK_PATH}/${encodeURIComponent(commentId)}`,
+  );
   url.searchParams.set('traderId', traderId);
   return url.toString();
 };
@@ -407,12 +422,12 @@ export const toSocialBranchDeeplinkPath = (canonicalUrl: string): string => {
   return `${url.pathname.replace(/^\//, '')}${url.search}`;
 };
 
-const shareLink = (
+const deliverSocialShareLink = async (
   routeUrl: string,
   openGraph: SocialLinkOpenGraph | undefined,
-  onShared?: () => void,
+  onLinkReady: (url: string) => void,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> => {
+): Promise<boolean> => {
   const generation = ++shareGeneration;
   activeShareAbort?.abort();
   const controller = new AbortController();
@@ -432,7 +447,7 @@ const shareLink = (
       logSocialOgShare('Share superseded after the promo code step', {
         generation,
       });
-      return;
+      return false;
     }
     const canonicalUrl = withSocialSharePromoCode(routeUrl, promoCode);
     const deeplinkPath = toSocialBranchDeeplinkPath(canonicalUrl);
@@ -448,7 +463,7 @@ const shareLink = (
         logSocialOgShare('Share superseded after the card step', {
           generation,
         });
-        return;
+        return false;
       }
       preview = { ...openGraph, imageUrl };
     } else if (!openGraph) {
@@ -478,15 +493,31 @@ const shareLink = (
         generation,
         sharedUrl,
       });
-      return;
+      return false;
     }
-    openShareSheet(toShareContent(sharedUrl, Platform.OS), onShared);
+    onLinkReady(sharedUrl);
+    return true;
   })().catch((error: unknown) => {
     logSocialOgShare('Share flow threw', {
       generation,
       error: error instanceof Error ? error.message : String(error),
     });
+    return false;
   });
+};
+
+const shareLink = async (
+  routeUrl: string,
+  openGraph: SocialLinkOpenGraph | undefined,
+  onShared?: () => void,
+  buildOgImageRequest?: BuildSocialOgImageRequest,
+): Promise<void> => {
+  await deliverSocialShareLink(
+    routeUrl,
+    openGraph,
+    (url) => openShareSheet(toShareContent(url, Platform.OS), onShared),
+    buildOgImageRequest,
+  );
 };
 
 /**
@@ -530,5 +561,34 @@ export const shareSocialTraderPosition = (
     buildSocialTraderPositionDeeplink(positionId, traderId),
     openGraph,
     onShared,
+    buildOgImageRequest,
+  );
+
+/** Shares the single-post link using the same flow as position shares. */
+export const shareSocialPost = async (
+  commentId: string,
+  traderId: string,
+  onShared?: () => void,
+  openGraph?: SocialLinkOpenGraph,
+  buildOgImageRequest?: BuildSocialOgImageRequest,
+): Promise<void> =>
+  shareLink(
+    buildSocialPostDeeplink(commentId, traderId),
+    openGraph,
+    onShared,
+    buildOgImageRequest,
+  );
+
+/** Copies the same post link the native share sheet would receive. */
+export const copySocialPostLink = async (
+  commentId: string,
+  traderId: string,
+  openGraph?: SocialLinkOpenGraph,
+  buildOgImageRequest?: BuildSocialOgImageRequest,
+): Promise<boolean> =>
+  deliverSocialShareLink(
+    buildSocialPostDeeplink(commentId, traderId),
+    openGraph,
+    (url) => Clipboard.setString(url),
     buildOgImageRequest,
   );

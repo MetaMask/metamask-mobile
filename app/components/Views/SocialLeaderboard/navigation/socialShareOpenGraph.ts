@@ -24,6 +24,8 @@ export interface SocialPositionShareContext {
 
 const MAX_TRADER_NAME_LENGTH = 24;
 const MAX_ASSET_SYMBOL_LENGTH = 12;
+const MAX_POST_TITLE_LENGTH = 70;
+const MAX_POST_DESCRIPTION_LENGTH = 180;
 
 export interface TraderShareNameSource {
   /** Username stored on `profile.name`. */
@@ -60,7 +62,7 @@ const clipShareLabel = (value: string, maxLength: number): string => {
   if (collapsed.length <= maxLength) {
     return collapsed;
   }
-  const sliced = collapsed.slice(0, maxLength);
+  const sliced = Array.from(collapsed).slice(0, maxLength).join('');
   const lastSpace = sliced.lastIndexOf(' ');
   return (lastSpace >= 8 ? sliced.slice(0, lastSpace) : sliced).trimEnd();
 };
@@ -117,6 +119,30 @@ export const buildSocialPositionOpenGraph = ({
       trader,
       asset,
     }),
+    imageUrl: SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL,
+  };
+};
+
+/** Uses the original post text; GIF-only posts get a localized fallback. */
+export const buildSocialPostOpenGraph = ({
+  traderName,
+  text,
+}: {
+  traderName: string;
+  text?: string;
+}): SocialLinkOpenGraph => {
+  const trader = clipShareLabel(traderName, MAX_TRADER_NAME_LENGTH);
+  const description = clipShareLabel(text ?? '', MAX_POST_DESCRIPTION_LENGTH);
+  return {
+    title:
+      clipShareLabel(description, MAX_POST_TITLE_LENGTH) ||
+      (trader
+        ? strings('social_leaderboard.share_link.post_title_by_trader', {
+            trader,
+          })
+        : strings('social_leaderboard.share_link.post_title')),
+    description:
+      description || strings('social_leaderboard.share_link.post_description'),
     imageUrl: SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL,
   };
 };

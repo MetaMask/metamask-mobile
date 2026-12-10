@@ -479,6 +479,7 @@ const Routes = {
     POSITION_SHEET: 'SocialPositionDetailsSheet',
     V1: 'SocialV1View',
     POST_COMPOSER: 'SocialPostComposerView',
+    POST_PAGE: 'SocialPostPage',
     POST_DECISION: 'SocialPostDecisionView',
     POST_APPEAL: 'SocialPostAppealView',
     PROFILE_ONBOARDING: 'SocialProfileOnboardingView',
