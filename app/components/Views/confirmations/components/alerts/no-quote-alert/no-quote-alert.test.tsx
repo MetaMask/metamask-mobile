@@ -21,44 +21,6 @@ function createError(overrides?: Partial<QuoteErrorInfo>): QuoteErrorInfo {
   } as QuoteErrorInfo;
 }
 
-/**
- * Builds an `amount-too-low` error.
- *
- * TODO: The reason is not in the published `@metamask/transaction-pay-controller`
- * until MetaMask/core#11779 is released. Use `createError({ reason })` then.
- *
- * @returns A quote error with the `amount-too-low` reason.
- */
-function createAmountTooLowError(): QuoteErrorInfo {
-  return {
-    ...createError(),
-    reason: 'amount-too-low',
-  } as unknown as QuoteErrorInfo;
-}
-
-/**
- * Builds an `amount-too-high` error.
- *
- * TODO: The reason and its fields are not in the published
- * `@metamask/transaction-pay-controller` until MetaMask/core#11932 is released.
- * Use `createError({ reason, ... })` then.
- *
- * @param fields - Optional fields of the error.
- * @param fields.alternativeSourceAssets - Alternative source assets.
- * @param fields.maxAmountUsd - Max USD value of a single quote.
- * @returns A quote error with the `amount-too-high` reason.
- */
-function createAmountTooHighError(fields?: {
-  alternativeSourceAssets?: string[];
-  maxAmountUsd?: number;
-}): QuoteErrorInfo {
-  return {
-    ...createError(),
-    ...fields,
-    reason: 'amount-too-high',
-  } as unknown as QuoteErrorInfo;
-}
-
 function tap(target: Parameters<typeof fireEvent.press>[0], times: number) {
   for (let i = 0; i < times; i++) {
     fireEvent.press(target);
@@ -107,7 +69,7 @@ describe('NoQuoteAlert', () => {
     );
 
     const { getByText, queryByText } = render(
-      <NoQuoteAlert error={createAmountTooLowError()} />,
+      <NoQuoteAlert error={createError({ reason: 'amount-too-low' })} />,
     );
 
     expect(getByText(amountTooLowMessage)).toBeDefined();
@@ -122,7 +84,8 @@ describe('NoQuoteAlert', () => {
 
     const { getByText } = render(
       <NoQuoteAlert
-        error={createAmountTooHighError({
+        error={createError({
+          reason: 'amount-too-high',
           alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
           maxAmountUsd: 500000,
         })}
@@ -148,7 +111,8 @@ describe('NoQuoteAlert', () => {
 
     const { getByText } = render(
       <NoQuoteAlert
-        error={createAmountTooHighError({
+        error={createError({
+          reason: 'amount-too-high',
           alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
           maxAmountUsd: 500000,
         })}
@@ -164,7 +128,9 @@ describe('NoQuoteAlert', () => {
 
   it('renders the max deposit message for amount too high if no alternative', () => {
     const { getByText } = render(
-      <NoQuoteAlert error={createAmountTooHighError({ maxAmountUsd: 1000 })} />,
+      <NoQuoteAlert
+        error={createError({ reason: 'amount-too-high', maxAmountUsd: 1000 })}
+      />,
     );
 
     expect(
@@ -183,7 +149,8 @@ describe('NoQuoteAlert', () => {
 
     const { getByText, queryByText } = render(
       <NoQuoteAlert
-        error={createAmountTooHighError({
+        error={createError({
+          reason: 'amount-too-high',
           alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
         })}
       />,
@@ -198,13 +165,10 @@ describe('NoQuoteAlert', () => {
   it('ignores alternative source assets for other reasons', () => {
     const { getByText } = render(
       <NoQuoteAlert
-        error={
-          {
-            ...createError(),
-            alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
-            maxAmountUsd: 500000,
-          } as unknown as QuoteErrorInfo
-        }
+        error={createError({
+          alternativeSourceAssets: [ALTERNATIVE_ASSET_MOCK],
+          maxAmountUsd: 500000,
+        })}
       />,
     );
 

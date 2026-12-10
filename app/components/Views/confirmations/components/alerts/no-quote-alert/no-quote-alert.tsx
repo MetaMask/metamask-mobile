@@ -3,20 +3,11 @@ import { Pressable } from 'react-native';
 import { Box, BoxFlexDirection } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import type { QuoteErrorInfo } from '@metamask/transaction-pay-controller';
-import type { CaipAssetType } from '@metamask/utils';
 import { AlertMessage } from '../alert-message';
 import { usePayAlternativeAssetLabel } from '../../../hooks/pay/usePayAlternativeAssetLabel';
 import { formatUsdAmount } from '../../../utils/fiat';
 
 const TAPS_TO_TOGGLE = 2;
-
-/**
- * TODO: Use `QuoteErrorInfo` directly once MetaMask/core#11932 is released.
- */
-type AmountTooHighErrorInfo = QuoteErrorInfo & {
-  alternativeSourceAssets?: CaipAssetType[];
-  maxAmountUsd?: number;
-};
 
 interface Props {
   error: QuoteErrorInfo;
@@ -27,10 +18,9 @@ export function NoQuoteAlert({ error }: Props) {
   const isExpanded = Math.floor(tapCount / TAPS_TO_TOGGLE) % 2 === 1;
   const handlePress = useCallback(() => setTapCount((c) => c + 1), []);
 
-  const { alternativeSourceAssets, maxAmountUsd } =
-    error as AmountTooHighErrorInfo;
+  const { alternativeSourceAssets, maxAmountUsd } = error;
 
-  const isAmountTooHigh = (error.reason as string) === 'amount-too-high';
+  const isAmountTooHigh = error.reason === 'amount-too-high';
 
   const alternative = usePayAlternativeAssetLabel(
     isAmountTooHigh ? alternativeSourceAssets?.[0] : undefined,
@@ -101,15 +91,10 @@ function getAmountTooHighMessage(
 /**
  * Maps a quote error reason to its collapsed message key.
  *
- * TODO: The `amount-too-low` and `amount-too-high` reasons are not in the
- * published `@metamask/transaction-pay-controller` until MetaMask/core#11779
- * and MetaMask/core#11932 are released. Type `reason` as
- * `QuoteErrorInfo['reason']` once they are.
- *
  * @param reason - Machine-readable reason of the quote error, if any.
  * @returns The i18n key of the collapsed message.
  */
-function getCollapsedMessageKey(reason: string | undefined): string {
+function getCollapsedMessageKey(reason: QuoteErrorInfo['reason']): string {
   switch (reason) {
     case 'insufficient-source-balance':
       return 'alert_system.insufficient_pay_method_balance.message';
