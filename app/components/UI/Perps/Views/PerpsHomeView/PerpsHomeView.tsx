@@ -155,6 +155,7 @@ import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterru
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
+import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
 import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
@@ -1297,18 +1298,16 @@ const PerpsHomeView = () => {
   const handleBackPress = perpsNavigation.navigateToWallet;
 
   const header = (
-    <HeaderStandardAnimatedGlass
+    <HeaderHubGlass
       isGlass={isBrandRefresh}
       onLayout={handleFloatingHeaderLayout}
       includesTopInset={headerIncludesTopInset}
       scrollY={headerScrollY}
       titleSectionHeight={titleSectionHeightSv}
       title={perpsScreenTitle}
-      onBack={handleBackPress}
-      backButtonProps={{
-        accessibilityLabel: 'Back',
-        testID: PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON,
-      }}
+      leadingItem="back"
+      onLeadingPress={handleBackPress}
+      leadingAccessibilityLabel="Back"
       endAccessory={
         <Box
           accessible={false}
@@ -1316,14 +1315,6 @@ const PerpsHomeView = () => {
           alignItems={BoxAlignItems.Center}
           gap={2}
         >
-          <ButtonIconGlass
-            isCapsule={isBrandRefresh}
-            iconName={IconName.Search}
-            size={ButtonIconSize.Md}
-            onPress={handleSearchToggle}
-            accessibilityLabel="Search"
-            testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
-          />
           {isPerpsProModeEnabled ? (
             <PerpsModeToggle
               mode={perpsMode}
@@ -1334,6 +1325,14 @@ const PerpsHomeView = () => {
               source={PERPS_EVENT_VALUE.SOURCE.PERPS_HOME}
             />
           ) : null}
+          <ButtonIconGlass
+            isCapsule={isBrandRefresh}
+            iconName={IconName.Search}
+            size={ButtonIconSize.Md}
+            onPress={handleSearchToggle}
+            accessibilityLabel="Search"
+            testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
+          />
           {isMultiProviderEnabled ? (
             <ButtonIconGlass
               isCapsule={isBrandRefresh}

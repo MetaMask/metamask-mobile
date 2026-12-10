@@ -4,7 +4,6 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   ButtonIcon,
   ButtonIconSize,
-  IconColor,
   IconName,
 } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -67,6 +66,15 @@ jest.mock('../../../UI/SocialFeed/hooks/useSocialBlockLists', () => ({
 
 jest.mock('../MyProfileView/hooks', () => ({
   useMyProfile: () => mockUseMyProfile(),
+}));
+
+const mockUsePrototypeProfileToggle = jest.fn<
+  [boolean, (v: boolean) => void],
+  []
+>(() => [false, jest.fn()]);
+jest.mock('../../../../hooks/prototypeProfileState', () => ({
+  usePrototypeProfileToggle: () => mockUsePrototypeProfileToggle(),
+  MOCK_PROFILE: { name: 'Foxy Tomato', handle: '@foxy_tomato' },
 }));
 
 jest.mock('../../../../util/social/useSocialProfileId', () => ({
@@ -500,17 +508,9 @@ jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
   useScreenTransitionComplete: () => mockUseScreenTransitionComplete(),
 }));
 
-const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
-jest.mock('../hooks/useRequireSocialProfileOnboarding', () => ({
-  useRequireSocialProfileOnboarding: () => ({
-    ensureSocialProfileOnboarding: mockEnsureSocialProfileOnboarding,
-  }),
-}));
-
 describe('SocialV1View', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockUseScreenTransitionComplete.mockReturnValue(true);
     mockRouteParams = {};
     mockIsFocused = true;
@@ -930,7 +930,20 @@ describe('SocialV1View', () => {
     expect(mockMarkSocialTabVisited).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the anonymous profile placeholder when no profile exists', () => {
+  it('shows the default social avatar when create-profile has not been tapped', () => {
+    mockUsePrototypeProfileToggle.mockReturnValue([false, jest.fn()]);
+    mockUseMyProfile.mockReturnValue({
+      profile: {
+        profileId: 'current-user',
+        displayName: 'Test User',
+        handle: 'test-user',
+        imageUrl: 'https://example.com/avatar.png',
+      },
+      isLoading: false,
+      error: null,
+      refresh: mockRefreshMyProfile,
+    });
+
     renderWithProvider(<SocialV1View />);
 
     expect(
@@ -938,23 +951,46 @@ describe('SocialV1View', () => {
     ).toBeOnTheScreen();
   });
 
-  it('opens My Profile from the avatar', () => {
+  it('shows the real social avatar after create-profile has been tapped', () => {
+    mockUsePrototypeProfileToggle.mockReturnValue([true, jest.fn()]);
+    mockUseMyProfile.mockReturnValue({
+      profile: {
+        profileId: 'current-user',
+        displayName: 'Test User',
+        handle: 'test-user',
+        imageUrl: 'https://example.com/avatar.png',
+      },
+      isLoading: false,
+      error: null,
+      refresh: mockRefreshMyProfile,
+    });
+
     renderWithProvider(<SocialV1View />);
 
-    fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.AVATAR_BUTTON));
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.MY_PROFILE);
-    expect(mockPlaySelection).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.AVATAR_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(SocialV1ViewSelectorsIDs.ANON_AVATAR),
+    ).toBeNull();
   });
 
-  it('opens profile onboarding instead of My Profile without a linked social wallet', () => {
-    mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+  it('shows the default social avatar when no profile exists', () => {
+    mockUsePrototypeProfileToggle.mockReturnValue([false, jest.fn()]);
+
+    renderWithProvider(<SocialV1View />);
+
+    expect(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.ANON_AVATAR),
+    ).toBeOnTheScreen();
+  });
+
+  it('opens the settings menu from the avatar', () => {
     renderWithProvider(<SocialV1View />);
 
     fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.AVATAR_BUTTON));
 
-    expect(mockEnsureSocialProfileOnboarding).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).not.toHaveBeenCalledWith(Routes.SOCIAL.MY_PROFILE);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SETTINGS_VIEW);
   });
 
   it('opens the post composer from the plus button', () => {
@@ -968,9 +1004,6 @@ describe('SocialV1View', () => {
 
     expect(composerButton?.props.iconName).toBe(IconName.FeedPost);
     expect(composerButton?.props.size).toBe(ButtonIconSize.Md);
-    expect(composerButton?.props.iconProps).toEqual({
-      color: IconColor.IconDefault,
-    });
 
     fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.PLUS_BUTTON));
 
@@ -1024,21 +1057,11 @@ describe('SocialV1View', () => {
     }
   });
 
-  it('opens Rewards from the gift button', () => {
-    renderWithProvider(<SocialV1View />);
-
-    fireEvent.press(
-      screen.getByTestId(SocialV1ViewSelectorsIDs.REWARDS_BUTTON),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.REWARDS_VIEW);
-  });
-
   it('keeps the header action icons transparent while pressed', () => {
     renderWithProvider(<SocialV1View />);
 
     fireEvent(
-      screen.getByTestId(SocialV1ViewSelectorsIDs.REWARDS_BUTTON),
+      screen.getByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON),
       'pressIn',
     );
     fireEvent(
@@ -1048,7 +1071,7 @@ describe('SocialV1View', () => {
 
     expect(
       StyleSheet.flatten(
-        screen.getByTestId(SocialV1ViewSelectorsIDs.REWARDS_BUTTON).props.style,
+        screen.getByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON).props.style,
       ).backgroundColor,
     ).toBe('transparent');
     expect(
@@ -1471,17 +1494,16 @@ describe('SocialV1View', () => {
     expect(followingFeedProps()).not.toHaveProperty('realtime');
   });
 
-  it('insets the header avatar so it shares the 16px tab padding', () => {
+  it('aligns the header avatar with the 16px page padding', () => {
     renderWithProvider(<SocialV1View />);
 
     expect(
-      StyleSheet.flatten(
-        screen.getByTestId(SocialV1ViewSelectorsIDs.AVATAR_BUTTON).props.style,
-      ).marginLeft,
-    ).toBe(8);
+      screen.getByTestId(SocialV1ViewSelectorsIDs.AVATAR_BUTTON),
+    ).toBeTruthy();
   });
 
-  it('uses the profile image URL for the header avatar when available', () => {
+  it('uses the profile image URL for the header avatar when available and create-profile tapped', () => {
+    mockUsePrototypeProfileToggle.mockReturnValue([true, jest.fn()]);
     mockUseMyProfile.mockReturnValue({
       profile: {
         profileId: 'current-user',

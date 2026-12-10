@@ -81,7 +81,10 @@ import TokenDetailsV1TabBar, {
   useTokenDetailsV1ScrollStabilization,
   useTokenDetailsV1Tabs,
 } from '../components/TokenDetailsV1TabBar';
-import { TokenDetailsInlineHeader } from '../components/TokenDetailsInlineHeader';
+import {
+  TokenDetailsInlineHeader,
+  TokenDetailsAssetIdentity,
+} from '../components/TokenDetailsInlineHeader';
 import TraderPositionPnlSection from '../TraderPositionPnl/TraderPositionPnlSection';
 import {
   TokenDetailsSource,
@@ -792,23 +795,11 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
         <View style={styles.content}>
           <TokenDetailsInlineHeader
             token={token}
-            securityData={securityData}
-            tdpVersion="v3"
-            hideContractAddress
             onBackPress={handleBackPress}
             onSharePress={shareUrl ? handleShare : undefined}
             starButton={starButton}
             onPriceAlertPress={
               isPriceAlertsSupported ? handlePriceAlertPress : undefined
-            }
-            description={headerDescription}
-            titleEndAccessory={
-              formatTokenAge(launchedAt) != null ? (
-                <TokenAgeChip
-                  launchedAtSeconds={launchedAt}
-                  onPress={handleAgePress}
-                />
-              ) : undefined
             }
             isGlass={isGlassHeader}
             onLayout={handleHeaderLayout}
@@ -844,6 +835,21 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                     isLoading={isPriceLoading}
                     hasInsufficientCoverage={hasInsufficientCoverage}
                   >
+                    <TokenDetailsAssetIdentity
+                      token={token}
+                      securityData={securityData}
+                      tdpVersion="v3"
+                      hideContractAddress
+                      titleEndAccessory={
+                        formatTokenAge(launchedAt) != null ? (
+                          <TokenAgeChip
+                            launchedAtSeconds={launchedAt}
+                            onPress={handleAgePress}
+                          />
+                        ) : undefined
+                      }
+                      description={headerDescription}
+                    />
                     <Price.Header showPeriodLabel={false} />
 
                     <Box className="px-4">

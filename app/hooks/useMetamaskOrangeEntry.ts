@@ -31,10 +31,18 @@ export interface UseMetamaskOrangeEntryResult {
    * row. An existing member still sees the row and can open Pro Hub.
    */
   showOrangeEntry: boolean;
+  /** True when a stored Plus membership resolves to the hub entry. */
+  isMember: boolean;
   /** Subscriber or join label, already localized. */
   label: string;
   /** Tracks the Accounts Menu Orange click and opens the hub or subscription flow. */
   onPress: () => void;
+  /**
+   * Opens the membership details page (Pro Hub Membership) for an existing
+   * member. Falls back to the Money Account (Money Now) home when the
+   * membership page is not available.
+   */
+  onPressMembership: () => void;
 }
 
 /**
@@ -111,9 +119,38 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
     });
   }, [isKnownNonMember, isMember, labelKey, navigation, trackButtonClicked]);
 
+  const onPressMembership = useCallback(() => {
+    if (!isMember) {
+      return;
+    }
+
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      component_name: COMPONENT_NAMES.ACCOUNTS_MENU_ORANGE,
+      button_intent: MONEY_BUTTON_INTENTS.OPEN_PRO_HUB,
+      label_key: 'accounts_menu.membership',
+      redirect_target: SCREEN_NAMES.PRO_HUB,
+    });
+
+    // Membership details lives on Pro Hub; fall back to Money (Money Now)
+    // home when the membership page is unavailable.
+    const membershipRoute = Routes.PRO_HUB?.MEMBERSHIP;
+    if (membershipRoute) {
+      navigation.navigate(membershipRoute, {
+        source: 'accounts_menu',
+      });
+    } else {
+      navigation.navigate(Routes.MONEY.HOME, {
+        source: 'accounts_menu',
+      });
+    }
+  }, [isMember, navigation, trackButtonClicked]);
+
   return {
     showOrangeEntry,
+    isMember,
     label: strings(labelKey),
     onPress,
+    onPressMembership,
   };
 }

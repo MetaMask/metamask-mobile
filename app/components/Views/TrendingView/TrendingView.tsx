@@ -14,19 +14,30 @@ import {
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabView } from 'react-native-tab-view';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
+  ButtonIcon,
+  ButtonIconSize,
   Text,
   TextVariant,
+  IconColor,
   IconName,
   Icon,
   IconSize,
 } from '@metamask/design-system-react-native';
-import HeaderRoot from '../../../component-library/components-temp/HeaderRoot';
+import HeaderHubGlass from '../../../component-library/components-temp/HeaderHubGlass';
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../component-library/components-temp/CapsuleGlass';
+import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
+import { useAccountsMenuAttention } from '../../hooks/useAccountsMenuAttention';
 import {
   TabViewBar,
   TAB_VIEW_INITIAL_LAYOUT,
@@ -39,15 +50,10 @@ import AppConstants from '../../../core/AppConstants';
 import { useBuildPortfolioUrl } from '../../hooks/useBuildPortfolioUrl';
 import Routes from '../../../constants/navigation/Routes';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
-import { selectExploreBrandRefreshEnabled } from '../../../selectors/featureFlagController/exploreBrandRefresh';
-import { useIsGlassSurfaceEnabled } from '../../hooks/useIsGlassSurfaceEnabled';
 import BasicFunctionalityEmptyState from '../../UI/BasicFunctionality/BasicFunctionalityEmptyState/BasicFunctionalityEmptyState';
 import TrendingFeedSessionManager from '../../UI/Trending/services/TrendingFeedSessionManager';
-import ExploreSearchBar from './components/ExploreSearchBar/ExploreSearchBar';
-import BrowserTabsButton from './components/BrowserTabsButton/BrowserTabsButton';
 import { ExploreActiveTabProvider } from './ExploreActiveTabContext';
 import { useExploreRefresh } from './hooks/useExploreRefresh';
-import { useIsExploreHeaderRefreshEnabled } from './hooks/useIsExploreHeaderRefreshEnabled';
 import NowTab from './tabs/NowTab';
 import PerpsTab from './tabs/PerpsTab';
 import RwasTab from './tabs/RwasTab';
@@ -267,13 +273,19 @@ export const ExploreFeed: React.FC = () => {
   const browserTabsCount = useSelector(
     (state: { browser: { tabs: unknown[] } }) => state.browser.tabs.length,
   );
-  const isHeaderRefreshEnabled = useIsExploreHeaderRefreshEnabled();
-  const isSearchGlass = useIsGlassSurfaceEnabled(
-    selectExploreBrandRefreshEnabled,
-  );
   const isBasicFunctionalityEnabled = useSelector(
     selectBasicFunctionalityEnabled,
   );
+
+  // TMCU-1969 prototype: floating HeaderHubGlass wiring for the Explore tab.
+  const insets = useSafeAreaInsets();
+  const hasAccountsMenuAttention = useAccountsMenuAttention();
+  const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
+    useHeaderGlassInset(true, insets.top);
+
+  const handleHamburgerPress = useCallback(() => {
+    navigation.navigate(Routes.SETTINGS_VIEW);
+  }, [navigation]);
 
   const handleBrowserPress = useCallback(() => {
     if (browserTabsCount > 0) {
@@ -313,45 +325,58 @@ export const ExploreFeed: React.FC = () => {
       style={tw.style('flex-1 bg-default')}
       testID={TrendingViewSelectorsIDs.EXPLORE_SAFE_AREA}
     >
-      <HeaderRoot
-        includesTopInset
-        title={strings('trending.title')}
+      {/* Mounted before the content so assistive tech reads the header first. */}
+      <HeaderHubGlass
         testID={TrendingViewSelectorsIDs.EXPLORE_HEADER_ROOT}
-      />
-
-      <Box className="flex-1 gap-4">
-        <Box className="mb-2 mt-4 flex-row items-center gap-2 px-4">
-          <Box className="flex-1">
-            <ExploreSearchBar
-              type="button"
-              onPress={handleSearchPress}
-              isGlass={isSearchGlass}
-            />
-          </Box>
-
-          {isHeaderRefreshEnabled && browserTabsCount > 0 ? (
-            <BrowserTabsButton
-              tabCount={browserTabsCount}
-              onPress={handleBrowserPress}
-              testID="trending-view-browser-button"
-              isGlass={isSearchGlass}
-            />
-          ) : (
-            <TouchableOpacity
-              onPress={handleBrowserPress}
-              testID="trending-view-browser-button"
+        leadingItem="menu"
+        onLeadingPress={handleHamburgerPress}
+        hasUnreadDot={hasAccountsMenuAttention}
+        topInset={insets.top}
+        onLayout={handleFloatingHeaderLayout}
+        endAccessory={
+          <CapsuleGlass className="px-2">
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              gap={2}
             >
-              {browserTabsCount > 0 ? (
-                <Box className="size-8 items-center justify-center rounded-lg border border-muted bg-section">
+              <ButtonIcon
+                iconName={IconName.Search}
+                size={ButtonIconSize.Md}
+                onPress={handleSearchPress}
+                accessibilityLabel="Search"
+                hitSlop={CAPSULE_ITEM_HIT_SLOP}
+                className="bg-transparent"
+                testID={TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_BUTTON}
+              />
+              <TouchableOpacity
+                onPress={handleBrowserPress}
+                testID="trending-view-browser-button"
+                accessibilityRole="button"
+                accessibilityLabel={strings('browser.opened_tabs')}
+              >
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Center}
+                  gap={1}
+                >
+                  <Icon
+                    name={IconName.Global}
+                    size={IconSize.Md}
+                    color={IconColor.IconDefault}
+                  />
                   <Text variant={TextVariant.BodyMd}>{browserTabsCount}</Text>
                 </Box>
-              ) : (
-                <Icon name={IconName.Explore} size={IconSize.Xl} />
-              )}
-            </TouchableOpacity>
-          )}
-        </Box>
+              </TouchableOpacity>
+            </Box>
+          </CapsuleGlass>
+        }
+      />
 
+      <Box
+        className="flex-1 gap-4"
+        style={{ paddingTop: floatingHeaderInset + 8 }}
+      >
         {!isBasicFunctionalityEnabled ? (
           <BasicFunctionalityEmptyState />
         ) : (

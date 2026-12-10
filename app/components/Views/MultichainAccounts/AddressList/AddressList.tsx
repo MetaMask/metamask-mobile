@@ -26,6 +26,8 @@ import styleSheet from './styles';
 import type { AddressListProps, AddressItem } from './types';
 import ClipboardManager from '../../../../core/ClipboardManager';
 import MultichainAccountsHeader from '../shared/MultichainAccountsHeader';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import SendReceiveHeaderActions from '../../confirmations/components/send/SendReceiveHeaderActions';
 import { strings } from '../../../../../locales/i18n';
 import { EVENT_NAME } from '../../../../core/Analytics/MetaMetrics.events';
 import {
@@ -160,6 +162,7 @@ export const AddressList = () => {
             title={title}
             onBack={() => navigation.goBack()}
             backButtonProps={{ testID: AddressListIds.GO_BACK }}
+            endAccessory={<SendReceiveHeaderActions />}
             includesTopInset
           />
         ),

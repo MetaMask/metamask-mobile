@@ -105,8 +105,8 @@ describeForPlatforms('ExploreFeed - Component Tests', () => {
     clearTrendingApiMocks();
   });
 
-  it('Explore screen shows safe area, header and title and user can open trending full view', async () => {
-    const { getByTestId, getByText } = renderTrendingViewWithRoutes();
+  it('Explore screen shows safe area and header and user can open trending full view', async () => {
+    const { getByTestId } = renderTrendingViewWithRoutes();
 
     await waitFor(() => {
       expect(
@@ -115,7 +115,6 @@ describeForPlatforms('ExploreFeed - Component Tests', () => {
       expect(
         getByTestId(TrendingViewSelectorsIDs.EXPLORE_HEADER_ROOT),
       ).toBeOnTheScreen();
-      expect(getByText('Explore')).toBeOnTheScreen();
     });
 
     // Now tab is active by default and contains the scroll view

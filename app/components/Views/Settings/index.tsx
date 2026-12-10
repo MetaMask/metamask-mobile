@@ -110,6 +110,18 @@ const Settings = () => {
     navigation.navigate(Routes.RAMP.SETTINGS);
   };
 
+  const onPressContacts = () => {
+    navigation.navigate(Routes.SETTINGS.CONTACTS);
+  };
+
+  const onPressNetworks = () => {
+    navigation.navigate(Routes.SETTINGS.NETWORKS_MANAGEMENT);
+  };
+
+  const onPressPermissions = () => {
+    navigation.navigate(Routes.SETTINGS.SDK_SESSIONS_MANAGER);
+  };
+
   const onPressExperimental = () => {
     trackEvent(
       createEventBuilder(MetaMetricsEvents.SETTINGS_EXPERIMENTAL).build(),
@@ -135,7 +147,7 @@ const Settings = () => {
   const oauthFlow = useSelector(selectSeedlessOnboardingLoginFlow);
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={styles.wrapper}>
+    <SafeAreaView style={styles.wrapper}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -147,10 +159,11 @@ const Settings = () => {
       />
       <ScrollView
         style={styles.wrapper}
+        contentInsetAdjustmentBehavior="automatic"
         testID={SettingsViewSelectorsIDs.SETTINGS_SCROLL_ID}
       >
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-3')}
           testID={SettingsViewSelectorsIDs.GROUP_GENERAL}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -172,9 +185,9 @@ const Settings = () => {
           />
         )}
 
-        <SectionDivider marginVertical={1} className="mx-4" />
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-0')}
           testID={SettingsViewSelectorsIDs.GROUP_SECURITY_AND_PRIVACY}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -193,15 +206,21 @@ const Settings = () => {
           testID={SettingsViewSelectorsIDs.SECURITY}
         />
         <SettingsDrawer
+          onPress={onPressPermissions}
+          title={strings('accounts_menu.permissions')}
+          startAccessory={renderIcon(IconName.SecurityTick)}
+          testID={SettingsViewSelectorsIDs.PERMISSIONS}
+        />
+        <SettingsDrawer
           onPress={onPressBackupAndSync}
           title={strings('backupAndSync.title')}
           startAccessory={renderIcon(IconName.SecurityTime)}
           testID={SettingsViewSelectorsIDs.BACKUP_AND_SYNC}
         />
 
-        <SectionDivider marginVertical={1} className="mx-4" />
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-0')}
           testID={SettingsViewSelectorsIDs.GROUP_TRANSACTIONS_AND_ASSETS}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -214,10 +233,22 @@ const Settings = () => {
           startAccessory={renderIcon(IconName.AttachMoney)}
           testID={SettingsViewSelectorsIDs.ON_RAMP}
         />
+        <SettingsDrawer
+          onPress={onPressNetworks}
+          title={strings('app_settings.networks_title')}
+          startAccessory={renderIcon(IconName.Hierarchy)}
+          testID={SettingsViewSelectorsIDs.NETWORKS}
+        />
+        <SettingsDrawer
+          onPress={onPressContacts}
+          title={strings('app_settings.contacts_title')}
+          startAccessory={renderIcon(IconName.Bookmark)}
+          testID={SettingsViewSelectorsIDs.CONTACTS}
+        />
 
-        <SectionDivider marginVertical={1} className="mx-4" />
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
         <Box
-          style={tw.style('px-4 py-3')}
+          style={tw.style('px-4 pb-2 pt-0')}
           testID={SettingsViewSelectorsIDs.GROUP_MORE}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>

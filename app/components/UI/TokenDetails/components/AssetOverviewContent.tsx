@@ -154,6 +154,11 @@ export interface AssetOverviewContentProps {
   securityData?: TokenSecurityData | null;
   headerSpacer?: React.ReactNode;
   renderTabs?: (overview: React.ReactNode) => React.ReactNode;
+  /**
+   * Asset identity row (logo, name, ticker/address) rendered directly above
+   * the price/balance hero with a 12px bottom margin.
+   */
+  assetIdentity?: React.ReactNode;
 
   // Exit action tracking
   onExitAction?: () => void;
@@ -206,6 +211,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   securityData,
   headerSpacer,
   renderTabs,
+  assetIdentity,
   onExitAction,
   onPerpsMarketResolved,
   mostRecentOrder,
@@ -483,6 +489,8 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
           {isAssetInactive ? (
             <AssetActivateCard token={token} chainName="Stellar" />
           ) : null}
+
+          {assetIdentity}
 
           <Price
             asset={token}

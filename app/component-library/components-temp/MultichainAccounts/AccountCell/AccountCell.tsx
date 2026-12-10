@@ -16,6 +16,8 @@ import {
   IconSize,
   SensitiveText,
   SensitiveTextLength,
+  Tag,
+  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -43,6 +45,8 @@ import {
   type AccountAvatarVariant,
   getAvatarAccountVariant,
 } from '../avatarAccountVariant';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { usePrototypeProfileToggle } from '../../../../hooks/prototypeProfileState';
 
 interface AccountCellProps {
   accountGroup: AccountGroupObject;
@@ -52,11 +56,25 @@ interface AccountCellProps {
   endContainer?: React.ReactNode;
   chainId?: string;
   onSelectAccount?: () => void;
+  /** Overrides the default ⋮ action (opens account group actions). */
+  onMenuPress?: (accountGroup: AccountGroupObject) => void;
+  /** TMCU-1969 prototype: marks the selected (current) account row. */
+  isSelected?: boolean;
+  /** TMCU-1969 prototype: pins the "Social" tag to this row. */
+  isLinked?: boolean;
+  /** Hide the balance on the right of the cell. */
+  hideBalance?: boolean;
 }
 
 type BalanceEndContainerProps = Pick<
   AccountCellProps,
-  'accountGroup' | 'hideMenu' | 'onSelectAccount'
+  | 'accountGroup'
+  | 'hideMenu'
+  | 'onSelectAccount'
+  | 'isSelected'
+  | 'onMenuPress'
+  | 'isLinked'
+  | 'hideBalance'
 > & {
   networkImageSource?: React.ComponentProps<typeof AvatarNetwork>['src'];
 };
@@ -65,45 +83,67 @@ const BalanceEndContainer = ({
   accountGroup,
   hideMenu,
   onSelectAccount,
+  onMenuPress,
+  isLinked = false,
+  isSelected = false,
+  hideBalance = false,
   networkImageSource,
 }: BalanceEndContainerProps) => {
   const { styles } = useStyles(styleSheet, {});
   const { navigate } = useNavigation<AppNavigationProp>();
+  // TMCU-1969 prototype: the current account reads as linked once the profile exists.
+  const [hasProfile] = usePrototypeProfileToggle();
   const { balanceLabel, isBalanceHidden } = useAccountGroupBalance(
     accountGroup.id,
     { includeAccountListBalance: true },
   );
 
   const handleMenuPress = useCallback(() => {
+    if (onMenuPress) {
+      onMenuPress(accountGroup);
+      return;
+    }
     navigateWithDetails(
       { navigate },
       createAccountGroupDetailsNavigationDetails({ accountGroup }),
     );
-  }, [navigate, accountGroup]);
+  }, [navigate, accountGroup, onMenuPress]);
 
   return (
     <>
-      <Pressable onPress={onSelectAccount}>
-        <View style={styles.balanceContainer}>
-          <SensitiveText
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextDefault}
-            fontWeight={FontWeight.Medium}
-            length={SensitiveTextLength.Long}
-            isHidden={isBalanceHidden}
-            testID={AccountCellIds.BALANCE}
-          >
-            {balanceLabel ?? null}
-          </SensitiveText>
-          {networkImageSource && (
-            <AvatarNetwork
-              size={AvatarNetworkSize.Xs}
-              style={styles.networkBadge}
-              src={networkImageSource}
-            />
-          )}
-        </View>
-      </Pressable>
+      {!hideBalance && (
+        <Pressable onPress={onSelectAccount}>
+          <View style={styles.balanceContainer}>
+            <SensitiveText
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextDefault}
+              fontWeight={FontWeight.Medium}
+              length={SensitiveTextLength.Long}
+              isHidden={isBalanceHidden}
+              testID={AccountCellIds.BALANCE}
+            >
+              {balanceLabel ?? null}
+            </SensitiveText>
+            {networkImageSource && (
+              <AvatarNetwork
+                size={AvatarNetworkSize.Xs}
+                style={styles.networkBadge}
+                src={networkImageSource}
+              />
+            )}
+          </View>
+        </Pressable>
+      )}
+      {/* TMCU-1969 prototype: the pinned account reads as linked once the profile exists. */}
+      {isLinked && hasProfile ? (
+        <Tag
+          severity={TagSeverity.Neutral}
+          testID={AccountCellIds.LINKED_TAG}
+          style={styles.linkedTag}
+        >
+          Social
+        </Tag>
+      ) : null}
       {!hideMenu && (
         <Pressable
           testID={AccountCellIds.MENU}
@@ -172,6 +212,10 @@ const AccountCell = ({
   endContainer,
   chainId,
   onSelectAccount,
+  onMenuPress,
+  isSelected = false,
+  isLinked = false,
+  hideBalance = false,
 }: AccountCellProps) => {
   const { styles } = useStyles(styleSheet, {});
   const avatarAccountVariant = getAvatarAccountVariant(avatarAccountType);
@@ -230,6 +274,10 @@ const AccountCell = ({
             accountGroup={accountGroup}
             hideMenu={hideMenu}
             onSelectAccount={onSelectAccount}
+            onMenuPress={onMenuPress}
+            isSelected={isSelected}
+            isLinked={isLinked}
+            hideBalance={hideBalance}
             networkImageSource={networkImageSource}
           />
         )}

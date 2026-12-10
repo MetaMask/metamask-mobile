@@ -6207,6 +6207,8 @@
     "notifications": "Notifications",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Join MetaMask Orange",
+    "membership": "Membership",
+    "membership_active": "Active",
     "buy": "Buy",
     "scan": "Scan"
   },

@@ -2,9 +2,6 @@ import {
   BannerAlert,
   BannerAlertSeverity,
   Box,
-  ButtonIcon,
-  ButtonIconSize,
-  IconColor,
   IconName,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -25,12 +22,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Platform,
-  Pressable,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { Platform, View, type LayoutChangeEvent } from 'react-native';
 import { useSelector } from 'react-redux';
 import Animated, {
   useAnimatedScrollHandler,
@@ -44,7 +36,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
-import UserCirclePlusIcon from '../../../../images/user-circle-plus.svg';
 import { playSelection } from '../../../../util/haptics';
 import NotificationService from '../../../../util/notifications/services/NotificationService';
 import {
@@ -57,7 +48,6 @@ import {
   useTrackSocialActionBlocked,
   buildFeedFilterAppliedProperties,
 } from '../analytics';
-import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { SocialTabPageHandle } from '../shared/tabPageScroll';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
@@ -89,15 +79,15 @@ import { SocialFeedWindowOffsetContext } from '../../../UI/SocialFeed/components
 import { TraderStatRotationContext } from '../../../UI/SocialFeed/components/TraderStatRotationContext';
 import SocialLivePricesProvider from '../../../UI/SocialFeed/live/SocialLivePricesProvider';
 import { useSocialLivePrices } from '../../../UI/SocialFeed/live/SocialLivePricesContext';
-import SocialHeaderGlassSurface from '../components/SocialHeaderGlassSurface';
 import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
-import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
+import HeaderHubGlass from '../../../../component-library/components-temp/HeaderHubGlass';
 import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
 import Routes from '../../../../constants/navigation/Routes';
 import ProfileAvatar from '../MyProfileView/components/ProfileAvatar';
 import { useMyProfile } from '../MyProfileView/hooks';
+import { usePrototypeProfileToggle } from '../../../../hooks/prototypeProfileState';
+import AvatarSocialDefaultIcon from '../../../../images/AvatarSocialDefault.svg';
 import { useOpenSocialPostComposer } from '../hooks/useOpenSocialPostComposer';
-import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
 import { markSocialTabVisited } from '../utils/socialTabVisit';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
 import { toSpotCopyTradeTarget } from '../../../UI/SocialFeed/utils/copyTrade';
@@ -194,14 +184,6 @@ const SOCIAL_EVENT_TAB_CONTEXT = {
   leaderboard: [Screen.LEADERBOARD, Tab.LEADERBOARD],
 } as const;
 
-/** The header avatar opens My Profile, which needs a Social profile. */
-const MY_PROFILE_GATE: SocialGate = {
-  trigger: SocialEvent.OnboardingTrigger.MY_PROFILE_AVATAR,
-};
-
-/** Matches the icons of the header's Md `ButtonIcon`s (`IconSize.Lg`). */
-const ANON_AVATAR_ICON_SIZE = 24;
-
 const SocialFeedPageProviders: React.FC<{
   isActive: boolean;
   rotatesTraderStats: boolean;
@@ -241,6 +223,8 @@ const SocialV1ViewContent: React.FC = () => {
 
   const analyticsSource = getSocialEventSource(route.params?.source);
   const { profile: myProfile } = useMyProfile();
+  const [hasPrototypeProfile] = usePrototypeProfileToggle();
+  const showSocialAvatar = hasPrototypeProfile && myProfile;
   const { openComposer } = useOpenSocialPostComposer();
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
@@ -265,9 +249,6 @@ const SocialV1ViewContent: React.FC = () => {
   const onActionBlocked = useTrackSocialActionBlocked(
     SOCIAL_EVENT_TAB_CONTEXT[tabOrder[activeIndex] ?? 'trending'][0],
   );
-  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
-    onBlocked: onActionBlocked,
-  });
   const { pageActiveIndex, activate, onPagerRest } =
     usePageActivation(landingIndex);
   const socialPerformanceByTab = useMemo(
@@ -461,13 +442,9 @@ const SocialV1ViewContent: React.FC = () => {
     };
   });
 
-  const handleOpenMyProfile = useCallback(() => {
-    playSelection().catch(() => undefined);
-    if (!ensureSocialProfileOnboarding(MY_PROFILE_GATE)) {
-      return;
-    }
-    navigation.navigate(Routes.SOCIAL.MY_PROFILE);
-  }, [ensureSocialProfileOnboarding, navigation]);
+  const handleMenuPress = useCallback(() => {
+    navigation.navigate(Routes.SETTINGS_VIEW);
+  }, [navigation]);
 
   const handleOpenComposer = useCallback(() => {
     playSelection().catch(() => undefined);
@@ -477,10 +454,6 @@ const SocialV1ViewContent: React.FC = () => {
       postTrigger: SocialEvent.PostTrigger.FEED_POST_BUTTON,
     });
   }, [analyticsSource, openComposer]);
-
-  const handleOpenRewards = useCallback(() => {
-    navigation.navigate(Routes.REWARDS_VIEW);
-  }, [navigation]);
 
   const handleOpenSearch = useCallback(() => {
     navigation.navigate(Routes.SOCIAL.TRADER_SEARCH);
@@ -798,7 +771,7 @@ const SocialV1ViewContent: React.FC = () => {
         onLayout={handleTabsLayout}
         testID={SocialV1ViewSelectorsIDs.TABS_CONTAINER}
         style={[
-          tw.style('absolute left-0 right-0 z-10 pt-4'),
+          tw.style('absolute left-0 right-0 z-10 pt-3'),
           { top: effectiveHeaderInset },
           tabsScrollStyle,
         ]}
@@ -941,84 +914,54 @@ const SocialV1ViewContent: React.FC = () => {
         style={tw.style('flex-1 bg-default')}
         testID={SocialV1ViewSelectorsIDs.CONTAINER}
       >
-        <HeaderStandardAnimatedGlass
+        <HeaderHubGlass
+          testID={SocialV1ViewSelectorsIDs.HEADER}
           onLayout={handleHeaderLayout}
           includesTopInset
           scrollY={scrollY}
           titleSectionHeight={titleHeightSv}
           title={title}
-          titleProps={{
-            testID: SocialV1ViewSelectorsIDs.HEADER_TITLE,
-          }}
-          startAccessory={
-            <Pressable
-              onPress={handleOpenMyProfile}
-              testID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
-              accessibilityRole="button"
-              accessibilityLabel={strings(
-                'social_leaderboard.my_profile.open_profile',
-              )}
-              // Header chrome is inset 8px. The feed tabs use 16px, so the
-              // avatar needs the other 8px to share that left edge.
-              style={tw.style('ml-2')}
-            >
-              <SocialHeaderGlassSurface className="w-10 justify-center">
-                {myProfile ? (
-                  <ProfileAvatar
-                    imageUrl={myProfile.imageUrl}
-                    avatarPresetId={myProfile.avatarPresetId}
-                    avatarBackgroundId={myProfile.avatarBackgroundId}
-                    size="sm"
-                  />
-                ) : (
-                  <UserCirclePlusIcon
-                    width={ANON_AVATAR_ICON_SIZE}
-                    height={ANON_AVATAR_ICON_SIZE}
-                    color={tw.color('icon-default')}
-                    name="user-circle-plus"
-                    testID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
-                  />
-                )}
-              </SocialHeaderGlassSurface>
-            </Pressable>
-          }
-          endAccessory={
-            <SocialHeaderGlassSurface className="gap-2 px-2">
-              {isTraderSearchEnabled ? (
-                <ButtonIcon
-                  iconName={IconName.Search}
-                  iconProps={{ color: IconColor.IconDefault }}
-                  size={ButtonIconSize.Md}
-                  onPress={handleOpenSearch}
-                  accessibilityLabel={strings(
-                    'social_leaderboard.trader_search.open_search',
-                  )}
-                  testID={SocialV1ViewSelectorsIDs.SEARCH_BUTTON}
-                  className="bg-transparent"
-                />
-              ) : null}
-              <ButtonIcon
-                iconName={IconName.Gift}
-                iconProps={{ color: IconColor.IconDefault }}
-                size={ButtonIconSize.Md}
-                onPress={handleOpenRewards}
-                accessibilityLabel={strings(
-                  'wallet.rewards_accessibility_label',
-                )}
-                testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
-                className="bg-transparent"
+          titleTestID={SocialV1ViewSelectorsIDs.HEADER_TITLE}
+          leadingItem="avatar"
+          onLeadingPress={handleMenuPress}
+          leadingAccessibilityLabel={strings('app_settings.menu_title')}
+          leadingTestID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
+          avatar={
+            showSocialAvatar ? (
+              <ProfileAvatar
+                imageUrl={myProfile.imageUrl}
+                avatarPresetId={myProfile.avatarPresetId}
+                avatarBackgroundId={myProfile.avatarBackgroundId}
+                size="sm"
               />
-              <ButtonIcon
-                iconName={IconName.FeedPost}
-                iconProps={{ color: IconColor.IconDefault }}
-                size={ButtonIconSize.Md}
-                onPress={handleOpenComposer}
-                testID={SocialV1ViewSelectorsIDs.PLUS_BUTTON}
-                className="bg-transparent"
+            ) : (
+              <AvatarSocialDefaultIcon
+                width={40}
+                height={40}
+                testID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
               />
-            </SocialHeaderGlassSurface>
+            )
           }
-          testID={SocialV1ViewSelectorsIDs.HEADER}
+          endActions={[
+            ...(isTraderSearchEnabled
+              ? [
+                  {
+                    iconName: IconName.Search,
+                    onPress: handleOpenSearch,
+                    accessibilityLabel: strings(
+                      'social_leaderboard.trader_search.open_search',
+                    ),
+                    testID: SocialV1ViewSelectorsIDs.SEARCH_BUTTON,
+                  },
+                ]
+              : []),
+            {
+              iconName: IconName.FeedPost,
+              onPress: handleOpenComposer,
+              accessibilityLabel: strings('social_leaderboard.feed.new_post'),
+              testID: SocialV1ViewSelectorsIDs.PLUS_BUTTON,
+            },
+          ]}
         />
 
         {showNotificationsBanner && (

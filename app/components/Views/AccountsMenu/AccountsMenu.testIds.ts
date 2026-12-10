@@ -14,6 +14,7 @@ export const AccountsMenuSelectorsIDs = {
   EARN_BUTTON: 'earn-button',
   NOTIFICATIONS_BUTTON: 'notifications-button',
   METAMASK_ORANGE: 'metamask-orange-menu-item',
+  MEMBERSHIP: 'membership-menu-item',
 
   // Manage Card
   MANAGE_CARD: 'manage-card',

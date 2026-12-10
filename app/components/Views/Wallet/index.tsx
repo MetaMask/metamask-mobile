@@ -61,14 +61,11 @@ import WalletHeaderCompact from './components/WalletHeader/WalletHeaderCompact';
 import { useWalletHeaderNativeHeader } from './components/WalletHeader/useWalletHeaderNativeHeader';
 import HeaderHubGlass from '../../../component-library/components-temp/HeaderHubGlass';
 import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
-import { getAvatarAccountVariant } from '../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import { useAccountsMenuAttention } from '../../hooks/useAccountsMenuAttention';
 import { NATIVE_HEADER_BAR_HEIGHT } from '../../hooks/useNativeHeader';
 import HomepageSearchReturnTransition from './components/HomepageSearchReturnTransition/HomepageSearchReturnTransition';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import {
-  AvatarAccount,
-  AvatarAccountSize,
   BannerAlert,
   BannerAlertSeverity,
   Box,
@@ -845,10 +842,6 @@ const Wallet = ({
     navigation.navigate(Routes.SETTINGS_VIEW);
   }, [navigation, trackEvent]);
 
-  const handleNotificationsPress = useCallback(() => {
-    navigation.navigate(Routes.NOTIFICATIONS.VIEW);
-  }, [navigation]);
-
   const handleCardPress = useCallback(() => {
     trackEvent(
       AnalyticsEventBuilder.createEventBuilder(
@@ -1098,47 +1091,6 @@ const Wallet = ({
         onLeadingPress={handleHamburgerPress}
         leadingAccessibilityLabel={displayName}
         hasUnreadDot={hasAccountsMenuAttention}
-        centerAccessory={
-          <ButtonAnimated
-            onPress={handleAccountSelectorPress}
-            testID={WalletViewSelectorsIDs.ACCOUNT_ICON}
-            accessibilityRole="button"
-            accessibilityLabel={displayName}
-            hitSlop={touchAreaSlop}
-          >
-            <CapsuleGlass
-              className="px-3"
-              testID={
-                WalletViewSelectorsIDs.WALLET_HEADER_ACCOUNT_PICKER_CAPSULE
-              }
-            >
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Center}
-                className="h-10 gap-1.5"
-              >
-                <AvatarAccount
-                  address={selectedInternalAccount?.address ?? ''}
-                  variant={getAvatarAccountVariant(avatarAccountType)}
-                  size={AvatarAccountSize.Xs}
-                />
-                <Text
-                  variant={TextVariant.BodyMd}
-                  fontWeight={FontWeight.Medium}
-                  numberOfLines={1}
-                  testID={WalletViewSelectorsIDs.ACCOUNT_NAME_LABEL_TEXT}
-                >
-                  {displayName}
-                </Text>
-                <MMDSIcon
-                  name={MMDSIconName.ArrowDown}
-                  size={MMDSIconSize.Sm}
-                  color={MMDSIconColor.IconDefault}
-                />
-              </Box>
-            </CapsuleGlass>
-          </ButtonAnimated>
-        }
         titleMode="scroll"
         scrollY={homepageScrollY}
         titleSectionHeight={accountNameSectionBottom}
@@ -1149,12 +1101,6 @@ const Wallet = ({
             onPress: () => handleSearchPress(),
             accessibilityLabel: strings('wallet.search_accessibility_label'),
             testID: WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON,
-          },
-          {
-            iconName: MMDSIconName.Notification,
-            onPress: handleNotificationsPress,
-            accessibilityLabel: strings('accounts_menu.notifications'),
-            testID: WalletViewSelectorsIDs.WALLET_HAMBURGER_MENU_BUTTON,
           },
         ]}
         onLayout={handleFloatingHeaderLayout}

@@ -27,6 +27,7 @@ export const SettingsViewSelectorsIDs = {
   NOTIFICATIONS: 'notifications-settings',
   AES_CRYPTO_TEST_FORM: 'aes-crypto-settings',
   PERMISSIONS: 'permissions',
+  NETWORKS: 'networks-settings',
   BACKUP_AND_SYNC: 'backup-and-sync-settings',
   DEVELOPER_OPTIONS: 'developer-options-settings',
   SNAPS: 'snaps',

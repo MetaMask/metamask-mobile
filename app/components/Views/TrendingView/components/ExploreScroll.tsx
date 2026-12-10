@@ -123,7 +123,7 @@ const ExploreScroll: React.FC<ExploreScrollProps> = ({
         indicatorBottomInset={12}
         scrollViewProps={{
           testID,
-          style: tw.style('flex-1 pt-3'),
+          style: tw.style('flex-1 pt-2'),
           contentContainerStyle: tw.style(`pb-[${16 + floatingTabBarInset}px]`),
           showsVerticalScrollIndicator: false,
           scrollEventThrottle: 16,

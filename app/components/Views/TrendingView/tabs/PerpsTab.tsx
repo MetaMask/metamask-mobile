@@ -337,7 +337,7 @@ export const PerpsTabContent: React.FC<
           <View collapsable={false} style={tw.style('flex-1')}>
             <PerpsMarketList
               contentContainerStyle={tw.style(
-                `pt-3 pb-[${16 + floatingTabBarInset}px]`,
+                `pt-2 pb-[${16 + floatingTabBarInset}px]`,
               )}
               markets={showFavoritesOnly || isLoading ? [] : markets}
               keepHeaderHiddenOnReset

@@ -227,8 +227,9 @@ const QRTabSwitcherWithMessenger = withRouteMessenger(QRTabSwitcher, {
  * pushing Manage Accounts.
  */
 const manageAccountsTransitionOptions: NativeStackNavigationOptions = {
-  ...slideFromRightNativeOptions,
   presentation: 'card',
+  animation: 'slide_from_right',
+  animationMatchesGesture: true,
 };
 
 const tradeWalletActionsRootModalOptions: NativeStackNavigationOptions = {
@@ -1211,6 +1212,10 @@ const AppFlow = () => {
         <NativeStack.Screen
           name={Routes.MULTICHAIN_ACCOUNTS.ACCOUNT_SELECTOR}
           component={AccountSelector}
+          // TMCU-1969 prototype: account selector renders the design-system
+          // BottomSheet. The shared transparent-modal options keep the wallet
+          // UI mounted behind the sheet's scrim (same as ProfileGateSheet).
+          options={transparentModalStackOptions}
         />
         <NativeStack.Screen
           name={Routes.SHEET.ADD_WALLET}

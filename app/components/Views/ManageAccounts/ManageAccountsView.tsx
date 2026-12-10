@@ -126,41 +126,47 @@ const ManageAccountsView = ({
         backButtonProps={{ testID: ManageAccountsViewSelectorsIDs.BACK_BUTTON }}
         includesTopInset
       />
-      <ScrollView
-        style={tw.style('flex-1')}
-        testID={ManageAccountsViewSelectorsIDs.ACCOUNT_LIST}
-        contentContainerStyle={tw.style('pb-2')}
-      >
-        {sections.map((section, sectionIndex) => (
-          <Box key={`${sectionIndex}-${section.walletName}`}>
-            <ManageWalletSectionHeader
-              walletName={section.walletName}
-              isLocked={section.isLocked}
-              onRemove={section.onRemoveWallet}
+      <Box className="flex-1">
+        <ScrollView
+          style={tw.style('flex-1')}
+          testID={ManageAccountsViewSelectorsIDs.ACCOUNT_LIST}
+          contentContainerStyle={tw.style(onAddWallet ? 'pb-24' : 'pb-2')}
+        >
+          {sections.map((section, sectionIndex) => (
+            <Box key={`${sectionIndex}-${section.walletName}`}>
+              <ManageWalletSectionHeader
+                walletName={section.walletName}
+                isLocked={section.isLocked}
+                onRemove={section.onRemoveWallet}
+              />
+              {renderRows(section)}
+              {section.showsAddAccountFooter && onAddAccount ? (
+                <Box
+                  testID={getManageAccountAddAccountFooterId(
+                    section.walletName,
+                  )}
+                >
+                  <AccountListFooter
+                    walletId={section.walletId as AccountWalletId}
+                    onAccountCreated={() => onAddAccount(section.walletName)}
+                  />
+                </Box>
+              ) : null}
+              {shouldShowSectionDivider(sectionIndex, sections.length) && (
+                <Box className="mx-4 my-2 h-px bg-border-muted" />
+              )}
+            </Box>
+          ))}
+        </ScrollView>
+        {onAddWallet ? (
+          <Box className="absolute inset-x-0 bottom-0" pointerEvents="box-none">
+            <AddWalletButton
+              onPress={onAddWallet}
+              testID={ManageAccountsViewSelectorsIDs.ADD_WALLET_BUTTON}
             />
-            {renderRows(section)}
-            {section.showsAddAccountFooter && onAddAccount ? (
-              <Box
-                testID={getManageAccountAddAccountFooterId(section.walletName)}
-              >
-                <AccountListFooter
-                  walletId={section.walletId as AccountWalletId}
-                  onAccountCreated={() => onAddAccount(section.walletName)}
-                />
-              </Box>
-            ) : null}
-            {shouldShowSectionDivider(sectionIndex, sections.length) && (
-              <Box className="mx-4 my-2 h-px bg-border-muted" />
-            )}
           </Box>
-        ))}
-      </ScrollView>
-      {onAddWallet ? (
-        <AddWalletButton
-          onPress={onAddWallet}
-          testID={ManageAccountsViewSelectorsIDs.ADD_WALLET_BUTTON}
-        />
-      ) : null}
+        ) : null}
+      </Box>
     </SafeAreaView>
   );
 };

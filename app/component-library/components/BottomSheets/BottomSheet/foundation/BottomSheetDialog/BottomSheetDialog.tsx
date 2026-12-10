@@ -56,6 +56,7 @@ const BottomSheetDialog = forwardRef<
       children,
       isFullscreen = false,
       isInteractable = true,
+      hideNotch = false,
       keyboardAvoidingViewEnabled = true,
       onClose,
       onOpen,
@@ -233,7 +234,7 @@ const BottomSheetDialog = forwardRef<
             onLayout={updateSheetHeight}
             style={combinedSheetStyle}
           >
-            {isInteractable && (
+            {isInteractable && !hideNotch && (
               <View style={styles.notchWrapper}>
                 <View style={styles.notch} />
               </View>

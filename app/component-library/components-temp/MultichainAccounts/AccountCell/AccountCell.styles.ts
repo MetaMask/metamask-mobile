@@ -47,6 +47,10 @@ const styleSheet = (params: { theme: Theme; vars: unknown }) => {
     networkBadge: {
       marginTop: 1,
     },
+    // Tag defaults to `self-start`; center it against the row.
+    linkedTag: {
+      alignSelf: 'center',
+    },
     checkIcon: {
       marginLeft: 8,
     },

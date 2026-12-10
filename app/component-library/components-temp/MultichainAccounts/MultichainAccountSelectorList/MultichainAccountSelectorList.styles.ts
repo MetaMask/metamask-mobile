@@ -4,17 +4,19 @@ import { Theme } from '../../../../util/theme/models';
 
 const createStyles = (params: {
   theme: Theme;
-  vars: { isSelected?: boolean };
+  vars: { isSelected?: boolean; contentSized?: boolean };
 }) => {
   const { theme, vars } = params;
-  const { isSelected } = vars;
+  const { isSelected, contentSized = false } = vars;
   const { colors } = theme;
 
   return StyleSheet.create({
-    container: {
-      flex: 1,
-      minHeight: 300,
-    },
+    container: contentSized
+      ? {}
+      : {
+          flex: 1,
+          minHeight: 300,
+        },
     searchContainer: {
       paddingHorizontal: 16,
       paddingVertical: 8,
@@ -32,12 +34,16 @@ const createStyles = (params: {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    listContainer: {
-      flexGrow: 1,
-      flexShrink: 1,
-      flexDirection: 'row',
-      minHeight: 200,
-    },
+    listContainer: contentSized
+      ? {
+          flexDirection: 'row',
+        }
+      : {
+          flexGrow: 1,
+          flexShrink: 1,
+          flexDirection: 'row',
+          minHeight: 200,
+        },
     emptyStateColumn: {
       flex: 1,
       flexDirection: 'column',

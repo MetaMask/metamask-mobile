@@ -1,19 +1,19 @@
 import React from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Pressable } from 'react-native';
 import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  Button,
-  ButtonSize,
-  ButtonVariant,
   FontWeight,
   Text,
+  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { useAccountsOperationsLoadingStates } from '../../../../util/accounts/useAccountsOperationsLoadingStates';
+import CapsuleGlass from '../../CapsuleGlass';
 
 export interface AddWalletButtonProps {
   onPress: () => void;
@@ -21,36 +21,44 @@ export interface AddWalletButtonProps {
 }
 
 const AddWalletButton = ({ onPress, testID }: AddWalletButtonProps) => {
+  const tw = useTailwind();
   const { isAccountSyncingInProgress, loadingMessage } =
     useAccountsOperationsLoadingStates();
   const label = isAccountSyncingInProgress
     ? loadingMessage
     : strings('multichain_accounts.add_wallet');
 
+  // A full-width capsule on the same `CapsuleGlass` primitive as the header
+  // icons, so it matches their glass/blur/section treatment on every platform.
+  // The label sits on the capsule material so it never paints a solid fill.
   return (
-    <Box flexDirection={BoxFlexDirection.Row} className="px-4 pb-5 pt-6">
-      <Button
-        variant={ButtonVariant.Secondary}
-        size={ButtonSize.Lg}
+    <Box className="px-4 pb-5 pt-6">
+      <Pressable
         onPress={onPress}
-        isDisabled={isAccountSyncingInProgress}
+        disabled={isAccountSyncingInProgress}
         testID={testID}
-        className="flex-1"
+        style={({ pressed }) => [pressed && tw.style('opacity-70')]}
       >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Center}
-          gap={2}
-        >
-          {isAccountSyncingInProgress ? (
-            <ActivityIndicator size="small" />
-          ) : null}
-          <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-            {label}
-          </Text>
-        </Box>
-      </Button>
+        <CapsuleGlass className="h-12 w-full justify-center px-5">
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            justifyContent={BoxJustifyContent.Center}
+            gap={2}
+          >
+            {isAccountSyncingInProgress ? (
+              <ActivityIndicator size="small" />
+            ) : null}
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
+              color={TextColor.TextDefault}
+            >
+              {label}
+            </Text>
+          </Box>
+        </CapsuleGlass>
+      </Pressable>
     </Box>
   );
 };

@@ -49,6 +49,7 @@ const BottomSheet = forwardRef<BottomSheetRef, BottomSheetProps>(
       isInteractable = true,
       shouldNavigateBack = true,
       isFullscreen = false,
+      hideNotch = false,
       keyboardAvoidingViewEnabled = true,
       ...props
     },
@@ -171,6 +172,7 @@ const BottomSheet = forwardRef<BottomSheetRef, BottomSheetProps>(
           onOpen={onOpenCB}
           ref={bottomSheetDialogRef}
           isFullscreen={isFullscreen}
+          hideNotch={hideNotch}
           style={style}
           keyboardAvoidingViewEnabled={keyboardAvoidingViewEnabled}
         >

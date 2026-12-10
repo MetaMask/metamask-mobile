@@ -254,7 +254,7 @@ const SportsTab: React.FC<TabProps> = ({ refresh, refreshing, onRefresh }) => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tw.style(
-            `pt-3 pb-[${16 + floatingTabBarInset}px]`,
+            `pt-2 pb-[${16 + floatingTabBarInset}px]`,
           )}
           testID={TrendingViewSelectorsIDs.exploreSportsList(activeKey)}
           {...scrollProps}

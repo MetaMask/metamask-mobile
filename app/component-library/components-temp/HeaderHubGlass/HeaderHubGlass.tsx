@@ -77,6 +77,10 @@ export type HeaderHubGlassProps = HeaderGlassOptions & {
   hasLeadingChevron?: boolean;
   /** Optional centered title string. */
   title?: string;
+  /** Custom testID for the centered title string. */
+  titleTestID?: string;
+  /** Custom testID for the leading control. */
+  leadingTestID?: string;
   /** Custom center accessory (e.g. an account-selector chip). Overrides `title`. */
   centerAccessory?: React.ReactNode;
   /** 'scroll' reveals title after scroll threshold; 'always' keeps it visible. @default 'scroll' */
@@ -91,6 +95,11 @@ export type HeaderHubGlassProps = HeaderGlassOptions & {
   endActions?: HeaderHubActionItem[];
   /** Escape hatch for custom right accessory. */
   endAccessory?: React.ReactNode;
+  /**
+   * Extra content appended to the right of the leading control (16px gap),
+   * e.g. an account-selector chip. When set, it overrides `centerAccessory`.
+   */
+  startAccessory?: React.ReactNode;
   /** Adds safe-area top inset inside the header. @default true */
   includesTopInset?: boolean;
   /** Status bar space passed to the floating HeaderGlass wrapper. */
@@ -108,6 +117,7 @@ const renderLeadingAccessory = ({
   hasUnreadDot,
   avatar,
   hasLeadingChevron,
+  leadingTestID,
 }: Pick<
   HeaderHubGlassProps,
   | 'leadingItem'
@@ -116,6 +126,7 @@ const renderLeadingAccessory = ({
   | 'hasUnreadDot'
   | 'avatar'
   | 'hasLeadingChevron'
+  | 'leadingTestID'
 >): React.ReactNode => {
   if (leadingItem === 'back') {
     return (
@@ -137,6 +148,7 @@ const renderLeadingAccessory = ({
         accessibilityRole="button"
         accessibilityLabel={leadingAccessibilityLabel ?? 'Account'}
         hitSlop={CAPSULE_ITEM_HIT_SLOP}
+        testID={leadingTestID}
       >
         <BadgeWrapper
           position={BadgeWrapperPosition.TopRight}
@@ -205,6 +217,31 @@ const renderEndActions = (
     return undefined;
   }
 
+  if (endActions.length === 1) {
+    const action = endActions[0];
+    return (
+      <BadgeWrapper
+        position={BadgeWrapperPosition.TopRight}
+        positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
+        badge={
+          action.hasUnreadDot ? (
+            <BadgeStatus status={BadgeStatusStatus.Attention} />
+          ) : null
+        }
+      >
+        <ButtonIconGlass
+          isCapsule
+          size={ButtonIconSize.Md}
+          iconName={action.iconName}
+          onPress={action.onPress}
+          accessibilityLabel={action.accessibilityLabel}
+          testID={action.testID}
+          className={HEADER_ICON_BUTTON_CLASS}
+        />
+      </BadgeWrapper>
+    );
+  }
+
   return (
     <CapsuleGlass className="px-2">
       <Box
@@ -258,6 +295,7 @@ const HeaderHubGlass = ({
   avatar,
   hasLeadingChevron = false,
   title,
+  titleTestID,
   centerAccessory,
   titleMode = 'scroll',
   scrollY,
@@ -265,12 +303,14 @@ const HeaderHubGlass = ({
   scrollThreshold = DEFAULT_SCROLL_THRESHOLD,
   endActions = [],
   endAccessory,
+  startAccessory,
   includesTopInset = false,
   topInset = 0,
   onLayout,
   className,
   style,
   testID,
+  leadingTestID,
 }: HeaderHubGlassProps) => {
   const resolvedLeadingAccessory = renderLeadingAccessory({
     leadingItem,
@@ -279,9 +319,25 @@ const HeaderHubGlass = ({
     hasUnreadDot,
     avatar,
     hasLeadingChevron,
+    leadingTestID,
   });
 
   const resolvedEndAccessory = endAccessory ?? renderEndActions(endActions);
+
+  // An explicit startAccessory sits 16px to the right of the leading control
+  // and replaces the centered accessory (which is then unused).
+  const resolvedStartAccessory = startAccessory ? (
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      gap={4}
+    >
+      {resolvedLeadingAccessory}
+      {startAccessory}
+    </Box>
+  ) : (
+    resolvedLeadingAccessory
+  );
 
   const titleProgress = useDerivedValue(() => {
     if (!title) {
@@ -313,27 +369,29 @@ const HeaderHubGlass = ({
   const header = (
     <HeaderStandard
       includesTopInset={includesTopInset}
-      startAccessory={resolvedLeadingAccessory}
+      startAccessory={resolvedStartAccessory}
       endAccessory={resolvedEndAccessory}
       className={className}
       style={[glassPaddingStyle, style]}
       testID={testID}
-      onLayout={onLayout}
     >
-      {centerAccessory ??
-        (title ? (
-          <Animated.View style={titleAnimatedStyle}>
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Bold}
-              color={TextColor.TextDefault}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {title}
-            </Text>
-          </Animated.View>
-        ) : null)}
+      {startAccessory
+        ? null
+        : (centerAccessory ??
+          (title ? (
+            <Animated.View style={titleAnimatedStyle}>
+              <Text
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Bold}
+                color={TextColor.TextDefault}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                testID={titleTestID}
+              >
+                {title}
+              </Text>
+            </Animated.View>
+          ) : null))}
     </HeaderStandard>
   );
 

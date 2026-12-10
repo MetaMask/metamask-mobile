@@ -85,15 +85,20 @@ const MultichainAccountSelectorList = ({
   accountSections: accountSectionsProp,
   chainId,
   hideAccountCellMenu = false,
+  onAccountMenuPress,
+  isLinkedAccount = false,
   hideSearch = false,
   onSearchFocus,
   onSearchSettled,
   showExternalAccountOnEmptySearch = false,
   onSelectExternalAccount,
   selectedExternalAddress,
+  hideBalance = false,
+  hideSectionHeaders = false,
+  contentSized = false,
   ...props
 }: MultichainAccountSelectorListProps) => {
-  const { styles } = useStyles(createStyles, {});
+  const { styles } = useStyles(createStyles, { contentSized });
   const accountSectionsFromSelector = useSelector(
     selectVisibleAccountGroupsByWallet,
   );
@@ -238,7 +243,7 @@ const MultichainAccountSelectorList = ({
       return items;
     }
 
-    const showWalletHeaders = walletSections.length > 1;
+    const showWalletHeaders = walletSections.length > 1 && !hideSectionHeaders;
 
     filteredWalletSections.forEach((section) => {
       if (showWalletHeaders) {
@@ -269,7 +274,15 @@ const MultichainAccountSelectorList = ({
     shouldShowExternalAccount,
     trimmedSearchText,
     walletSections.length,
+    hideSectionHeaders,
   ]);
+
+  // TMCU-1969 prototype: id of the first account row, so the "Social" tag can
+  // stay pinned there even after the user switches accounts.
+  const firstAccountCellId = useMemo(() => {
+    const firstCell = flattenedData.find((item) => item.type === 'cell');
+    return firstCell?.type === 'cell' ? firstCell.data.id : null;
+  }, [flattenedData]);
 
   // Track if we've done the initial scroll to selected item
   const hasScrolledToSelected = useRef(false);
@@ -395,6 +408,11 @@ const MultichainAccountSelectorList = ({
                 showCheckbox={showCheckbox}
                 chainId={chainId}
                 hideMenu={hideAccountCellMenu}
+                onMenuPress={onAccountMenuPress}
+                isLinked={
+                  isLinkedAccount && item.data.id === firstAccountCellId
+                }
+                hideBalance={hideBalance}
               />
             );
           }
@@ -438,6 +456,10 @@ const MultichainAccountSelectorList = ({
         showFooter,
         chainId,
         hideAccountCellMenu,
+        onAccountMenuPress,
+        isLinkedAccount,
+        firstAccountCellId,
+        hideBalance,
         selectedExternalAddress,
       ],
     );

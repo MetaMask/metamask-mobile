@@ -13280,7 +13280,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/TokenDetails/components/TokenDetailsStickyFooter.test.tsx": {

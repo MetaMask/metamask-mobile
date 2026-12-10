@@ -317,10 +317,16 @@ jest.mock('./TokenDetailsV1', () => ({
 const mockTokenDetailsInlineHeader = jest.fn(
   (_props: Record<string, unknown>) => null,
 );
-jest.mock('../components/TokenDetailsInlineHeader', () => ({
-  TokenDetailsInlineHeader: (props: Record<string, unknown>) =>
-    mockTokenDetailsInlineHeader(props),
-}));
+jest.mock('../components/TokenDetailsInlineHeader', () => {
+  const { View: MockView } = jest.requireActual('react-native');
+  return {
+    TokenDetailsInlineHeader: (props: Record<string, unknown>) =>
+      mockTokenDetailsInlineHeader(props),
+    TokenDetailsAssetIdentity: () => (
+      <MockView testID="token-details-asset-identity" />
+    ),
+  };
+});
 
 const mockShareTokenBottomSheet = jest.fn(
   (_props: Record<string, unknown>) => null,
@@ -337,6 +343,7 @@ jest.mock('../components/ShareTokenBottomSheet', () => {
   };
 });
 
+let mockLatestAssetOverviewContentProps: Record<string, unknown>[] = [];
 let mockLatestOnBuy: (() => void) | undefined;
 let mockLatestOnSend: (() => Promise<void> | void) | undefined;
 let mockLatestOnMarketInsightsDisclaimerPress: (() => void) | undefined;
@@ -373,6 +380,7 @@ jest.mock('../components/AssetOverviewContent', () => {
   const AssetOverviewContentMock = ({
     headerSpacer,
     renderTabs,
+    assetIdentity,
     onMarketInsightsDisplayResolved,
     onPerpsMarketResolved,
     onBuy,
@@ -384,6 +392,7 @@ jest.mock('../components/AssetOverviewContent', () => {
   }: {
     headerSpacer?: React.ReactNode;
     renderTabs?: (overview: React.ReactNode) => React.ReactNode;
+    assetIdentity?: React.ReactNode;
     onMarketInsightsDisplayResolved?: (params: {
       isDisplayed: boolean;
       severity: string | undefined;
@@ -399,6 +408,7 @@ jest.mock('../components/AssetOverviewContent', () => {
     currentPrice?: number;
     priceDiff?: number;
   }) => {
+    mockLatestAssetOverviewContentProps.push({ assetIdentity });
     const insightsTokenKey = `${token?.address ?? ''}:${token?.chainId ?? ''}:${token?.symbol ?? ''}`;
     // Capture the latest handlers in a deps-less effect (runs every render, no
     // state updates → no loop). This avoids depending on the unstable inline
@@ -435,6 +445,7 @@ jest.mock('../components/AssetOverviewContent', () => {
           accessibilityLabel={`${currentPrice ?? ''}:${priceDiff ?? ''}`}
         />
         {headerSpacer}
+        {assetIdentity}
         {renderTabs?.(null)}
       </View>
     );
@@ -572,6 +583,7 @@ jest.mock('../../../../util/trace', () => ({
 describe('TokenDetails', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLatestAssetOverviewContentProps = [];
     mockUseMoneyAssetOverviewCtas.mockReturnValue({
       apyPercent: undefined,
       footerLabelLocalized: undefined,
@@ -2305,7 +2317,14 @@ describe('TokenDetails', () => {
     });
   });
 
-  describe('header live price on scroll', () => {
+  describe('asset identity live price on scroll', () => {
+    const getAssetIdentityDescription = () => {
+      const lastCall = mockLatestAssetOverviewContentProps.at(-1) as {
+        assetIdentity?: { props?: { description?: unknown } };
+      };
+      return lastCall?.assetIdentity?.props?.description;
+    };
+
     const scrollTo = (
       getByTestId: (id: string) => Parameters<typeof fireEvent.scroll>[0],
       y: number,
@@ -2318,25 +2337,19 @@ describe('TokenDetails', () => {
     it('shows the contract address (no description) before scrolling', () => {
       render(<TokenDetails />);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: undefined }),
-      );
+      expect(getAssetIdentityDescription()).toBeUndefined();
     });
 
-    it('swaps the header subtitle to the live price once scrolled, and back when returning to top', () => {
+    it('swaps the asset identity subtitle to the live price once scrolled, and back when returning to top', () => {
       const { getByTestId } = render(<TokenDetails />);
 
       scrollTo(getByTestId, 120);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: expect.anything() }),
-      );
+      expect(getAssetIdentityDescription()).not.toBeUndefined();
 
       scrollTo(getByTestId, 0);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: undefined }),
-      );
+      expect(getAssetIdentityDescription()).toBeUndefined();
     });
 
     it('keeps the contract address when there is no live price', () => {
@@ -2349,9 +2362,7 @@ describe('TokenDetails', () => {
 
       scrollTo(getByTestId, 120);
 
-      expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
-        expect.objectContaining({ description: undefined }),
-      );
+      expect(getAssetIdentityDescription()).toBeUndefined();
     });
   });
 

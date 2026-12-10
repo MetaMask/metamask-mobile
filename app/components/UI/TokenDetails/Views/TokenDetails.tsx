@@ -79,7 +79,10 @@ import { useSecurityFacts } from '../hooks/useSecurityFacts';
 import { useTokenStats } from '../hooks/useTokenStats';
 import { useElapsedTime } from '../hooks/useElapsedTime';
 import { TokenDetailsIds } from '../testIds';
-import { TokenDetailsInlineHeader } from '../components/TokenDetailsInlineHeader';
+import {
+  TokenDetailsInlineHeader,
+  TokenDetailsAssetIdentity,
+} from '../components/TokenDetailsInlineHeader';
 import ShareTokenBottomSheet from '../components/ShareTokenBottomSheet';
 import TokenDetailsStickyFooter from '../components/TokenDetailsStickyFooter';
 import { TokenDetailsTestIds } from './TokenDetails.testIds';
@@ -940,6 +943,15 @@ const TokenDetails: React.FC<{
       onMarketInsightsDisplayResolved={onMarketInsightsDisplayResolved}
       securityData={securityData}
       renderTabs={renderTabs}
+      assetIdentity={
+        <TokenDetailsAssetIdentity
+          token={token}
+          securityData={securityData}
+          tdpVersion="v2"
+          onCopyAddress={handleCopyAddress}
+          description={headerDescription}
+        />
+      }
       headerSpacer={
         headerInset > 0 && (
           <View
@@ -962,8 +974,6 @@ const TokenDetails: React.FC<{
       <View style={styles.content} testID={TokenDetailsTestIds.CONTENT}>
         <TokenDetailsInlineHeader
           token={token}
-          securityData={securityData}
-          tdpVersion="v2"
           onBackPress={handleBackPress}
           onSharePress={handleShare}
           starButton={starButton}
@@ -974,8 +984,6 @@ const TokenDetails: React.FC<{
               ? handlePriceAlertPress
               : undefined
           }
-          onCopyAddress={handleCopyAddress}
-          description={headerDescription}
           isGlass={isGlassHeader}
           onLayout={handleHeaderLayout}
           scrollY={headerScrollY}

@@ -191,7 +191,6 @@ import { selectIsEvmNetworkSelected } from '../../../selectors/multichainNetwork
 import { selectEnabledNetworksByNamespace } from '../../../selectors/networkEnablementController';
 import { selectSelectedInternalAccountByScope } from '../../../selectors/multichainAccounts/accounts';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
-import { selectExploreBrandRefreshEnabled } from '../../../selectors/featureFlagController/exploreBrandRefresh';
 import { useSelector } from 'react-redux';
 import Routes from '../../../constants/navigation/Routes';
 
@@ -237,6 +236,11 @@ const mockUseIsExploreHeaderRefreshEnabled = jest.fn();
 jest.mock('./hooks/useIsExploreHeaderRefreshEnabled', () => ({
   useIsExploreHeaderRefreshEnabled: () =>
     mockUseIsExploreHeaderRefreshEnabled(),
+}));
+
+const mockUseAccountsMenuAttention = jest.fn();
+jest.mock('../../hooks/useAccountsMenuAttention', () => ({
+  useAccountsMenuAttention: () => mockUseAccountsMenuAttention(),
 }));
 
 jest.mock('../../../util/analytics/analytics', () => ({
@@ -368,6 +372,7 @@ describe('TrendingView', () => {
     mockIsEnabled.mockReturnValue(true);
     mockUseIsGlassSurfaceEnabled.mockReturnValue(false);
     mockUseIsExploreHeaderRefreshEnabled.mockReturnValue(false);
+    mockUseAccountsMenuAttention.mockReturnValue(false);
     mockAddListener.mockReturnValue(jest.fn());
     mockRouteParams = {};
     mockPagerProps = undefined;
@@ -381,16 +386,16 @@ describe('TrendingView', () => {
   });
 
   describe('browser button states', () => {
-    it('displays add icon when no browser tabs are open', () => {
+    it('displays zero tab count when no browser tabs are open', () => {
       mockUseSelector.mockImplementation(
         createMockSelectorImplementation({ browserTabsCount: 0 }),
       );
 
-      const { getByTestId, queryByText } = renderTrendingView();
+      const { getByTestId, getByText } = renderTrendingView();
 
       const browserButton = getByTestId('trending-view-browser-button');
       expect(browserButton).toBeOnTheScreen();
-      expect(queryByText(/^\d+$/)).toBeNull();
+      expect(getByText('0')).toBeOnTheScreen();
     });
 
     it('displays tab count when one browser tab is open', () => {
@@ -469,12 +474,6 @@ describe('TrendingView', () => {
     });
   });
 
-  it('renders title in header', () => {
-    const { getByText } = renderTrendingView();
-
-    expect(getByText('Explore')).toBeOnTheScreen();
-  });
-
   it('wraps screen in SafeAreaView', () => {
     const { getByTestId } = renderTrendingView();
 
@@ -483,7 +482,7 @@ describe('TrendingView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders HeaderRoot', () => {
+  it('renders HeaderHubGlass', () => {
     const { getByTestId } = renderTrendingView();
 
     expect(
@@ -491,7 +490,15 @@ describe('TrendingView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders search bar button', () => {
+  it('navigates to the Accounts menu when the hamburger button is pressed', () => {
+    const { getByLabelText } = renderTrendingView();
+
+    fireEvent.press(getByLabelText('Menu'));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SETTINGS_VIEW);
+  });
+
+  it('renders search button', () => {
     const { getByTestId } = renderTrendingView();
 
     const searchButton = getByTestId(
@@ -501,42 +508,7 @@ describe('TrendingView', () => {
     expect(searchButton).toBeOnTheScreen();
   });
 
-  it('keeps the muted search bar when the Explore brand refresh is off', () => {
-    const { queryByTestId } = renderTrendingView();
-
-    expect(
-      queryByTestId(TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('draws the search bar as glass when the Explore brand refresh is on', () => {
-    mockUseIsGlassSurfaceEnabled.mockReturnValue(true);
-
-    const { getByTestId } = renderTrendingView();
-
-    expect(mockUseIsGlassSurfaceEnabled).toHaveBeenCalledWith(
-      selectExploreBrandRefreshEnabled,
-    );
-    expect(
-      getByTestId(TrendingViewSelectorsIDs.EXPLORE_SEARCH_BAR_GLASS),
-    ).toBeOnTheScreen();
-  });
-
-  it('draws the browser tabs button as glass when the Explore brand refresh is on', () => {
-    mockUseIsGlassSurfaceEnabled.mockReturnValue(true);
-    mockUseIsExploreHeaderRefreshEnabled.mockReturnValue(true);
-    mockUseSelector.mockImplementation(
-      createMockSelectorImplementation({ browserTabsCount: 2 }),
-    );
-
-    const { getByTestId } = renderTrendingView();
-
-    expect(
-      getByTestId(TrendingViewSelectorsIDs.BROWSER_TABS_BUTTON_GLASS),
-    ).toBeOnTheScreen();
-  });
-
-  it('navigates to ExploreSearch route when search bar is pressed', () => {
+  it('navigates to ExploreSearch route when search button is pressed', () => {
     const { getByTestId } = renderTrendingView();
 
     const searchButton = getByTestId(

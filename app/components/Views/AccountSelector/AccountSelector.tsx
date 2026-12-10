@@ -5,25 +5,28 @@ import React, {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
-import { KeyboardAvoidingView, Modal, Platform } from 'react-native';
+import { Modal, Platform, useWindowDimensions } from 'react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import {
-  useSafeAreaFrame,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
   ButtonIconSize,
+  FontWeight,
   IconName,
+  Text,
+  TextColor,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 
 // External dependencies.
+import BottomSheet, {
+  BottomSheetRef,
+} from '../../../component-library/components/BottomSheets/BottomSheet';
 import MultichainAccountSelectorList from '../../../component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList';
-import AddWalletButton from '../../../component-library/components-temp/MultichainAccounts/AddWalletButton';
 import { MultichainAddWalletActions } from '../../../component-library/components-temp/MultichainAccounts';
 import Engine from '../../../core/Engine';
 import { store } from '../../../store';
@@ -36,6 +39,9 @@ import { selectSelectedAccountGroup } from '../../../selectors/multichainAccount
 import { selectVisibleAccountGroupsByWallet } from '../../../selectors/multichainAccounts/manageAccounts';
 import { selectInternalAccountsById } from '../../../selectors/accountsController';
 import { AccountGroupObject } from '@metamask/account-tree-controller';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { createAccountGroupDetailsNavigationDetails } from '../MultichainAccounts/sheets/MultichainAccountActions/MultichainAccountActions';
+import { navigateWithDetails } from '../../../util/navigation/navUtils';
 import { isEvmAccountType } from '@metamask/keyring-api';
 
 // Internal dependencies.
@@ -47,11 +53,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import { setReloadAccounts } from '../../../actions/accounts';
 import { RootState } from '../../../reducers';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
-import {
-  SearchInteractedSource,
-  SearchInteractionType,
-  buildSearchInteractedProperties,
-} from '../../../core/Analytics/events/navigation';
 import { ManageAccountsViewedSource } from '../../../core/Analytics/events/accounts';
 import {
   TraceName,
@@ -66,14 +67,16 @@ import AccountListBalanceProviders from '../../hooks/AccountListBalanceProviders
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { setReopenAccountSelector } from '../../../hooks/prototypeProfileState';
 
 const AccountSelector = ({ route }: AccountSelectorProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const tw = useTailwind();
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
-  const { y: frameY } = useSafeAreaFrame();
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetRef = useRef<BottomSheetRef>(null);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const routeParams = useMemo(() => route?.params, [route?.params]);
 
@@ -153,15 +156,53 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
     [screen],
   );
 
+  // The X, a swipe down, and a scrim tap all funnel here: the sheet animates
+  // closed, then `onClose` navigates back. shouldNavigateBack stays off so the
+  // pushed AddWallet / ManageAccounts / social screens aren't popped.
   const handleClose = useCallback(() => {
+    sheetRef.current?.onCloseBottomSheet();
+  }, []);
+
+  // Unmount the sheet (and its scrim) once the close animation has finished,
+  // so the overlay can't outlive the sheet while the route is popping.
+  const [isSheetMounted, setIsSheetMounted] = useState(true);
+
+  const handleSheetClosed = useCallback(() => {
+    setIsSheetMounted(false);
     navigation.goBack();
   }, [navigation]);
 
+  const closeSheetThen = useCallback((action: () => void) => {
+    if (sheetRef.current) {
+      sheetRef.current.onCloseBottomSheet(action);
+    } else {
+      action();
+    }
+  }, []);
+
   const handleManageAccountsPress = useCallback(() => {
-    navigation.navigate(Routes.MANAGE_ACCOUNTS_VIEW, {
-      source: ManageAccountsViewedSource.AccountList,
+    // TMCU-1969 prototype: flag so AccountsMenu reopens the selector on return.
+    setReopenAccountSelector(true);
+    closeSheetThen(() => {
+      navigation.navigate(Routes.MANAGE_ACCOUNTS_VIEW, {
+        source: ManageAccountsViewedSource.AccountList,
+      });
     });
-  }, [navigation]);
+  }, [closeSheetThen, navigation]);
+
+  const handleAccountMenuPress = useCallback(
+    (accountGroup: AccountGroupObject) => {
+      // TMCU-1969 prototype: flag so AccountsMenu reopens the selector on return.
+      setReopenAccountSelector(true);
+      closeSheetThen(() => {
+        navigateWithDetails(
+          { navigate: navigation.navigate },
+          createAccountGroupDetailsNavigationDetails({ accountGroup }),
+        );
+      });
+    },
+    [closeSheetThen, navigation],
+  );
 
   useEffect(() => {
     if (reloadAccounts) {
@@ -225,34 +266,6 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
     ],
   );
 
-  const handleAddAccount = useCallback(() => {
-    navigation.navigate(Routes.SHEET.ADD_WALLET);
-  }, [navigation]);
-
-  const trackSearchInteracted = useCallback(
-    (interactionType: SearchInteractionType) => {
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.SEARCH_INTERACTED)
-          .addProperties(
-            buildSearchInteractedProperties(
-              SearchInteractedSource.AccountList,
-              interactionType,
-            ),
-          )
-          .build(),
-      );
-    },
-    [createEventBuilder, trackEvent],
-  );
-  const handleSearchFocus = useCallback(
-    () => trackSearchInteracted(SearchInteractionType.Focused),
-    [trackSearchInteracted],
-  );
-  const handleSearchSettled = useCallback(
-    () => trackSearchInteracted(SearchInteractionType.Searched),
-    [trackSearchInteracted],
-  );
-
   const handleBackToSelector = useCallback(() => {
     setScreen(AccountSelectorScreens.AccountSelector);
   }, []);
@@ -261,27 +274,24 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
     () => (
       <Fragment>
         {selectedAccountGroup ? (
-          <AccountListBalanceProviders>
-            <MultichainAccountSelectorList
-              onSelectAccount={_onSelectMultichainAccount}
-              selectedAccountGroups={selectedAccountGroups}
-              accountSections={evmOnlyAccountSections}
-              testID={AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ID}
-              setKeyboardAvoidingViewEnabled={setKeyboardAvoidingViewEnabled}
-              showFooter={!disableAddAccountButton}
-              onSearchFocus={handleSearchFocus}
-              onSearchSettled={handleSearchSettled}
-            />
-          </AccountListBalanceProviders>
+          <Box className="flex-1">
+            <AccountListBalanceProviders>
+              <MultichainAccountSelectorList
+                onSelectAccount={_onSelectMultichainAccount}
+                selectedAccountGroups={selectedAccountGroups}
+                accountSections={evmOnlyAccountSections}
+                testID={AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ID}
+                setKeyboardAvoidingViewEnabled={setKeyboardAvoidingViewEnabled}
+                showFooter={false}
+                hideSearch
+                hideBalance
+                hideSectionHeaders
+                onAccountMenuPress={handleAccountMenuPress}
+                isLinkedAccount
+              />
+            </AccountListBalanceProviders>
+          </Box>
         ) : null}
-        {!disableAddAccountButton && (
-          <AddWalletButton
-            onPress={handleAddAccount}
-            testID={
-              AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ADD_BUTTON_ID
-            }
-          />
-        )}
       </Fragment>
     ),
     [
@@ -289,11 +299,8 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
       selectedAccountGroups,
       evmOnlyAccountSections,
       _onSelectMultichainAccount,
-      disableAddAccountButton,
-      handleAddAccount,
-      handleSearchFocus,
-      handleSearchSettled,
       setKeyboardAvoidingViewEnabled,
+      handleAccountMenuPress,
     ],
   );
 
@@ -311,25 +318,22 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
 
   return (
     <>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        enabled={keyboardAvoidingViewEnabled}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? -insets.bottom : frameY}
-        style={tw.style('flex-1')}
-      >
-        <Box
-          className="flex-1 bg-default"
-          style={{
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-          }}
+      {isSheetMounted && (
+        <BottomSheet
+          ref={sheetRef}
+          onClose={handleSheetClosed}
+          shouldNavigateBack={false}
+          keyboardAvoidingViewEnabled={keyboardAvoidingViewEnabled}
+          // TMCU-1969 prototype: explicit 80% viewport height so the flex
+          // containers in the list expand instead of collapsing to 0.
+          style={{ height: Math.round(windowHeight * 0.8) }}
         >
           <HeaderStandardGlass
             isGlass={isGlassHeader}
             isFloating={false}
-            title={strings('accounts.accounts_title')}
-            onBack={handleClose}
-            backButtonProps={{
+            startButtonIconProps={{
+              iconName: IconName.Close,
+              onPress: handleClose,
               testID: CommonSelectorsIDs.BACK_ARROW_BUTTON,
             }}
             endAccessory={
@@ -348,9 +352,18 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
               />
             }
           />
+          <Box className="px-4 py-3">
+            <Text
+              variant={TextVariant.HeadingMd}
+              fontWeight={FontWeight.Medium}
+              color={TextColor.TextDefault}
+            >
+              Select account
+            </Text>
+          </Box>
           {renderAccountSelector()}
-        </Box>
-      </KeyboardAvoidingView>
+        </BottomSheet>
+      )}
 
       <Modal
         visible={showAddWalletModal}
