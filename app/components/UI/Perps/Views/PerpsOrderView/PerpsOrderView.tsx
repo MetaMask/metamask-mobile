@@ -709,7 +709,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   }, [orderForm.limitPrice, orderForm.type, updateOrderForm, useBottomSheet]);
 
   // Save pending trade config when user navigates away
-  usePerpsSavePendingConfig(orderForm);
+  usePerpsSavePendingConfig(orderForm, { providerId: orderVenueId });
 
   /**
    * PROTOCOL CONSTRAINT: Existing position leverage
@@ -995,6 +995,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       ? Number.parseFloat(currentTopOfBook.bestBid)
       : undefined,
     includeFeeRateBreakdown: feeDisplayMode === 'percentage',
+    providerId: orderVenueId,
   });
 
   // Size the max off the same resolved quote that drives the displayed fee.
@@ -1573,8 +1574,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       leverage: orderForm.leverage,
       direction: orderForm.direction,
       asset: orderForm.asset,
+      providerId: orderVenueId,
     }),
-    [effectivePrice, orderForm.leverage, orderForm.direction, orderForm.asset],
+    [
+      effectivePrice,
+      orderForm.leverage,
+      orderForm.direction,
+      orderForm.asset,
+      orderVenueId,
+    ],
   );
 
   // Real-time liquidation price calculation
@@ -1669,6 +1677,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     originalUsdAmount: orderForm.amount,
     maxLeverage: maxLeverage ?? undefined,
     szDecimals: szDecimals ?? undefined,
+    providerId: orderVenueId,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)

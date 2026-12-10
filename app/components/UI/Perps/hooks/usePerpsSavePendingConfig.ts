@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import Engine from '../../../../core/Engine';
-import { type OrderFormState } from '@metamask/perps-controller';
+import {
+  type OrderFormState,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 import { usePerpsPayWithToken } from './useIsPerpsBalanceSelected';
 
 /**
@@ -10,11 +13,11 @@ import { usePerpsPayWithToken } from './useIsPerpsBalanceSelected';
  */
 export function usePerpsSavePendingConfig(
   orderForm: OrderFormState,
-  extras: { reduceOnly?: boolean } = {},
+  extras: { reduceOnly?: boolean; providerId?: PerpsProviderType } = {},
 ) {
   const { PerpsController } = Engine.context;
   const selectedPaymentToken = usePerpsPayWithToken();
-  const { reduceOnly } = extras;
+  const { reduceOnly, providerId } = extras;
 
   const config = useMemo(
     () => ({
@@ -57,9 +60,13 @@ export function usePerpsSavePendingConfig(
   const savePendingConfig = useCallback(() => {
     const asset = assetRef.current;
     if (asset) {
-      PerpsController.savePendingTradeConfiguration(asset, configRef.current);
+      PerpsController.savePendingTradeConfiguration(
+        asset,
+        configRef.current,
+        providerId,
+      );
     }
-  }, [PerpsController]);
+  }, [PerpsController, providerId]);
 
   useFocusEffect(
     useCallback(

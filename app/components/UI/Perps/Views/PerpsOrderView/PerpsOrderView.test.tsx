@@ -1659,6 +1659,38 @@ describe('PerpsOrderView', () => {
       expect(mockRejectOnLeave).not.toHaveBeenCalled();
     });
 
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'validates the order against the %s venue',
+      (providerId) => {
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(usePerpsOrderValidation).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'quotes fees and liquidation price on the %s venue',
+      (providerId) => {
+        const { usePerpsOrderFees } = jest.requireMock<{
+          usePerpsOrderFees: jest.Mock;
+        }>('../../hooks');
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(usePerpsOrderFees).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+        expect(usePerpsLiquidationPrice).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
     it('reads market data for the order venue', () => {
       useTradeSheetRoute({ providerId: 'lighter' });
 
