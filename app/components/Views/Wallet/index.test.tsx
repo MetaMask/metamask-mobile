@@ -966,6 +966,7 @@ const renderWalletWithRootState = (rootState: typeof mockInitialState) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockShowPrivacyToast = false;
+  mockIsPastPrivacyPolicyDate = false;
   mockPerpsEnabled = true;
   mockPerpsGTMModalEnabled = false;
   mockMoneyAccountEnabled = false;
