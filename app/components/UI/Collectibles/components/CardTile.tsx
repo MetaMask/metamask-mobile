@@ -21,7 +21,7 @@ interface Props {
   buybackLabel?: string;
 }
 
-export function CollectionCardTile({ card, buybackLabel }: Props) {
+export function CardTile({ card, buybackLabel }: Props) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();

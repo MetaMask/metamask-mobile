@@ -26,7 +26,8 @@ import {
   searchCardsByName,
   sortNewestFirst,
 } from '../utils/collection';
-import { CollectionCardTile } from '../components/CollectionCardTile';
+import { PackCategoryFilter } from '../components/PackCategoryFilter';
+import { CardTile } from '../components/CardTile';
 import { CollectionSkeleton } from '../components/CollectionSkeleton';
 import { View } from '../../primitives/View';
 
@@ -56,26 +57,50 @@ export function CollectionView({ jumpTo }: Props) {
 
   const { formatCurrency, formatNumber } = useFormatters();
 
-  const { data: cards, isPending, isError } = useCollectionCards();
+  const {
+    data: cards,
+    categories = [],
+    isPending,
+    isError,
+  } = useCollectionCards();
 
   const now = useNow(minuteMs);
 
   const [query, setQuery] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
+  const heldCategories = categories.filter((category) =>
+    (cards ?? []).some((card) => card.categoryId === category.id),
+  );
+  const activeCategoryId = heldCategories.some(
+    (category) => category.id === selectedCategoryId,
+  )
+    ? selectedCategoryId
+    : undefined;
+  const cardsInCategory = activeCategoryId
+    ? (cards ?? []).filter((card) => card.categoryId === activeCategoryId)
+    : (cards ?? []);
 
-  const visibleCards = searchCardsByName(sortNewestFirst(cards ?? []), query);
+  const visibleCards = searchCardsByName(
+    sortNewestFirst(cardsInCategory),
+    query,
+  );
   const value = cards
     ? formatCurrency(getCollectionValue(cards), 'USD')
     : strings('collectibles.collection.no_value');
   const emptyMessage = getEmptyMessage(cards, isError);
+  const filterButton = (
+    <ButtonIcon
+      iconName={IconName.Customize}
+      accessibilityLabel={`${strings('collectibles.collection.filter')}, ${strings('collectibles.collection.sort')}`}
+      testID={collectiblesTestIds.collectionFilterButton}
+    />
+  );
 
   useAnnounce(!isPending && !visibleCards.length, emptyMessage);
 
   const renderItem = ({ item }: { item: CollectiblesCard }) => (
     <View className="flex-1 px-2 pb-6">
-      <CollectionCardTile
-        card={item}
-        buybackLabel={getBuybackLabel(item, now)}
-      />
+      <CardTile card={item} buybackLabel={getBuybackLabel(item, now)} />
     </View>
   );
 
@@ -144,18 +169,34 @@ export function CollectionView({ jumpTo }: Props) {
         </Text>
       </View>
 
-      <View className="px-4 pt-4">
-        <TextFieldSearch
-          value={query}
-          onChangeText={setQuery}
-          placeholder={strings('collectibles.collection.search')}
-          inputAccessibilityLabel={strings('collectibles.collection.search')}
-          onPressClearButton={() => setQuery('')}
-          inputProps={{ testID: collectiblesTestIds.collectionSearch }}
-        />
+      <View className="flex-row items-center gap-2 px-4 pt-4">
+        <View className="min-w-0 flex-1">
+          <TextFieldSearch
+            value={query}
+            onChangeText={setQuery}
+            placeholder={strings('collectibles.collection.search')}
+            inputAccessibilityLabel={strings('collectibles.collection.search')}
+            onPressClearButton={() => setQuery('')}
+            inputProps={{ testID: collectiblesTestIds.collectionSearch }}
+          />
+        </View>
+        {heldCategories.length === 0 ? filterButton : null}
       </View>
 
-      <View className="flex-row items-center justify-between pl-4 pr-2 pt-2">
+      {heldCategories.length > 0 ? (
+        <View className="flex-row items-center gap-2 px-4 pt-2">
+          <View className="min-w-0 flex-1">
+            <PackCategoryFilter
+              categories={heldCategories}
+              selectedId={activeCategoryId}
+              onSelect={setSelectedCategoryId}
+            />
+          </View>
+          {filterButton}
+        </View>
+      ) : null}
+
+      <View className="px-4 pt-2">
         <Text
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
@@ -169,18 +210,6 @@ export function CollectionView({ jumpTo }: Props) {
             sort: strings('collectibles.collection.newest'),
           })}
         </Text>
-        <View className="flex-row">
-          <ButtonIcon
-            iconName={IconName.Filter}
-            accessibilityLabel={strings('collectibles.collection.filter')}
-            testID={collectiblesTestIds.collectionFilterButton}
-          />
-          <ButtonIcon
-            iconName={IconName.SwapVertical}
-            accessibilityLabel={strings('collectibles.collection.sort')}
-            testID={collectiblesTestIds.collectionSortButton}
-          />
-        </View>
       </View>
 
       {renderCards()}

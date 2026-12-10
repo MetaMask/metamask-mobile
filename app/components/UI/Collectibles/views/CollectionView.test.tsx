@@ -4,15 +4,65 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+import walletCards from '#app/components/UI/Collectibles/services/clients/fixtures/walletCards.json';
 import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
-import {
-  buildMockCollectionCard,
-  buildMockCollectionCards,
-} from '#app/components/UI/Collectibles/mocks/collection';
 import { CollectionView } from '#app/components/UI/Collectibles/views/CollectionView';
+
+const baseCard = walletCards.items[0] as CollectiblesCard;
+
+function card(overrides: Partial<CollectiblesCard> = {}): CollectiblesCard {
+  return {
+    ...baseCard,
+    cardId: 'card-1',
+    external_id: 'card-1',
+    ...overrides,
+  };
+}
+
+const now = 1_000_000_000_000;
+const minuteMs = 60 * 1000;
+
+const buildCollectionCards = (timestamp: number): CollectiblesCard[] => [
+  card({
+    cardId: 'card-1',
+    name: 'Lorem ipsum PSA 10',
+    insuredValue: '420000000',
+    acquiredAt: new Date(timestamp - 2 * 60 * minuteMs).toISOString(),
+    buyback: { status: 'available' },
+  }),
+  card({
+    cardId: 'card-2',
+    name: 'Dolor sit amet',
+    insuredValue: '85000000',
+    acquiredAt: new Date(timestamp - 71.5 * 60 * minuteMs).toISOString(),
+    buyback: { status: 'available' },
+  }),
+  card({
+    cardId: 'card-3',
+    name: 'Consectetur adipiscing',
+    insuredValue: '32000000',
+    acquiredAt: new Date(timestamp - 5 * 24 * 60 * minuteMs).toISOString(),
+    buyback: { status: 'unavailable' },
+  }),
+  card({
+    cardId: 'card-4',
+    name: 'Tempor incididunt',
+    insuredValue: null,
+    acquiredAt: new Date(timestamp - 30 * 60 * minuteMs).toISOString(),
+    buyback: { status: 'available' },
+  }),
+  card({
+    cardId: 'card-5',
+    name: 'Magna aliqua',
+    insuredValue: '150000000',
+    acquiredAt: new Date(timestamp - 12 * 24 * 60 * minuteMs).toISOString(),
+    buyback: { status: 'unknown' },
+  }),
+];
 
 let mockResult: {
   data?: CollectiblesCard[];
+  categories?: { id: string; name: string; sortOrder: number }[];
   isPending: boolean;
   isError: boolean;
 };
@@ -21,9 +71,6 @@ jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
   useCollectionCards: () => mockResult,
 }));
 
-const now = 1_000_000_000_000;
-const minuteMs = 60 * 1000;
-
 function loaded(data: CollectiblesCard[]) {
   return { data, isPending: false, isError: false };
 }
@@ -31,7 +78,7 @@ function loaded(data: CollectiblesCard[]) {
 describe('CollectionView', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now });
-    mockResult = loaded(buildMockCollectionCards(now));
+    mockResult = loaded(buildCollectionCards(now));
   });
 
   afterEach(() => {
@@ -88,9 +135,49 @@ describe('CollectionView', () => {
   it('shows the search placeholder', () => {
     render(<CollectionView />);
 
+    expect(screen.getByTestId(collectiblesTestIds.collectionSearch)).toHaveProp(
+      'placeholder',
+      strings('collectibles.collection.search'),
+    );
+  });
+
+  it('filters the grid to the selected category', () => {
+    mockResult = {
+      ...loaded([
+        card({
+          cardId: 'poke',
+          name: 'Pikachu',
+          categoryId: 'pokemon',
+        }),
+        card({
+          cardId: 'ball',
+          name: 'Jalen Brunson',
+          categoryId: 'basketball',
+        }),
+      ]),
+      categories: [
+        { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
+        { id: 'basketball', name: 'Basketball', sortOrder: 9 },
+      ],
+    };
+    render(<CollectionView />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('basketball')),
+    );
+
     expect(
-      screen.getByPlaceholderText(strings('collectibles.collection.search')),
+      screen.getByTestId(collectiblesTestIds.collectionTile('ball')),
     ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(collectiblesTestIds.collectionTile('poke')),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionFilterButton),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(collectiblesTestIds.collectionSortButton),
+    ).not.toBeOnTheScreen();
   });
 
   it('filters the cards by name as the user types', () => {
@@ -121,7 +208,7 @@ describe('CollectionView', () => {
 
   it('hides the buyback pill when the window closes', () => {
     mockResult = loaded([
-      buildMockCollectionCard({
+      card({
         acquiredAt: new Date(now - 72 * 60 * minuteMs + minuteMs).toISOString(),
         buyback: { status: 'available' },
       }),
@@ -192,7 +279,7 @@ describe('CollectionView', () => {
 
   it('keeps the cached cards when a refetch fails', () => {
     mockResult = {
-      data: buildMockCollectionCards(now),
+      data: buildCollectionCards(now),
       isPending: false,
       isError: true,
     };

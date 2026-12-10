@@ -1,6 +1,6 @@
 import { strings } from '../../../../../locales/i18n';
+import walletCards from '#app/components/UI/Collectibles/services/clients/fixtures/walletCards.json';
 import type { CollectiblesCard } from '#app/components/UI/Collectibles/types/collectibles';
-import { buildMockCollectionCard } from '#app/components/UI/Collectibles/mocks/collection';
 import {
   getBuybackLabel,
   getCollectionValue,
@@ -14,13 +14,14 @@ const hourMs = 60 * minuteMs;
 
 const isoAt = (ms: number) => new Date(ms).toISOString();
 
-function card(overrides: Partial<CollectiblesCard> = {}) {
-  return buildMockCollectionCard({
+function card(overrides: Partial<CollectiblesCard> = {}): CollectiblesCard {
+  return {
+    ...(walletCards.items[0] as CollectiblesCard),
     insuredValue: '100000000',
     acquiredAt: isoAt(now - hourMs),
     buyback: { status: 'available' },
     ...overrides,
-  });
+  };
 }
 
 describe('getCollectionValue', () => {
