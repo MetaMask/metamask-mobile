@@ -351,7 +351,7 @@ describe('PerpsHomeView', () => {
   });
 
   describe('exchange logos beside the available balance', () => {
-    const previousLighterFlag = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
+    withLighterBuildEnabled();
 
     const lighterEnabledOverrides = (
       activeProvider: 'hyperliquid' | 'lighter' | 'aggregated',
@@ -391,18 +391,6 @@ describe('PerpsHomeView', () => {
           marketData: [createEthMarketForViews()],
         },
       });
-
-    beforeEach(() => {
-      process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
-    });
-
-    afterEach(() => {
-      if (previousLighterFlag === undefined) {
-        delete process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
-      } else {
-        process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = previousLighterFlag;
-      }
-    });
 
     it('keeps the available line free of exchange logos when Lighter is disabled', async () => {
       process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'false';
