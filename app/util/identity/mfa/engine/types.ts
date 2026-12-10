@@ -282,6 +282,11 @@ export type MfaFlowAction =
 export interface MfaFlowResult {
   credentials: EnrolledCredential[];
   token?: VerificationToken;
+  /**
+   * The last email code MetaMask accepted in this flow, so a feature that
+   * asks for another emailed code can tell the user they typed this one.
+   */
+  emailCode?: string;
 }
 
 export interface MfaFlowOptions {

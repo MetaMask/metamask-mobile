@@ -31,6 +31,30 @@ describe('useKalshiMfa', () => {
     expect(session.getEmail()).toBe('ann@example.com');
   });
 
+  it('keeps the email code MetaMask accepted', async () => {
+    mockVerifyOrEnroll.mockResolvedValue({
+      token: { accessToken: 'aal2' },
+      credentials: [],
+      emailCode: '111111',
+    });
+    const session = createKalshiMfaSession();
+    const { result } = renderHook(() => useKalshiMfa(session));
+
+    await result.current.verify();
+
+    expect(session.getMetaMaskCode()).toBe('111111');
+  });
+
+  it('keeps the earlier MetaMask code when MetaMask confirms without a new one', async () => {
+    const session = createKalshiMfaSession();
+    session.setMetaMaskCode('111111');
+    const { result } = renderHook(() => useKalshiMfa(session));
+
+    await result.current.verify();
+
+    expect(session.getMetaMaskCode()).toBe('111111');
+  });
+
   it('keeps an email the user already chose', async () => {
     const session = createKalshiMfaSession();
     session.setEmail('typed@example.com');

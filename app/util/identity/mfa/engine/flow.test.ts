@@ -439,7 +439,10 @@ describe('createMfaFlow', () => {
     });
 
     await act(flow, { type: 'submitCode', code: '123456' });
-    expect((await outcome).ok).toBe(true);
+    expect(await outcome).toMatchObject({
+      ok: true,
+      value: { emailCode: '123456' },
+    });
   });
 
   it('only sets up email when verifyWith is omitted', async () => {
@@ -456,7 +459,10 @@ describe('createMfaFlow', () => {
 
     expect(await outcome).toStrictEqual({
       ok: true,
-      value: { credentials: [{ ...activeEmail, email: 'new@b.co' }] },
+      value: {
+        credentials: [{ ...activeEmail, email: 'new@b.co' }],
+        emailCode: '111111',
+      },
     });
   });
 
@@ -1328,6 +1334,7 @@ describe('createMfaFlow', () => {
         ok: true,
         value: { token: buildToken('totp') },
       });
+      expect(await outcome).not.toHaveProperty('value.emailCode');
     });
 
     it('starts a new verification when the old one expired and asks for a new code', async () => {

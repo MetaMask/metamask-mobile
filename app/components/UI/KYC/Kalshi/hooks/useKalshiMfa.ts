@@ -14,11 +14,18 @@ export interface KalshiMfaSession {
   /** The email the field starts with: the MetaMask email, then the last one sent. */
   getEmail: () => string | undefined;
   setEmail: (email: string) => void;
+  /**
+   * The last email code MetaMask accepted. Both codes arrive by email, so the
+   * Kalshi code page can tell the user when they typed this one instead.
+   */
+  getMetaMaskCode: () => string | undefined;
+  setMetaMaskCode: (code: string) => void;
 }
 
 export const createKalshiMfaSession = (): KalshiMfaSession => {
   let token: string | undefined;
   let email: string | undefined;
+  let metaMaskCode: string | undefined;
   return {
     getToken: () => token,
     setToken: (next) => {
@@ -27,6 +34,10 @@ export const createKalshiMfaSession = (): KalshiMfaSession => {
     getEmail: () => email,
     setEmail: (next) => {
       email = next;
+    },
+    getMetaMaskCode: () => metaMaskCode,
+    setMetaMaskCode: (next) => {
+      metaMaskCode = next;
     },
   };
 };
@@ -60,6 +71,9 @@ export const useKalshiMfa = (session: KalshiMfaSession) => {
       !session.getEmail()
     ) {
       session.setEmail(emailCredential.email);
+    }
+    if (result.emailCode) {
+      session.setMetaMaskCode(result.emailCode);
     }
     session.setToken(token);
     return token;

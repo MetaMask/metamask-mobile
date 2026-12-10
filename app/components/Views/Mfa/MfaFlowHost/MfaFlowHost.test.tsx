@@ -210,7 +210,7 @@ describe('MfaFlowHost', () => {
     );
     expect(await outcome).toEqual({
       ok: true,
-      value: { credentials: [activeEmail] },
+      value: { credentials: [activeEmail], emailCode: '123456' },
     });
     expect(mockRemoveSelf).toHaveBeenCalledTimes(1);
     expect(mockRemoveSelf).toHaveBeenCalledWith({

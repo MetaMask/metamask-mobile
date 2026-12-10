@@ -378,6 +378,39 @@ describe('EmailLinkStep', () => {
       );
     });
 
+    it('tells the user they typed the MetaMask code, without sending it to Kalshi', async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setMetaMaskCode('111111');
+      const screen = await reachEmailCode(mfaSession);
+
+      typeCode(screen, '111111');
+
+      const error = await screen.findByTestId(MfaFlowSelectorsIDs.ERROR);
+
+      expect(error.props.children).toMatchInlineSnapshot(
+        `"That’s your MetaMask code. Enter the code from Kalshi instead."`,
+      );
+      expect(flow.verifyEmailOtp).not.toHaveBeenCalled();
+    });
+
+    it("verifies Kalshi's code after the MetaMask code was typed", async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setMetaMaskCode('111111');
+      const screen = await reachEmailCode(mfaSession);
+      typeCode(screen, '111111');
+      await screen.findByTestId(MfaFlowSelectorsIDs.ERROR);
+
+      typeCode(screen, '123456');
+
+      await waitFor(() =>
+        expect(flow.verifyEmailOtp).toHaveBeenCalledWith({
+          vendor: 'kalshi',
+          code: '123456',
+        }),
+      );
+      expect(flow.verifyEmailOtp).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps a wrong code on the code page and says so', async () => {
       flow.verifyEmailOtp.mockRejectedValue(
         new KycApiError(400, 'Bad code', 'otp_incorrect'),

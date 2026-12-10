@@ -5,6 +5,7 @@ import {
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
+import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import KalshiEmailCode, {
   KALSHI_RESEND_COOLDOWN_MS,
@@ -291,12 +292,16 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   };
 
   /**
-   * Checks the code.
+   * Checks the code. The MetaMask code never reaches Kalshi: the user is told
+   * they typed it instead.
    *
    * @param code - The code typed under the boxes.
    * @returns The message to show under the boxes if Kalshi refused it.
    */
   const verifyEmailCode = async (code: string): Promise<string | undefined> => {
+    if (code === mfaSession.getMetaMaskCode()) {
+      return strings('kyc.kalshi_email_code.metamask_code_entered');
+    }
     try {
       await runQuietly(async () =>
         runKalshiSignedAction(async () =>

@@ -106,6 +106,9 @@ const KalshiEmailCode = ({
               })
             : undefined,
           errorMessage: refusedMessage,
+          // The MetaMask code arrives by email just before Kalshi's, and the
+          // keyboard would offer it here.
+          disableAutofill: true,
           secondaryAction: onUseDifferentEmail
             ? {
                 label: strings('kyc.kalshi_email_code.use_kalshi_email'),
