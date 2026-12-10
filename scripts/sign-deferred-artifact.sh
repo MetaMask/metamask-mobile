@@ -159,6 +159,11 @@ sign_ios() {
   # Re-apply the entitlements the project declares for this configuration.
   # Without them the signature is empty and exportArchive ships an IPA without
   # push, associated domains, Sign in with Apple, or Apple Pay.
+  # Note: both the entitlements file and the IosExportOptions*.plist below are
+  # read from the trusted workflow checkout (github.sha), NOT source_branch, so
+  # an untrusted branch cannot alter capabilities or export settings. If a
+  # release branch changes iOS capabilities, dispatch the workflow from that
+  # release branch (or land the change on main) so the IPA picks it up.
   local entitlements="ios/MetaMask/MetaMask.entitlements"
   if [ "${CONFIGURATION:-Release}" = "Debug" ]; then
     entitlements="ios/MetaMask/MetaMaskDebug.entitlements"
