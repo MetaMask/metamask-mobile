@@ -25,7 +25,7 @@ import ContractDeployment from '../info/contract-deployment';
 import { PerpsDepositInfo } from '../info/perps-deposit-info';
 import { PredictDepositInfo } from '../info/predict-deposit-info';
 import { PredictNextDepositInfo } from '../info/predict-next-deposit-info';
-import { NonEvmTargetInfo } from '../info/non-evm-target-info';
+import { NonEvmTargetInfo } from '../developer/non-evm-target';
 import { PredictClaimInfo } from '../info/predict-claim-info';
 import { PredictWithdrawInfo } from '../info/predict-withdraw-info';
 import { PerpsWithdrawInfo } from '../info/perps-withdraw-info';

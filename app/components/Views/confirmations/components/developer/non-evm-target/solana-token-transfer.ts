@@ -1,5 +1,5 @@
 import { base58 } from 'ethers/lib/utils';
-import { INFURA_PROJECT_ID } from '../../../../constants/network';
+import { INFURA_PROJECT_ID } from '../../../../../../constants/network';
 
 const SOLANA_RPC_URL = `https://solana-mainnet.infura.io/v3/${INFURA_PROJECT_ID}`;
 
@@ -43,7 +43,12 @@ export async function buildSolanaTokenSelfTransfer({
   ]);
 
   // Signer and writable first, then writable, then read-only.
-  const accountKeys = [owner, tokenAccount.address, mint, tokenAccount.programId];
+  const accountKeys = [
+    owner,
+    tokenAccount.address,
+    mint,
+    tokenAccount.programId,
+  ];
 
   // Source, mint, destination, owner.
   const instructionAccounts = [1, 2, 1, 0];

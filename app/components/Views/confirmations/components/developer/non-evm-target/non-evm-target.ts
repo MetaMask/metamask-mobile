@@ -1,5 +1,7 @@
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { InternalAccount } from '@metamask/keyring-internal-api';
+import { SnapId } from '@metamask/snaps-sdk';
+import { HandlerType } from '@metamask/snaps-utils';
 import { SolScope } from '@metamask/keyring-api';
 import { CaipAssetType, Hex, Json } from '@metamask/utils';
 import {
@@ -8,11 +10,11 @@ import {
 } from '@metamask/transaction-controller';
 import { BigNumber } from 'bignumber.js';
 
-import Engine from '../../../../core/Engine';
-import { NON_EVM_TARGET_TRANSACTION_TYPE } from '../constants/confirmations';
-import Logger from '../../../../util/Logger';
-import { addTransaction } from '../../../../util/transaction-controller';
-import { signAndSendMultichainTransaction } from './multichain-snaps';
+import Engine from '../../../../../../core/Engine';
+import { NON_EVM_TARGET_TRANSACTION_TYPE } from '../../../constants/confirmations';
+import Logger from '../../../../../../util/Logger';
+import { addTransaction } from '../../../../../../util/transaction-controller';
+import { handleSnapRequest } from '../../../../../../core/Snaps/utils';
 import { buildSolanaTokenSelfTransfer } from './solana-token-transfer';
 
 const SOLANA_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -171,9 +173,20 @@ async function purchaseNonEvmTarget(
     owner: solanaAccount.address,
   });
 
-  const result = await signAndSendMultichainTransaction(solanaAccount, {
-    scope: SolScope.Mainnet,
-    transaction,
+  const result = await handleSnapRequest(Engine.controllerMessenger, {
+    snapId: solanaAccount.metadata?.snap?.id as SnapId,
+    origin: ORIGIN_METAMASK,
+    handler: HandlerType.OnClientRequest,
+    request: {
+      id: Date.now(),
+      jsonrpc: '2.0',
+      method: 'signAndSendTransaction',
+      params: {
+        accountId: solanaAccount.id,
+        scope: SolScope.Mainnet,
+        transaction,
+      },
+    },
   });
 
   Logger.log('Non-EVM target purchase submitted', result);
