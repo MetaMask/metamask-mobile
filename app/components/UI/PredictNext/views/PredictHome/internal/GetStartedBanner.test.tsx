@@ -58,7 +58,10 @@ const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
 const controller = Engine.context.VendorOnboardingController as unknown as {
   state?: {
-    vendors: Record<string, { step: KycStepObject; status: KycStepStatus }>;
+    vendors: Record<
+      string,
+      { step: KycStepObject; status: KycStepStatus; reasons?: string[] }
+    >;
   };
 };
 
@@ -352,6 +355,45 @@ describe('GetStartedBanner', () => {
       await act(async () => undefined);
 
       expect(setupEvents()).toHaveLength(0);
+    });
+
+    it('waits for Redux to hold the reasons the controller has', async () => {
+      // A SumSub retry kept its step and status, but kyc-api changed the
+      // reasons. Redux still shows the earlier reasons, which would report
+      // need_more_info before step_up.
+      controller.state = {
+        vendors: {
+          kalshi: {
+            step: { id: 'sumsub' },
+            status: 'retry',
+            reasons: ['edd_required', 'poa_required'],
+          },
+        },
+      };
+      renderWithStep('sumsub', 'retry', ['document_resubmit']);
+
+      await waitFor(() => expect(refreshStep).toHaveBeenCalled());
+      await act(async () => undefined);
+
+      expect(setupEvents()).toHaveLength(0);
+    });
+
+    it('reports the card when the same reasons arrive in another order', async () => {
+      controller.state = {
+        vendors: {
+          kalshi: {
+            step: { id: 'sumsub' },
+            status: 'retry',
+            reasons: ['poa_required', 'edd_required'],
+          },
+        },
+      };
+      renderWithStep('sumsub', 'retry', ['edd_required', 'poa_required']);
+
+      await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
+      expect(setupEvent('prompted')).toMatchObject({
+        banner_state: 'step_up',
+      });
     });
 
     it('does not report the card before kyc-api answers', async () => {

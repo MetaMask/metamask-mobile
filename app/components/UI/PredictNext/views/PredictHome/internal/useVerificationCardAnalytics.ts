@@ -30,6 +30,12 @@ const readControllerKalshiStep = (): KycStepRead | undefined =>
     KALSHI_KYC_VENDOR.id
   ];
 
+/** Reasons as a comparable key: order and repeats do not count as a change. */
+const reasonsKey = (reasons?: readonly string[] | null): string =>
+  Array.from(new Set(reasons ?? []))
+    .sort()
+    .join(',');
+
 const selectReduxKalshiStep = (state: RootState): KycStepRead | undefined =>
   state.engine.backgroundState.VendorOnboardingController?.vendors?.[
     KALSHI_KYC_VENDOR.id
@@ -114,12 +120,13 @@ export const useVerificationCardAnalytics = (
     // Redux mirrors the controller up to a batch later. `account_readiness`
     // is read from Redux when the event is sent, so wait until Redux holds
     // the answer the controller has: the card, its result and the readiness
-    // then all come from the same step.
+    // then all come from the same step, status and reasons.
     const latest = readControllerKalshiStep();
     if (
       latest &&
       (latest.step?.id !== reduxKyc?.step?.id ||
-        latest.status !== reduxKyc?.status)
+        latest.status !== reduxKyc?.status ||
+        reasonsKey(latest.reasons) !== reasonsKey(reduxKyc?.reasons))
     ) {
       return;
     }
