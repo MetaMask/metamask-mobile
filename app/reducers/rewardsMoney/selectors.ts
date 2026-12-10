@@ -42,7 +42,7 @@ const REFEREE_ROLES: readonly ReferralRole[] = [
  * can be forced to REFEREE for everyone, so it does not decide the persona.
  */
 export function moneyDashboardPersona(
-  referralMe: Pick<ReferralMeDto, 'roles'> | null | undefined,
+  referralMe: { readonly roles?: readonly ReferralRole[] } | null | undefined,
 ): MoneyDashboardPersona {
   const roles = referralMe?.roles ?? [];
   if (roles.includes('REFEREE')) {
