@@ -4,7 +4,10 @@ import { AccountWalletObject } from '@metamask/account-tree-controller';
 import { getInternalAccountsFromWallet } from '../utils/getInternalAccountsFromWallet';
 import { useHdKeyringsWithSnapAccounts } from '../../../../hooks/useHdKeyringsWithSnapAccounts';
 import { areAddressesEqual } from '../../../../../util/address';
-import { selectSeedphraseBackedUp } from '../../../../../reducers/user/selectors';
+import {
+  selectSeedphraseBackedUp,
+  selectSrpBackupState,
+} from '../../../../../reducers/user/selectors';
 
 /**
  * Hook that provides comprehensive wallet information including accounts, keyring ID, SRP index, and backup status
@@ -14,6 +17,7 @@ import { selectSeedphraseBackedUp } from '../../../../../reducers/user/selectors
 export const useWalletInfo = (wallet: AccountWalletObject) => {
   const hdKeyringsWithSnapAccounts = useHdKeyringsWithSnapAccounts();
   const globalSRPBackedUp = useSelector(selectSeedphraseBackedUp);
+  const srpBackupState = useSelector(selectSrpBackupState);
 
   const accounts = useMemo(
     () => (wallet ? getInternalAccountsFromWallet(wallet) : []),
@@ -50,10 +54,14 @@ export const useWalletInfo = (wallet: AccountWalletObject) => {
 
     const srpIndex = keyringIndex + 1;
 
-    // Only return backup status for the primary SRP (index 1) since the current
-    // backup tracking system only tracks the primary SRP, not individual SRPs.
-    // For all other SRPs, we don't return backup status to avoid showing incorrect information.
-    const isSRPBackedUp = srpIndex === 1 ? globalSRPBackedUp : undefined;
+    // The primary SRP (index 1) uses the legacy global backup flag. Additional
+    // SRPs are tracked per keyring id, but only when generated: imported SRPs
+    // have no entry, so `isSRPBackedUp` stays `undefined` (status unknown) and
+    // no backup reminder is shown for them. The explicit annotation keeps the
+    // `undefined` case in the type, since `Record<string, boolean>` indexing
+    // would otherwise widen the missing-entry value to a non-nullable `boolean`.
+    const isSRPBackedUp: boolean | undefined =
+      srpIndex === 1 ? globalSRPBackedUp : srpBackupState[keyringId];
 
     return {
       accounts,
@@ -61,5 +69,5 @@ export const useWalletInfo = (wallet: AccountWalletObject) => {
       srpIndex,
       isSRPBackedUp,
     };
-  }, [accounts, hdKeyringsWithSnapAccounts, globalSRPBackedUp]);
+  }, [accounts, hdKeyringsWithSnapAccounts, globalSRPBackedUp, srpBackupState]);
 };

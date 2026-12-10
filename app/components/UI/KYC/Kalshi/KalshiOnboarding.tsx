@@ -9,12 +9,14 @@ import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
 import { getKalshiRejectedScreenContent } from './kalshiStatusScreenContent';
 import { deriveKalshiScreen } from './kalshiScreen';
+import { getStepMetadata } from '../utils/stepMetadata';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
 import MFAStep from './steps/MFAStep/MFAStep';
 import ErrorStep from './steps/ErrorStep/ErrorStep';
 import PhoneLinkStep from './steps/PhoneLinkStep/PhoneLinkStep';
 import SumSubStep from './steps/SumSubStep/SumSubStep';
 import TermsStep from './steps/TermsStep/TermsStep';
+import VendorMfaStep from './steps/VendorMfaStep/VendorMfaStep';
 import WaitingStep from './steps/WaitingStep/WaitingStep';
 
 /**
@@ -58,6 +60,13 @@ const KalshiOnboarding = () => {
       return <TermsStep onBack={exit} />;
     case 'email':
       return <EmailLinkStep mfaSession={mfaSession} onBack={exit} />;
+    case 'vendorMfa':
+      return (
+        <VendorMfaStep
+          onBack={exit}
+          metadata={getStepMetadata(step, 'kalshi_mfa_challenge')}
+        />
+      );
     case 'phone':
       return <PhoneLinkStep onBack={exit} />;
     case 'sumsub':

@@ -78,6 +78,7 @@ jest.mock('../../../../selectors/assets/assets-migration', () => ({
   getCurrencyRateControllerCurrentCurrency: jest.fn(() => 'USD'),
 }));
 jest.mock('@metamask/bridge-controller', () => ({
+  ...jest.requireActual('@metamask/bridge-controller'),
   isSolanaChainId: jest.fn((chainId: string) => chainId.startsWith('solana:')),
 }));
 jest.mock('../../Ramp/constants/networks', () => ({
@@ -149,7 +150,7 @@ const mockGetMultichainAssetsRatesControllerConversionRates =
 describe('useAssetBalances', () => {
   const mockEvmToken: CardFundingToken = {
     address: '0x1234567890123456789012345678901234567890',
-    caipChainId: 'eip155:59144' as CaipChainId,
+    caipChainId: 'eip155:59144',
     decimals: 18,
     symbol: 'USDC',
     name: 'USD Coin',
@@ -160,7 +161,7 @@ describe('useAssetBalances', () => {
 
   const mockSolanaToken: CardFundingToken = {
     address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-    caipChainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as CaipChainId,
+    caipChainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
     decimals: 6,
     symbol: 'USDC',
     name: 'USD Coin',
@@ -171,7 +172,7 @@ describe('useAssetBalances', () => {
 
   const mockNotEnabledToken: CardFundingToken = {
     address: '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd',
-    caipChainId: 'eip155:59144' as CaipChainId,
+    caipChainId: 'eip155:59144',
     decimals: 18,
     symbol: 'DAI',
     name: 'Dai Stablecoin',
@@ -198,7 +199,7 @@ describe('useAssetBalances', () => {
     mockGetTokensControllerAllTokens.mockReturnValue({});
     mockGetCurrencyRateControllerCurrencyRates.mockReturnValue({
       ETH: { conversionRate: 2000, conversionDate: 0, usdConversionRate: 2000 },
-    } as any);
+    });
     mockGetTokenRatesControllerMarketData.mockReturnValue({});
     mockGetMultichainAssetsRatesControllerConversionRates.mockReturnValue({});
 
@@ -283,7 +284,7 @@ describe('useAssetBalances', () => {
           conversionDate: 0,
           usdConversionRate: 2000,
         },
-      } as any);
+      });
       mockFormatWithThreshold.mockImplementation(
         (value: number | null) => `EUR ${value}`,
       );
@@ -425,7 +426,7 @@ describe('useAssetBalances', () => {
           balanceFiat: '$100.00',
           symbol: 'DAI',
           decimals: 18,
-        } as any,
+        },
       ]);
 
       const { result } = renderHook(() => useAssetBalances(tokens));
@@ -1692,7 +1693,7 @@ describe('useAssetBalances', () => {
       spendableBalance: '100',
       walletAddress: '0xwallet1',
       isMoneyAccountEntry: true,
-    } as CardFundingToken;
+    };
 
     beforeEach(() => {
       // Default: no vault exchange rate available → 1:1 share↔mUSD fallback.
@@ -1718,7 +1719,7 @@ describe('useAssetBalances', () => {
           conversionDate: 0,
           usdConversionRate: 2000,
         },
-      } as any);
+      });
       mockGetTokenRatesControllerMarketData.mockReturnValue(marketData as any);
     };
 
