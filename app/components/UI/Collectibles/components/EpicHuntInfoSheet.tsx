@@ -5,7 +5,6 @@ import {
   Box,
   KeyValueRow,
   Text,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
