@@ -26,8 +26,7 @@ const ARBITRUM_USDC_ADDRESS = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831';
 const SOLANA_USDC_ASSET_ID =
   `${SolScope.Mainnet}/token:${SOLANA_USDC_MINT}` as CaipAssetType;
 
-const PAY_FLAG = 'confirmations_pay';
-const PAY_EXTENDED_FLAG = 'confirmations_pay_extended';
+const PAY_SERVER_FLAG = 'confirmations_pay_server';
 
 const FINAL_STATUSES = [
   TransactionStatus.confirmed,
@@ -93,50 +92,20 @@ export async function startSolanaTest({
 }
 
 /**
- * Opt Solana test deposits into the MetaMask Pay server strategy using local
- * feature flag overrides, optionally pointing at another intents API.
+ * Enable the MetaMask Pay server strategy using a local feature flag override,
+ * optionally pointing at another intents API.
  *
- * Routes Solana test deposits to the server strategy explicitly, as the remote
- * strategy order may not include it.
+ * The server strategy is always used for a non-EVM required asset, so no
+ * routing or transaction type allowlist override is needed.
  *
  * @param serverBaseUrl - Optional intents API base URL, such as a local server.
  */
 export function enableSolanaTestServerStrategy(serverBaseUrl?: string) {
-  overrideFlag<{
-    strategyOverrides?: { transactionTypes?: Record<string, Json> };
-  }>(PAY_FLAG, (flags) => ({
+  overrideFlag(PAY_SERVER_FLAG, (flags) => ({
     ...flags,
-    strategyOverrides: {
-      ...flags.strategyOverrides,
-      transactionTypes: {
-        ...flags.strategyOverrides?.transactionTypes,
-        [SOLANA_TEST_TRANSACTION_TYPE]: { default: ['server'] },
-      },
-    },
+    ...(serverBaseUrl ? { baseUrl: serverBaseUrl } : {}),
+    enabled: true,
   }));
-
-  overrideFlag<{ payStrategies?: { server?: Record<string, Json> } }>(
-    PAY_EXTENDED_FLAG,
-    (flags) => {
-      const server = flags.payStrategies?.server ?? {};
-      const enabledTypes = (server.enabledTransactionTypes ?? []) as string[];
-
-      return {
-        ...flags,
-        payStrategies: {
-          ...flags.payStrategies,
-          server: {
-            ...server,
-            ...(serverBaseUrl ? { baseUrl: serverBaseUrl } : {}),
-            enabled: true,
-            enabledTransactionTypes: [
-              ...new Set([...enabledTypes, SOLANA_TEST_TRANSACTION_TYPE]),
-            ],
-          },
-        },
-      };
-    },
-  );
 }
 
 function overrideFlag<Flag extends Record<string, unknown>>(
