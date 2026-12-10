@@ -117,8 +117,8 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     renderHomeTopTradersSection(
       [
         {
-          name: Routes.SOCIAL.PROFILE,
-          Component: createRouteParamsProbe(Routes.SOCIAL.PROFILE),
+          name: Routes.SOCIAL.V1_PROFILE,
+          Component: createRouteParamsProbe(Routes.SOCIAL.V1_PROFILE),
         },
       ],
       { presetOptions: { followingProfileIds: [alpha.profileId] } },
@@ -188,10 +188,11 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
     fireEvent.press(screen.getByTestId(cardId(beta.profileId)));
 
-    expect(await readRouteParams(Routes.SOCIAL.PROFILE)).toEqual({
+    expect(await readRouteParams(Routes.SOCIAL.V1_PROFILE)).toEqual({
       traderId: beta.profileId,
       traderName: beta.name,
       traderAddress: beta.addresses[0],
+      traderAvatarUri: beta.imageUrl,
       traderRank: beta.rank,
       source: 'home_carousel',
     });
@@ -306,34 +307,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   // Entry points: header / View more → Follow Trading home
   // -------------------------------------------------------------------------
 
-  it.each([SECTION_TITLE_ID, VIEW_MORE_CARD_ID])(
-    'opens the legacy leaderboard from %s with the homepage source when Social V1 is not assigned',
-    async (entryPointId) => {
-      renderHomeTopTradersSection([
-        {
-          name: Routes.SOCIAL.V0,
-          Component: createRouteParamsProbe(Routes.SOCIAL.V0),
-        },
-        { name: Routes.SOCIAL.V1 },
-      ]);
-      await findAlphaCard();
-
-      fireEvent.press(screen.getByTestId(entryPointId));
-
-      expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
-        source: 'home_carousel',
-      });
-      expect(
-        screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
-      ).not.toBeOnTheScreen();
-    },
-  );
-
   it('switches to the Social tab when the Social V1 treatment is assigned', async () => {
     await acceptSocialTerms();
     renderHomeTopTradersSection(
       [
-        { name: Routes.SOCIAL.V0 },
         { name: Routes.SOCIAL.V1 },
         {
           name: Routes.HOME_TABS,
@@ -367,9 +344,6 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     });
     expect(
       screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V0)),
     ).not.toBeOnTheScreen();
   });
 

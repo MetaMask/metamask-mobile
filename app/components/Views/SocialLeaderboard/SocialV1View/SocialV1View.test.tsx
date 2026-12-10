@@ -316,16 +316,6 @@ jest.mock(
   }),
 );
 
-jest.mock('../TopTradersView', () => {
-  const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: () =>
-      ReactActual.createElement(View, { testID: 'top-traders-view' }),
-  };
-});
-
 jest.mock('../shell/LeaderboardShellTabPage', () => {
   const ReactActual = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');

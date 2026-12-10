@@ -1,11 +1,6 @@
-import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../NavigationService';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
-import {
-  getFollowTradingHomeRoute,
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { popToSocialTab } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { navigateToSocialV1Profile } from '../../../../components/Views/SocialLeaderboard/navigation/navigateToSocialV1Profile';
 import { openSocialTraderPreviewIfNotJoined } from '../../../../components/Views/SocialLeaderboard/TraderPreviewSheet/openSocialTraderPreview';
 
@@ -21,20 +16,12 @@ const parseTraderId = (actionPath: string): string | undefined => {
 };
 
 const navigateToFallback = () => {
-  if (isSocialV1Treatment()) {
-    popToSocialTab(NavigationService.navigation);
-    return;
-  }
-  NavigationService.navigation.navigate(
-    getFollowTradingHomeRoute(),
-    undefined,
-    { pop: true },
-  );
+  popToSocialTab(NavigationService.navigation);
 };
 
 /**
- * Trader profile deeplink. The same URL opens Social V0 or Social V1 from
- * `socialAiTSA1122AbtestSocialBundleV1`.
+ * Trader profile deeplink. Opens the Social V1 trader profile, or the trader
+ * preview sheet for users who have not joined Social.
  *
  * Supported URL formats:
  * - https://link.metamask.io/social/profile?traderId=<traderId>
@@ -62,9 +49,7 @@ export const handleSocialTraderUrl = ({
       return;
     }
 
-    const isV1Treatment = isSocialV1Treatment();
     if (
-      isV1Treatment &&
       openSocialTraderPreviewIfNotJoined(NavigationService.navigation, {
         kind: 'trader',
         traderId,
@@ -73,17 +58,8 @@ export const handleSocialTraderUrl = ({
       return;
     }
 
-    if (isV1Treatment) {
-      navigateToSocialV1Profile(NavigationService.navigation, {
-        traderId,
-        source: 'deep_link',
-      });
-      return;
-    }
-
-    NavigationService.navigation.navigate(Routes.SOCIAL.PROFILE, {
+    navigateToSocialV1Profile(NavigationService.navigation, {
       traderId,
-      traderName: '',
       source: 'deep_link',
     });
   } catch (error) {

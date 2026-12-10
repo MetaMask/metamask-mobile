@@ -966,8 +966,6 @@ describe('MainNavigator', () => {
           child.props?.name === Routes.SOCIAL.V1,
       );
       expect(v1Screen?.props?.options?.freezeOnBlur).toBe(false);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.PROFILE);
     });
 
     it('leaves the decision and appeal screens out while the appeal flag is off', () => {
@@ -1058,14 +1056,10 @@ describe('MainNavigator', () => {
         state: stateWithSocialLeaderboard,
       });
 
-      const group = findGroupContaining(root, Routes.SOCIAL.PROFILE);
+      const group = findGroupContaining(root, Routes.SOCIAL.POSITION);
 
       expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
-      expect(groupedScreenNames(group)).toEqual([
-        Routes.SOCIAL.PROFILE,
-        Routes.SOCIAL.POSITION,
-      ]);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
+      expect(groupedScreenNames(group)).toEqual([Routes.SOCIAL.POSITION]);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
       expect(groupedScreenNames(group)).not.toContain(
         Routes.SOCIAL.TRADING_SIGNALS_SETUP,
@@ -2042,15 +2036,6 @@ describe('MainNavigator', () => {
         component: child.props.component,
       }));
 
-    const topTradersScreen = screenProps?.find(
-      (screen) => screen?.name === Routes.SOCIAL.V0,
-    );
-
-    expect(topTradersScreen).toBeDefined();
-    expect(topTradersScreen?.component.displayName).toBe(
-      'withSocialAccountGate(SocialV0View)',
-    );
-
     const bundleV1Screen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.V1,
     );
@@ -2177,7 +2162,6 @@ describe('MainNavigator', () => {
     );
     expect(screenNames).not.toContain(Routes.SOCIAL.EDIT_AVATAR);
     expect(screenNames).not.toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
-    expect(screenNames).toContain(Routes.SOCIAL.V0);
   });
 
   describe('Rewards route placement across the Header & NavBar arms', () => {
@@ -2427,14 +2411,14 @@ describe('MainNavigator', () => {
     );
 
     it.each(['searchFocused', 'tradeFocused'])(
-      'mounts Social V0 as the Social tab in %s when TSA-1122 is control',
+      'keeps Social V1 as the Social tab in %s when TSA-1122 is control',
       (arm) => {
         const state = stateForArm(arm, 'control');
         const container = renderWithProvider(<MainNavigator />, { state });
 
         const componentName = socialTabComponentName(container, state);
 
-        expect(componentName).toBe('withSocialAccountGate(SocialV0View)');
+        expect(componentName).toBe('withSocialAccountGate(SocialV1View)');
       },
     );
   });

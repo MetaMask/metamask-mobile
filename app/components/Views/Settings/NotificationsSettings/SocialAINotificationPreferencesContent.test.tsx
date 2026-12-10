@@ -4,7 +4,6 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Image } from 'expo-image';
 import React from 'react';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import {
   fireSwitchHaptic,
   ImpactFeedbackStyle,
@@ -20,13 +19,11 @@ import {
   type UseFollowedTradersResult,
   type UseNotificationPreferencesResult,
 } from '../../SocialLeaderboard/NotificationPreferences/hooks';
-import { isSocialV1Treatment } from '../../SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
 import SocialAINotificationPreferencesContent from './SocialAINotificationPreferencesContent';
 
 const mockNavigate = jest.fn();
-const mockIsSocialV1Treatment = jest.mocked(isSocialV1Treatment);
 const mockNavigateToSocialV1Profile = jest.mocked(navigateToSocialV1Profile);
 let mockIsSocialLeaderboardEnabled = true;
 
@@ -46,13 +43,6 @@ jest.mock(
   '../../../../selectors/featureFlagController/socialLeaderboard',
   () => ({
     selectSocialLeaderboardEnabled: () => mockIsSocialLeaderboardEnabled,
-  }),
-);
-
-jest.mock(
-  '../../SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation',
-  () => ({
-    isSocialV1Treatment: jest.fn(),
   }),
 );
 
@@ -148,7 +138,6 @@ describe('SocialAINotificationPreferencesContent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsSocialLeaderboardEnabled = true;
-    mockIsSocialV1Treatment.mockReturnValue(false);
     mockIsTraderNotificationEnabled.mockReturnValue(true);
     mockUseFollowedTraders.mockReturnValue(makeFollowedTradersResult());
     mockUseNotificationPreferences.mockReturnValue(
@@ -400,27 +389,7 @@ describe('SocialAINotificationPreferencesContent', () => {
     ).toBe(true);
   });
 
-  it('navigates to the trader profile when a trader row is pressed', () => {
-    mockUseFollowedTraders.mockReturnValue(
-      makeFollowedTradersResult({ traders: followedTraders }),
-    );
-
-    renderComponent();
-
-    fireEvent.press(
-      screen.getByTestId(
-        NotificationPreferencesSelectorsIDs.TRADER_PRESS('trader-1'),
-      ),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE, {
-      traderId: 'trader-1',
-      traderName: 'trader1',
-    });
-  });
-
-  it('navigates to the Social V1 profile for a treatment trader row', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
+  it('navigates to the Social V1 profile when a trader row is pressed', () => {
     mockUseFollowedTraders.mockReturnValue(
       makeFollowedTradersResult({ traders: followedTraders }),
     );
@@ -442,10 +411,7 @@ describe('SocialAINotificationPreferencesContent', () => {
         traderAvatarUri: followedTraders[0].avatarUri,
       },
     );
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      Routes.SOCIAL.PROFILE,
-      expect.anything(),
-    );
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('omits the global push toggle when showPushToggle is false', () => {

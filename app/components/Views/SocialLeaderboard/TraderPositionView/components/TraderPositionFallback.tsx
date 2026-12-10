@@ -16,12 +16,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useAssetFromTheme } from '../../../../../util/theme';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import Routes from '../../../../../constants/navigation/Routes';
-import {
-  getFollowTradingHomeRoute,
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../Onboarding/socialLeaderboardOnboardingNavigation';
+import { popToSocialTab } from '../../Onboarding/socialLeaderboardOnboardingNavigation';
 import { navigateToSocialV1Profile } from '../../navigation/navigateToSocialV1Profile';
 import { TraderPositionViewSelectorsIDs } from '../TraderPositionView.testIds';
 import errorStateLight from '../../../../../images/error-state-no-connection-light.png';
@@ -47,21 +42,12 @@ const TraderPositionFallback: React.FC<TraderPositionFallbackProps> = ({
 
   const handlePrimaryAction = useCallback(() => {
     if (traderId) {
-      if (isSocialV1Treatment()) {
-        navigateToSocialV1Profile(navigation, {
-          traderId,
-          traderName: traderName ?? '',
-        });
-      } else {
-        navigation.navigate(Routes.SOCIAL.PROFILE, {
-          traderId,
-          traderName: traderName ?? '',
-        });
-      }
-    } else if (isSocialV1Treatment()) {
-      popToSocialTab(navigation);
+      navigateToSocialV1Profile(navigation, {
+        traderId,
+        traderName: traderName ?? '',
+      });
     } else {
-      navigation.navigate(getFollowTradingHomeRoute());
+      popToSocialTab(navigation);
     }
   }, [navigation, traderId, traderName]);
 
