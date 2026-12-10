@@ -109,19 +109,23 @@ export function getPredictSellWorstCaseProceeds(
  * Derives display value and P&L from a position value against its cost basis.
  * Open positions pass their gross mark-to-market value, so unrealized P&L
  * excludes fees; the cash-out sheet passes net proceeds instead.
+ *
+ * P&L is rounded to the precision it is displayed at (cents, two-decimal
+ * percent) so sign-based colours never disagree with a label like "0%".
  */
 export function getPredictPositionDisplay(args: {
   initialValue: number;
   value: number;
 }): { value: number; cashPnl: number; percentPnl: number } {
-  const cashPnl = args.value - args.initialValue;
-  const percentPnl =
-    args.initialValue > 0 ? (cashPnl / args.initialValue) * 100 : 0;
+  const rawCashPnl = args.value - args.initialValue;
+  const rawPercentPnl =
+    args.initialValue > 0 ? (rawCashPnl / args.initialValue) * 100 : 0;
 
+  // `|| 0` turns -0 into 0 so a rounded-away loss reads as non-negative.
   return {
     value: args.value,
-    cashPnl,
-    percentPnl,
+    cashPnl: Math.round(rawCashPnl * CENTS_PER_UNIT) / CENTS_PER_UNIT || 0,
+    percentPnl: Number(rawPercentPnl.toFixed(2)) || 0,
   };
 }
 

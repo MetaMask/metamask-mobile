@@ -92,6 +92,12 @@ describe('PredictPosition', () => {
       expectedColor: mockTheme.colors.success.default,
     },
     {
+      currentValue: 99.996,
+      initialValue: 100,
+      expected: '0%',
+      expectedColor: mockTheme.colors.success.default,
+    },
+    {
       currentValue: 100,
       initialValue: 50,
       expected: '100%',

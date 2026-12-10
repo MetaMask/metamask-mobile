@@ -287,6 +287,28 @@ describe('PredictCryptoUpDownPosition', () => {
     expect(mockClaim).toHaveBeenCalledTimes(1);
   });
 
+  it('hides the claim action for a sub-cent gain after resolution', () => {
+    const position = createPosition({
+      id: 'position-sub-cent',
+      claimable: true,
+      currentValue: 100.004,
+      initialValue: 100,
+      status: PredictPositionStatus.WON,
+    });
+
+    renderPosition({
+      position,
+      marketStatus: PredictMarketStatus.RESOLVED,
+    });
+
+    expect(screen.getByText(/Lost \$100/u)).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        getPredictCryptoUpDownPositionSelector.claimButton(position.id),
+      ),
+    ).toBeNull();
+  });
+
   it('keeps a thin winning claim visible after resolution', () => {
     const position = createPosition({
       id: 'position-thin-win',

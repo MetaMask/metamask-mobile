@@ -467,6 +467,31 @@ describe('orders utils', () => {
       });
     });
 
+    it('rounds a sub-display-precision loss to non-negative zero', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 100,
+        value: 99.996,
+      });
+
+      expect(result.cashPnl).toBe(0);
+      expect(result.percentPnl).toBe(0);
+      expect(Object.is(result.cashPnl, -0)).toBe(false);
+      expect(Object.is(result.percentPnl, -0)).toBe(false);
+    });
+
+    it('rounds PnL to cents and two-decimal percent', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 3,
+        value: 4,
+      });
+
+      expect(result).toEqual({
+        value: 4,
+        cashPnl: 1,
+        percentPnl: 33.33,
+      });
+    });
+
     it('returns zero PnL when value equals cost', () => {
       const result = getPredictPositionDisplay({
         initialValue: 25,

@@ -41,7 +41,10 @@ import {
   type PredictPosition,
 } from '../../types';
 import { formatCents, formatPrice } from '../../utils/format';
-import { getPredictPositionDisplay } from '../../utils/orders';
+import {
+  getPredictPositionDisplay,
+  roundDownToCents,
+} from '../../utils/orders';
 
 export interface PredictCryptoUpDownPositionProps {
   position: PredictPosition;
@@ -94,7 +97,9 @@ const PredictCryptoUpDownPosition: React.FC<
 
   const { value: currentValue, cashPnl } = getPredictPositionDisplay({
     initialValue: position.initialValue,
-    value: position.currentValue,
+    value: isOpen
+      ? position.currentValue
+      : roundDownToCents(position.currentValue),
   });
 
   const isPnlPositive = cashPnl >= 0;

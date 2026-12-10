@@ -293,6 +293,26 @@ describe('PredictPositionDetail', () => {
     expect(screen.queryByText('Cash out')).toBeNull();
   });
 
+  it('floors the won value to cents when market is closed', () => {
+    renderComponent(
+      { initialValue: 100, currentValue: 101.019 },
+      { status: 'closed' },
+      PredictMarketStatus.CLOSED,
+    );
+
+    expect(screen.getByText('Won $101.01')).toBeOnTheScreen();
+  });
+
+  it('renders a sub-cent gain as lost when market is closed', () => {
+    renderComponent(
+      { initialValue: 100, currentValue: 100.004 },
+      { status: 'closed' },
+      PredictMarketStatus.CLOSED,
+    );
+
+    expect(screen.getByText('Lost $100')).toBeOnTheScreen();
+  });
+
   it('calls onCashOut with position on cash out press', () => {
     renderComponent();
 

@@ -30,7 +30,10 @@ import {
   PredictPosition as PredictPositionType,
 } from '../../types';
 import { formatPercentage, formatPrice } from '../../utils/format';
-import { getPredictPositionDisplay } from '../../utils/orders';
+import {
+  getPredictPositionDisplay,
+  roundDownToCents,
+} from '../../utils/orders';
 import { usePredictCashOut } from '../../hooks/usePredictCashOut';
 
 interface PredictPositionProps {
@@ -55,7 +58,10 @@ const PredictPosition: React.FC<PredictPositionProps> = ({
 
   const { value: currentValue, percentPnl } = getPredictPositionDisplay({
     initialValue,
-    value: position.currentValue,
+    value:
+      marketStatus === PredictMarketStatus.OPEN
+        ? position.currentValue
+        : roundDownToCents(position.currentValue),
   });
 
   const groupItemTitle = market?.outcomes.find(
