@@ -109,7 +109,6 @@ interface ManageCardOptionsProps {
    * hidden so the same action does not appear twice. Omitted: rows unchanged.
    */
   hiddenQuickActionRows?: CardHomeActionVisibility;
-  onCashback: () => void;
   onTravel: () => void;
   onTransactionHistory?: () => void;
   showTransactionHistoryDuringSetup?: boolean;
@@ -244,7 +243,6 @@ const ManageCardOptions = ({
   currentFundingToken,
   hasPriorityTokenBalance,
   hiddenQuickActionRows,
-  onCashback,
   onTravel,
   onTransactionHistory,
   showTransactionHistoryDuringSetup = false,
@@ -446,25 +444,6 @@ const ManageCardOptions = ({
               )}
               onPress={onChangeAsset}
               testID={CardHomeSelectors.CHANGE_ASSET_BUTTON}
-            />
-          )}
-        {isFullySetUp &&
-          !hideManageOptions &&
-          capabilities?.supportsCashback &&
-          account?.verificationStatus === 'VERIFIED' && (
-            <ManageCardListItem
-              title={strings('card.card_home.manage_card_options.cashback', {
-                // English no longer interpolates a rate. Other locales still do
-                // until they are retranslated, so keep supplying the value.
-                cashbackPercentage: card?.type === CardType.METAL ? '3' : '1',
-              })}
-              description={strings(
-                'card.card_home.manage_card_options.cashback_description',
-              )}
-              rightIcon={IconName.ArrowRight}
-              onPress={onCashback}
-              avatar={<RowIcon name={IconName.Coin} />}
-              testID={CardHomeSelectors.CASHBACK_ITEM}
             />
           )}
         {!hiddenQuickActionRows?.details &&

@@ -20,10 +20,8 @@ import { CardHomeSelectors } from './CardHome.testIds';
 import { CardHomeStatusViewSelectors } from './components/CardHomeStatusView';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
-import Cashback from '../Cashback/Cashback';
 import ChooseYourCard from '../ChooseYourCard/ChooseYourCard';
 import CardAuthentication from '../CardAuthentication/CardAuthentication';
-import { CashbackSelectors } from '../Cashback/Cashback.testIds';
 import { ChooseYourCardSelectors } from '../ChooseYourCard/ChooseYourCard.testIds';
 import { CardAuthenticationSelectors } from '../CardAuthentication/CardAuthentication.testIds';
 import { MoneyMetaMaskCardTestIds } from '../../../Money/components/MoneyMetaMaskCard/MoneyMetaMaskCard.testIds';
@@ -428,22 +426,53 @@ describe('CardHome', () => {
         ).toBeOnTheScreen();
       });
 
-      it('opens Cashback screen showing balance and withdrawal button when Cashback button is pressed', async () => {
-        const { getByTestId, findByTestId } = renderCardHomeView({
-          extraRoutes: [{ name: Routes.CARD.CASHBACK, Component: Cashback }],
+      it('shows the cashback panel instead of the mUSD Back row', () => {
+        const { getByTestId, queryByTestId } = renderCardHomeView();
+
+        expect(
+          getByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
+        ).toBeOnTheScreen();
+        expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
+      });
+
+      it('shows the cashback panel for Immersve when Rewards Money is enabled', () => {
+        const { getByTestId, queryByTestId } = renderCardHomeView({
+          overrides: {
+            engine: {
+              backgroundState: {
+                CardController: { activeProviderId: 'immersve' },
+                RemoteFeatureFlagController: {
+                  remoteFeatureFlags: {
+                    rewardsMoneyControllerEnabled: {
+                      enabled: true,
+                      minimumVersion: '0.0.0',
+                    },
+                  },
+                },
+              },
+            },
+          },
         });
 
-        fireEvent.press(getByTestId(CardHomeSelectors.CASHBACK_ITEM));
+        expect(
+          getByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT),
+        ).toBeOnTheScreen();
+        expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
+      });
 
-        expect(
-          await findByTestId(CashbackSelectors.CONTAINER),
-        ).toBeOnTheScreen();
-        expect(
-          await findByTestId(CashbackSelectors.BALANCE_TITLE),
-        ).toBeOnTheScreen();
-        expect(
-          await findByTestId(CashbackSelectors.WITHDRAW_BUTTON),
-        ).toBeOnTheScreen();
+      it('hides the cashback panel for Immersve when Rewards Money is off', () => {
+        const { getByTestId, queryByTestId } = renderCardHomeView({
+          overrides: {
+            engine: {
+              backgroundState: {
+                CardController: { activeProviderId: 'immersve' },
+              },
+            },
+          },
+        });
+
+        expect(getByTestId(CardHomeSelectors.CARD_ART)).toBeOnTheScreen();
+        expect(queryByTestId(CardHomeSelectors.CASHBACK_PANEL_SLOT)).toBeNull();
       });
 
       it('opens Choose Your Card screen showing card carousel and upgrade button when Order Metal Card button is pressed', async () => {

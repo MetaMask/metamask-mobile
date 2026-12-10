@@ -15,6 +15,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import Animated from 'react-native-reanimated';
 import {
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
   Text,
   TextVariant,
   Button,
@@ -135,6 +137,11 @@ import cardArtFallbackPng from '../../../../../images/mm_card_regular.png';
 import cardFrontPng from '../../../../../images/card_freeze_card_front.png';
 import CardImage from '../../components/CardImage';
 import ManageCardOptions from './components/ManageCardOptions';
+import CardCashbackPanel from '../../components/CashbackPanel/CardCashbackPanel';
+import { playCashbackCountUpHaptics } from '../../util/cashbackHaptics';
+import CashbackCoinRain from '../../components/CashbackPanel/CashbackCoinRain';
+import CashbackUnclaimableSheet from '../../components/CashbackPanel/CashbackUnclaimableSheet';
+import { getCardCashbackRateBps } from '../../util/cashbackRate';
 import CardHomeLoadingSkeleton from './components/CardHomeLoadingSkeleton';
 import CardHomeRecentActivity from './components/CardHomeRecentActivity';
 import CardFreezeUnfreezeAnimation from '../../components/CardFreezeUnfreezeAnimation';
@@ -146,6 +153,7 @@ import CardHomeActionButtonRow, {
 import CardHomeMoreSheet from './components/CardHomeMoreSheet';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
+import { selectRewardsMoneyControllerEnabled } from '../../../../../selectors/featureFlagController/rewardsMoneyController';
 import { useCardArrivalAnimation } from './hooks/useCardArrivalAnimation';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import { useCardHomeActions } from './hooks/useCardHomeActions';
@@ -246,6 +254,9 @@ const CardHome = () => {
 
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const isImmersve = activeProviderId === CardProviderIds.Immersve;
+  const isRewardsMoneyEnabled = useSelector(
+    selectRewardsMoneyControllerEnabled,
+  );
   const { state: ukMigrationState, refresh: refreshUkMigrationState } =
     useCardUkMigrationState();
   const cardUpdateBadgeSeverity = useCardUkMigrationUpdateBadge();
@@ -1002,6 +1013,72 @@ const CardHome = () => {
   } = useCardRecentTransactions({
     enabled: showRecentActivity && isFocused,
   });
+  // Cashback lives on Card home as a panel and claims in place. Baanx reads
+  // its reward wallet once the account is verified. Immersve reads Rewards
+  // Money's card summary, so the panel waits on that flag.
+  const showCashbackPanel =
+    isAuthenticated &&
+    !isLoading &&
+    !isBlocked &&
+    !isUkMigrationForced &&
+    !hasSetupActions &&
+    !hasAlertOnlyState &&
+    (isImmersve
+      ? isRewardsMoneyEnabled
+      : capabilities?.supportsCashback === true &&
+        data?.account?.verificationStatus === 'VERIFIED');
+  // Cashback payout coin rain covers the whole view, so the screen owns it.
+  const [coinRainKey, setCoinRainKey] = useState<number | null>(null);
+  // "Can't claim right now" sheet, owned here so it covers the whole view.
+  // The reason, when the panel has one, replaces the sheet's default sentence.
+  const [isCashbackUnclaimableOpen, setIsCashbackUnclaimableOpen] =
+    useState(false);
+  const [cashbackUnclaimableReason, setCashbackUnclaimableReason] = useState<
+    string | undefined
+  >(undefined);
+  const openCashbackUnclaimable = useCallback((reason?: string) => {
+    setCashbackUnclaimableReason(reason);
+    setIsCashbackUnclaimableOpen(true);
+  }, []);
+  const coinRainDoneRef = useRef<(() => void) | null>(null);
+  // Hold the balance during the coin rain so the count-up plays once the
+  // coins have mostly cleared, not behind them. The panel celebrates from its
+  // own effect, which runs before this screen's effects in the same commit,
+  // so the hold is in place before the new balance is shown.
+  const isBalanceHeldRef = useRef(false);
+  const latestBalanceAmountRef = useRef(balanceAmount);
+  latestBalanceAmountRef.current = balanceAmount;
+  const [shownBalanceAmount, setShownBalanceAmount] = useState(balanceAmount);
+  useEffect(() => {
+    if (!isBalanceHeldRef.current) {
+      setShownBalanceAmount(balanceAmount);
+    }
+  }, [balanceAmount]);
+  const cancelCountUpHapticsRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelCountUpHapticsRef.current?.(), []);
+  const releaseBalance = useCallback(() => {
+    if (!isBalanceHeldRef.current) return;
+    isBalanceHeldRef.current = false;
+    setShownBalanceAmount(latestBalanceAmountRef.current);
+    // Light ticks while the new balance rolls in, a firmer tap as it lands.
+    // Privacy mode hides the figure (no roll), so only the landing plays.
+    cancelCountUpHapticsRef.current?.();
+    cancelCountUpHapticsRef.current = playCashbackCountUpHaptics({
+      reduceMotion: reduceMotion === true || privacyMode,
+    });
+  }, [privacyMode, reduceMotion]);
+  const handleCashbackCelebrate = useCallback((onDone: () => void) => {
+    coinRainDoneRef.current = onDone;
+    isBalanceHeldRef.current = true;
+    setCoinRainKey(Date.now());
+  }, []);
+  const handleCoinRainComplete = useCallback(() => {
+    const onDone = coinRainDoneRef.current;
+    coinRainDoneRef.current = null;
+    setCoinRainKey(null);
+    releaseBalance();
+    onDone?.();
+  }, [releaseBalance]);
 
   // Callers that open Card Home directly still leave when logged out.
   // Signed-out KYC review is the only layout this screen renders without a session.
@@ -1359,7 +1436,7 @@ const CardHome = () => {
             {isAuthenticated && !hasSetupActions && !hasAlertOnlyState && (
               <CardBalanceDisplay
                 isLoading={isLoading}
-                balanceAmount={balanceAmount}
+                balanceAmount={shownBalanceAmount}
                 privacyMode={privacyMode}
                 currentCurrency={currentCurrency}
                 onTogglePrivacy={handleTogglePrivacy}
@@ -1367,6 +1444,7 @@ const CardHome = () => {
                 onInfoPress={handleOpenCreditBalanceTooltip}
                 infoBadgeTestID={CardHomeSelectors.CREDIT_BALANCE_INFO_BUTTON}
                 isUnavailable={primaryToken?.isUnavailable}
+                animateBalance={showCashbackPanel}
               />
             )}
 
@@ -1412,7 +1490,8 @@ const CardHome = () => {
               !isLoading &&
               walletEntry === 'push' &&
               !isUkMigrationForced && (
-                <Box className="w-full items-center justify-center px-4 pt-3">
+                // 16pt below the card art; the native button frame adds ~10pt.
+                <Box className="w-full items-center justify-center px-4 pt-1.5">
                   {isProvisioning ? (
                     <Box className="h-12 items-center justify-center">
                       <Spinner
@@ -1441,7 +1520,7 @@ const CardHome = () => {
             {isAuthenticated && (
               <CardHomeActionButtonRow
                 isGlass={isGlassSurface}
-                isTightTop={
+                followsWalletButton={
                   !isLoading && walletEntry === 'push' && !isUkMigrationForced
                 }
                 add={
@@ -1488,6 +1567,25 @@ const CardHome = () => {
                 }
               />
             )}
+
+            {showCashbackPanel && (
+              // 16pt either side: action row pb-2 + pt-2 above; below, the
+              // tabs' my-4, or pb-1 + the Manage rows' 12pt list padding.
+              <Box
+                className={showHomeSegments ? 'pt-2' : 'pb-1 pt-2'}
+                testID={CardHomeSelectors.CASHBACK_PANEL_SLOT}
+              >
+                <CardCashbackPanel
+                  onCelebrate={handleCashbackCelebrate}
+                  cashbackRateBps={getCardCashbackRateBps(
+                    data?.card?.type,
+                    activeProviderId,
+                  )}
+                  onUnclaimable={openCashbackUnclaimable}
+                />
+              </Box>
+            )}
+
             {showHomeSegments && (
               <Box className="my-4 px-4">
                 <SegmentedControl
@@ -1641,7 +1739,6 @@ const CardHome = () => {
                   currentFundingToken={primaryToken}
                   hasPriorityTokenBalance={hasPriorityTokenBalance}
                   hiddenQuickActionRows={actionVisibility}
-                  onCashback={actions.cashbackAction}
                   onTravel={actions.navigateToTravelPage}
                   onTransactionHistory={
                     transactionHistoryDestination === 'card'
@@ -1666,9 +1763,25 @@ const CardHome = () => {
           </>
         )}
       </ScrollView>
+      {coinRainKey !== null ? (
+        <CashbackCoinRain
+          key={coinRainKey}
+          onComplete={handleCoinRainComplete}
+          onClearing={releaseBalance}
+        />
+      ) : null}
       {/* Outside the ScrollView so the sheet covers the whole screen,
           header included, and does not scroll with the list. */}
       {moreSheet}
+      {isCashbackUnclaimableOpen ? (
+        <CashbackUnclaimableSheet
+          description={cashbackUnclaimableReason}
+          onClose={() => {
+            setIsCashbackUnclaimableOpen(false);
+            setCashbackUnclaimableReason(undefined);
+          }}
+        />
+      ) : null}
     </Box>
   );
 };

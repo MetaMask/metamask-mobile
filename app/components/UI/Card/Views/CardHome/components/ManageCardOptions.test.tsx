@@ -101,6 +101,7 @@ const renderComponent = (
     hasAlertOnlyState?: boolean;
     isAuthenticated?: boolean;
     showHowToUseApplePay?: boolean;
+    account?: { verificationStatus: string | null };
     hiddenQuickActionRows?: CardHomeActionVisibility;
     spendingLimitReadOnly?: boolean;
     spendingLimitOnly?: boolean;
@@ -120,7 +121,9 @@ const renderComponent = (
   render(
     <ManageCardOptions
       card={overrides.card === undefined ? CARD : overrides.card}
-      account={{ verificationStatus: 'VERIFIED' } as never}
+      account={
+        (overrides.account ?? { verificationStatus: 'VERIFIED' }) as never
+      }
       capabilities={capabilities}
       isMetalCardCheckoutEnabled={false}
       isAuthenticated={overrides.isAuthenticated ?? true}
@@ -161,7 +164,6 @@ const renderComponent = (
       hasPriorityTokenBalance={overrides.hasPriorityTokenBalance ?? true}
       isTravelEnabled={overrides.isTravelEnabled ?? true}
       hiddenQuickActionRows={overrides.hiddenQuickActionRows}
-      onCashback={jest.fn()}
       onTravel={jest.fn()}
       onTransactionHistory={overrides.onTransactionHistory}
       showTransactionHistoryDuringSetup={
@@ -388,7 +390,6 @@ describe('ManageCardOptions digital wallet instructions gating', () => {
         isSpendingLimitActive
         onChangeAsset={jest.fn()}
         hasPriorityTokenBalance={false}
-        onCashback={jest.fn()}
         onTravel={jest.fn()}
       />,
     );
@@ -444,7 +445,6 @@ describe('ManageCardOptions digital wallet instructions gating', () => {
         isSpendingLimitActive
         onChangeAsset={jest.fn()}
         hasPriorityTokenBalance={false}
-        onCashback={jest.fn()}
         onTravel={jest.fn()}
       />,
     );
@@ -727,6 +727,18 @@ describe('ManageCardOptions transaction history gating', () => {
     expect(
       queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
     ).toBeNull();
+  });
+
+  it('does not show the mUSD Back row', () => {
+    const { queryByTestId } = renderComponent(
+      buildCapabilities({
+        supportsCashback: true,
+        supportsFundingLimits: false,
+      }),
+      { account: { verificationStatus: 'VERIFIED' } },
+    );
+
+    expect(queryByTestId(CardHomeSelectors.CASHBACK_ITEM)).toBeNull();
   });
 });
 
