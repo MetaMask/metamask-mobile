@@ -11,6 +11,10 @@ import { useTokenPerformance } from '../../hooks/useTokenPerformance';
 import { useTokenAssetDetails } from '../../queries/tokenAssetQuery';
 import type { TokenMarketData } from '../../queries/tokenMarketData';
 import { selectMemecoinTdpV1TokenApiBaseUrl } from '../../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
+import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
+import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
+import { selectSduiTokenDetailsEnabled } from '../../../../../selectors/featureFlagController/sduiTokenDetails';
+import { SduiOverviewSectionsContainer } from './sdui/SduiOverviewSections';
 import { useTokenDetailsActionTracking } from '../../hooks/useTokenDetailsActionTracking';
 import {
   TokenDetailsAction,
@@ -73,6 +77,9 @@ const OverviewTab = ({
   marketData,
 }: OverviewTabProps) => {
   const tokenApiBaseUrl = useSelector(selectMemecoinTdpV1TokenApiBaseUrl);
+  const currentCurrency = useSelector(selectCurrentCurrency);
+  const privacyMode = useSelector(selectPrivacyMode);
+  const isSduiEnabled = useSelector(selectSduiTokenDetailsEnabled);
   const { asset } = useTokenAssetDetails(assetId, tokenApiBaseUrl);
   const assetDescription = asset?.launchpadData?.description?.trim();
   const tokenDescription = token.description?.trim();
@@ -122,32 +129,67 @@ const OverviewTab = ({
         </OverviewSection>
       ) : null}
 
-      {hasBalanceSection ? (
-        <OverviewSection
-          bordered={Boolean(description) || hasPerformance}
-          testID={TokenDetailsIds.overview.balance}
-        >
-          <Balance
-            asset={token}
-            mainBalance={fiatBalance ?? ''}
-            secondaryBalance={tokenFormattedBalance}
-          />
-        </OverviewSection>
-      ) : null}
+      {(() => {
+        const nativeOverviewSections = (
+          <>
+            {hasBalanceSection ? (
+              <OverviewSection
+                bordered={Boolean(description) || hasPerformance}
+                testID={TokenDetailsIds.overview.balance}
+              >
+                <Balance
+                  asset={token}
+                  mainBalance={fiatBalance ?? ''}
+                  secondaryBalance={tokenFormattedBalance}
+                />
+              </OverviewSection>
+            ) : null}
 
-      <OverviewSection
-        bordered={Boolean(description) || hasPerformance || hasBalanceSection}
-        testID={TokenDetailsIds.overview.tokenDetails}
-        className="px-4"
-      >
-        <TokenDetailsSection
-          asset={token}
-          marketData={marketData}
-          onCopyAddress={() =>
-            trackActionTapped(TokenDetailsAction.CopyTokenAddress)
-          }
-        />
-      </OverviewSection>
+            <OverviewSection
+              bordered={
+                Boolean(description) || hasPerformance || hasBalanceSection
+              }
+              testID={TokenDetailsIds.overview.tokenDetails}
+              className="px-4"
+            >
+              <TokenDetailsSection
+                asset={token}
+                marketData={marketData}
+                onCopyAddress={() =>
+                  trackActionTapped(TokenDetailsAction.CopyTokenAddress)
+                }
+              />
+            </OverviewSection>
+          </>
+        );
+
+        if (isSduiEnabled && assetId) {
+          return (
+            <OverviewSection
+              bordered={Boolean(description) || hasPerformance}
+              className="px-4"
+            >
+              <SduiOverviewSectionsContainer
+                assetId={assetId}
+                vsCurrency={currentCurrency.toLowerCase()}
+                balanceState={{
+                  asset: token,
+                  tokenName: token.name || token.symbol,
+                  mainBalance: fiatBalance ?? '',
+                  secondaryBalance: tokenFormattedBalance,
+                  privacyMode,
+                }}
+                onCopyAddress={() =>
+                  trackActionTapped(TokenDetailsAction.CopyTokenAddress)
+                }
+                fallback={nativeOverviewSections}
+              />
+            </OverviewSection>
+          );
+        }
+
+        return nativeOverviewSections;
+      })()}
 
       <TokenDetailsMarketInsightsSection
         token={token}
