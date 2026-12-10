@@ -16,10 +16,10 @@ import {
 } from '../services/NotificationService';
 import Logger from '../../Logger';
 import { usePushPermissionNotificationSetup } from './usePushPermissionNotificationSetup';
-import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 
 jest.mock('../../../core/Engine', () => ({
   context: {
+    AnalyticsController: { state: { optedInToMarketing: false } },
     KeyringController: { state: { isUnlocked: true } },
     AuthenticationController: {
       state: { isSignedIn: true },
@@ -52,13 +52,10 @@ jest.mock('../../Logger', () => ({
   error: jest.fn(),
 }));
 
-jest.mock('../../../selectors/engagement', () => ({
-  selectDataCollectionForMarketingEnabled: jest.fn(),
-}));
-
 describe('usePushPermissionNotificationSetup', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    Engine.context.AnalyticsController.state.optedInToMarketing = false;
     Engine.context.KeyringController.state.isUnlocked = true;
     Engine.context.AuthenticationController.state.isSignedIn = true;
     Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
@@ -74,7 +71,6 @@ describe('usePushPermissionNotificationSetup', () => {
     jest
       .mocked(updateNotificationSubscriptionExpiration)
       .mockResolvedValue(undefined);
-    jest.mocked(selectDataCollectionForMarketingEnabled).mockReturnValue(false);
   });
 
   it('requests native push permission before MetaMask notification setup', async () => {
@@ -117,7 +113,7 @@ describe('usePushPermissionNotificationSetup', () => {
   });
 
   it('initializes new notification preferences without deprecated marketing options or a marketing update', async () => {
-    jest.mocked(selectDataCollectionForMarketingEnabled).mockReturnValue(true);
+    Engine.context.AnalyticsController.state.optedInToMarketing = true;
     const { result } = renderHookWithProvider(() =>
       usePushPermissionNotificationSetup(),
     );
@@ -147,9 +143,7 @@ describe('usePushPermissionNotificationSetup', () => {
     },
   ])('with existing preferences, $label', async ({ consent }) => {
     jest.mocked(hasNotificationPreferences).mockResolvedValue(true);
-    jest
-      .mocked(selectDataCollectionForMarketingEnabled)
-      .mockReturnValue(consent);
+    Engine.context.AnalyticsController.state.optedInToMarketing = consent;
     const { result } = renderHookWithProvider(() =>
       usePushPermissionNotificationSetup(),
     );
@@ -175,6 +169,26 @@ describe('usePushPermissionNotificationSetup', () => {
     ).toBeLessThan(
       jest.mocked(setMarketingNotificationPreferencesEnabled).mock
         .invocationCallOrder[0],
+    );
+  });
+
+  it('reads updated marketing consent at call time when consent starts false and is confirmed before background setup', async () => {
+    jest.mocked(hasNotificationPreferences).mockResolvedValue(true);
+    Engine.context.AnalyticsController.state.optedInToMarketing = false;
+    const { result } = renderHookWithProvider(() =>
+      usePushPermissionNotificationSetup(),
+    );
+    const staleEnableNotificationsInBackground =
+      result.current.enableNotificationsInBackground;
+
+    Engine.context.AnalyticsController.state.optedInToMarketing = true;
+
+    await act(async () => {
+      await staleEnableNotificationsInBackground(true);
+    });
+
+    expect(setMarketingNotificationPreferencesEnabled).toHaveBeenCalledWith(
+      true,
     );
   });
 
