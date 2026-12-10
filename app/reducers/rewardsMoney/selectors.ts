@@ -66,6 +66,25 @@ export interface RefereeMoneySections {
 }
 
 /**
+ * Every earn family a role set turns on. The one role-to-section mapping that
+ * Your earnings, Ways to earn and Next steps all read. `referrals` follows
+ * `REFERRER` and is false for missing roles, so a payload that has not loaded
+ * shows no referrals row.
+ */
+export interface MoneyEarnSections extends RefereeMoneySections {
+  referrals: boolean;
+}
+
+export function moneyEarnSections(
+  roles: readonly ReferralRole[] | null | undefined,
+): MoneyEarnSections {
+  return {
+    referrals: roles?.includes('REFERRER') ?? false,
+    ...refereeMoneySections(roles),
+  };
+}
+
+/**
  * Social rewards for a referee or a copy-trading sharer. Trading rebates for
  * a referee or a cashback-experiment member. `REFEREE` turns both on.
  *
@@ -103,17 +122,36 @@ export function isCopyTradingOnly(
  * who already holds a referee row can. A referrer with no `user_type` is
  * refused, so a payload that omits it fails closed.
  */
+/** Why a payload cannot accept a Money referral invite. */
+export type MoneyReferralInviteRefusal = 'already_referred' | 'kol_referrer';
+
+/**
+ * The one place the invite rules live. A referee is `already_referred`, even
+ * when also a referrer. A referrer who is not `REGULAR` is `kol_referrer`, and
+ * so is one with no `user_type`, so a payload that omits it fails closed.
+ * `null` means the invite is open.
+ */
+export function moneyReferralInviteRefusal(
+  referralMe: Pick<ReferralMeDto, 'roles' | 'user_type'>,
+): MoneyReferralInviteRefusal | null {
+  const roles = referralMe.roles ?? [];
+  if (roles.includes('REFEREE')) {
+    return 'already_referred';
+  }
+  if (roles.includes('REFERRER') && referralMe.user_type !== 'REGULAR') {
+    return 'kol_referrer';
+  }
+  return null;
+}
+
+/**
+ * Whether the invite is open. A missing payload is open, as it always was: the
+ * callers that need a payload check for one themselves.
+ */
 export function canAcceptMoneyReferralInvite(
   referralMe: Pick<ReferralMeDto, 'roles' | 'user_type'> | null | undefined,
 ): boolean {
-  const roles = referralMe?.roles ?? [];
-  if (roles.includes('REFEREE')) {
-    return false;
-  }
-  if (roles.includes('REFERRER')) {
-    return referralMe?.user_type === 'REGULAR';
-  }
-  return true;
+  return referralMe == null || moneyReferralInviteRefusal(referralMe) === null;
 }
 
 /**
@@ -312,10 +350,7 @@ export function selectSettingsReferralAvailable(state: RootState): boolean {
   if (referralMe == null) {
     return false;
   }
-  if (
-    !canAcceptMoneyReferralInvite(referralMe) &&
-    !referralMe.roles.includes('REFEREE')
-  ) {
+  if (moneyReferralInviteRefusal(referralMe) === 'kol_referrer') {
     return false;
   }
   return selectMoneyReferralAllowedForGeo(state, profileId);

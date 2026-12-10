@@ -3,7 +3,7 @@ import type {
   ReferralLocalizedText,
   ReferralRole,
 } from '../../../../../../core/Engine/controllers/rewards-money-controller/types';
-import { refereeMoneySections } from '../../../../../../reducers/rewardsMoney/selectors';
+import { moneyEarnSections } from '../../../../../../reducers/rewardsMoney/selectors';
 
 export type EarnActionRowKey = 'referrals' | 'trading' | 'social';
 
@@ -26,8 +26,9 @@ export function earnActionRows(
   socialEnabled: boolean,
 ): EarnActionRow[] {
   const rows: EarnActionRow[] = [];
+  const sections = moneyEarnSections(roles);
 
-  if (roles.includes('REFERRER')) {
+  if (sections.referrals) {
     rows.push({
       key: 'referrals',
       iconName: IconName.UserCircleAdd,
@@ -36,7 +37,7 @@ export function earnActionRows(
     });
   }
 
-  if (refereeMoneySections(roles).tradingRebates) {
+  if (sections.tradingRebates) {
     rows.push({
       key: 'trading',
       iconName: IconName.SwapVertical,

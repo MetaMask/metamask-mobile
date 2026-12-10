@@ -20,7 +20,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { RootState } from '../../../../../../reducers';
 import {
-  refereeMoneySections,
+  moneyEarnSections,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
@@ -88,10 +88,9 @@ function breakdownRows(
     return [];
   }
 
-  const sections = refereeMoneySections(roles);
-  const isReferrer = roles.includes('REFERRER');
+  const sections = moneyEarnSections(roles);
   const rows: BreakdownRow[] = [];
-  if (isReferrer) {
+  if (sections.referrals) {
     rows.push({
       key: 'referrals',
       iconName: IconName.UserCircleAdd,
@@ -111,7 +110,7 @@ function breakdownRows(
       ),
     });
   }
-  if ((isReferrer || sections.socialRewards) && socialEnabled) {
+  if ((sections.referrals || sections.socialRewards) && socialEnabled) {
     rows.push({
       key: 'social',
       iconName: IconName.People,

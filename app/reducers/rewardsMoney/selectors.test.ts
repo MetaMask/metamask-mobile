@@ -4,6 +4,7 @@ import type {
   ClaimDto,
   EarningsSummaryDto,
   ReferralMeDto,
+  ReferralRole,
 } from '../../core/Engine/controllers/rewards-money-controller/types';
 import { selectRewardsMoneyControllerEnabled } from '../../selectors/featureFlagController/rewardsMoneyController';
 import { selectSessionProfileId } from '../../selectors/identity';
@@ -14,6 +15,8 @@ import {
   canAcceptMoneyReferralInvite,
   isCopyTradingOnly,
   moneyDashboardPersona,
+  moneyEarnSections,
+  moneyReferralInviteRefusal,
   refereeMoneySections,
   selectCashbackLedger,
   selectClaimLock,
@@ -257,6 +260,61 @@ describe('rewardsMoney selectors', () => {
         });
       },
     );
+  });
+
+  describe('moneyReferralInviteRefusal', () => {
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a plain user', [], 'REGULAR'],
+      ['a cashback-experiment member', ['CASHBACK_EXPERIMENT'], 'REGULAR'],
+      ['a regular referrer', ['REFERRER'], 'REGULAR'],
+    ])('is null for %s', (_label, roles, user_type) => {
+      expect(moneyReferralInviteRefusal({ roles, user_type })).toBeNull();
+    });
+
+    it.each<
+      [string, ReferralMeDto['roles'], ReferralMeDto['user_type'], string]
+    >([
+      ['a referee', ['REFEREE'], 'REGULAR', 'already_referred'],
+      [
+        'a dual-role regular user',
+        ['REFERRER', 'REFEREE'],
+        'REGULAR',
+        'already_referred',
+      ],
+      ['a KOL referrer', ['REFERRER'], 'KOL', 'kol_referrer'],
+      [
+        'a referrer with no user_type, which fails closed',
+        ['REFERRER'],
+        undefined as unknown as ReferralMeDto['user_type'],
+        'kol_referrer',
+      ],
+    ])('is the reason for %s', (_label, roles, user_type, expected) => {
+      expect(moneyReferralInviteRefusal({ roles, user_type })).toBe(expected);
+    });
+  });
+
+  describe('moneyEarnSections', () => {
+    it('turns referrals on only for a referrer', () => {
+      expect(moneyEarnSections(['REFERRER'])).toEqual({
+        referrals: true,
+        socialRewards: false,
+        tradingRebates: false,
+      });
+      expect(moneyEarnSections(['REFEREE']).referrals).toBe(false);
+    });
+
+    it('matches refereeMoneySections for the rebate and social sections', () => {
+      const roles: ReferralRole[] = ['REFERRER', 'CASHBACK_EXPERIMENT'];
+
+      expect(moneyEarnSections(roles)).toEqual({
+        referrals: true,
+        ...refereeMoneySections(roles),
+      });
+    });
+
+    it('shows no referrals row for missing roles', () => {
+      expect(moneyEarnSections(undefined).referrals).toBe(false);
+    });
   });
 
   describe('canAcceptMoneyReferralInvite', () => {
