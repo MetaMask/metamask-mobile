@@ -162,7 +162,11 @@ function checkTimeClaims(
     !Number.isSafeInteger(exp) ||
     exp <= iat ||
     exp - iat > MAX_TOKEN_LIFETIME_SECONDS ||
-    !Number.isFinite(now)
+    (nbf !== undefined &&
+      (typeof nbf !== 'number' ||
+        !Number.isSafeInteger(nbf) ||
+        nbf <= 0 ||
+        nbf >= exp))
   ) {
     return 'invalid-token-window';
   }
@@ -173,15 +177,6 @@ function checkTimeClaims(
   if (now >= exp * 1000 || now >= deadline) {
     return 'expired';
   }
-  if (
-    nbf !== undefined &&
-    (typeof nbf !== 'number' ||
-      !Number.isSafeInteger(nbf) ||
-      nbf <= 0 ||
-      nbf >= exp)
-  ) {
-    return 'invalid-token-window';
-  }
   if (Math.max(iat, nbf ?? iat) * 1000 > now + CLOCK_SKEW_MS) {
     return 'token-not-yet-valid';
   }
@@ -189,8 +184,10 @@ function checkTimeClaims(
 }
 
 /** Verify the relayed JWS against the exact plan that would be paid. Select
- * keys at the point of use. This does not replace the wallet's intent or
- * minimum remaining time checks. Never pass an API-provided subject here. */
+ * keys at the point of use. Pass the parsed wallet-transfer step (`deposit.next`)
+ * before projecting it to transfer fields only. This does not replace the
+ * wallet's intent or minimum remaining time checks. Never pass an API-provided
+ * subject here. */
 export function verifyKalshiDepositSignature(
   plan: PredictFundingPlan,
   keySet: KalshiDepositSigningKeySet,
@@ -203,6 +200,9 @@ export function verifyKalshiDepositSignature(
   if (keySet.status === 'unverified') {
     alertOnKeySetFailure(keySet.reason, operationId);
     return unverified(keySet.reason);
+  }
+  if (!Number.isFinite(now)) {
+    return unverified('invalid-token-window');
   }
   const { signature, signatureType } = plan;
   if (signatureType != null && signatureType !== 'JWT') {

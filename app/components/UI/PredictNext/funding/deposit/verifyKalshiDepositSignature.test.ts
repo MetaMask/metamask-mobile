@@ -384,6 +384,28 @@ describe('verifyKalshiDepositSignature', () => {
     expect(result).toStrictEqual(refused('expired'));
   });
 
+  it('rejects a malformed nbf even when the token has expired', () => {
+    const plan = parsedPlan(compactJws({ ...claims, nbf: 'invalid' }));
+
+    const result = verifyKalshiDepositSignature(plan, ready(), {
+      ...context,
+      now: claims.exp * 1000,
+    });
+
+    expect(result).toStrictEqual(refused('invalid-token-window'));
+  });
+
+  it('rejects a non-finite clock before checking the signing key', () => {
+    const plan = parsedPlan();
+
+    const result = verifyKalshiDepositSignature(plan, ready(incoming.key), {
+      ...context,
+      now: Number.NaN,
+    });
+
+    expect(result).toStrictEqual(refused('invalid-token-window'));
+  });
+
   it('returns expired when the plan deadline passes before the signed expiry', () => {
     const plan = parsedPlan(
       compactJws(),
