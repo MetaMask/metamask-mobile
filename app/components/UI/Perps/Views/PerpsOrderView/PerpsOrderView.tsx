@@ -356,11 +356,6 @@ const useOrderVenueId = (): PerpsProviderType | undefined => {
 };
 
 /** Reports a rejected fire-and-forget promise from this view. */
-const isMarketDataForProvider = (
-  data: MarketInfo | null,
-  providerId: PerpsProviderType | undefined,
-) => !data?.providerId || !providerId || data.providerId === providerId;
-
 const logRejection = (operation: string) => (error: unknown) => {
   const name = `PerpsOrderView.${operation}`;
   Logger.error(ensureError(error, name), {
@@ -368,6 +363,11 @@ const logRejection = (operation: string) => (error: unknown) => {
     context: { name, data: {} },
   });
 };
+
+const isMarketDataForProvider = (
+  data: MarketInfo | null,
+  providerId: PerpsProviderType | undefined,
+) => !data?.providerId || !providerId || data.providerId === providerId;
 
 const TRADE_SHEET_SCREEN_DEPTH: Record<PerpsTradeSheetScreen, number> = {
   trade: 0,
