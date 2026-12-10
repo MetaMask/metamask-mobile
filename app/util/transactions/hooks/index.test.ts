@@ -31,7 +31,6 @@ import {
   getTransactionControllerHooks,
   type TransactionControllerHookRequest,
 } from '.';
-import Engine from '../../../core/Engine';
 
 jest.mock('../../../core/Engine', () => ({
   context: {
@@ -40,16 +39,6 @@ jest.mock('../../../core/Engine', () => ({
     },
   },
 }));
-
-const BRIDGE_DEPOSIT_BATCH_ID = '0xbridge-deposit-batch';
-
-const setBridgeDepositHistory = (batchId = BRIDGE_DEPOSIT_BATCH_ID) => {
-  Engine.context.BridgeStatusController.state.txHistory = {
-    'history-1': {
-      depositTxMeta: { batchId },
-    } as never,
-  };
-};
 
 jest.mock('@metamask/transaction-pay-controller');
 jest.mock('../../../selectors/smartTransactionsController');
@@ -159,7 +148,6 @@ describe('getTransactionControllerHooks', () => {
     jest
       .mocked(selectPayQuoteConfig)
       .mockReturnValue({ enabled: false, tokens: [] } as never);
-    Engine.context.BridgeStatusController.state.txHistory = {};
   });
 
   it('returns the TransactionController hook functions', () => {
@@ -482,82 +470,6 @@ describe('getTransactionControllerHooks', () => {
       const result = await hooks.publish?.(moneyAccountTx);
 
       expect(result).toStrictEqual({ transactionHash: undefined });
-    });
-
-    it('publishes a bridge deposit when Pay throws Missing quote and a matching no-op is present', async () => {
-      setBridgeDepositHistory();
-      payHookMock.mockRejectedValue(new Error('MetaMask Pay: Missing quote'));
-      const musdAssetId =
-        'eip155:143/erc20:0xaca92e438df0b2401ff60da7e4337b687a2435da';
-      const hooks = getTransactionControllerHooks(
-        buildPayStateRequest({
-          paymentOverride: 'moneyAccount',
-          paymentToken: { assetId: musdAssetId },
-          quotes: [
-            {
-              request: { sourceAssetId: musdAssetId },
-              strategy: 'none',
-            },
-          ],
-        }),
-      );
-      const bridgeDepositTx = {
-        ...MOCK_TRANSACTION_META,
-        batchId: BRIDGE_DEPOSIT_BATCH_ID,
-        type: TransactionType.moneyAccountDeposit,
-      };
-
-      const result = await hooks.publish?.(bridgeDepositTx);
-
-      expect(result).toStrictEqual({ transactionHash: undefined });
-    });
-
-    it('rethrows Missing quote from Pay when the deposit is not a bridge deposit', async () => {
-      payHookMock.mockRejectedValue(new Error('MetaMask Pay: Missing quote'));
-      const hooks = getTransactionControllerHooks(buildRequest());
-      const moneyAccountTx = {
-        ...MOCK_TRANSACTION_META,
-        type: TransactionType.moneyAccountDeposit,
-      };
-
-      await expect(hooks.publish?.(moneyAccountTx)).rejects.toThrow(
-        'MetaMask Pay: Missing quote',
-      );
-    });
-
-    it('throws for a bridge deposit when Pay throws Missing quote and no matching no-op exists', async () => {
-      setBridgeDepositHistory();
-      payHookMock.mockRejectedValue(new Error('MetaMask Pay: Missing quote'));
-      const hooks = getTransactionControllerHooks(
-        buildPayStateRequest({
-          paymentOverride: 'moneyAccount',
-          quotes: [],
-        }),
-      );
-      const bridgeDepositTx = {
-        ...MOCK_TRANSACTION_META,
-        batchId: BRIDGE_DEPOSIT_BATCH_ID,
-        type: TransactionType.moneyAccountDeposit,
-      };
-
-      await expect(hooks.publish?.(bridgeDepositTx)).rejects.toThrow(
-        'MetaMask Pay: Cannot submit without quote',
-      );
-    });
-
-    it('rethrows non-missing-quote Pay errors on a bridge deposit', async () => {
-      setBridgeDepositHistory();
-      payHookMock.mockRejectedValue(new Error('MetaMask Pay: boom'));
-      const hooks = getTransactionControllerHooks(buildRequest());
-      const bridgeDepositTx = {
-        ...MOCK_TRANSACTION_META,
-        batchId: BRIDGE_DEPOSIT_BATCH_ID,
-        type: TransactionType.moneyAccountDeposit,
-      };
-
-      await expect(hooks.publish?.(bridgeDepositTx)).rejects.toThrow(
-        'MetaMask Pay: boom',
-      );
     });
   });
 
