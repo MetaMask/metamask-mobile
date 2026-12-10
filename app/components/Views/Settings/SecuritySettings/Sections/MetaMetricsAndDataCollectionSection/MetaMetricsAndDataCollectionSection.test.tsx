@@ -20,6 +20,7 @@ import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectIsPna25Acknowledged } from '../../../../../../selectors/legalNotices';
 import { storePna25Acknowledged } from '../../../../../../actions/legalNotices';
+import Logger from '../../../../../../util/Logger';
 
 const { InteractionManager, Alert, Linking } =
   jest.requireActual('react-native');
@@ -168,6 +169,7 @@ const initialStateMarketingFalse = {
 describe('MetaMetricsAndDataCollectionSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockMessengerCall.mockReset();
     (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(false);
     (mockAnalytics.trackEvent as jest.Mock).mockClear();
     (mockAnalytics.optIn as jest.Mock).mockClear();
@@ -710,10 +712,11 @@ describe('MetaMetricsAndDataCollectionSection', () => {
       };
 
       it('turns marketing on without turning MetaMetrics on', async () => {
-        const { metaMetricsSwitch, store } = await turnMarketingOn(false);
+        const { metaMetricsSwitch } = await turnMarketingOn(false);
 
         await waitFor(() => {
-          expect(store.getState().security.dataCollectionForMarketing).toBe(
+          expect(mockMessengerCall).toHaveBeenCalledWith(
+            'MarketingConsentSyncService:setMarketingConsent',
             true,
           );
           expect(metaMetricsSwitch.props.value).toBe(false);
@@ -724,10 +727,11 @@ describe('MetaMetricsAndDataCollectionSection', () => {
       });
 
       it('keeps MetaMetrics switch on, adds traits to user and tracks event when turned on', async () => {
-        const { metaMetricsSwitch, store } = await turnMarketingOn(true);
+        const { metaMetricsSwitch } = await turnMarketingOn(true);
 
         await waitFor(() => {
-          expect(store.getState().security.dataCollectionForMarketing).toBe(
+          expect(mockMessengerCall).toHaveBeenCalledWith(
+            'MarketingConsentSyncService:setMarketingConsent',
             true,
           );
           expect(metaMetricsSwitch.props.value).toBe(true);
@@ -749,10 +753,62 @@ describe('MetaMetricsAndDataCollectionSection', () => {
         });
       });
 
+      it('awaits MarketingConsentSyncService before adding traits when turned on', async () => {
+        let resolveSetConsent: () => void = () => undefined;
+        mockMessengerCall.mockImplementationOnce(async (action: string) =>
+          action === 'MarketingConsentSyncService:setMarketingConsent'
+            ? new Promise<void>((resolve) => {
+                resolveSetConsent = resolve;
+              })
+            : undefined,
+        );
+
+        await turnMarketingOn(true);
+        await Promise.resolve();
+
+        expect(mockMessengerCall).toHaveBeenCalledWith(
+          'MarketingConsentSyncService:setMarketingConsent',
+          true,
+        );
+        expect(mockAnalytics.identify).not.toHaveBeenCalled();
+        expect(mockAnalytics.trackEvent).not.toHaveBeenCalled();
+
+        await act(async () => {
+          resolveSetConsent();
+        });
+
+        await waitFor(() => {
+          expect(mockAnalytics.identify).toHaveBeenCalledWith({
+            has_marketing_consent: true,
+          });
+          expect(mockAnalytics.trackEvent).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('does not add traits when saving marketing consent fails', async () => {
+        const loggerSpy = jest
+          .spyOn(Logger, 'error')
+          .mockImplementation(jest.fn());
+        const ausError = new Error('AUS error');
+        mockMessengerCall.mockRejectedValueOnce(ausError);
+
+        await turnMarketingOn(true);
+
+        await waitFor(() => {
+          expect(loggerSpy).toHaveBeenCalledWith(
+            ausError,
+            'Failed to save marketing consent',
+          );
+        });
+        expect(mockAnalytics.identify).not.toHaveBeenCalled();
+        expect(mockAnalytics.trackEvent).not.toHaveBeenCalled();
+        loggerSpy.mockRestore();
+      });
+
       it('keeps MetaMetrics switch on and adds traits when turned off', async () => {
         mockMetrics.isEnabled.mockReturnValueOnce(true);
 
-        const { findByTestId, queryByTestId, store } = renderScreen(
+        const { findByTestId, queryByTestId } = renderScreen(
           MetaMetricsAndDataCollectionSection,
           { name: 'MetaMetricsAndDataCollectionSection' },
           { state: initialStateMarketingTrue },
@@ -775,7 +831,8 @@ describe('MetaMetricsAndDataCollectionSection', () => {
         fireEvent(marketingSwitch, 'valueChange', false);
 
         await waitFor(() => {
-          expect(store.getState().security.dataCollectionForMarketing).toBe(
+          expect(mockMessengerCall).toHaveBeenCalledWith(
+            'MarketingConsentSyncService:setMarketingConsent',
             false,
           );
           expect(metaMetricsSwitch.props.value).toBe(true);
@@ -970,10 +1027,18 @@ describe('MetaMetricsAndDataCollectionSection', () => {
           arrange: () => arrangeNotificationPreferences(null),
         },
         {
+          scenario: 'signed in with preferences missing a marketing section',
+          isSignedIn: true,
+          arrange: () =>
+            mockMessengerCall.mockImplementation(async (action: string) =>
+              action === GET_NOTIFICATION_PREFERENCES_ACTION ? {} : undefined,
+            ),
+        },
+        {
           scenario: 'signed in and reading notification preferences fails',
           isSignedIn: true,
           arrange: () =>
-            mockMessengerCall.mockRejectedValue(new Error('AUS error')),
+            mockMessengerCall.mockRejectedValueOnce(new Error('AUS error')),
         },
         {
           scenario: 'signed out',
@@ -989,10 +1054,11 @@ describe('MetaMetricsAndDataCollectionSection', () => {
         async ({ isSignedIn, arrange }) => {
           arrange();
 
-          const { queryByTestId, store } = await turnMarketingOff(isSignedIn);
+          const { queryByTestId } = await turnMarketingOff(isSignedIn);
 
           await waitFor(() => {
-            expect(store.getState().security.dataCollectionForMarketing).toBe(
+            expect(mockMessengerCall).toHaveBeenCalledWith(
+              SET_MARKETING_CONSENT_ACTION,
               false,
             );
           });

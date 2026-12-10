@@ -20,7 +20,8 @@ import generateDeviceAnalyticsMetaData, {
   UserSettingsAnalyticsMetaData as generateUserSettingsAnalyticsMetaData,
 } from '../../../../../../util/metrics';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
-import { setDataCollectionForMarketing } from '../../../../../../actions/security';
+import { ensureError } from '../../../../../../util/errorUtils';
+import Logger from '../../../../../../util/Logger';
 import { analytics } from '../../../../../../util/analytics/analytics';
 import { AnalyticsEventBuilder } from '../../../../../../util/analytics/AnalyticsEventBuilder';
 import { useDispatch, useSelector } from 'react-redux';
@@ -191,8 +192,8 @@ const MetaMetricsAndDataCollectionSection: React.FC<
         'AuthenticatedUserStorageService:getNotificationPreferences',
       );
       return (
-        preferences?.marketing.pushNotificationsEnabled === true ||
-        preferences?.marketing.inAppNotificationsEnabled === true
+        preferences?.marketing?.pushNotificationsEnabled === true ||
+        preferences?.marketing?.inAppNotificationsEnabled === true
       );
     } catch {
       // Unknown: the opt-out turns the channels off in AUS anyway.
@@ -225,11 +226,19 @@ const MetaMetricsAndDataCollectionSection: React.FC<
       }
     }
 
+    try {
+      await Engine.controllerMessenger.call(
+        'MarketingConsentSyncService:setMarketingConsent',
+        value,
+      );
+    } catch (error) {
+      Logger.error(ensureError(error), 'Failed to save marketing consent');
+      return;
+    }
+
     if (analyticsEnabled) {
       addMarketingConsentToTraits(value);
     }
-
-    dispatch(setDataCollectionForMarketing(value));
   };
 
   const renderMetaMetricsSection = () => (
