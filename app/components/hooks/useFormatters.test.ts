@@ -1,42 +1,73 @@
-import { renderHook } from '@testing-library/react-hooks';
-import { getAppLocale, useFormatters } from './useFormatters';
-import I18n from '../../../locales/i18n';
-
 jest.mock('../../../locales/i18n', () => ({
   __esModule: true,
-  default: { locale: 'en', translations: { en: {}, de: {} } },
+  default: {
+    locale: 'en',
+    translations: { de: {}, en: {}, es: {}, fr: {}, zh: {} },
+  },
 }));
 
+jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
+
+import { act, renderHook } from '@testing-library/react-hooks';
+import { getAppLocale, useFormatters } from './useFormatters';
+import I18n from '../../../locales/i18n';
+import { getLocales } from 'expo-localization';
+import { AppState } from 'react-native';
+
 const mockI18n = jest.mocked(I18n);
+const mockGetLocales = jest.mocked(getLocales);
+
+const getOnAppStateChange = () =>
+  jest
+    .mocked(AppState.addEventListener)
+    .mock.calls.find(([type]) => type === 'change')?.[1];
+
+function makeLocale(tag: string) {
+  return {
+    languageTag: tag,
+    languageCode: tag.split('-')[0],
+    languageScriptCode: null,
+    regionCode: tag.split('-')[1] || null,
+    languageRegionCode: tag.split('-')[1] || null,
+    textDirection: 'ltr' as const,
+    digitGroupingSeparator: ',',
+    decimalSeparator: '.',
+    measurementSystem: 'metric' as const,
+    currencyCode: null,
+    currencySymbol: null,
+    languageCurrencyCode: null,
+    languageCurrencySymbol: null,
+    temperatureUnit: 'celsius' as const,
+  };
+}
 
 describe('useFormatters', () => {
   beforeEach(() => {
     mockI18n.locale = 'en';
+    mockGetLocales.mockReturnValue([makeLocale('en-US')]);
+    // Clear the cached device region
+    getOnAppStateChange()?.('active');
   });
 
-  describe('formatCurrency', () => {
-    const enLocales = ['en', 'en-US', 'en-GB', 'en-CA', 'en-AU', 'en-NZ'];
-    const tests = [
-      { value: 100, currency: 'USD', expected: '$100.00' },
-      { value: 0.5, currency: 'USD', expected: '$0.50' },
-      { value: 1234.56, currency: 'USD', expected: '$1,234.56' },
-    ];
-    const localeTestCases = enLocales.flatMap((locale) =>
-      tests.map((testCase) => ({ ...testCase, locale })),
-    );
+  it('updates a mounted hook when the device region changes', () => {
+    const { result } = renderHook(() => useFormatters());
 
-    it.each(localeTestCases)(
-      'returns $ prefix for $value $currency, never US$ (using locale $locale)',
-      ({ value, currency, expected, locale }) => {
-        mockI18n.locale = locale;
-        const { result } = renderHook(() => useFormatters());
+    mockGetLocales.mockReturnValue([makeLocale('en-DE')]);
+    const onAppStateChange = getOnAppStateChange();
+    expect(onAppStateChange).toBeDefined();
+    act(() => onAppStateChange?.('active'));
 
-        const formatted = result.current.formatCurrency(value, currency);
+    expect(result.current.formatNumber(1234.5)).toBe('1.234,5');
+  });
 
-        expect(formatted).toBe(expected);
-        expect(formatted).not.toContain('US$');
-      },
-    );
+  it.each([
+    ['en-US', '$100.00'],
+    ['en-CA', 'US$100.00'],
+  ])('formats USD with a %s device region as %s', (tag, expected) => {
+    mockGetLocales.mockReturnValue([makeLocale(tag)]);
+    const { result } = renderHook(() => useFormatters());
+
+    expect(result.current.formatCurrency(100, 'USD')).toBe(expected);
   });
 
   describe('getAppLocale', () => {
