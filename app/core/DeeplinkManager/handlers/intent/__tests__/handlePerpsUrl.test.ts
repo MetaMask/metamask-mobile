@@ -8,6 +8,7 @@ import {
   selectIsFirstTimePerpsUser,
   selectPerpsLastViewedMarketSymbol,
   selectPerpsMode,
+  selectPerpsDefaultProvider,
 } from '../../../../../components/UI/Perps/selectors/perpsController';
 import { shouldPopPerpsRoute } from '../../../../../components/UI/Perps/utils/perpsModeSwitch';
 import {
@@ -611,6 +612,46 @@ describe('handlePerpsUrl', () => {
         expect(mockGetMarkets).not.toHaveBeenCalled();
       },
     );
+
+    it('opens a market only another venue lists on that venue', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'LITE', providerId: 'lighter' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=lite' });
+
+      expect(getNavigatedMarket()).toEqual(
+        expect.objectContaining({ symbol: 'LITE', providerId: 'lighter' }),
+      );
+    });
+
+    it('leaves the venue to the default when the default venue lists the market', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'BTC', providerId: 'lighter' },
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=BTC' });
+
+      expect(getNavigatedMarket().providerId).toBeUndefined();
+    });
+
+    it('opens a fetched market only another venue lists on that venue', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
+      mockGetMarkets.mockResolvedValue([
+        { name: 'BTC', providerId: 'hyperliquid' },
+        { name: 'kPEPE', providerId: 'lighter' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=kpepe' });
+
+      expect(getNavigatedMarket()).toEqual(
+        expect.objectContaining({ symbol: 'kPEPE', providerId: 'lighter' }),
+      );
+    });
 
     it('fetches standalone markets when the market cache is empty', async () => {
       jest.mocked(selectPerpsTerminalBackendEnabledFlag).mockReturnValue(true);

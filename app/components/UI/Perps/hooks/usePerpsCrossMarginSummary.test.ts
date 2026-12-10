@@ -4,6 +4,7 @@ import type { AccountState, Position } from '@metamask/perps-controller';
 import { usePerpsCrossMarginSummary } from './usePerpsCrossMarginSummary';
 import { usePerpsLiveAccount, usePerpsLivePositions } from './stream';
 import { selectPerpsCrossMarginEnabledFlag } from '../selectors/featureFlags';
+import { selectPerpsOrderProvider } from '../selectors/perpsController';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
@@ -140,6 +141,109 @@ describe('usePerpsCrossMarginSummary', () => {
 
     expect(result.current.hasCrossExposure).toBe(false);
     expect(result.current.tone).toBe('safe');
+  });
+
+  describe('aggregated account', () => {
+    const totals = {
+      spendableBalance: '0',
+      withdrawableBalance: '0',
+      marginUsed: '0',
+      unrealizedPnl: '0',
+      returnOnEquity: '0',
+    };
+    const hyperliquidState: AccountState = {
+      ...totals,
+      totalBalance: '1000',
+      spotCollateral: '0',
+      crossMarginSummary: {
+        accountValue: '1000',
+        maintenanceMargin: '630',
+        marginUsed: '730',
+        notional: '12500',
+      },
+    };
+    const aggregatedAccount: AccountState = {
+      ...totals,
+      totalBalance: '1500',
+      providerStates: {
+        hyperliquid: {
+          status: 'available',
+          state: hyperliquidState,
+          providerId: 'hyperliquid',
+        },
+        lighter: {
+          status: 'available',
+          state: { ...totals, totalBalance: '500' },
+          providerId: 'lighter',
+        },
+      },
+    };
+    const lighterCrossPosition: Partial<Position> = {
+      symbol: 'BTC',
+      providerId: 'lighter',
+      leverage: { type: 'cross', value: 5 },
+    };
+
+    beforeEach(() => {
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: aggregatedAccount,
+        isInitialLoading: false,
+      });
+    });
+
+    it('summarizes the venue the caller names', () => {
+      const { result } = renderHook(() =>
+        usePerpsCrossMarginSummary({ providerId: 'hyperliquid' }),
+      );
+
+      expect(result.current.accountRatio).toBe(0.63);
+      expect(result.current.tone).toBe('warning');
+    });
+
+    it('summarizes the venue orders route to by default', () => {
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectPerpsCrossMarginEnabledFlag) return true;
+        if (selector === selectPerpsOrderProvider) return 'hyperliquid';
+        return undefined;
+      });
+
+      const { result } = renderHook(() => usePerpsCrossMarginSummary());
+
+      expect(result.current.accountRatio).toBe(0.63);
+    });
+
+    it('ignores a cross position held on another venue', () => {
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account: {
+          ...aggregatedAccount,
+          providerStates: {
+            hyperliquid: {
+              status: 'available',
+              state: {
+                ...hyperliquidState,
+                crossMarginSummary: {
+                  accountValue: '1000',
+                  maintenanceMargin: '0',
+                  marginUsed: '0',
+                  notional: '0',
+                },
+              },
+              providerId: 'hyperliquid',
+            },
+          },
+        },
+        isInitialLoading: false,
+      });
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [lighterCrossPosition],
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsCrossMarginSummary({ providerId: 'hyperliquid' }),
+      );
+
+      expect(result.current.hasCrossExposure).toBe(false);
+    });
   });
 
   it('returns empty metrics when the flag is off', () => {

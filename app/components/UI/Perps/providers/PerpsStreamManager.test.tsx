@@ -4796,6 +4796,58 @@ describe('PerpsStreamManager', () => {
       });
     });
 
+    it('skips a tick that repeats the best bid, ask and spread', () => {
+      const callback = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+      });
+      const priceCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000', bestAsk: '50001', spread: '1' },
+      ]);
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000', bestAsk: '50001', spread: '1' },
+      ]);
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000.5', bestAsk: '50001', spread: '0.5' },
+      ]);
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenLastCalledWith({
+        bestBid: '50000.5',
+        bestAsk: '50001',
+        spread: '0.5',
+      });
+    });
+
+    it('throttles a subscriber that asks for it', () => {
+      jest.useFakeTimers();
+      const callback = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        throttleMs: 1000,
+      });
+      const priceCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+      priceCallback([{ symbol: 'BTC', bestBid: '1', bestAsk: '2' }]);
+      priceCallback([{ symbol: 'BTC', bestBid: '1.1', bestAsk: '2' }]);
+      priceCallback([{ symbol: 'BTC', bestBid: '1.2', bestAsk: '2' }]);
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1000);
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenLastCalledWith({
+        bestBid: '1.2',
+        bestAsk: '2',
+        spread: undefined,
+      });
+      jest.useRealTimers();
+    });
+
     it('drops a late top-of-book callback after reconnect', () => {
       const callback = jest.fn();
       testStreamManager.topOfBook.subscribeToSymbol({

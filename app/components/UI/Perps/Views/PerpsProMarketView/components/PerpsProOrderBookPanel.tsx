@@ -40,6 +40,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useHaptics } from '../../../../../../util/haptics';
 import { useTheme } from '../../../../../../util/theme';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
+import { PRO_ORDER_BOOK_THROTTLE_MS } from '../../../constants/perpsConfig';
 import {
   usePerpsLiveOrderBook,
   type OrderBookLevel,
@@ -66,6 +67,7 @@ import {
   getOrderBookPriceFormat,
   getOrderBookPriceValue,
   groupOrderBook,
+  isSameOrderBookLevel,
   FAST_ORDER_BOOK_LEVELS,
   ORDER_BOOK_AGGREGATED_LEVELS,
   selectDefaultGrouping,
@@ -174,8 +176,11 @@ const OrderBookRow = ({
       duration: AnimationDuration.Fast,
     });
   }, [depthWidth, depthWidthSv]);
+  // Scale a full-width bar instead of animating `width`: a transform skips
+  // layout, while a width frame re-lays out the whole screen. A live book
+  // retargets these bars several times per second.
   const depthBarAnimatedStyle = useAnimatedStyle(() => ({
-    width: `${depthWidthSv.value}%`,
+    transform: [{ scaleX: depthWidthSv.value / 100 }],
   }));
 
   const priceLabel = formatOrderBookPrice(level.price, priceFormat);
@@ -260,6 +265,25 @@ const OrderBookRow = ({
     </Box>
   );
 };
+
+const areOrderBookRowPropsEqual = (
+  previous: OrderBookRowProps,
+  next: OrderBookRowProps,
+): boolean => {
+  const { level: previousLevel, ...previousRest } = previous;
+  const { level: nextLevel, ...nextRest } = next;
+  return (
+    isSameOrderBookLevel(previousLevel, nextLevel) &&
+    (Object.keys(nextRest) as (keyof typeof nextRest)[]).every(
+      (key) => previousRest[key] === nextRest[key],
+    )
+  );
+};
+
+const MemoizedOrderBookRow = React.memo(
+  OrderBookRow,
+  areOrderBookRowPropsEqual,
+);
 
 /**
  * Buy/sell depth-ratio bars. Widths animate on change instead of snapping,
@@ -511,6 +535,7 @@ const PerpsProOrderBookPanel = ({
       // Leave nSigFigs at default 5 / no mantissa so this stays full-precision
       // relative to the aggregated channel's coarser grouping.
       levels: ORDER_BOOK_AGGREGATED_LEVELS,
+      throttleMs: PRO_ORDER_BOOK_THROTTLE_MS,
     });
 
   const midPriceValue = useMemo<number | null>(() => {
@@ -601,6 +626,7 @@ const PerpsProOrderBookPanel = ({
     levels: ORDER_BOOK_AGGREGATED_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
+    throttleMs: PRO_ORDER_BOOK_THROTTLE_MS,
   });
 
   const grouped = useMemo(
@@ -893,7 +919,7 @@ const PerpsProOrderBookPanel = ({
           {showAsks && (
             <Box flexDirection={BoxFlexDirection.Column}>
               {reversedAsks.map((level, index) => (
-                <OrderBookRow
+                <MemoizedOrderBookRow
                   // Key by ladder rank, not price — positional slots reused
                   // across live ticks avoid remounts (same as Extension).
                   // eslint-disable-next-line react/no-array-index-key
@@ -943,7 +969,7 @@ const PerpsProOrderBookPanel = ({
           {showBids && (
             <Box flexDirection={BoxFlexDirection.Column}>
               {grouped.bids.map((level, index) => (
-                <OrderBookRow
+                <MemoizedOrderBookRow
                   // eslint-disable-next-line react/no-array-index-key
                   key={`bid-${index}`}
                   level={level}

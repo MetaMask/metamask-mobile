@@ -4,6 +4,7 @@ import {
   calculateCrossMarginAccountSummaryFromAccount,
   getCrossLiquidationRefreshKey,
   getCrossMarginRatioAlert,
+  getCrossMarginVenueAccount,
   getCrossMarginRatioAlertLabel,
   getCrossMarginRatioTone,
   getCrossMarginSummaryThrottleMs,
@@ -23,8 +24,102 @@ const crossMarginSummary = {
   notional: '12500',
 };
 
+const venueTotals = {
+  spendableBalance: '0',
+  withdrawableBalance: '0',
+  marginUsed: '0',
+  unrealizedPnl: '0',
+  returnOnEquity: '0',
+};
+
+const hyperliquidAccount: AccountState = {
+  ...venueTotals,
+  totalBalance: '2000',
+  crossMarginSummary,
+  spotCollateral: '0',
+};
+
+const lighterAccount: AccountState = {
+  ...venueTotals,
+  totalBalance: '500',
+};
+
+// Aggregated accounts sum venue totals and keep venue margin figures per venue.
+const aggregatedAccount: AccountState = {
+  ...venueTotals,
+  totalBalance: '2500',
+  providerStates: {
+    hyperliquid: {
+      status: 'available',
+      state: hyperliquidAccount,
+      providerId: 'hyperliquid',
+    },
+    lighter: {
+      status: 'available',
+      state: lighterAccount,
+      providerId: 'lighter',
+    },
+  },
+};
+
 describe('crossMarginSummary', () => {
+  describe('getCrossMarginVenueAccount', () => {
+    it('returns a direct venue account unchanged', () => {
+      expect(getCrossMarginVenueAccount(hyperliquidAccount, 'lighter')).toBe(
+        hyperliquidAccount,
+      );
+    });
+
+    it('returns the named venue entry of an aggregated account', () => {
+      expect(getCrossMarginVenueAccount(aggregatedAccount, 'hyperliquid')).toBe(
+        hyperliquidAccount,
+      );
+    });
+
+    it('returns null for an aggregated account without a venue', () => {
+      expect(getCrossMarginVenueAccount(aggregatedAccount, null)).toBeNull();
+    });
+
+    it('returns null when the venue has not reported', () => {
+      const pendingAccount: AccountState = {
+        ...aggregatedAccount,
+        providerStates: {
+          hyperliquid: { status: 'pending', providerId: 'hyperliquid' },
+        },
+      };
+
+      expect(
+        getCrossMarginVenueAccount(pendingAccount, 'hyperliquid'),
+      ).toBeNull();
+    });
+  });
+
   describe('calculateCrossMarginAccountSummaryFromAccount', () => {
+    it('summarizes the venue of an aggregated account', () => {
+      const result = calculateCrossMarginAccountSummaryFromAccount(
+        aggregatedAccount,
+        'hyperliquid',
+      );
+
+      expect(result).toEqual({
+        maintenanceMargin: 250,
+        accountRatio: 0.25,
+        accountLeverage: 6.25,
+        crossMarginUsage: 0.5,
+      });
+    });
+
+    it('returns unknown metrics for an aggregated account without a venue', () => {
+      expect(
+        calculateCrossMarginAccountSummaryFromAccount(aggregatedAccount),
+      ).toEqual({
+        maintenanceMargin: undefined,
+        accountRatio: undefined,
+        accountLeverage: undefined,
+        crossMarginUsage: undefined,
+      });
+    });
+
     it('derives the summary from the account with no spot collateral', () => {
       const account = {
         totalBalance: '2000',
@@ -143,6 +238,40 @@ describe('crossMarginSummary', () => {
       expect(
         getCrossLiquidationRefreshKey({ account, positionSize: '5' }),
       ).not.toBe(base);
+    });
+
+    it('follows the venue figures of an aggregated account', () => {
+      const changedVenueAccount: AccountState = {
+        ...aggregatedAccount,
+        providerStates: {
+          ...aggregatedAccount.providerStates,
+          hyperliquid: {
+            status: 'available',
+            state: {
+              ...hyperliquidAccount,
+              crossMarginSummary: {
+                ...crossMarginSummary,
+                maintenanceMargin: '300',
+              },
+            },
+            providerId: 'hyperliquid',
+          },
+        },
+      };
+
+      expect(
+        getCrossLiquidationRefreshKey({
+          account: changedVenueAccount,
+          positionSize: '4',
+          providerId: 'hyperliquid',
+        }),
+      ).not.toBe(
+        getCrossLiquidationRefreshKey({
+          account: aggregatedAccount,
+          positionSize: '4',
+          providerId: 'hyperliquid',
+        }),
+      );
     });
 
     it('keeps the key when only unrelated fields change', () => {

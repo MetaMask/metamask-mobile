@@ -139,6 +139,7 @@ import {
   PRO_TWAP_VIEWS,
   type ProTwapView,
 } from '../utils/proTwapViews';
+import { buildVenueSymbolKey } from '../../../providers/venueKeys';
 
 type ProPositionsPanelTabKey = 'positions' | 'orders' | 'chase' | 'twap';
 type ProPositionsPanelTab = TabItem & { key: ProPositionsPanelTabKey };
@@ -874,7 +875,7 @@ const PerpsProPositionsPanel = ({
           />
           {sortedVisiblePositions.map((position) => (
             <PerpsProPositionCard
-              key={position.symbol}
+              key={buildVenueSymbolKey(position.symbol, position.providerId)}
               position={position}
               testID={getPerpsProPositionRowSelector(position.symbol)}
               onPress={onSelectMarket ? handleSelectPositionMarket : undefined}
