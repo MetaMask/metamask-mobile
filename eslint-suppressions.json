@@ -1028,11 +1028,6 @@
       "count": 5
     }
   },
-  "app/components/Views/RestoreWallet/styles.ts": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/Views/RevealPrivateCredential/components/SeedPhraseConcealer.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1

@@ -1,12 +1,6 @@
 /* eslint-disable import-x/no-commonjs */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  ActivityIndicator,
-  ScrollView,
-  Text as RNText,
-  Linking,
-} from 'react-native';
+import { View, ScrollView, Text as RNText, Linking } from 'react-native';
 import { strings } from '../../../../locales/i18n';
 import FilesystemStorage from 'redux-persist-filesystem-storage';
 import { MIGRATION_ERROR_HAPPENED } from '../../../constants/storage';
@@ -14,7 +8,7 @@ import { createStyles } from './styles';
 import Text, {
   TextVariant,
 } from '../../../component-library/components/Texts/Text';
-import StyledButton from '../../UI/StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { createNavigationDetails } from '../../../util/navigation/navUtils';
 import Routes from '../../../constants/navigation/Routes';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -105,17 +99,15 @@ const WalletRestored = () => {
         </Text>
       </ScrollView>
       <View style={styles.actionButtonWrapper}>
-        <StyledButton
-          type="confirm"
-          containerStyle={styles.actionButton}
+        <Button
+          variant={ButtonVariant.Primary}
+          isFullWidth
+          isLoading={loading}
+          className="my-2"
           onPress={handleOnNext}
         >
-          {loading ? (
-            <ActivityIndicator size="small" color={colors.primary.inverse} />
-          ) : (
-            strings('wallet_restored.wallet_restored_action')
-          )}
-        </StyledButton>
+          {strings('wallet_restored.wallet_restored_action')}
+        </Button>
       </View>
     </SafeAreaView>
   );
