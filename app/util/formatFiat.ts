@@ -63,10 +63,28 @@ const formatFiat = (
 
   if (currency && INTL_CURRENCY_CODE.test(currency) && isNumericString(value)) {
     try {
-      result = getFormatters(getAppLocale()).formatCurrency(value, currency, {
-        currencyDisplay: 'narrowSymbol',
-        ...getFractionDigitOptions(hasDecimals, fractionDigits),
-      });
+      const localized = getFormatters(getAppLocale()).formatCurrency(
+        value,
+        currency,
+        {
+          currencyDisplay: 'narrowSymbol',
+          ...getFractionDigitOptions(hasDecimals, fractionDigits),
+        },
+      );
+      // USD always puts "$" before the number, with no space, whatever the app language.
+      result =
+        currency.toUpperCase() === 'USD'
+          ? localized.replace(
+              /^([-\u2212]?)(\D*)(\d.*\d|\d)(\D*)$/u,
+              (
+                _,
+                sign: string,
+                before: string,
+                amount: string,
+                after: string,
+              ) => `${sign}${(before + after).replace(/\s/gu, '')}${amount}`,
+            )
+          : localized;
     } catch {
       result = fallback;
     }
