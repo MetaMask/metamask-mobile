@@ -173,6 +173,28 @@ describe('useMountedRiveView', () => {
     expect(result.current.riveViewRef).toBe(viewB);
   });
 
+  it('stays ready when the same node is reported again', async () => {
+    const readyA = createDeferred();
+    const viewA = makeViewRef('a', readyA.promise);
+    const { result } = renderHook(() => useMountedRiveView());
+    act(() => {
+      result.current.hybridRef.f(viewA);
+    });
+    await act(async () => {
+      readyA.resolve(true);
+    });
+    jest
+      .mocked(viewA.awaitViewReady)
+      .mockImplementationOnce(async () => new Promise(() => undefined));
+
+    act(() => {
+      result.current.hybridRef.f(viewA);
+    });
+
+    expect(viewA.awaitViewReady).toHaveBeenCalledTimes(2);
+    expect(result.current.riveViewRef).toBe(viewA);
+  });
+
   it('stays unready when the current node reports it is not ready', async () => {
     const readyA = createDeferred();
     const viewA = makeViewRef('a', readyA.promise);

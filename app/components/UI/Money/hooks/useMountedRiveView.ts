@@ -85,7 +85,8 @@ export function useMountedRiveView({
   const isReady =
     isMounted &&
     Boolean(node) &&
-    (readyView === mountedView || riveViewRef === node);
+    ((readyView?.node === node && readyView?.viewKey === viewKey) ||
+      riveViewRef === node);
 
   return {
     hybridRef,

@@ -273,10 +273,13 @@ const VbaModuleAnimation = ({
   const instance = isBanner ? tiltInstance : introInstance;
 
   const isViewMounted = Boolean(hasFocusedOnce && activeRiveFile && instance);
+  // The mode is part of the key: an artboard swapped in place keeps the
+  // binding made for the previous artboard.
+  const viewKey = `${mode}-${replayKey}`;
   // Non-null only once the mounted native view resolves awaitViewReady.
   const view = useMountedRiveView({
     isMounted: isViewMounted,
-    viewKey: String(replayKey),
+    viewKey,
   });
   const isViewReady = Boolean(isViewMounted && view.riveViewRef);
 
@@ -406,7 +409,7 @@ const VbaModuleAnimation = ({
       {isViewMounted && activeRiveFile && instance && (
         <Box style={[StyleSheet.absoluteFill, styles.centeredLayer]}>
           <RiveView
-            key={replayKey}
+            key={viewKey}
             hybridRef={view.hybridRef}
             file={activeRiveFile}
             artboardName={VBA_ARTBOARD_BY_MODE[mode]}

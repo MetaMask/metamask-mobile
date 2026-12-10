@@ -1,7 +1,11 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, render, type RenderResult } from '@testing-library/react-native';
-import { RiveErrorType, type RiveError } from '@rive-app/react-native';
+import {
+  RiveErrorType,
+  type RiveError,
+  type ViewModelInstance,
+} from '@rive-app/react-native';
 import VbaModuleAnimation from './VbaModuleAnimation';
 import { VbaModuleAnimationTestIds } from './VbaModuleAnimation.testIds';
 import {
@@ -68,6 +72,9 @@ const mockMountedViews: MockMountedRiveView[] = [];
 const mockOnRiveViewMount = jest.fn();
 // Keeps each native view from resolving awaitViewReady().
 let mockRiveViewNeverReady = false;
+// Hands each awaitViewReady() resolver to the test instead of resolving it.
+let mockDeferViewReady = false;
+const mockViewReadyResolvers: ((ready: boolean) => void)[] = [];
 let mockPlayError: Error | null = null;
 
 jest.mock('@rive-app/react-native', () => {
@@ -90,10 +97,14 @@ jest.mock('@rive-app/react-native', () => {
           : jest.fn().mockResolvedValue(undefined),
         reset: jest.fn().mockResolvedValue(undefined),
         bindViewModelInstance: jest.fn(),
-        awaitViewReady: jest.fn(
-          async (): Promise<boolean> =>
-            mockRiveViewNeverReady ? new Promise(() => undefined) : true,
-        ),
+        awaitViewReady: jest.fn(async (): Promise<boolean> => {
+          if (mockDeferViewReady) {
+            return new Promise((resolve) => {
+              mockViewReadyResolvers.push(resolve);
+            });
+          }
+          return mockRiveViewNeverReady ? new Promise(() => undefined) : true;
+        }),
       }),
     );
     ReactActual.useEffect(() => {
@@ -129,9 +140,7 @@ const mockSetParallaxRestPose = jest.mocked(setParallaxRestPose);
 
 const FALLBACK = { uri: 'fallback' };
 
-const TILT_INSTANCE = { __tilt: true } as unknown as ReturnType<
-  typeof useRiveParallaxTilt
->;
+const TILT_INSTANCE = { __tilt: true } as unknown as ViewModelInstance;
 
 type Mode = 'banner' | 'splash';
 
@@ -191,6 +200,8 @@ describe('VbaModuleAnimation', () => {
     jest.useFakeTimers();
     mockIsFocused = true;
     mockRiveViewNeverReady = false;
+    mockDeferViewReady = false;
+    mockViewReadyResolvers.length = 0;
     mockPlayError = null;
     mockMountedViews.length = 0;
     jest.mocked(getHardwareTier).mockReturnValue('HIGH');
@@ -430,11 +441,13 @@ describe('VbaModuleAnimation', () => {
       expect(lastMountedView()?.play).not.toHaveBeenCalled();
     });
 
-    it('writes the rest pose on each new instance before it is bound', async () => {
+    it('writes the rest pose on each new tilt instance before it is bound', async () => {
       renderAnimation('banner');
       await flushViewReady();
 
-      expect(lastTiltOptions()?.onInit).toBe(mockSetParallaxRestPose);
+      lastTiltOptions()?.onInit?.(TILT_INSTANCE);
+
+      expect(mockSetParallaxRestPose).toHaveBeenCalledWith(TILT_INSTANCE);
     });
 
     it('does not fire the intro trigger, since the artboard plays it itself', async () => {
@@ -541,6 +554,33 @@ describe('VbaModuleAnimation', () => {
       expect(lastTiltOptions()).toEqual(
         expect.objectContaining({ enabled: true }),
       );
+    });
+
+    it('starts the remounted view when focus returns before the first view is ready, even if the first resolves late', async () => {
+      mockDeferViewReady = true;
+      const { getByTestId, rerender } = renderAnimation('banner');
+      await flushViewReady();
+      rerenderFocused(rerender, 'banner', false);
+      rerenderFocused(rerender, 'banner', true);
+      await flushViewReady();
+      expect(mockOnRiveViewMount).toHaveBeenCalledTimes(2);
+      const [resolveFirst, resolveSecond] = mockViewReadyResolvers;
+
+      await act(async () => {
+        resolveSecond?.(true);
+      });
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+      await act(async () => {
+        resolveFirst?.(true);
+      });
+      await advance(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+
+      expect(lastTiltOptions()).toEqual(
+        expect.objectContaining({ enabled: true }),
+      );
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).not.toHaveStyle({
+        opacity: 0,
+      });
     });
 
     it('shapes the device tilt with the card deadzone', async () => {
@@ -653,6 +693,17 @@ describe('VbaModuleAnimation', () => {
       expect(lastTiltOptions()).toEqual(
         expect.objectContaining({ enabled: false }),
       );
+    });
+
+    it('does not run the load timeout while the screen is blurred', async () => {
+      mockRiveViewNeverReady = true;
+      const { getByTestId, rerender } = renderAnimation('banner');
+      await advance(RIVE_LOAD_TIMEOUT_MS - 1);
+
+      rerenderFocused(rerender, 'banner', false);
+      await advance(RIVE_LOAD_TIMEOUT_MS * 2);
+
+      expect(getByTestId(VbaModuleAnimationTestIds.PARALLAX)).toBeOnTheScreen();
     });
 
     it('does not apply the load timeout once the view is ready', async () => {
