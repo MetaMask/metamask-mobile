@@ -155,7 +155,10 @@ describe('measureTransition', () => {
     await measureTransition(
       timer,
       async () => {
-        order.push(`tap:${timer.getWindow() === null ? 'running' : 'done'}`);
+        const data = TimerStore.getTimer(timer.id);
+        order.push(
+          `tap:${data.wallStart !== null && data.end === null ? 'running' : 'not-running'}`,
+        );
       },
       async () => {
         order.push('ready');

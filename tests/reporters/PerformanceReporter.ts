@@ -931,6 +931,9 @@ class PerformanceReporter {
     const isSameTest = (m: { testName: string; projectName?: string }) =>
       m.testName === test.title && m.projectName === projectName;
     const previous = this.metrics.find(isSameTest);
+    const previousSession = previous?.sessionId
+      ? this.sessions.find((s) => s.sessionId === previous.sessionId)
+      : undefined;
     const retryInfo: RetryInfo = {
       attempts: (result.retry ?? 1) + 1,
       firstFailureReason: previous?.failureReason ?? null,
@@ -969,13 +972,20 @@ class PerformanceReporter {
       current.failureReason = current.testFailed ? current.failureReason : null;
       current.retryInfo = retryInfo;
     } else if (previous) {
-      // The passing attempt produced no metrics; keep the old entry as passed.
+      // The passing attempt produced no metrics; keep the old entry as passed,
+      // along with its matching session so HAR attribution stays aligned.
       this.metrics.push({
         ...previous,
         testFailed: false,
         failureReason: null,
         retryInfo,
       });
+      if (
+        previousSession &&
+        !this.sessions.some((s) => s.sessionId === previousSession.sessionId)
+      ) {
+        this.sessions.push(previousSession);
+      }
     }
   }
 }

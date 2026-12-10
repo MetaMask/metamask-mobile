@@ -1117,6 +1117,47 @@ describe('PerformanceReporter', () => {
 
           expect(publishedTotal()).toBe(fullTestHar.length);
         });
+
+        it('keeps the earlier session when a passing retry produces no metrics', async () => {
+          const failedAttempt = [
+            makeTest(),
+            makeResult({
+              status: 'failed',
+              retry: 0,
+              startTime,
+              duration: 500_000,
+              attachments: [
+                makeSessionAttachment({
+                  sessionId: 'sess-attempt-1',
+                  networkLogsEntries: stepHar,
+                }),
+                makeMetricsAttachment({ steps: [timedStep] }),
+              ],
+            }),
+          ] as unknown as Parameters<PerformanceReporter['onTestEnd']>;
+          const passingRetryNoMetrics = [
+            makeTest(),
+            makeResult({
+              status: 'passed',
+              retry: 1,
+              startTime,
+              duration: 500_000,
+              attachments: [
+                makeSessionAttachment({
+                  sessionId: 'sess-attempt-2',
+                  networkLogsEntries: earlierHar,
+                }),
+              ],
+            }),
+          ] as unknown as Parameters<PerformanceReporter['onTestEnd']>;
+
+          reporter.onTestEnd(...failedAttempt);
+          reporter.onTestEnd(...passingRetryNoMetrics);
+
+          await reporter.onEnd();
+
+          expect(publishedTotal()).toBe(stepHar.length);
+        });
       });
 
       it('keeps generating reports when publishing throws', async () => {
