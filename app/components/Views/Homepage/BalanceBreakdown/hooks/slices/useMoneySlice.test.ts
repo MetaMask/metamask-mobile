@@ -125,6 +125,7 @@ describe('useMoneySlice', () => {
   });
 
   it('reserves the row while the first balance is unknown', () => {
+    mockUseSelector.mockReturnValue(false);
     mockUseMoneyAccountBalance.mockReturnValue({
       tokenTotal: undefined,
       isBalanceLoading: true,
