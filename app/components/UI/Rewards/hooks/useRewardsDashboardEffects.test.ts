@@ -15,6 +15,7 @@ import { isHardwareAccount } from '../../../../util/address';
 import { useRewardOptinSummary } from './useRewardOptinSummary';
 import { useBulkLinkState } from './useBulkLinkState';
 import { resetNotSupportedSheetSession } from '../utils/notSupportedSheetSession';
+import { useRewardsCampaignOutcomeToasts } from './useRewardsCampaignOutcomeToasts';
 
 const mockNavigate = jest.fn();
 
@@ -114,6 +115,14 @@ describe('useRewardsDashboardEffects', () => {
     setOptInSummary(undefined);
     setBulkLink({ wasInterrupted: false, isRunning: false });
     jest.mocked(isHardwareAccount).mockReturnValue(false);
+  });
+
+  describe('campaign outcome toasts', () => {
+    it('mounts the outcome toasts once on the dashboard', () => {
+      renderHook(() => useRewardsDashboardEffects());
+
+      expect(useRewardsCampaignOutcomeToasts).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('interrupted bulk link', () => {

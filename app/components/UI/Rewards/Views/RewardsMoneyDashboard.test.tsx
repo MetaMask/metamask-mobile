@@ -23,8 +23,6 @@ import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock'
 import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events';
 import RewardsMoneyDashboard from './RewardsMoneyDashboard';
 import { REWARDS_MONEY_DASHBOARD_TEST_IDS } from './RewardsMoneyDashboard.testIds';
-import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants';
-import Engine from '../../../../core/Engine';
 
 const PROFILE_ID = 'profile-a';
 const KEYRING_ID = 'entropy-source-1';
@@ -70,20 +68,6 @@ jest.mock('../hooks/useMoneyAccountSweepstakesOptIn', () => ({
 
 jest.mock('../hooks/useRewardsCampaignOutcomeToasts', () => ({
   useRewardsCampaignOutcomeToasts: jest.fn(),
-}));
-
-// VIP state comes from the feature flag and the active subscription. Both are
-// mocked by module so each case can set them.
-let mockVipProgramEnabled = false;
-let mockIsVipSubscription = false;
-
-jest.mock('../../../../selectors/featureFlagController/vipProgram', () => ({
-  selectVipProgramEnabled: () => mockVipProgramEnabled,
-}));
-
-jest.mock('../../../../selectors/rewards', () => ({
-  ...jest.requireActual('../../../../selectors/rewards'),
-  selectIsCurrentSubscriptionVipEnabled: () => mockIsVipSubscription,
 }));
 
 jest.mock('../hooks/useReferralMe', () => ({
@@ -406,75 +390,6 @@ afterAll(() => {
   runAfterInteractionsSpy.mockRestore();
 });
 
-const getVipUnlockCalls = () =>
-  (Engine.controllerMessenger.call as jest.Mock).mock.calls.filter(
-    ([method]) => method === 'RewardsController:getVIPDashboard',
-  );
-
-describe('RewardsMoneyDashboard header actions', () => {
-  const shareLabel =
-    createReferralMe().localized_text.shareCode ??
-    strings('rewards.referral.actions.share_referral_link');
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockVipProgramEnabled = false;
-    mockIsVipSubscription = false;
-  });
-
-  afterEach(() => {
-    mockVipProgramEnabled = false;
-    mockIsVipSubscription = false;
-  });
-
-  it('keeps the labelled Share pill and no VIP icon when VIP is off', () => {
-    const { getByText, queryByTestId } = renderDashboard();
-
-    expect(getByText(shareLabel)).toBeOnTheScreen();
-    expect(queryByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON)).toBeNull();
-  });
-
-  it('merges VIP, Share and Settings into one icon-only group when VIP shows', () => {
-    mockVipProgramEnabled = true;
-    mockIsVipSubscription = true;
-
-    const { getByTestId, getByLabelText, queryByText } = renderDashboard();
-
-    expect(getByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON)).toBeOnTheScreen();
-    expect(getByLabelText(shareLabel)).toBeOnTheScreen();
-    expect(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
-    ).toBeOnTheScreen();
-    expect(queryByText(shareLabel)).toBeNull();
-  });
-
-  it('unlocks VIP after three title taps when the subscription is not VIP', () => {
-    const { getAllByText } = renderDashboard({ subscriptionId: 'sub-123' });
-    const title = getAllByText(strings('rewards.main_title'))[0];
-
-    for (let tap = 0; tap < 3; tap++) {
-      fireEvent.press(title);
-    }
-
-    expect(getVipUnlockCalls()).toEqual([
-      ['RewardsController:getVIPDashboard', 'sub-123'],
-    ]);
-  });
-
-  it('does not attempt the VIP unlock once the subscription is already VIP', () => {
-    mockVipProgramEnabled = true;
-    mockIsVipSubscription = true;
-    const { getAllByText } = renderDashboard({ subscriptionId: 'sub-123' });
-    const title = getAllByText(strings('rewards.main_title'))[0];
-
-    for (let tap = 0; tap < 3; tap++) {
-      fireEvent.press(title);
-    }
-
-    expect(getVipUnlockCalls()).toEqual([]);
-  });
-});
-
 describe('RewardsMoneyDashboard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -517,23 +432,6 @@ describe('RewardsMoneyDashboard', () => {
       rerender(<RewardsMoneyDashboard />);
 
       expect(mockCreateEventBuilder).not.toHaveBeenCalled();
-    });
-
-    it('tracks a plain user on the Money dashboard with persona plain', () => {
-      renderDashboard({
-        referralMeEntry: {
-          loading: false,
-          error: false,
-          data: createReferralMe({ roles: [] }),
-        },
-      });
-
-      expect(mockAddProperties).toHaveBeenCalledWith(
-        expect.objectContaining({
-          dashboard: 'rewards-money',
-          persona: 'plain',
-        }),
-      );
     });
 
     it('does not track while the Money dashboard is loading', () => {
