@@ -33,16 +33,26 @@ jest.mock('../../UI/TokenDetails/Views/TokenDetails', () => ({
 }));
 
 jest.mock('../../Views/Wallet', () => {
-  const { createElement } = jest.requireActual<typeof React>('react');
+  const { useContext } = jest.requireActual<typeof React>('react');
   const { Text } =
     jest.requireActual<typeof import('react-native')>('react-native');
+  const { TabSelectionContext } = jest.requireActual<
+    typeof import('../../../contexts/TabSelectionContext')
+  >('../../../contexts/TabSelectionContext');
   return {
     __esModule: true,
-    default: ({
+    default: function WalletProbe({
       route,
     }: {
       route: { name: string; params?: { initialTab?: string } };
-    }) => createElement(Text, { testID: route.name }, route.params?.initialTab),
+    }): React.JSX.Element {
+      const accessibilityState = { selected: useContext(TabSelectionContext) };
+      return (
+        <Text testID={route.name} accessibilityState={accessibilityState}>
+          {route.params?.initialTab}
+        </Text>
+      );
+    },
   };
 });
 
@@ -119,8 +129,27 @@ const renderNavigation = () => {
   return { ...rendered, ref, mainState, selectTab, pushMain, goBack };
 };
 
+const loaderParams = { chainId: '0x1', address: '0x123' };
+
 describe('flat home navigation', () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it('reports the selected Wallet or Trade slot even under a parent modal', async () => {
+    const { getByTestId, selectTab, pushMain } = renderNavigation();
+    const expectSelection = (name: string, selected: boolean): void => {
+      const screen = getByTestId(name, { includeHiddenElements: true });
+      expect(screen).toHaveProp('accessibilityState', { selected });
+    };
+
+    await selectTab(Routes.MODAL.TRADE_WALLET_ACTIONS);
+    expectSelection(Routes.WALLET.HOME, false);
+    expectSelection(Routes.MODAL.TRADE_WALLET_ACTIONS, true);
+    await selectTab(Routes.WALLET.HOME);
+    expectSelection(Routes.WALLET.HOME, true);
+    expectSelection(Routes.MODAL.TRADE_WALLET_ACTIONS, false);
+    await pushMain(Routes.BROWSER.ASSET_LOADER, loaderParams);
+    expectSelection(Routes.WALLET.HOME, true);
+  });
 
   it('uses four levels for Wallet and the tab Browser and reuses their route keys', async () => {
     const { ref, mainState, selectTab, findByTestId, findByText } =
@@ -197,7 +226,6 @@ describe('flat home navigation', () => {
         expect(ref.getCurrentRoute()?.key).not.toBe(tabKey);
       }
       const key = ref.getCurrentRoute()?.key;
-      const loaderParams = { chainId: '0x1', address: '0x123' };
       await pushMain(Routes.BROWSER.ASSET_LOADER, loaderParams);
       expect(ref.getCurrentRoute()?.name).toBe(Routes.BROWSER.ASSET_LOADER);
       expect(ref.getCurrentRoute()?.params).toEqual(loaderParams);

@@ -139,9 +139,6 @@
   "app/component-library/components-temp/MultichainAccounts/MultichainAddressRow/MultichainAddressRow.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
-    },
-    "typescript/unbound-method": {
-      "count": 1
     }
   },
   "app/component-library/components-temp/MultichainAccounts/test-utils.ts": {
@@ -15189,9 +15186,6 @@
     "typescript/no-misused-promises": {
       "count": 1
     },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    },
     "typescript/unbound-method": {
       "count": 1
     }
@@ -16862,7 +16856,7 @@
   },
   "app/components/Views/SocialLeaderboard/MyProfileView/MyProfileView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 6
+      "count": 5
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 7

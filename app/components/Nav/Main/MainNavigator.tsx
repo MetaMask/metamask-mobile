@@ -132,6 +132,10 @@ import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
 import {
+  TabSelectionContext,
+  useIsTabRouteSelected,
+} from '../../../contexts/TabSelectionContext';
+import {
   TAB_BAR_VISIBLE_STYLE,
   toJsTabOptions,
   toNativeTabOptions,
@@ -357,6 +361,30 @@ const AssetStackFlow = (props: ForwardedParamsHostProps) => (
     />
   </NativeStack.Navigator>
 );
+
+const WalletTabScreen = (
+  props: React.ComponentProps<typeof WalletWithMessenger>,
+): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(props.route.key);
+  return (
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <WalletWithMessenger {...props} />
+    </TabSelectionContext.Provider>
+  );
+};
+
+const MoneyTabHomeHost = ({
+  route,
+}: {
+  route: { key: string };
+}): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
+  return (
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <MoneyTabScreenStack />
+    </TabSelectionContext.Provider>
+  );
+};
 
 const TransactionsHome = () => {
   const defaultScreenOptions = useDefaultStackScreenOptions();
@@ -657,11 +685,11 @@ const TransactionsHomeUnmountOnTabBlur = withUnmountOnTabBlur(TransactionsHome);
 // `satisfies` keeps each component's own type for `JsTab.Screen` while still
 // requiring an entry for every static tab. Social is chosen at runtime.
 const HOME_TAB_COMPONENTS = {
-  home: WalletWithMessenger,
+  home: WalletTabScreen,
   explore: ExploreFeed,
   browser: BrowserUnmountOnTabBlur,
   activity: TransactionsHomeUnmountOnTabBlur,
-  money: MoneyTabScreenStack,
+  money: MoneyTabHomeHost,
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
   // every return rebuilt the screen. Data refreshes on focus instead.
   rewards: RewardsHome,
@@ -923,7 +951,7 @@ const HomeTabs = () => {
             <JsTab.Screen
               name={Routes.MODAL.TRADE_WALLET_ACTIONS}
               options={tradeOptions}
-              component={WalletWithMessenger}
+              component={WalletTabScreen}
             />
           )}
 
