@@ -13935,11 +13935,6 @@
       "count": 1
     }
   },
-  "app/components/UI/WalletHomeOnboardingSteps/useWalletHomeOnboardingFundRampIntent.ts": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/WalletHomeOnboardingSteps/walletHomeOnboardingTradeSwapAssets.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
