@@ -12,19 +12,6 @@ in `tests/component-view/` (mocks, render helpers, state fixture, presets, rende
 api-mocking). Component view tests render a real screen through real Redux state.
 Flag only issues in code this PR adds or modifies.
 
-## Already enforced: do not re-flag
-
-In `*.view.test.*` files and `tests/component-view/`, ESLint already errors on:
-arbitrary `jest.mock` (the runtime guard in `app/util/test/testSetupView.js` blocks it
-too), the jest fake-timer API, fixed sleeps (`sleep()`, or `setTimeout` with a non-zero
-delay), `findBy*` nested inside `waitFor`, a `{ timeout }` with no comment naming its
-async boundary (`component-view/no-bare-query-timeout`), `jest.clearAllMocks()` without
-a reset (`component-view/no-clear-all-mocks-without-reset`), and `toMatchSnapshot()`.
-It warns on `component-view/no-expect-await-find` and
-`component-view/no-sync-read-after-await`. CI re-runs changed view tests under load
-(`Component view flakiness detection`). Mention these only when a disable comment or
-workaround hides them.
-
 ## Rules
 
 1. **Mock only Engine and allowed native modules.** `tests/component-view/mocks.ts`
