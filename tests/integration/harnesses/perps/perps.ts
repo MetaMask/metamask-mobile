@@ -652,23 +652,6 @@ export function buildPerpsPersistedStateHarness(
 }
 
 /**
- * Builds a real PerpsController around the Shape A I/O mocks for live-stream
- * contracts that run controller → HyperLiquidProvider → subscription service.
- */
-export function buildPerpsControllerHarness(): {
-  controller: PerpsController;
-  subscription: jest.Mocked<HyperLiquidSubscriptionService>;
-  wallet: jest.Mocked<HyperLiquidWalletService>;
-} {
-  const { mocks } = buildPerpsIntegrationHarness();
-  return {
-    controller: buildHarnessController(mocks.infrastructure),
-    subscription: mocks.subscription,
-    wallet: mocks.wallet,
-  };
-}
-
-/**
  * Builds a real PerpsController around the Shape A I/O mocks so fee previews
  * exercise Core's RewardsIntegrationService and provider fee calculation.
  */
