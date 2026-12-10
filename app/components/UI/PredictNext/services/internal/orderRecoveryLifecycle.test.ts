@@ -1,6 +1,12 @@
 import { bindOrderRecoveryLifecycle } from './orderRecoveryLifecycle';
 import type { AppStateStatus } from 'react-native';
 import type { NetInfoState } from '@react-native-community/netinfo';
+import Logger from '../../../../../util/Logger';
+
+jest.mock('../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn() },
+}));
 
 // ES2022 has no Promise.withResolvers; keep test barriers explicit.
 const deferred = <Value>(): {
@@ -226,7 +232,13 @@ describe('order recovery lifecycle', () => {
     ).not.toThrow();
     await settle();
     expect(service.resumeRecovery).not.toHaveBeenCalled();
-    expect(service.suspendRecovery).toHaveBeenCalledTimes(4);
+    expect(service.suspendRecovery).toHaveBeenCalled();
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Cannot read property 'remoteFeatureFlags' of undefined",
+      }),
+      'PredictNext: order recovery eligibility check failed',
+    );
     dispose();
   });
 

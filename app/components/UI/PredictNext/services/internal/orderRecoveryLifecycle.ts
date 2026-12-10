@@ -1,5 +1,7 @@
 import { AppState } from 'react-native';
 import { addEventListener as netInfoAddEventListener } from '@react-native-community/netinfo';
+import Logger from '../../../../../util/Logger';
+import { ensureError } from '../../../../../util/errorUtils';
 import type { PredictOrderService } from '../PredictOrderService';
 
 /** Named import, not the module default: consumers of this lifecycle (Engine
@@ -48,9 +50,13 @@ export const bindOrderRecoveryLifecycle = ({
         isSignedIn() &&
         isEnabled()
       );
-    } catch {
+    } catch (error) {
       // Runs from AppState and NetInfo listeners, where a throw is a fatal
       // JS error. Recovery stays suspended until a check succeeds.
+      Logger.error(
+        ensureError(error, 'bindOrderRecoveryLifecycle.eligible'),
+        'PredictNext: order recovery eligibility check failed',
+      );
       return false;
     }
   };

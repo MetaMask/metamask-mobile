@@ -239,7 +239,7 @@ describe('Predict service initialization', () => {
     controller.destroy();
   });
 
-  it('initializes an unlocked, signed-in Order service before Redux holds controller state', () => {
+  it('keeps Order recovery suspended until flags load when it initializes before Redux holds controller state', async () => {
     const rootMessenger = new Messenger<
       MockAnyNamespace,
       PredictOrderServiceActions,
@@ -249,12 +249,20 @@ describe('Predict service initialization', () => {
       namespace: 'PredictOrderService',
       parent: rootMessenger,
     });
-    const call = jest.fn((action: string) => {
+    const sessionProfile = { canonicalProfileId: 'canonical-user' };
+    const call = jest.fn((action: string): unknown => {
       if (action === 'KeyringController:getState') return { isUnlocked: true };
       if (action === 'AuthenticationController:getState')
         return { isSignedIn: true };
+      if (action === 'AuthenticationController:getSessionProfile')
+        return Promise.resolve(sessionProfile);
       return undefined;
     });
+    const subscribe = jest.fn();
+    const getState = jest.fn((): unknown => ({
+      settings: { basicFunctionalityEnabled: true },
+      engine: { backgroundState: {} },
+    }));
     const request = {
       ...buildMessengerClientInitRequestMock(
         rootMessenger as unknown as RootExtendedMessenger,
@@ -262,22 +270,33 @@ describe('Predict service initialization', () => {
       controllerMessenger,
       initMessenger: {
         call,
-        subscribe: jest.fn(),
+        subscribe,
         unsubscribe: jest.fn(),
       } as never,
-      getState: jest.fn(() => ({
-        settings: { basicFunctionalityEnabled: true },
-        engine: { backgroundState: {} },
-      })) as never,
+      getState: getState as never,
     };
 
     const { controller } = predictOrderServiceInit(request);
+    const resumeRecovery = jest
+      .spyOn(controller, 'resumeRecovery')
+      .mockResolvedValue(undefined);
     const onAppStateChange = jest
       .mocked(AppState.addEventListener)
       .mock.calls.at(-1)?.[1];
+    const onFlagsChange = subscribe.mock.calls.find(
+      ([event]) => event === 'RemoteFeatureFlagController:stateChange',
+    )?.[1];
 
     expect(onAppStateChange).toBeDefined();
     expect(() => onAppStateChange?.('active')).not.toThrow();
+    await new Promise(process.nextTick);
+    expect(resumeRecovery).not.toHaveBeenCalled();
+
+    getState.mockReturnValue(activeVenueState('kalshi'));
+    onFlagsChange?.();
+    await new Promise(process.nextTick);
+
+    expect(resumeRecovery).toHaveBeenCalledWith('canonical-user');
     controller.destroy();
   });
 
