@@ -61,7 +61,7 @@ import {
 } from '../../../hooks/pay/usePerpsTransferTarget';
 import { getPerpsBalanceProvider } from '../../../utils/perps-balance-asset';
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
-import { PerpsProviderAvatar } from '../perps-provider-select-row';
+import { PerpsProviderAvatar } from '../perps-select-row';
 import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
 
 interface PayWithRouteParams {

@@ -3,6 +3,9 @@ import { Pressable } from 'react-native';
 import {
   AvatarTokenSize,
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
+  BoxJustifyContent,
   FontWeight,
   Icon,
   IconColor,
@@ -20,14 +23,13 @@ export interface PerpsProviderAvatarProps {
   provider: PerpsProviderSelection;
 }
 
-export interface PerpsProviderSelectRowProps {
-  accessibilityLabel: string;
+export interface PerpsSelectRowProps {
   balance: string;
+  label: string;
   onPress: () => void;
   provider: PerpsProviderSelection;
-  rowLabel: string;
   testID: string;
-  venueLabel: string;
+  valueLabel: string;
 }
 
 /**
@@ -37,37 +39,57 @@ export interface PerpsProviderSelectRowProps {
 export const PerpsProviderAvatar: React.FC<PerpsProviderAvatarProps> = ({
   provider,
 }) => (
-  <Box className="mr-1">
+  <Box marginRight={1}>
     <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
   </Box>
 );
 
-export const PerpsProviderSelectRow: React.FC<PerpsProviderSelectRowProps> = ({
-  accessibilityLabel,
+/**
+ * Tappable Perps row: label on the left, and on the right the provider avatar,
+ * its name and balance on one line, followed by the selector arrow.
+ */
+export const PerpsSelectRow: React.FC<PerpsSelectRowProps> = ({
   balance,
+  label,
   onPress,
   provider,
-  rowLabel,
   testID,
-  venueLabel,
+  valueLabel,
 }) => (
   <Pressable
-    accessibilityLabel={accessibilityLabel}
+    accessibilityLabel={`${label}, ${valueLabel}, ${balance}`}
     accessibilityRole="button"
     onPress={onPress}
     testID={testID}
   >
-    <Box className="flex-row items-center justify-between gap-2 px-2 pb-3">
+    <Box
+      alignItems={BoxAlignItems.Center}
+      flexDirection={BoxFlexDirection.Row}
+      gap={2}
+      justifyContent={BoxJustifyContent.Between}
+      paddingBottom={3}
+      paddingHorizontal={2}
+    >
       <Text
         className="shrink-0"
         color={TextColor.TextAlternative}
         variant={TextVariant.BodyMd}
       >
-        {rowLabel}
+        {label}
       </Text>
-      <Box className="min-w-0 flex-1 flex-row items-center justify-end gap-2">
+      <Box
+        alignItems={BoxAlignItems.Center}
+        className="min-w-0 flex-1 justify-end"
+        flexDirection={BoxFlexDirection.Row}
+        gap={2}
+      >
         <PerpsProviderAvatar provider={provider} />
-        <Box className="min-w-0 shrink flex-row items-center gap-1">
+        <Box
+          alignItems={BoxAlignItems.Center}
+          className="min-w-0 shrink"
+          flexDirection={BoxFlexDirection.Row}
+          gap={1}
+        >
           <Text
             className="shrink"
             color={TextColor.TextDefault}
@@ -76,7 +98,7 @@ export const PerpsProviderSelectRow: React.FC<PerpsProviderSelectRowProps> = ({
             numberOfLines={1}
             variant={TextVariant.BodyMd}
           >
-            {venueLabel}
+            {valueLabel}
           </Text>
           <Text
             accessibilityElementsHidden

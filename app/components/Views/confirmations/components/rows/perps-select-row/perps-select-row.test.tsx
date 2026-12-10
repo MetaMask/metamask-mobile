@@ -3,9 +3,9 @@ import { fireEvent, render } from '@testing-library/react-native';
 
 import {
   PerpsProviderAvatar,
-  PerpsProviderSelectRow,
-  type PerpsProviderSelectRowProps,
-} from './perps-provider-select-row';
+  PerpsSelectRow,
+  type PerpsSelectRowProps,
+} from './perps-select-row';
 
 const HOST_VIEW_TYPE: string = 'View';
 
@@ -33,31 +33,30 @@ function findChildView(
     .find((view): view is TestNode => view !== undefined);
 }
 
-function setup(
-  overrides: Partial<PerpsProviderSelectRowProps> = {},
-): ReturnType<typeof render> & {
+function setup(overrides: Partial<PerpsSelectRowProps> = {}): ReturnType<
+  typeof render
+> & {
   onPress: jest.Mock;
 } {
   const onPress = jest.fn();
-  const props: PerpsProviderSelectRowProps = {
-    accessibilityLabel: 'From, Hyperliquid balance, $50.38',
+  const props: PerpsSelectRowProps = {
     balance: '$50.38',
+    label: 'From',
     onPress,
     provider: 'hyperliquid',
-    rowLabel: 'From',
-    testID: 'perps-provider-row',
-    venueLabel: 'Hyperliquid balance',
+    testID: 'perps-select-row',
+    valueLabel: 'Hyperliquid balance',
     ...overrides,
   };
 
   return {
     onPress,
-    ...render(<PerpsProviderSelectRow {...props} />),
+    ...render(<PerpsSelectRow {...props} />),
   };
 }
 
-describe('PerpsProviderSelectRow', () => {
-  it('renders the row label, venue label, inline balance, and handles press', () => {
+describe('PerpsSelectRow', () => {
+  it('renders the row label, value label, inline balance, and handles press', () => {
     const { getByLabelText, getByTestId, getByText, onPress } = setup();
 
     expect(getByText('From')).toBeOnTheScreen();
@@ -69,7 +68,7 @@ describe('PerpsProviderSelectRow', () => {
       getByText('($50.38)', { includeHiddenElements: true }),
     ).toBeOnTheScreen();
 
-    fireEvent.press(getByTestId('perps-provider-row'));
+    fireEvent.press(getByTestId('perps-select-row'));
 
     expect(onPress).toHaveBeenCalledTimes(1);
   });
@@ -79,15 +78,14 @@ describe('PerpsProviderSelectRow', () => {
     ['lighter', 'Lighter balance', '$12.34'],
   ] as const)(
     'renders %s label and balance inline with badge clearance after the avatar',
-    (provider, venueLabel, balance) => {
+    (provider, valueLabel, balance) => {
       const { getByText } = setup({
-        accessibilityLabel: `From, ${venueLabel}, ${balance}`,
         balance,
         provider,
-        venueLabel,
+        valueLabel,
       });
 
-      const labelNode = getByText(venueLabel);
+      const labelNode = getByText(valueLabel);
       const balanceNode = getByText(`(${balance})`, {
         includeHiddenElements: true,
       });

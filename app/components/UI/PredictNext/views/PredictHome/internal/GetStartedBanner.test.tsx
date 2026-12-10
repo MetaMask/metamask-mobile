@@ -109,18 +109,15 @@ describe('GetStartedBanner', () => {
     }
   });
 
-  it.each([undefined, 'mfa', 'terms'] as const)(
-    'invites the user to get started while the step is %s',
-    (step) => {
-      const screen = render(step);
+  it('invites the user to get started when no session has started', () => {
+    const screen = render();
 
-      expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
-      expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
-    },
-  );
+    expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
+    expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
+  });
 
   it('opens Kalshi onboarding from the get-started card', () => {
-    const screen = render('mfa');
+    const screen = render();
 
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
 
@@ -193,15 +190,10 @@ describe('GetStartedBanner', () => {
     openURL.mockRestore();
   });
 
-  it.each([
-    [undefined, 'none'],
-    ['kalshi_email_link', 'none'],
-    ['sumsub', 'retry'],
-    ['decision', 'pending'],
-  ] as const)(
-    'never offers a close button (step %s, status %s)',
-    (step, status) => {
-      const screen = render(step, status);
+  it.each([undefined, 'none', 'retry', 'pending'] as const)(
+    'never offers a close button (status %s)',
+    (status) => {
+      const screen = render(status ? 'sumsub' : undefined, status);
 
       expect(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),

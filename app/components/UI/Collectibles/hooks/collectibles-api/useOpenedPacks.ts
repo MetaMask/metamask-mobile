@@ -7,7 +7,7 @@ import type {
 } from './collectiblesApiQuery.types';
 
 /** Read `getPacks` unchanged. Callers choose API filters and presentation. */
-export function useCollectiblesPacks(
+export function useOpenedPacks(
   request: CollectiblesApiRequest<'getPacks'>,
   options: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
 ): UseQueryResult<CollectiblesApiResult<'getPacks'>> {

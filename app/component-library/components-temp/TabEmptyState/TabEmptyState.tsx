@@ -58,11 +58,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
         variant={ButtonVariant.Secondary}
         onPress={onAction}
         {...actionButtonProps}
-        className={[
-          'self-center',
-          actionButtonProps?.twClassName,
-          actionButtonProps?.className,
-        ]
+        className={['self-center', actionButtonProps?.className]
           .filter(Boolean)
           .join(' ')}
       >

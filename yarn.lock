@@ -9868,9 +9868,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/design-system-react-native@npm:^0.60.1":
-  version: 0.60.1
-  resolution: "@metamask/design-system-react-native@npm:0.60.1"
+"@metamask/design-system-react-native@npm:^0.61.0":
+  version: 0.61.0
+  resolution: "@metamask/design-system-react-native@npm:0.61.0"
   dependencies:
     "@metamask/design-system-shared": "npm:^0.48.0"
     react-native-jazzicon: "npm:^0.1.2"
@@ -9886,7 +9886,7 @@ __metadata:
     react-native-reanimated: ">=4.2.0"
     react-native-safe-area-context: ">=5.0.0"
     react-native-worklets: ">=0.7.4"
-  checksum: 10/34ea41d5a4b8e6b21f44a7596b21ec26388ccc9f44f33a5305270efd4680e6f4711d802f54412651a76a6105f4341aa2ae6eabf937ccd87b4c62cd2189c83d10
+  checksum: 10/fe493fe6ed9c0e8a098d7baca14c91c6771de683ac61071ae4c95c0ec52d7b92e1d93e8252d8b595c0e0c02d8b3bc24b7cac84c4e2affca07a9ee298a419a166
   languageName: node
   linkType: hard
 
@@ -11310,39 +11310,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@npm:26.2.0":
-  version: 26.2.0
-  resolution: "@metamask/perps-controller@npm:26.2.0"
+"@metamask/perps-controller@npm:^28.0.0":
+  version: 28.0.0
+  resolution: "@metamask/perps-controller@npm:28.0.0"
   dependencies:
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
+    "@metamask/utils": "npm:^12.1.0"
     "@nktkas/hyperliquid": "npm:^0.33.3"
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/9bfd88879961e5f972e5c48e3a36ae05b9a585c8f01cbc7c7732bdef0fd687fca85f8c601fcb51fc26b2c98ef8e50b0abb6f5f7d45449108226e3abc3e2187ea
-  languageName: node
-  linkType: hard
-
-"@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch":
-  version: 26.2.0
-  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch::version=26.2.0&hash=f29899"
-  dependencies:
-    "@metamask/abi-utils": "npm:^3.0.0"
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
-    "@nktkas/hyperliquid": "npm:^0.33.3"
-    bignumber.js: "npm:^9.1.2"
-    reselect: "npm:^5.3.0"
-    uuid: "npm:^14.0.3"
-  checksum: 10/7d2ca60532187d9938e18634dcfa91e7e7edc2a992d174dfcb967bffb04adf3a2bfbcaa02fae8c1eed32ef51bc95deaf860a73b1334701a742249bcd111df4ad
+  checksum: 10/014f9817ec1af2a37c02483af73f4752b2ebc848dd60d92032bfa5382c789e5b5f5fb8c1bd0b17a283090661cee505068933a58f27504f16d00111500bee6507
   languageName: node
   linkType: hard
 
@@ -11572,7 +11554,7 @@ __metadata:
 
 "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch":
   version: 31.0.0
-  resolution: "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch::version=31.0.0&hash=2933c4"
+  resolution: "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch::version=31.0.0&hash=22e7b9"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
@@ -11584,7 +11566,7 @@ __metadata:
     "@metamask/utils": "npm:^12.0.2"
     bignumber.js: "npm:^9.1.2"
     fast-deep-equal: "npm:^3.1.3"
-  checksum: 10/2da305f0485d79663bc2f99fa9fef708736c52c5be1eb3024133992ba363d0cfd9f44a8f883fe8fd964d469549ce9ec9d0425e18e98ab0c04810912dedd25ba4
+  checksum: 10/8b2013af103b457ea5b24718f648f3bde839ed393b838caa9356961e15bcd6da2fd27456acca91d84d07d25aba1350ed12f87b67af4a409c6b44cc59c1e16bb0
   languageName: node
   linkType: hard
 
@@ -32596,7 +32578,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^7.1.3, glob@npm:^7.1.4, glob@npm:^7.1.6":
+"glob@npm:^7.1.3, glob@npm:^7.1.6":
   version: 7.2.3
   resolution: "glob@npm:7.2.3"
   dependencies:
@@ -37675,7 +37657,7 @@ __metadata:
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/delegation-controller": "npm:^4.0.0"
     "@metamask/delegation-deployments": "npm:^2.1.0"
-    "@metamask/design-system-react-native": "npm:^0.60.1"
+    "@metamask/design-system-react-native": "npm:^0.61.0"
     "@metamask/design-system-twrnc-preset": "npm:^0.14.0"
     "@metamask/design-tokens": "npm:^13.0.0"
     "@metamask/device-mcp": "npm:^0.11.0"
@@ -37743,7 +37725,7 @@ __metadata:
     "@metamask/notification-services-controller": "npm:^29.0.3"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
-    "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A26.2.0#~/.yarn/patches/@metamask-perps-controller-npm-26.2.0-26a5414b75.patch"
+    "@metamask/perps-controller": "npm:^28.0.0"
     "@metamask/phishing-controller": "npm:^18.3.1"
     "@metamask/platform-api-docs": "npm:^0.2.1"
     "@metamask/post-message-stream": "npm:^10.0.0"
@@ -48552,14 +48534,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"test-exclude@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "test-exclude@npm:6.0.0"
+"test-exclude@npm:8.0.0":
+  version: 8.0.0
+  resolution: "test-exclude@npm:8.0.0"
   dependencies:
     "@istanbuljs/schema": "npm:^0.1.2"
-    glob: "npm:^7.1.4"
-    minimatch: "npm:^3.0.4"
-  checksum: 10/8fccb2cb6c8fcb6bb4115394feb833f8b6cf4b9503ec2485c2c90febf435cac62abe882a0c5c51a37b9bbe70640cdd05acf5f45e486ac4583389f4b0855f69e5
+    glob: "npm:^13.0.6"
+    minimatch: "npm:^10.2.2"
+  checksum: 10/4f16902c4bc91f62678ba64f8a36f70661ae0009d7c480bee4a0befaf9a1118b2925293cec6dde13ceb892a7ab9d71cd5387874a8c91cc05904c45b46fe13831
   languageName: node
   linkType: hard
 

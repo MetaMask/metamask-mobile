@@ -12,7 +12,7 @@ import type {
 } from './collectiblesApiQuery.types';
 
 /** Category metadata and the pack-type/category mapping, without a catalogue request. */
-export function useCollectiblesPackCategories({
+export function usePackCategories({
   enabled = true,
 }: CollectiblesQueryOptions = {}): UseQueryResult<
   CollectiblesApiResult<'getPackCategories'>

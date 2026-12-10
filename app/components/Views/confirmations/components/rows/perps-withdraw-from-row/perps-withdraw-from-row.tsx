@@ -26,7 +26,7 @@ import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterF
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
-import { PerpsProviderSelectRow } from '../perps-provider-select-row';
+import { PerpsSelectRow } from '../perps-select-row';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
 export type PerpsWithdrawSource = PerpsProviderType;
@@ -69,14 +69,13 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
 
   return (
     <>
-      <PerpsProviderSelectRow
-        accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
+      <PerpsSelectRow
         balance={selectedBalance}
+        label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
         provider={source}
-        rowLabel={rowLabel}
         testID={PerpsWithdrawFromSelectorsIDs.ROW}
-        venueLabel={selectedLabel}
+        valueLabel={selectedLabel}
       />
       {isSheetVisible && (
         <Modal

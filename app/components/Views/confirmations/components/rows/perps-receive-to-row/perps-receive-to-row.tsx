@@ -26,7 +26,7 @@ import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterF
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
-import { PerpsProviderSelectRow } from '../perps-provider-select-row';
+import { PerpsSelectRow } from '../perps-select-row';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
 export type PerpsReceiveDestination = PerpsProviderType;
@@ -70,14 +70,13 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
 
   return (
     <>
-      <PerpsProviderSelectRow
-        accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
+      <PerpsSelectRow
         balance={selectedBalance}
+        label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
         provider={destination}
-        rowLabel={rowLabel}
         testID={PerpsReceiveToSelectorsIDs.ROW}
-        venueLabel={selectedLabel}
+        valueLabel={selectedLabel}
       />
       {isSheetVisible && (
         <Modal
