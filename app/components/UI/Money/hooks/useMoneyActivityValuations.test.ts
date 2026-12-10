@@ -177,7 +177,7 @@ describe('useMoneyActivityValuations', () => {
     expect(mockTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Vault Share Valuations',
-        tags: { page_indices: '0' },
+        tags: { page_indices: '0', surface: 'unknown' },
       }),
       expect.any(Function),
     );
@@ -334,7 +334,7 @@ describe('useMoneyActivityValuations', () => {
     expect(mockEngineCall).toHaveBeenCalledTimes(1);
     expect(mockTrace).toHaveBeenCalledWith(
       expect.objectContaining({
-        tags: { page_indices: '0,1' },
+        tags: { page_indices: '0,1', surface: 'unknown' },
       }),
       expect.any(Function),
     );
