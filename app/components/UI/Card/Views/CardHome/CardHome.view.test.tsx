@@ -154,6 +154,24 @@ const immersveApplePayEnabled = {
 } satisfies DeepPartial<RootState>;
 
 /**
+ * The Immersve flags above plus the remote list that marks NZ as a market
+ * without Apple Pay.
+ */
+const applePayUnavailableInNZ = {
+  engine: {
+    backgroundState: {
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          ...immersveApplePayEnabled.engine.backgroundState
+            .RemoteFeatureFlagController.remoteFeatureFlags,
+          cardApplePayUnavailableCountries: ['NZ'],
+        },
+      },
+    },
+  },
+} satisfies DeepPartial<RootState>;
+
+/**
  * Immersve Apple Pay resolves only when the card's country matches an enabled
  * leaf. The instructions row is the fallback when that leaf is on and the
  * card still cannot be added.
@@ -325,6 +343,80 @@ describe('CardHome', () => {
           ),
         ).toBeOnTheScreen();
       });
+
+      itForPlatforms(
+        'adapts the wallet rows when Apple Pay is unavailable in the card region',
+        async ({ os }) => {
+          mockGetCapabilities.mockReturnValue({
+            ...defaultCapabilities,
+            pushProvisioning: { applePay: true, googlePay: true },
+          });
+
+          const {
+            findByTestId,
+            getByTestId,
+            queryByTestId,
+            getByText,
+            queryByText,
+          } = renderCardHomeView({
+            overrides: {
+              ...applePayUnavailableInNZ,
+              engine: {
+                backgroundState: {
+                  ...applePayUnavailableInNZ.engine.backgroundState,
+                  CardController: {
+                    ...immersveProvisioningCountry,
+                    // The card was provisioned for NZ, an Apple Pay-less
+                    // market, while the selected onboarding country is US.
+                    // The gate must follow the provisioning country.
+                    selectedCountry: 'US',
+                    activeProviderId: 'immersve',
+                    providerData: {
+                      immersve: { location: 'international' },
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+          await findByTestId(CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM);
+
+          if (os === 'ios') {
+            // No wallet to set up on iOS without Apple Pay. waitFor keeps
+            // re-checking after the sibling row mounts, so the hide
+            // assertion cannot pass while the manage tree is settling.
+            await waitFor(() => {
+              expect(
+                queryByTestId(
+                  CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM,
+                ),
+              ).not.toBeOnTheScreen();
+            });
+            return;
+          }
+
+          await waitFor(() => {
+            expect(
+              getByTestId(CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM),
+            ).toBeOnTheScreen();
+            expect(
+              getByText(
+                strings(
+                  'card.card_home.manage_card_options.add_to_digital_wallet_description_google_pay',
+                ),
+              ),
+            ).toBeOnTheScreen();
+            expect(
+              queryByText(
+                strings(
+                  'card.card_home.manage_card_options.add_to_digital_wallet_description',
+                ),
+              ),
+            ).not.toBeOnTheScreen();
+          });
+        },
+      );
 
       itForPlatforms(
         'hides digital wallet instructions for Immersve when Apple Pay provisioning is off',

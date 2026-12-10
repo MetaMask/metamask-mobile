@@ -12702,6 +12702,7 @@
         "name": "Virtual Card",
         "price": "Free",
         "feature_1": "Virtual card for Apple Pay and Google Pay",
+        "feature_1_google_pay": "Virtual card for Google Pay",
         "feature_2": "Pay with crypto (USDC, USDT, WETH, and more)"
       },
       "metal_card": {
@@ -13233,7 +13234,8 @@
         "contact_details": "Contact details",
         "contact_details_description": "Update your email and phone number",
         "add_to_digital_wallet": "Add to digital wallet",
-        "add_to_digital_wallet_description": "Set up Apple Pay or Google Pay"
+        "add_to_digital_wallet_description": "Set up Apple Pay or Google Pay",
+        "add_to_digital_wallet_description_google_pay": "Set up Google Pay"
       }
     },
     "contact_details": {
