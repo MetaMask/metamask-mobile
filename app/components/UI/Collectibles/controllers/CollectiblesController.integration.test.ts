@@ -2,6 +2,7 @@ import { createCard } from '../testUtils/packPartnerFixtures';
 import { SolScope } from '@metamask/keyring-api';
 import { getPersistentState } from '../../../../store/getPersistentState/getPersistentState';
 import { buildPackPartnerIntegrationHarness } from '../testUtils/packPartnerWorkflow';
+import Logger from '../../../../util/Logger';
 import type { PackPartnerReceipt } from '../services/clients/CollectiblesApi.types';
 
 const account = { id: 'account-id', address: 'wallet' };
@@ -29,6 +30,61 @@ const receipt: PackPartnerReceipt = {
 const route = '/v1/providers/pack_partner';
 
 describe('Pack Partner through the Engine messenger and authenticated API', () => {
+  it('reports an unlock recovery failure without logging the raw API error', async () => {
+    const harness = buildPackPartnerIntegrationHarness(
+      (url, init) => {
+        if (url.pathname.endsWith('/purchases'))
+          return {
+            batchId: null,
+            transactions: [
+              {
+                chainId: SolScope.Devnet,
+                operationId: receipt.operationId,
+                memo: receipt.memo,
+                packId: receipt.packId,
+                transaction: 'unsigned-payment',
+                amount: receipt.amount,
+              },
+            ],
+          };
+        if (init?.method === 'POST')
+          throw new TypeError('Network request failed');
+        throw new Error('Private API response containing wallet details');
+      },
+      undefined,
+      () => account.address,
+    );
+    try {
+      const memo = await harness.controller.generatePack({ account, pack });
+      await expect(
+        harness.controller.completePack({ account, memo }),
+      ).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+      const reported = new Promise<void>((resolve) => {
+        jest.mocked(Logger.error).mockImplementationOnce(() => resolve());
+      });
+
+      harness.messenger.publish('KeyringController:unlock');
+      await reported;
+
+      expect(Logger.error).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          name: 'PackPartnerError',
+          message: 'UNKNOWN',
+          code: 'UNKNOWN',
+        }),
+        'CollectiblesController: unlock recovery failed',
+      );
+      expect(
+        harness.controller.state.packPartner?.operations[account.address][memo]
+          .status,
+      ).toBe('submitted');
+      expect(harness.snapMock).toHaveBeenCalledTimes(1);
+    } finally {
+      harness.cleanup();
+      jest.mocked(Logger.error).mockReset();
+    }
+  });
+
   it('routes reveal completion and dismissal through the controller messenger', async () => {
     const card = createCard();
     const harness = buildPackPartnerIntegrationHarness((url) =>
@@ -128,7 +184,38 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
     }
   });
 
-  it('completes each payment in the current multipack session', async () => {
+  it('deduplicates concurrent buybacks across controller callers', async () => {
+    const cardId = `pack_partner:${SolScope.Devnet}:mint`;
+    const harness = buildPackPartnerIntegrationHarness((url) =>
+      url.pathname.endsWith('/buybacks')
+        ? {
+            chainId: SolScope.Devnet,
+            operationId: receipt.operationId,
+            memo: receipt.memo,
+            amount: receipt.amount,
+            transaction: 'unsigned-sale',
+          }
+        : { ...receipt, kind: 'buyback', cardId, status: 'confirmed' },
+    );
+    const request = { account, cardId, expectedAmount: receipt.amount };
+    try {
+      const results = await Promise.all([
+        harness.messenger.call('CollectiblesController:sellCard', request),
+        harness.controller.sellCard(request),
+      ]);
+
+      expect(results).toEqual([
+        { cardId, amount: receipt.amount, signature: receipt.signature },
+        { cardId, amount: receipt.amount, signature: receipt.signature },
+      ]);
+      expect(harness.snapMock).toHaveBeenCalledTimes(1);
+      expect(harness.fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  it('deduplicates concurrent callers for the same multipack', async () => {
     const transactions = ['first', 'second'].map((id) => ({
       chainId: SolScope.Devnet,
       operationId: id,
@@ -170,10 +257,16 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
         },
       );
 
-      await harness.messenger.call('CollectiblesController:completePacks', {
-        account,
-        memo,
-      });
+      await Promise.all([
+        harness.messenger.call('CollectiblesController:completePacks', {
+          account,
+          memo,
+        }),
+        harness.controller.completePacks({
+          account,
+          memo: transactions[1].memo,
+        }),
+      ]);
 
       expect(harness.snapMock).toHaveBeenCalledTimes(2);
       expect(harness.fetchMock).toHaveBeenCalledTimes(5);
@@ -228,7 +321,7 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
     }
   });
 
-  it('refreshes an uncertain session payment without persisting server receipts', async () => {
+  it('recovers the wallet receipt after the admission token changes', async () => {
     const first = buildPackPartnerIntegrationHarness((url, init) => {
       if (url.pathname === route + '/purchases')
         return {
@@ -245,6 +338,9 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
           ],
         };
       if (url.pathname === route + '/transactions' && init?.method === 'POST') {
+        expect(init.headers).toMatchObject({
+          Authorization: 'Bearer test-token',
+        });
         expect(init.body).toBe(
           JSON.stringify({
             operationId: receipt.operationId,
@@ -254,6 +350,10 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
         throw new TypeError('Network request failed');
       }
       if (url.pathname === route + '/transactions' && init?.method === 'GET') {
+        expect(init.headers).toMatchObject({
+          Authorization: 'Bearer next-caller-token',
+        });
+        expect(url.searchParams.get('wallet')).toBe(account.address);
         expect(url.searchParams.get('operationId')).toBe(receipt.operationId);
         return {
           items: [{ ...receipt, status: 'confirmed' }],
@@ -282,6 +382,7 @@ describe('Pack Partner through the Engine messenger and authenticated API', () =
         first.controller.state.packPartner?.operations[account.address][memo]
           .status,
       ).toBe('submitted');
+      first.getAccessToken.mockResolvedValue('next-caller-token');
       await first.messenger.call('CollectiblesController:recoverOperations', {
         address: account.address,
       });

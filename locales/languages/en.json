@@ -1482,7 +1482,9 @@
       "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
       "not_now": "Not now",
       "errors": {
-        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
+        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_expired": "That code has expired. Tap Resend code to get a new one.",
+        "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
         "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
         "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
@@ -1848,11 +1850,23 @@
           "network": "Network",
           "market_cap": "Market cap",
           "volume_24h": "24h volume",
-          "positions": "Positions"
+          "positions": "Positions",
+          "win_rate": "Min win rate",
+          "position_size": "Min size"
         },
         "position_status": {
           "open": "Open",
           "closed": "Closed"
+        },
+        "min_win_rate": {
+          "25": "25%",
+          "50": "50%",
+          "75": "75%"
+        },
+        "min_position_size": {
+          "100": "$100",
+          "1000": "$1K",
+          "10000": "$10K"
         },
         "type": {
           "all": "All",
@@ -2132,7 +2146,44 @@
       "feed_awaits_description": "Make a trade, share your take, and earn 15% on fees when someone copies you.",
       "hi": "Hi!",
       "lets_go": "Let's go",
-      "continue": "Continue"
+      "continue": "Continue",
+      "create_profile": "Create your profile",
+      "create_profile_description": "Your username is how other traders find and copy you. You get 15% of the fees when someone copies your trades.",
+      "or_divider": "or",
+      "use_x_profile": "Use your 𝕏 profile",
+      "use_x_profile_accessibility_label": "Use your X profile",
+      "terms_footnote_before_link": "By using MetaMask Social, you accept and agree to the ",
+      "terms_footnote_link": "MetaMask Social Supplemental Terms of Use",
+      "terms_footnote_privacy_before_link": " and acknowledge the ",
+      "terms_footnote_after_link": ".",
+      "privacy_notice_link": "MetaMask Privacy Notice",
+      "intro_privacy_notice_before_link": "By continuing, you acknowledge the ",
+      "intro_privacy_notice_after_link": ".",
+      "verifying_accounts": "Verifying your accounts…",
+      "verifying_accounts_description": "This can take a few seconds.",
+      "verification_failed": "We couldn't verify your accounts",
+      "verification_error_timeout": "Verifying your accounts is taking longer than expected. Try again.",
+      "verification_error_network": "We couldn't reach MetaMask to verify your accounts. Check your connection and try again.",
+      "verification_error_service": "The verification service isn't available right now. Try again in a moment.",
+      "verification_error_signing": "We couldn't confirm that you own these accounts. Try again.",
+      "verification_error_unknown": "Something went wrong while verifying your accounts. Try again."
+    },
+    "profile_gate_sheet": {
+      "follow_title": "Follow @{{username}}",
+      "follow_title_generic": "Follow this trader",
+      "follow_description": "Create your Social profile to follow {{username}} and see their trades in your feed.",
+      "follow_description_generic": "Create your Social profile to follow traders and see their trades in your feed.",
+      "react_title": "React to @{{username}}’s post",
+      "react_title_generic": "React to this post",
+      "react_description": "Create your Social profile to react to posts and join the conversation.",
+      "copy_trade_title": "Copy @{{username}}’s trade",
+      "copy_trade_title_generic": "Copy this trade",
+      "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
+      "create_manually": "Create manually",
+      "continue_with_x": "Continue with 𝕏",
+      "continue_with_x_accessibility_label": "Continue with X"
     },
     "trading_activity_benefits": {
       "positions": "Your profile shows all of this account's positions.",
@@ -3319,7 +3370,10 @@
       "batchCancelFailed": "Some orders couldn't be cancelled. Please try again.",
       "batchCloseFailed": "Some positions couldn't be closed. Please try again.",
       "batchIncomplete": "Some orders or positions couldn't be updated. Try again.",
+      "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
+      "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
       "ordersFailed": "We couldn't load your orders. Try again.",
+      "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "This order is no longer open. It may have already been filled or cancelled.",
       "liquidationPriceUnavailable": "Liquidation price is unavailable. Try again.",
       "insufficientMargin": "Insufficient margin to execute this trade. Consider adding more funds or reducing your position size.",
@@ -4112,7 +4166,9 @@
     "balance_bottom_sheet": {
       "close_button": "Close",
       "history_button": "View activity",
-      "available": "Available"
+      "available": "Available",
+      "venue_pending": "Loading",
+      "venue_unavailable": "Couldn't load this balance"
     },
     "price_alerts": {
       "open": "Open price alerts"
@@ -4197,6 +4253,12 @@
       "retry": "Try again"
     },
     "unavailable_in_region": "Not available in your region",
+    "venue_unavailable": {
+      "title": "Unavailable in your region",
+      "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
+      "button": "Got it"
+    },
     "home_title": "Predictions",
     "venue_selector": {
       "button_label": "Choose a prediction market",
@@ -4536,6 +4598,10 @@
       "not_placed_title": "Order not placed",
       "not_placed_description": "Nothing left your balance. Get a fresh quote to try again."
     },
+    "step_up": {
+      "title": "Verify your identity",
+      "body": "Kalshi needs to check your identity again before you continue. No funds moved."
+    },
     "deposit": {
       "title": "Add Prediction funds",
       "amount": "Deposit amount",
@@ -4546,6 +4612,11 @@
       "simulated_sandbox": "Simulated deposit (sandbox)",
       "unavailable": "Deposits aren't available right now.",
       "unavailable_error": "Deposits aren't available right now. Try again in a moment.",
+      "approval_timeout": "Couldn't open deposit",
+      "finish_approval": "Finish or dismiss your pending confirmation, then tap Add funds again.",
+      "base_required": "Add the Base network to your wallet, then go back and tap Add funds again.",
+      "wallet_required": "Switch to an account with an Ethereum address, then try again.",
+      "reopen_pay": "Go back and tap Add funds again to use MetaMask Pay.",
       "retry": "Retry",
       "minimum": "Minimum $1",
       "not_enough_usdc": "Not enough USDC on {{network}}",
@@ -4582,8 +4653,6 @@
         "cancelled": "Deposit cancelled"
       },
       "notification": {
-        "completed_title": "Deposit complete",
-        "completed_description": "{{amount}} is ready to trade.",
         "pending_description": "Your funds are on their way",
         "unknown_title": "Deposit not confirmed yet",
         "unknown_description": "Track it before you add more funds"
@@ -4665,8 +4734,6 @@
         "insufficient_balance_body": "Your balance changed before this was placed. Nothing left your account.",
         "amount_below_minimum": "Amount too small",
         "amount_below_minimum_body": "The venue requires at least $1.00. Nothing left your account.",
-        "step_up_verification_required": "Verification required",
-        "step_up_verification_required_body": "This withdrawal needs extra verification, which isn't available in the app yet. Nothing left your account.",
         "venue_rejected": "Withdrawal not accepted",
         "venue_rejected_body": "The venue refused this withdrawal. Nothing left your account."
       },
@@ -5896,11 +5963,16 @@
         "one": "Open {{count}} pack",
         "other": "Open {{count}} packs"
       },
-      "add_funds": "Add Funds",
+      "add_funds": "Add funds",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "insufficient_funds": "Insufficient funds",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "You must be 18 or older to purchase",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",
@@ -5908,6 +5980,13 @@
       "price_details_bridge_fee": "Bridge fee",
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
       "price_details_bridge_fee_free": "Free"
+    },
+    "pack_detail": {
+      "stats": "Pack stats",
+      "buyback_rate": "Buyback rate",
+      "avg_card_value": "Avg. card value",
+      "top_card": "Top card",
+      "info_provided_by": "All information provided by"
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -5925,15 +6004,23 @@
       "keep_card": "Keep card",
       "confirm_buyback": "Confirm buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
-      "buyback_placeholder_title": "Buyback",
-      "buyback_placeholder_message": "Buyback isn't available yet. Your card hasn't been sold.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
       "retry": "Try again"
     },
+    "sold_card": {
+      "sold": "Sold",
+      "received": "You received {{amount}} USDC",
+      "open_again": "Open again"
+    },
     "packs": {
       "all": "All",
       "categories": "Pack categories",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "{{count}} pack",
+        "other": "{{count}} packs"
+      },
       "all_prices": "All prices",
       "lowest_price": "Lowest price",
       "filter_sort": "{{filter}} · {{sort}}",
@@ -5945,7 +6032,6 @@
       "empty": "No packs available right now"
     },
     "carousel": {
-      "category_tier": "{{category}} · Tier {{tier}}",
       "powered_by": "Powered by",
       "provider": "Collector Crypt"
     },
@@ -6703,6 +6789,15 @@
         "description": "Clears the persisted authentication session. Use this after toggling MM_API_ENV — otherwise a prod-minted JWT keeps being handed to dev-API consumers until it expires. Current MM_API_ENV: {{env}}.",
         "clear_auth_session_button": "Clear persisted auth session"
       },
+      "profile_metrics": {
+        "title": "Profile metrics",
+        "description": "Sync pending accounts and retry missing ownership proofs. Consent and unlock checks still apply. A completed result does not guarantee backend verification.",
+        "status": "Controller status: {{status}}",
+        "sync_now": "Sync now",
+        "pending": "Syncing profile metrics",
+        "finished": "Profile metrics sync attempt finished",
+        "error": "The sync action failed unexpectedly. Check the controller setup and try again."
+      },
       "notifications": {
         "title": "Notifications",
         "description": "Reset the push notification pre-prompt flag to re-trigger the sheet on next eligible launch.",
@@ -6712,6 +6807,14 @@
         "title": "Social Leaderboard",
         "terms_accepted": "Social Terms of Use accepted: {{accepted}}",
         "reset_terms": "Reset Social Terms of Use"
+      },
+      "watch_only": {
+        "title": "Watch-only account",
+        "description": "Add any EVM address as a watch-only account to see the app as that account. It cannot sign or send.",
+        "address_placeholder": "0x... address to watch",
+        "add_button": "Add watch-only account",
+        "added": "Added {{name}}",
+        "add_error": "Could not add this address: {{message}}"
       },
       "new_wallet": {
         "title": "New wallet",
@@ -8041,7 +8144,7 @@
     "tx_details_free": "Free",
     "tx_details_not_available": "Not available",
     "smart_contract_interaction": "Contract interaction",
-    "money_account_deposit": "Deposit to Money account",
+    "money_account_deposit": "Transfer to Money account",
     "money_account_withdraw": "Transfer from Money account",
     "swaps_transaction": "Swaps transaction",
     "bridge_transaction": "Bridge",
@@ -8305,6 +8408,10 @@
     "learn_more": "Learn more",
     "read_more": "Read more"
   },
+  "watch_only": {
+    "blocked_title": "Watch-only account",
+    "blocked_message": "This account can't sign. Switch to an account you own to continue."
+  },
   "watch_asset_request": {
     "title": "Add suggested token",
     "cancel": "Cancel",
@@ -8387,6 +8494,7 @@
     "example": "e.g.\n3a1076bf45ab87712ad64ccb3b10217737f7faacbf2872e88fdd9a537d8fe266",
     "error_title": "Something went wrong",
     "error_message": "We couldn't import that private key. Make sure you entered it correctly.",
+    "error_duplicate_account": "This account is already in your wallet.",
     "error_empty_message": "You need to enter your private key.",
     "or_scan_a_qr_code": "or scan a QR code"
   },
@@ -8778,6 +8886,28 @@
       "cta": "Turn on"
     },
     "push_onboarding": {
+      "onboarding": {
+        "title": "Get instant updates",
+        "setup_error": "We couldn’t turn on notifications. Try again or skip for now.",
+        "body": "Get notifications about your transactions, prediction results, important news, and more based on how you use MetaMask.",
+        "enable": "Turn on notifications",
+        "skip": "Skip for now",
+        "preview_price": {
+          "time": "Now",
+          "title": "ETH is up 4.2% today",
+          "message": "Now at $2,334.23, above your price alert"
+        },
+        "preview_transaction": {
+          "time": "2m ago",
+          "title": "Transaction submitted",
+          "message": "Swapping 0.01 ETH to USDT"
+        },
+        "preview_prediction": {
+          "time": "14m ago",
+          "title": "🎉 You won your prediction",
+          "message": "$52.23 paid out for Team A vs Team B"
+        }
+      },
       "new_user": {
         "title": "Never miss a move",
         "body": "Get real-time alerts on price moves, trade confirmations, portfolio activity, and rewards based on how you use MetaMask.",
@@ -9792,7 +9922,6 @@
       "last_email_description": "This email is the only security method for this account. Add a second method before removing it.",
       "last_totp_title": "Authenticator app can’t be removed",
       "last_totp_description": "This authenticator app is the only security method for this account. Add a second method before removing it.",
-      "only_passkeys_description": "Passkeys can only be removed after verifying with another type of method. Add an email or authenticator app first.",
       "got_it": "Got it",
       "passkey_added": "Passkey added",
       "passkey_removed": "Passkey removed",
@@ -10551,7 +10680,7 @@
       }
     },
     "first_time_deposit": {
-      "title": "First deposit, done",
+      "title": "You’re all set",
       "content": "It’s in your Money account —\n and already earning.",
       "button_text": "Done"
     },
@@ -10737,11 +10866,11 @@
       "link_card_sheet_description_suffix": " (variable).",
       "link_card_sheet_description_no_apy": "Link your card to spend your Money balance anywhere Mastercard is accepted.",
       "link_card_sheet_cta": "Link card",
-      "unlink_card_sheet_title_no_funding_source": "Unlink Money account?",
+      "unlink_card_sheet_title_no_funding_source": "Unlink MetaMask Money?",
       "unlink_card_sheet_title_with_funding_source": "Are you sure?",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
-      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect your Money account anytime.",
-      "unlink_card_sheet_another_money_account": "another Money account",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_another_money_account": "another MetaMask Money balance",
       "unlink_card_sheet_keep_linked": "Keep linked",
       "unlink_card_sheet_unlink_account": "Unlink account",
       "verification_pending": "Your identity verification is being reviewed. Most applications are reviewed within a few hours."
@@ -10851,12 +10980,12 @@
       "in_progress_body": "This may take a few minutes.",
       "deposit_in_progress_title_convert": "Converting crypto",
       "deposit_in_progress_title_add_musd": "Adding funds",
-      "deposit_in_progress_title_card": "Depositing",
+      "deposit_in_progress_title_card": "Adding funds",
       "deposit_in_progress_body_card": "Card orders may take a few minutes.",
       "success_title": "Transaction complete",
       "deposit_success_title_convert": "Conversion complete",
       "deposit_success_title_add_musd": "Funds added",
-      "deposit_success_title_card": "Deposit complete",
+      "deposit_success_title_card": "Funds added",
       "deposit_success_body": "{{amount}} added to Money account.",
       "deposit_success_body_no_amount": "Added to Money account.",
       "withdraw_in_progress_title": "Transfer in progress",
@@ -10866,7 +10995,7 @@
       "withdraw_fallback_destination": "your account",
       "deposit_failed_title_convert": "Conversion failed",
       "deposit_failed_title_add_musd": "Failed to add funds",
-      "deposit_failed_title_card": "Deposit failed",
+      "deposit_failed_title_card": "Failed to add funds",
       "deposit_failed_body_convert": "Unable to convert. Try again.",
       "deposit_failed_body_add_musd": "Unable to add funds. Try again.",
       "deposit_declined_title_card": "Card payment declined",
@@ -10935,7 +11064,7 @@
       "retry": "Retry",
       "pending": "Pending",
       "filter_all": "All",
-      "filter_deposits": "Deposits",
+      "filter_deposits": "Adds",
       "filter_sends": "Sends",
       "filter_purchases": "Purchases"
     },
@@ -10945,7 +11074,7 @@
       "what_you_get_title": "Explore your benefits"
     },
     "transaction": {
-      "deposited": "Deposited",
+      "deposited": "Added",
       "bank_transfer": "Bank transfer",
       "microdeposit": "Verification deposit",
       "microdeposit_from": "From {{name}}",
@@ -10959,11 +11088,12 @@
       "refund": "Refund",
       "musd_back": "mUSD back",
       "converted": "Converted",
-      "depositing": "Depositing",
+      "depositing": "Adding funds",
+      "adding": "Adding",
       "converting": "Converting",
       "sending": "Sending",
       "receiving": "Receiving",
-      "deposit_failed": "Deposit failed",
+      "deposit_failed": "Failed to add funds",
       "conversion_failed": "Conversion failed",
       "send_failed": "Send failed",
       "received_from": "From: {{address}}",
@@ -11019,8 +11149,12 @@
       "faq_a1_no_apy": "An account that earns variable APY. You add funds, which are held in the account as mUSD. mUSD is MetaMask's dollar-backed stablecoin. You can use or withdraw your funds anytime with no penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
       "faq_q2": "Is MetaMask Money account safe?",
       "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. The Money account isn't insured by the FDIC or any government agency. There is a risk of loss.",
-      "faq_q3": "Who controls my MetaMask Money account?",
-      "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. Your Money account is tied to your Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore your Money account. If you lose your Secret Recovery Phrase, you lose access to your Money account funds.",
+      "faq_q3": "Who controls my funds in MetaMask Money?",
+      "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. MetaMask Money is tied to your primary Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore MetaMask Money. If you lose your primary Secret Recovery Phrase, you lose access to your MetaMask Money funds.",
+      "faq_q11": "Which Secret Recovery Phrase is MetaMask Money tied to?",
+      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created when you set up MetaMask, or the first one you imported. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
+      "faq_q12": "I reinstalled MetaMask and my MetaMask Money balance is gone. What happened?",
+      "faq_a12": "MetaMask Money only shows funds for your primary Secret Recovery Phrase. If you restored your wallet with a different one first, you'll see a different MetaMask Money. To get your balance back, reinstall MetaMask and import your primary Secret Recovery Phrase first. Importing an account with a Private Key won't restore MetaMask Money.",
       "faq_q4": "What are MetaMask Money account fees?",
       "faq_a4": "There's no fee to open a Money account and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "See the full Card fee breakdown here.",
@@ -11133,6 +11267,10 @@
     },
     "stake_eth": "Stake ETH",
     "unstake_eth": "Unstake ETH",
+    "end_of_service_banner": {
+      "description": "Pooled Staking ends January 31 2027. Unstake and claim now to get your ETH and rewards.",
+      "cta": "Unstake and claim now"
+    },
     "staked_balance": "Staked balance",
     "staked_ethereum": "Staked Ethereum",
     "unstake": "Unstake",
@@ -11461,6 +11599,9 @@
     "tooltip": {
       "perps_deposit": {
         "transaction_fee": "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
+      },
+      "perps_lighter_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
       },
       "predict_deposit": {
         "transaction_fee": "We'll swap your tokens for pUSD on Polygon, the network used by Predictions. Swap providers may charge a fee, but MetaMask won't."
@@ -12699,7 +12840,7 @@
       "immersve_funding_approval": {
         "title": "Set up card funding",
         "description": "Approve MetaMask Card to use your USDC on Base for purchases.",
-        "money_account_description": "Approve MetaMask Card to use your Money account for purchases.",
+        "money_account_description": "Approve MetaMask Card to use your MetaMask Money balance for purchases.",
         "helper_text": "This usually takes a few seconds. Do not close the app.",
         "confirm_button": "Approve funding",
         "retry_button": "Try again",
@@ -13016,7 +13157,7 @@
         "manage_spending_limit_description_restricted": "Limited spending is on",
         "manage_spending_limit_description_remaining": "{{remaining}} {{symbol}} of {{total}} {{symbol}} left",
         "manage_spending_limit_description_full": "Full access is on",
-        "unlink_money_account": "Unlink Money account",
+        "unlink_money_account": "Unlink MetaMask Money",
         "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Unlink card",
         "unlink_funding_account_description": "Prevent future purchases from {{accountName}}",
@@ -13130,7 +13271,7 @@
       "report_email_body": "Transaction ID: {{transactionId}}",
       "report_back": "Cancel",
       "you_withdrew": "You withdrew",
-      "you_deposited": "You deposited",
+      "you_deposited": "You added",
       "you_received": "You received",
       "manage_entry_title": "Transaction history",
       "manage_entry_description": "Card purchases and activity"
@@ -13163,9 +13304,9 @@
       "on_linea": "on Linea",
       "account_label": "Account",
       "token_label": "Token",
-      "money_account_label": "Money account",
+      "money_account_label": "MetaMask Money",
       "money_account_token_symbol": "mUSD",
-      "use_money_account_cta": "Use Money account",
+      "use_money_account_cta": "Use MetaMask Money",
       "spend_and_earn_title": "Spend your crypto",
       "spend_and_earn_description_prefix": "Link your balance to your card and spend it anywhere. Plus, earn up to ",
       "spend_and_earn_description_apy": "{{apy}}% APY",
@@ -13193,9 +13334,9 @@
         "confirm_button_label": "Set up funding"
       },
       "money_account_required": {
-        "title": "Set up Money account",
-        "description": "You need a linked Money account before redeeming mUSD back.",
-        "confirm_button_label": "Set up Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your mUSD back.",
+        "confirm_button_label": "Set up MetaMask Money"
       }
     },
     "credit_screen": {
@@ -13205,7 +13346,7 @@
       "expected_to_receive": "Expected to receive",
       "to": "To",
       "withdraw": "Move funds",
-      "withdraw_to_money_account": "Move to Money account",
+      "withdraw_to_money_account": "Move to MetaMask Money",
       "withdraw_unavailable": "Redemption unavailable",
       "withdrawal_success": "Redemption completed successfully",
       "withdrawal_failed": "Redemption failed. Try again.",
@@ -13217,27 +13358,27 @@
         "confirm_button_label": "Set up funding"
       },
       "money_account_required": {
-        "title": "Set up Money account",
-        "description": "You need a linked Money account before redeeming your credit.",
-        "confirm_button_label": "Set up Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your credit.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "refund_info": {
         "title": "Refund balance",
-        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be moved to your Money account anytime.",
+        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
         "description_no_money_account": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be redeemed to your wallet anytime."
       }
     },
     "credit_balance_tooltip": {
       "title": "Available balance",
-      "description": "Your balance is made up of your Money account balance and any refunds you've received.",
+      "description": "Your balance is made up of your MetaMask Money balance and any refunds you've received.",
       "description_no_money_account": "Your balance is made up of your wallet balance and any refunds you've received.",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "wallet": "Wallet",
       "refund_balance": "Refund balance"
     },
     "credit_banner": {
       "title": "Refund balance: {{amount}}",
-      "description": "Spend it or move it to your Money account to keep earning on your balance.",
+      "description": "Spend it or move it to MetaMask Money to keep earning on your balance.",
       "description_no_money_account": "Spend it or redeem it to your wallet.",
       "confirm_button_label": "Move funds"
     },
@@ -13284,9 +13425,9 @@
       "request_email_code_button": "Email me a code",
       "login_button": "Sign in",
       "money_account_required": {
-        "title": "Set up Money account",
-        "description": "A Money account is required to get the card in your country.",
-        "confirm_button_label": "Set up Money account"
+        "title": "Set up MetaMask Money",
+        "description": "You need MetaMask Money to get the card in your country.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "continue_button": "Continue",
       "uk_login_button": "Sign in with this account",
@@ -13466,6 +13607,7 @@
     "report_submitted": "Error report has been submitted."
   },
   "pay_with_modal": {
+    "balance_too_low": "Balance too low",
     "modal_title": "Select a token",
     "no_gas": "No native balance for gas",
     "not_supported": "Not supported",
@@ -14160,7 +14302,7 @@
       "predict_claim": "Claimed winnings",
       "predict_deposit": "Funded Predict account",
       "predict_withdraw": "Withdrawal",
-      "money_account_deposit": "Deposit to Money account",
+      "money_account_deposit": "Transfer to Money account",
       "money_account_withdraw": "Transfer from Money account",
       "default": "Transaction details"
     },
@@ -14650,65 +14792,177 @@
     "also_included": {
       "title": "Also included",
       "transaction_protection": {
-        "title": "Transaction protection",
-        "badge": "Extension",
-        "subtitle": "Up to $10,000 in on-chain protection"
+        "title": "Transaction Protection"
       },
       "priority_support": {
-        "title": "Priority support",
-        "subtitle": "Real human support, around the clock"
+        "title": "Priority support"
       },
       "disclaimer": "Allowances reset monthly. APY is variable and not guaranteed. Benefits and card availability vary by region."
     },
-    "membership_brand": "METAMASK",
-    "membership_label": "Pro",
     "membership_status": {
       "active": "Active",
-      "processing": "Processing",
       "free_trial": "Free trial",
       "overdue": "Overdue",
       "deactivated": "Deactivated",
       "cancelled": "Cancelled",
       "unavailable": "Unavailable"
     },
-    "lifetime_earnings": "Lifetime earnings",
-    "money_balance": "{{apy}} APY on Money balance",
-    "musd_back": "{{rate}} mUSD back",
+    "membership_value": "Membership value",
+    "details": {
+      "total_earned": "Total earned",
+      "member_since": "Member since {{date}}",
+      "maximize_title": "Put your membership to work",
+      "membership_so_far_title": "Your membership at work",
+      "no_fees_title": "No MetaMask fees",
+      "values_note": "Values based on entire membership period.",
+      "money_earnings": "Member rate",
+      "card_earnings": "mUSD back",
+      "swaps_earnings": "Swaps",
+      "predict_earnings": "Predictions",
+      "perps_earnings": "Perps",
+      "apy_title": "Up to {{rate}} APY",
+      "money_subtitle_filled": "On MetaMask Money",
+      "money_subtitle_empty": "Add funds to MetaMask Money",
+      "card_back_title": "3% mUSD back",
+      "card_subtitle_filled": "On eligible card purchases",
+      "card_subtitle_empty": "Spend with your MetaMask Orange Card",
+      "predictions_title": "Predictions",
+      "up_to_per_month": "Up to {{amount}}/mo",
+      "trades_per_month": "{{count}} per month",
+      "transaction_protection_subtitle": "Up to $10,000 on eligible transactions",
+      "priority_support_subtitle": "Faster help from a real person",
+      "orange_card_title": "MetaMask Orange Card",
+      "orange_card_subtitle": "Included with an annual plan",
+      "physical_card_title": "Physical MetaMask Card",
+      "physical_card_subtitle": "Coming soon for annual plans",
+      "go_to_money": "Go to MetaMask Money",
+      "go_to_card": "Go to MetaMask Card",
+      "get_orange_card": "Get MetaMask Orange Card",
+      "go_to_swaps": "Start a swap",
+      "go_to_predict": "Make a prediction",
+      "go_to_perps": "Trade perps",
+      "contact_support": "Contact support",
+      "learn_more": "Learn more",
+      "earned_with_orange": "Earned with Orange",
+      "saved_with_orange": "Saved with Orange",
+      "included_with_orange": "Included with Orange",
+      "money_offer_title": "You’re earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_unavailable": "You’re earning a higher rate on MetaMask Money",
+      "money_offer_title_empty": "You could be earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_empty_unavailable": "You could be earning a higher rate on MetaMask Money",
+      "money_offer_body_empty": "Your membership gives you a higher rate. Add funds to start earning.",
+      "money_cta_hint": "Want to earn even more? Add to MetaMask Money.",
+      "standard_rate": "Standard rate",
+      "your_rate": "Your rate",
+      "member_rate": "Member rate",
+      "earned_this_month": "Earned this month",
+      "apy_up_to": "Up to {{apy}} APY",
+      "money_risk": "APY is variable and isn't guaranteed. It moves with borrowing demand and with incentives, which can change or end. Rates come from third-party DeFi protocols. Risks apply, including a risk of loss.",
+      "card_offer_title": "You’re earning 3% mUSD back on card purchases",
+      "card_offer_title_empty": "You could be earning 3% mUSD back on card purchases",
+      "card_offer_body": "Paid to your MetaMask Money balance, where it earns up to {{apy}}.",
+      "card_offer_body_unavailable": "Paid to your MetaMask Money balance, where it starts earning.",
+      "monthly_members": "Monthly members",
+      "annual_members": "Annual members",
+      "up_to_a_month": "Up to {{amount}} a month",
+      "up_to_a_year": "Up to {{amount}} a year",
+      "left_on_eligible_spend": "Left on eligible spend",
+      "purchases_this_month": "Purchases this month",
+      "card_fees_title": "No added fees from MetaMask",
+      "card_fees_body": "No ATM or foreign transaction fees from MetaMask. Use your card at more than 150 million merchants worldwide, anywhere Mastercard is accepted. Other banks and ATMs may still charge their own fees.",
+      "card_region_note": "MetaMask Card availability varies by region.",
+      "swaps_empty_hint": "Make your first swap trade to start saving on MetaMask fees.",
+      "swaps_offer_title": "Swap with no MetaMask fee",
+      "swaps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Network and provider fees still apply.",
+      "amount_left": "{{amount}} left",
+      "left_before_fees": "Left before fees apply",
+      "allowance_resets": "Resets",
+      "swaps_this_month": "Swaps this month",
+      "perps_empty_hint": "Make your first perps trade to start saving on MetaMask fees.",
+      "perps_offer_title": "Trade perps with no MetaMask fee",
+      "perps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Other trading fees still apply.",
+      "perps_offer_body_empty": "On up to {{allowance}} a month. Other trading fees still apply.",
+      "perps_this_month": "Perps this month",
+      "predict_empty_hint": "Make your first prediction to use your fee-free trade.",
+      "predict_offer_title": "Pay no MetaMask fee on one prediction each month",
+      "fee_free_trades": "Fee-free trades",
+      "trades_every_month": "{{count}} every month",
+      "left_this_month": "Left this month",
+      "trade_available": "{{count}} trade available",
+      "trades_available": "{{count}} trades available",
+      "predict_footnote": "Unused trades don't roll over. Network and provider fees still apply.",
+      "membership_id": "Membership ID",
+      "membership_id_hint": "Support may ask for it.",
+      "membership_id_copied": "Membership ID copied",
+      "protection_title": "Up to $10,000 in protection",
+      "protection_body": "You're protected on eligible transactions in the MetaMask extension.",
+      "transactions": "Transactions",
+      "transactions_up_to": "Up to 100 a month",
+      "limit_resets": "Limit resets",
+      "whats_covered": "What's covered",
+      "covered_defi": "DeFi swaps",
+      "covered_nft": "NFT mints",
+      "covered_airdrop": "Airdrop claims",
+      "protection_note": "You'll get an in-app alert whenever a transaction is covered. Losses that happen before or after a transaction aren't covered.",
+      "terms_apply": "Terms apply",
+      "extension_only_title": "Only in the MetaMask extension",
+      "extension_only_body": "Transaction Protection works for transactions in the MetaMask extension.",
+      "get_extension": "Get the extension",
+      "priority_support_body": "Get priority support anytime, any day. Your requests go to the priority queue."
+    },
+    "your_benefits": {
+      "title": "Your benefits",
+      "money": "Money",
+      "card": "Card",
+      "apy": "{{apy}} APY",
+      "back": "{{rate}} back",
+      "earned": "{{amount}} earned"
+    },
+    "money_card": {
+      "start_earning": "Start earning"
+    },
+    "money_upsell": {
+      "pay_for_itself_prefix": "Your membership could pay for itself if you add",
+      "pay_for_itself_suffix": "to your Money account",
+      "earn_more_prefix": "You could earn",
+      "earn_more_suffix": "if you add your idle assets",
+      "add_funds": "Add funds to your Money account to start earning"
+    },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
-      "title": "Member pricing on trades",
       "allowance_currency": "${{amount}}",
-      "allowance_count_one": "{{count}} trade",
-      "allowance_count_other": "{{count}} trades",
+      "total_count_one": "{{count}} trade",
+      "total_count_other": "{{count}} trades",
+      "available_currency": "{{amount}} available",
+      "available_count_one": "{{count}} trade available",
+      "available_count_other": "{{count}} trades available",
       "swaps": {
-        "label": "Swaps",
-        "footnote": "Allowance resets monthly. Fees apply above $500."
+        "label": "Swaps"
       },
       "perps": {
-        "label": "Perps",
-        "footnote": "Allowance resets monthly. Fees apply above $1,000."
+        "label": "Perps"
       },
       "predict": {
-        "label": "Predict",
-        "footnote": "One prediction trade per month. Unused trades don't roll over."
+        "label": "Predict"
       },
-      "resets_on": "Resets on {{date}}",
       "load_error": "Couldn't load your allowances.",
       "pending_confirmation": "Your member pricing activates once your membership is confirmed.",
       "unavailable": "Member pricing isn't available right now.",
       "paused": "Member pricing is paused while your membership is deactivated.",
       "retry": "Try again"
     },
-    "physical_card": {
-      "title": "Get your free MetaMask Card",
-      "description": "Earn 3% mUSD back on purchases",
-      "trial_title": "Unlock {{rate}} mUSD back",
-      "trial_description": "Unlock card when you complete your free trial"
+    "unlock_more_value": {
+      "title": "Unlock more value",
+      "description": "Earn {{rate}} back on purchases with your free MetaMask Card",
+      "trial_description": "Unlock card when you complete your free trial",
+      "cta": "Get {{rate}} back"
     },
     "membership_alert": {
       "low_balance": {
         "title": "Add funds by {{date}}",
+        "title_no_date": "Your Money account is low.",
         "description": "Your Money account is low. Add funds to keep your membership.",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "Try again"
       },
       "renewal_failed": {
@@ -14728,23 +14982,28 @@
       },
       "cancelled": {
         "title": "Your membership is cancelled",
-        "description": "Renew before {{date}} to continue receiving 7% APY, 3% mUSD back, and more.",
+        "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Renew membership"
       },
       "pending_cancel": {
-        "description": "Resume before {{date}} to keep 7% APY, 3% mUSD back, and more."
+        "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "Resume"
       }
     },
     "earned": {
       "total_label": "Earned since joining Pro",
       "interest_title": "Interest",
-      "interest_subtitle": "Up to 7% APY on Money balance",
+      "interest_subtitle": "Up to {{rate}} APY on Money balance",
+      "interest_subtitle_unavailable": "A higher rate on Money balance",
       "card_cashback_title": "Card cashback",
       "card_cashback_subtitle": "3% in mUSD on {{amount}}",
       "paid_for_itself_title": "Pro has paid for itself",
       "paid_for_itself_description": "Earned back since joining — {{multiplier}}x your {{fee}} membership fee.",
       "grow_title": "Grow your balance",
-      "grow_description": "Every $1,000 in your Money account earns about $70 a year at up to 7% APY.",
+      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
       "add_money": "Add money"
     },
     "membership": {
@@ -14765,7 +15024,6 @@
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
-      "contact_support": "Contact support",
       "cancel_membership": "Cancel membership",
       "cancel_not_allowed": "Cancellation isn't available right now.",
       "resume_membership": "Resume membership",
@@ -14827,7 +15085,7 @@
         },
         "protection": {
           "title": "Transaction Protection",
-          "body": "Up to $10,000 on eligible extension transactions"
+          "body": "Up to $10,000 on eligible transactions"
         },
         "card": {
           "title": "MetaMask Orange Card",
@@ -14841,8 +15099,10 @@
     },
     "plan_sheet": {
       "title": "Choose your plan",
-      "subtitle": "No commitment, cancel anytime",
-      "continue": "Continue"
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Join MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
     },
     "pricing": {
       "loading": "Loading plans...",
@@ -14940,11 +15200,14 @@
       "view_membership": "View membership",
       "failed_title": "Payment failed",
       "failed_body": "Move funds to your Money account to keep access to your benefits.",
-      "try_again": "Try again"
+      "try_again": "Try again",
+      "ended_title": "Your membership didn’t start",
+      "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
+      "join_again": "Join again"
     },
     "success": {
-      "title": "[insert header]",
-      "description": "[insert subheader]",
+      "title": "Welcome to MetaMask Orange",
+      "description": "Your access starts now.",
       "cta": "Continue",
       "continue_error": "We couldn't confirm your membership. Try again."
     }

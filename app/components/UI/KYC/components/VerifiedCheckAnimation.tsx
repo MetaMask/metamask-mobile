@@ -62,7 +62,7 @@ const VerifiedCheckAnimation = ({
       <Box testID={VerifiedCheckAnimationSelectors.CHECK_IMAGE}>
         <KycIllustration
           source={KycIllustrationSource.checkmark}
-          twClassName="h-[107px] w-[140px]"
+          className="h-[107px] w-[140px]"
         />
       </Box>
     );

@@ -118,7 +118,7 @@ const CountrySheet = ({
       <BottomSheetHeader onClose={() => sheetRef.current?.onCloseBottomSheet()}>
         {strings('mfa.phone_entry.country_picker_title')}
       </BottomSheetHeader>
-      <Box twClassName="px-4 py-3">
+      <Box className="px-4 py-3">
         <TextFieldSearch
           value={searchString}
           onChangeText={search}
@@ -137,7 +137,7 @@ const CountrySheet = ({
         extraData={selected.iso}
         keyExtractor={(item) => item.iso}
         ListEmptyComponent={
-          <Box twClassName="items-center p-4">
+          <Box className="items-center p-4">
             <Text variant={TextVariant.BodyLg} fontWeight={FontWeight.Medium}>
               {strings('mfa.phone_entry.country_no_results', { searchString })}
             </Text>

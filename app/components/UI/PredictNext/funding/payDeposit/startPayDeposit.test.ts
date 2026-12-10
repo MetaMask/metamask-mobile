@@ -1,12 +1,22 @@
+import { toast, type ToastOptions } from '@metamask/design-system-react-native';
 import { providerErrors } from '@metamask/rpc-errors';
+import { AccessibilityInfo, Linking } from 'react-native';
 import {
   TransactionStatus,
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
+import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
-import { BASE_SEPOLIA_DEPOSIT_NETWORK as NETWORK } from '../../config/depositEnvironment';
-import type { PredictAmount, PredictHex, PredictVenueId } from '../../types';
+import NavigationService from '../../../../../core/NavigationService';
+import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
+import { getBlockExplorerTxUrl } from '../../../../../util/networks';
+import {
+  BASE_DEPOSIT_NETWORK,
+  BASE_SEPOLIA_DEPOSIT_NETWORK as NETWORK,
+} from '../../config/depositEnvironment';
+import type { PredictFundingServiceDepositResolvedEvent } from '../../services/PredictFundingService';
+import type { PredictAmount, PredictVenueId } from '../../types';
 import {
   clearAllSessionDepositTransfers,
   getSessionDepositTransfer,
@@ -39,14 +49,34 @@ jest.mock('../../../../../core/Engine', () => ({
     ApprovalController: { hasRequest: jest.fn(), rejectRequest: jest.fn() },
     NetworkController: { findNetworkClientIdByChainId: jest.fn() },
   },
-  controllerMessenger: { call: jest.fn() },
+  controllerMessenger: {
+    call: jest.fn(),
+    subscribe: jest.fn(),
+    unsubscribe: jest.fn(),
+  },
+}));
+jest.mock('../../../../../core/NavigationService', () => ({
+  navigation: { navigate: jest.fn() },
 }));
 jest.mock('../../../../../core/redux', () => ({
   store: { getState: jest.fn() },
 }));
 jest.mock('../../../../../selectors/accountsController', () => ({
   selectInternalAccounts: () => [],
+  selectSelectedInternalAccountAddress: jest.fn(),
 }));
+jest.mock('../../../../../selectors/networkController', () => ({
+  selectNetworkConfigurations: () => ({}),
+}));
+jest.mock('../../../../../util/networks', () => {
+  const actual = jest.requireActual<
+    typeof import('../../../../../util/networks')
+  >('../../../../../util/networks');
+  return {
+    ...actual,
+    getBlockExplorerTxUrl: jest.fn(actual.getBlockExplorerTxUrl),
+  };
+});
 jest.mock('../../../../../util/Logger', () => ({ error: jest.fn() }));
 
 interface Result {
@@ -84,17 +114,23 @@ describe('startPayDeposit', () => {
   );
   const presentConfirmation = jest.fn();
   const dismissConfirmation = jest.fn();
+  const retry = jest.fn();
   let results: Result[];
 
   const begin = (
-    overrides: { venueId?: PredictVenueId; from?: PredictHex } = {},
+    overrides: Partial<
+      Pick<
+        Parameters<typeof startPayDeposit>[0],
+        'venueId' | 'from' | 'network'
+      >
+    > = {},
   ): boolean =>
     startPayDeposit({
       venueId: VENUE,
       from: FROM,
       network: NETWORK,
       presentConfirmation,
-      dismissConfirmation,
+      retry,
       ...overrides,
     });
 
@@ -124,6 +160,11 @@ describe('startPayDeposit', () => {
     clearAllSessionDepositTransfers();
     setTransactions([]);
     results = [];
+    presentConfirmation.mockResolvedValue({
+      isOpen: () => true,
+      dismiss: dismissConfirmation,
+    });
+    retry.mockImplementation(() => begin());
     findMock.mockReturnValue('base-sepolia');
     configMock.mockImplementation(() => undefined);
     hasRequestMock.mockReturnValue(true);
@@ -182,7 +223,9 @@ describe('startPayDeposit', () => {
   it('rejects an earlier transfer still waiting for approval before adding the next', async () => {
     await start();
     withDeposit();
-    setTransactions([tx({ status: TransactionStatus.unapproved })]);
+    setTransactions([
+      tx({ status: TransactionStatus.unapproved, hash: undefined }),
+    ]);
     rejectMock.mockImplementation((_id, error) => results[0].reject(error));
 
     await start();
@@ -218,6 +261,426 @@ describe('startPayDeposit', () => {
     expect(callMock.mock.calls).toStrictEqual([report]);
     expect(getSessionDepositTransfer({ ...transferKey, plan })).toBeUndefined();
     expect(listPayDepositSessions()).toStrictEqual([]);
+  });
+
+  describe('deposit toast lifecycle', () => {
+    const mockToast = jest.mocked(toast);
+    const pressToastAction = (shownToast: ToastOptions): void => {
+      shownToast.actionButtonOnPress?.(
+        {} as Parameters<NonNullable<ToastOptions['actionButtonOnPress']>>[0],
+      );
+    };
+    const navigate = jest.mocked(NavigationService.navigation.navigate);
+    const subscribe = jest.mocked(Engine.controllerMessenger.subscribe);
+    const unsubscribe = jest.mocked(Engine.controllerMessenger.unsubscribe);
+    const selectedAddress = jest.mocked(selectSelectedInternalAccountAddress);
+
+    const getStateChangeListener = () =>
+      subscribe.mock.calls.find(
+        ([event]) => event === 'TransactionController:stateChange',
+      )?.[1] as (state: { transactions: TransactionMeta[] }) => void;
+
+    const getDepositResolvedListener = () =>
+      subscribe.mock.calls.find(
+        ([event]) => event === 'PredictFundingService:depositResolved',
+      )?.[1] as (
+        ...args: PredictFundingServiceDepositResolvedEvent['payload']
+      ) => void;
+
+    beforeEach(() => {
+      mockToast.mockClear();
+      jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+      selectedAddress.mockReturnValue(FROM);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('shows pending once for a direct payment and opens the deposit details by ID', async () => {
+      await start();
+      withPlan();
+      getDepositResolvedListener()({
+        venueId: VENUE,
+        deposit: {
+          ...PAY_DEPOSIT,
+          operationId: `${operationId}-other` as typeof operationId,
+          status: 'completed',
+        },
+      });
+      expect(mockToast).not.toHaveBeenCalled();
+
+      await settle([tx()], paid);
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.title).toBe('Adding funds');
+      expect(shownToast.actionButtonLabel).toBe('Track');
+      pressToastAction(shownToast);
+      expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTION_DETAILS, {
+        transactionId: ID,
+      });
+    });
+
+    it('reports the transfer without showing pending when deposit completion arrives first', async () => {
+      await start();
+      withPlan();
+      const onDepositResolved = getDepositResolvedListener();
+      onDepositResolved({
+        venueId: VENUE,
+        deposit: { ...PAY_DEPOSIT, status: 'completed' },
+      });
+
+      await settle([tx()], paid);
+
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(callMock.mock.calls).toStrictEqual([report]);
+      expect(unsubscribe).toHaveBeenCalledWith(
+        'PredictFundingService:depositResolved',
+        onDepositResolved,
+      );
+    });
+
+    it('does not show an unknown outcome when the deposit completes before the result rejects', async () => {
+      await start();
+      withPlan();
+      getDepositResolvedListener()({
+        venueId: VENUE,
+        deposit: { ...PAY_DEPOSIT, status: 'completed' },
+      });
+
+      await settle(
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            metamaskPay: { sourceHash: TX_HASH },
+          }),
+        ],
+        failed,
+      );
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+
+    it('cancels a submitted transfer that does not pay the plan without showing pending', async () => {
+      await start();
+      withPlan();
+
+      await settle([tx({ txParams: { from: FROM, data: '0x' } })], paid);
+
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(callMock.mock.calls).toStrictEqual([cancel]);
+    });
+
+    it('shows pending on Relay source acceptance and does not repeat it at settlement', async () => {
+      await start();
+      withPlan();
+      const onStateChange = getStateChangeListener();
+      const source = tx({
+        id: 'relay-source',
+        status: TransactionStatus.submitted,
+        type: TransactionType.relayDeposit,
+      });
+      const parent = tx({
+        status: TransactionStatus.signed,
+        hash: undefined,
+        requiredTransactionIds: [source.id],
+      });
+      const state = { transactions: [parent, source] };
+
+      onStateChange({ transactions: [source] });
+      expect(mockToast).not.toHaveBeenCalled();
+      onStateChange(state);
+      onStateChange(state);
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      await settle([tx()], paid);
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(unsubscribe).toHaveBeenCalledWith(
+        'TransactionController:stateChange',
+        onStateChange,
+      );
+    });
+
+    it('shows pending as soon as Relay records an external source hash', async () => {
+      await start();
+      withPlan();
+      const onStateChange = getStateChangeListener();
+      const parent = tx({
+        status: TransactionStatus.signed,
+        hash: undefined,
+        metamaskPay: { chainId: '0xa4b1', sourceHash: TX_HASH },
+      });
+
+      onStateChange({ transactions: [parent] });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0].title).toBe('Adding funds');
+      await settle([tx()], paid);
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('tracks the settlement hash in the explorer if the wallet row is gone', async () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      await start({ network: BASE_DEPOSIT_NETWORK });
+      withPlan();
+
+      await settle([], paid);
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
+      pressToastAction(shownToast);
+
+      expect(openURL).toHaveBeenCalledWith(
+        `https://basescan.org/tx/${TX_HASH}`,
+      );
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens Activity when building an explorer URL throws', async () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      jest.mocked(getBlockExplorerTxUrl).mockImplementationOnce(() => {
+        throw new TypeError('Invalid URL');
+      });
+      await start({ network: BASE_DEPOSIT_NETWORK });
+      withPlan();
+      await settle([], paid);
+
+      pressToastAction(mockToast.mock.calls[0][0]);
+
+      expect(openURL).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTIONS_VIEW);
+    });
+
+    it('ignores sentinel hashes on the Pay parent and the submitted source leg', async () => {
+      await start();
+      withPlan();
+      const [parent, source] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: {
+          id: ID,
+          status: TransactionStatus.signed,
+          metamaskPay: { sourceHash: '0x0', chainId: '0xa4b1' },
+        },
+        source: { status: TransactionStatus.submitted, hash: '0x0' },
+      });
+
+      const onStateChange = getStateChangeListener();
+      onStateChange({ transactions: [parent, source] });
+      await settle([], closed);
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+
+    it('reopens Pay only when an unsent failure is safe to retry', async () => {
+      await start();
+      withPlan();
+
+      await settle(
+        [tx({ status: TransactionStatus.failed, hash: undefined })],
+        failed,
+      );
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Try again');
+      pressToastAction(shownToast);
+      await flushMicrotasks();
+
+      expect(presentConfirmation).toHaveBeenCalledTimes(2);
+      expect(addMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not retry after the funding account changes', async () => {
+      await start();
+      withPlan();
+      await settle(
+        [tx({ status: TransactionStatus.failed, hash: undefined })],
+        failed,
+      );
+      // A different wallet must not reopen the original wallet's deposit.
+      selectedAddress.mockReturnValue('0x123');
+      pressToastAction(mockToast.mock.calls[0][0]);
+      await flushMicrotasks();
+
+      expect(presentConfirmation).toHaveBeenCalledTimes(1);
+      expect(addMock).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'a dispatched route',
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            metamaskPay: { sourceHash: TX_HASH },
+          }),
+        ],
+      ],
+      [
+        'a Relay route without a source hash',
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            metamaskPay: { strategy: 'relay' },
+          }),
+        ],
+      ],
+      [
+        'a signed transfer whose publish failed',
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            rawTx: '0x02f8',
+          }),
+        ],
+      ],
+      [
+        'an externally signed transfer',
+        [
+          tx({
+            status: TransactionStatus.failed,
+            hash: undefined,
+            isExternalSign: true,
+          }),
+        ],
+      ],
+      ['a missing wallet row', []],
+    ] as const)(
+      'offers Track but not Try again for %s',
+      async (_name, transactions) => {
+        await start();
+        withPlan();
+
+        await settle([...transactions], failed);
+
+        expect(callMock).not.toHaveBeenCalledWith(...cancel);
+        expect(mockToast).toHaveBeenCalledTimes(1);
+        const shownToast = mockToast.mock.calls[0][0];
+        expect(shownToast.actionButtonLabel).toBe('Track');
+        pressToastAction(shownToast);
+        expect(addMock).toHaveBeenCalledTimes(1);
+        if (transactions.length) {
+          expect(navigate).toHaveBeenLastCalledWith(
+            Routes.TRANSACTION_DETAILS,
+            {
+              transactionId: ID,
+            },
+          );
+        } else {
+          expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTIONS_VIEW);
+        }
+      },
+    );
+
+    it('offers Track, not silence, when a signer rejects after a source leg went out', async () => {
+      await start();
+      withPlan();
+      const [parent, source] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: { id: ID, status: TransactionStatus.rejected },
+        source: { status: TransactionStatus.submitted },
+      });
+
+      await settle([parent, source], closed);
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
+      expect(callMock).not.toHaveBeenCalledWith(...cancel);
+    });
+
+    it('cancels silently when only a Relay approval was broadcast', async () => {
+      await start();
+      withPlan();
+      const [parent, source] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: { id: ID, status: TransactionStatus.rejected },
+        source: { status: TransactionStatus.rejected, hash: undefined },
+      });
+      const approve = tx({
+        id: 'approval',
+        type: TransactionType.tokenMethodApprove,
+      });
+      parent.requiredTransactionIds = [approve.id, source.id];
+
+      await settle([parent, source, approve], closed);
+
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(callMock.mock.calls).toStrictEqual([cancel]);
+    });
+
+    it('tracks a source hash learned at rejection after the wallet row is gone', async () => {
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      await start();
+      withPlan();
+      const [parent] = makePayRouteTxs(PAY_DEPOSIT, {
+        parent: {
+          id: ID,
+          status: TransactionStatus.rejected,
+          requiredTransactionIds: undefined,
+          metamaskPay: { chainId: '0x2105', sourceHash: TX_HASH },
+        },
+        source: { status: TransactionStatus.failed, hash: undefined },
+      });
+
+      await settle([parent], closed);
+      setTransactions([]);
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
+      pressToastAction(shownToast);
+      expect(openURL).toHaveBeenCalledWith(
+        `https://basescan.org/tx/${TX_HASH}`,
+      );
+    });
+
+    it('replaces pending with Track, not Try again, when an accepted route fails', async () => {
+      await start();
+      withPlan();
+      const onStateChange = getStateChangeListener();
+      onStateChange({
+        transactions: [
+          tx({
+            status: TransactionStatus.signed,
+            hash: undefined,
+            metamaskPay: { chainId: '0xa4b1', sourceHash: TX_HASH },
+          }),
+        ],
+      });
+
+      await settle(
+        [tx({ status: TransactionStatus.failed, hash: undefined })],
+        failed,
+      );
+
+      expect(mockToast).toHaveBeenCalledTimes(2);
+      const shownToast = mockToast.mock.calls[1][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
+    });
+
+    it('does not toast a wallet rejection or start Pay for Polymarket', async () => {
+      await start();
+      withPlan();
+
+      await settle([], closed);
+      expect(await start({ venueId: 'polymarket' as PredictVenueId })).toBe(
+        false,
+      );
+
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(subscribe.mock.calls.map(([event]) => event)).toEqual([
+        'TransactionController:stateChange',
+        'PredictFundingService:depositResolved',
+      ]);
+    });
   });
 
   it('keeps the submitted transfer for the resume path when the report is lost', async () => {

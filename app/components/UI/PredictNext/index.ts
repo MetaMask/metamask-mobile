@@ -17,7 +17,15 @@ export {
   selectPredictAvailability,
   usePredictAvailability,
 } from './availability';
-export { PredictEventProperties, PredictEventValues } from './analytics';
+export {
+  PredictEventProperties,
+  PredictEventValues,
+  selectPredictActiveVenueAnalyticsProperties,
+  type PredictActiveVenueAnalyticsProperties,
+} from './analytics';
+/** Sends `Predict Deposit` for each status the Predict API reports, app-wide.
+ * Mounted once in `Root`. */
+export { PredictDepositStatusAnalyticsBridge } from './analytics/usePredictDepositStatusAnalytics';
 export {
   usePredictLegacyDeposit,
   usePredictLegacyDepositEligibility,
@@ -25,7 +33,6 @@ export {
 } from './funding';
 export {
   confirmPredictDepositSubmit,
-  isPredictDepositTransaction,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
   type PredictDepositConfirmation,
@@ -67,11 +74,13 @@ export {
   PredictTrendingSearchRow,
   PredictTrendingSkeleton,
   getPredictTrendingMarketAnalyticsProperties,
+  getPredictTrendingMarketVenueProperties,
   usePredictSportsMarketsFeed,
   usePredictTrendingFeed,
   usePredictTrendingSupported,
   type PredictSportsMarketsFeed,
   type PredictTrendingMarket,
+  type PredictTrendingMarketVenueProperties,
   type PredictTrendingTab,
   type PredictTrendingVariant,
 } from './trending';

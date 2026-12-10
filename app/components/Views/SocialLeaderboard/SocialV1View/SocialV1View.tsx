@@ -55,6 +55,7 @@ import {
   useSocialLeaderboardAnalytics,
   useSocialInteraction,
   useTrackSocialActionBlocked,
+  buildFeedFilterAppliedProperties,
 } from '../analytics';
 import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -335,10 +336,11 @@ const SocialV1ViewContent: React.FC = () => {
     if (openTab && hasDraftChanges) {
       trackFilter(Interaction.FILTER_APPLIED, {
         filter_name: Filter.SOCIAL_FILTERS,
+        ...buildFeedFilterAppliedProperties(openTab, draft, applied[openTab]),
       });
     }
     applyFilters();
-  }, [applyFilters, hasDraftChanges, openTab, trackFilter]);
+  }, [applied, applyFilters, draft, hasDraftChanges, openTab, trackFilter]);
 
   const handleOpenLiveFilters = useCallback(() => {
     openSheet('live');
@@ -960,7 +962,7 @@ const SocialV1ViewContent: React.FC = () => {
               // avatar needs the other 8px to share that left edge.
               style={tw.style('ml-2')}
             >
-              <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+              <SocialHeaderGlassSurface className="w-10 justify-center">
                 {myProfile ? (
                   <ProfileAvatar
                     imageUrl={myProfile.imageUrl}
@@ -981,7 +983,7 @@ const SocialV1ViewContent: React.FC = () => {
             </Pressable>
           }
           endAccessory={
-            <SocialHeaderGlassSurface twClassName="gap-2 px-2">
+            <SocialHeaderGlassSurface className="gap-2 px-2">
               {isTraderSearchEnabled ? (
                 <ButtonIcon
                   iconName={IconName.Search}

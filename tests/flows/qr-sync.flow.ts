@@ -19,7 +19,7 @@ import ExperienceEnhancerBottomSheet from '../page-objects/Onboarding/Experience
 import {
   closeOnboardingModals,
   dismissExperienceEnhancerModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
   ensureAccountListOpenPlaywright,
   loginToAppPlaywright,
@@ -146,9 +146,10 @@ export const completeNewUserQrSyncSrp = async ({
   }
   await MetaMetricsOptInView.tapAgreeButton();
 
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissPostMetricsOnboardingSteps();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
-
     try {
       await ExperienceEnhancerBottomSheet.tapIAgree();
     } catch {

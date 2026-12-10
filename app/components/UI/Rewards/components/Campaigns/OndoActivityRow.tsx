@@ -128,7 +128,7 @@ const OndoActivityRow: React.FC<OndoActivityRowProps> = ({
           <Icon
             name={iconName}
             size={IconSize.Lg}
-            twClassName="text-icon-default"
+            className="text-icon-default"
           />
         </Box>
       </BadgeWrapper>

@@ -92,7 +92,8 @@ const CampaignStatus: React.FC<CampaignStatusProps> = ({
           </Box>
         </Box>
       </Box>
-      <Box twClassName="rounded-xl overflow-hidden h-50 bg-muted">
+      {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+      <Box className="h-50 overflow-hidden rounded-xl bg-muted">
         <ImageBackground
           source={{ uri: backgroundImageUrl }}
           resizeMode="cover"

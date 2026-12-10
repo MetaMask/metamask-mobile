@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-hooks';
-import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
+import { toast } from '@metamask/design-system-react-native';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../util/Logger';
 import {
@@ -99,10 +99,6 @@ jest.mock(
     openPostTradeComposer: jest.fn(),
   }),
 );
-jest.mock('../../../../core/ToastService', () => ({
-  __esModule: true,
-  default: { toastRef: { current: { closeToast: jest.fn() } } },
-}));
 
 // Create stable mock references for usePerpsToasts
 const mockShowToast = jest.fn();
@@ -147,6 +143,13 @@ jest.mock('./usePerpsToasts', () => ({
     PerpsToastOptions: mockPerpsToastOptions,
   }),
 }));
+
+// Never refuses here; the close-form CV test covers the watch-only refusal.
+// One guard instance keeps `handleClosePosition` stable across renders.
+jest.mock('../../../hooks/useWatchOnlyGuard', () => {
+  const guard = () => false;
+  return { useWatchOnlyGuard: () => ({ guard }) };
+});
 
 describe('usePerpsClosePosition', () => {
   const mockClosePosition = jest.fn();
@@ -193,6 +196,23 @@ describe('usePerpsClosePosition', () => {
   });
 
   describe('handleClosePosition', () => {
+    it('forwards the position venue to closePosition', async () => {
+      mockClosePosition.mockResolvedValue({ success: true, orderId: '1' });
+      const lighterPosition = {
+        ...mockPosition,
+        providerId: 'lighter' as const,
+      };
+      const { result } = renderHook(() => usePerpsClosePosition());
+
+      await act(async () => {
+        await result.current.handleClosePosition({ position: lighterPosition });
+      });
+
+      expect(mockClosePosition).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: 'lighter' }),
+      );
+    });
+
     it('should successfully close a position with market order', async () => {
       const successResult: OrderResult = {
         success: true,
@@ -973,9 +993,7 @@ describe('usePerpsClosePosition', () => {
           });
 
           const failureToast = mockShowToast.mock.calls.at(-1)?.[0];
-          expect(failureToast.labelOptions).toContainEqual(
-            expect.objectContaining({ label: 'perps.errors.postOnlyWindow' }),
-          );
+          expect(failureToast.description).toBe('perps.errors.postOnlyWindow');
         });
 
         it('shows passive IOC failure copy without an action', async () => {
@@ -997,11 +1015,9 @@ describe('usePerpsClosePosition', () => {
           });
 
           const failureToast = mockShowToast.mock.calls[1][0];
-          expect(failureToast).not.toHaveProperty('linkButtonOptions');
+          expect(failureToast).not.toHaveProperty('actionButtonLabel');
           expect(failureToast).not.toHaveProperty('hasNoTimeout', true);
-          expect(failureToast.labelOptions).toContainEqual(
-            expect.objectContaining({ label: 'perps.errors.iocCancel' }),
-          );
+          expect(failureToast.description).toBe('perps.errors.iocCancel');
         });
 
         it('should show failure toast for partial position market close', async () => {
@@ -1058,10 +1074,8 @@ describe('usePerpsClosePosition', () => {
           });
 
           const failureToast = mockShowToast.mock.calls[1][0];
-          expect(failureToast).not.toHaveProperty('linkButtonOptions');
-          expect(failureToast.labelOptions).toContainEqual(
-            expect.objectContaining({ label: 'perps.errors.priceMoved' }),
-          );
+          expect(failureToast).not.toHaveProperty('actionButtonLabel');
+          expect(failureToast.description).toBe('perps.errors.priceMoved');
         });
 
         it('should show failure toast when size is empty string (treated as full close)', async () => {
@@ -1931,15 +1945,13 @@ describe('usePerpsClosePosition', () => {
       expect(successToast).toEqual(
         expect.objectContaining({
           label: 'closed',
-          closeButtonOptions: expect.objectContaining({
-            variant: ButtonVariants.Link,
-            label: 'social_leaderboard.post_trade_share.post_to_feed',
-          }),
+          actionButtonLabel: 'social_leaderboard.post_trade_share.post_to_feed',
         }),
       );
 
-      successToast.closeButtonOptions.onPress();
+      successToast.actionButtonOnPress();
 
+      expect(toast.dismiss).toHaveBeenCalled();
       expect(openPostTradeComposer).toHaveBeenCalledWith(
         expect.objectContaining({
           tradeInFlight: expect.objectContaining({
@@ -1958,38 +1970,33 @@ describe('usePerpsClosePosition', () => {
     it('replaces the Share PnL button with post to feed after the sheet limit', async () => {
       closeFullPositionSuccess.mockReturnValueOnce({
         label: 'closed',
-        closeButtonOptions: {
-          variant: ButtonVariants.Link,
-          label: 'perps.pnl_hero_card.share_button',
-          onPress: jest.fn(),
-        },
+        actionButtonLabel: 'perps.pnl_hero_card.share_button',
+        actionButtonOnPress: jest.fn(),
       });
 
       await close({ kind: 'post_to_feed_toast' });
 
       const successToast = mockShowToast.mock.calls.at(-1)?.[0];
-      expect(successToast.closeButtonOptions.label).toBe(
+      expect(successToast.actionButtonLabel).toBe(
         'social_leaderboard.post_trade_share.post_to_feed',
       );
-      expect(successToast).not.toHaveProperty('linkButtonOptions');
     });
 
     it('keeps the Share PnL button when the post to feed CTA does not apply', async () => {
-      const shareButton = {
-        variant: ButtonVariants.Link,
-        label: 'perps.pnl_hero_card.share_button',
-        onPress: jest.fn(),
-      };
+      const shareButtonOnPress = jest.fn();
       closeFullPositionSuccess.mockReturnValueOnce({
         label: 'closed',
-        closeButtonOptions: shareButton,
+        actionButtonLabel: 'perps.pnl_hero_card.share_button',
+        actionButtonOnPress: shareButtonOnPress,
       });
 
       await close({ kind: 'none' });
 
       const successToast = mockShowToast.mock.calls.at(-1)?.[0];
-      expect(successToast.closeButtonOptions).toBe(shareButton);
-      expect(successToast).not.toHaveProperty('linkButtonOptions');
+      expect(successToast.actionButtonLabel).toBe(
+        'perps.pnl_hero_card.share_button',
+      );
+      expect(successToast.actionButtonOnPress).toBe(shareButtonOnPress);
     });
 
     it('marks the share sheet failed and skips the failure toast', async () => {

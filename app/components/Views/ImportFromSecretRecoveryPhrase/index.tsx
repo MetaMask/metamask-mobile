@@ -107,7 +107,7 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import SrpInputGrid, { SrpInputGridRef } from '../../UI/SrpInputGrid';
 import SrpWordSuggestions from '../../UI/SrpWordSuggestions';
-import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
+import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
 import {
   selectQrSyncImportMnemonic,
   selectQrSyncImportSummary,
@@ -248,7 +248,7 @@ const ImportFromSecretRecoveryPhrase = () => {
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
   const { top: safeAreaTop, bottom: safeAreaBottom } = useSafeAreaInsets();
-  const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
 
@@ -861,7 +861,7 @@ const ImportFromSecretRecoveryPhrase = () => {
                         'import_from_seed.enter_your_secret_recovery_phrase',
                       )}
                     </Text>
-                    {!isAddDeviceSyncEnabled && (
+                    {!isQrSyncEnabled && (
                       <ButtonIcon
                         iconName={IconName.Info}
                         iconProps={{

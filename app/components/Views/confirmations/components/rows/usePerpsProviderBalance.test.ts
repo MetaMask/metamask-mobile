@@ -1,7 +1,10 @@
+import I18n from '../../../../../../locales/i18n';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { useLighterTotalBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import { usePerpsProviderBalance } from './usePerpsProviderBalance';
+
+const ORIGINAL_LOCALE = I18n.locale;
 
 const mockUsePerpsLiveAccount = jest.fn();
 jest.mock('../../../../UI/Perps/hooks/stream/usePerpsLiveAccount', () => ({
@@ -36,6 +39,24 @@ describe('usePerpsProviderBalance', () => {
     mockUsePerpsLiveAccount.mockReturnValue({
       account: { totalBalance: '50.389' },
       isInitialLoading: false,
+    });
+  });
+
+  afterEach(() => {
+    I18n.locale = ORIGINAL_LOCALE;
+  });
+
+  it('formats balances with the app locale fiat formatter', () => {
+    I18n.locale = 'de-DE';
+    jest.mocked(useLighterTotalBalance).mockReturnValue(undefined);
+
+    const { result } = runHook({
+      lighter: { totalBalance: '12.349', unrealizedPnl: '0', lastUpdated: 1 },
+    });
+
+    expect(result.current).toStrictEqual({
+      hyperliquid: '$50,38',
+      lighter: '$12,34',
     });
   });
 

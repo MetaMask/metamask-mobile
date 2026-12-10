@@ -462,11 +462,9 @@ describe('AcceptInviteSheet', () => {
     fireEvent.press(getByTestId(TEST_IDS.TERMS_LINK));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: 'https://link.metamask.io/rewards/terms',
-        timestamp: expect.any(Number),
-      },
+      newTabUrl: 'https://link.metamask.io/rewards/terms',
+      timestamp: expect.any(Number),
+      fromRewards: true,
     });
   });
 

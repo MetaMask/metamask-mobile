@@ -18,6 +18,7 @@ import {
   DECIMAL_PRECISION_CONFIG,
   getPerpsDisplaySymbol,
   PERPS_CONSTANTS,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { PerpsOrderSizeBottomSheetSelectorsIDs } from '../../Perps.testIds';
 import { formatPerpsFiat } from '../../utils/formatUtils';
@@ -55,6 +56,8 @@ interface PerpsOrderSizeBottomSheetProps {
   isMarketDataReady?: boolean;
   /** Side of the resting order. Available to trade is reported per side. */
   direction: 'long' | 'short';
+  /** Venue the resting order belongs to. Omitted follows the default provider. */
+  providerId?: PerpsProviderType;
 }
 
 /**
@@ -94,6 +97,7 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
   reduceOnly = false,
   isMarketDataReady = true,
   direction,
+  providerId,
 }) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const [orderSize, setOrderSize] = useState(initialOrderSize || '');
@@ -107,6 +111,7 @@ const PerpsOrderSizeBottomSheet: React.FC<PerpsOrderSizeBottomSheetProps> = ({
     isUnavailable: isAvailableToTradeStreamFailed,
   } = usePerpsLiveAvailableToTrade({
     symbol: asset,
+    providerId,
     enabled: isVisible,
   });
   // If the venue stream fails, fall back to the account spendable balance so
@@ -338,6 +343,7 @@ export default memo(PerpsOrderSizeBottomSheet, (prevProps, nextProps) => {
     prevProps.leverage === nextProps.leverage &&
     prevProps.reduceOnly === nextProps.reduceOnly &&
     prevProps.direction === nextProps.direction &&
+    prevProps.providerId === nextProps.providerId &&
     prevProps.isMarketDataReady === nextProps.isMarketDataReady &&
     prevProps.onConfirm === nextProps.onConfirm &&
     prevProps.onClose === nextProps.onClose

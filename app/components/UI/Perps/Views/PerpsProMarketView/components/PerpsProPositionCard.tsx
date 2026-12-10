@@ -24,6 +24,7 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import PerpsTokenLogo from '../../../components/PerpsTokenLogo';
+import { usePerpsVenueBadgeProviderId } from '../../../hooks/usePerpsVenueBadgeProviderId';
 import PerpsLiquidationPriceValue from '../../../components/PerpsLiquidationPriceValue';
 import {
   getPerpsCrossLiquidationInfoSelector,
@@ -32,6 +33,7 @@ import {
   PerpsProMarketViewSelectorsIDs,
 } from '../../../Perps.testIds';
 import PerpsCrossMarginInfoButton from '../../../components/PerpsCrossMarginInfoButton';
+import { PERPS_CROSS_MARGIN_SURFACE } from '../../../constants/perpsAnalytics';
 import PerpsMarginModeTag from '../../../components/PerpsMarginModeTag';
 import { selectPerpsCrossMarginEnabledFlag } from '../../../selectors/featureFlags';
 import {
@@ -186,6 +188,9 @@ const PerpsProPositionCard = ({
 }: PerpsProPositionCardProps) => {
   const privacyMode = useSelector(selectPrivacyMode);
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
+  const venueBadgeProviderId = usePerpsVenueBadgeProviderId(
+    position.providerId,
+  );
   const isCross = isCrossMarginEnabled && position.leverage.type === 'cross';
   const {
     displaySymbol,
@@ -287,7 +292,11 @@ const PerpsProPositionCard = ({
               alignItems={BoxAlignItems.Center}
               className="flex-1 gap-4"
             >
-              <PerpsTokenLogo symbol={position.symbol} size={40} />
+              <PerpsTokenLogo
+                symbol={position.symbol}
+                size={40}
+                providerId={venueBadgeProviderId}
+              />
               <Box className="flex-1">
                 <Box
                   flexDirection={BoxFlexDirection.Row}
@@ -361,6 +370,8 @@ const PerpsProPositionCard = ({
                   isCross ? (
                     <PerpsCrossMarginInfoButton
                       hasLiquidationPrice={position.liquidationPrice != null}
+                      surface={PERPS_CROSS_MARGIN_SURFACE.PRO_POSITION_CARD}
+                      symbol={position.symbol}
                       testID={getPerpsCrossLiquidationInfoSelector(
                         'pro',
                         position.symbol,
