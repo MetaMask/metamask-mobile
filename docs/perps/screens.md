@@ -6,13 +6,13 @@ Mobile screens, routes, and how users enter and leave them. Controller math the 
 
 There is no Perps tab in the wallet. Users enter Perps from wallet home, deeplinks, token details and the tutorial.
 
-| Entry                                                                                                     | Resolver                                             | Lite lands on                                                                                | Pro lands on                                                                         |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Wallet-home Perps section, balance-breakdown row, homepage Perps button, wallet actions sheet, trade menu | `usePerpsHeaderEntryNavigation` `getTarget`          | `PERPS_HOME`                                                                                 | Market list or last-viewed market, by A/B variant ([ab-testing.md](./ab-testing.md)) |
-| Discovery pills                                                                                           | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                 | `MARKET_DETAILS` with the last-viewed market, else BTC                               |
-| Wallet params `shouldSelectPerpsTab` or `initialTab: 'perps'`                                             | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                 | `MARKET_DETAILS`                                                                     |
-| Deeplinks                                                                                                 | `handlePerpsUrl`                                     | See [deeplinks.md](./deeplinks.md)                                                           | See [deeplinks.md](./deeplinks.md)                                                   |
-| Token details one-click trade                                                                             | `usePerpsActions`, then `PerpsOrderRedirect` in Lite | `BALANCE_ORDER` when the active provider is Lighter, else the deposit-and-order confirmation | `MARKET_DETAILS` with the chosen direction                                           |
+| Entry                                                                                                     | Resolver                                             | Lite lands on                                                                               | Pro lands on                                                                         |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Wallet-home Perps section, balance-breakdown row, homepage Perps button, wallet actions sheet, trade menu | `usePerpsHeaderEntryNavigation` `getTarget`          | `PERPS_HOME`                                                                                | Market list or last-viewed market, by A/B variant ([ab-testing.md](./ab-testing.md)) |
+| Discovery pills                                                                                           | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                | `MARKET_DETAILS` with the last-viewed market, else BTC                               |
+| Wallet params `shouldSelectPerpsTab` or `initialTab: 'perps'`                                             | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                | `MARKET_DETAILS`                                                                     |
+| Deeplinks                                                                                                 | `handlePerpsUrl`                                     | See [deeplinks.md](./deeplinks.md)                                                          | See [deeplinks.md](./deeplinks.md)                                                   |
+| Token details one-click trade                                                                             | `usePerpsActions`, then `PerpsOrderRedirect` in Lite | `BALANCE_ORDER` when the order provider is Lighter, else the deposit-and-order confirmation | `MARKET_DETAILS` with the chosen direction                                           |
 
 - First-time users from the wallet-home section go to `Routes.PERPS.TUTORIAL` with `redirectScreen` and `redirectParams`. The tutorial replaces itself with that target, or with the Perps home target when none was passed.
 - `PerpsScreenStack` sets `initialRouteName` to `MARKET_DETAILS` in Pro mode and `PERPS_HOME` in Lite. Pro mode never shows `PerpsHomeView`.
@@ -109,7 +109,6 @@ Lite landing screen with positions, open orders, watchlist and recent activity.
 - Enters from the Lite entry points above.
 - Leaves to `MARKET_DETAILS` (tap a market) and `MARKET_LIST`.
 - Close all and cancel all open as embedded sheets, not routes.
-- The Lite pill switches to Pro through `getProSwitchTarget`.
 - Tracks a screen view with `screen_type` `perps_home` and the route `source`.
 
 Code: `app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.tsx` `PerpsHomeView`
@@ -184,7 +183,7 @@ Lite order form. It has no Perps-stack route. It renders as the confirmation bod
 
 - Params are `PerpsOrderRouteParams`, including `direction`, `asset`, `providerId`, `leverage`, `amount`, `price`, `orderType`, `existingPosition`, `hideTPSL`, `source` and `useBottomSheet`.
 - Form state holds amount (USD), leverage, order type, limit price and direction. `usePerpsOrderFees` computes the fee, discount and rewards.
-- `navigateToOrder` creates the deposit-and-order transaction, then opens `CONFIRMATIONS`. When the order provider is Lighter it opens `BALANCE_ORDER` instead.
+- `navigateToOrder` creates the deposit-and-order transaction, then opens `CONFIRMATIONS`. When the order provider is Lighter it opens `BALANCE_ORDER` instead, as the shared `PerpsOrderView` sheet in the `perpsTAT3938AbtestScreenVsBottomSheet` treatment arm, or the full-screen `PerpsBalanceOrderView` in control.
 - TP/SL opens from the form before submit (`TPSL`). See [tpsl.md](./tpsl.md).
 
 Code: `app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.tsx` `PerpsOrderView`; `app/components/UI/Perps/contexts/PerpsOrderContext.tsx` `PerpsOrderProvider`; `app/components/UI/Perps/hooks/usePerpsNavigation.ts` `navigateToOrder`; `app/components/UI/Perps/types/navigation.ts` `PerpsOrderRouteParams`

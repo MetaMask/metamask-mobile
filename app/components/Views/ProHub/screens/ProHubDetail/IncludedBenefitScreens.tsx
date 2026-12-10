@@ -193,15 +193,17 @@ export const TransactionProtection = () => {
             'transactions',
           )}
         />
-        <ProHubDetailKeyValueRow
-          label={strings('pro_hub.details.limit_resets')}
-          value={resetDate}
-          testID={ProHubDetailTestIds.DETAIL_ROW(screenTestId, 'resets')}
-          valueTestID={ProHubDetailTestIds.DETAIL_ROW_VALUE(
-            screenTestId,
-            'resets',
-          )}
-        />
+        {resetDate ? (
+          <ProHubDetailKeyValueRow
+            label={strings('pro_hub.details.limit_resets')}
+            value={resetDate}
+            testID={ProHubDetailTestIds.DETAIL_ROW(screenTestId, 'resets')}
+            valueTestID={ProHubDetailTestIds.DETAIL_ROW_VALUE(
+              screenTestId,
+              'resets',
+            )}
+          />
+        ) : null}
       </Box>
 
       <Box className="mt-5 gap-y-3">

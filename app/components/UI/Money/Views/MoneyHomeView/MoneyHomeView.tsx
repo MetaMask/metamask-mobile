@@ -100,6 +100,10 @@ import {
 import { openInAppBrowser } from '../../utils/openInAppBrowser';
 import MoneyActivityLoading from '../../components/MoneyActivityLoading/MoneyActivityLoading';
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
+import { MONEY_BALANCE_POLL_INTERVAL_MS } from '../../constants/polling';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
+import { MONEY_BALANCE_POLL_DEADLINE } from '../../utils/moneyPolling';
 import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import { MoneyVaultStatus } from '../../utils/moneyVaultState';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
@@ -193,6 +197,13 @@ const MoneyHomeView = () => {
   // than rooted in the tab bar, which is the only case that gets a back
   // affordance and the title that collapses into the header on scroll.
   const isPushed = Boolean(showBackButton);
+  const isFocused = useIsScreenFocused();
+  const isTabSelected = React.useContext(TabSelectionContext);
+  const isTabScreen = isTabSelected !== undefined;
+  const networkTier = useNetworkTier();
+  const pollingEnabled =
+    networkTier !== 'NONE' &&
+    (isTabScreen ? isTabSelected && isFocused : isPushed || isFocused);
   const { titleSectionHeightSv, setTitleSectionHeight } =
     useHeaderStandardAnimated();
   const insets = useSafeAreaInsets();
@@ -224,13 +235,19 @@ const MoneyHomeView = () => {
     isBalanceLoading,
     lastKnownTotalFiatFormatted,
     refetchBalance,
-  } = useMoneyAccountBalance();
+  } = useMoneyAccountBalance({
+    refetchInterval: pollingEnabled
+      ? isTabScreen
+        ? MONEY_BALANCE_POLL_DEADLINE
+        : MONEY_BALANCE_POLL_INTERVAL_MS
+      : false,
+  });
   const {
     status: vaultStatus,
     apyPercent,
     apyDecimal,
     isLoading: isVaultApyLoading,
-  } = useMoneyVaultState();
+  } = useMoneyVaultState(pollingEnabled, isTabScreen);
   const { last30DaysQuery, sinceInceptionQuery, refetchInterest } =
     useMoneyAccountInterest();
 
@@ -499,7 +516,6 @@ const MoneyHomeView = () => {
   } = useMoneyAccountCardLinkage();
 
   const hardwareTier = useMemo(() => getHardwareTier(), []);
-  const networkTier = useNetworkTier();
   const cardSetupPollIntervalMs = deriveMoneyCardSetupPollIntervalMs(
     hardwareTier,
     networkTier,

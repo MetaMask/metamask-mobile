@@ -33,9 +33,9 @@ export {
 } from './funding';
 export {
   confirmPredictDepositSubmit,
-  isPredictDepositTransaction,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
+  usePredictDepositMinimumUsd,
   type PredictDepositConfirmation,
   type PredictDepositSubmitCheck,
   type PredictDepositToken,
