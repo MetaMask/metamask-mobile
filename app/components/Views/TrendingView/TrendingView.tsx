@@ -328,7 +328,7 @@ export const ExploreFeed: React.FC = () => {
       {/* Mounted before the content so assistive tech reads the header first. */}
       <HeaderHubGlass
         testID={TrendingViewSelectorsIDs.EXPLORE_HEADER_ROOT}
-        leadingItem="menu"
+        leadingItem="avatar"
         onLeadingPress={handleHamburgerPress}
         hasUnreadDot={hasAccountsMenuAttention}
         topInset={insets.top}

@@ -1087,7 +1087,7 @@ const Wallet = ({
     isHeaderHubPrototype ? (
       <HeaderHubGlass
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ROOT}
-        leadingItem="menu"
+        leadingItem="avatar"
         onLeadingPress={handleHamburgerPress}
         leadingAccessibilityLabel={displayName}
         hasUnreadDot={hasAccountsMenuAttention}

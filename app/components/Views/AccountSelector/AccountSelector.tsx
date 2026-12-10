@@ -59,7 +59,6 @@ import {
 import { getTraceTags } from '../../../util/sentry/tags';
 import { useSyncSRPs } from '../../hooks/useSyncSRPs';
 import Routes from '../../../constants/navigation/Routes';
-import AccountListBalanceProviders from '../../hooks/AccountListBalanceProviders';
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
@@ -270,22 +269,22 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
       <Fragment>
         {selectedAccountGroup ? (
           <Box className="shrink pt-3">
-            <AccountListBalanceProviders>
-              <MultichainAccountSelectorList
-                onSelectAccount={_onSelectMultichainAccount}
-                selectedAccountGroups={selectedAccountGroups}
-                accountSections={evmOnlyAccountSections}
-                testID={AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ID}
-                setKeyboardAvoidingViewEnabled={setKeyboardAvoidingViewEnabled}
-                showFooter={false}
-                hideSearch
-                hideBalance
-                hideSectionHeaders
-                contentSized
-                onAccountMenuPress={handleAccountMenuPress}
-                isLinkedAccount
-              />
-            </AccountListBalanceProviders>
+            {/* Rows show each group's stored balance. The homepage hero-based
+                balance provider is not mounted here, so non-selected accounts
+                are not blanked. */}
+            <MultichainAccountSelectorList
+              onSelectAccount={_onSelectMultichainAccount}
+              selectedAccountGroups={selectedAccountGroups}
+              accountSections={evmOnlyAccountSections}
+              testID={AccountListBottomSheetSelectorsIDs.ACCOUNT_LIST_ID}
+              setKeyboardAvoidingViewEnabled={setKeyboardAvoidingViewEnabled}
+              showFooter={false}
+              hideSearch
+              hideSectionHeaders
+              contentSized
+              onAccountMenuPress={handleAccountMenuPress}
+              isLinkedAccount
+            />
           </Box>
         ) : null}
       </Fragment>

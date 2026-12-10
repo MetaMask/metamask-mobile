@@ -1537,7 +1537,7 @@ const MoneyHomeView = () => {
       {isHeaderHubPrototype ? (
         <HeaderHubGlass
           testID={MoneyHeaderTestIds.CONTAINER}
-          leadingItem="menu"
+          leadingItem="avatar"
           onLeadingPress={handleHamburgerPress}
           hasUnreadDot={hasAccountsMenuAttention}
           title={strings('money.title')}

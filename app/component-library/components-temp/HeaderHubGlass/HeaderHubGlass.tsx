@@ -8,9 +8,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { AnimationDuration } from '@metamask/design-tokens';
 import {
-  AvatarIcon,
-  AvatarIconSeverity,
-  AvatarIconSize,
   BadgeStatus,
   BadgeStatusStatus,
   BadgeWrapper,
@@ -36,6 +33,12 @@ import {
 import HeaderGlass, { type HeaderGlassOptions } from '../HeaderGlass';
 import CapsuleGlass, { CAPSULE_ITEM_HIT_SLOP } from '../CapsuleGlass';
 import ButtonIconGlass from '../ButtonIconGlass';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import ProfileAvatar from '../../../components/Views/SocialLeaderboard/MyProfileView/components/ProfileAvatar';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import { useMyProfile } from '../../../components/Views/SocialLeaderboard/MyProfileView/hooks';
+import { usePrototypeProfileToggle } from '../../../hooks/prototypeProfileState';
+import AvatarSocialDefaultIcon from '../../../images/AvatarSocialDefault.svg';
 
 /** The vertical enter offset for the scroll-revealed centered title. */
 const COMPACT_TITLE_ENTER_OFFSET_PX = 8;
@@ -71,8 +74,13 @@ export type HeaderHubGlassProps = HeaderGlassOptions & {
   leadingAccessibilityLabel?: string;
   /** Shows an attention dot on the leading menu/avatar item. */
   hasUnreadDot?: boolean;
-  /** Custom avatar node when leadingItem === 'avatar' (defaults to AvatarIcon placeholder). */
+  /**
+   * Custom avatar node when leadingItem === 'avatar'. Defaults to the shared
+   * social profile avatar (profile image/preset, else the default social art).
+   */
   avatar?: React.ReactNode;
+  /** Custom testID for the default avatar's fallback (no-profile) artwork. */
+  avatarTestID?: string;
   /** Shows a chevron-down next to the leading avatar (account-selector affordance). */
   hasLeadingChevron?: boolean;
   /** Optional centered title string. */
@@ -110,12 +118,40 @@ export type HeaderHubGlassProps = HeaderGlassOptions & {
   testID?: string;
 };
 
+/**
+ * Default leading avatar: the user's social profile image/preset when the
+ * prototype profile exists, else the default social artwork. Shared by every
+ * header that leads with the avatar so they all match the Social header.
+ */
+const HeaderHubAvatar = ({ testID }: { testID?: string }) => {
+  const { profile: myProfile } = useMyProfile();
+  const [hasPrototypeProfile] = usePrototypeProfileToggle();
+  const showSocialAvatar = hasPrototypeProfile && myProfile;
+
+  return showSocialAvatar ? (
+    <ProfileAvatar
+      imageUrl={myProfile.imageUrl}
+      avatarPresetId={myProfile.avatarPresetId}
+      avatarBackgroundId={myProfile.avatarBackgroundId}
+      size="sm"
+    />
+  ) : (
+    <AvatarSocialDefaultIcon
+      name="AvatarSocialDefault"
+      width={40}
+      height={40}
+      testID={testID}
+    />
+  );
+};
+
 const renderLeadingAccessory = ({
   leadingItem,
   onLeadingPress,
   leadingAccessibilityLabel,
   hasUnreadDot,
   avatar,
+  avatarTestID,
   hasLeadingChevron,
   leadingTestID,
 }: Pick<
@@ -125,6 +161,7 @@ const renderLeadingAccessory = ({
   | 'leadingAccessibilityLabel'
   | 'hasUnreadDot'
   | 'avatar'
+  | 'avatarTestID'
   | 'hasLeadingChevron'
   | 'leadingTestID'
 >): React.ReactNode => {
@@ -164,16 +201,7 @@ const renderLeadingAccessory = ({
             alignItems={BoxAlignItems.Center}
             gap={1}
           >
-            {avatar ?? (
-              <Box className="size-10 items-center justify-center rounded-full bg-section">
-                <AvatarIcon
-                  iconName={IconName.UserCircle}
-                  size={AvatarIconSize.Lg}
-                  severity={AvatarIconSeverity.Neutral}
-                  className="bg-transparent"
-                />
-              </Box>
-            )}
+            {avatar ?? <HeaderHubAvatar testID={avatarTestID} />}
             {hasLeadingChevron ? (
               <Icon
                 name={IconName.ArrowDown}
@@ -277,11 +305,15 @@ const renderEndActions = (
 };
 
 /**
- * Brand-refresh hub header: a leading menu/avatar/back item on the left, a
+ * Brand-refresh hub header: a leading avatar/menu/back item on the left, a
  * single glass pill of icon buttons on the right, and an optional centered
  * title that either always shows or fades in once the page's large title
  * scrolls out of view. Built on MMDS HeaderStandard inside HeaderGlass so the
  * backdrop fades with scroll on iOS and Android.
+ *
+ * The 'avatar' leading item defaults to the shared social profile avatar
+ * (`HeaderHubAvatar`), so every screen that leads with the avatar matches the
+ * Social header without wiring profile state itself.
  */
 const HeaderHubGlass = ({
   isGlass = true,
@@ -293,6 +325,7 @@ const HeaderHubGlass = ({
   leadingAccessibilityLabel,
   hasUnreadDot = false,
   avatar,
+  avatarTestID,
   hasLeadingChevron = false,
   title,
   titleTestID,
@@ -318,6 +351,7 @@ const HeaderHubGlass = ({
     leadingAccessibilityLabel,
     hasUnreadDot,
     avatar,
+    avatarTestID,
     hasLeadingChevron,
     leadingTestID,
   });

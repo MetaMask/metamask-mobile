@@ -83,10 +83,6 @@ import { useHeaderGlassInset } from '../../../../component-library/components-te
 import HeaderHubGlass from '../../../../component-library/components-temp/HeaderHubGlass';
 import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
 import Routes from '../../../../constants/navigation/Routes';
-import ProfileAvatar from '../MyProfileView/components/ProfileAvatar';
-import { useMyProfile } from '../MyProfileView/hooks';
-import { usePrototypeProfileToggle } from '../../../../hooks/prototypeProfileState';
-import AvatarSocialDefaultIcon from '../../../../images/AvatarSocialDefault.svg';
 import { useOpenSocialPostComposer } from '../hooks/useOpenSocialPostComposer';
 import { markSocialTabVisited } from '../utils/socialTabVisit';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
@@ -222,9 +218,6 @@ const SocialV1ViewContent: React.FC = () => {
   const isDeferredReady = !isPushedScreen || isTransitionComplete;
 
   const analyticsSource = getSocialEventSource(route.params?.source);
-  const { profile: myProfile } = useMyProfile();
-  const [hasPrototypeProfile] = usePrototypeProfileToggle();
-  const showSocialAvatar = hasPrototypeProfile && myProfile;
   const { openComposer } = useOpenSocialPostComposer();
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
@@ -926,22 +919,7 @@ const SocialV1ViewContent: React.FC = () => {
           onLeadingPress={handleMenuPress}
           leadingAccessibilityLabel={strings('app_settings.menu_title')}
           leadingTestID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
-          avatar={
-            showSocialAvatar ? (
-              <ProfileAvatar
-                imageUrl={myProfile.imageUrl}
-                avatarPresetId={myProfile.avatarPresetId}
-                avatarBackgroundId={myProfile.avatarBackgroundId}
-                size="sm"
-              />
-            ) : (
-              <AvatarSocialDefaultIcon
-                width={40}
-                height={40}
-                testID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
-              />
-            )
-          }
+          avatarTestID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
           endActions={[
             ...(isTraderSearchEnabled
               ? [

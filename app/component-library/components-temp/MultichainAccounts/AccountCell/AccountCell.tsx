@@ -71,9 +71,7 @@ type BalanceEndContainerProps = Pick<
   | 'accountGroup'
   | 'hideMenu'
   | 'onSelectAccount'
-  | 'isSelected'
   | 'onMenuPress'
-  | 'isLinked'
   | 'hideBalance'
 > & {
   networkImageSource?: React.ComponentProps<typeof AvatarNetwork>['src'];
@@ -84,15 +82,11 @@ const BalanceEndContainer = ({
   hideMenu,
   onSelectAccount,
   onMenuPress,
-  isLinked = false,
-  isSelected = false,
   hideBalance = false,
   networkImageSource,
 }: BalanceEndContainerProps) => {
   const { styles } = useStyles(styleSheet, {});
   const { navigate } = useNavigation<AppNavigationProp>();
-  // TMCU-1969 prototype: the current account reads as linked once the profile exists.
-  const [hasProfile] = usePrototypeProfileToggle();
   const { balanceLabel, isBalanceHidden } = useAccountGroupBalance(
     accountGroup.id,
     { includeAccountListBalance: true },
@@ -134,16 +128,6 @@ const BalanceEndContainer = ({
           </View>
         </Pressable>
       )}
-      {/* TMCU-1969 prototype: the pinned account reads as linked once the profile exists. */}
-      {isLinked && hasProfile ? (
-        <Tag
-          severity={TagSeverity.Neutral}
-          testID={AccountCellIds.LINKED_TAG}
-          style={styles.linkedTag}
-        >
-          Social
-        </Tag>
-      ) : null}
       {!hideMenu && (
         <Pressable
           testID={AccountCellIds.MENU}
@@ -219,6 +203,8 @@ const AccountCell = ({
 }: AccountCellProps) => {
   const { styles } = useStyles(styleSheet, {});
   const avatarAccountVariant = getAvatarAccountVariant(avatarAccountType);
+  // TMCU-1969 prototype: the current account reads as linked once the profile exists.
+  const [hasProfile] = usePrototypeProfileToggle();
 
   const evmAddress = useAccountGroupIconSeedAddress(accountGroup.id);
 
@@ -259,6 +245,16 @@ const AccountCell = ({
             >
               {accountGroup.metadata.name}
             </Text>
+            {/* TMCU-1969 prototype: the pinned account reads as linked once the profile exists. */}
+            {isLinked && hasProfile ? (
+              <Tag
+                severity={TagSeverity.Neutral}
+                testID={AccountCellIds.LINKED_TAG}
+                style={styles.linkedTag}
+              >
+                Social
+              </Tag>
+            ) : null}
           </View>
           {chainId ? (
             <AccountNetworkAddressRow
@@ -275,8 +271,6 @@ const AccountCell = ({
             hideMenu={hideMenu}
             onSelectAccount={onSelectAccount}
             onMenuPress={onMenuPress}
-            isSelected={isSelected}
-            isLinked={isLinked}
             hideBalance={hideBalance}
             networkImageSource={networkImageSource}
           />

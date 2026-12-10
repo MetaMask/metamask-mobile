@@ -33,7 +33,7 @@ const styleSheet = (params: { theme: Theme; vars: unknown }) => {
     },
     accountNameText: {
       minWidth: 0,
-      flex: 1,
+      flexShrink: 1,
     },
     accountSubRow: {
       display: 'flex',
@@ -47,9 +47,11 @@ const styleSheet = (params: { theme: Theme; vars: unknown }) => {
     networkBadge: {
       marginTop: 1,
     },
-    // Tag defaults to `self-start`; center it against the row.
+    // Sits 8px to the right of the account name (TMCU-1969 prototype).
     linkedTag: {
       alignSelf: 'center',
+      marginLeft: 8,
+      flexShrink: 0,
     },
     checkIcon: {
       marginLeft: 8,

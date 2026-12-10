@@ -243,6 +243,17 @@ jest.mock('../../hooks/useAccountsMenuAttention', () => ({
   useAccountsMenuAttention: () => mockUseAccountsMenuAttention(),
 }));
 
+// The HeaderHubGlass leading avatar reads the shared prototype profile state.
+jest.mock(
+  '../../../components/Views/SocialLeaderboard/MyProfileView/hooks/useMyProfile',
+  () => ({
+    useMyProfile: () => ({ profile: null }),
+  }),
+);
+jest.mock('../../../hooks/prototypeProfileState', () => ({
+  usePrototypeProfileToggle: () => [false, jest.fn()],
+}));
+
 jest.mock('../../../util/analytics/analytics', () => ({
   analytics: {
     trackEvent: jest.fn(),
@@ -490,10 +501,10 @@ describe('TrendingView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('navigates to the Accounts menu when the hamburger button is pressed', () => {
+  it('navigates to the Accounts menu when the leading avatar is pressed', () => {
     const { getByLabelText } = renderTrendingView();
 
-    fireEvent.press(getByLabelText('Menu'));
+    fireEvent.press(getByLabelText('Account'));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.SETTINGS_VIEW);
   });
