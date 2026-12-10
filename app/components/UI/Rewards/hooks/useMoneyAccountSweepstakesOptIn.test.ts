@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useNetworkLatency } from '../../../../hooks/useNetworkLatency';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
@@ -20,10 +21,12 @@ const mockEnsureBound = jest.fn(
   async (): Promise<'bound' | 'conflict' | 'unavailable'> => 'bound',
 );
 const mockIsFocused = jest.fn(() => true);
-const mockUseFocusEffect = jest.fn((effect: () => void | (() => void)) => {
-  const cleanup = effect();
-  return typeof cleanup === 'function' ? cleanup : undefined;
-});
+const mockUseFocusEffect = function useTestFocusEffect(
+  effect: () => void | (() => void),
+): void {
+  const isFocused = mockIsFocused();
+  useEffect(() => (isFocused ? effect() : undefined), [effect, isFocused]);
+};
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void | (() => void)) =>
@@ -383,10 +386,6 @@ describe('useResumePendingMasSeriesOptIn', () => {
     mockIsFocused.mockReturnValue(true);
     mockUseNetworkTier.mockReturnValue(null);
     mockUseNetworkLatency.mockReturnValue('UNKNOWN');
-    mockUseFocusEffect.mockImplementation((effect) => {
-      const cleanup = effect();
-      return typeof cleanup === 'function' ? cleanup : undefined;
-    });
     installImmediateIdleCallback();
     setupSeries();
     mockEnsureBound.mockResolvedValue('bound');
@@ -486,16 +485,11 @@ describe('useResumePendingMasSeriesOptIn', () => {
     const mockCancelIdleCallback = jest.fn();
     idleHost.requestIdleCallback = () => 9;
     idleHost.cancelIdleCallback = mockCancelIdleCallback;
-    let cleanup: (() => void) | undefined;
-    mockUseFocusEffect.mockImplementation((effect) => {
-      const next = effect();
-      cleanup = typeof next === 'function' ? next : undefined;
-      return cleanup;
-    });
     mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
 
-    renderHook(() => useResumePendingMasSeriesOptIn());
-    cleanup?.();
+    const { rerender } = renderHook(() => useResumePendingMasSeriesOptIn());
+    mockIsFocused.mockReturnValue(false);
+    rerender();
     act(() => {
       jest.advanceTimersByTime(SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS);
     });
@@ -530,8 +524,9 @@ describe('useResumePendingMasSeriesOptIn', () => {
     };
     mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
 
-    renderHook(() => useResumePendingMasSeriesOptIn());
-    mockPending.needsRetry = false;
+    const { rerender } = renderHook(() => useResumePendingMasSeriesOptIn());
+    mockPending = { needsRetry: false, subscriptionId: null };
+    rerender();
 
     await act(async () => {
       idleCallback();
@@ -539,6 +534,75 @@ describe('useResumePendingMasSeriesOptIn', () => {
 
     expect(mockEnsureBound).not.toHaveBeenCalled();
   });
+
+  it('retries a failure once per focus despite Redux and connection changes', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(FIXED_NOW);
+    idleHost.requestIdleCallback = () => 4;
+    mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+    mockCall.mockRejectedValue(new Error('Retry remains pending'));
+    const { rerender } = renderHook(() => useResumePendingMasSeriesOptIn());
+    const runIdleFallback = async () => {
+      await act(async () => {
+        jest.advanceTimersByTime(SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS);
+      });
+    };
+
+    await runIdleFallback();
+    expect(mockCall).toHaveBeenCalledTimes(1);
+
+    // Failed or partial opt-in can dispatch an equivalent pending state.
+    mockPending = { ...mockPending };
+    rerender();
+    await runIdleFallback();
+    expect(mockCall).toHaveBeenCalledTimes(1);
+
+    mockUseNetworkTier.mockReturnValue('WIFI');
+    mockUseNetworkLatency.mockReturnValue('OK');
+    rerender();
+    await runIdleFallback();
+    expect(mockCall).toHaveBeenCalledTimes(1);
+
+    mockPending = { ...mockPending, needsRetry: false };
+    rerender();
+    mockPending = { ...mockPending, needsRetry: true };
+    rerender();
+    await runIdleFallback();
+    expect(mockCall).toHaveBeenCalledTimes(1);
+
+    mockIsFocused.mockReturnValue(false);
+    rerender();
+    mockIsFocused.mockReturnValue(true);
+    rerender();
+    await runIdleFallback();
+
+    expect(mockCall).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['NONE', 'UNKNOWN'],
+    ['SLOW_CELLULAR', 'OK'],
+    ['WIFI', 'SLOW'],
+  ] as const)(
+    'skips a queued retry when the connection changes to %s with %s latency',
+    async (networkTier, latency) => {
+      const mockRequestIdleCallback = jest.fn((_callback: () => void) => 3);
+      idleHost.requestIdleCallback = mockRequestIdleCallback;
+      mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
+      const { rerender } = renderHook(() => useResumePendingMasSeriesOptIn());
+
+      mockUseNetworkTier.mockReturnValue(networkTier);
+      mockUseNetworkLatency.mockReturnValue(latency);
+      rerender();
+      await act(async () => {
+        mockRequestIdleCallback.mock.calls[0][0]();
+      });
+
+      expect(mockRequestIdleCallback).toHaveBeenCalledTimes(1);
+      expect(idleHost.cancelIdleCallback).toHaveBeenCalledTimes(1);
+      expect(mockEnsureBound).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not resume while the transport is offline', () => {
     mockUseNetworkTier.mockReturnValue('NONE');

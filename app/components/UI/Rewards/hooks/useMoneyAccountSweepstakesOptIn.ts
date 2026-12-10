@@ -18,7 +18,6 @@ import {
   clearPendingMasSeriesOptIn,
   setCampaignParticipantStatus,
   setPendingMasSeriesOptIn,
-  type PendingMasSeriesOptInState,
 } from '../../../../reducers/rewards';
 import { useMoneyAccountSweepstakesSeries } from './useMoneyAccountSweepstakesSeries';
 import { useMoneyAccountSweepstakesBinding } from './useMoneyAccountSweepstakesBinding';
@@ -71,22 +70,6 @@ export function isOptionalRewardsRetryAllowed(
     return false;
   }
   return true;
-}
-
-function canResumePendingMasSeriesOptIn(
-  pending: PendingMasSeriesOptInState,
-  subscriptionId: string | null,
-  networkTier: NetworkTier | null,
-  latency: LatencyBucket,
-): boolean {
-  if (
-    !pending.needsRetry ||
-    !subscriptionId ||
-    pending.subscriptionId !== subscriptionId
-  ) {
-    return false;
-  }
-  return isOptionalRewardsRetryAllowed(networkTier, latency);
 }
 
 /**
@@ -312,25 +295,36 @@ export function useResumePendingMasSeriesOptIn(): void {
   const { ensureOptedIn } = useMoneyAccountSweepstakesOptIn();
   const ensureOptedInRef = useRef(ensureOptedIn);
   ensureOptedInRef.current = ensureOptedIn;
-  const pendingRef = useRef(pending);
-  pendingRef.current = pending;
-  const subscriptionIdRef = useRef(subscriptionId);
-  subscriptionIdRef.current = subscriptionId;
   const networkTierRef = useRef(networkTier);
   networkTierRef.current = networkTier;
   const latencyRef = useRef(latency);
   latencyRef.current = latency;
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
+  const attemptedThisFocus = useRef(false);
+  const pendingRetrySubscriptionId =
+    pending.needsRetry && pending.subscriptionId === subscriptionId
+      ? subscriptionId
+      : null;
+  const pendingRetrySubscriptionIdRef = useRef(pendingRetrySubscriptionId);
+  pendingRetrySubscriptionIdRef.current = pendingRetrySubscriptionId;
+
+  // Pending eligibility can change while focused, but the retry budget belongs
+  // to the navigation visit rather than the current pending state.
+  useFocusEffect(
+    useCallback(() => {
+      attemptedThisFocus.current = false;
+    }, []),
+  );
 
   useFocusEffect(
     useCallback(() => {
       if (
-        !canResumePendingMasSeriesOptIn(
-          pending,
-          subscriptionId,
-          networkTier,
-          latency,
+        attemptedThisFocus.current ||
+        !pendingRetrySubscriptionId ||
+        !isOptionalRewardsRetryAllowed(
+          networkTierRef.current,
+          latencyRef.current,
         )
       ) {
         return undefined;
@@ -338,9 +332,10 @@ export function useResumePendingMasSeriesOptIn(): void {
 
       const cancelIdle = scheduleBoundedIdleTask(() => {
         if (
-          !canResumePendingMasSeriesOptIn(
-            pendingRef.current,
-            subscriptionIdRef.current,
+          attemptedThisFocus.current ||
+          pendingRetrySubscriptionIdRef.current !==
+            pendingRetrySubscriptionId ||
+          !isOptionalRewardsRetryAllowed(
             networkTierRef.current,
             latencyRef.current,
           ) ||
@@ -348,6 +343,7 @@ export function useResumePendingMasSeriesOptIn(): void {
         ) {
           return;
         }
+        attemptedThisFocus.current = true;
         ensureOptedInRef.current().catch(() => {
           // Quiet resume — failures remain pending for a later focus.
         });
@@ -356,7 +352,7 @@ export function useResumePendingMasSeriesOptIn(): void {
       return () => {
         cancelIdle();
       };
-    }, [latency, networkTier, pending, subscriptionId]),
+    }, [pendingRetrySubscriptionId]),
   );
 }
 
