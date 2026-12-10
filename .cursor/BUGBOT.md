@@ -29,18 +29,15 @@ Automated test quality enforcement and bug detection for MetaMask Mobile React N
   `tests/component-view/.cursor/BUGBOT.md`: component view tests, through the shared
   `.cursor/bugbot/component-view.md`.
 
-Flag only issues in code this PR adds or modifies.
+Flag only issues in code this PR adds or modifies. Do not flag what lint or type checks
+already catch, but flag a new `eslint-disable` or `oxlint-disable` comment that gives no
+reason.
 
 ## Unit test rules
 
 Applies to `*.test.{ts,tsx,js,jsx}` files. Component view tests (`*.view.test.*`) have
 their own rules. Integration tests (`*.integration.test.*`) use the harnesses in
 `tests/integration/harnesses/` with no test-local `jest.mock`.
-
-### Already enforced: do not re-flag
-
-ESLint errors on new `toMatchSnapshot()` calls outside `snaps/` and `Snaps/` folders
-(`jest/no-restricted-matchers`). Mention it only when a disable comment hides it.
 
 ### Naming
 
@@ -80,7 +77,7 @@ ESLint errors on new `toMatchSnapshot()` calls outside `snaps/` and `Snaps/` fol
   for elements.
 - Reject new `.snap` files. `toMatchInlineSnapshot()` is allowed only when the
   serialized shape is the assertion. Outside `snaps/` and `Snaps/` folders (exempt from
-  the lint rule), flag `toMatchSnapshot()` calls left in a test file the PR modifies.
+  `jest/no-restricted-matchers`), flag `toMatchSnapshot()` calls left in a test file the PR modifies.
 - Flag tests that would still pass if the code under test broke, such as tests that
   only assert on their own mocks or assert nothing.
 
