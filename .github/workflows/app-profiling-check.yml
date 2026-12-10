@@ -16,7 +16,6 @@
 name: App Profiling Check
 
 on:
-  # zizmor: ignore[dangerous-triggers] only MEMBER/OWNER/COLLABORATOR commenters on non-fork PRs; the comment handler never checks out PR code and passes comment values only through env
   issue_comment:
     types:
       - created

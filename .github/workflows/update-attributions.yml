@@ -1,7 +1,6 @@
 name: Update Attributions
 
 on:
-  # zizmor: ignore[dangerous-triggers] only MEMBER/OWNER/COLLABORATOR commenters on non-fork PRs, so the checked-out PR code was pushed by someone with write access
   issue_comment:
     types: created
 
