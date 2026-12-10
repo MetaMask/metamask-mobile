@@ -58,6 +58,7 @@ const AddWallet = () => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
   const importOptionsSheetRef = useRef<BottomSheetRef>(null);
+  const isCreatingWalletRef = useRef(false);
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [isCreatingWallet, setIsCreatingWallet] = useState(false);
 
@@ -66,6 +67,10 @@ const AddWallet = () => {
   }, []);
 
   const handleCreateWallet = useCallback(async () => {
+    if (isCreatingWalletRef.current) {
+      return;
+    }
+    isCreatingWalletRef.current = true;
     setIsCreatingWallet(true);
     try {
       const { words, entropySource } = await createNewSecretRecoveryPhrase();
@@ -82,6 +87,7 @@ const AddWallet = () => {
       );
     } catch (error) {
       Logger.error(error as Error, 'AddWallet: failed to create a new wallet');
+      isCreatingWalletRef.current = false;
       setIsCreatingWallet(false);
       Alert.alert(
         strings('multichain_accounts.create_wallet_error_title'),
