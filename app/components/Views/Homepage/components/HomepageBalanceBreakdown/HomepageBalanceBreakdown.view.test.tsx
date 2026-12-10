@@ -19,8 +19,13 @@ import {
   CLAIMABLE_EARNINGS_SUMMARY,
   CLAIMED_EARNINGS_SUMMARY,
   earningsSummaryFixture,
-  rewardsMoneyViewState,
+  REWARDS_MONEY_KEYRING_ID,
+  REWARDS_MONEY_PROFILE_ID,
 } from '../../../../../../tests/component-view/presets/rewardsMoney';
+import {
+  moneyAccount,
+  withMoneyAccountOverrides,
+} from '../../../../../../tests/component-view/presets/moneyAccount';
 import { installRewardsMoneyEngine } from '../../../../../../tests/component-view/renderers/rewardsMoney';
 import { deepMerge } from '../../../../../../tests/component-view/stateFixture';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -100,19 +105,31 @@ describe('HomepageBalanceBreakdown Perps row', () => {
 });
 
 // The Rewards row reads the earnings summary cached for the session profile,
-// behind the remote Rewards Money flag. Take only those pieces from the
-// Rewards Money preset: its other flags and slices would change the breakdown.
-const rewardsOverrides = (
-  summary: EarningsSummaryDto | null,
-): DeepPartial<RootState> => {
-  const { rewardsMoney, engine } = rewardsMoneyViewState({ summary });
-  const { AuthenticationController, KeyringController } =
-    engine.backgroundState;
+// behind the remote Rewards Money flag. Seed only those pieces: the Rewards
+// Money preset's other flags and slices would change the breakdown.
+const rewardsOverrides = (summary: EarningsSummaryDto | null) => {
+  const { KeyringController } = withMoneyAccountOverrides(moneyAccount(), {
+    includeMoneyAccount: false,
+  }).engine.backgroundState;
   return {
-    rewardsMoney: { earningsSummary: rewardsMoney.earningsSummary },
+    rewardsMoney: {
+      earningsSummary: {
+        [REWARDS_MONEY_PROFILE_ID]: {
+          loading: false,
+          error: false,
+          data: summary,
+        },
+      },
+    },
     engine: {
       backgroundState: {
-        AuthenticationController,
+        AuthenticationController: {
+          srpSessionData: {
+            [REWARDS_MONEY_KEYRING_ID]: {
+              profile: { profileId: REWARDS_MONEY_PROFILE_ID },
+            },
+          },
+        },
         KeyringController,
         RemoteFeatureFlagController: {
           remoteFeatureFlags: {
