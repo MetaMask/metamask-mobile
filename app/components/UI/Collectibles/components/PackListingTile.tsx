@@ -27,7 +27,6 @@ interface Props {
 export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
   const price = formatCurrency(pack.priceUsd, 'USD', {
-    minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   });
 

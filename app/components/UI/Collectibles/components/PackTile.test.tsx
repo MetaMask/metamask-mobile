@@ -31,7 +31,6 @@ describe('PackTile', () => {
       screen.getByRole('link', {
         name: strings('collectibles.packs.open_price', {
           price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
-            minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }),
         }),
@@ -48,7 +47,6 @@ describe('PackTile', () => {
       screen.queryByRole('link', {
         name: strings('collectibles.packs.open_price', {
           price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
-            minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }),
         }),

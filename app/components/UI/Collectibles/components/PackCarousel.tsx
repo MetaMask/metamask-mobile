@@ -285,7 +285,6 @@ function PackCarouselContent({ packs }: Props) {
         >
           {strings('collectibles.packs.open_price', {
             price: formatCurrency(pack.priceUsd, 'USD', {
-              minimumFractionDigits: 0,
               maximumFractionDigits: 0,
             }),
           })}

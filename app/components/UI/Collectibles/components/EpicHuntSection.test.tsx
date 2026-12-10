@@ -81,7 +81,6 @@ describe('EpicHuntSection', () => {
       screen.getByRole('link', {
         name: strings('collectibles.packs.open_price', {
           price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
-            minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }),
         }),

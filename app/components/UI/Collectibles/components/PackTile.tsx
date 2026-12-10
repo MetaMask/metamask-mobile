@@ -32,7 +32,6 @@ export function PackTile({
 }: Props) {
   const { formatCurrency } = useFormatters();
   const priceLabel = formatCurrency(pack.priceUsd, 'USD', {
-    minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   });
 
