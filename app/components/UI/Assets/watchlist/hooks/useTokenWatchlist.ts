@@ -14,7 +14,7 @@ export const useTokenWatchlistMembershipQuery = (
 ): UseQueryResult<WatchlistBlob, Error> =>
   useQuery<WatchlistBlob, Error>({
     queryKey: tokenWatchlistQueryKeys.blob,
-    queryFn: readFromTokenWatchList,
+    queryFn: async () => readFromTokenWatchList(),
     staleTime: Infinity,
     enabled,
   });
