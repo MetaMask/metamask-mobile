@@ -8,15 +8,18 @@ import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixt
 import { BuySheet } from './BuySheet';
 
 const mockGoBack = jest.fn();
-const [mockPack] = devnetFixture.catalogue.items;
+const [{ pack: mockPack }] = devnetFixture.catalogue.items;
 let mockPackTypeResult: { data?: typeof mockPack; isPending: boolean } = {
   data: mockPack,
   isPending: false,
 };
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePackType', () => ({
-  usePackType: () => mockPackTypeResult,
-}));
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => mockPackTypeResult,
+  }),
+);
 
 jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),

@@ -70,20 +70,6 @@ jest.mock('../Ramp/hooks/useRampsButtonClickData', () => ({
   useRampsButtonClickData: () => mockUseRampsButtonClickData(),
 }));
 
-const mockUseWalletHomeOnboardingFundRampIntent = jest.fn();
-jest.mock(
-  '../WalletHomeOnboardingSteps/useWalletHomeOnboardingFundRampIntent',
-  () => ({
-    useWalletHomeOnboardingFundRampIntent: () =>
-      mockUseWalletHomeOnboardingFundRampIntent(),
-  }),
-);
-
-const mockUseRampsUserRegion = jest.fn();
-jest.mock('../Ramp/hooks/useRampsUserRegion', () => ({
-  useRampsUserRegion: () => mockUseRampsUserRegion(),
-}));
-
 describe('useWalletHomeFundingListActions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -95,13 +81,6 @@ describe('useWalletHomeFundingListActions', () => {
       is_authenticated: true,
       preferred_provider: 'test-provider',
       order_count: 2,
-    });
-    mockUseWalletHomeOnboardingFundRampIntent.mockReturnValue({
-      rampIntent: undefined,
-      isLoading: false,
-    });
-    mockUseRampsUserRegion.mockReturnValue({
-      userRegion: { country: { defaultAmount: 100 } },
     });
   });
 
@@ -144,11 +123,7 @@ describe('useWalletHomeFundingListActions', () => {
     });
   });
 
-  it('onBuyPress tracks funding + ramps events and launches buy with amount', async () => {
-    mockUseWalletHomeOnboardingFundRampIntent.mockReturnValue({
-      rampIntent: { assetId: 'eip155:1/erc20:0xmusd' },
-      isLoading: false,
-    });
+  it('onBuyPress tracks funding + ramps events and opens token selection', async () => {
     const { result } = renderHook(() => useWalletHomeFundingListActions());
 
     await act(async () => {
@@ -178,23 +153,6 @@ describe('useWalletHomeFundingListActions', () => {
       preferred_provider: 'test-provider',
       order_count: 2,
     });
-    expect(mockGoToBuy).toHaveBeenCalledWith(
-      {
-        assetId: 'eip155:1/erc20:0xmusd',
-        amount: '100',
-      },
-      { surface: 'home' },
-    );
-  });
-
-  it('onBuyPress launches buy without intent when ramp intent is unavailable', async () => {
-    const { result } = renderHook(() => useWalletHomeFundingListActions());
-
-    await act(async () => {
-      result.current.onBuyPress();
-      await Promise.resolve();
-    });
-
     expect(mockGoToBuy).toHaveBeenCalledWith(undefined, { surface: 'home' });
   });
 

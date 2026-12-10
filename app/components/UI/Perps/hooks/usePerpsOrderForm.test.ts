@@ -1474,7 +1474,22 @@ describe('usePerpsOrderForm', () => {
 
       expect(
         Engine.context.PerpsController.saveTradeConfiguration,
-      ).toHaveBeenCalledWith('BTC', 15);
+      ).toHaveBeenCalledWith('BTC', 15, undefined);
+    });
+
+    it('persists leverage under the order venue', () => {
+      const { result } = renderHook(
+        () => usePerpsOrderForm({ providerId: 'lighter' }),
+        { wrapper: createWrapper() },
+      );
+
+      act(() => {
+        result.current.setLeverage(30);
+      });
+
+      expect(
+        Engine.context.PerpsController.saveTradeConfiguration,
+      ).toHaveBeenCalledWith('BTC', 30, 'lighter');
     });
 
     it('updates multiple fields at once', () => {

@@ -225,6 +225,13 @@ const Benefits = ({
     setIsPlanSheetOpen(false);
   }, []);
 
+  const handleClosePress = useCallback(() => {
+    if (isPlanSheetOpen || isSubmitting) {
+      return;
+    }
+    onClose();
+  }, [isPlanSheetOpen, isSubmitting, onClose]);
+
   const handleContinuePress = useCallback(async () => {
     if (isContinueDisabled) {
       return;
@@ -370,15 +377,16 @@ const Benefits = ({
       </Box>
 
       <View
-        style={tw.style('absolute right-4 z-10', {
+        style={tw.style('absolute right-4', {
           top: insets.top + CLOSE_BUTTON_TOP_OFFSET,
         })}
+        pointerEvents={isPlanSheetOpen ? 'none' : 'auto'}
       >
         <ButtonIconGlass
           isCapsule
           iconName={IconName.Close}
           size={ButtonIconSize.Md}
-          onPress={onClose}
+          onPress={handleClosePress}
           accessibilityLabel={strings('pro_subscription.splash.close')}
           testID={BenefitsTestIds.CLOSE_BUTTON}
         />

@@ -246,8 +246,6 @@ export type HomeTabsParamList = {
 export interface SocialLeaderboardTabParams {
   source?: string;
   showNotificationsBanner?: boolean;
-  landingTab?: 'leaderboard' | 'feed';
-  landingFeedAudience?: 'all' | 'following';
   initialTab?: SocialShellTab;
 }
 
