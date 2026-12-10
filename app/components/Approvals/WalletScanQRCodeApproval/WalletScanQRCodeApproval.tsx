@@ -56,7 +56,11 @@ const WalletScanQRCodeApproval = () => {
         testID={WalletScanQRCodeApprovalSelectorsIDs.CONTAINER}
       >
         <SafeAreaView edges={['bottom']}>
-          <Text variant={TextVariant.HeadingMd} className="text-center">
+          <Text
+            variant={TextVariant.HeadingMd}
+            className="text-center"
+            accessibilityRole="header"
+          >
             {strings('qr_scanner.consent_title')}
           </Text>
           <Box className="mt-4 flex-row items-center justify-between gap-4 rounded-xl bg-section px-4 py-3">

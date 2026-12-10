@@ -49,9 +49,9 @@ describe('WalletScanQRCodeApproval', () => {
   it('shows the host of a site in the in-app browser', () => {
     mockApprovalRequest({ origin: 'https://example.com' });
 
-    const { getByText, getByTestId } = render();
+    const { getByRole, getByText, getByTestId } = render();
 
-    expect(getByText('Scan a QR code?')).toBeOnTheScreen();
+    expect(getByRole('header', { name: 'Scan a QR code?' })).toBeOnTheScreen();
     expect(getByText('Request from')).toBeOnTheScreen();
     expect(
       getByTestId(WalletScanQRCodeApprovalSelectorsIDs.REQUESTER),
