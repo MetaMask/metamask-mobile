@@ -93,8 +93,14 @@ export const FeatureNotificationsGateSheet = () => {
   const [isEnabling, setIsEnabling] = useState(false);
 
   useLayoutEffect(() => {
-    openGenerationRef.current =
-      currentFeatureNotificationsGateSheetOpenGeneration();
+    const openGeneration = currentFeatureNotificationsGateSheetOpenGeneration();
+    openGenerationRef.current = openGeneration;
+
+    // A navigation pop owns the same cleanup as an animated sheet close.
+    return () => {
+      openGenerationRef.current = 0;
+      endFeatureNotificationsGateSheetOpen(openGeneration);
+    };
   }, []);
 
   const handleSheetOpened = useCallback(() => {

@@ -31,6 +31,7 @@ import {
   beginFeatureNotificationsGateSheetOpen,
   currentFeatureNotificationsGateSheetOpenGeneration,
   endFeatureNotificationsGateSheetOpen,
+  isFeatureNotificationsGateSheetPresented,
   notifyFeatureNotificationsGateSheetOpened,
   resetFeatureNotificationsGateSheetSignal,
   subscribeFeatureNotificationsGateSheetOpened,
@@ -655,6 +656,29 @@ describe('FeatureNotificationsGateSheet', () => {
 
       expect(opened).not.toHaveBeenCalled();
       unsubscribe();
+    });
+
+    it('retires the presentation when navigation removes the sheet', () => {
+      const openGeneration = beginFeatureNotificationsGateSheetOpen();
+      const { unmount } = renderSheet();
+
+      unmount();
+      notifyFeatureNotificationsGateSheetOpened(openGeneration);
+
+      expect(isFeatureNotificationsGateSheetPresented()).toBe(false);
+    });
+
+    it('keeps a newer presentation when the previous sheet unmounts', () => {
+      beginFeatureNotificationsGateSheetOpen();
+      const { unmount } = renderSheet();
+      const nextGeneration = beginFeatureNotificationsGateSheetOpen();
+
+      unmount();
+
+      expect(currentFeatureNotificationsGateSheetOpenGeneration()).toBe(
+        nextGeneration,
+      );
+      expect(isFeatureNotificationsGateSheetPresented()).toBe(true);
     });
   });
 
