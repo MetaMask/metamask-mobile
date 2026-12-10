@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import type {
-  PerpsProviderType,
+  CrossMarginRatioTone,
   PerpsMarketData,
   PerpsMode,
+  PerpsProviderType,
 } from '@metamask/perps-controller';
-import type { CrossMarginRatioTone } from '../../utils/crossMarginSummary';
 
 /** Fixed header height, in px. */
 export const PERPS_MARKET_HEADER_HEIGHT = 64;

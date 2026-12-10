@@ -717,9 +717,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
       {
         failure: 'unrelated SDK error',
         error: new HyperliquidError('SDK failure'),
-        // v25 normalized contract: unclassified venue text is replaced by
-        // UNKNOWN_ERROR; the raw text stays in the attached error cause.
-        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
+        expectedCode: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: undefined,
         expectedCloidIndexes: [] as number[],
       },
@@ -741,7 +739,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Unknown bulk status',
         ),
-        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
+        expectedCode: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [1],
       },
@@ -763,7 +761,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Malformed bulk status',
         ),
-        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
+        expectedCode: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [1],
       },
@@ -788,7 +786,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Hybrid bulk response',
         ),
-        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
+        expectedCode: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [2],
       },
@@ -810,13 +808,18 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'order 0: Multi-sig required',
         ),
-        message: PERPS_ERROR_CODES.EXCHANGE_MULTI_SIG_REQUIRED,
+        expectedCode: PERPS_ERROR_CODES.EXCHANGE_MULTI_SIG_REQUIRED,
         expectedCancels: undefined,
         expectedCloidIndexes: [] as number[],
       },
     ])(
       'preserves failure behavior for a $failure',
-      async ({ error, message, expectedCancels, expectedCloidIndexes }) => {
+      async ({
+        error,
+        expectedCode,
+        expectedCancels,
+        expectedCloidIndexes,
+      }) => {
         // Arrange
         const perps = buildPerpsFlowHarness();
         perps.harness.setupTradingReady();
@@ -842,7 +845,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
         // Assert
         expect(placeOrderResult).toMatchObject({
           success: false,
-          error: message,
+          error: expectedCode,
         });
         if (expectedCancels) {
           expect(

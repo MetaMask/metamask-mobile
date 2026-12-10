@@ -12,8 +12,8 @@ import {
   selectTradeConfiguration,
   selectPendingTradeConfiguration,
   selectSelectedOrderType,
-  type PerpsProviderType,
   type OrderFormState,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import {
@@ -26,10 +26,13 @@ import {
   usePerpsLiveAvailableToTrade,
 } from './stream/usePerpsLiveAvailableToTrade';
 import { usePerpsMarketData } from './usePerpsMarketData';
-import { usePerpsNetwork } from './usePerpsNetwork';
+import { useMinimumOrderAmount } from './useMinimumOrderAmount';
 import { usePerpsMaxSlippage } from './usePerpsMaxSlippage';
 import { usePerpsSelector } from './usePerpsSelector';
-import { selectPerpsMode } from '../selectors/perpsController';
+import {
+  selectPerpsMode,
+  selectPerpsOrderProvider,
+} from '../selectors/perpsController';
 import {
   getMaxAllowedAmountAtExecutionPrice,
   getProspectiveExecutionPrice,
@@ -136,7 +139,7 @@ export interface UsePerpsOrderFormReturn {
    */
   setMaxPossibleAmountOverride: (amount: number | null) => void;
   /** Reserves the quoted trading fee (fraction of notional) in the margin-based max. */
-  setEstimatedFeeRate: (rate: number) => void;
+  setEstimatedFeeRate: (rate: number | undefined) => void;
   /** Balance to use for validation and UI (Perps balance or selected token amount in USD when paying with custom token) */
   balanceForValidation: number;
   /**
@@ -164,6 +167,7 @@ export function usePerpsOrderForm(
   params: UsePerpsOrderFormParams = {},
 ): UsePerpsOrderFormReturn {
   const {
+    providerId: marketProviderId,
     initialAsset = 'BTC',
     initialDirection,
     initialAmount,
@@ -174,19 +178,20 @@ export function usePerpsOrderForm(
     effectiveAvailableBalance: effectiveAvailableBalanceParam,
   } = params;
 
-  const currentNetwork = usePerpsNetwork();
   const { maxSlippageBps, maxSlippageSource } = usePerpsMaxSlippage();
-  const { account } = usePerpsLiveAccount();
+  const defaultProviderId = useSelector(selectPerpsOrderProvider);
+  const providerId = marketProviderId ?? defaultProviderId ?? undefined;
+  const { account } = usePerpsLiveAccount({ providerId });
   const { positions } = usePerpsLivePositions();
   const prices = usePerpsLivePrices({
-    providerId: params.providerId,
     symbols: [initialAsset],
+    providerId,
     throttleMs: 1000,
   });
   const currentPrice = prices[initialAsset];
   const { marketData } = usePerpsMarketData({
     asset: initialSzDecimals == null ? initialAsset : '',
-    providerId: params.providerId,
+    providerId,
   });
   const assetSzDecimals =
     initialSzDecimals ??
@@ -200,30 +205,36 @@ export function usePerpsOrderForm(
       positions.find(
         (p) =>
           p.symbol === initialAsset &&
-          matchesPerpsProvider(p.providerId, params.providerId),
+          matchesPerpsProvider(p.providerId, providerId),
       )?.leverage?.value,
-    [positions, initialAsset, params.providerId],
+    [positions, initialAsset, providerId],
   );
 
   // Get saved trade configuration for this asset (user preference for new positions)
   const savedConfig = usePerpsSelector((state) =>
-    selectTradeConfiguration(state, initialAsset, params.providerId),
+    selectTradeConfiguration(state, initialAsset, providerId),
   );
 
   // Get pending trade configuration for this asset (temporary, expires after 30 seconds)
   const pendingConfig = usePerpsSelector((state) =>
-    selectPendingTradeConfiguration(state, initialAsset, params.providerId),
+    selectPendingTradeConfiguration(state, initialAsset, providerId),
   );
 
   const persistedOrderType = usePerpsSelector(selectSelectedOrderType);
   const perpsMode = useSelector(selectPerpsMode);
 
-  // Determine default amount based on network
-  const defaultAmount =
-    currentNetwork === 'mainnet'
-      ? TRADING_DEFAULTS.amount.mainnet
-      : TRADING_DEFAULTS.amount.testnet;
-  const fallbackAmount = fallbackAmountParam ?? defaultAmount.toString();
+  // Default amount is the venue's minimum; empty while it is unknown.
+  const { minimumOrderAmount } = useMinimumOrderAmount({
+    asset: initialAsset,
+    providerId,
+  });
+  const fallbackAmount =
+    fallbackAmountParam ?? minimumOrderAmount?.toString() ?? '';
+  const isDefaultAmountPending =
+    !initialAmount &&
+    !pendingConfig?.amount &&
+    fallbackAmountParam === undefined &&
+    minimumOrderAmount === undefined;
 
   // Priority for leverage: navigation param > existing position leverage > pending config > saved config > default (3x)
   const defaultLeverage =
@@ -324,6 +335,7 @@ export function usePerpsOrderForm(
       return '';
     }
 
+    // Do not clamp to a balance that is not known yet.
     if (balanceForMax === undefined) {
       return fallbackAmount;
     }
@@ -381,7 +393,7 @@ export function usePerpsOrderForm(
   // order surface from its own resolved fee quote (`usePerpsOrderFees`), so the
   // max size and the displayed fee never diverge. Fees are charged on top of
   // margin, so the max size must leave room for them.
-  const [estimatedFeeRate, setEstimatedFeeRate] = useState(0);
+  const [estimatedFeeRate, setEstimatedFeeRate] = useState<number>();
 
   const effectiveMaxSlippageBps = useMemo(
     () =>
@@ -410,9 +422,9 @@ export function usePerpsOrderForm(
       !isTriggerOrderType(orderForm.type);
     const slippageReserveRate =
       hasPaymentBalance && isMarketOrder ? effectiveMaxSlippageBps / 10_000 : 0;
+    const feeRate = estimatedFeeRate ?? 0;
     const feeAdjustedBalance =
-      balanceForMax /
-      (1 + estimatedFeeRate * orderForm.leverage + slippageReserveRate);
+      balanceForMax / (1 + feeRate * orderForm.leverage + slippageReserveRate);
     const marketPrice = Number.parseFloat(currentPrice?.price) || 0;
     const sizeDecimals = assetSzDecimals;
     const canonicalLimitPrice = canonicalizeOrderPrice(
@@ -500,21 +512,27 @@ export function usePerpsOrderForm(
   // Any amount the user sets also settles it, so a late venue figure never
   // overwrites their input.
   const hasSetInitialAmount = useRef(false);
+  // Set while the default waits for the venue minimum; the late default then
+  // fills only an amount the user has not edited.
+  const waitedForDefaultAmount = useRef(false);
   const isInitialAmountCapPending =
     !initialAmount &&
     !pendingConfig?.amount &&
     fallbackAmount !== '' &&
     (isAvailableToTradeLoading || !currentPrice?.price);
   useEffect(() => {
+    if (hasSetInitialAmount.current) {
+      return;
+    }
+    if (isDefaultAmountPending) {
+      waitedForDefaultAmount.current = true;
+      return;
+    }
     // The default amount is capped by available to trade at the current
     // price. Wait for both; a confirmed zero balance still commits. The form
     // is already seeded, so waiting for an unknown balance changes only the
     // balance percent.
-    if (
-      hasSetInitialAmount.current ||
-      isInitialAmountCapPending ||
-      balanceForMax === undefined
-    ) {
+    if (isInitialAmountCapPending || balanceForMax === undefined) {
       return;
     }
     const parsedAmount = Number.parseFloat(initialAmountValue);
@@ -523,16 +541,22 @@ export function usePerpsOrderForm(
       : 0;
     const percent =
       balanceForMax > 0 ? Math.min((margin / balanceForMax) * 100, 100) : 0;
-    setOrderForm((prev) => ({
-      ...prev,
-      amount: initialAmountValue,
-      balancePercent: Math.round(percent * 100) / 100,
-    }));
+    const keepUserAmount = waitedForDefaultAmount.current;
+    setOrderForm((prev) =>
+      keepUserAmount && prev.amount !== ''
+        ? prev
+        : {
+            ...prev,
+            amount: initialAmountValue,
+            balancePercent: Math.round(percent * 100) / 100,
+          },
+    );
     hasSetInitialAmount.current = true;
   }, [
     balanceForMax,
     defaultLeverage,
     initialAmountValue,
+    isDefaultAmountPending,
     isInitialAmountCapPending,
   ]);
 
@@ -764,16 +788,14 @@ export function usePerpsOrderForm(
 
   // Handle min amount selection
   const handleMinAmount = useCallback(() => {
-    const minAmount =
-      currentNetwork === 'mainnet'
-        ? TRADING_DEFAULTS.amount.mainnet
-        : TRADING_DEFAULTS.amount.testnet;
+    // No-op while the venue minimum is unknown.
+    if (minimumOrderAmount === undefined) return;
     hasSetInitialAmount.current = true;
     setOrderForm((prev) => ({
       ...prev,
-      amount: minAmount.toString(),
+      amount: minimumOrderAmount.toString(),
     }));
-  }, [currentNetwork]);
+  }, [minimumOrderAmount]);
 
   return useMemo(
     () => ({
