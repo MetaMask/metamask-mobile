@@ -28,4 +28,4 @@ E2E rules live in `tests/.cursor/BUGBOT.md`, which loads only when a PR changes 
 
 ### 3. Component View Tests
 
-Condensed component view rules live in `.cursor/bugbot/component-view.md`, linked from `app/components/.cursor/BUGBOT.md`, `app/component-library/.cursor/BUGBOT.md`, and `tests/component-view/.cursor/BUGBOT.md`, so they load when a PR changes files there. Until the unit test section above stops linking the unit testing guide, that guide still pulls in the full component view guide through its own links.
+Condensed component view rules live in `.cursor/bugbot/component-view.md`, linked from `app/components/.cursor/BUGBOT.md` and `tests/component-view/.cursor/BUGBOT.md`, so they load when a PR changes files there. Until the unit test section above stops linking the unit testing guide, that guide still pulls in the full component view guide through its own links.

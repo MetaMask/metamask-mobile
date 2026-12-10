@@ -25,21 +25,24 @@ Flag only issues in code this PR adds or modifies.
 3. **Reuse presets and renderers.** Start from the feature preset
    (`initialState<Feature>()`) and renderer (`render<Feature>View()`) with minimal
    overrides. Flag full state rebuilt by hand, and tests that call
-   `renderComponentViewScreen` directly when a feature renderer exists. A new feature
-   gets a new preset and renderer under `tests/component-view/`.
+   `renderComponentViewScreen` directly when a feature renderer exists. Overrides the
+   preset doesn't cover use the `tests/component-view/stateFixture.ts` helpers. A new
+   feature gets a new preset and renderer under `tests/component-view/`.
 4. **Await outcomes, not time.** Await the observable outcome with `waitFor` or
    `findBy*`. A zero-delay flush before asserting that something did not happen is
    fine. Countdown, debounce, and expiry behavior belongs in a unit test or a fixture
    already in the target state. `Date.now` is real here; do not freeze it on a screen
-   that uses lodash `debounce`.
+   that uses lodash `debounce`. `jest.spyOn(Date, 'now')` is fine when the test reads that
+   clock, keeps timers real, and restores the spy in the same test.
 5. **No render-only scenarios.** Every test needs at least one of `fireEvent` or
    `userEvent`, `waitFor` or `findBy*`, `store.dispatch` with `act`, or an Engine spy.
    A test that only checks what is visible after render is a finding, however many
    assertions it has.
 6. **Test behavior.** Use `toBeOnTheScreen()`, `not.toBeOnTheScreen()`,
    `toBeEnabled()`, `toBeDisabled()`, and interaction assertions.
-7. **AAA layout.** Arrange, act, and assert blocks are separated by blank lines. One
+7. **AAA layout and naming.** Arrange, act, and assert blocks are separated by blank lines. One
    test is one user journey or business outcome; chained actions within it are fine.
+   Test names state the behavior and never use "should".
 8. **Test ID constants, never raw strings.** Every `getByTestId`, `findByTestId`, and
    `queryByTestId` uses a constant from the component's `ComponentName.testIds.ts`.
 9. **One data-completeness test per async data flow.** When a view loads data
