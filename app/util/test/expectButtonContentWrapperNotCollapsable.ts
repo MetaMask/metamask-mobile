@@ -1,5 +1,6 @@
-import { within } from '@testing-library/react-native';
-import type { ReactTestInstance } from 'react-test-renderer';
+import { screen, within } from '@testing-library/react-native';
+
+type TestElement = ReturnType<typeof screen.getByTestId>;
 
 /**
  * Asserts that the content wrapper of a design-system `Button` is rendered
@@ -16,11 +17,10 @@ import type { ReactTestInstance } from 'react-test-renderer';
  * @param label - The visible button label text.
  */
 export const expectButtonContentWrapperNotCollapsable = (
-  button: ReactTestInstance,
+  button: TestElement,
   label: string,
 ): void => {
-  let wrapper: ReactTestInstance | null =
-    within(button).getByText(label).parent;
+  let wrapper: TestElement | null = within(button).getByText(label).parent;
   while (wrapper && String(wrapper.type) !== 'View') {
     wrapper = wrapper.parent;
   }
