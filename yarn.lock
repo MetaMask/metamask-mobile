@@ -12418,9 +12418,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/utils@npm:@metamask-previews/utils@12.1.0-preview-45fb9d7":
-  version: 12.1.0-preview-45fb9d7
-  resolution: "@metamask-previews/utils@npm:12.1.0-preview-45fb9d7"
+"@metamask/utils@npm:@metamask-previews/utils@12.1.0-preview-1b822a27a":
+  version: 12.1.0-preview-1b822a27a
+  resolution: "@metamask-previews/utils@npm:12.1.0-preview-1b822a27a"
   dependencies:
     "@ethereumjs/tx": "npm:^5.4.0"
     "@metamask/byte-utils": "npm:^0.1.0"
@@ -12436,7 +12436,7 @@ __metadata:
     debug: "npm:^4.4.3"
     lodash: "npm:^4.18.1"
     semver: "npm:^7.8.6"
-  checksum: 10/6a490387863179d6bd5908e25df7744c8fd262e507de931371f373e9f02cbe2e6bda904e62a1e2ed553729540db396119122b0113488ead2570f191dd76cc287
+  checksum: 10/eb58298aebbfbfc36cfa7cfb4d99dd6d189232c2acd6bfa9368ac0c6f803fce5d9afdb07eef9a5d0097e09515dd18a9f09fcfea5c4a961195833229b2fe6cff6
   languageName: node
   linkType: hard
 
