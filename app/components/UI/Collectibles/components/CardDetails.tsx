@@ -29,6 +29,7 @@ import { View } from '../../primitives/View';
 import { rarityColors } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 
 type CardDetailsData = Pick<
   ApiCard,
@@ -343,7 +344,7 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
   const marketValue =
     card.insuredValue == null
       ? undefined
-      : formatCurrency(Number(card.insuredValue) / 1e6, 'USD');
+      : formatCurrency(usdFromBaseUnits(card.insuredValue), 'USD');
 
   return (
     <View className="items-center">

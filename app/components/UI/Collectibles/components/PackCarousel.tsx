@@ -35,11 +35,14 @@ import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
-import { usePopularPacks } from '../hooks/usePopularPacks';
+import { useHomePacks } from '../hooks/useHomePacks';
 import type { HomePack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectorCryptUrl } from '../Collectibles.constants';
+import {
+  collectorCryptUrl,
+  homeCarouselPacksLimit,
+} from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
 
 export const slotRatio = 0.62;
@@ -300,7 +303,10 @@ function PackCarouselContent({ packs }: Props) {
 }
 
 export function PackCarousel() {
-  const { data: packs } = usePopularPacks();
+  const { data: packs } = useHomePacks({
+    availableOnly: true,
+    limit: homeCarouselPacksLimit,
+  });
 
   if (!packs?.length) {
     return null;

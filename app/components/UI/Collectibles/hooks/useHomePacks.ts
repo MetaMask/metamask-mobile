@@ -1,9 +1,17 @@
 import { usePackTypes } from './collectibles-api/usePackTypes';
 import { featuredPackTypesRequest } from '../Collectibles.constants';
-import { homePackFrom } from '../utils/packTypes';
+import { homePackFrom, isPackAvailable } from '../utils/packTypes';
 
-export function useHomePacks() {
+interface Options {
+  availableOnly?: boolean;
+  limit?: number;
+}
+
+export function useHomePacks({ availableOnly = false, limit }: Options = {}) {
   const query = usePackTypes(featuredPackTypesRequest);
+  const items = availableOnly
+    ? query.data?.items.filter(isPackAvailable)
+    : query.data?.items;
 
-  return { ...query, data: query.data?.items.map(homePackFrom) };
+  return { ...query, data: items?.slice(0, limit).map(homePackFrom) };
 }

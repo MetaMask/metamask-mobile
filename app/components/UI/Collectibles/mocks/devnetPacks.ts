@@ -1,18 +1,11 @@
 import devnetFixture from '../services/clients/fixtures/devnet.json';
-import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
-
-export const devnetPacks = devnetFixture.catalogue.items;
+import { catalogPackFrom } from '../utils/packTypes';
 
 export function devnetPack(packType: string) {
-  const pack = devnetPacks.find(
-    (item) => item.pack.packType === packType,
-  )?.pack;
-  if (!pack) throw new Error(`Unknown devnet pack type: ${packType}`);
+  const item = devnetFixture.catalogue.items.find(
+    ({ pack }) => pack.packType === packType,
+  );
+  if (!item) throw new Error(`Unknown devnet pack type: ${packType}`);
 
-  return {
-    code: pack.packType,
-    name: pack.name,
-    category: pack.category,
-    priceUsd: usdFromBaseUnits(pack.price),
-  };
+  return catalogPackFrom(item);
 }

@@ -6024,7 +6024,6 @@
       "empty": "No packs available right now"
     },
     "carousel": {
-      "category_tier": "{{category}} · Tier {{tier}}",
       "powered_by": "Powered by",
       "provider": "Collector Crypt"
     },

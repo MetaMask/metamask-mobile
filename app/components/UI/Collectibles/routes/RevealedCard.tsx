@@ -37,6 +37,7 @@ import {
   type CollectiblesStackParamList,
 } from '../routeNames';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 
 export function RevealedCard() {
   const { style } = useTailwind();
@@ -76,7 +77,7 @@ export function RevealedCard() {
     offer?.status === 'available' &&
     offer.amount !== undefined &&
     isOfferActive()
-      ? formatCurrency(Number(offer.amount) / 1e6, 'USD')
+      ? formatCurrency(usdFromBaseUnits(offer.amount), 'USD')
       : undefined;
 
   const openBuyback = () => {
