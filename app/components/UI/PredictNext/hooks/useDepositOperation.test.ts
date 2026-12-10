@@ -29,6 +29,7 @@ jest.mock('../../../../core/Engine', () => ({
 
 const REPORTED = 'PredictFundingService:depositStatusReported';
 const REFRESH = 'PredictFundingService:refreshDepositStatus';
+const GET = 'PredictFundingService:getDeposit';
 const KALSHI = 'kalshi' as PredictVenueId;
 const POLYMARKET = 'polymarket' as PredictVenueId;
 const ADDRESS = '0x1111111111111111111111111111111111111111' as PredictHex;
@@ -73,8 +74,17 @@ describe('useDepositOperation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(useIsFocused).mockReturnValue(true);
-    messenger.call.mockReturnValue(Promise.resolve());
+    // The one-time read stays pending unless a test answers it.
+    messenger.call.mockImplementation(async (action: string) =>
+      action === GET ? new Promise(() => undefined) : undefined,
+    );
   });
+
+  const answerRead = (read: Promise<PredictDepositOperation>): void => {
+    messenger.call.mockImplementation(async (action: string) =>
+      action === GET ? read : undefined,
+    );
+  };
 
   it('starts from the submitted deposit', () => {
     const submitted = makeDeposit();
@@ -182,5 +192,49 @@ describe('useDepositOperation', () => {
       });
     });
     expect(refreshCalls()).toHaveLength(2);
+  });
+
+  it('reads the operation once after subscribing to catch a status reported before it', async () => {
+    answerRead(Promise.resolve(makeDeposit({ status: 'completed' })));
+
+    const { result } = renderHook(() =>
+      useDepositOperation(KALSHI, makeDeposit()),
+    );
+    await act(async () => undefined);
+
+    expect(messenger.call).toHaveBeenCalledWith(GET, KALSHI, 'op-1');
+    expect(
+      messenger.call.mock.calls.filter(([action]) => action === GET),
+    ).toHaveLength(1);
+    expect(result.current.status).toBe('completed');
+  });
+
+  it('ignores the read once unmounted, and a failed read', async () => {
+    let resolveRead: (deposit: PredictDepositOperation) => void = () =>
+      undefined;
+    answerRead(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }),
+    );
+    const { result, unmount } = renderHook(() =>
+      useDepositOperation(KALSHI, makeDeposit()),
+    );
+    unmount();
+    await act(async () => resolveRead(makeDeposit({ status: 'completed' })));
+    expect(result.current.status).toBe('processing');
+
+    answerRead(Promise.reject(new Error('offline')));
+    const second = renderHook(() => useDepositOperation(KALSHI, makeDeposit()));
+    await act(async () => undefined);
+    expect(second.result.current.status).toBe('processing');
+  });
+
+  it('does not read a deposit that is already final', () => {
+    renderHook(() =>
+      useDepositOperation(KALSHI, makeDeposit({ status: 'completed' })),
+    );
+
+    expect(messenger.call).not.toHaveBeenCalledWith(GET, KALSHI, 'op-1');
   });
 });

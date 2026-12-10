@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import Engine from '../../../../core/Engine';
 import type { PredictFundingServiceDepositStatusReportedEvent } from '../services/PredictFundingService';
@@ -16,6 +16,9 @@ const isOpenDeposit = (deposit: PredictDepositOperation): boolean =>
  * screen is focused, the service is asked to read open deposits again. No
  * polling here: the service owns it.
  *
+ * A status reported between submit and subscribe would be missed, so the
+ * hook also reads this operation once after subscribing.
+ *
  * Unlike `useDepositStatus`, this follows the given operation, not the
  * venue's primary deposit, and it keeps `completed` visible.
  */
@@ -26,6 +29,7 @@ export const useDepositOperation = (
   const isFocused = useIsFocused();
   const { operationId } = initial;
   const [deposit, setDeposit] = useState(initial);
+  const initialRef = useRef(initial);
 
   useEffect(() => {
     const listener = (
@@ -46,7 +50,23 @@ export const useDepositOperation = (
     } catch {
       // Ignore when the service is unavailable (for example on a non-Kalshi Venue).
     }
+    let isActive = true;
+    if (isOpenDeposit(initialRef.current)) {
+      try {
+        Engine.controllerMessenger
+          .call('PredictFundingService:getDeposit', venueId, operationId)
+          ?.then((read) => {
+            if (isActive && read.operationId === operationId) {
+              setDeposit(read);
+            }
+          })
+          .catch(() => undefined);
+      } catch {
+        // Ignore when the service is unavailable.
+      }
+    }
     return (): void => {
+      isActive = false;
       try {
         Engine.controllerMessenger.unsubscribe(
           'PredictFundingService:depositStatusReported',
