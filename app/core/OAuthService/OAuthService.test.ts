@@ -29,6 +29,7 @@ jest.mock('./OAuthLoginHandlers/constants', () => ({
   AuthServerUrl: 'https://auth.example.com',
   E2E_QA_MOCK_OAUTH_TOKEN_URL:
     'https://auth-service.uat-api.cx.metamask.io/api/v1/qa/mock/oauth/token',
+  AUTH_SERVER_MARKETING_OPT_IN_PATH: '/api/v1/oauth/marketing_opt_in_status',
   SupportedPlatforms: {
     Android: 'android',
     IOS: 'ios',
@@ -196,6 +197,8 @@ jest.mock('../Engine', () => ({
         nodeAuthTokens: [],
         isNewUser: false,
       })),
+      refreshAuthTokens: jest.fn().mockResolvedValue(undefined),
+      getAccessToken: jest.fn(),
       state: {
         accessToken: undefined,
         socialBackupsMetadata: [],
@@ -1384,5 +1387,273 @@ describe('OAuth login service', () => {
         authConnection: AuthConnection.Google,
       });
     });
+  });
+});
+
+describe('updateMarketingOptInStatus', () => {
+  const mockFetch = jest.fn();
+  const originalFetch = global.fetch;
+  const mockGetAccessToken = Engine.context.SeedlessOnboardingController
+    .getAccessToken as jest.Mock;
+  const mockRefreshAuthTokens = Engine.context.SeedlessOnboardingController
+    .refreshAuthTokens as jest.Mock;
+
+  beforeEach(() => {
+    global.fetch = mockFetch;
+    mockFetch.mockClear();
+    mockGetAccessToken.mockClear();
+    mockRefreshAuthTokens.mockClear();
+    mockGetAccessToken.mockImplementation(
+      async () => Engine.context.SeedlessOnboardingController.state.accessToken,
+    );
+    Engine.context.SeedlessOnboardingController.state = {
+      accessToken: undefined,
+      socialBackupsMetadata: [],
+      isSeedlessOnboardingUserAuthenticated: false,
+      migrationVersion: 0,
+    };
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('should successfully update marketing opt-in status to true', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+    });
+
+    await OAuthLoginService.updateMarketingOptInStatus(true);
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://auth.example.com/api/v1/oauth/marketing_opt_in_status',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${mockAccessToken}`,
+        },
+        body: JSON.stringify({ opt_in_status: true }),
+      },
+    );
+    expect(mockGetAccessToken).toHaveBeenCalled();
+    expect(mockRefreshAuthTokens).not.toHaveBeenCalled();
+  });
+
+  it('should successfully update marketing opt-in status to false', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+    });
+
+    await OAuthLoginService.updateMarketingOptInStatus(false);
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://auth.example.com/api/v1/oauth/marketing_opt_in_status',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${mockAccessToken}`,
+        },
+        body: JSON.stringify({ opt_in_status: false }),
+      },
+    );
+  });
+
+  it('should throw error when no access token is available', async () => {
+    Engine.context.SeedlessOnboardingController.state.accessToken = undefined;
+
+    await expect(
+      OAuthLoginService.updateMarketingOptInStatus(true),
+    ).rejects.toThrow('No access token found. User must be authenticated.');
+
+    expect(mockGetAccessToken).toHaveBeenCalled();
+    expect(mockRefreshAuthTokens).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('should throw error when API request fails with 400 status', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: jest.fn().mockResolvedValue({ message: 'Invalid request' }),
+    });
+
+    await expect(
+      OAuthLoginService.updateMarketingOptInStatus(true),
+    ).rejects.toThrow(
+      'Failed to update marketing opt-in status: 400 - Invalid request',
+    );
+  });
+
+  it('should throw error when API request fails with 401 status', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+      json: jest.fn().mockResolvedValue({ message: 'Token expired' }),
+    });
+
+    await expect(
+      OAuthLoginService.updateMarketingOptInStatus(false),
+    ).rejects.toThrow(
+      'Failed to update marketing opt-in status: 401 - Token expired',
+    );
+
+    expect(mockGetAccessToken).toHaveBeenCalledTimes(1);
+    expect(mockRefreshAuthTokens).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('should throw error when API request fails with 500 status', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      statusText: 'Internal Server Error',
+      json: jest.fn().mockResolvedValue({ message: 'Server error' }),
+    });
+
+    await expect(
+      OAuthLoginService.updateMarketingOptInStatus(true),
+    ).rejects.toThrow(
+      'Failed to update marketing opt-in status: 500 - Server error',
+    );
+  });
+
+  it('should handle API error without JSON response', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      statusText: 'Internal Server Error',
+      json: jest.fn().mockRejectedValue(new Error('Invalid JSON')),
+    });
+
+    await expect(
+      OAuthLoginService.updateMarketingOptInStatus(true),
+    ).rejects.toThrow(
+      'Failed to update marketing opt-in status: 500 - Internal Server Error',
+    );
+  });
+
+  it('should handle API error with empty JSON response', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 422,
+      statusText: 'Unprocessable Entity',
+      json: jest.fn().mockResolvedValue({}),
+    });
+
+    await expect(
+      OAuthLoginService.updateMarketingOptInStatus(false),
+    ).rejects.toThrow(
+      'Failed to update marketing opt-in status: 422 - Unprocessable Entity',
+    );
+  });
+
+  it('should handle network error during fetch', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockRejectedValueOnce(new Error('Network error'));
+
+    await expect(
+      OAuthLoginService.updateMarketingOptInStatus(true),
+    ).rejects.toThrow('Network error');
+  });
+
+  it('should use correct URL and headers for the API request', async () => {
+    const mockAccessToken = 'test-token-123';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+    });
+
+    await OAuthLoginService.updateMarketingOptInStatus(true);
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, options] = mockFetch.mock.calls[0];
+
+    expect(url).toBe(
+      'https://auth.example.com/api/v1/oauth/marketing_opt_in_status',
+    );
+    expect(options.method).toBe('POST');
+    expect(options.headers).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer test-token-123',
+    });
+    expect(options.body).toBe(JSON.stringify({ opt_in_status: true }));
+  });
+
+  it('should handle multiple consecutive calls correctly', async () => {
+    const mockAccessToken = 'mock-access-token';
+    Engine.context.SeedlessOnboardingController.state.accessToken =
+      mockAccessToken;
+
+    mockFetch
+      .mockResolvedValueOnce({ ok: true, status: 200 })
+      .mockResolvedValueOnce({ ok: true, status: 200 })
+      .mockResolvedValueOnce({ ok: true, status: 200 });
+
+    await OAuthLoginService.updateMarketingOptInStatus(true);
+    await OAuthLoginService.updateMarketingOptInStatus(false);
+    await OAuthLoginService.updateMarketingOptInStatus(true);
+
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      1,
+      expect.any(String),
+      expect.objectContaining({
+        body: JSON.stringify({ opt_in_status: true }),
+      }),
+    );
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      expect.any(String),
+      expect.objectContaining({
+        body: JSON.stringify({ opt_in_status: false }),
+      }),
+    );
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      3,
+      expect.any(String),
+      expect.objectContaining({
+        body: JSON.stringify({ opt_in_status: true }),
+      }),
+    );
   });
 });

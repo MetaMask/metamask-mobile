@@ -73,17 +73,20 @@ documenting authoring rules here. Shared agent index: [`../../AGENTS.md`](../../
   singleton binds to this build's messenger);
   `watchMarketingAttributionOnConsentChange` and
   `watchMarketingAttributionOnControllerConsent` mounted on the store's saga
-  middleware; real `security` / `engine` / `attribution` reducers
-- **Mocked:** `platformAdapter` (Segment/Braze);
+  middleware; real `security` / `engine` / `attribution` reducers; real
+  `OAuthService.updateMarketingOptInStatus`
+- **Mocked:** `platformAdapter` (Segment/Braze); `global fetch` (auth-server
+  marketing opt-in POST API);
   `AuthenticatedUserStorageService` messenger actions (`invalidateQueries`,
   `getMarketingConsent`, `putMarketingConsent`, `getNotificationPreferences`,
   `putNotificationPreferences`); `AuthenticationController:getState` and
   `KeyringController:getState`; the `app/core/Engine/Engine` module (+ its index
-  re-export) — `controllerMessenger`, `state`; the `app/store` singleton
-  (`getState` → this build's store); `app/util/analytics/analyticsId` (MMKV)
-- **Factory:** `await buildMarketingConsentHarness({ persistedControllerState?, persistedSecurityState?, remoteMarketingConsent?, isSignedIn?, isUnlocked? })`
-- **Returns:** `{ analyticsController, marketingConsentSyncService, controllerMessenger, rootMessenger, analytics, store, waitFor(condition, timeoutMs?), mocks: { platformAdapter, aus } }`
-- **Constants:** `HARNESS_ANALYTICS_ID` (UUIDv4)
+  re-export) — seedless `getAccessToken`, `controllerMessenger`, `state`; the
+  `app/store` singleton (`getState` → this build's store);
+  `app/util/analytics/analyticsId` (MMKV)
+- **Factory:** `await buildMarketingConsentHarness({ persistedControllerState?, persistedSecurityState?, remoteMarketingConsent?, isSignedIn?, isUnlocked?, seedlessAccessToken? })`
+- **Returns:** `{ analyticsController, marketingConsentSyncService, controllerMessenger, rootMessenger, analytics, oauthService, store, marketingOptInCalls(), setAuthServerResponse(override), waitFor(condition, timeoutMs?), mocks: { platformAdapter, aus, fetch, getAccessToken } }`
+- **Constants:** `HARNESS_ANALYTICS_ID` (UUIDv4), `HARNESS_SEEDLESS_ACCESS_TOKEN`, `AUTH_SERVER_MARKETING_OPT_IN_URL`
 - **Singleton handling:** the analytics singleton is re-required per build
   inside `jest.isolateModulesAsync`, so every build gets a fresh queue bound
   to its own messenger — no cross-test leak. The Engine → Redux mirror
