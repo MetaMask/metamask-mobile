@@ -333,8 +333,182 @@ describe('useNotificationStoragePreferences', () => {
     expect(queryCache).toEqual(initialPreferences);
     expect(mockSetQueryData).toHaveBeenLastCalledWith(
       [GET_ACTION],
-      initialPreferences,
+      expect.any(Function),
     );
+  });
+
+  it('keeps an in-flight write optimistic value visible when an overlapping write fails', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let rejectFirst: (err: Error) => void = () => undefined;
+    let resolveSecond: (saved: NotificationPreferences) => void = () =>
+      undefined;
+    const firstWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((resolve) => {
+      resolveSecond = resolve;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    await act(async () => {
+      firstPromise = result.current
+        .updateSectionChannel('perps', 'pushNotificationsEnabled', false)
+        .catch(() => undefined);
+    });
+    await act(async () => {
+      secondPromise = result.current.updateSectionChannel(
+        'marketing',
+        'inAppNotificationsEnabled',
+        true,
+      );
+    });
+
+    expect(mockUpdateNotificationPreferences).toHaveBeenCalledTimes(2);
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(false);
+    expect(queryCache?.marketing.inAppNotificationsEnabled).toBe(true);
+
+    await act(async () => {
+      rejectFirst(new Error('network down'));
+      await firstPromise;
+    });
+
+    expect(queryCache?.marketing.inAppNotificationsEnabled).toBe(true);
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+
+    const savedAfterSecond = buildPreferences({
+      marketing: {
+        inAppNotificationsEnabled: true,
+        pushNotificationsEnabled: false,
+      },
+    });
+    await act(async () => {
+      resolveSecond(savedAfterSecond);
+      await secondPromise;
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: [GET_ACTION],
+    });
+  });
+
+  it('reverts only the failed write changed fields when no other write is pending', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let rejectFirst: (err: Error) => void = () => undefined;
+    let resolveSecond: (saved: NotificationPreferences) => void = () =>
+      undefined;
+    const firstWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((resolve) => {
+      resolveSecond = resolve;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    await act(async () => {
+      firstPromise = result.current
+        .updateSectionChannel('perps', 'pushNotificationsEnabled', false)
+        .catch(() => undefined);
+    });
+    await act(async () => {
+      secondPromise = result.current.updateSectionChannel(
+        'perps',
+        'inAppNotificationsEnabled',
+        false,
+      );
+    });
+
+    expect(mockUpdateNotificationPreferences).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveSecond(
+        buildPreferences({
+          perps: {
+            inAppNotificationsEnabled: false,
+            pushNotificationsEnabled: false,
+          },
+        }),
+      );
+      await secondPromise;
+    });
+
+    await act(async () => {
+      rejectFirst(new Error('network down'));
+      await firstPromise;
+    });
+
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(true);
+    expect(queryCache?.perps.inAppNotificationsEnabled).toBe(false);
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: [GET_ACTION],
+    });
+  });
+
+  it('does not revert a field if a newer write already changed it in cache', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let rejectFirst: (err: Error) => void = () => undefined;
+    let resolveSecond: (saved: NotificationPreferences) => void = () =>
+      undefined;
+    const firstWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((resolve) => {
+      resolveSecond = resolve;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    await act(async () => {
+      firstPromise = result.current
+        .updateSectionChannel('perps', 'pushNotificationsEnabled', false)
+        .catch(() => undefined);
+    });
+    await act(async () => {
+      secondPromise = result.current.updateSectionChannel(
+        'perps',
+        'pushNotificationsEnabled',
+        true,
+      );
+    });
+
+    expect(mockUpdateNotificationPreferences).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveSecond(initialPreferences);
+      await secondPromise;
+    });
+
+    await act(async () => {
+      rejectFirst(new Error('network down'));
+      await firstPromise;
+    });
+
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(true);
   });
 
   it('awaits cancelQueries before applying the optimistic cache update', async () => {
