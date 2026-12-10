@@ -194,10 +194,8 @@ export const paysPlan = (
  * offers Cancel. A caller that still holds the deposit keeps it when this
  * answers false, so it can cancel it again. */
 export const cancelQuietly = async (
-  deps: {
+  deps: Pick<DepositWorkflowDeps, 'logError' | 'getTransactions'> & {
     funding: Pick<DepositFunding, 'getDeposit' | 'cancelDeposit'>;
-    logError: DepositWorkflowDeps['logError'];
-    getTransactions?: DepositWorkflowDeps['getTransactions'];
   },
   deposit: PredictDepositOperation,
   beforeCancel?: (latest: PredictDepositOperation) => boolean,

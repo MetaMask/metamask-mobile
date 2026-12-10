@@ -80,10 +80,12 @@ const parseFunding = (value: unknown): PredictVenueCatalog['funding'] => {
   const { minimumAmount, amountCurrency, amountDecimals } = value.deposit;
   if (
     !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,6})?$/u.test(minimumAmount) ||
-    !/[1-9]/u.test(minimumAmount) ||
-    (minimumAmount.split('.')[1]?.replace(/0+$/u, '').length ?? 0) >
-      amountDecimals
+    !/[1-9]/u.test(minimumAmount)
   ) {
+    return undefined;
+  }
+  const [, fraction = ''] = minimumAmount.split('.');
+  if (/[1-9]/u.test(fraction.slice(amountDecimals))) {
     return undefined;
   }
   return { deposit: { minimumAmount, amountCurrency, amountDecimals } };

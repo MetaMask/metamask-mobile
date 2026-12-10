@@ -47,6 +47,15 @@ describe('parsePredictVenueCatalog', () => {
       false,
     ],
     [
+      { minimumAmount: '2.120000', amountCurrency: 'USD', amountDecimals: 2 },
+      true,
+    ],
+    [
+      { minimumAmount: '2.120001', amountCurrency: 'USD', amountDecimals: 2 },
+      false,
+    ],
+    [{ minimumAmount: '2.00', amountCurrency: 'USD', amountDecimals: 0 }, true],
+    [
       { minimumAmount: '2.12', amountCurrency: 'USDC', amountDecimals: 2 },
       false,
     ],
