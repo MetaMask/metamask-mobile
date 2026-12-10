@@ -494,8 +494,10 @@ const AccountsMenu = () => {
           </Box>
         </Box>
 
-        {/* Full-width divider below the account selector */}
-        <SectionDivider marginVertical={0} className="my-5" />
+        {/* Full-width divider below the account selector: 20px padding above and below */}
+        <Box style={tw.style('py-5')}>
+          <SectionDivider marginVertical={0} />
+        </Box>
 
         {/* MetaMask Orange membership promo card — hidden for existing members */}
         {showOrangeEntry && !isOrangeMember ? (
@@ -603,21 +605,18 @@ const AccountsMenu = () => {
         <View style={tw.style('flex-1')} />
         <Box style={tw.style({ paddingBottom: safeAreaBottom + 8 })}>
           <ActionListItem
-            startAccessory={<Icon name={IconName.Setting} size={IconSize.Lg} />}
             label={strings('accounts_menu.settings')}
             onPress={onPressSettings}
             testID={AccountsMenuSelectorsIDs.SETTINGS}
           />
 
           <ActionListItem
-            startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
             label={'Help & Support'}
             onPress={onPressSupport}
             testID={AccountsMenuSelectorsIDs.SUPPORT}
           />
 
           <ActionListItem
-            startAccessory={<Icon name={IconName.Lock} size={IconSize.Lg} />}
             label={strings('accounts_menu.log_out')}
             onPress={onPressLogOut}
             testID={AccountsMenuSelectorsIDs.LOCK}
