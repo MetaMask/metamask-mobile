@@ -139,9 +139,6 @@
   "app/component-library/components-temp/MultichainAccounts/MultichainAddressRow/MultichainAddressRow.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
-    },
-    "typescript/unbound-method": {
-      "count": 1
     }
   },
   "app/component-library/components-temp/MultichainAccounts/test-utils.ts": {
