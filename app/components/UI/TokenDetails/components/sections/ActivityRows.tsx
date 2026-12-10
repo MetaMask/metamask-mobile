@@ -18,6 +18,7 @@ import { strings } from '../../../../../../locales/i18n';
 import {
   getGroupedActivityListItemKey,
   groupActivityListItems,
+  preferLocalOrApiActivityItem,
   type ActivityListItem,
   type GroupedActivityListItem,
 } from '../../../../../util/activity-adapters';
@@ -45,9 +46,9 @@ export const DEFAULT_INITIAL_VISIBLE_ROWS = 3;
 export const ACTIVITY_EXPAND_STEP_ROWS = 5;
 
 interface UseGroupedTokenActivityParams {
-  transactions: TransactionMeta[];
-  submittedTxs: TransactionMeta[];
-  confirmedTxs: TransactionMeta[];
+  transactions: TransactionWithImportTime[];
+  submittedTxs: TransactionWithImportTime[];
+  confirmedTxs: TransactionWithImportTime[];
   assetSymbol: string;
   chainId?: Hex;
   caipAssetId?: CaipAssetType;
@@ -148,20 +149,29 @@ function useGroupedTokenActivity({
       (entry) => entry.activityItem,
     );
 
-    const localTypeByHash = new Map(
-      localActivityItemsFromTxs.flatMap((i) =>
-        i.hash ? [[i.hash.toLowerCase(), i.type]] : [],
+    const localEntryByHash = new Map(
+      visibleLocalActivity.flatMap((entry) =>
+        entry.activityItem.hash
+          ? [[entry.activityItem.hash.toLowerCase(), entry]]
+          : [],
       ),
     );
-    const apiItems = tokenApiItems.filter((api) => {
-      const localType = api.hash
-        ? localTypeByHash.get(api.hash.toLowerCase())
+    const apiItems = tokenApiItems.flatMap((apiItem) => {
+      const local = apiItem.hash
+        ? localEntryByHash.get(apiItem.hash.toLowerCase())
         : undefined;
-      return (
-        !localType ||
-        localType === api.type ||
-        localType === 'contractInteraction'
+      if (!local) {
+        return [apiItem];
+      }
+      // Only the local row draws the account-import divider.
+      if (local.transaction.insertImportTime) {
+        return [];
+      }
+      const preferred = preferLocalOrApiActivityItem(
+        local.activityItem,
+        apiItem,
       );
+      return preferred === local.activityItem ? [] : [preferred];
     });
 
     const mergedActivityItems = mergeActivityItems(

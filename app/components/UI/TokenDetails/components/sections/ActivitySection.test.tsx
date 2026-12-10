@@ -116,6 +116,7 @@ jest.mock('../../../Transactions/AssetDetailsActivityListItem.utils', () => ({
     type: 'transaction',
     hash: transaction.id,
     status: transaction.status,
+    data: {},
   }),
 }));
 
@@ -986,6 +987,81 @@ describe('ActivitySection', () => {
       expect.objectContaining({ assetSymbol: 'ETH' }),
     );
     mapperSpy.mockRestore();
+  });
+
+  it('keeps the local spending cap row when the API copy has no cap amount', () => {
+    const capToken = { assetId: 'eip155:1/erc20:0xabc', decimals: 18 };
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({ transactions: [makeTransaction('0xCap', 60)] }),
+    );
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: {
+        pages: [
+          {
+            data: [
+              {
+                ...apiReceive('0xCap'),
+                type: 'approveSpendingCap',
+                data: { from: '0x123', to: '0xSpender', token: capToken },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const mapperSpy = jest
+      .spyOn(
+        jest.requireMock(
+          '../../../Transactions/AssetDetailsActivityListItem.utils',
+        ),
+        'mapTransactionToActivityItem',
+      )
+      .mockReturnValue({
+        chainId: 'eip155:1',
+        timestamp: NOW * 1000,
+        type: 'approveSpendingCap',
+        hash: '0xCap',
+        status: 'confirmed',
+        data: {
+          from: '0x123',
+          to: '0xSpender',
+          token: { ...capToken, amount: '100' },
+        },
+      });
+
+    const { getByTestId, queryByTestId } = render(
+      <ActivitySection token={token} />,
+    );
+
+    expect(getByTestId('mock-activity-item-0xCap')).toBeOnTheScreen();
+    expect(queryByTestId('mock-api-activity-item-0xCap')).not.toBeOnTheScreen();
+    mapperSpy.mockRestore();
+  });
+
+  it('keeps the local row that draws the account import divider', () => {
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({
+        transactions: [
+          { ...makeTransaction('0xImport', 60), insertImportTime: true },
+        ],
+      }),
+    );
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: {
+        pages: [{ data: [{ ...apiReceive('0xImport'), type: 'transaction' }] }],
+      },
+    });
+
+    const { getByTestId, queryByTestId } = render(
+      <ActivitySection token={token} />,
+    );
+
+    expect(getByTestId('mock-activity-item-0xImport')).toBeOnTheScreen();
+    expect(
+      queryByTestId('mock-api-activity-item-0xImport'),
+    ).not.toBeOnTheScreen();
   });
 
   it('fills the first screen again after an account switch', () => {
