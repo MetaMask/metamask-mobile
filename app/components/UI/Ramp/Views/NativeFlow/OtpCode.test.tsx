@@ -559,6 +559,7 @@ describe('V2OtpCode', () => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
         nativeFlowError: 'deposit.buildQuote.unexpectedError',
+        nativeFlowErrorCode: 'UNKNOWN',
       });
     });
 
@@ -649,6 +650,7 @@ describe('V2OtpCode', () => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
         nativeFlowError: 'deposit.buildQuote.unexpectedError',
+        nativeFlowErrorCode: 'UNKNOWN',
       });
     });
     expect(mockGetBuyQuote).not.toHaveBeenCalled();
@@ -689,6 +691,7 @@ describe('V2OtpCode', () => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
         nativeFlowError: 'deposit.buildQuote.unexpectedError',
+        nativeFlowErrorCode: 'UNKNOWN',
       });
     });
     expect(mockGetBuyQuote).not.toHaveBeenCalled();
@@ -721,6 +724,7 @@ describe('V2OtpCode', () => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
         nativeFlowError: 'deposit.buildQuote.unexpectedError',
+        nativeFlowErrorCode: 'UNKNOWN',
       });
     });
     expect(mockGetBuyQuote).not.toHaveBeenCalled();
@@ -760,6 +764,7 @@ describe('V2OtpCode', () => {
       expect(mockNavigate).toHaveBeenCalledWith('RampHeadlessHost', {
         headlessSessionId: 'headless-buy-abc',
         nativeFlowError: 'deposit.buildQuote.unexpectedError',
+        nativeFlowErrorCode: 'UNKNOWN',
       });
     });
     expect(mockGetBuyQuote).not.toHaveBeenCalled();

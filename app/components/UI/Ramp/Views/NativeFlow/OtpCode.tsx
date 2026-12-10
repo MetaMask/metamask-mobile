@@ -371,6 +371,7 @@ const V2OtpCode = () => {
           navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
             headlessSessionId,
             nativeFlowError: strings('deposit.buildQuote.unexpectedError'),
+            nativeFlowErrorCode: 'UNKNOWN',
           });
         } else {
           navigation.navigate(Routes.RAMP.AMOUNT_INPUT);
