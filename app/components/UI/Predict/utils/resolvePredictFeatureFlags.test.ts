@@ -382,6 +382,55 @@ describe('resolvePredictFeatureFlags', () => {
 
       expect(result.isMembershipFeeWaiverEnabled).toBe(false);
     });
+
+    it('returns true when the remote JSON flag has enabled set to true', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: {
+            enabled: true,
+          },
+        },
+      });
+
+      expect(result.isMembershipFeeWaiverEnabled).toBe(true);
+    });
+
+    it('returns false when the remote JSON flag has enabled set to false', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: {
+            enabled: false,
+          },
+        },
+      });
+
+      expect(result.isMembershipFeeWaiverEnabled).toBe(false);
+    });
+
+    it('unwraps a progressive rollout wrapper for the remote JSON flag', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: {
+            name: 'rollout',
+            value: {
+              enabled: true,
+            },
+          },
+        },
+      });
+
+      expect(result.isMembershipFeeWaiverEnabled).toBe(true);
+    });
+
+    it('returns false when the remote flag value is malformed', () => {
+      const result = resolvePredictFeatureFlags({
+        remoteFeatureFlags: {
+          predictSubscriptionFeeWaiverEnabled: 'false',
+        },
+      });
+
+      expect(result.isMembershipFeeWaiverEnabled).toBe(false);
+    });
   });
 
   describe('predictWimbledonTab', () => {
