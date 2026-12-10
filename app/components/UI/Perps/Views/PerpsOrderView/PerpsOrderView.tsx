@@ -129,6 +129,7 @@ import {
 import {
   PERPS_ANALYTICS_PREVIOUS_LEVERAGE,
   PERPS_ANALYTICS_SIZE_UNIT,
+  PERPS_TRADE_ON_INTERACTION,
 } from '../../constants/perpsAnalytics';
 import {
   resolveShownPerpsSizeDenomination,
@@ -771,7 +772,19 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       providerId: otherVenueProviderId,
       defaultMaxLeverage: otherVenueMaxLeverage,
     });
-  }, [navigation, otherVenueMaxLeverage, otherVenueProviderId]);
+    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+        PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
+      [PERPS_EVENT_PROPERTY.PROVIDER]: otherVenueProviderId,
+      [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
+    });
+  }, [
+    navigation,
+    orderForm.asset,
+    otherVenueMaxLeverage,
+    otherVenueProviderId,
+    track,
+  ]);
   const exchangePrompt = useMemo(
     () =>
       isMultiProviderEnabled &&

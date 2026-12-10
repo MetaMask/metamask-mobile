@@ -86,7 +86,10 @@ import {
 } from '../../utils/formatUtils';
 import { resetPerpsCufTraceForTests } from '../../utils/perpsCufTrace';
 import { MembershipVipBadgeSelectorsIDs } from '../../../shared/MembershipVipBadge/MembershipVipBadge';
-import { PERPS_ANALYTICS_SIZE_UNIT } from '../../constants/perpsAnalytics';
+import {
+  PERPS_ANALYTICS_SIZE_UNIT,
+  PERPS_TRADE_ON_INTERACTION,
+} from '../../constants/perpsAnalytics';
 import { KeypadTestIds } from '../../../../Base/Keypad/Keypad.testIds';
 
 const GRANT_FEE_QUOTE = {
@@ -3824,29 +3827,46 @@ describe('leverage exchange prompt', () => {
 
     it('suggests Lighter at the HyperLiquid max and switches the order to it', async () => {
       installMarkets(20, 50);
-      await openLeverageAtMax(20);
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      try {
+        await openLeverageAtMax(20);
 
-      expect(
-        await screen.findByText(
-          strings('perps.leverage_exchange_prompt.message', {
-            current: 20,
-            other: 'Lighter',
-            higher: 50,
+        expect(
+          await screen.findByText(
+            strings('perps.leverage_exchange_prompt.message', {
+              current: 20,
+              other: 'Lighter',
+              higher: 50,
+            }),
+            { exact: false },
+          ),
+        ).toBeOnTheScreen();
+
+        fireEvent.press(
+          screen.getByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH),
+        );
+
+        expect(
+          await screen.findByTestId(getPerpsLeveragePickerItemTestId(50)),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(
+            PerpsLeverageExchangePromptSelectorsIDs.CONTAINER,
+          ),
+        ).not.toBeOnTheScreen();
+
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              interaction_type: PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
+              provider: 'lighter',
+              asset: 'ETH',
+            }),
           }),
-          { exact: false },
-        ),
-      ).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH),
-      );
-
-      expect(
-        await screen.findByTestId(getPerpsLeveragePickerItemTestId(50)),
-      ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
-      ).not.toBeOnTheScreen();
+        );
+      } finally {
+        trackEventSpy.mockRestore();
+      }
     });
 
     it('does not suggest an exchange that does not go higher', async () => {
