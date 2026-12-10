@@ -35,10 +35,11 @@ import PerpsOrderTypeBottomSheet from '../components/PerpsOrderTypeBottomSheet/P
 import PerpsQuoteExpiredModal from '../components/PerpsQuoteExpiredModal/PerpsQuoteExpiredModal';
 import PerpsSelectOrderTypeView from './PerpsSelectOrderTypeView/PerpsSelectOrderTypeView';
 import { installPerpsViewControllerMocks } from '../__mocks__/perpsViewControllerMocks';
+import { withLighterBuildEnabled } from '../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 
 describe('Order Lifecycle & Funds Flow', () => {
   const originalEnvironment = process.env.METAMASK_ENVIRONMENT;
-  const originalLighterOverride = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
+  withLighterBuildEnabled();
   let ORDER_TYPE_TITLE: string;
   let ORDER_TYPE_MARKET: string;
   let ORDER_TYPE_LIMIT: string;
@@ -53,7 +54,6 @@ describe('Order Lifecycle & Funds Flow', () => {
     jest.clearAllMocks();
     installPerpsViewControllerMocks();
     process.env.METAMASK_ENVIRONMENT = 'dev';
-    process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
   });
 
   afterEach(() => {
@@ -61,11 +61,6 @@ describe('Order Lifecycle & Funds Flow', () => {
       delete process.env.METAMASK_ENVIRONMENT;
     } else {
       process.env.METAMASK_ENVIRONMENT = originalEnvironment;
-    }
-    if (originalLighterOverride === undefined) {
-      delete process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
-    } else {
-      process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = originalLighterOverride;
     }
   });
 
