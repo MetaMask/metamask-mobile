@@ -15,6 +15,7 @@ import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { ArtworkFallback } from './ArtworkFallback';
+import { CardRarityGlow } from './CardRarityGlow';
 
 interface Props {
   card: CollectiblesCard;
@@ -28,10 +29,13 @@ export function CardTile({ card, buybackLabel }: Props) {
 
   const imageUrl = card.thumbnailUrl ?? card.imageUrl;
   const name = card.name ?? strings('collectibles.revealed_card.unnamed');
+  const subtitle = [card.year, card.set].filter(Boolean).join(' ');
+  const grading = [card.gradingCompany, card.grade].filter(Boolean).join(' ');
   const value =
     card.insuredValue == null
       ? strings('collectibles.collection.no_value')
       : formatCurrency(usdFromBaseUnits(card.insuredValue), 'USD');
+  const valueLine = [value, grading].filter(Boolean).join(' · ');
 
   return (
     <Pressable
@@ -44,35 +48,43 @@ export function CardTile({ card, buybackLabel }: Props) {
       pressedClassName="opacity-70"
       testID={collectiblesTestIds.collectionTile(card.cardId)}
     >
-      <View className="overflow-hidden rounded-xl bg-muted p-2">
-        {imageUrl && failedImageUrl !== imageUrl ? (
-          <Image
-            source={{ uri: imageUrl }}
-            contentFit="contain"
-            className="h-56 w-full rounded-lg"
-            onError={() => setFailedImageUrl(imageUrl)}
-            testID={collectiblesTestIds.collectionTileArt(card.cardId)}
-          />
-        ) : (
-          <ArtworkFallback
-            className="h-56 w-full rounded-lg"
-            testID={collectiblesTestIds.collectionTileArtFallback(card.cardId)}
-          />
-        )}
-        {buybackLabel ? (
-          <View
-            className="absolute left-2 top-2"
-            testID={collectiblesTestIds.collectionBuyback(card.cardId)}
-          >
-            <CapsuleGlass className="h-6 px-2">
-              <Text variant={TextVariant.BodyXs} fontWeight={FontWeight.Medium}>
-                {buybackLabel}
-              </Text>
-            </CapsuleGlass>
-          </View>
-        ) : null}
+      <View className="overflow-hidden rounded-xl border border-muted bg-default">
+        {card.rarity ? <CardRarityGlow rarity={card.rarity} /> : null}
+        <View className="p-2">
+          {imageUrl && failedImageUrl !== imageUrl ? (
+            <Image
+              source={{ uri: imageUrl }}
+              contentFit="contain"
+              className="h-56 w-full rounded-lg"
+              onError={() => setFailedImageUrl(imageUrl)}
+              testID={collectiblesTestIds.collectionTileArt(card.cardId)}
+            />
+          ) : (
+            <ArtworkFallback
+              className="h-56 w-full rounded-lg"
+              testID={collectiblesTestIds.collectionTileArtFallback(
+                card.cardId,
+              )}
+            />
+          )}
+          {buybackLabel ? (
+            <View
+              className="absolute left-2 top-2"
+              testID={collectiblesTestIds.collectionBuyback(card.cardId)}
+            >
+              <CapsuleGlass className="h-6 px-2">
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                >
+                  {buybackLabel}
+                </Text>
+              </CapsuleGlass>
+            </View>
+          ) : null}
+        </View>
       </View>
-      <View>
+      <View className="gap-0.5">
         <Text
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
@@ -80,8 +92,21 @@ export function CardTile({ card, buybackLabel }: Props) {
         >
           {name}
         </Text>
-        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-          {value}
+        {subtitle ? (
+          <Text
+            variant={TextVariant.BodyXs}
+            color={TextColor.TextAlternative}
+            numberOfLines={1}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
+        <Text
+          variant={TextVariant.BodyXs}
+          fontWeight={FontWeight.Bold}
+          numberOfLines={1}
+        >
+          {valueLine}
         </Text>
       </View>
     </Pressable>

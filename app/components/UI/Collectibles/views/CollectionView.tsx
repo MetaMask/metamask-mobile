@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FlashList } from '@shopify/flash-list';
 import {
   ButtonIcon,
-  FontWeight,
+  FontFamily,
   IconName,
   TabEmptyState,
   Text,
@@ -19,7 +19,7 @@ import type { CollectiblesTab } from '../routeNames';
 import type { CollectiblesCard } from '../types/collectibles';
 import { useCollectionCards } from '../hooks/useCollectionCards';
 import { useAnnounce } from '../hooks/useAnnounce';
-import { useNow } from '../hooks/useNow';
+import { useCurrentTime } from '../hooks/useCurrentTime';
 import {
   getBuybackLabel,
   getCollectionValue,
@@ -64,7 +64,7 @@ export function CollectionView({ jumpTo }: Props) {
     isError,
   } = useCollectionCards();
 
-  const now = useNow(minuteMs);
+  const now = useCurrentTime(minuteMs);
 
   const [query, setQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
@@ -104,21 +104,7 @@ export function CollectionView({ jumpTo }: Props) {
     </View>
   );
 
-  function renderCards() {
-    if (visibleCards.length) {
-      return (
-        <FlashList
-          data={visibleCards}
-          numColumns={2}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          extraData={now}
-          contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
-          testID={collectiblesTestIds.collectionGrid}
-        />
-      );
-    }
-
+  function renderEmpty() {
     if (cards?.length) {
       return (
         <TabEmptyState
@@ -154,22 +140,19 @@ export function CollectionView({ jumpTo }: Props) {
     return <CollectionSkeleton />;
   }
 
-  return (
-    <View className="flex-1 pt-4" testID={collectiblesTestIds.collectionView}>
-      <View className="gap-1 px-4">
-        <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-          {strings('collectibles.collection.value_label')}
-        </Text>
+  const header = (
+    <View className="px-2 pt-2">
+      <View>
         <Text
-          variant={TextVariant.DisplayMd}
-          fontWeight={FontWeight.Bold}
+          variant={TextVariant.DisplayXl}
+          fontFamily={FontFamily.Hero}
           testID={collectiblesTestIds.collectionValue}
         >
           {value}
         </Text>
       </View>
 
-      <View className="flex-row items-center gap-2 px-4 pt-4">
+      <View className="flex-row items-center gap-2 pt-4">
         <View className="min-w-0 flex-1">
           <TextFieldSearch
             value={query}
@@ -184,7 +167,7 @@ export function CollectionView({ jumpTo }: Props) {
       </View>
 
       {heldCategories.length > 0 ? (
-        <View className="flex-row items-center gap-2 px-4 pt-2">
+        <View className="flex-row items-center gap-2 pt-3">
           <View className="min-w-0 flex-1">
             <PackCategoryFilter
               categories={heldCategories}
@@ -196,9 +179,9 @@ export function CollectionView({ jumpTo }: Props) {
         </View>
       ) : null}
 
-      <View className="px-4 pt-2">
+      <View className="py-3">
         <Text
-          variant={TextVariant.BodyXs}
+          variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
           testID={collectiblesTestIds.collectionFilterSortLine}
         >
@@ -211,8 +194,22 @@ export function CollectionView({ jumpTo }: Props) {
           })}
         </Text>
       </View>
+    </View>
+  );
 
-      {renderCards()}
+  return (
+    <View className="flex-1" testID={collectiblesTestIds.collectionView}>
+      <FlashList
+        data={visibleCards}
+        numColumns={2}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        extraData={now}
+        ListHeaderComponent={header}
+        ListEmptyComponent={renderEmpty()}
+        contentContainerStyle={tw.style('px-2 pb-6 pt-2')}
+        testID={collectiblesTestIds.collectionGrid}
+      />
     </View>
   );
 }
