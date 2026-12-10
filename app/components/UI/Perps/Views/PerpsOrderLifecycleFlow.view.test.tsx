@@ -7,10 +7,10 @@
  * provider, choosing order type, reviewing quote details, handling quote
  * expiration, and adjusting margin on a position.
  *
- * Components covered: PerpsClosePositionView, PerpsOrderBookView,
+ * Components covered: PerpsOrderBookView,
  * PerpsOrderDetailsView, PerpsHeroCardView, PerpsWithdrawView,
  * PerpsOrderTypeBottomSheet,
- * PerpsQuoteExpiredModal, PerpsAdjustMarginView,
+ * PerpsQuoteExpiredModal,
  * PerpsTransactionsView, PerpsSelectOrderTypeView
  */
 import '../../../../../tests/component-view/mocks';
@@ -19,26 +19,20 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import {
-  renderPerpsClosePositionView,
   renderPerpsOrderBookView,
   renderPerpsOrderDetailsView,
   renderPerpsHeroCardView,
   renderPerpsWithdrawView,
   renderPerpsView,
   renderPerpsTransactionsView,
-  defaultPositionForViews,
 } from '../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
-  PerpsOrderHeaderSelectorsIDs,
   PerpsOrderBookViewSelectorsIDs,
   PerpsHeroCardViewSelectorsIDs,
   PerpsWithdrawViewSelectorsIDs,
-  PerpsClosePositionViewSelectorsIDs,
-  PerpsAmountDisplaySelectorsIDs,
 } from '../Perps.testIds';
 import PerpsOrderTypeBottomSheet from '../components/PerpsOrderTypeBottomSheet/PerpsOrderTypeBottomSheet';
 import PerpsQuoteExpiredModal from '../components/PerpsQuoteExpiredModal/PerpsQuoteExpiredModal';
-import PerpsAdjustMarginView from './PerpsAdjustMarginView/PerpsAdjustMarginView';
 import PerpsSelectOrderTypeView from './PerpsSelectOrderTypeView/PerpsSelectOrderTypeView';
 
 describe('Order Lifecycle & Funds Flow', () => {
@@ -47,15 +41,11 @@ describe('Order Lifecycle & Funds Flow', () => {
   let ORDER_TYPE_TITLE: string;
   let ORDER_TYPE_MARKET: string;
   let ORDER_TYPE_LIMIT: string;
-  let DONE_BUTTON: string;
-  let LIQUIDATION_PRICE: string;
 
   beforeAll(() => {
     ORDER_TYPE_TITLE = strings('perps.order.type.title');
     ORDER_TYPE_MARKET = strings('perps.order.type.market.title');
     ORDER_TYPE_LIMIT = strings('perps.order.type.limit.title');
-    DONE_BUTTON = strings('perps.deposit.done_button');
-    LIQUIDATION_PRICE = strings('perps.adjust_margin.liquidation_price');
   });
 
   beforeEach(() => {
@@ -77,28 +67,8 @@ describe('Order Lifecycle & Funds Flow', () => {
     }
   });
 
-  it('trader closes position, reviews order book, checks order details, views PnL, withdraws, and opens provider selection', async () => {
-    // ── PHASE 1: Close position — toggle display and interact with buttons ─
-    renderPerpsClosePositionView();
-    expect(
-      await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.HEADER),
-    ).toBeOnTheScreen();
-    // Trader presses the display toggle button to switch USD/token view
-    const displayToggle = screen.queryByTestId(
-      PerpsClosePositionViewSelectorsIDs.DISPLAY_TOGGLE_BUTTON,
-    );
-    if (displayToggle) {
-      fireEvent.press(displayToggle);
-    }
-    // Trader presses the fees tooltip to learn about fees
-    const feesTooltip = screen.queryByTestId(
-      PerpsClosePositionViewSelectorsIDs.FEES_TOOLTIP_BUTTON,
-    );
-    if (feesTooltip) {
-      fireEvent.press(feesTooltip);
-    }
-
-    // ── PHASE 2: Order book ──────────────────────────────────────────────
+  it('trader reviews order book, checks order details, views PnL, withdraws, and opens provider selection', async () => {
+    // ── PHASE 1: Order book ──────────────────────────────────────────────
     await act(async () => {
       cleanup();
     });
@@ -225,101 +195,6 @@ describe('Order Lifecycle & Funds Flow', () => {
     );
     expect(getNewQuoteButton).toBeOnTheScreen();
     fireEvent.press(getNewQuoteButton);
-
-    // ── PHASE 9: Adjust margin — add mode with keypad interaction ───────
-    await act(async () => {
-      cleanup();
-    });
-    renderPerpsView(
-      PerpsAdjustMarginView as unknown as React.ComponentType,
-      Routes.PERPS.ADJUST_MARGIN,
-      {
-        initialParams: {
-          position: defaultPositionForViews,
-          mode: 'add',
-        },
-        streamOverrides: { positions: [defaultPositionForViews] },
-      },
-    );
-    const addMarginElements = await screen.findAllByText(
-      strings('perps.adjust_margin.add_margin'),
-    );
-    expect(addMarginElements.length).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getByText(strings('perps.adjust_margin.margin_in_position')),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText(strings('perps.adjust_margin.margin_available_to_add')),
-    ).toBeOnTheScreen();
-    expect(screen.getByText(LIQUIDATION_PRICE)).toBeOnTheScreen();
-    expect(
-      screen.getByText(strings('perps.adjust_margin.liquidation_distance')),
-    ).toBeOnTheScreen();
-
-    // Trader taps the amount display → keypad section appears
-    const amountDisplay = screen.getByTestId(
-      PerpsAmountDisplaySelectorsIDs.CONTAINER,
-    );
-    fireEvent.press(amountDisplay);
-    expect(screen.getByText(DONE_BUTTON)).toBeOnTheScreen();
-    expect(screen.getByText('25%')).toBeOnTheScreen();
-    expect(screen.getByText('50%')).toBeOnTheScreen();
-
-    // Trader presses 25% — amount updates
-    fireEvent.press(screen.getByText('25%'));
-
-    // Trader presses Done — exits keypad mode
-    fireEvent.press(screen.getByText(DONE_BUTTON));
-
-    // ── PHASE 11: Adjust margin — remove mode with interactions ──────────
-    await act(async () => {
-      cleanup();
-    });
-    // Extra margin over the $500 requirement so there is something to remove
-    const positionWithRemovableMargin = {
-      ...defaultPositionForViews,
-      marginUsed: '700',
-    };
-    renderPerpsView(
-      PerpsAdjustMarginView as unknown as React.ComponentType,
-      Routes.PERPS.ADJUST_MARGIN,
-      {
-        initialParams: {
-          position: positionWithRemovableMargin,
-          mode: 'remove',
-        },
-        streamOverrides: { positions: [positionWithRemovableMargin] },
-      },
-    );
-    const removeMarginElements = await screen.findAllByText(
-      strings('perps.adjust_margin.reduce_margin'),
-    );
-    expect(removeMarginElements.length).toBeGreaterThanOrEqual(1);
-    expect(
-      screen.getByText(
-        strings('perps.adjust_margin.margin_available_to_remove'),
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.getByText(LIQUIDATION_PRICE)).toBeOnTheScreen();
-
-    // Trader taps amount display to enter a custom remove amount
-    fireEvent.press(
-      screen.getByTestId(PerpsAmountDisplaySelectorsIDs.CONTAINER),
-    );
-    fireEvent.press(screen.getByText('50%'));
-    fireEvent.press(screen.getByText(DONE_BUTTON));
-
-    // Error state when position/mode missing
-    await act(async () => {
-      cleanup();
-    });
-    renderPerpsView(
-      PerpsAdjustMarginView as unknown as React.ComponentType,
-      Routes.PERPS.ADJUST_MARGIN,
-    );
-    expect(
-      await screen.findByText(strings('perps.errors.position_not_found')),
-    ).toBeOnTheScreen();
 
     // ── PHASE 12: Extended withdrawal verification ───────────────────────
     // Trader re-opens withdraw screen — title and labels visible

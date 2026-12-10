@@ -113,7 +113,6 @@ import {
   recordPerpsUiScaleForm,
   unmountPerpsUiScaleForm,
 } from '../../../../utils/perpsUiObservations';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../../../hooks/usePerpsScreenVsBottomSheetAbTest';
 import { usePerpsFeeDisplayAbTest } from '../../../../hooks/usePerpsFeeDisplayAbTest';
 import { usePerpsMarginModeLock } from '../../../../hooks/usePerpsMarginModeLock';
 import { usePerpsSavedMarginMode } from '../../../../hooks/usePerpsSavedMarginMode';
@@ -714,7 +713,6 @@ export const usePerpsProOrderForm = ({
   // experiment too, but `useABTest` emits once per session per assignment, so
   // this cannot double-count — and silencing it here would drop exposure
   // entirely whenever that panel is absent.
-  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
   // Fee row shows a $ amount, or Taker/Maker rates when treatment is assigned.
   const { feeDisplayMode } = usePerpsFeeDisplayAbTest();
 
@@ -3744,7 +3742,7 @@ export const usePerpsProOrderForm = ({
       amount: effectiveUsdAmount,
       szDecimals,
       enableHaptics: true,
-      ...(useBottomSheet ? { useBottomSheet: true } : {}),
+      useBottomSheet: true,
       onConfirm: async (
         _position?: Position,
         takeProfitPrice?: string,
@@ -3773,7 +3771,6 @@ export const usePerpsProOrderForm = ({
     setTakeProfitPrice,
     setStopLossPrice,
     szDecimals,
-    useBottomSheet,
   ]);
 
   const onLeverageConfirm = useCallback(

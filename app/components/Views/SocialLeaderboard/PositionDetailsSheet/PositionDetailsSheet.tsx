@@ -629,7 +629,6 @@ const PositionDetailsSheet = () => {
       trackHeldPositionTap(Interaction.POSITION_MODIFY_TAPPED, heldPosition);
       openPerpsModal(Routes.PERPS.SELECT_MODIFY_ACTION, {
         position: heldPosition,
-        useBottomSheet: true,
         source: perpsActionSource,
         stayOnCurrentScreen: true,
       });

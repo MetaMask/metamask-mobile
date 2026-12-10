@@ -1359,21 +1359,6 @@ export const PerpsLeverageBottomSheetSelectorsIDs = {
 export const getPerpsLeveragePickerItemTestId = (leverage: number): string =>
   `${PerpsLeverageBottomSheetSelectorsIDs.PICKER_ITEM}-${leverage}`;
 
-export const PerpsAdjustMarginActionSheetSelectorsIDs = {
-  ADD_MARGIN_OPTION: 'perps-adjust-margin-add-btn',
-  REDUCE_MARGIN_OPTION: 'perps-adjust-margin-reduce-btn',
-} as const;
-
-export const PerpsAdjustMarginViewSelectorsIDs = {
-  CONFIRM_BUTTON: 'perps-adjust-margin-confirm-button',
-  DONE_BUTTON: 'perps-adjust-margin-done-button',
-  SLIDER: 'perps-adjust-margin-slider',
-  AVAILABLE_VALUE: 'perps-adjust-margin-available-value',
-  LIQUIDATION_PRICE_VALUE: 'perps-adjust-margin-liquidation-price-value',
-  LIQUIDATION_DISTANCE_VALUE: 'perps-adjust-margin-liquidation-distance-value',
-  NO_REMOVABLE_MARGIN: 'perps-adjust-margin-no-removable-margin',
-} as const;
-
 export const PerpsAdjustMarginBottomSheetSelectorsIDs = {
   CONTAINER: 'perps-adjust-margin-bottom-sheet',
   HEADER_PRICE: 'perps-adjust-margin-bottom-sheet-header-price',

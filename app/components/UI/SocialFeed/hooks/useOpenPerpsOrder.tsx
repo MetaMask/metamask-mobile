@@ -127,7 +127,6 @@ export const useOpenPerpsOrder = ({
         asset,
         leverage,
         source: orderSource,
-        useBottomSheet: true,
         stayOnCurrentScreen: true,
         ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
         ...(isCopyTrade ? { isCopyTrade: true } : {}),

@@ -92,7 +92,6 @@ Code: `app/components/UI/Perps/utils/openPerpsModeSelection.ts`; `app/components
 
 | Flag key                                            | Experiment                        | Events tagged                                                                                         |
 | --------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `perpsTAT3938AbtestScreenVsBottomSheet`             | Perps Screen vs Bottom Sheet      | Position Close, Margin Adjustment, Transaction Considered, Trade Quote Received, Trade Transaction    |
 | `perpsTAT4021AbtestPerpsHeaderMarketList`           | Perps Header Market List Redirect | UI Interaction, Screen Viewed, Trade Transaction, only when `perps_mode` is `pro`                     |
 | `perpsTAT3793AbtestPerpsHomeExplore`                | Perps Home Explore Table          | Screen Viewed, UI Interaction, Transaction Considered, Trade Transaction, Error                       |
 | `perpsTAT4046AbtestFeeDisplayFormat`                | Perps Fee Display Format          | Screen Viewed, Trade Transaction                                                                      |

@@ -23,7 +23,6 @@ describe('usePositionManagement', () => {
     const { result } = renderHook(() => usePositionManagement());
 
     expect(result.current.showModifyActionSheet).toBe(false);
-    expect(result.current.showAdjustMarginActionSheet).toBe(false);
     expect(result.current.showReversePositionSheet).toBe(false);
   });
 
@@ -32,8 +31,6 @@ describe('usePositionManagement', () => {
 
     expect(result.current.modifyActionSheetRef).toBeDefined();
     expect(result.current.modifyActionSheetRef.current).toBeNull();
-    expect(result.current.adjustMarginActionSheetRef).toBeDefined();
-    expect(result.current.adjustMarginActionSheetRef.current).toBeNull();
     expect(result.current.reversePositionSheetRef).toBeDefined();
     expect(result.current.reversePositionSheetRef.current).toBeNull();
   });
@@ -63,34 +60,6 @@ describe('usePositionManagement', () => {
       });
 
       expect(result.current.showModifyActionSheet).toBe(false);
-    });
-  });
-
-  describe('adjust margin action sheet', () => {
-    it('opens adjust margin sheet when openAdjustMarginSheet is called', () => {
-      const { result } = renderHook(() => usePositionManagement());
-
-      act(() => {
-        result.current.openAdjustMarginSheet();
-      });
-
-      expect(result.current.showAdjustMarginActionSheet).toBe(true);
-    });
-
-    it('closes adjust margin sheet when closeAdjustMarginSheet is called', () => {
-      const { result } = renderHook(() => usePositionManagement());
-
-      act(() => {
-        result.current.openAdjustMarginSheet();
-      });
-
-      expect(result.current.showAdjustMarginActionSheet).toBe(true);
-
-      act(() => {
-        result.current.closeAdjustMarginSheet();
-      });
-
-      expect(result.current.showAdjustMarginActionSheet).toBe(false);
     });
   });
 
@@ -133,23 +102,21 @@ describe('usePositionManagement', () => {
   });
 
   describe('multiple sheets interaction', () => {
-    it('can have only one sheet open at a time (conceptual - sheets are independent)', () => {
+    it('keeps the modify and reverse sheets independent', () => {
       const { result } = renderHook(() => usePositionManagement());
 
-      // Open modify sheet
       act(() => {
         result.current.openModifySheet();
       });
       expect(result.current.showModifyActionSheet).toBe(true);
 
-      // Open adjust margin sheet (in real usage, you'd close modify first)
       act(() => {
         result.current.closeModifySheet();
-        result.current.openAdjustMarginSheet();
+        result.current.openReversePositionSheet();
       });
 
       expect(result.current.showModifyActionSheet).toBe(false);
-      expect(result.current.showAdjustMarginActionSheet).toBe(true);
+      expect(result.current.showReversePositionSheet).toBe(true);
     });
   });
 

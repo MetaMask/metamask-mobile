@@ -315,8 +315,6 @@ const mockNavigateToActivity = jest.fn();
 const mockNavigateToOrder = jest.fn();
 const mockNavigateToTutorial = jest.fn();
 const mockNavigateToAdjustMargin = jest.fn();
-const mockOpenAdjustMarginSheet = jest.fn();
-const mockScreenVsBottomSheetAbTest = { useBottomSheet: false };
 const mockNavigateToMarketList = jest.fn();
 const mockNavigateToMarketListFromHeader = jest.fn();
 const mockNavigateBack = jest.fn();
@@ -755,15 +753,11 @@ jest.mock('../../hooks', () => ({
   })),
   usePositionManagement: jest.fn(() => ({
     showModifyActionSheet: false,
-    showAdjustMarginActionSheet: false,
     showReversePositionSheet: false,
     modifyActionSheetRef: { current: null },
-    adjustMarginActionSheetRef: { current: null },
     reversePositionSheetRef: { current: null },
     openModifySheet: jest.fn(),
     closeModifySheet: jest.fn(),
-    openAdjustMarginSheet: mockOpenAdjustMarginSheet,
-    closeAdjustMarginSheet: jest.fn(),
     openReversePositionSheet: jest.fn(),
     closeReversePositionSheet: jest.fn(),
     handleReversePosition: jest.fn(),
@@ -799,10 +793,6 @@ jest.mock('../../hooks/usePerpsMode', () => ({
     mode: mockPerpsModeValue,
     setMode: mockSetPerpsMode,
   })),
-}));
-
-jest.mock('../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => mockScreenVsBottomSheetAbTest,
 }));
 
 // Mock usePerpsOICap to return not at cap by default
@@ -1138,7 +1128,6 @@ describe('PerpsMarketDetailsView', () => {
       volume: '$1.23B',
       maxLeverage: '40x',
     };
-    mockScreenVsBottomSheetAbTest.useBottomSheet = false;
     mockComplianceState.isBlocked = false;
     mockRouteParams.transactionActiveAbTests = undefined;
     mockRouteParams.source = undefined;
@@ -4160,7 +4149,7 @@ describe('PerpsMarketDetailsView', () => {
       expect(getByText('Geo Block Tooltip')).toBeOnTheScreen();
     });
 
-    it('opens the action-choice sheet from the margin button for control', async () => {
+    it('opens the margin bottom sheet directly from the margin button', async () => {
       const { useSelector } = jest.requireMock('react-redux');
       const mockSelectPerpsEligibility = jest.requireMock(
         '../../selectors/perpsController',
@@ -4168,40 +4157,6 @@ describe('PerpsMarketDetailsView', () => {
       useSelector.mockImplementation((selector: unknown) =>
         selector === mockSelectPerpsEligibility ? true : undefined,
       );
-
-      mockUseHasExistingPosition.mockReturnValue({
-        hasPosition: true,
-        isLoading: false,
-        error: null,
-        existingPosition: marginTestPosition,
-        refreshPosition: jest.fn(),
-        positionOpenedTimestamp: undefined,
-      });
-
-      const { getByTestId } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        { state: initialState },
-      );
-
-      fireEvent.press(getByTestId('perps-position-card-margin-button'));
-
-      await waitFor(() => {
-        expect(mockOpenAdjustMarginSheet).toHaveBeenCalled();
-      });
-      expect(mockNavigateToAdjustMargin).not.toHaveBeenCalled();
-    });
-
-    it('skips the action-choice sheet and opens the margin bottom sheet for treatment', async () => {
-      const { useSelector } = jest.requireMock('react-redux');
-      const mockSelectPerpsEligibility = jest.requireMock(
-        '../../selectors/perpsController',
-      ).selectPerpsEligibility;
-      useSelector.mockImplementation((selector: unknown) =>
-        selector === mockSelectPerpsEligibility ? true : undefined,
-      );
-      mockScreenVsBottomSheetAbTest.useBottomSheet = true;
 
       mockUseHasExistingPosition.mockReturnValue({
         hasPosition: true,
@@ -4225,10 +4180,8 @@ describe('PerpsMarketDetailsView', () => {
         expect(mockNavigateToAdjustMargin).toHaveBeenCalledWith(
           marginTestPosition,
           'add',
-          { useBottomSheet: true },
         );
       });
-      expect(mockOpenAdjustMarginSheet).not.toHaveBeenCalled();
     });
 
     it('gives the stop loss prompt the venue mark price, not the oracle price', () => {
@@ -6666,9 +6619,8 @@ describe('PerpsMarketDetailsView', () => {
         { state: initialState },
       );
 
-    it('enables prewarming for an eligible, unblocked bottom-sheet treatment user', () => {
+    it('enables prewarming for an eligible, unblocked user', () => {
       setEligibility(true);
-      mockScreenVsBottomSheetAbTest.useBottomSheet = true;
       mockRouteParams.market = {
         ...(mockRouteParams.market as PerpsMarketData),
         providerId: 'hyperliquid',
@@ -6686,20 +6638,8 @@ describe('PerpsMarketDetailsView', () => {
       });
     });
 
-    it('does not prewarm for the screen control group', () => {
-      setEligibility(true);
-      mockScreenVsBottomSheetAbTest.useBottomSheet = false;
-
-      renderView();
-
-      expect(mockUsePerpsPrewarmDepositOrder).toHaveBeenLastCalledWith(
-        expect.objectContaining({ enabled: false }),
-      );
-    });
-
     it('does not prewarm for a compliance-blocked user', () => {
       setEligibility(true);
-      mockScreenVsBottomSheetAbTest.useBottomSheet = true;
       mockComplianceState.isBlocked = true;
 
       renderView();
@@ -6711,7 +6651,6 @@ describe('PerpsMarketDetailsView', () => {
 
     it('does not prewarm for an ineligible user', () => {
       setEligibility(false);
-      mockScreenVsBottomSheetAbTest.useBottomSheet = true;
 
       renderView();
 

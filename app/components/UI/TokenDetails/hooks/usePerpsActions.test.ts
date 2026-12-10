@@ -3,7 +3,6 @@ import { useNavigation } from '@react-navigation/native';
 import { usePerpsActions } from './usePerpsActions';
 import { usePerpsMarketForAsset } from '../../Perps/hooks/usePerpsMarketForAsset';
 import { useIsPerpsProModeActive } from '../../Perps/utils/perpsModeSwitch';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../Perps/hooks/usePerpsScreenVsBottomSheetAbTest';
 import Routes from '../../../../constants/navigation/Routes';
 
 jest.mock('@react-navigation/native', () => ({
@@ -19,25 +18,15 @@ jest.mock('../../Perps/utils/perpsModeSwitch', () => ({
   useIsPerpsProModeActive: jest.fn(),
 }));
 
-jest.mock('../../Perps/hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: jest.fn(),
-}));
-
 const mockNavigate = jest.fn();
 const mockUseNavigation = jest.mocked(useNavigation);
 const mockUsePerpsMarketForAsset = jest.mocked(usePerpsMarketForAsset);
 const mockUseIsPerpsProModeActive = jest.mocked(useIsPerpsProModeActive);
-const mockUsePerpsScreenVsBottomSheetAbTest = jest.mocked(
-  usePerpsScreenVsBottomSheetAbTest,
-);
 
 describe('usePerpsActions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseIsPerpsProModeActive.mockReturnValue(false);
-    mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-      useBottomSheet: false,
-    });
     mockUseNavigation.mockReturnValue({ navigate: mockNavigate } as never);
   });
 
@@ -106,7 +95,7 @@ describe('usePerpsActions', () => {
     result.current.handlePerpsAction?.('long');
 
     // Assert
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
       screen: Routes.PERPS.ORDER_REDIRECT,
       params: expect.objectContaining({
         direction: 'long',
@@ -138,7 +127,7 @@ describe('usePerpsActions', () => {
     result.current.handlePerpsAction?.('short');
 
     // Assert
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
       screen: Routes.PERPS.ORDER_REDIRECT,
       params: expect.objectContaining({
         direction: 'short',
@@ -147,11 +136,8 @@ describe('usePerpsActions', () => {
     });
   });
 
-  it('opens the Trade sheet over Token Details in the bottom sheet variant', () => {
+  it('opens the Trade sheet over Token Details', () => {
     // Arrange
-    mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-      useBottomSheet: true,
-    });
     mockUsePerpsMarketForAsset.mockReturnValue({
       hasPerpsMarket: true,
       marketData: {
@@ -167,9 +153,7 @@ describe('usePerpsActions', () => {
       error: null,
     });
 
-    const { result } = renderHook(() =>
-      usePerpsActions({ symbol: 'ETH', fromTokenDetails: true }),
-    );
+    const { result } = renderHook(() => usePerpsActions({ symbol: 'ETH' }));
 
     // Act
     result.current.handlePerpsAction?.('long');
@@ -181,27 +165,8 @@ describe('usePerpsActions', () => {
       params: {
         direction: 'long',
         asset: 'ETH',
-        useBottomSheet: true,
         stayOnCurrentScreen: true,
       },
-    });
-  });
-
-  it('reads the bottom sheet assignment without tracking exposure', () => {
-    // Arrange
-    mockUsePerpsMarketForAsset.mockReturnValue({
-      hasPerpsMarket: false,
-      marketData: null,
-      isLoading: false,
-      error: null,
-    });
-
-    // Act
-    renderHook(() => usePerpsActions({ symbol: 'ETH' }));
-
-    // Assert
-    expect(mockUsePerpsScreenVsBottomSheetAbTest).toHaveBeenCalledWith({
-      trackExposure: false,
     });
   });
 

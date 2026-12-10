@@ -10,7 +10,6 @@ import {
   buildPerpsSmokeFixture,
   PERPS_SMOKE_MARKET_SYMBOL,
   PERPS_SMOKE_PERMISSIONS,
-  PERPS_TRADE_SHEET_FLAGS,
   setupPerpsSmokeMocks,
 } from '../../helpers/perps/perps-smoke-helpers.js';
 import { Mockttp } from 'mockttp';
@@ -20,16 +19,13 @@ import { Mockttp } from 'mockttp';
  *
  * The keypad clamp used to run a stale mount-time closure (max = 0) in release
  * builds and reset the typed amount to 0 on Done. This runs the real release
- * renderer on a device, on both the full screen and the bottom sheet, and taps
+ * renderer on a device, on the bottom sheet, and taps
  * Done with the driver.
  */
 const SURFACES: {
   surface: PerpsOrderSurface;
   flags: Record<string, unknown>;
-}[] = [
-  { surface: 'screen', flags: {} },
-  { surface: 'sheet', flags: PERPS_TRADE_SHEET_FLAGS },
-];
+}[] = [{ surface: 'sheet', flags: {} }];
 
 for (const { surface, flags } of SURFACES) {
   appiumTest.describe(

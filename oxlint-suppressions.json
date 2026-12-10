@@ -5820,24 +5820,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/Views/PerpsAdjustMarginView/PerpsAdjustMarginView.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsAdjustMarginView/PerpsAdjustMarginView.view.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 7
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsBalanceOrderView/PerpsBalanceOrderView.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -5876,16 +5858,6 @@
   "app/components/UI/Perps/Views/PerpsClosePositionBottomSheet/PerpsClosePositionBottomSheet.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsClosePositionRouter/PerpsClosePositionRouter.view.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsClosePositionView/PerpsClosePositionView.test.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 11
     }
   },
   "app/components/UI/Perps/Views/PerpsHeroCardView/PerpsHeroCardView.test.tsx": {
@@ -6040,7 +6012,7 @@
   },
   "app/components/UI/Perps/Views/PerpsOrderLifecycleFlow.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 5
+      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderRedirect.test.tsx": {
@@ -6061,24 +6033,21 @@
       "count": 4
     },
     "typescript/no-floating-promises": {
-      "count": 14
+      "count": 15
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 26
+      "count": 8
     },
     "typescript/promise-function-async": {
       "count": 10
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
-      "count": 12
+      "count": 10
     },
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.view.test.tsx": {
@@ -6260,14 +6229,6 @@
   },
   "app/components/UI/Perps/Views/PerpsRedirect.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsSelectAdjustMarginActionView/PerpsSelectAdjustMarginActionView.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    },
-    "typescript/unbound-method": {
       "count": 2
     }
   },
@@ -6743,14 +6704,6 @@
   },
   "app/components/UI/Perps/components/PerpsNotificationBottomSheet/PerpsNotificationBottomSheet.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/components/PerpsOrderHeader/PerpsOrderHeader.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
   },
@@ -24506,7 +24459,7 @@
   },
   "tests/component-view/renderers/perpsViewRenderer.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 25
+      "count": 22
     }
   },
   "tests/component-view/renderers/predict.tsx": {
