@@ -126,12 +126,13 @@ _main_dev_env: &main_dev_env
 # Signing config (AWS Secrets Manager) - omit for dev/simulator builds
 # android_keystore_path: filename in android/keystores/ (build.gradle expects fixed paths)
 # GH Environments vs AWS: build-production=prod signer; build-rc & build-beta=rc signer; build-uat/build-e2e/build-exp=uat signer; build-flask-prod=flask prod; build-flask-uat/build-flask-e2e=flask uat
-# MetaMask Internal (*-internal builds) uses the same role, certificate and keystore as the build it mirrors.
-# Only the iOS profile differs (Bitrise AppStore io.metamask.MetaMask-Internal), rolled out in two steps:
-#   Step 1: aws_secret is the mirrored build's secret and ios_signing_profile_from_environment: true
-#           installs the GitHub Environment secret IOS_SIGNING_PROFILE_INTERNAL instead of its profile.
-#   Step 2: aws_secret is metamask-mobile-internal-{rc,uat}-signer, which carries the internal profile,
-#           and ios_signing_profile_from_environment is removed.
+# MetaMask Internal (*-internal builds) uses the same role and Android keystore as the build it mirrors.
+# Its iOS signing (Bitrise AppStore io.metamask.MetaMask-Internal profile) is rolled out in two steps:
+#   Step 1: aws_secret is the mirrored build's secret and ios_signing_from_environment: true replaces
+#           its iOS values with the job's GitHub Environment secrets IOS_SIGNING_PROFILE and, if set,
+#           IOS_SIGNING_KEYSTORE + IOS_SIGNING_KEYSTORE_PASSWORD. Main builds never read those.
+#   Step 2: aws_secret is metamask-mobile-internal-{rc,uat}-signer, which carries the internal iOS values,
+#           ios_signing_from_environment is removed and the GitHub Environment secrets are deleted.
 _signing_prod: &signing_prod
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-prod-signer'
   aws_secret: 'metamask-mobile-main-prod-signer-v2'
@@ -144,7 +145,7 @@ _signing_internal_rc: &signing_internal_rc
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-rc-signer'
   aws_secret: 'metamask-mobile-main-rc-signer'
   android_keystore_path: 'rc.keystore'
-  ios_signing_profile_from_environment: true
+  ios_signing_from_environment: true
 _signing_uat: &signing_uat
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
   aws_secret: 'metamask-mobile-main-uat-signer'
@@ -153,7 +154,7 @@ _signing_internal_uat: &signing_internal_uat
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
   aws_secret: 'metamask-mobile-main-uat-signer'
   android_keystore_path: 'internalRelease.keystore'
-  ios_signing_profile_from_environment: true
+  ios_signing_from_environment: true
 _signing_flask_prod: &signing_flask_prod
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-prod-signer'
   aws_secret: 'metamask-mobile-flask-prod-signer-v2'
@@ -417,7 +418,7 @@ builds:
   # side-by-side MetaMask Internal app: io.metamask.MetaMask-Internal (iOS) and
   # io.metamask.internal (Android). MM_APP_VARIANT only selects native packaging in
   # build.sh and rename-artifacts.js; the JS bundle is identical. Only the iOS signing
-  # profile differs. scripts/builds-internal-app.test.ts keeps each pair in sync.
+  # (certificate and profile) differs. scripts/builds-internal-app.test.ts keeps each pair in sync.
 
   main-rc-internal:
     script_name: main-rc

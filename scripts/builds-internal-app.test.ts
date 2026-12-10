@@ -123,7 +123,7 @@ const settingsDiff = (
 describe('MetaMask Internal app', () => {
   describe('builds.yml', () => {
     it.each(internalBuildNames())(
-      '%s matches the build it mirrors except for the app variant and iOS signing profile',
+      '%s matches the build it mirrors except for the app variant and iOS signing',
       (internalName) => {
         const { builds } = loadBuilds();
         const mirroredName = mirroredBuildName(internalName);
@@ -139,7 +139,7 @@ describe('MetaMask Internal app', () => {
         const { MM_APP_VARIANT, ...internalEnv } = internalBuild.env ?? {};
         const {
           aws_secret: internalSecret,
-          ios_signing_profile_from_environment: profileFromEnvironment,
+          ios_signing_from_environment: signingFromEnvironment,
           ...internalSigning
         } = internalBuild.signing ?? {};
         const { aws_secret: mirroredSecret, ...mirroredSigning } =
@@ -148,10 +148,10 @@ describe('MetaMask Internal app', () => {
         expect(MM_APP_VARIANT).toBe('internal');
         expect(internalEnv).toEqual(mirroredBuild.env);
         expect(internalSigning).toEqual(mirroredSigning);
-        // The internal profile comes either from the GitHub Environment (mirrored
+        // The internal iOS signing comes either from the GitHub Environment (mirrored
         // build's secret) or from a dedicated internal secret, never neither.
         expect(internalSecret === mirroredSecret).toBe(
-          profileFromEnvironment === true,
+          signingFromEnvironment === true,
         );
         expect({ ...internalBuild, env: undefined, signing: undefined }).toEqual(
           { ...mirroredBuild, env: undefined, signing: undefined },
