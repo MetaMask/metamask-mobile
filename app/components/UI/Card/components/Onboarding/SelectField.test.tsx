@@ -37,31 +37,31 @@ jest.mock('@metamask/design-system-react-native', () => {
     Box: ({
       children,
       testID,
-      twClassName,
+      className,
       ...props
     }: {
       children: React.ReactNode;
       testID?: string;
-      twClassName?: string;
+      className?: string;
     }) =>
       ReactActual.createElement(
         View,
-        { testID, accessibilityHint: twClassName, ...props },
+        { testID, accessibilityHint: className, ...props },
         children,
       ),
     Text: ({
       children,
       testID,
-      twClassName,
+      className,
       ...props
     }: {
       children: React.ReactNode;
       testID?: string;
-      twClassName?: string;
+      className?: string;
     }) =>
       ReactActual.createElement(
         Text,
-        { testID, accessibilityHint: twClassName, ...props },
+        { testID, accessibilityHint: className, ...props },
         children,
       ),
     Icon: ({ name }: { name: string }) =>

@@ -25,10 +25,16 @@ import { useParams } from '../../../../../../util/navigation/navUtils';
 import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
 import { useIsMoneyAccountFlagDefault } from '../../../hooks/pay/useIsMoneyAccountFlagDefault';
 import { usePayTokenAccountBalance } from '../../../hooks/pay/usePayTokenAccountBalance';
+import {
+  usePerpsTransferBalance,
+  usePerpsTransferTarget,
+} from '../../../hooks/pay/usePerpsTransferTarget';
+import { TransactionPayComponentIDs } from '../../../ConfirmationView.testIds';
 
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 jest.mock('../../../../../../util/navigation/navUtils');
 jest.mock('../../../hooks/pay/useIsMoneyAccountFlagDefault');
+jest.mock('../../../hooks/pay/usePerpsTransferTarget');
 jest.mock('../../../hooks/pay/usePayTokenAccountBalance');
 jest.mock('../../../../../UI/Money/hooks/useMoneyAccountBalance');
 jest.mock('@react-navigation/native', () => ({
@@ -82,6 +88,32 @@ jest.mock('../../token-icon/', () => ({
   ),
   TokenIconVariant: { Default: 'default', Row: 'row', Hero: 'hero' },
 }));
+
+const HOST_VIEW_TYPE: string = 'View';
+
+type TestNode = ReturnType<ReturnType<typeof render>['getByTestId']>;
+
+function findParentView(node: TestNode | null): TestNode | null {
+  let current = node?.parent ?? null;
+  while (current && current.type !== HOST_VIEW_TYPE) {
+    current = current.parent;
+  }
+  return current;
+}
+
+function findChildView(
+  node: TestNode | string | undefined,
+): TestNode | undefined {
+  if (!node || typeof node === 'string') {
+    return undefined;
+  }
+  if (node.type === HOST_VIEW_TYPE) {
+    return node;
+  }
+  return node.children
+    .map((child) => findChildView(child))
+    .find((view): view is TestNode => view !== undefined);
+}
 
 const ADDRESS_MOCK = '0x1234567890abcdef1234567890abcdef12345678';
 const CHAIN_ID_MOCK = '0x123';
@@ -265,6 +297,131 @@ describe('PayWithRow', () => {
     });
   });
 
+  describe('perps account transfer', () => {
+    beforeEach(() => {
+      useTransactionPayWithdrawMock.mockReturnValue({
+        isWithdraw: true,
+        canSelectWithdrawToken: true,
+      });
+      jest.mocked(usePerpsTransferTarget).mockReturnValue('lighter');
+      jest.mocked(usePerpsTransferBalance).mockReturnValue('$4,718.18');
+    });
+
+    it('shows the selected Perps balance with the "To" label', () => {
+      jest.mocked(useTransactionPayToken).mockReturnValue({
+        payToken: {
+          assetId: 'lighter:mainnet/perps:usdc',
+          balanceHuman: '0',
+          balanceFiat: '$0',
+          balanceRaw: '0',
+          balanceUsd: '0',
+          decimals: 6,
+          symbol: 'USDC',
+        },
+        setPayToken: jest.fn(),
+      });
+
+      const { getByText, getByTestId } = render();
+
+      expect(getByText('To')).toBeDefined();
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'Lighter balance ($4,718.18)',
+      );
+    });
+
+    it('opens the bottom sheet on press', () => {
+      jest.mocked(useTransactionPayToken).mockReturnValue({
+        payToken: {
+          assetId: 'hyperliq:mainnet/perps:usdc',
+          balanceHuman: '0',
+          balanceFiat: '$0',
+          balanceRaw: '0',
+          balanceUsd: '0',
+          decimals: 6,
+          symbol: 'USDC',
+        },
+        setPayToken: jest.fn(),
+      });
+
+      const { getByText } = render();
+
+      act(() => {
+        fireEvent.press(getByText('Hyperliquid balance', { exact: false }));
+      });
+
+      expect(navigateMock).toHaveBeenCalledWith(
+        Routes.CONFIRMATION_PAY_WITH_BOTTOM_SHEET,
+        expect.any(Object),
+      );
+    });
+
+    it('shows the selected Perps balance with the "Pay with" label on a Perps deposit', () => {
+      useTransactionPayWithdrawMock.mockReturnValue({
+        isWithdraw: false,
+        canSelectWithdrawToken: false,
+      });
+      jest.mocked(usePerpsTransferTarget).mockReturnValue(undefined);
+      jest.mocked(useTransactionPayToken).mockReturnValue({
+        payToken: {
+          assetId: 'hyperliq:mainnet/perps:usdc',
+          balanceHuman: '0',
+          balanceFiat: '$0',
+          balanceRaw: '0',
+          balanceUsd: '0',
+          decimals: 6,
+          symbol: 'USDC',
+        },
+        setPayToken: jest.fn(),
+      });
+
+      const { getByText, getByTestId, queryByText } = render();
+
+      expect(getByText('Pay with')).toBeDefined();
+      expect(queryByText('To')).toBeNull();
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'Hyperliquid balance ($4,718.18)',
+      );
+    });
+
+    it('labels the receive token row "To" while a token is selected', () => {
+      const { getByText, queryByText } = render();
+
+      expect(getByText('To')).toBeDefined();
+      expect(queryByText('Receive')).toBeNull();
+    });
+
+    it.each([
+      ['lighter', 'lighter:mainnet/perps:usdc', 'Lighter balance'],
+      ['hyperliquid', 'hyperliq:mainnet/perps:usdc', 'Hyperliquid balance'],
+    ] as const)(
+      'renders %s avatar with badge clearance before the label',
+      (_provider, assetId, labelPrefix) => {
+        jest.mocked(useTransactionPayToken).mockReturnValue({
+          payToken: {
+            assetId,
+            balanceHuman: '0',
+            balanceFiat: '$0',
+            balanceRaw: '0',
+            balanceUsd: '0',
+            decimals: 6,
+            symbol: 'USDC',
+          },
+          setPayToken: jest.fn(),
+        });
+
+        const { getByTestId } = render();
+
+        const symbolNode = getByTestId('pay-with-symbol');
+        expect(symbolNode).toHaveTextContent(`${labelPrefix} ($4,718.18)`);
+        const valueRowView = findParentView(symbolNode);
+        expect(valueRowView).toHaveStyle({ flexDirection: 'row', gap: 8 });
+        expect(findChildView(valueRowView?.children[0])).toHaveStyle({
+          marginRight: 4,
+        });
+      },
+    );
+  });
+
   describe('withdraw mode', () => {
     beforeEach(() => {
       useTransactionPayWithdrawMock.mockReturnValue({
@@ -385,17 +542,100 @@ describe('PayWithRow', () => {
       });
     }
 
+    function mockMoneyAccountBalance(
+      withdrawableFiatFormatted: string | undefined,
+    ): void {
+      jest.mocked(useMoneyAccountBalance).mockReturnValue({
+        withdrawableFiatFormatted,
+      } as ReturnType<typeof useMoneyAccountBalance>);
+    }
+
     beforeEach(() => {
       jest.mocked(useTransactionMetadataRequest).mockReturnValue({
         id: TRANSACTION_ID_MOCK,
       } as never);
     });
 
-    it('renders money balance label without inline balance', () => {
+    it('hides balance when withdrawableFiatFormatted is undefined', () => {
       const { getByTestId, queryByTestId } = renderMoneyAccount();
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
-      expect(queryByTestId('pay-with-balance')).toBeNull();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent(/^Money account$/);
+      expect(
+        queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toBeNull();
+    });
+
+    it('shows the Money Account balance next to the label', () => {
+      mockMoneyAccountBalance('$1,234.56');
+
+      const { getByTestId, getByText } = renderMoneyAccount();
+
+      expect(getByText('Pay with')).toBeDefined();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent('Money account ($1,234.56)');
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toHaveTextContent('($1,234.56)');
+      expect(useMoneyAccountBalance).toHaveBeenCalledWith({ enabled: true });
+    });
+
+    it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+      'shows the Money Account balance for %s',
+      (type) => {
+        jest.mocked(useTransactionMetadataRequest).mockReturnValue({
+          id: TRANSACTION_ID_MOCK,
+          type,
+        } as never);
+        mockMoneyAccountBalance('$250.00');
+
+        const { getByTestId, getByText } = renderMoneyAccount();
+
+        expect(getByText('Pay with')).toBeDefined();
+        expect(
+          getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+        ).toHaveTextContent('Money account ($250.00)');
+        expect(
+          getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+        ).toHaveTextContent('($250.00)');
+      },
+    );
+
+    it('hides the Money Account balance in withdraw mode', () => {
+      useTransactionPayWithdrawMock.mockReturnValue({
+        isWithdraw: true,
+        canSelectWithdrawToken: true,
+      });
+      mockMoneyAccountBalance('$1,234.56');
+
+      const { getByTestId, getByText, queryByTestId } = renderMoneyAccount();
+
+      expect(getByText('Receive')).toBeDefined();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent(/^Money account$/);
+      expect(
+        queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toBeNull();
+      expect(useMoneyAccountBalance).toHaveBeenCalledWith({ enabled: false });
+    });
+
+    it('hides the Money Account balance in Perps transfer mode', () => {
+      jest.mocked(usePerpsTransferTarget).mockReturnValue('lighter');
+      mockMoneyAccountBalance('$1,234.56');
+
+      const { getByTestId, getByText, queryByTestId } = renderMoneyAccount();
+
+      expect(getByText('To')).toBeDefined();
+      expect(
+        getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
+      ).toHaveTextContent(/^Money account$/);
+      expect(
+        queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
+      ).toBeNull();
+      expect(useMoneyAccountBalance).toHaveBeenCalledWith({ enabled: false });
     });
 
     it('renders money account row even when no pay token', () => {

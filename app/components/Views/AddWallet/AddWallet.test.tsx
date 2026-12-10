@@ -36,6 +36,49 @@ jest.mock('../../../actions/multiSrp', () => ({
   createNewSecretRecoveryPhrase: () => mockCreateNewSecretRecoveryPhrase(),
 }));
 
+const mockSelectQrSyncEnabled = jest.fn(() => true);
+
+jest.mock('../../../selectors/featureFlagController/qrSync', () => ({
+  selectQrSyncEnabled: () => mockSelectQrSyncEnabled(),
+}));
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  const ReactActual = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+
+  const MockBottomSheet = ReactActual.forwardRef(
+    (
+      {
+        children,
+        testID,
+        goBack,
+      }: {
+        children: React.ReactNode;
+        testID?: string;
+        goBack?: () => void;
+      },
+      ref: React.Ref<{
+        onOpenBottomSheet: () => void;
+        onCloseBottomSheet: (callback?: () => void) => void;
+      }>,
+    ) => {
+      ReactActual.useImperativeHandle(ref, () => ({
+        onOpenBottomSheet: jest.fn(),
+        onCloseBottomSheet: (callback?: () => void) => {
+          goBack?.();
+          callback?.();
+        },
+      }));
+      return <View testID={testID}>{children}</View>;
+    },
+  );
+
+  return {
+    ...actual,
+    BottomSheet: MockBottomSheet,
+  };
+});
 const mockUseNavigation = useNavigation as jest.MockedFunction<
   typeof useNavigation
 >;
@@ -43,6 +86,7 @@ const mockUseNavigation = useNavigation as jest.MockedFunction<
 describe('AddWallet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectQrSyncEnabled.mockReturnValue(true);
 
     mockUseNavigation.mockReturnValue({
       navigate: mockedNavigate,
@@ -73,7 +117,7 @@ describe('AddWallet', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('multichain_accounts.add_wallet_srp_description'),
+        strings('multichain_accounts.import_wallet_description'),
       ),
     ).toBeOnTheScreen();
     expect(
@@ -92,17 +136,29 @@ describe('AddWallet', () => {
         strings('multichain_accounts.add_wallet_hardware_description'),
       ),
     ).toBeOnTheScreen();
+  });
 
-    const visibleRowIds = [
-      AddWalletTestIds.CREATE_WALLET_BUTTON,
-      AddWalletTestIds.IMPORT_WALLET_BUTTON,
-      AddWalletTestIds.IMPORT_ACCOUNT_BUTTON,
-      AddWalletTestIds.CONNECT_HARDWARE_BUTTON,
-      AddWalletTestIds.LINK_METAMASK_EXTENSION_BUTTON,
-    ].filter((testId) => screen.queryByTestId(testId));
+  it('imports SRP directly when QR sync is disabled', () => {
+    mockSelectQrSyncEnabled.mockReturnValue(false);
 
-    expect(screen.getAllByTestId(AddWalletTestIds.ROW_ARROW)).toHaveLength(
-      visibleRowIds.length,
+    renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    expect(
+      screen.getByText(
+        strings('multichain_accounts.add_wallet_srp_description'),
+      ),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.IMPORT_WALLET_BUTTON));
+
+    expect(
+      screen.queryByTestId(AddWalletTestIds.IMPORT_OPTIONS_SHEET),
+    ).not.toBeOnTheScreen();
+    expect(mockedNavigate).toHaveBeenCalledWith(Routes.MULTI_SRP.IMPORT);
+    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+      MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
     );
   });
 
@@ -148,12 +204,32 @@ describe('AddWallet', () => {
     expect(mockedNavigate).not.toHaveBeenCalled();
   });
 
-  it('opens the import wallet flow', () => {
+  it('opens the import wallet options', () => {
+    renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    expect(
+      screen.queryByTestId(AddWalletTestIds.IMPORT_OPTIONS_SHEET),
+    ).not.toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.IMPORT_WALLET_BUTTON));
+
+    expect(
+      screen.getByTestId(AddWalletTestIds.IMPORT_OPTIONS_SHEET),
+    ).toBeOnTheScreen();
+    expect(mockedNavigate).not.toHaveBeenCalled();
+  });
+
+  it('opens the Secret Recovery Phrase import flow from import options', () => {
     renderScreen(() => <AddWallet />, {
       name: 'AddWallet',
     });
 
     fireEvent.press(screen.getByTestId(AddWalletTestIds.IMPORT_WALLET_BUTTON));
+    fireEvent.press(
+      screen.getByTestId(AddWalletTestIds.IMPORT_FROM_SRP_BUTTON),
+    );
 
     expect(mockedNavigate).toHaveBeenCalledWith(Routes.MULTI_SRP.IMPORT);
     expect(mockedGoBack).not.toHaveBeenCalled();
@@ -162,6 +238,21 @@ describe('AddWallet', () => {
     );
     expect(mockTrackEvent).toHaveBeenCalledWith(
       MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
+    );
+  });
+
+  it('opens the extension sync flow from import options', () => {
+    renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.IMPORT_WALLET_BUTTON));
+    fireEvent.press(
+      screen.getByTestId(AddWalletTestIds.IMPORT_FROM_EXTENSION_BUTTON),
+    );
+
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
     );
   });
 

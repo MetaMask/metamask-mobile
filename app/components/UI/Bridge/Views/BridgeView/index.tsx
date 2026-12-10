@@ -78,6 +78,13 @@ import {
   setBridgeLimitTabSeen,
   setBridgeRecurringTabSeen,
 } from '../../../../../actions/user';
+import type { RootState } from '../../../../../reducers';
+import {
+  CONNECTION_WARMUP_AB_KEY,
+  FirstQuoteAbTestVariant,
+  selectFirstQuoteAbTestVariant,
+} from '../../utils/firstQuoteFlushAbTestConfig';
+import { warmUpBridgeConnection } from '../../../../../core/Engine/controllers/bridge-controller/bridge-controller-init';
 
 const BridgeView = () => {
   const tw = useTailwind();
@@ -105,6 +112,17 @@ const BridgeView = () => {
   const walletAddress = useSelector(selectSourceWalletAddress);
   const destAddress = useSelector(selectDestAddress);
   useEnsureDestTokenSecurityData();
+
+  const isConnectionWarmupEnabled = useSelector(
+    (state: RootState) =>
+      selectFirstQuoteAbTestVariant(state, CONNECTION_WARMUP_AB_KEY) ===
+      FirstQuoteAbTestVariant.Treatment,
+  );
+  useEffect(() => {
+    if (isConnectionWarmupEnabled) {
+      warmUpBridgeConnection();
+    }
+  }, [isConnectionWarmupEnabled]);
 
   const isLimitOrderTabEnabled = useSelector(
     selectBridgeLimitOrderTabEnabledFlag,
@@ -328,7 +346,7 @@ const BridgeView = () => {
         endAccessory: showLimitTabNewDot ? (
           <BadgeStatus
             status={BadgeStatusStatus.Active}
-            twClassName="absolute top-0.5 -right-3"
+            className="absolute -right-3 top-0.5"
             testID={BridgeViewSelectorsIDs.LIMIT_TAB_NEW_DOT}
             accessibilityLabel={strings('bridge.tabs.new_badge')}
           />
@@ -345,7 +363,7 @@ const BridgeView = () => {
         endAccessory: showRecurringTabNewDot ? (
           <BadgeStatus
             status={BadgeStatusStatus.Active}
-            twClassName="absolute top-0.5 -right-3"
+            className="absolute -right-3 top-0.5"
             testID={BridgeViewSelectorsIDs.RECURRING_TAB_NEW_DOT}
             accessibilityLabel={strings('bridge.tabs.new_badge')}
           />
@@ -437,7 +455,7 @@ const BridgeView = () => {
   );
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}

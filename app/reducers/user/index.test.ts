@@ -5,6 +5,7 @@ import {
   type SetTokenOverviewChartIntervalAction,
   type SetTokenIndicatorsAction,
   type SetMoneySplashSeenAction,
+  type SetVbaSplashSeenAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetOnboardingStepperStepAction,
@@ -163,6 +164,38 @@ describe('user reducer', () => {
       const newState = userReducer(currentState, action);
 
       expect(newState.moneySplashSeen).toBe(false);
+    });
+  });
+
+  describe('SET_VBA_SPLASH_SEEN', () => {
+    it('starts as false', () => {
+      expect(userInitialState.vbaSplashSeen).toBe(false);
+    });
+
+    it('sets vbaSplashSeen to true without touching moneySplashSeen', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
+        payload: { seen: true },
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.vbaSplashSeen).toBe(true);
+      expect(newState.moneySplashSeen).toBe(false);
+    });
+
+    it('sets vbaSplashSeen back to false', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
+        payload: { seen: false },
+      };
+
+      const newState = userReducer(
+        { ...userInitialState, vbaSplashSeen: true },
+        action,
+      );
+
+      expect(newState.vbaSplashSeen).toBe(false);
     });
   });
 

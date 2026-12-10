@@ -315,18 +315,38 @@ describe('executeDeeplinkIntent', () => {
     );
   });
 
-  it('preserves nested Browser params during startup compatibility', async () => {
+  it('forwards flat Browser params on a warm deeplink', async () => {
     const browserParams = {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: 'https://example.com/nested',
-        linkType: 'external',
-        timestamp: 456,
-      },
+      newTabUrl: 'https://example.com/warm',
+      linkType: 'external',
+      timestamp: 456,
     };
     const intent: DeeplinkIntent = {
       target: {
-        type: 'home-tab',
+        type: 'main-stack',
+        routeName: Routes.BROWSER.HOME,
+        params: browserParams,
+      },
+    };
+
+    await executeDeeplinkIntent(intent);
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.BROWSER.HOME,
+      browserParams,
+    );
+    expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it('places a main-stack Browser target above HOME_TABS during startup reset', async () => {
+    const browserParams = {
+      newTabUrl: 'https://example.com/dapp',
+      linkType: 'external',
+      timestamp: 789,
+    };
+    const intent: DeeplinkIntent = {
+      target: {
+        type: 'main-stack',
         routeName: Routes.BROWSER.HOME,
         params: browserParams,
       },
@@ -336,19 +356,18 @@ describe('executeDeeplinkIntent', () => {
 
     expect(mockReset).toHaveBeenCalledWith(
       buildHomeNavResetState({
+        index: 1,
         routes: [
           {
             name: Routes.HOME_TABS,
             state: {
-              index: 1,
-              routes: [
-                { name: Routes.WALLET.HOME },
-                {
-                  name: Routes.BROWSER.HOME,
-                  params: browserParams,
-                },
-              ],
+              index: 0,
+              routes: [{ name: Routes.WALLET.HOME }],
             },
+          },
+          {
+            name: Routes.BROWSER.HOME,
+            params: browserParams,
           },
         ],
       }),

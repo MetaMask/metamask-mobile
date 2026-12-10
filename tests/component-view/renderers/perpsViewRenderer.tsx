@@ -1,7 +1,7 @@
 import '../mocks';
 import React from 'react';
 import Engine from '../../../app/core/Engine';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -45,7 +45,6 @@ import HardwareWalletContext, {
 import PerpsMarketDetailsView from '../../../app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView';
 import PerpsMarketListView from '../../../app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView';
 import PerpsSelectModifyActionView from '../../../app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView';
-import PerpsSelectProviderView from '../../../app/components/UI/Perps/Views/PerpsSelectProviderView/PerpsSelectProviderView';
 import PerpsPositionsView from '../../../app/components/UI/Perps/Views/PerpsPositionsView/PerpsPositionsView';
 import PerpsHomeView from '../../../app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView';
 import PerpsClosePositionView from '../../../app/components/UI/Perps/Views/PerpsClosePositionView/PerpsClosePositionView';
@@ -59,15 +58,9 @@ import PerpsOrderDetailsView from '../../../app/components/UI/Perps/Views/PerpsO
 import PerpsOrderView from '../../../app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView';
 import PerpsProMarketView from '../../../app/components/UI/Perps/Views/PerpsProMarketView/PerpsProMarketView';
 import {
-  Toast,
-  Text as DesignSystemText,
-  TextVariant,
-} from '@metamask/design-system-react-native';
-import { ToastContext } from '../../../app/component-library/components/Toast/Toast.context';
-import type {
-  ToastRef,
-  ToastOptions,
-} from '../../../app/component-library/components/Toast/Toast.types';
+  subscribeToDesignSystemToast,
+  type DesignSystemToastCopy,
+} from '../designSystemToastBridge';
 import { usePerpsChaseOrders } from '../../../app/components/UI/Perps/hooks/usePerpsChaseOrders';
 import PerpsCancelAllOrdersView from '../../../app/components/UI/Perps/Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
 import PerpsCloseAllPositionsView from '../../../app/components/UI/Perps/Views/PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
@@ -207,27 +200,50 @@ const PerpsChaseDiscoveryConsumer = () => {
   return null;
 };
 
+function renderDesignSystemToastCopy(
+  copy: React.ReactNode,
+  key: string,
+): React.ReactElement | null {
+  if (typeof copy === 'string' || typeof copy === 'number') {
+    if (copy === '') {
+      return null;
+    }
+    return <Text key={key}>{copy}</Text>;
+  }
+  if (React.isValidElement(copy)) {
+    return <React.Fragment key={key}>{copy}</React.Fragment>;
+  }
+  return null;
+}
+
 const PerpsTestToastHost = ({ children }: { children: React.ReactNode }) => {
-  const [options, setOptions] = React.useState<ToastOptions | null>(null);
-  const api = React.useMemo<ToastRef>(
-    () => ({ showToast: setOptions, closeToast: () => setOptions(null) }),
-    [],
-  );
-  const toastRef = React.useRef<ToastRef | null>(api);
-  const value = React.useMemo(() => ({ toastRef }), []);
+  const [designSystemToast, setDesignSystemToast] =
+    React.useState<DesignSystemToastCopy | null>(null);
+  // Perps toasts go through the design-system `toast()` stub, which does not
+  // paint. includeToasts still needs that title, description and action button
+  // on screen.
+  React.useEffect(() => subscribeToDesignSystemToast(setDesignSystemToast), []);
   return (
-    <ToastContext.Provider value={value}>
+    <>
       {children}
-      {options && (
-        <Toast onClose={() => setOptions(null)}>
-          {options.labelOptions.map((option, index) => (
-            <DesignSystemText key={index} variant={TextVariant.BodyMd}>
-              {option.label}
-            </DesignSystemText>
-          ))}
-        </Toast>
-      )}
-    </ToastContext.Provider>
+      {designSystemToast
+        ? renderDesignSystemToastCopy(designSystemToast.title, 'title')
+        : null}
+      {designSystemToast
+        ? renderDesignSystemToastCopy(
+            designSystemToast.description,
+            'description',
+          )
+        : null}
+      {designSystemToast?.actionButtonLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={designSystemToast.actionButtonOnPress}
+        >
+          <Text>{designSystemToast.actionButtonLabel}</Text>
+        </Pressable>
+      ) : null}
+    </>
   );
 };
 
@@ -949,14 +965,12 @@ export function renderPerpsView(
       </Stack.Navigator>
     );
     // App toasts outlive the submitting route and remain visible after navigation.
-    // Perps still uses the legacy toast host; the design-system Toaster covers
-    // social and other migrated toasts rendered from the same tree.
-    const legacyTree = includeToasts ? (
+    const toastTree = includeToasts ? (
       <PerpsTestToastHost>{stackTree}</PerpsTestToastHost>
     ) : (
       stackTree
     );
-    const navigationTree = <ToasterBoundary>{legacyTree}</ToasterBoundary>;
+    const navigationTree = <ToasterBoundary>{toastTree}</ToasterBoundary>;
     return withStreamControls(
       renderWithProvider(navigationTree, { state }),
       stream,
@@ -1153,19 +1167,6 @@ export function renderPerpsMarketListView(
   );
 }
 
-/**
- * Renders PerpsSelectProviderView. Use in PerpsSelectProviderView.view.test.tsx.
- */
-export function renderPerpsSelectProviderView(
-  options: RenderPerpsViewOptions = {},
-) {
-  return renderPerpsView(
-    PerpsSelectProviderView as unknown as React.ComponentType,
-    Routes.PERPS.MODALS.SELECT_PROVIDER,
-    options,
-  );
-}
-
 /** Default position for view tests that need a single position (Close, OrderBook, HeroCard, TPSL). */
 export const defaultPositionForViews: Position = {
   symbol: 'ETH',
@@ -1215,6 +1216,7 @@ export function renderPerpsClosePositionView(
     streamOverrides?: PerpsStreamOverrides;
     includeToasts?: boolean;
     crossMarginEnabled?: boolean;
+    extraRoutes?: PerpsExtraRoute[];
   } = {},
 ) {
   const position = options.initialParams?.position ?? defaultPositionForViews;
@@ -1411,6 +1413,7 @@ export function renderPerpsOrderDetailsView(
     overrides?: DeepPartial<RootState>;
     initialParams?: Record<string, unknown>;
     streamOverrides?: PerpsStreamOverrides;
+    includeToasts?: boolean;
   } = {},
 ) {
   const initialParams = {

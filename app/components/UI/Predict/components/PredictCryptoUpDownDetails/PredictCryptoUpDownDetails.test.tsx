@@ -6,6 +6,7 @@ import {
   act,
   waitFor,
 } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
 import PredictCryptoUpDownDetails from './PredictCryptoUpDownDetails';
 import {
   PredictCryptoUpDownDetailsSelectorsIDs,
@@ -54,6 +55,11 @@ jest.mock('../../../../../util/theme', () => {
     useTheme: jest.fn(() => mockTheme),
   };
 });
+
+const mockUseBottomSafeAreaInset = jest.fn(() => 0);
+jest.mock('../../../../hooks/useBottomSafeAreaInset', () => ({
+  useBottomSafeAreaInset: () => mockUseBottomSafeAreaInset(),
+}));
 
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -928,6 +934,52 @@ describe('PredictCryptoUpDownDetails', () => {
     fireEvent.press(claimButton);
 
     expect(onClaimPress).toHaveBeenCalledTimes(1);
+  });
+
+  describe('actions bottom padding', () => {
+    const getActionsPaddingBottom = () =>
+      StyleSheet.flatten(
+        screen.getByTestId(
+          PredictCryptoUpDownDetailsSelectorsIDs.ACTIONS_CONTAINER,
+        ).props.style,
+      ).paddingBottom;
+
+    let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
+
+    afterEach(() => {
+      platform?.restore();
+      mockUseBottomSafeAreaInset.mockReturnValue(0);
+    });
+
+    it('keeps the fixed footer padding on iOS', () => {
+      platform = jest.replaceProperty(Platform, 'OS', 'ios');
+      mockUseBottomSafeAreaInset.mockReturnValue(34);
+
+      render(
+        <PredictCryptoUpDownDetails
+          market={createMockMarket()}
+          onBack={mockOnBack}
+          onBetPress={jest.fn()}
+        />,
+      );
+
+      expect(getActionsPaddingBottom()).toBe(32);
+    });
+
+    it('clears a three-button Android navigation bar', () => {
+      platform = jest.replaceProperty(Platform, 'OS', 'android');
+      mockUseBottomSafeAreaInset.mockReturnValue(48);
+
+      render(
+        <PredictCryptoUpDownDetails
+          market={createMockMarket()}
+          onBack={mockOnBack}
+          onBetPress={jest.fn()}
+        />,
+      );
+
+      expect(getActionsPaddingBottom()).toBe(72);
+    });
   });
 
   it('attaches pull-to-refresh props to the scroll view', () => {

@@ -26,6 +26,11 @@ import {
   renderPerpsClosePositionView,
   renderPerpsView,
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  addWatchOnlyKeyring,
+  removeWatchOnlyKeyring,
+} from '../../../../../util/test/watchOnlyKeyring';
+import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import { resetPerpsCloseLocksForTests } from '../../hooks/usePerpsClosePosition';
 import { resetLastCloseOrderType } from '../../hooks/usePerpsClosePositionForm';
 import {
@@ -727,6 +732,47 @@ describe('PerpsClosePositionView', () => {
     },
   );
 
+  it('opens the PnL hero card when Share is pressed on the position closed toast', async () => {
+    const position = createLongPositionForViews();
+
+    const { stream } = renderPerpsClosePositionView({
+      includeToasts: true,
+      initialParams: { position },
+      streamOverrides: {
+        account: createFundedAccountForViews('10000'),
+        positions: [position],
+        marketData: [createEthMarketForViews()],
+      },
+      extraRoutes: [{ name: Routes.PERPS.PNL_HERO_CARD }],
+    });
+    emitEthPrice(stream, '2500');
+    const confirmButton = await screen.findByTestId(
+      PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
+    );
+    await waitFor(() => {
+      expect(confirmButton).not.toBeDisabled();
+    });
+
+    await act(async () => {
+      fireEvent.press(confirmButton);
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(strings('perps.close_position.position_closed')),
+      ).toBeOnTheScreen();
+    });
+    fireEvent.press(
+      screen.getByText(strings('perps.pnl_hero_card.share_button')),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(`route-${Routes.PERPS.PNL_HERO_CARD}`),
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('shows the already-closed toast instead of the failure toast when the close result reports POSITION_NOT_FOUND', async () => {
     const closePosition = Engine.context.PerpsController
       .closePosition as jest.Mock;
@@ -834,5 +880,57 @@ describe('PerpsClosePositionView', () => {
       ).toBeOnTheScreen();
     });
     expect(closePosition).not.toHaveBeenCalled();
+  });
+
+  describe('watch-only account', () => {
+    afterEach(removeWatchOnlyKeyring);
+    withWatchOnlyBuildEnabled();
+
+    it('keeps the watch-only refusal when the account turns watch-only while the form is open', async () => {
+      const position = createLongPositionForViews();
+      const { stream } = renderPerpsClosePositionView({
+        includeToasts: true,
+        initialParams: { position },
+        streamOverrides: {
+          account: createFundedAccountForViews('10000'),
+          positions: [position],
+          marketData: [createEthMarketForViews()],
+        },
+      });
+      act(() => {
+        stream.emitPrices({
+          ETH: {
+            symbol: 'ETH',
+            price: '2500',
+            timestamp: Date.now(),
+            isTradable: true,
+          },
+        });
+      });
+      const confirmButton = await screen.findByTestId(
+        PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
+      );
+      await waitFor(() => {
+        expect(confirmButton).not.toBeDisabled();
+      });
+
+      // The selected account becomes watch-only after the form opened.
+      addWatchOnlyKeyring();
+      await act(async () => {
+        fireEvent.press(confirmButton);
+      });
+
+      expect(
+        await screen.findByText(strings('watch_only.blocked_message')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByText(
+          strings('perps.close_position.failed_to_close_position'),
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        Engine.context.PerpsController.closePosition,
+      ).not.toHaveBeenCalled();
+    });
   });
 });

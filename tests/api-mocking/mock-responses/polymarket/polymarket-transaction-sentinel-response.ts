@@ -8,8 +8,42 @@ import {
   PROXY_WALLET_ADDRESS,
   USDC_CONTRACT_ADDRESS,
   CONDITIONAL_TOKENS_CONTRACT_ADDRESS,
+  POLYGON_PUSD_TOKEN_ADDRESS,
   USER_WALLET_ADDRESS,
 } from './polymarket-constants.ts';
+
+/**
+ * Gas-station fee quote shape parsed by TransactionController `getGasFeeTokens`
+ * (`fees[0].tokenFees` → `GasFeeToken[]`). Safe Predict withdraw confirmation
+ * calls `PredictController.isWithdrawGasFeeTokenAvailable`, which requires pUSD
+ * (MATIC_CONTRACTS_V2.collateral) in this list when native MATIC/POL looks short.
+ * Without tokenFees the quote is `[]`, confirm stays disabled behind the
+ * insufficient-MATIC alert (Appium: confirm-button still not enabled).
+ */
+const POLYGON_PUSD_GAS_FEE_TOKEN = {
+  token: {
+    address: POLYGON_PUSD_TOKEN_ADDRESS,
+    decimals: 6,
+    symbol: 'pUSD',
+  },
+  balanceNeededToken: '0x2710',
+  currentBalanceToken: '0x5f5e100',
+  // Same fee-recipient shape used by gas-fee-tokens EIP-7702 Appium mocks.
+  feeRecipient: '0xBAB951a55b61dfAe21Ff7C3501142B397367F026',
+  rateWei: '0x216FF33813A80',
+  serviceFee: '0x0',
+  transferEstimate: '0x5208',
+};
+
+const POLYGON_SENTINEL_FEE_LEVEL = {
+  maxFeePerGas: '0xe49f91ac',
+  maxPriorityFeePerGas: '0x3b9aca04',
+  gas: '0xa49f3',
+  balanceNeeded: '0xDE0FFF5E909F768',
+  currentBalance: '0x3635C9ADC5DEA00000',
+  error: '',
+  tokenFees: [POLYGON_PUSD_GAS_FEE_TOKEN],
+};
 
 /**
  * Creates a mock transaction sentinel response
@@ -31,6 +65,7 @@ export const createTransactionSentinelResponse = (
           status: '0x1',
           gasUsed: '0x94670',
           gasLimit: '0xa49f3',
+          fees: [POLYGON_SENTINEL_FEE_LEVEL],
           stateDiff: {
             post: {
               [PROXY_WALLET_ADDRESS.toLowerCase()]: {
@@ -117,6 +152,7 @@ export const createBasicTransactionSentinelResponse = () => ({
         status: '0x1',
         gasUsed: '0x94670',
         gasLimit: '0xa49f3',
+        fees: [POLYGON_SENTINEL_FEE_LEVEL],
         stateDiff: {},
       },
     ],
