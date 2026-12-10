@@ -88,11 +88,6 @@ export interface IndexedPack {
   turbo: boolean | null;
   enrichmentStatus: 'pending' | 'complete' | null;
 }
-export interface PackInsights {
-  openedLast7d: number;
-  pulledSinceLastEpic: number | null;
-  rarityCounts24h: RarityCounts;
-}
 
 /** Filters on the displayed name and MetaMask category ID, combined when both are supplied. */
 export interface CollectiblesListFilters {
@@ -100,13 +95,15 @@ export interface CollectiblesListFilters {
   category?: string;
 }
 
-export type PackCatalogueRequest = CollectiblesListFilters & {
-  sort?: 'featured' | 'price' | 'openedCount' | 'volume' | 'epicRatio';
-  order?: 'asc' | 'desc';
-} & (
-    | { window?: '24h' | '7d' | '30d'; from?: never; to?: never }
-    | { window?: never; from: string; to: string }
-  );
+export type PackCatalogueWindow =
+  | { window?: '24h' | '7d' | '30d'; from?: never; to?: never }
+  | { window?: never; from: string; to: string };
+
+export type PackCatalogueRequest = CollectiblesListFilters &
+  PackCatalogueWindow & {
+    sort?: 'featured' | 'price' | 'openedCount' | 'volume' | 'epicRatio';
+    order?: 'asc' | 'desc';
+  };
 
 export interface CatalogueCategory {
   id: string;
@@ -121,8 +118,9 @@ export interface ApiTierRange {
   end: BaseUnits;
 }
 
-/** One ranked pack type exactly as `GET /v1/pack-types` returns it. */
+/** Product details shared by the catalogue and the individual pack-type endpoint. */
 export interface ApiCataloguePack {
+  code: string;
   /** Settlement asset, including the chain, in CAIP-19 format. */
   assetId: string;
   imageUrl?: string | null;
@@ -145,6 +143,9 @@ export interface ApiCataloguePack {
   packType: string;
   categoryId: string;
   category: string;
+}
+
+export interface CataloguePackStats {
   openedCount: number;
   volumeUsd: BaseUnits | null;
   epicDelta: number | null;
@@ -152,11 +153,19 @@ export interface ApiCataloguePack {
   pulledSinceLastEpic: number | null;
 }
 
+/** Activity for one pack type, including the resolved interval and fixed-window counters. */
+export interface PackInsights extends CataloguePackStats {
+  from: string;
+  to: string;
+  openedLast7d: number;
+  rarityCounts24h: RarityCounts;
+}
+
 /** `GET /v1/pack-types` response. */
 export interface ApiPackCatalogue {
   from: string;
   to: string;
-  items: ApiCataloguePack[];
+  items: { pack: ApiCataloguePack; stats: CataloguePackStats }[];
   categories: CatalogueCategory[];
 }
 
@@ -304,8 +313,12 @@ export interface CollectiblesApiClient {
    * in the API wire format (base units).
    */
   getPackTypes(request: PackCatalogueRequest): Promise<ApiPackCatalogue>;
+  /** GET /v1/pack-types/{packType}. The same product details as catalogue items. */
+  getPackType(request: { packType: string }): Promise<ApiCataloguePack>;
   /** GET /v1/pack-types/{packType}/stats */
-  getPackTypeStats(request: { packType: string }): Promise<PackInsights>;
+  getPackTypeStats(
+    request: { packType: string } & PackCatalogueWindow,
+  ): Promise<PackInsights>;
   /** GET /v1/packs */
   getPacks(
     request: OpenedPacksRequest,

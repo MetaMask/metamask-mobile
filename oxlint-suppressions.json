@@ -2111,11 +2111,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Bridge/hooks/useSwapBridgeNavigation/useSwapBridgeNavigation.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/UI/Bridge/hooks/useSwapQuotes/useSwapQuotes.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -21565,7 +21560,7 @@
       "count": 1
     },
     "typescript/prefer-promise-reject-errors": {
-      "count": 3
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 8
@@ -23244,11 +23239,6 @@
   "app/util/blockaid/index.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/util/bridge/hooks/useSubmitBridgeTx.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 9
     }
   },
   "app/util/browser/downloadFile.ts": {

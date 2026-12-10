@@ -14,6 +14,7 @@ import type {
 type Method =
   | 'getCardStats'
   | 'getPack'
+  | 'getPackType'
   | 'getPackTypeStats'
   | 'getPacks'
   | 'getWalletLeaderboard'

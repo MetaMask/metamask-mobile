@@ -26,6 +26,7 @@ export const collectiblesTestIds = {
   collectionView: 'collectibles-collection-view',
   marketplaceView: 'collectibles-marketplace-view',
   buySheetClose: 'collectibles-buy-sheet-close',
+  buySheetSkeleton: 'collectibles-buy-sheet-skeleton',
   revealedCard: 'collectibles-revealed-card',
   packDetail: 'collectibles-pack-detail',
   packDetailSkeleton: 'collectibles-pack-detail-skeleton',

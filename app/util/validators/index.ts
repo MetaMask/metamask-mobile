@@ -48,3 +48,24 @@ export const parseSeedPhrase = (seedPhrase: string): string =>
   '';
 
 export const { isValidMnemonic } = ethers.utils;
+
+const PRIVATE_KEY_REGEX = /^(0x)?[0-9a-f]{64}$/iu;
+
+/**
+ * Whether the content looks like a Secret Recovery Phrase or a raw private key.
+ * Such content must never be shared with a dapp.
+ *
+ * @param content - Raw content, e.g. a scanned QR code payload.
+ * @returns True if the content is a valid mnemonic or a 64-character hex string.
+ */
+export const isSecretRecoveryPhraseOrPrivateKey = (
+  content: string,
+): boolean => {
+  if (PRIVATE_KEY_REGEX.test(content.trim())) {
+    return true;
+  }
+  const seedPhrase = parseSeedPhrase(content);
+  return (
+    !failedSeedPhraseRequirements(seedPhrase) && isValidMnemonic(seedPhrase)
+  );
+};
