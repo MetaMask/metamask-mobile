@@ -51,27 +51,46 @@ describe('PressablePositionCard', () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     mockUseReducedMotion.mockReturnValue(false);
+    mockGetHardwareTier.mockReturnValue(null);
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it.each([null, 'LOW'] as const)(
-    'springs in and back out on a tap with hardware tier %s',
-    async (hardwareTier) => {
-      mockGetHardwareTier.mockReturnValue(hardwareTier);
-      const { card, onPress } = renderCard();
-      const user = userEvent.setup();
+  it('uses scale without tilt on low-tier hardware', () => {
+    mockGetHardwareTier.mockReturnValue('LOW');
 
-      await user.press(card);
-      act(() => jest.runOnlyPendingTimers());
+    renderCard();
 
-      expect(mockWithSpring).toHaveBeenNthCalledWith(1, 1, expect.any(Object));
-      expect(mockWithSpring).toHaveBeenNthCalledWith(2, 0, expect.any(Object));
-      expect(onPress).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(screen.getByText('Position').parent?.parent).toHaveStyle({
+      transform: [{ scale: 1 }],
+    });
+  });
+
+  it('keeps the perspective tilt when the hardware tier is unknown', () => {
+    renderCard();
+
+    expect(screen.getByText('Position').parent?.parent).toHaveStyle({
+      transform: [
+        { perspective: expect.any(Number) },
+        { rotateX: '0deg' },
+        { scale: 1 },
+      ],
+    });
+  });
+
+  it('springs in and back out on a tap', async () => {
+    const { card, onPress } = renderCard();
+    const user = userEvent.setup();
+
+    await user.press(card);
+    act(() => jest.runOnlyPendingTimers());
+
+    expect(mockWithSpring).toHaveBeenNthCalledWith(1, 1, expect.any(Object));
+    expect(mockWithSpring).toHaveBeenNthCalledWith(2, 0, expect.any(Object));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
 
   it('opens the position without animating when Reduce Motion is on', async () => {
     mockUseReducedMotion.mockReturnValue(true);
