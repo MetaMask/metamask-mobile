@@ -206,14 +206,19 @@ const createState = ({
   status = SUBSCRIPTION_STATUSES.active,
   trialPeriodDays,
   subscriptions,
+  privacyMode = false,
 }: {
   status?: Subscription['status'];
   trialPeriodDays?: number;
   subscriptions?: Subscription[];
+  privacyMode?: boolean;
 } = {}): RootState =>
   ({
     engine: {
       backgroundState: {
+        PreferencesController: {
+          privacyMode,
+        },
         SubscriptionController: {
           subscriptions: subscriptions ?? [
             createPlusSubscription(status, trialPeriodDays),
@@ -233,11 +238,13 @@ const renderProHub = ({
   status,
   trialPeriodDays,
   subscriptions,
+  privacyMode = false,
 }: {
   isTrialing?: boolean;
   status?: Subscription['status'];
   trialPeriodDays?: number;
   subscriptions?: Subscription[];
+  privacyMode?: boolean;
 } = {}) =>
   render(
     <Provider
@@ -250,6 +257,7 @@ const renderProHub = ({
               : SUBSCRIPTION_STATUSES.active),
           trialPeriodDays,
           subscriptions,
+          privacyMode,
         }),
       )}
     >
@@ -1364,5 +1372,19 @@ describe('ProHub', () => {
 
       expect(mockNavigate).toHaveBeenCalledWith(route);
     });
+  });
+
+  it('masks Money card balance, available amount, and upsell amount in privacy mode', () => {
+    const { getByTestId } = renderProHub({ privacyMode: true });
+
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+    ).not.toHaveTextContent('$');
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+    ).not.toHaveTextContent('$15,435.48 available');
+    expect(
+      getByTestId(`${ProHubTestIds.MONEY_UPSELL}-amount`),
+    ).not.toHaveTextContent(/\$/);
   });
 });

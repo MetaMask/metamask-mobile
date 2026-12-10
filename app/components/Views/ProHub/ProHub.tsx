@@ -62,6 +62,7 @@ import {
   selectIsMoneyAccountPlusAnnual,
   selectIsMoneyAccountPlusTrialing,
 } from '../../../selectors/subscriptionController';
+import { selectPrivacyMode } from '../../../selectors/preferencesController';
 import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
 import { useMoneyDepositTokens } from '../../UI/Money/hooks/useMoneyDepositTokens';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
@@ -116,6 +117,7 @@ const ProHub = () => {
   const hasMembership = useHasProMembership();
   const isTrialing = useSelector(selectIsMoneyAccountPlusTrialing);
   const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
+  const privacyMode = useSelector(selectPrivacyMode);
   // Dev builds always show the card section so any account can test it.
   const showUnlockMoreValue = isAnnual || __DEV__;
   const { amount: totalInterest, isLoading: isEarningsLoading } =
@@ -418,10 +420,12 @@ const ProHub = () => {
                       : undefined
                   }
                   availableLabel={moneyAvailable}
+                  privacyMode={privacyMode}
                   message={
                     moneyUpsell ? (
                       <MoneyUpsellMessage
                         model={moneyUpsell}
+                        privacyMode={privacyMode}
                         onPress={handleMoneyUpsellPress}
                         testID={ProHubTestIds.MONEY_UPSELL}
                       />

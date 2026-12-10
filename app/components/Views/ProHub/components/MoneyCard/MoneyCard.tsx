@@ -10,6 +10,8 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  SensitiveText,
+  SensitiveTextLength,
   Text,
   TextColor,
   TextVariant,
@@ -37,6 +39,8 @@ export interface MoneyCardProps {
   onStatusPress?: () => void;
   /** Line under the divider, such as `$16,384.34 available`. */
   availableLabel?: string;
+  /** When true, masks the balance and available amount. */
+  privacyMode?: boolean;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
   /** Opens the detail screen. The title row is the tap target. */
@@ -338,6 +342,7 @@ const MoneyCard = ({
   statusTone = 'success',
   onStatusPress,
   availableLabel,
+  privacyMode = false,
   message,
   onPress,
   testID,
@@ -407,15 +412,17 @@ const MoneyCard = ({
         justifyContent={BoxJustifyContent.Between}
         className="mt-2"
       >
-        <Text
+        <SensitiveText
           variant={TextVariant.BodyMd}
           color={
             isBalanceEmpty ? TextColor.TextAlternative : TextColor.TextDefault
           }
+          isHidden={privacyMode}
+          length={SensitiveTextLength.Medium}
           testID={`${testID}-used`}
         >
           {balance}
-        </Text>
+        </SensitiveText>
         {statusNode}
       </Box>
 
@@ -426,14 +433,16 @@ const MoneyCard = ({
           </Box>
 
           {availableLabel ? (
-            <Text
+            <SensitiveText
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               className="mt-5"
+              isHidden={privacyMode}
+              length={SensitiveTextLength.Medium}
               testID={`${testID}-available`}
             >
               {availableLabel}
-            </Text>
+            </SensitiveText>
           ) : null}
 
           <Box className="mt-2">{message}</Box>

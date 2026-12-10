@@ -53,6 +53,15 @@ describe('MoneyCard', () => {
     expect(queryByTestId(`${CARD_ID}-available`)).toBeNull();
   });
 
+  it('masks the balance and available amount in privacy mode', () => {
+    const { getByTestId } = renderCard({ privacyMode: true });
+
+    expect(getByTestId(`${CARD_ID}-used`)).not.toHaveTextContent('$948.86');
+    expect(getByTestId(`${CARD_ID}-available`)).not.toHaveTextContent(
+      '$16,384.34 available',
+    );
+  });
+
   it('renders the status label', () => {
     const { getByTestId } = renderCard({ statusLabel: 'Start earning' });
 
