@@ -203,7 +203,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
       resolveVenueAuthProfile(
         parsePredictConfig(
           getState().engine.backgroundState.RemoteFeatureFlagController
-            .remoteFeatureFlags.predictConfig,
+            ?.remoteFeatureFlags?.predictConfig,
         ),
       ) !== undefined,
     getIdentityScope: async () => {
