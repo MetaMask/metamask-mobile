@@ -8,7 +8,7 @@ import {
 import React from 'react';
 import { Text } from 'react-native';
 import { useReducedMotion, withSpring } from 'react-native-reanimated';
-import { getHardwareTier } from '#app/util/deviceCapability';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import PressablePositionCard from './PressablePositionCard';
 
 jest.mock('react-native-reanimated', () => {
@@ -20,7 +20,7 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('#app/util/deviceCapability', () => ({
+jest.mock('../../../../util/deviceCapability', () => ({
   getHardwareTier: jest.fn(),
 }));
 

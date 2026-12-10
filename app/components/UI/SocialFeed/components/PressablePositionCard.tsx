@@ -6,7 +6,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { getHardwareTier } from '#app/util/deviceCapability';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 
 const PRESSED_SCALE = 0.975;
 const PRESSED_TILT_DEGREES = 2;
