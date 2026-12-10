@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -31,6 +32,12 @@ import {
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import { useMoneyAccountDepositPrefillEnabled } from '../../../Views/confirmations/hooks/transactions/useMoneyAccountDepositPrefillEnabled';
 import { ensureError } from '../../../../util/errorUtils';
+import {
+  endTrace,
+  trace,
+  TraceName,
+  TraceOperation,
+} from '../../../../util/trace';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
 import { isFiatOrderDeclineError } from '../../../../util/errorHandling/isFiatOrderDeclineError';
 import useMoneyToasts from './useMoneyToasts';
@@ -245,6 +252,13 @@ export function useMoneyAccountDeposit() {
         bottomSheetHeightPercentage: options?.bottomSheetHeightPercentage,
       };
 
+      const setupTraceId = uuidv4();
+      trace({
+        name: TraceName.MoneyDepositConfirmationSetup,
+        op: TraceOperation.MoneyConfirmationSetup,
+        id: setupTraceId,
+      });
+
       // Navigate early for better UX; recover on failure below.
       navigateToConfirmation({
         ...confirmationParams,
@@ -346,11 +360,30 @@ export function useMoneyAccountDeposit() {
 
       try {
         await Promise.race([setup, timedOut]);
+        endTrace({
+          name: TraceName.MoneyDepositConfirmationSetup,
+          id: setupTraceId,
+          data: { success: true, outcome: 'ready' },
+        });
       } catch (error) {
         if (error === abandonError) {
+          endTrace({
+            name: TraceName.MoneyDepositConfirmationSetup,
+            id: setupTraceId,
+            data: { success: false, outcome: 'timeout' },
+          });
           throw error;
         }
         const errorObj = ensureError(error, `${LOG_TAG} Deposit setup failed`);
+        endTrace({
+          name: TraceName.MoneyDepositConfirmationSetup,
+          id: setupTraceId,
+          data: {
+            success: false,
+            outcome: 'error',
+            error_name: errorObj.name,
+          },
+        });
         clearMoneyAccountDepositIntent(batchId);
         if (!isUserRejectedError(error, errorObj.message)) {
           rollBackConfirmation(errorObj);
@@ -389,6 +422,7 @@ export function useMoneyAccountWithdrawal() {
 
   const initiateWithdrawal = useCallback(async () => {
     assertMoneyAccountAccessible();
+    let setupTraceId: string | undefined;
 
     try {
       if (!vaultConfig) {
@@ -415,6 +449,13 @@ export function useMoneyAccountWithdrawal() {
 
       const networkClientId = resolveNetworkClientId(chainIdHex);
       const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
+
+      setupTraceId = uuidv4();
+      trace({
+        name: TraceName.MoneyWithdrawConfirmationSetup,
+        op: TraceOperation.MoneyConfirmationSetup,
+        id: setupTraceId,
+      });
 
       navigateToConfirmation({
         loader: ConfirmationLoader.AdvancedCustomAmount,
@@ -448,11 +489,28 @@ export function useMoneyAccountWithdrawal() {
         skipInitialGasEstimate: true,
         transactions: [withdrawTx, transferTx],
       });
+
+      endTrace({
+        name: TraceName.MoneyWithdrawConfirmationSetup,
+        id: setupTraceId,
+        data: { success: true, outcome: 'ready' },
+      });
     } catch (error) {
       const errorObj = ensureError(
         error,
         `${LOG_TAG} Withdrawal transaction failed`,
       );
+      if (setupTraceId !== undefined) {
+        endTrace({
+          name: TraceName.MoneyWithdrawConfirmationSetup,
+          id: setupTraceId,
+          data: {
+            success: false,
+            outcome: 'error',
+            error_name: errorObj.name,
+          },
+        });
+      }
       if (!isUserRejectedError(error, errorObj.message)) {
         if (isMoneyConfirmationActive()) {
           navigation.goBack();

@@ -98,6 +98,17 @@ jest.mock('../../../../core/Engine', () => ({
   },
 }));
 jest.mock('../utils/moneyAccountTransactions');
+jest.mock('../../../../util/trace', () => ({
+  trace: jest.fn(),
+  endTrace: jest.fn(),
+  TraceName: {
+    MoneyDepositConfirmationSetup: 'Money Deposit Confirmation Setup',
+    MoneyWithdrawConfirmationSetup: 'Money Withdraw Confirmation Setup',
+  },
+  TraceOperation: {
+    MoneyConfirmationSetup: 'money.confirmation_setup',
+  },
+}));
 jest.mock(
   '../../../Views/confirmations/components/confirm/confirm-component',
   () => ({
@@ -170,6 +181,10 @@ const mockFindNetworkClientIdByChainId = Engine.context.NetworkController
   .findNetworkClientIdByChainId as jest.MockedFunction<
   typeof Engine.context.NetworkController.findNetworkClientIdByChainId
 >;
+const { trace: mockTrace, endTrace: mockEndTrace } = jest.requireMock(
+  '../../../../util/trace',
+);
+
 const mockUseMoneyAccountDepositPrefillEnabled = jest.mocked(
   useMoneyAccountDepositPrefillEnabled,
 );
@@ -459,6 +474,18 @@ describe('useMoneyAccountDeposit', () => {
         disableSequential: true,
         disableUpgrade: true,
         skipInitialGasEstimate: true,
+      }),
+    );
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Money Deposit Confirmation Setup',
+        op: 'money.confirmation_setup',
+      }),
+    );
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Money Deposit Confirmation Setup',
+        data: { success: true, outcome: 'ready' },
       }),
     );
   });
@@ -902,6 +929,12 @@ describe('useMoneyAccountDeposit', () => {
       const { error } = await settled;
 
       expect(error).toEqual(TIMEOUT_ERROR);
+      expect(mockEndTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Money Deposit Confirmation Setup',
+          data: { success: false, outcome: 'timeout' },
+        }),
+      );
     });
 
     it('rejects the batch approval when it is requested after the timeout', async () => {
@@ -1045,6 +1078,12 @@ describe('useMoneyAccountDeposit', () => {
     expect(mockDepositFailed).toHaveBeenCalledWith({ intent: 'convert' });
     expect(mockShowToast).toHaveBeenCalledWith(MOCK_DEPOSIT_FAILED_TOAST);
     expect(onDepositSetupFailure).not.toHaveBeenCalled();
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Money Deposit Confirmation Setup',
+        data: expect.objectContaining({ success: false, outcome: 'error' }),
+      }),
+    );
   });
 
   it('does not navigate back when deposit confirmation is rejected', async () => {
@@ -1422,6 +1461,12 @@ describe('useMoneyAccountWithdrawal', () => {
         ],
       }),
     );
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Money Withdraw Confirmation Setup',
+        data: { success: true, outcome: 'ready' },
+      }),
+    );
   });
 
   it('sets isGasFeeSponsored to true when vault chain is Monad', async () => {
@@ -1506,6 +1551,12 @@ describe('useMoneyAccountWithdrawal', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockWithdrawFailed).toHaveBeenCalledTimes(1);
     expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Money Withdraw Confirmation Setup',
+        data: expect.objectContaining({ success: false, outcome: 'error' }),
+      }),
+    );
   });
 
   it('does not navigate back when withdrawal confirmation is rejected', async () => {
