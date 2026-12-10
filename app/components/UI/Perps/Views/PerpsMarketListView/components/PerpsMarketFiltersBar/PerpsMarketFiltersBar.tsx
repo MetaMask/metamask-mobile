@@ -4,7 +4,6 @@ import { strings } from '../../../../../../../../locales/i18n';
 import PerpsMarketSortDropdowns from '../../../../components/PerpsMarketSortDropdowns';
 import PerpsMarketCategoryBadges from '../../../../components/PerpsMarketCategoryBadges';
 import PerpsProviderLogos from '../../../../components/PerpsProviderLogos';
-import { PERPS_AVAILABLE_BALANCE_LOGO_SIZE } from '../../../../constants/perpsUIConfig';
 import type { PerpsMarketFiltersBarProps } from './PerpsMarketFiltersBar.types';
 import {
   Box,
@@ -78,7 +77,7 @@ const PerpsMarketFiltersBar: React.FC<PerpsMarketFiltersBarProps> = ({
       {hasProviderLogos ? (
         <PerpsProviderLogos
           providerIds={providerIds}
-          size={PERPS_AVAILABLE_BALANCE_LOGO_SIZE}
+          appearance="badge"
           testID={testID ? `${testID}-provider-logos` : undefined}
         />
       ) : null}

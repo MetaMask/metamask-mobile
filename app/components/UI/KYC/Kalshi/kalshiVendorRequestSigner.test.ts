@@ -125,6 +125,34 @@ describe('createKalshiVendorRequestSigner', () => {
     `);
   });
 
+  it('signs the link challenge with an empty body', async () => {
+    const signer = createKalshiVendorRequestSigner();
+
+    const signed = await signer({
+      requests: [{ operation: 'users/link/challenge' }],
+    });
+
+    expect(signed).toMatchInlineSnapshot(`
+      [
+        {
+          "body": "",
+          "headers": {
+            "Authorization": "Kalshi-A2T a2t-token",
+            "Content-Digest": "sha-256=:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=:",
+            "Content-Type": "application/json",
+            "Idempotency-Key": "key-1",
+            "Kalshi-Device-Key": "device-key",
+            "Kalshi-Device-Key-Salt": "salt",
+            "Kalshi-Device-Request-Id": "req:/trade-api/v2/isv/users/link/challenge",
+            "Signature": "kalshi=:sig:",
+            "Signature-Input": "kalshi=(input)",
+          },
+          "path": "/trade-api/v2/isv/users/link/challenge",
+        },
+      ]
+    `);
+  });
+
   it.each([
     ['an intent', { operation: 'users/link' as const }, 'needs an email'],
     ['a code', { operation: 'users/link/verify' as const }, 'needs a code'],

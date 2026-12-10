@@ -5051,6 +5051,7 @@ describe('usePerpsProOrderForm', () => {
       expect(params.takeProfitPrice).toBeUndefined();
       expect(mockUpdatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'BTC',
+        providerId: 'hyperliquid',
         takeProfitPrice: '95000',
         stopLossPrice: undefined,
       });

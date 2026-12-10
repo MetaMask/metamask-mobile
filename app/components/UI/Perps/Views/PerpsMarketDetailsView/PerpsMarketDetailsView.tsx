@@ -894,6 +894,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     isInitialLoading: isLoadingAvailableToTrade,
   } = usePerpsLiveAvailableToTrade({
     symbol: market?.symbol ?? '',
+    providerId: market?.providerId,
     enabled: Boolean(market?.symbol),
   });
   const venueMaxAvailableToTrade = readMaxAvailableToTradeUsd(
