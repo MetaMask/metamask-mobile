@@ -3,7 +3,7 @@ import { TransactionType } from '@metamask/transaction-controller';
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 
-import I18n, { strings } from '../../../../../../locales/i18n';
+import I18n from '../../../../../../locales/i18n';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   selectPerpsAccountState,
@@ -191,7 +191,10 @@ describe('usePerpsTransferTarget', () => {
         usePerpsTransferBalance('hyperliquid'),
       );
 
-      expect(result.current).toBe('$4.892,06');
+      expect(result.current).toStrictEqual({
+        formatted: '$4.892,06',
+        status: 'loaded',
+      });
     });
 
     it('formats the Hyperliquid balance from the account state', () => {
@@ -199,13 +202,19 @@ describe('usePerpsTransferTarget', () => {
         usePerpsTransferBalance('hyperliquid'),
       );
 
-      expect(result.current).toBe('$4,892.06');
+      expect(result.current).toStrictEqual({
+        formatted: '$4,892.06',
+        status: 'loaded',
+      });
     });
 
     it('formats the Lighter balance from the controller balances', () => {
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
-      expect(result.current).toBe('$4,718.18');
+      expect(result.current).toStrictEqual({
+        formatted: '$4,718.18',
+        status: 'loaded',
+      });
       expect(useLighterAccountStateMock).toHaveBeenCalledWith({
         enabled: false,
       });
@@ -221,14 +230,17 @@ describe('usePerpsTransferTarget', () => {
 
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
-      expect(result.current).toBe('$12.50');
+      expect(result.current).toStrictEqual({
+        formatted: '$12.50',
+        status: 'loaded',
+      });
       expect(useLighterAccountStateMock).toHaveBeenCalledWith({
         enabled: true,
       });
     });
 
     it.each(['loading', 'error'] as const)(
-      'returns undefined instead of zero when Lighter state is %s',
+      'returns loading status instead of zero when Lighter state is %s',
       (status) => {
         perpsBalances = {};
         useLighterAccountStateMock.mockReturnValue({
@@ -239,11 +251,14 @@ describe('usePerpsTransferTarget', () => {
 
         const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
-        expect(result.current).toBeUndefined();
+        expect(result.current).toStrictEqual({
+          formatted: undefined,
+          status: 'loading',
+        });
       },
     );
 
-    it('returns Unavailable instead of zero when Lighter provider is unavailable', () => {
+    it('returns unavailable status instead of zero when Lighter provider is unavailable', () => {
       perpsBalances = {};
       useLighterAccountStateMock.mockReturnValue({
         accountState: undefined,
@@ -253,13 +268,19 @@ describe('usePerpsTransferTarget', () => {
 
       const { result } = renderHook(() => usePerpsTransferBalance('lighter'));
 
-      expect(result.current).toBe(strings('transactions.unavailable'));
+      expect(result.current).toStrictEqual({
+        formatted: undefined,
+        status: 'unavailable',
+      });
     });
 
-    it('returns undefined without a provider', () => {
+    it('returns loading status without a provider', () => {
       const { result } = renderHook(() => usePerpsTransferBalance(undefined));
 
-      expect(result.current).toBeUndefined();
+      expect(result.current).toStrictEqual({
+        formatted: undefined,
+        status: 'loading',
+      });
     });
   });
 });

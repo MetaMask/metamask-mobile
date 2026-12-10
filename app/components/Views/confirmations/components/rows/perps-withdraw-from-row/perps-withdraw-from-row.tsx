@@ -66,11 +66,15 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
   const rowLabel = strings('confirm.label.from');
   const selectedLabel = strings(`confirm.perps_withdraw_from.${source}`);
   const selectedBalance = providerBalance[source];
+  const selectedBalanceText =
+    selectedBalance.status === 'unavailable'
+      ? strings('transactions.unavailable')
+      : (selectedBalance.formatted ?? '--');
 
   return (
     <>
       <PerpsSelectRow
-        balance={selectedBalance}
+        balance={selectedBalanceText}
         label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
         provider={source}
@@ -118,11 +122,10 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
                         ) : undefined
                       }
                       description={
-                        providerBalance[option] ===
-                        strings('transactions.unavailable')
+                        providerBalance[option].status === 'unavailable'
                           ? strings('transactions.unavailable')
                           : strings('confirm.perps_withdraw_from.available', {
-                              amount: providerBalance[option],
+                              amount: providerBalance[option].formatted ?? '--',
                             })
                       }
                       startAccessory={<PerpsBalanceAvatar provider={option} />}

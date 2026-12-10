@@ -448,6 +448,11 @@ function PayWithRowPerpsAccount({
     });
   }, [navigation, preferredPaymentToken, setConfirmationMetric]);
 
+  const balanceText =
+    balance.status === 'unavailable'
+      ? strings('transactions.unavailable')
+      : balance.formatted;
+
   return (
     <PayWithRowLayout
       label={strings(
@@ -464,12 +469,12 @@ function PayWithRowPerpsAccount({
         testID={TransactionPayComponentIDs.PAY_WITH_SYMBOL}
       >
         {strings(`confirm.perps_withdraw_from.${provider}`)}
-        {balance ? (
+        {balanceText ? (
           <Text
             color={TextColor.TextAlternative}
             testID={TransactionPayComponentIDs.PAY_WITH_BALANCE}
           >
-            {` (${balance})`}
+            {` (${balanceText})`}
           </Text>
         ) : null}
       </Text>

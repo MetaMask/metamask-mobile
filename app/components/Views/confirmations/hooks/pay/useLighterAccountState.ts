@@ -151,6 +151,7 @@ export function useLighterAccountState({
           isPerpsErrorCode(caughtError, PERPS_ERROR_CODES.CLIENT_REINITIALIZING)
         ) {
           if (initRetries < MAX_INIT_RETRIES) {
+            setStored((prev) => (prev === undefined ? prev : undefined));
             initRetries += 1;
             scheduleRetry(readAccountState, INIT_RETRY_DELAY_MS);
             return;

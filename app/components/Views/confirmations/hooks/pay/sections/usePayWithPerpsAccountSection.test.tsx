@@ -54,7 +54,10 @@ describe('usePayWithPerpsAccountSection', () => {
       .mocked(useTransactionMetadataRequest)
       .mockReturnValue({ id: 'tx-1', txParams: {} } as never);
     jest.mocked(usePerpsTransferTarget).mockReturnValue('lighter');
-    jest.mocked(usePerpsTransferBalance).mockReturnValue('$4,718.18');
+    jest.mocked(usePerpsTransferBalance).mockReturnValue({
+      formatted: '$4,718.18',
+      status: 'loaded',
+    });
     jest
       .mocked(useClearPaymentOverride)
       .mockReturnValue(clearPaymentOverrideMock);
@@ -145,5 +148,27 @@ describe('usePayWithPerpsAccountSection', () => {
     const { result } = renderHook(() => usePayWithPerpsAccountSection());
 
     expect(result.current?.rows[0].isSelected).toBe(false);
+  });
+
+  it('shows unavailable subtitle when transfer balance status is unavailable', () => {
+    jest.mocked(usePerpsTransferBalance).mockReturnValue({
+      formatted: undefined,
+      status: 'unavailable',
+    });
+
+    const { result } = renderHook(() => usePayWithPerpsAccountSection());
+
+    expect(result.current?.rows[0].subtitle).toBe('transactions.unavailable');
+  });
+
+  it('omits subtitle while transfer balance status is loading', () => {
+    jest.mocked(usePerpsTransferBalance).mockReturnValue({
+      formatted: undefined,
+      status: 'loading',
+    });
+
+    const { result } = renderHook(() => usePayWithPerpsAccountSection());
+
+    expect(result.current?.rows[0].subtitle).toBeUndefined();
   });
 });

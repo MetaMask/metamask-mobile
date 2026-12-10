@@ -1,6 +1,6 @@
 import { type AccountState } from '@metamask/perps-controller';
 
-import I18n, { strings } from '../../../../../../locales/i18n';
+import I18n from '../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useLighterAccountState } from '../../hooks/pay/useLighterAccountState';
@@ -63,8 +63,8 @@ describe('usePerpsProviderBalance', () => {
     });
 
     expect(result.current).toStrictEqual({
-      hyperliquid: '$50,38',
-      lighter: '$12,34',
+      hyperliquid: { formatted: '$50,38', status: 'loaded' },
+      lighter: { formatted: '$12,34', status: 'loaded' },
     });
   });
 
@@ -80,8 +80,8 @@ describe('usePerpsProviderBalance', () => {
     });
 
     expect(result.current).toStrictEqual({
-      hyperliquid: '$50.38',
-      lighter: '$12.34',
+      hyperliquid: { formatted: '$50.38', status: 'loaded' },
+      lighter: { formatted: '$12.34', status: 'loaded' },
     });
     expect(mockUseLighterAccountState).toHaveBeenCalledWith({
       enabled: false,
@@ -97,13 +97,16 @@ describe('usePerpsProviderBalance', () => {
 
     const { result } = runHook({});
 
-    expect(result.current.lighter).toBe('$7.57');
+    expect(result.current.lighter).toStrictEqual({
+      formatted: '$7.57',
+      status: 'loaded',
+    });
     expect(mockUseLighterAccountState).toHaveBeenCalledWith({
       enabled: true,
     });
   });
 
-  it('shows a loading placeholder instead of zero while the fallback balance loads', () => {
+  it('returns loading status instead of zero while the fallback balance loads', () => {
     mockUseLighterAccountState.mockReturnValue({
       accountState: undefined,
       error: undefined,
@@ -112,11 +115,14 @@ describe('usePerpsProviderBalance', () => {
 
     const { result } = runHook({});
 
-    expect(result.current.lighter).toBe('--');
+    expect(result.current.lighter).toStrictEqual({
+      formatted: undefined,
+      status: 'loading',
+    });
   });
 
   it.each(['unavailable', 'error'] as const)(
-    'shows Unavailable instead of zero when Lighter state is %s',
+    'returns unavailable status instead of zero when Lighter state is %s',
     (status) => {
       mockUseLighterAccountState.mockReturnValue({
         accountState: undefined,
@@ -126,7 +132,10 @@ describe('usePerpsProviderBalance', () => {
 
       const { result } = runHook({});
 
-      expect(result.current.lighter).toBe(strings('transactions.unavailable'));
+      expect(result.current.lighter).toStrictEqual({
+        formatted: undefined,
+        status: 'unavailable',
+      });
     },
   );
 });

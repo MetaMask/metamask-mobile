@@ -67,11 +67,15 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
   const rowLabel = strings('confirm.label.to');
   const selectedLabel = strings(`confirm.perps_receive_to.${destination}`);
   const selectedBalance = providerBalance[destination];
+  const selectedBalanceText =
+    selectedBalance.status === 'unavailable'
+      ? strings('transactions.unavailable')
+      : (selectedBalance.formatted ?? '--');
 
   return (
     <>
       <PerpsSelectRow
-        balance={selectedBalance}
+        balance={selectedBalanceText}
         label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
         provider={destination}
@@ -119,11 +123,10 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
                         ) : undefined
                       }
                       description={
-                        providerBalance[option] ===
-                        strings('transactions.unavailable')
+                        providerBalance[option].status === 'unavailable'
                           ? strings('transactions.unavailable')
                           : strings('confirm.perps_receive_to.available', {
-                              amount: providerBalance[option],
+                              amount: providerBalance[option].formatted ?? '--',
                             })
                       }
                       startAccessory={<PerpsBalanceAvatar provider={option} />}

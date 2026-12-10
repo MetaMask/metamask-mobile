@@ -75,11 +75,11 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
       icon: <PerpsBalanceAvatar provider={target} />,
       title: strings(`confirm.perps_withdraw_from.${target}`),
       subtitle:
-        balance === strings('transactions.unavailable')
+        balance.status === 'unavailable'
           ? strings('transactions.unavailable')
-          : balance
+          : balance.formatted
             ? strings('confirm.pay_with_bottom_sheet.available_balance', {
-                balance,
+                balance: balance.formatted,
               })
             : undefined,
       isSelected,

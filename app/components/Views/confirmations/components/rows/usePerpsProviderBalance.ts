@@ -1,12 +1,18 @@
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
 
-import { strings } from '../../../../../../locales/i18n';
 import { usePerpsLiveAccount } from '../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
 import { selectPerpsBalances } from '../../../../UI/Perps/selectors/perpsController';
 import { parseCurrencyString } from '../../../../UI/Perps/utils/formatUtils';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { useLighterAccountState } from '../../hooks/pay/useLighterAccountState';
+
+export type PerpsBalanceStatus = 'loaded' | 'loading' | 'unavailable';
+
+export interface PerpsFormattedBalance {
+  formatted: string | undefined;
+  status: PerpsBalanceStatus;
+}
 
 export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
   new BigNumber(parseCurrencyString(balance ?? '')).decimalPlaces(
@@ -22,8 +28,8 @@ export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
  * formatter so they match the other amounts on the screen.
  */
 export function usePerpsProviderBalance(): {
-  hyperliquid: string;
-  lighter: string;
+  hyperliquid: PerpsFormattedBalance;
+  lighter: PerpsFormattedBalance;
 } {
   const { account } = usePerpsLiveAccount();
   const perpsBalances = useSelector(selectPerpsBalances);
@@ -34,19 +40,30 @@ export function usePerpsProviderBalance(): {
       enabled: controllerLighterBalance === undefined,
     });
 
-  let lighter: string;
+  let lighter: PerpsFormattedBalance;
   if (controllerLighterBalance !== undefined) {
-    lighter = formatFiat(toPerpsFiatAmount(controllerLighterBalance));
+    lighter = {
+      formatted: formatFiat(toPerpsFiatAmount(controllerLighterBalance)),
+      status: 'loaded',
+    };
   } else if (lighterStatus === 'ready' && lighterAccountState) {
-    lighter = formatFiat(toPerpsFiatAmount(lighterAccountState.totalBalance));
+    lighter = {
+      formatted: formatFiat(
+        toPerpsFiatAmount(lighterAccountState.totalBalance),
+      ),
+      status: 'loaded',
+    };
   } else if (lighterStatus === 'loading' || lighterStatus === 'idle') {
-    lighter = '--';
+    lighter = { formatted: undefined, status: 'loading' };
   } else {
-    lighter = strings('transactions.unavailable');
+    lighter = { formatted: undefined, status: 'unavailable' };
   }
 
   return {
-    hyperliquid: formatFiat(toPerpsFiatAmount(account?.totalBalance)),
+    hyperliquid: {
+      formatted: formatFiat(toPerpsFiatAmount(account?.totalBalance)),
+      status: 'loaded',
+    },
     lighter,
   };
 }
