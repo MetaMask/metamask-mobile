@@ -20,10 +20,10 @@ import type { AppNavigationProp } from '../../../../../../core/NavigationService
 import Routes from '../../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../../reducers';
 import {
-  isCopyTradingOnly,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
+  usesCopyTradingEmptyActivity,
 } from '../../../../../../reducers/rewardsMoney/selectors';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { selectRewardsSubscriptionId } from '../../../../../../selectors/rewards';
@@ -370,7 +370,7 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     referralMe?.referral_code,
     referralMe?.referral_code_status,
   );
-  const copyTradingOnly = isCopyTradingOnly(roles);
+  const copyTradingOnly = usesCopyTradingEmptyActivity(roles);
   const { openComposer } = useOpenSocialPostComposer();
   const openComposerPress = useCallback(() => {
     openComposer();

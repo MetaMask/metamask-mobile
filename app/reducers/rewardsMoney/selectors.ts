@@ -117,6 +117,22 @@ export function isCopyTradingOnly(
 }
 
 /**
+ * Copy-trading-only sharers and plain users (loaded with no roles) have no
+ * trading rebates, so their empty Recent Activity uses the copy-trading copy
+ * and action. Missing roles stay on the trading copy until the payload loads.
+ */
+export function usesCopyTradingEmptyActivity(
+  roles: readonly ReferralRole[] | null | undefined,
+): boolean {
+  if (!roles) {
+    return false;
+  }
+  return (
+    isCopyTradingOnly(roles) || moneyDashboardPersona({ roles }) === 'plain'
+  );
+}
+
+/**
  * A plain user, a cashback-experiment member and a regular referrer can accept
  * an invite. A KOL referrer cannot, because KOLs are not referees, and nobody
  * who already holds a referee row can. A referrer with no `user_type` is

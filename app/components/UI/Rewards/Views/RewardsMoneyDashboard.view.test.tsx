@@ -417,13 +417,15 @@ describe('RewardsMoneyDashboard plain persona', () => {
     expect(
       await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB),
     ).toBeOnTheScreen();
-    expect(
-      queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB),
-    ).not.toBeOnTheScreen();
+    await waitFor(() => {
+      expect(
+        queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   it('opens Campaigns from the Next steps opt-in row on the three-tab layout', async () => {
-    const { findByTestId, getByTestId } = renderRewardsMoneyDashboard({
+    const { findByTestId } = renderRewardsMoneyDashboard({
       persona: 'plain',
       subscriptionId: null,
     });
@@ -438,7 +440,7 @@ describe('RewardsMoneyDashboard plain persona', () => {
       await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY),
     ).toBeOnTheScreen();
     expect(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
     ).toBeOnTheScreen();
   });
 
@@ -468,13 +470,15 @@ describe('RewardsMoneyDashboard header actions', () => {
     expect(
       await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SHARE_BUTTON),
     ).toHaveTextContent(shareCode);
-    expect(
-      queryByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON),
-    ).not.toBeOnTheScreen();
+    await waitFor(() => {
+      expect(
+        queryByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   it('merges VIP, Share and Settings into one icon-only group when VIP shows', async () => {
-    const { findByTestId, getByTestId } = renderRewardsMoneyDashboard({
+    const { findByTestId } = renderRewardsMoneyDashboard({
       persona: 'referrer',
       moneyControllerEnabled: true,
       subscriptionId: 'sub-123',
@@ -486,10 +490,10 @@ describe('RewardsMoneyDashboard header actions', () => {
       await findByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON),
     ).toBeOnTheScreen();
     expect(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SHARE_BUTTON),
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SHARE_BUTTON),
     ).not.toHaveTextContent(shareCode);
     expect(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
     ).toBeOnTheScreen();
   });
 

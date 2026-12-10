@@ -4,10 +4,10 @@ import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../../../reducers';
 import {
-  isCopyTradingOnly,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
+  usesCopyTradingEmptyActivity,
 } from '../../../../reducers/rewardsMoney/selectors';
 import { useOpenSocialPostComposer } from '../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import { selectSessionProfileId } from '../../../../selectors/identity';
@@ -39,7 +39,7 @@ const RewardsEarningsHistoryView: React.FC = () => {
   const roles = useSelector(
     (state: RootState) => selectReferralMeEntry(state, profileId)?.data?.roles,
   );
-  const copyTradingOnly = isCopyTradingOnly(roles);
+  const copyTradingOnly = usesCopyTradingEmptyActivity(roles);
   useEarningsSummary(profileId);
   const list = useEarningsHistory(profileId);
   const openTradeActions = useCallback(() => {

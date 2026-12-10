@@ -14,6 +14,7 @@ import type { EarningsSummaryEntry, ReferralMeEntry } from '.';
 import {
   canAcceptMoneyReferralInvite,
   isCopyTradingOnly,
+  usesCopyTradingEmptyActivity,
   moneyDashboardPersona,
   moneyEarnSections,
   moneyReferralInviteRefusal,
@@ -239,6 +240,24 @@ describe('rewardsMoney selectors', () => {
       expect(isCopyTradingOnly(['CASHBACK_EXPERIMENT'])).toBe(false);
       expect(isCopyTradingOnly(['REFERRER'])).toBe(false);
       expect(isCopyTradingOnly([])).toBe(false);
+    });
+  });
+
+  describe('usesCopyTradingEmptyActivity', () => {
+    it('returns true for copy-trading-only sharers and plain users', () => {
+      expect(usesCopyTradingEmptyActivity(['COPY_TRADING'])).toBe(true);
+      expect(usesCopyTradingEmptyActivity([])).toBe(true);
+    });
+
+    it('returns false when roles are missing or include trading rebates or referrer', () => {
+      expect(usesCopyTradingEmptyActivity(undefined)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(null)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFEREE'])).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['CASHBACK_EXPERIMENT'])).toBe(false);
+      expect(
+        usesCopyTradingEmptyActivity(['CASHBACK_EXPERIMENT', 'COPY_TRADING']),
+      ).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFERRER'])).toBe(false);
     });
   });
 
