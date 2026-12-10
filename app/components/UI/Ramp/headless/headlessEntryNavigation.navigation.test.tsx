@@ -19,7 +19,6 @@ import {
   __resetSessionRegistryForTests,
   closeSession,
   createSession,
-  failSession,
   getSession,
 } from './sessionRegistry';
 
@@ -68,6 +67,14 @@ jest.mock('../hooks/useRampScreenPerformance', () => ({
 }));
 jest.mock('./useHeadlessBuy', () => ({
   getChainIdFromAssetId: () => 'eip155:1',
+}));
+jest.mock('../hooks/useAnalytics', () => ({
+  __esModule: true,
+  default: () => jest.fn(),
+}));
+jest.mock('../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn(), log: jest.fn() },
 }));
 jest.mock('../../../hooks/useStyles', () => ({
   useStyles: () => ({ styles: { container: {} } }),
@@ -391,19 +398,11 @@ describe('dismissHeadlessFlow with real navigation', () => {
     expect(getSession(second.sessionId)).toBeDefined();
   });
 
-  describe('limits check failure (failSession, then dismiss, then rethrow)', () => {
-    const failLimitsCheck = (navigation: ScreenNavigation, id: string) => {
-      const error = new Error('limits 500');
-      if (failSession(id, error)) {
-        dismissHeadlessFlow(navigation);
-      }
-      return error;
-    };
-
-    it('closes the overlay when it runs from the focused Host', async () => {
-      mockContinueWithQuoteImpl = async (navigation, id) => {
+  describe('limits check infrastructure failure (rethrown with the session still live)', () => {
+    it('closes the overlay when continueWithQuote rejects on the focused Host', async () => {
+      mockContinueWithQuoteImpl = async () => {
         await Promise.resolve();
-        throw failLimitsCheck(navigation, id);
+        throw new Error('limits 500');
       };
       const { sessionId, callbacks } = seedSession();
       const ref = renderApp();
@@ -413,10 +412,11 @@ describe('dismissHeadlessFlow with real navigation', () => {
 
       expect(callbacks.onError).toHaveBeenCalledTimes(1);
       expect(callbacks.onClose).not.toHaveBeenCalled();
+      expect(getSession(sessionId)).toBeUndefined();
       expect(mainRouteNames(ref)).toEqual(['Home', 'Caller']);
     });
 
-    it('closes the overlay when it runs from a pushed screen that then routes back to the Host', async () => {
+    it('closes the overlay when a pushed screen routes back to the Host with nativeFlowError', async () => {
       const { sessionId, callbacks } = seedSession();
       const ref = renderApp();
       await openCaller(ref);
@@ -425,8 +425,6 @@ describe('dismissHeadlessFlow with real navigation', () => {
       const otpNavigation = mockOtpCodeNavigation as ScreenNavigation;
 
       await act(async () => {
-        failLimitsCheck(otpNavigation, sessionId);
-        await Promise.resolve();
         otpNavigation.navigate(Routes.RAMP.HEADLESS_HOST, {
           headlessSessionId: sessionId,
           nativeFlowError: 'limits 500',
@@ -435,6 +433,8 @@ describe('dismissHeadlessFlow with real navigation', () => {
       await flush();
 
       expect(callbacks.onError).toHaveBeenCalledTimes(1);
+      expect(callbacks.onClose).not.toHaveBeenCalled();
+      expect(getSession(sessionId)).toBeUndefined();
       expect(mainRouteNames(ref)).toEqual(['Home', 'Caller']);
     });
   });
