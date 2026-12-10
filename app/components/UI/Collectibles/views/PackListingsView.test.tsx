@@ -4,37 +4,62 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import {
-  mockCatalogPacks,
-  mockPackCategoryMapping,
-} from '#app/components/UI/Collectibles/mocks/packsCatalog';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { buildPacksCatalog } from '#app/components/UI/Collectibles/utils/packsCatalog';
 import { PackListingsView } from '#app/components/UI/Collectibles/views/PackListingsView';
 
-let mockCatalog: ReturnType<typeof buildPacksCatalog> & { isPending: boolean };
+let mockCatalog: ReturnType<typeof buildPacksCatalog> & { isLoading: boolean };
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => mockCatalog,
 }));
 
+function item(
+  packType: string,
+  price: string,
+  categoryId: string,
+  availableCount?: number,
+) {
+  return createPackTypeItem({
+    packType,
+    price,
+    categoryId,
+    availableCount,
+    imageUrl: `https://example.com/${packType}.webp`,
+  });
+}
+
+const items = [
+  item('pokemon-25', '25000000', 'pokemon'),
+  item('one-piece-25', '25000000', 'one-piece'),
+  item('pokemon-50', '50000000', 'pokemon'),
+  item('watches-10', '10000000', 'watches'),
+  item('pokemon-5', '5000000', 'pokemon'),
+  item('riftbound-20', '20000000', 'riftbound', 0),
+];
+
+const categories = [
+  { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
+  { id: 'one-piece', name: 'One Piece', sortOrder: 2 },
+  { id: 'watches', name: 'Watches', sortOrder: 3 },
+  { id: 'riftbound', name: 'Riftbound', sortOrder: 4 },
+];
+
 function loadedCatalog() {
-  return {
-    ...buildPacksCatalog(mockCatalogPacks, mockPackCategoryMapping),
-    isPending: false,
-  };
+  return { ...buildPacksCatalog(items, categories), isLoading: false };
 }
 
 function catalogWithoutWatches() {
   return {
     ...buildPacksCatalog(
-      mockCatalogPacks.map((pack) =>
-        pack.code === 'pack_partner:pokemon_25'
-          ? { ...pack, isMachineOpen: false }
-          : pack,
+      items.map((packItem) =>
+        packItem.pack.categoryId === 'watches'
+          ? { ...packItem, pack: { ...packItem.pack, availableCount: 0 } }
+          : packItem,
       ),
-      mockPackCategoryMapping,
+      categories,
     ),
-    isPending: false,
+    isLoading: false,
   };
 }
 
@@ -95,12 +120,11 @@ describe('PackListingsView', () => {
     ).toBeSelected();
   });
 
-  it('shows every open priced pack by default', () => {
+  it('shows every open pack by default', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(shownPackCodes()).toEqual(mockCatalog.packs.map(({ code }) => code));
-    expect(shownPackCodes()).not.toContain('pack-11');
-    expect(shownPackCodes()).not.toContain('pack-12');
+    expect(shownPackCodes()).not.toContain('riftbound-20');
   });
 
   it('shows only the packs of the tapped category', () => {
@@ -110,7 +134,7 @@ describe('PackListingsView', () => {
       screen.getByTestId(collectiblesTestIds.packsCategoryChip('pokemon')),
     );
 
-    expect(shownPackCodes()).toEqual(['pack-8', 'pack-1', 'pack-3']);
+    expect(shownPackCodes()).toEqual(['pokemon-5', 'pokemon-25', 'pokemon-50']);
   });
 
   it('shows every pack again after tapping "All"', () => {
@@ -145,7 +169,7 @@ describe('PackListingsView', () => {
   });
 
   it('shows skeletons while loading', () => {
-    mockCatalog = { packs: [], categories: [], isPending: true };
+    mockCatalog = { packs: [], categories: [], isLoading: true };
     renderWithProvider(<PackListingsView />);
 
     expect(
@@ -160,7 +184,7 @@ describe('PackListingsView', () => {
     const announce = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(jest.fn());
-    mockCatalog = { packs: [], categories: [], isPending: false };
+    mockCatalog = { packs: [], categories: [], isLoading: false };
     renderWithProvider(<PackListingsView />);
 
     expect(announce).toHaveBeenCalledWith(strings('collectibles.packs.empty'));
@@ -170,7 +194,7 @@ describe('PackListingsView', () => {
     jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(jest.fn());
-    mockCatalog = { packs: [], categories: [], isPending: false };
+    mockCatalog = { packs: [], categories: [], isLoading: false };
     renderWithProvider(<PackListingsView />);
 
     expect(

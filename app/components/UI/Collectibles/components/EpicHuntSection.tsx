@@ -65,7 +65,7 @@ const renderItem = ({ item }: { item: EpicHuntPack }) => (
 );
 
 export function EpicHuntSection() {
-  const { data: packs, isPending } = useEpicHuntPacks();
+  const { data: packs, isLoading } = useEpicHuntPacks();
 
   const infoSheetRef = useRef<SheetRef>(null);
   const openInfo = () => infoSheetRef.current?.present();
@@ -87,7 +87,7 @@ export function EpicHuntSection() {
     >
       {packs.length ? (
         <CollectiblesCarousel packs={packs} renderItem={renderItem} />
-      ) : isPending ? (
+      ) : isLoading ? (
         <CollectiblesCarouselSkeleton />
       ) : (
         <CollectiblesCarouselEmpty />

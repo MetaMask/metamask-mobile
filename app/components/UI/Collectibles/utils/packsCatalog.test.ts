@@ -1,35 +1,24 @@
-import {
-  mockCatalogPacks,
-  mockPackCategoryMapping,
-} from '#app/components/UI/Collectibles/mocks/packsCatalog';
-import type { CatalogPack } from '#app/components/UI/Collectibles/types/packs';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { buildPacksCatalog } from './packsCatalog';
 
-function pack(code: string, priceUsd?: number, isMachineOpen = true) {
-  const result: CatalogPack = {
-    code,
-    name: code,
-    openedCount: 0,
-    priceUsd,
-    isMachineOpen,
-  };
-  return result;
+function item(packType: string, price: string, categoryId = 'others') {
+  return createPackTypeItem({ packType, price, categoryId });
 }
 
-const mapping = {
-  categories: [
-    { id: 'pokemon', name: 'Pokémon' },
-    { id: 'sports', name: 'Sports' },
-    { id: 'empty', name: 'Empty' },
-  ],
-  packCategories: { a: 'sports', b: 'pokemon', c: 'pokemon', d: 'gone' },
-};
+const categories = [
+  { id: 'sports', name: 'Sports', sortOrder: 2 },
+  { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
+  { id: 'empty', name: 'Empty', sortOrder: 3 },
+];
 
 describe('buildPacksCatalog', () => {
-  it('hides packs with a closed machine or no price', () => {
+  it('hides sold-out packs', () => {
     const { packs } = buildPacksCatalog(
-      [pack('a', 10), pack('closed', 10, false), pack('unpriced')],
-      mapping,
+      [
+        item('a', '10000000', 'sports'),
+        createPackTypeItem({ packType: 'sold-out', availableCount: 0 }),
+      ],
+      categories,
     );
 
     expect(packs.map(({ code }) => code)).toEqual(['a']);
@@ -37,48 +26,57 @@ describe('buildPacksCatalog', () => {
 
   it('sorts by price, then by chip order, with unmapped packs last', () => {
     const { packs } = buildPacksCatalog(
-      [pack('x', 25), pack('a', 25), pack('c', 50), pack('b', 25)],
-      mapping,
+      [
+        item('x', '25000000', 'gone'),
+        item('a', '25000000', 'sports'),
+        item('c', '50000000', 'pokemon'),
+        item('b', '25000000', 'pokemon'),
+      ],
+      categories,
     );
 
     expect(packs.map(({ code }) => code)).toEqual(['b', 'a', 'x', 'c']);
   });
 
-  it('treats a pack mapped to an unknown category as unmapped', () => {
-    const { packs } = buildPacksCatalog([pack('d', 5)], mapping);
+  it('treats a pack in an unknown category as unmapped', () => {
+    const { packs } = buildPacksCatalog(
+      [item('d', '5000000', 'gone')],
+      categories,
+    );
 
     expect(packs[0].categoryId).toBeUndefined();
   });
 
-  it('keeps chip order and drops chips with no open pack', () => {
-    const { categories } = buildPacksCatalog(
-      [pack('a', 10), pack('b', 20)],
-      mapping,
+  it('orders chips by the API sort order and drops chips with no open pack', () => {
+    const { categories: chips } = buildPacksCatalog(
+      [
+        item('a', '10000000', 'sports'),
+        item('b', '20000000', 'pokemon'),
+        createPackTypeItem({
+          packType: 'sold-out',
+          categoryId: 'empty',
+          availableCount: 0,
+        }),
+      ],
+      categories,
     );
 
-    expect(categories.map(({ id }) => id)).toEqual(['pokemon', 'sports']);
+    expect(chips).toEqual([
+      { id: 'pokemon', name: 'Pokémon' },
+      { id: 'sports', name: 'Sports' },
+    ]);
   });
 
-  it('shows every pack by price with no chips when the mapping is missing', () => {
-    const { packs, categories } = buildPacksCatalog([
-      pack('a', 30),
-      pack('b', 10),
-    ]);
+  it('shows every pack by price with no chips when there are no categories', () => {
+    const { packs, categories: chips } = buildPacksCatalog(
+      [item('a', '30000000', 'pokemon'), item('b', '10000000', 'pokemon')],
+      [],
+    );
 
-    expect(categories).toEqual([]);
+    expect(chips).toEqual([]);
     expect(packs.map(({ code, categoryId }) => [code, categoryId])).toEqual([
       ['b', undefined],
       ['a', undefined],
     ]);
-  });
-
-  it('hides the mock category whose only pack is closed', () => {
-    const { categories } = buildPacksCatalog(
-      mockCatalogPacks,
-      mockPackCategoryMapping,
-    );
-
-    expect(categories.map(({ id }) => id)).not.toContain('riftbound');
-    expect(categories[0].id).toBe('pokemon');
   });
 });

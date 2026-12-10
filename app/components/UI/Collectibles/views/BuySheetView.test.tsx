@@ -4,7 +4,8 @@ import type { BridgeToken } from '#app/components/UI/Bridge/types';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
-import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { catalogPackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
 import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixtures/devnet.json';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
 import { usdcSolana } from '#app/components/UI/PayWith/constants';
@@ -46,7 +47,7 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
 }));
 
-const [pack] = mockHomePacks;
+const pack = catalogPackFrom(createPackTypeItem({ price: '25000000' }));
 const { instantBuybackPercent } = devnetFixture.catalogue.items[0].pack;
 const { formatCurrency } = getFormatters();
 const formatTotal = (amount: number) =>

@@ -23,7 +23,7 @@ jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
-  usePacksCatalog: () => ({ packs: [], categories: [], isPending: true }),
+  usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
 }));
 
 const mockPack = {
@@ -55,7 +55,7 @@ jest.mock(
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({
     data: mockHasPack ? [mockPack] : [],
-    isPending: !mockHasPack,
+    isLoading: !mockHasPack,
   }),
 }));
 
