@@ -5550,12 +5550,12 @@ index 5f7f410a094b83e5f1797470191904616e0d8aae..f4ad379b51fd403383b92ec1a8096eb1
  // External dependencies.
  const BannerBase_1 = require("../BannerBase/index.cjs");
 diff --git a/dist/components/Toast/Toast.constants.cjs b/dist/components/Toast/Toast.constants.cjs
-index 786debe80fab20b216fe47e7652921df59004634..70312365772f5651e44f5727c6adc37a9fb2de5f 100644
+index 40c7508f73727a5ba8d3584766d78de9d792ccb3..d0aaa1373ef682fdaa21e3107599bffd212e7c9f 100644
 --- a/dist/components/Toast/Toast.constants.cjs
 +++ b/dist/components/Toast/Toast.constants.cjs
 @@ -2,9 +2,9 @@
  Object.defineProperty(exports, "__esModule", { value: true });
- exports.TOAST_SEVERITY_ICON_MAP = exports.TOAST_SWIPE_FAIL_OFFSET_X = exports.TOAST_SWIPE_ACTIVE_OFFSET_Y = exports.TOAST_DISMISS_VELOCITY_THRESHOLD = exports.TOAST_DISMISS_MIN_DISTANCE = exports.TOAST_DISMISS_DISTANCE_THRESHOLD = exports.TOAST_SPRING_CONFIG = exports.TOAST_TOP_PADDING = exports.ToasterTestID = exports.TOAST_VISIBILITY_DURATION = exports.TOAST_ANIMATION_DURATION = void 0;
+ exports.TOAST_SEVERITY_ICON_MAP = exports.TOAST_SWIPE_FAIL_OFFSET_X = exports.TOAST_SWIPE_ACTIVE_OFFSET_Y = exports.TOAST_DISMISS_VELOCITY_THRESHOLD = exports.TOAST_DISMISS_MIN_DISTANCE = exports.TOAST_DISMISS_DISTANCE_THRESHOLD = exports.TOAST_SPRING_CONFIG = exports.TOAST_TOP_PADDING = exports.TOAST_VISIBILITY_DURATION = exports.TOAST_ANIMATION_DURATION = void 0;
  // External dependencies.
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
@@ -5564,31 +5564,31 @@ index 786debe80fab20b216fe47e7652921df59004634..70312365772f5651e44f5727c6adc37a
 +var design_system_shared_2 = require("@metamask/design-system-shared");
  Object.defineProperty(exports, "TOAST_ANIMATION_DURATION", { enumerable: true, get: function () { return design_system_shared_2.TOAST_ANIMATION_DURATION; } });
  Object.defineProperty(exports, "TOAST_VISIBILITY_DURATION", { enumerable: true, get: function () { return design_system_shared_2.TOAST_VISIBILITY_DURATION; } });
- /** Root test ID for the active imperative toast. */
+ exports.TOAST_TOP_PADDING = 8;
 diff --git a/dist/components/Toast/Toast.constants.d.cts b/dist/components/Toast/Toast.constants.d.cts
-index ea90c933b076573719047a21cd79f647fc0a1c1b..705312c17d3187026b2bb8b9ba43f76aec166f5c 100644
+index 11d07bb9d1a559f411e757c4e5a5ef01d8802165..fa0ee07f52effbdc1e6107a135819bfcb6d153da 100644
 --- a/dist/components/Toast/Toast.constants.d.cts
 +++ b/dist/components/Toast/Toast.constants.d.cts
 @@ -1,5 +1,5 @@
  import type { WithSpringConfig } from "react-native-reanimated";
 -export { TOAST_ANIMATION_DURATION, TOAST_VISIBILITY_DURATION, } from "@metamask-previews/design-system-shared";
 +export { TOAST_ANIMATION_DURATION, TOAST_VISIBILITY_DURATION, } from "@metamask/design-system-shared";
- /** Root test ID for the active imperative toast. */
- export declare const ToasterTestID = "toaster-toast";
  export declare const TOAST_TOP_PADDING = 8;
+ /**
+  * Spring tuned to approximate iOS system banner motion (inspired by UIKit
 diff --git a/dist/components/Toast/Toast.constants.d.mts b/dist/components/Toast/Toast.constants.d.mts
-index 37826f2f5281aaf2b5fb770ac4c4ff8c9f9ada3b..fb5100b5debebbe62f752a52d7f46c9af4a6a300 100644
+index d78ae08011c00f38621788511a42638273ae61ff..79c98da09605930334126dc2123592ff198db089 100644
 --- a/dist/components/Toast/Toast.constants.d.mts
 +++ b/dist/components/Toast/Toast.constants.d.mts
 @@ -1,5 +1,5 @@
  import type { WithSpringConfig } from "react-native-reanimated";
 -export { TOAST_ANIMATION_DURATION, TOAST_VISIBILITY_DURATION, } from "@metamask-previews/design-system-shared";
 +export { TOAST_ANIMATION_DURATION, TOAST_VISIBILITY_DURATION, } from "@metamask/design-system-shared";
- /** Root test ID for the active imperative toast. */
- export declare const ToasterTestID = "toaster-toast";
  export declare const TOAST_TOP_PADDING = 8;
+ /**
+  * Spring tuned to approximate iOS system banner motion (inspired by UIKit
 diff --git a/dist/components/Toast/Toast.constants.mjs b/dist/components/Toast/Toast.constants.mjs
-index 74ee1a7508f4d0ddcf5897cd68a6bfc5aa63e2f8..58896e18f561c95ca7ec71a13c92e913d3d1bd42 100644
+index 2c91d1f291bf51799d6d4251eb6be3ebdcc48602..58f6bb4c13cf497b486fca22bf20b340d77cd504 100644
 --- a/dist/components/Toast/Toast.constants.mjs
 +++ b/dist/components/Toast/Toast.constants.mjs
 @@ -1,7 +1,7 @@
@@ -5598,9 +5598,9 @@ index 74ee1a7508f4d0ddcf5897cd68a6bfc5aa63e2f8..58896e18f561c95ca7ec71a13c92e913
  import { ToastSeverity } from "./Toast.types.mjs";
 -export { TOAST_ANIMATION_DURATION, TOAST_VISIBILITY_DURATION } from "@metamask-previews/design-system-shared";
 +export { TOAST_ANIMATION_DURATION, TOAST_VISIBILITY_DURATION } from "@metamask/design-system-shared";
- /** Root test ID for the active imperative toast. */
- export const ToasterTestID = 'toaster-toast';
  export const TOAST_TOP_PADDING = 8;
+ /**
+  * Spring tuned to approximate iOS system banner motion (inspired by UIKit
 diff --git a/dist/components/Toast/Toast.mjs b/dist/components/Toast/Toast.mjs
 index 2972222c9ae8e4536f81dc3d25c1c45afa76198c..4def4ff60f5c85db74738e5685f54616935fffdf 100644
 --- a/dist/components/Toast/Toast.mjs
@@ -5632,7 +5632,7 @@ index 0dae3cd56fa463bdda4e3fe9dd15b881a71fd791..66fd38343d447cdd62f0e88ee615a7b5
  //# sourceMappingURL=Toast.types.cjs.map
 \ No newline at end of file
 diff --git a/dist/components/Toast/Toast.types.d.cts b/dist/components/Toast/Toast.types.d.cts
-index 0e35a60a7ce34c3b6498c782dbc62b2b95a006d0..77f6cca170cf490b204a5fc392f6cbb23920bd06 100644
+index 82db7e33cd2d182b106715e7d630d25db374ecd9..e7ea3da5e7b70633ec90ee6b37ab609a6eb8444b 100644
 --- a/dist/components/Toast/Toast.types.d.cts
 +++ b/dist/components/Toast/Toast.types.d.cts
 @@ -1,5 +1,5 @@
@@ -5640,11 +5640,11 @@ index 0e35a60a7ce34c3b6498c782dbc62b2b95a006d0..77f6cca170cf490b204a5fc392f6cbb2
 -import { ToastSeverity } from "@metamask-previews/design-system-shared";
 +import type { ToastPropsShared } from "@metamask/design-system-shared";
 +import { ToastSeverity } from "@metamask/design-system-shared";
+ import type { ComponentType, ReactNode } from "react";
  import type { ViewProps } from "react-native";
  import type { BannerBaseProps } from "../BannerBase/index.cjs";
- import type { IconProps } from "../Icon/Icon.types.cjs";
 diff --git a/dist/components/Toast/Toast.types.d.mts b/dist/components/Toast/Toast.types.d.mts
-index a57187772d7c6e168bd3c045178ecd288e750e85..deb27f1de9692568ef817fe70dad3db7c257d295 100644
+index 70609bcdde852b806ac137135bda37ed7c114794..0bfa3a1ad3a82a110260c52cee1545e05c1ceb12 100644
 --- a/dist/components/Toast/Toast.types.d.mts
 +++ b/dist/components/Toast/Toast.types.d.mts
 @@ -1,5 +1,5 @@
@@ -5652,9 +5652,9 @@ index a57187772d7c6e168bd3c045178ecd288e750e85..deb27f1de9692568ef817fe70dad3db7
 -import { ToastSeverity } from "@metamask-previews/design-system-shared";
 +import type { ToastPropsShared } from "@metamask/design-system-shared";
 +import { ToastSeverity } from "@metamask/design-system-shared";
+ import type { ComponentType, ReactNode } from "react";
  import type { ViewProps } from "react-native";
  import type { BannerBaseProps } from "../BannerBase/index.mjs";
- import type { IconProps } from "../Icon/Icon.types.mjs";
 diff --git a/dist/components/Toast/Toast.types.mjs b/dist/components/Toast/Toast.types.mjs
 index d06443d7541b82bcf12f12fd27ca1e803cce0abd..d5c08e6dcbfd24e4b3e7cb41a66ea0cdcdc2f793 100644
 --- a/dist/components/Toast/Toast.types.mjs
@@ -5666,7 +5666,7 @@ index d06443d7541b82bcf12f12fd27ca1e803cce0abd..d5c08e6dcbfd24e4b3e7cb41a66ea0cd
  //# sourceMappingURL=Toast.types.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Toast/Toaster.cjs b/dist/components/Toast/Toaster.cjs
-index c46fec6551bcf9e441423e46f7dcad0624e17a26..a94a05d0c0e76f8bae68b2a25f25b89e01536301 100644
+index 4c64de4f1816fd9d12dded003370073c0d051d2a..51a0f3a82b29ca4b79e5eba987094e9509ed87bb 100644
 --- a/dist/components/Toast/Toaster.cjs
 +++ b/dist/components/Toast/Toaster.cjs
 @@ -35,8 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -5681,7 +5681,7 @@ index c46fec6551bcf9e441423e46f7dcad0624e17a26..a94a05d0c0e76f8bae68b2a25f25b89e
  const react_native_1 = require("react-native");
  const react_native_gesture_handler_1 = require("react-native-gesture-handler");
 diff --git a/dist/components/Toast/Toaster.mjs b/dist/components/Toast/Toaster.mjs
-index 8ac8ac41115963b6e9327dcebab41df0a8d50be7..3016c2c505bbf0dcf66637c29869e1ff85936e80 100644
+index 4435e95011cf35d2b9bb205ceef4ddf51135ef32..24e25e2eea27ed2ec29ca23795c16646fa360bbb 100644
 --- a/dist/components/Toast/Toaster.mjs
 +++ b/dist/components/Toast/Toaster.mjs
 @@ -5,8 +5,8 @@ function $importDefault(module) {
@@ -5696,7 +5696,7 @@ index 8ac8ac41115963b6e9327dcebab41df0a8d50be7..3016c2c505bbf0dcf66637c29869e1ff
  const React = $importDefault($React);
  import { Dimensions, Platform } from "react-native";
 diff --git a/dist/components/Toast/index.cjs b/dist/components/Toast/index.cjs
-index 180ab7b8782c8acaf1338a8f46cdb25c800da8bc..4273d70f2d4d3c79bd5a9f2d7727711459f50813 100644
+index 90687c34c30eec3d190eed55ce2c639743e0dc75..ba7612f5dd46817f8b37914295832063e84eba76 100644
 --- a/dist/components/Toast/index.cjs
 +++ b/dist/components/Toast/index.cjs
 @@ -6,7 +6,7 @@ Object.defineProperty(exports, "Toast", { enumerable: true, get: function () { r
@@ -5707,9 +5707,9 @@ index 180ab7b8782c8acaf1338a8f46cdb25c800da8bc..4273d70f2d4d3c79bd5a9f2d77277114
 +var design_system_shared_1 = require("@metamask/design-system-shared");
  Object.defineProperty(exports, "ToastSeverity", { enumerable: true, get: function () { return design_system_shared_1.ToastSeverity; } });
  var Toast_constants_1 = require("./Toast.constants.cjs");
- Object.defineProperty(exports, "ToasterTestID", { enumerable: true, get: function () { return Toast_constants_1.ToasterTestID; } });
+ Object.defineProperty(exports, "TOAST_TOP_PADDING", { enumerable: true, get: function () { return Toast_constants_1.TOAST_TOP_PADDING; } });
 diff --git a/dist/components/Toast/index.d.cts b/dist/components/Toast/index.d.cts
-index 31c1d7ad1ea59cc6620a7eb7c6f950ef4f385443..ee23bab755f664c3b7229211b3eea95754c72630 100644
+index aaf81fa5629faa8aa22684d65196c69c3ae58eb8..ff01f9f6a38fb38f3d4d4ba5ef1ed263edc71948 100644
 --- a/dist/components/Toast/index.d.cts
 +++ b/dist/components/Toast/index.d.cts
 @@ -1,6 +1,6 @@
@@ -5718,11 +5718,11 @@ index 31c1d7ad1ea59cc6620a7eb7c6f950ef4f385443..ee23bab755f664c3b7229211b3eea957
 -export { ToastSeverity } from "@metamask-previews/design-system-shared";
 +export { ToastSeverity } from "@metamask/design-system-shared";
  export type { ToastOptions, ToastProps, ToastIconProps, ToasterProps, ToasterRef, } from "./Toast.types.cjs";
- export { ToasterTestID, TOAST_TOP_PADDING } from "./Toast.constants.cjs";
+ export { TOAST_TOP_PADDING } from "./Toast.constants.cjs";
  //# sourceMappingURL=index.d.cts.map
 \ No newline at end of file
 diff --git a/dist/components/Toast/index.d.mts b/dist/components/Toast/index.d.mts
-index 10011411cdee8d95638fb709a474c309bc873208..5456af8916c2eb4478a04f7f06a501d81800ad75 100644
+index c9197cf0f76fb0ff539a68ce168746026f62a0e9..dbbc9213a8f617c5fcbe8f01eeb9392e5dab3f68 100644
 --- a/dist/components/Toast/index.d.mts
 +++ b/dist/components/Toast/index.d.mts
 @@ -1,6 +1,6 @@
@@ -5731,11 +5731,11 @@ index 10011411cdee8d95638fb709a474c309bc873208..5456af8916c2eb4478a04f7f06a501d8
 -export { ToastSeverity } from "@metamask-previews/design-system-shared";
 +export { ToastSeverity } from "@metamask/design-system-shared";
  export type { ToastOptions, ToastProps, ToastIconProps, ToasterProps, ToasterRef, } from "./Toast.types.mjs";
- export { ToasterTestID, TOAST_TOP_PADDING } from "./Toast.constants.mjs";
+ export { TOAST_TOP_PADDING } from "./Toast.constants.mjs";
  //# sourceMappingURL=index.d.mts.map
 \ No newline at end of file
 diff --git a/dist/components/Toast/index.mjs b/dist/components/Toast/index.mjs
-index 2b156babb7629a1ae0c99caf4b6b8b6e9a33d47e..67954b8ee350bc250ad3e79d3c7373c7d17db84e 100644
+index c6174a9711a6ef3bf8683fff48f1ca699edcfe95..e769e38420adbc34c847836b9da258cd87182d95 100644
 --- a/dist/components/Toast/index.mjs
 +++ b/dist/components/Toast/index.mjs
 @@ -1,5 +1,5 @@
@@ -5743,7 +5743,7 @@ index 2b156babb7629a1ae0c99caf4b6b8b6e9a33d47e..67954b8ee350bc250ad3e79d3c7373c7
  export { Toaster, toast } from "./Toaster.mjs";
 -export { ToastSeverity } from "@metamask-previews/design-system-shared";
 +export { ToastSeverity } from "@metamask/design-system-shared";
- export { ToasterTestID, TOAST_TOP_PADDING } from "./Toast.constants.mjs";
+ export { TOAST_TOP_PADDING } from "./Toast.constants.mjs";
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/temp-components/Blockies/Blockies.cjs b/dist/components/temp-components/Blockies/Blockies.cjs
@@ -5873,3 +5873,27 @@ index 61959bf5cafe6397e2e9f1345e751e526371c639..26f24309e0e8c77e0781ed20647683b4
  import type { SensitiveTextProps } from "../../SensitiveText/index.mjs";
  /**
   * TextOrChildren component props.
+diff --git a/package.json b/package.json
+index ddf274b4748a83fee8e8b5cb9599bbde2da692e7..54c31c6ba4b77fc2da0900e4e20ad67f07b12e14 100644
+--- a/package.json
++++ b/package.json
+@@ -47,7 +47,7 @@
+     "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch"
+   },
+   "dependencies": {
+-    "@metamask-previews/design-system-shared": "0.48.0-preview-9bd1e117",
++    "@metamask/design-system-shared": "0.48.0-preview-9bd1e117",
+     "react-native-jazzicon": "^0.1.2"
+   },
+   "devDependencies": {
+@@ -57,8 +57,8 @@
+     "@babel/preset-typescript": "^7.23.3",
+     "@figma/code-connect": "^1.4.9",
+     "@gorhom/bottom-sheet": "^5.1.3",
+-    "@metamask-previews/design-system-twrnc-preset": "0.14.0-preview-9bd1e117",
+-    "@metamask-previews/design-tokens": "13.0.0-preview-9bd1e117",
++    "@metamask/design-system-twrnc-preset": "0.14.0-preview-9bd1e117",
++    "@metamask/design-tokens": "13.0.0-preview-9bd1e117",
+     "@metamask/auto-changelog": "^7.1.0",
+     "@metamask/utils": "^11.12.1",
+     "@react-native/babel-preset": "0.86.3",
