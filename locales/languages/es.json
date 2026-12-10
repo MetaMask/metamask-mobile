@@ -127,7 +127,7 @@
       "title": "Sin cotizaciones"
     },
     "pay_amount_too_low": {
-      "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
+      "message": "Este monto es inferior al mínimo para esta ruta. Introduce un monto mayor para continuar."
     },
     "account_no_funds": {
       "message": "No hay fondos disponibles. Usa otra cuenta.",
@@ -377,7 +377,7 @@
     "sign_in_with_telegram": "Iniciar sesión con Telegram",
     "your_wallet": "Restableciste tu billetera correctamente.",
     "delete_current": "Restablecer la billetera actual",
-    "have_existing_wallet": "Use an existing wallet",
+    "have_existing_wallet": "Usa una billetera existente",
     "import_using_srp": "Importar usando la frase secreta de recuperación",
     "import_using_srp_social_login": "Tengo una billetera existente",
     "by_continuing": "Al continuar, aceptas el aviso de privacidad",
@@ -385,8 +385,8 @@
     "privacy_notice": "de MetaMask",
     "and": "y",
     "import_wallet_options_title": "Importar billetera",
-    "metamask_extension": "From MetaMask extension",
-    "using_secret_recovery_phrase": "Using Secret Recovery Phrase"
+    "metamask_extension": "Desde la extensión MetaMask",
+    "using_secret_recovery_phrase": "Usar frase secreta de recuperación"
   },
   "onboarding_success": {
     "title": "¡Mantén segura tu frase secreta de recuperación!",
@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Cargando",
+    "splash": {
+      "title": "Llegaron las\ntransferencias bancarias",
+      "description": "Obtén los datos de tu cuenta y transfiere dinero de tu banco directamente a MetaMask Money.",
+      "cta": "Comenzar",
+      "dismiss": "Ahora no"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Cuenta bancaria",
       "title": "Agrega fondos desde tu banco",
@@ -1271,6 +1277,12 @@
         "description": "No pudimos terminar de configurar las transferencias bancarias. Inténtalo de nuevo en unos minutos.",
         "primary": "Inténtalo de nuevo",
         "secondary": "Hecho"
+      },
+      "unavailable": {
+        "title": "Tu región aún no es compatible",
+        "description": "Las transferencias bancarias a tu cuenta Money aún no están disponibles para los residentes de tu región.",
+        "primary": "Hecho",
+        "secondary": "Contactar a soporte"
       }
     },
     "error": {
@@ -1334,7 +1346,7 @@
       "benefit_delete_title": "Eliminar en cualquier momento",
       "benefit_delete_description": "Elimina tu verificación en cualquier momento en Configuración.",
       "agreement": "Al continuar, acepto los {{termsOfUse}} de MetaMask, reconozco el {{privacyNotice}} de MetaMask y doy mi consentimiento para que MetaMask almacene y transfiera mi información a idOS.",
-      "agreement_kalshi": "By continuing, I agree to the MetaMask {{termsOfUse}}, acknowledge the MetaMask {{privacyNotice}} and consent to MetaMask storing and transferring my information to idOS and Kalshi.",
+      "agreement_kalshi": "Al continuar, acepto los {{termsOfUse}} de MetaMask, reconozco el {{privacyNotice}} de MetaMask y doy mi consentimiento para que MetaMask almacene y transfiera mi información a idOS y Kalshi.",
       "agreement_terms_of_use": "Términos de uso",
       "agreement_privacy_notice": "Aviso de privacidad",
       "disclaimers_error": "No se pudieron cargar los términos y condiciones.",
@@ -1360,6 +1372,48 @@
       "scroll_to_continue_button": "Desplázate para continuar",
       "agree_to_consent_above_button": "Aceptar el consentimiento anterior",
       "button": "Aceptar y continuar"
+    },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Términos y privacidad",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Términos de uso",
+      "socure_privacy_notice": "Aviso de privacidad",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Política de privacidad"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Ingresa una dirección de correo electrónico válida.",
+      "send_code": "Enviar un código"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Enviar un código"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "Cancelar",
+      "try_again": "Inténtalo de nuevo"
     },
     "kyc_email": {
       "error_title": "No se pudo iniciar la verificación",
@@ -1403,44 +1457,42 @@
     },
     "kalshi_onboarding": {
       "back": "Volver",
-      "check_again": "Check again",
+      "check_again": "Verificar de nuevo",
       "try_again": "Inténtalo de nuevo",
       "generic_error": "Algo salió mal.",
-      "error_title": "Can’t finish setup",
-      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "error_title": "No es posible completar la configuración",
+      "error_body": "Algo salió mal en este paso. Vuelve a intentarlo en un momento.",
       "continue": "Continuar",
-      "confirm_with_metamask": "Confirm with MetaMask",
-      "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
-      "confirm_done_body": "MetaMask confirmed you. Continue to the terms.",
-      "mfa_email_unconfirmed": "MetaMask couldn’t confirm your email.",
-      "mfa_step_stuck": "MetaMask confirmed you, but setup didn’t move on. Try again.",
-      "kalshi_terms_title": "Kalshi terms",
-      "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
-      "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
-      "phone_title": "Your phone",
-      "phone_body": "Kalshi texts a code to this number.",
-      "phone_code_title": "Check your phone",
-      "phone_code_body": "Enter the code Kalshi texted you.",
+      "confirm_with_metamask": "Confirmar con MetaMask",
+      "confirm_body": "MetaMask confirma que eres tú. Luego eliges el correo electrónico de Kalshi.",
+      "confirm_done_body": "MetaMask te confirmó. Continúa hacia los términos.",
+      "mfa_email_unconfirmed": "MetaMask no pudo confirmar tu correo electrónico.",
+      "mfa_step_stuck": "MetaMask te confirmó, pero la configuración no ha avanzado. Inténtalo de nuevo.",
+      "kalshi_terms_title": "Términos de Kalshi",
+      "kalshi_terms_body": "Revisa los acuerdos de Kalshi para abrir una cuenta en Kalshi.",
+      "accept_and_submit": "Aceptar y enviar",
+      "phone_title": "Tu teléfono",
+      "phone_body": "Kalshi envía un código por mensaje de texto a este número.",
+      "phone_code_title": "Revisa tu teléfono",
+      "phone_code_body": "Introduce el código que Kalshi te envió por mensaje de texto.",
       "send_code": "Enviar un código",
-      "verify_phone": "Verify phone",
-      "use_another_number": "Use another number",
+      "verify_phone": "Verificar teléfono",
+      "use_another_number": "Usa otro número",
+      "sumsub_retry_title": "Verifica tu identidad para seguir operando",
+      "sumsub_retry_body": "Kalshi necesita confirmar tu identidad antes de que puedas continuar. El proceso tarda unos minutos.",
+      "not_now": "Ahora no",
       "errors": {
-        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
-        "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
-        "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
-        "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
-        "signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
-        "account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
-        "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
-        "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
-        "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"
+        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_expired": "That code has expired. Tap Resend code to get a new one.",
+        "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
+        "signed_request_rejected": "Kalshi no pudo confirmar esta solicitud. Inténtalo de nuevo.",
+        "signed_request_sub_mismatch": "Este inicio de sesión de Kalshi no coincide con tu cuenta MetaMask. Cierra sesión en MetaMask, vuelve a iniciar sesión y vuelve a intentarlo.",
+        "signed_request_email_mismatch": "Kalshi debe estar vinculado al correo electrónico que confirmaste con MetaMask. Introduce esa dirección y vuelve a intentarlo.",
+        "signed_request_a2t_invalid": "MetaMask no pudo verificar tu inicio de sesión en Kalshi. Inténtalo de nuevo.",
+        "account_exists": "Este número de teléfono ya tiene una cuenta de Kalshi. Aún no es posible vincular una cuenta existente.",
+        "relay_unavailable": "El servicio de verificación no está disponible. Vuelve a intentarlo en un momento.",
+        "not_found": "Kalshi no pudo encontrar este registro. Inténtalo de nuevo y, si el problema persiste, ponte en contacto con el servicio de ayuda. (not_found)",
+        "unknown_code": "MetaMask no pudo enviar esta solicitud a Kalshi. Inténtalo de nuevo. ({{code}})"
       }
     }
   },
@@ -1450,11 +1502,12 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "No compatible",
     "chart_markers_sheet": {
-      "title": "Trader activity",
-      "filter_buys": "Buys",
-      "filter_sells": "Sells",
-      "amount_at_price": "{{amount}} at {{price}}"
+      "title": "Actividad de traders",
+      "filter_buys": "Compras",
+      "filter_sells": "Ventas",
+      "amount_at_price": "{{amount}} a {{price}}"
     },
     "account_disabled": {
       "title": "Tu cuenta está temporalmente deshabilitada",
@@ -1742,11 +1795,13 @@
       "retry": "Inténtalo de nuevo",
       "posting": "Publicando...",
       "post_failed": "No se pudo crear la publicación. Inténtalo de nuevo.",
+      "toast_add_position": "Agrega una posición para publicar",
+      "toast_add_words": "Agrega unas palabras para publicar",
       "linked_account_missing": "Tu cuenta de redes sociales vinculada no está en esta billetera.",
       "showing_linked_account": "Mostrando posiciones de {{account}}",
       "post_pending_index": "Publicada. Aparecerá en el feed una vez que se indexe la operación.",
       "private_description": "Los perfiles privados no pueden publicar. Haz público tu perfil para empezar a publicar.",
-      "post_failed_announcement": "Couldn't post"
+      "post_failed_announcement": "No se pudo publicar"
     },
     "post_trade_share": {
       "trade_in_progress": "Operación en curso",
@@ -1795,11 +1850,23 @@
           "network": "Red",
           "market_cap": "Capitalización bursátil",
           "volume_24h": "Volumen de 24 h",
-          "positions": "Posiciones"
+          "positions": "Posiciones",
+          "win_rate": "Min win rate",
+          "position_size": "Min size"
         },
         "position_status": {
           "open": "Abierto",
           "closed": "Cerrado"
+        },
+        "min_win_rate": {
+          "25": "25 %",
+          "50": "50%",
+          "75": "75%"
+        },
+        "min_position_size": {
+          "100": "$100",
+          "1000": "$1K",
+          "10000": "$10K"
         },
         "type": {
           "all": "Todas",
@@ -1842,26 +1909,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "Opera como un experto",
-        "description": "Haz seguimiento en tiempo real cuando canjeen u operen perps, tokens y activos del mundo real."
-      },
-      "slide_follow": {
-        "title": "Sigue a los mejores",
-        "description": "Toca para seguir a los diez traders con mayores ganancias de esta semana."
-      },
-      "slide_notify": {
-        "title": "No te pierdas ningún movimiento",
-        "description_followed": "Cuando un trader al que sigues realice una operación, recibirás una notificación. Solo tienes que tocar para hacer lo mismo.",
-        "description_default": "Cuando estés listo, sigue a un trader para recibir una notificación en cuanto realice una operación."
-      },
-      "next": "Siguiente",
-      "follow_top_ten": "Sigue a los diez mejores",
-      "maybe_later": "Quizás más tarde",
-      "got_it": "Entendido",
-      "allow_notifications": "Permitir notificaciones"
-    },
     "notification_preferences": {
       "title": "Traders principales",
       "allow_push_notifications": "Permitir notificaciones push",
@@ -1891,6 +1938,14 @@
       "empty": "Aún no hay traders para mostrar.",
       "error": "No se pudieron cargar los traders",
       "retry": "Inténtalo de nuevo"
+    },
+    "trader_search": {
+      "open_search": "Buscar traders",
+      "placeholder": "Buscar traders",
+      "empty_title": "No se encontraron traders",
+      "empty_description": "Prueba con otro nombre de usuario o nombre para mostrar.",
+      "results_announcement_one": "Se encontró 1 trader",
+      "results_announcement_other": "Se encontraron {{count}} traders"
     },
     "win_rate_tag": "TE de {{winRate}}",
     "mute": {
@@ -2096,7 +2151,44 @@
       "feed_awaits_description": "Haz una operación, comparte tu estrategia y gana el 15 % de las tarifas cuando alguien te copie.",
       "hi": "¡Hola!",
       "lets_go": "Vamos",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "create_profile": "Crea tu perfil",
+      "create_profile_description": "Tu nombre de usuario es el medio por el cual otros traders te encuentran y te copian. Recibes el 15 % de las comisiones cuando alguien copia tus operaciones.",
+      "or_divider": "o",
+      "use_x_profile": "Use your 𝕏 profile",
+      "use_x_profile_accessibility_label": "Use your X profile",
+      "terms_footnote_before_link": "Al usar MetaMask Social, aceptas y te comprometes a cumplir los ",
+      "terms_footnote_link": "Términos de uso complementarios de MetaMask Social",
+      "terms_footnote_privacy_before_link": " y reconoces el ",
+      "terms_footnote_after_link": ".",
+      "privacy_notice_link": "Aviso de privacidad de MetaMask",
+      "intro_privacy_notice_before_link": "Al continuar, reconoces el ",
+      "intro_privacy_notice_after_link": ".",
+      "verifying_accounts": "Verificando tus cuentas...",
+      "verifying_accounts_description": "Esto puede tomar unos segundos.",
+      "verification_failed": "No pudimos verificar tus cuentas",
+      "verification_error_timeout": "Verificar tus cuentas está tardando más de lo esperado. Inténtalo otra vez.",
+      "verification_error_network": "No pudimos comunicarnos con MetaMask para verificar tus cuentas. Comprueba tu conexión y vuelve a intentarlo.",
+      "verification_error_service": "El servicio de verificación no está disponible en este momento. Vuelve a intentarlo en un momento.",
+      "verification_error_signing": "No pudimos confirmar que seas el propietario de estas cuentas. Inténtalo de nuevo.",
+      "verification_error_unknown": "Se produjo un error al verificar tus cuentas. Inténtalo de nuevo."
+    },
+    "profile_gate_sheet": {
+      "follow_title": "Follow @{{username}}",
+      "follow_title_generic": "Follow this trader",
+      "follow_description": "Create your Social profile to follow {{username}} and see their trades in your feed.",
+      "follow_description_generic": "Create your Social profile to follow traders and see their trades in your feed.",
+      "react_title": "React to @{{username}}’s post",
+      "react_title_generic": "React to this post",
+      "react_description": "Create your Social profile to react to posts and join the conversation.",
+      "copy_trade_title": "Copy @{{username}}’s trade",
+      "copy_trade_title_generic": "Copy this trade",
+      "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
+      "create_manually": "Create manually",
+      "continue_with_x": "Continue with 𝕏",
+      "continue_with_x_accessibility_label": "Continue with X"
     },
     "trading_activity_benefits": {
       "positions": "Tu perfil muestra todas las posiciones de esta cuenta.",
@@ -3196,7 +3288,6 @@
       "failedToEstablishAllMids": "Error al establecer la suscripción global a allMids",
       "failedToEstablishMarketData": "Error al establecer la suscripción a datos de mercado para {{symbol}}",
       "failed_to_toggle_network": "Error al alternar la red",
-      "failed_to_switch_provider": "Error al cambiar de proveedor",
       "noAccountSelected": "No hay ninguna cuenta seleccionada",
       "unsupportedMethod": "Método no compatible: {{method}}",
       "invalidAddressFormat": "Formato de dirección no válido: {{address}}",
@@ -3284,7 +3375,10 @@
       "batchCancelFailed": "No se pudieron cancelar algunas órdenes. Inténtalo de nuevo.",
       "batchCloseFailed": "No se pudieron cerrar algunas posiciones. Inténtalo de nuevo.",
       "batchIncomplete": "No se pudieron actualizar algunas órdenes o posiciones. Inténtalo de nuevo.",
+      "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
+      "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
       "ordersFailed": "No pudimos cargar tus órdenes. Inténtalo de nuevo.",
+      "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "Esta orden ya no está abierta. Es posible que ya se haya ejecutado o cancelado.",
       "liquidationPriceUnavailable": "El precio de liquidación no está disponible. Inténtalo de nuevo.",
       "insufficientMargin": "Margen insuficiente para ejecutar esta operación. Considera la posibilidad de añadir más fondos o reducir el tamaño de tu posición.",
@@ -3707,6 +3801,9 @@
       "description": "Descubre cómo funciona el trading de contratos perpetuos y cómo empezar",
       "cta": "Conozca más"
     },
+    "settings": {
+      "title": "Configuración"
+    },
     "support": {
       "title": "Contactar a soporte",
       "description": "Ponte en contacto con el soporte de MetaMask para obtener ayuda"
@@ -3840,9 +3937,6 @@
       "clear": "Borrar",
       "reset": "Restablecer"
     },
-    "provider_selector": {
-      "title": "Seleccionar proveedor"
-    },
     "selection_sheet": {
       "save": "Guardar"
     },
@@ -3892,7 +3986,6 @@
     "mainnet": "Red principal",
     "developer_options": {
       "hyperliquid_network_toggle": "Alternar red de Hyperliquid",
-      "provider_mode_toggle": "Modo proveedor",
       "simulate_connection_error": "Simular error de conexión"
     },
     "transactions": {
@@ -4078,7 +4171,9 @@
     "balance_bottom_sheet": {
       "close_button": "Cerrar",
       "history_button": "Ver actividad",
-      "available": "Disponible"
+      "available": "Disponible",
+      "venue_pending": "Cargando",
+      "venue_unavailable": "Couldn't load this balance"
     },
     "price_alerts": {
       "open": "Abre las alertas de precios"
@@ -4124,6 +4219,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Configuración"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Billetera",
+        "network_base": "Base",
+        "activate": "Activar",
+        "not_now": "Ahora no",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Hecho",
+        "close": "Cerrar",
+        "try_again": "Inténtalo de nuevo"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "Saldo disponible",
     "home_section": {
       "position_info": "{{costBasis}} en {{outcome}} para ganar {{payout}}",
@@ -4135,6 +4258,12 @@
       "retry": "Inténtalo de nuevo"
     },
     "unavailable_in_region": "No está disponible en tu región",
+    "venue_unavailable": {
+      "title": "No disponible en tu región",
+      "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
+      "button": "Entendido"
+    },
     "home_title": "Predicciones",
     "venue_selector": {
       "button_label": "Elige un mercado de predicción",
@@ -4208,12 +4337,12 @@
       },
       "need_more_info": {
         "title": "Finaliza la verificación de tu identidad",
-        "description": "Pick up where you left off. Kalshi still needs a few details from you.",
+        "description": "Retoma donde lo dejaste. Kalshi todavía necesita algunos datos de tu parte.",
         "action": "Continuar"
       },
       "step_up": {
-        "title": "Verify ID to keep trading",
-        "description": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+        "title": "Verificar la identidad para seguir operando",
+        "description": "Kalshi necesita confirmar tu identidad antes de que puedas continuar. El proceso tarda unos minutos.",
         "action": "Continuar"
       },
       "verifying": {
@@ -4222,60 +4351,60 @@
       },
       "cant_verify": {
         "title": "No podemos verificar tu identidad",
-        "description": "Prediction markets aren’t available to you right now.",
+        "description": "Los mercados de predicción no están disponibles para ti en este momento.",
         "action": "Conozca más"
       },
       "verified": {
         "title": "Identidad verificada",
-        "description": "You’re all set. Start predicting what happens next."
+        "description": "Ya está todo listo. Empieza a predecir qué sucederá a continuación."
       }
     },
     "up_down": {
       "section_title": "Cripto",
-      "card_title": "{{coin}} Up/Down - {{minutes}} min",
-      "delta_above_target": "+{{amount}} above target",
-      "delta_below_target": "-{{amount}} below target",
-      "delta_at_target": "At target",
-      "status_live_accessibility_label": "Live, {{time}}",
-      "status_stale_accessibility_label": "Price delayed, {{time}}",
-      "status_closing_accessibility_label": "Closing, {{time}}",
-      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
-      "status_paused_accessibility_label": "Paused, {{time}}",
-      "status_closed": "Round ended",
-      "time_left_minutes": "{{minutes}} minutes left",
-      "time_left_one_minute": "1 minute left",
-      "time_left_under_one_minute": "less than 1 minute left",
+      "card_title": "{{coin}} Al alza/A la baja - {{minutes}} min",
+      "delta_above_target": "+{{amount}} por encima del objetivo",
+      "delta_below_target": "-{{amount}} por debajo del objetivo",
+      "delta_at_target": "En el objetivo",
+      "status_live_accessibility_label": "En vivo, {{time}}",
+      "status_stale_accessibility_label": "Precio con retraso, {{time}}",
+      "status_closing_accessibility_label": "Cerrando, {{time}}",
+      "status_closing_stale_accessibility_label": "Cerrando, precio con retraso, {{time}}",
+      "status_paused_accessibility_label": "En pausa, {{time}}",
+      "status_closed": "Ronda finalizada",
+      "time_left_minutes": "Quedan {{minutes}} minutos",
+      "time_left_one_minute": "Queda 1 minuto",
+      "time_left_under_one_minute": "queda menos de 1 minuto",
       "time_minutes": "{{minutes}} minutos",
-      "time_one_minute": "1 minute",
-      "time_under_one_minute": "less than 1 minute",
-      "side_up": "Up",
-      "side_down": "Down",
-      "chart_accessibility_label": "Price {{price}}, {{delta}}",
-      "chart_price_accessibility_label": "Price {{price}}",
-      "chart_loading_accessibility_label": "Loading price",
-      "chart_waiting": "Waiting for price",
-      "chart_setting_target": "Setting target price…",
-      "chart_paused": "Live price paused",
-      "chart_delayed": "Price delayed",
-      "price_to_beat": "Price to beat",
+      "time_one_minute": "1 minuto",
+      "time_under_one_minute": "menos de 1 minuto",
+      "side_up": "Al alza",
+      "side_down": "A la baja",
+      "chart_accessibility_label": "Precio {{price}}, {{delta}}",
+      "chart_price_accessibility_label": "Precio {{price}}",
+      "chart_loading_accessibility_label": "Cargando precio",
+      "chart_waiting": "Esperando el precio",
+      "chart_setting_target": "Estableciendo el precio objetivo…",
+      "chart_paused": "Precio en tiempo real pausado",
+      "chart_delayed": "Precio con retraso",
+      "price_to_beat": "Precio a superar",
       "settlement_info_accessibility_label": "Más información sobre cómo se liquida este mercado",
       "settlement_close_accessibility_label": "Cerrar",
       "settlement_title": "Cómo se liquida este mercado",
-      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
-      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "settlement_description": "Este mercado se liquida tomando como referencia el precio promedio de {{coin}} durante los últimos {{seconds}} segundos previos a su cierre, según lo registrado por el índice {{index}}. No se liquida basándose en el precio en el momento exacto del cierre.",
+      "settlement_disclaimer": "Esta información puede estar incompleta. Kalshi establece las reglas del mercado y decide el resultado final.",
       "live": "En vivo",
-      "opens_in": "Opens in",
-      "status_upcoming_accessibility_label": "Opens in {{time}}",
+      "opens_in": "Abre en",
+      "status_upcoming_accessibility_label": "Abre en {{time}}",
       "current_price": "Precio actual",
-      "final_price": "Final price",
-      "chart_target": "Target",
-      "chart_disconnected": "There’s an issue connecting. Try again later.",
-      "chart_stale": "The live price is delayed.",
-      "awaiting_result": "Waiting for the result",
-      "result_won": "{{outcome}} won",
-      "result_disputed": "Result disputed",
-      "result_slow": "This is taking longer than usual. Pull down to check again.",
-      "next_round": "Go to the next round"
+      "final_price": "Precio final",
+      "chart_target": "Objetivo",
+      "chart_disconnected": "Hay un problema con la conexión. Inténtalo de nuevo más tarde.",
+      "chart_stale": "El precio en tiempo real presenta un retraso.",
+      "awaiting_result": "Esperando el resultado",
+      "result_won": "{{outcome}} ganado",
+      "result_disputed": "Resultado impugnado",
+      "result_slow": "Esto está tardando más de lo habitual. Desliza hacia abajo para volver a comprobar.",
+      "next_round": "Pasa a la siguiente ronda"
     },
     "event": {
       "your_positions": "Tus posiciones",
@@ -4284,9 +4413,9 @@
       "categories": {
         "sports": "Deportes",
         "politics": "Política",
-        "financials": "Financials",
+        "financials": "Estados Financieros",
         "entertainment": "Entretenimiento",
-        "science_and_technology": "Science and technology",
+        "science_and_technology": "Ciencia y tecnología",
         "crypto": "Cripto"
       },
       "view_all_markets": "Ver todos los {{count}} mercados",
@@ -4317,12 +4446,12 @@
         "chance_to_win": "{{percent}} % para ganar",
         "buy": "Comprar {{price}}",
         "buy_price_unavailable": "Comprar, precio no disponible",
-        "trading_closed": "Trading closed",
+        "trading_closed": "Operación cerrada",
         "holding": "{{shares}} acciones a {{price}}",
         "holding_shares": "{{shares}} acciones",
-        "won": "Won {{amount}}",
-        "lost": "Lost {{amount}}",
-        "side_won": "{{outcome}} won"
+        "won": "{{amount}} ganado",
+        "lost": "{{amount}} perdido",
+        "side_won": "{{outcome}} ganado"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, comprar",
@@ -4381,7 +4510,7 @@
       "positions_value": "Posiciones",
       "claimable_value": "Reclamable",
       "unrealized_pnl": "P&L no realizado",
-      "summary_incomplete": "Partial P&L: some positions couldn't be valued right now.",
+      "summary_incomplete": "P&L parcial: no se pudo calcular el valor de algunas posiciones en este momento.",
       "summary_unavailable": "Valor del portfolio no disponible",
       "value_unavailable": "Sin precio",
       "unknown_market": "Detalles del mercado no disponibles",
@@ -4404,11 +4533,11 @@
     },
     "order_preview": {
       "amount": "Monto en USD",
-      "contracts": "Share count",
+      "contracts": "Cantidad de acciones",
       "minimum_amount": "Ingresa al menos ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 share.",
-      "over_sell": "You can sell up to {{contracts}} shares.",
-      "held_contracts": "You hold {{contracts}} shares",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
+      "over_sell": "Puedes vender hasta {{contracts}} acciones.",
+      "held_contracts": "Tienes {{contracts}} acciones",
       "proceeds": "Ingresos",
       "net_proceeds": "Ingresos netos",
       "net_proceeds_line": "Ingresos netos {{amount}}",
@@ -4416,15 +4545,15 @@
       "fee": "Tarifa",
       "max_cost": "Costo máximo (con signo)",
       "proceeds_if_fully_filled": "Ingresos si se ejecuta por completo (con signo)",
-      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
+      "partial_fill_proceeds_description": "Este monto supone que se ejecutan todas las acciones. Si la ejecución es parcial, los ingresos pueden ser menores. Si no se ejecuta ninguna acción, no recibirás ingresos ni se venderá nada.",
       "to_win": "Para ganar {{amount}}",
       "outcome_at_odds": "{{outcome}} en {{odds}}",
       "pay_with": "Pagar con",
       "predictions_balance": "Saldo de Predicciones",
       "odds": "Cuotas",
-      "contracts_row": "Shares",
+      "contracts_row": "Acciones",
       "fees": "Tarifas",
-      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
+      "prediction_order_description": "~{{count}} acciones a {{price}} cada una. El monto final puede variar en función de la disponibilidad del libro de órdenes.",
       "you_will_receive": "Recibirás",
       "you_will_receive_value": "{{amount}} (prom. de {{price}})",
       "estimated_payout": "Pago est.",
@@ -4444,12 +4573,12 @@
     "order_receipt": {
       "filled_title": "Orden ejecutada",
       "partial_title": "Orden parcialmente ejecutada",
-      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
-      "position_context": "You now own {{contracts}} {{outcome}} shares",
+      "partial_description": "{{filled}} de {{quoted}} acciones ejecutadas. El {{remainder}} restante se canceló y no se colocará.",
+      "position_context": "Ahora posees {{contracts}} acciones de {{outcome}}",
       "sell_filled_title": "Retiro completado",
       "sell_partial_title": "Retiro parcialmente ejecutado",
-      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
-      "sold_context": "You sold {{contracts}} {{outcome}} shares",
+      "sell_partial_description": "{{filled}} de {{quoted}} acciones vendidas. Las otras {{remainder}} permanecen en tu posición.",
+      "sold_context": "Vendiste {{contracts}} acciones de {{outcome}}",
       "filled_contracts": "Completado",
       "average_fill_price": "Precio prom. de ejecución",
       "actual_spend": "Gastado",
@@ -4463,6 +4592,8 @@
       "reconciling_title": "Aún estamos confirmando tu orden",
       "reconciling_description": "Aún estamos confirmando qué pasó con tu orden. Continúa revisando aquí o encuentra el resultado en tu Historial más tarde.",
       "keep_checking": "Sigue revisando",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Inténtalo de nuevo",
       "needs_review_title": "No pudimos confirmar esta orden",
       "needs_review_description": "No se pudo confirmar el resultado de la orden. Consulta tu actividad o comunícate con el equipo de soporte.",
@@ -4471,6 +4602,10 @@
     "order_notification": {
       "not_placed_title": "Orden no colocada",
       "not_placed_description": "No salió nada de tu saldo. Obtén una nueva cotización para intentarlo nuevamente."
+    },
+    "step_up": {
+      "title": "Verifica tu identidad",
+      "body": "Kalshi needs to check your identity again before you continue. No funds moved."
     },
     "deposit": {
       "title": "Añadir fondos de Predicciones",
@@ -4482,6 +4617,11 @@
       "simulated_sandbox": "Depósito simulado (entorno de pruebas)",
       "unavailable": "Los depósitos no están disponibles en este momento.",
       "unavailable_error": "Los depósitos no están disponibles en este momento. Inténtalo de nuevo en un momento.",
+      "approval_timeout": "Couldn't open deposit",
+      "finish_approval": "Finish or dismiss your pending confirmation, then tap Add funds again.",
+      "base_required": "Add the Base network to your wallet, then go back and tap Add funds again.",
+      "wallet_required": "Switch to an account with an Ethereum address, then try again.",
+      "reopen_pay": "Go back and tap Add funds again to use MetaMask Pay.",
       "retry": "Reintentar",
       "minimum": "Mínimo de $1",
       "not_enough_usdc": "Saldo insuficiente de USDC en {{network}}",
@@ -4518,11 +4658,19 @@
         "cancelled": "Depósito cancelado"
       },
       "notification": {
-        "completed_title": "Depósito completo",
-        "completed_description": "{{amount}} está disponible para operar.",
-        "pending_description": "Your funds are on their way",
-        "unknown_title": "Deposit not confirmed yet",
-        "unknown_description": "Track it before you add more funds"
+        "pending_description": "Tus fondos están en camino",
+        "unknown_title": "Depósito aún no confirmado",
+        "unknown_description": "Hazle seguimiento antes de añadir más fondos"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4559,6 +4707,7 @@
         "title": "Billetera de entorno de pruebas",
         "body": "Este pago se envía a la billetera de entorno de pruebas registrada cuando configuraste tu cuenta de demostración. No puedes cambiarla aquí."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "Retiro en proceso",
@@ -4590,8 +4739,6 @@
         "insufficient_balance_body": "Tu saldo cambió antes de que se realizara esta solicitud. No se retiraron fondos de tu cuenta.",
         "amount_below_minimum": "Monto demasiado bajo",
         "amount_below_minimum_body": "La plataforma requiere un mínimo de $1,00. No se retiraron fondos de tu cuenta.",
-        "step_up_verification_required": "Se requiere verificación",
-        "step_up_verification_required_body": "Este retiro requiere una verificación adicional que aún no está disponible en la aplicación. No se retiraron fondos de tu cuenta.",
         "venue_rejected": "Retiro no aceptado",
         "venue_rejected_body": "La plataforma rechazó este retiro. No se retiraron fondos de tu cuenta."
       },
@@ -5397,6 +5544,22 @@
       "progress_a11y": "Paso {{current}} de {{total}}",
       "balance_loading_a11y": "Cargando saldo de la billetera"
     },
+    "home_funding_list": {
+      "title": "Añade fondos para empezar",
+      "subtitle_prefix": "Transfiérelos a Money para ganar ",
+      "subtitle_apy": "{{percentage}} % de APY",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Transfiérelos a Money para ganar APY.",
+      "receive_title": "Recibir criptomonedas",
+      "receive_subtitle": "Desde otra billetera o cambio",
+      "most_used_badge": "Más usados",
+      "receive_badge": "Más usados",
+      "receive_hint": "Abre tus direcciones de recepción",
+      "buy_title": "Comprar criptomonedas",
+      "buy_subtitle": "Con tarjeta, banco u otro método",
+      "buy_hint": "Abre la opción de comprar criptomonedas",
+      "loading_a11y": "Cargando opciones de financiación"
+    },
     "add_funds": "Agregar fondos",
     "next": "Siguiente",
     "buy_asset": "Comprar {{asset}}",
@@ -5787,40 +5950,82 @@
       "coming_soon": "Próximamente"
     },
     "buy_sheet": {
-      "open_hint": "Opens the buy sheet for {{name}}",
+      "open_hint": "Abre la hoja de compra para {{name}}",
       "pack_count": {
-        "one": "{{count}} pack",
-        "other": "{{count}} packs"
+        "one": "{{count}} paquete",
+        "other": "{{count}} paquetes"
       },
-      "quantity": "Number of packs",
+      "quantity": "Número de paquetes",
       "max": "Máx.",
-      "auto_buyback": "Auto-buyback for Commons",
-      "skip_reveals": "Skip reveals",
+      "auto_buyback": "Recompra automática para cartas Comunes",
+      "skip_reveals": "Omitir revelaciones",
       "pay_with": "Pagar con",
-      "pay_with_balance": "{{symbol}} ({{balance}})",
-      "pay_with_hint": "Opens payment token selector",
+      "pay_with_balance": "({{balance}}) de {{symbol}}",
+      "pay_with_hint": "Abre el selector de tokens de pago",
       "total": "Total",
       "no_fees": "Sin comisiones",
       "open_packs": {
-        "one": "Open {{count}} pack",
-        "other": "Open {{count}} packs"
+        "one": "Abrir {{count}} paquete",
+        "other": "Abrir {{count}} paquetes"
       },
       "add_funds": "Agregar fondos",
-      "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
-      "age_disclaimer": "You must be 18 or older to purchase",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
-      "price_details_title": "Price details",
-      "price_details_cta": "Got it",
-      "price_details_packs": "Packs",
-      "price_details_packs_detail": "{{count}} pack at {{price}} each",
-      "price_details_bridge_fee": "Bridge fee",
+      "add_funds_shortfall": "Añade {{amount}} para completar esta compra.",
+      "insufficient_funds": "Fondos insuficientes",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
+      "age_disclaimer": "Debes tener 18 años o más para realizar la compra",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "price_details_title": "Detalles del precio",
+      "price_details_cta": "Entendido",
+      "price_details_packs": "Paquetes",
+      "price_details_packs_detail": "{{count}} paquete(s) a {{price}} cada uno",
+      "price_details_bridge_fee": "Tarifa de puente",
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
-      "price_details_bridge_fee_free": "Free"
+      "price_details_bridge_fee_free": "Gratis"
+    },
+    "pack_detail": {
+      "stats": "Pack stats",
+      "buyback_rate": "Buyback rate",
+      "avg_card_value": "Avg. card value",
+      "top_card": "Top card",
+      "info_provided_by": "All information provided by"
+    },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Valor de mercado",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Inténtalo de nuevo"
+    },
+    "sold_card": {
+      "sold": "Sold",
+      "received": "You received {{amount}} USDC",
+      "open_again": "Open again"
     },
     "packs": {
       "all": "Todas",
       "categories": "Categorías de paquetes",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "{{count}} pack",
+        "other": "{{count}} packs"
+      },
       "all_prices": "Todos los precios",
       "lowest_price": "Precio más bajo",
       "filter_sort": "{{filter}} · {{sort}}",
@@ -5832,20 +6037,25 @@
       "empty": "No hay paquetes disponibles en este momento"
     },
     "carousel": {
-      "category_tier": "{{category}} · Tier {{tier}}",
       "powered_by": "Impulsado por",
       "provider": "Collector Crypt"
     },
     "epic_hunt": {
-      "info": "About Epic Hunt",
+      "info": "Acerca de Epic Hunt",
       "pulls_line": {
-        "one": "Epic {{odds}} · {{formattedCount}} pull since last Epic",
-        "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
+        "one": "Epic {{odds}} · {{formattedCount}} tirada desde la última Epic",
+        "other": "Epic {{odds}} · {{formattedCount}} tiradas desde la última Epic"
       },
-      "gauge_label": "{{value}} pulls compared with the average per Epic",
-      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
-      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
-      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+      "gauge_label": "{{value}} tiradas en comparación con el promedio por Epic",
+      "how_it_works": "Cómo funciona",
+      "info_ranking": "Los paquetes se clasifican según la cantidad de veces que se han abierto desde la última Epic, en comparación con sus probabilidades de obtener una. El número indica cuántas aperturas por encima o por debajo del promedio se encuentra un paquete con respecto a su última carta Epic.",
+      "info_independent": "Cada paquete abierto tiene las mismas probabilidades. Los resultados pasados ​​no cambian tus posibilidades.",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "Entendido"
     }
   },
   "collectible": {
@@ -6167,6 +6377,8 @@
     "allow_notifications": "Permitir notificaciones",
     "enable_push_notifications": "Activar notificaciones push",
     "allow_notifications_desc": "Elige sobre qué recibir notificaciones y cómo.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Abrir Configuración",
     "notifications_opts": {
       "preferences_title": "Preferencias",
       "push_recommended": "Push",
@@ -6582,6 +6794,15 @@
         "description": "Borra la sesión de autenticación persistente. Usa esta opción después de alternar MM_API_ENV; de lo contrario, se seguirá entregando un JWT generado en producción a los consumidores de la API de desarrollo hasta que caduque. MM_API_ENV actual: {{env}}.",
         "clear_auth_session_button": "Borrar sesión de autenticación persistente"
       },
+      "profile_metrics": {
+        "title": "Métricas del perfil",
+        "description": "Sincroniza las cuentas pendientes y vuelve a intentar las pruebas de propiedad que faltan. Se siguen aplicando las comprobaciones de consentimiento y desbloqueo. Un resultado completo no garantiza la verificación del backend.",
+        "status": "Estado del controlador: {{status}}",
+        "sync_now": "Sincroniza ahora",
+        "pending": "Sincronizando métricas del perfil",
+        "finished": "Intento de sincronización de métricas de perfil finalizado",
+        "error": "La acción de sincronización falló de forma inesperada. Comprueba la configuración del mando y vuelve a intentarlo."
+      },
       "notifications": {
         "title": "Notificaciones",
         "description": "Restablece el indicador de aviso previo de notificaciones push para volver a activar la ventana emergente en el próximo inicio válido.",
@@ -6589,11 +6810,16 @@
       },
       "social_leaderboard": {
         "title": "Clasificación social",
-        "description": "Restablece la configuración inicial de la clasificación social para que vuelva a mostrarse la próxima vez que abras esta función.",
-        "onboarding_seen": "Configuración inicial vista: {{seen}}",
-        "reset_onboarding": "Reiniciar configuración inicial",
         "terms_accepted": "Términos de uso de redes sociales aceptados: {{accepted}}",
         "reset_terms": "Restablecer Términos de uso de redes sociales"
+      },
+      "watch_only": {
+        "title": "Watch-only account",
+        "description": "Add any EVM address as a watch-only account to see the app as that account. It cannot sign or send.",
+        "address_placeholder": "0x... address to watch",
+        "add_button": "Add watch-only account",
+        "added": "Added {{name}}",
+        "add_error": "Could not add this address: {{message}}"
       },
       "new_wallet": {
         "title": "Nueva billetera",
@@ -6662,15 +6888,15 @@
       "enter_verification_code_desc": "Por seguridad, ingresa el código que aparece en la aplicación MetaMask de tu dispositivo.",
       "add_device_to_wallet": "Importar desde la extensión MetaMask",
       "points": {
-        "one_title": "Open MetaMask extension",
-        "one_description": "On your computer, open your unlocked wallet.",
-        "two_title": "Open extension on your computer",
-        "two_description_prefix": "In the MetaMask extension, go to",
-        "two_description_path": "Settings > Add to mobile.",
+        "one_title": "Abrir la extensión MetaMask",
+        "one_description": "En tu computadora, abre tu billetera desbloqueada.",
+        "two_title": "Abre la extensión en tu computadora",
+        "two_description_prefix": "En la extensión MetaMask, ve a",
+        "two_description_path": "Configuración > Agregar a móvil.",
         "three_title": "Escanea el código QR",
         "three_description": "Apunta la cámara de este dispositivo al código.",
-        "four_title": "Enter the verification code",
-        "four_description": "Type it in your extension to confirm."
+        "four_title": "Ingresa el código de verificación",
+        "four_description": "Escríbelo en tu extensión para confirmar."
       },
       "scan_qr_code_button": "Escanear código QR",
       "scanner": {
@@ -6688,38 +6914,38 @@
         "open_settings": "Abrir Configuración"
       },
       "enter_code_on_extension": "Ingresa el código en la extensión",
-      "enter_code_on_extension_desc": "Por seguridad, ingresa el código de verificación que aparece a continuación en tu extensión MetaMask.",
+      "enter_code_on_extension_desc": "Enter this code in the MetaMask extension. Never share it with anyone.",
       "done": "Hecho",
       "waiting_for_extension": "Esperando la extensión",
-      "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
-      "extension_cancelled_title": "Import canceled",
-      "extension_cancelled_description": "The account import was canceled. Try again.",
+      "waiting_for_extension_description": "Termina de elegir cuentas en tu computadora. No regreses ni cierres MetaMask hasta que se importen tus cuentas.",
+      "extension_cancelled_title": "Importación cancelada",
+      "extension_cancelled_description": "La importación de la cuenta se canceló. Inténtalo de nuevo.",
       "extension_cancelled_button": "Inténtalo de nuevo",
-      "already_synced_title": "Account already imported",
-      "already_synced_description": "This account has already been imported to this device.",
+      "already_synced_title": "Cuenta ya importada",
+      "already_synced_description": "Esta cuenta ya se importó a este dispositivo.",
       "already_synced_button": "Cerrar",
       "import_failed_title": "No se pudo agregar la cuenta",
       "import_failed_description": "Se produjo un error al agregar la cuenta desde tu extensión. Inténtalo de nuevo.",
       "import_failed_button": "Cerrar",
       "verification_code_expires_in": "Expira en {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired": "Código caducado. Empieza de nuevo con un código QR nuevo.",
       "import_summary": {
-        "one_account_title": "1 account imported",
-        "accounts_title": "{{count}} accounts imported",
-        "one_wallet_description": "Your wallet is now on this device. Next, create a password to keep it secure.",
-        "wallets_description": "Your {{count}} wallets are now on this device. Next, create a password to keep them secure.",
-        "wallet_fallback": "Wallet {{count}}",
-        "wallet_one_account": "{{name}} (1 account)",
-        "wallet_accounts": "{{name}} ({{count}} accounts)",
-        "account_fallback": "Account {{count}}",
-        "create_password": "Create password",
-        "discard_title": "Discard these accounts",
-        "discard_description": "These accounts will be removed from this device. To import them again, start over from your extension.",
-        "discard_action": "Discard",
-        "discard_cancel": "Cancel"
+        "one_account_title": "1 cuenta importada",
+        "accounts_title": "{{count}} cuentas importadas",
+        "one_wallet_description": "Tu billetera ahora está en este dispositivo. A continuación, crea una contraseña para mantenerla segura.",
+        "wallets_description": "Tus {{count}} billeteras ya están en este dispositivo. A continuación, crea una contraseña para mantenerlas seguras.",
+        "wallet_fallback": "Billetera {{count}}",
+        "wallet_one_account": "{{name}} (1 cuenta)",
+        "wallet_accounts": "{{name}} ({{count}} cuentas)",
+        "account_fallback": "Cuenta {{count}}",
+        "create_password": "Crear contraseña",
+        "discard_title": "Descartar estas cuentas",
+        "discard_description": "Estas cuentas se eliminarán de este dispositivo. Para importarlas nuevamente, comienza desde tu extensión.",
+        "discard_action": "Descartar",
+        "discard_cancel": "Cancelar"
       },
-      "connection_lost_title": "Connection lost",
-      "connection_lost_description": "We lost the connection to your extension. Open MetaMask on your computer and try again."
+      "connection_lost_title": "Se perdió la conexión",
+      "connection_lost_description": "Perdimos la conexión con tu extensión. Abre MetaMask en tu computadora e inténtalo nuevamente."
     }
   },
   "aes_crypto_test_form": {
@@ -6762,7 +6988,7 @@
     "disconnect_all_accounts_desc": "Si desconecta todas las cuentas de {{dapp}}, deberá otorgar permisos para volver a conectarlas.",
     "disconnect_account_desc": "Si desconecta {{account}} de {{dapp}}, deberá otorgar permisos para volver a conectarla.",
     "disconnect_confirm": "Desconectar",
-    "disconnect_failed": "Couldn't disconnect. Try again.",
+    "disconnect_failed": "No se pudo desconectar. Inténtalo de nuevo.",
     "cancel": "Cancelar"
   },
   "sdk_return_to_app_toast": {
@@ -6815,7 +7041,7 @@
     ],
     "private_key_explanation": "Guárdela en un lugar seguro y secreto.",
     "private_key_warning": "Esta es la clave privada para la cuenta seleccionada actual: {{accountName}}. No revele esta clave. Cualquier persona que tenga su clave privada podrá controlar completamente su cuenta, incluida la transferencia de sus fondos.",
-    "seed_phrase_warning_explanation": "Asegúrate de que nadie esté mirando tu pantalla. El soporte de MetaMask nunca te pedirá esto.",
+    "seed_phrase_warning_explanation": "Asegúrate de que nadie esté mirando tu pantalla. El equipo de ayuda de MetaMask nunca te pedirá esto. Ningún sitio web necesita tu frase secreta de recuperación para iniciar sesión.",
     "private_key_warning_explanation": "No revele esta clave. Cualquier persona que tenga su clave privada podrá controlar completamente su cuenta, incluida la transferencia de sus fondos.",
     "reveal_srp_description": "Tu frase secreta de recuperación da acceso completo a tu billetera. No la compartas con nadie.",
     "reveal_credential_modal": [
@@ -7035,6 +7261,9 @@
       "all": "Todo"
     },
     "ma_picker_title": "Promedio móvil",
+    "fills_toggle": "Órdenes ejecutadas",
+    "fill_buy_label": "mm",
+    "fill_sell_label": "S",
     "done": "Hecho",
     "no_chart_data": {
       "title": "Sin datos de gráfico",
@@ -7920,7 +8149,7 @@
     "tx_details_free": "Gratis",
     "tx_details_not_available": "No disponible",
     "smart_contract_interaction": "Interacción con el contrato",
-    "money_account_deposit": "Depositar en Money Account",
+    "money_account_deposit": "Transfer to Money account",
     "money_account_withdraw": "Transferir desde Money Account",
     "swaps_transaction": "Transacción de intercambios",
     "bridge_transaction": "Puentear",
@@ -8184,6 +8413,10 @@
     "learn_more": "Conozca más",
     "read_more": "Leer más"
   },
+  "watch_only": {
+    "blocked_title": "Watch-only account",
+    "blocked_message": "This account can't sign. Switch to an account you own to continue."
+  },
   "watch_asset_request": {
     "title": "Agregar token sugerido",
     "cancel": "Cancelar",
@@ -8266,6 +8499,7 @@
     "example": "p. ej., 3a1076bf45ab87712ad64ccb3b10217737f7faacbf2872e88fdd9a537d8fe266",
     "error_title": "Algo salió mal",
     "error_message": "No se pudo importar esa clave privada. Asegúrate de haberla escrito correctamente.",
+    "error_duplicate_account": "This account is already in your wallet.",
     "error_empty_message": "Debe escribir su clave privada.",
     "or_scan_a_qr_code": "o escanear un código QR"
   },
@@ -8657,6 +8891,28 @@
       "cta": "Activar"
     },
     "push_onboarding": {
+      "onboarding": {
+        "title": "Get instant updates",
+        "setup_error": "We couldn’t turn on notifications. Try again or skip for now.",
+        "body": "Get notifications about your transactions, prediction results, important news, and more based on how you use MetaMask.",
+        "enable": "Activar las notificaciones",
+        "skip": "Omitir por ahora",
+        "preview_price": {
+          "time": "Ahora",
+          "title": "ETH ha subido un 4,2 % hoy",
+          "message": "Now at $2,334.23, above your price alert"
+        },
+        "preview_transaction": {
+          "time": "2m ago",
+          "title": "Transacción enviada",
+          "message": "Swapping 0.01 ETH to USDT"
+        },
+        "preview_prediction": {
+          "time": "14m ago",
+          "title": "🎉 You won your prediction",
+          "message": "$52.23 paid out for Team A vs Team B"
+        }
+      },
       "new_user": {
         "title": "No te pierdas ningún movimiento",
         "body": "Recibe alertas en tiempo real sobre variaciones de precios, confirmaciones de operaciones, actividad de tu portafolio y recompensas según cómo uses MetaMask.",
@@ -9065,7 +9321,7 @@
     "maximum": "El depósito máximo es",
     "insufficient_balance": "Este monto es mayor que su saldo",
     "insufficient_native_balance": "Saldo insuficiente en {{currency}} para cubrir las tarifas de red.",
-    "network_fee_unavailable": "We couldn't estimate the network fee. You'll review it before you send.",
+    "network_fee_unavailable": "No pudimos calcular la tarifa de red. Podrás revisarla antes de realizar el envío.",
     "enter_larger_amount": "Ingrese un monto mayor para continuar",
     "enter_smaller_amount": "Ingrese una cantidad menor para continuar",
     "enter_lower_gas_fees": "Ingresa un monto menor para pagar las tarifas de red",
@@ -9178,8 +9434,8 @@
       "retry_validation": "Inténtalo de nuevo"
     },
     "snap_validation": {
-      "validation_unavailable": "Unable to verify this amount. Please try again.",
-      "insufficient_funds_max": "Insufficient funds. You can send up to {{amount}} {{symbol}}."
+      "validation_unavailable": "No es posible verificar este monto. Inténtalo de nuevo.",
+      "insufficient_funds_max": "Fondos insuficientes. Puedes enviar hasta {{amount}} {{symbol}}."
     },
     "notifications": {
       "purchase_failed_title": "Error en la compra de {{currency}}. Vuelve a intentarlo en un momento.",
@@ -9429,8 +9685,8 @@
   "deeplink": {
     "invalid": "Vínculo profundo no válido",
     "not_supported": "Vínculo profundo no admitido",
-    "site_not_connected_title": "Site not connected",
-    "site_not_connected_description": "Connect your account to this site before it can request a transaction.",
+    "site_not_connected_title": "Sitio no conectado",
+    "site_not_connected_description": "Conecta tu cuenta a este sitio antes de que pueda solicitar una transacción.",
     "solana_pay_transaction_request_not_supported": "Este código QR de Solana Pay utiliza una solicitud de transacción que aún no es compatible.",
     "solana_pay_reference_not_supported": "Este QR de Solana Pay incluye una referencia de pago, que aún no es compatible.",
     "solana_pay_memo_not_supported": "Este código QR de Solana Pay incluye una nota, lo cual aún no es compatible.",
@@ -9536,7 +9792,7 @@
       "title": "Configura la verificación en 2 pasos",
       "description": "Configuraremos varias formas de confirmar que eres tú. Si pierdes el acceso a uno de los métodos, podrás usar otro.",
       "passkey_description": "Confirma con tu dispositivo o gestor de contraseñas",
-      "passkey_done": "Saved to your password manager.",
+      "passkey_done": "Guardado en tu gestor de contraseñas.",
       "email_description": "Recibe un código de 6 dígitos en tu bandeja de entrada",
       "totp_description": "Obtén un código de 6 dígitos en una aplicación como Google Authenticator",
       "totp_done": "Configura la aplicación de autenticación",
@@ -9548,7 +9804,7 @@
       "email_otp": "Obtener un código de verificación",
       "totp": "Usar aplicación de autenticación",
       "or": "o",
-      "passkey_failed": "Couldn't use your passkey. Try again or use another method."
+      "passkey_failed": "No se pudo usar tu clave de acceso. Inténtalo de nuevo o utiliza otro método."
     },
     "email_entry": {
       "title": "Verifica tu correo electrónico",
@@ -9556,6 +9812,17 @@
       "placeholder": "Dirección de correo electrónico",
       "invalid": "Ingresa una dirección de correo electrónico válida.",
       "continue": "Continuar"
+    },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Ingresa un número de teléfono válido.",
+      "continue": "Continuar",
+      "country_label": "Código de país",
+      "country_picker_title": "Selecciona el país de tu teléfono",
+      "country_search_placeholder": "Buscar por país",
+      "country_no_results": "No countries found for “{{searchString}}”."
     },
     "otp": {
       "title": "Ingresa tu código de verificación",
@@ -9648,7 +9915,7 @@
       "used_for_money": "Verificar transacciones de Money Account",
       "used_for_wallet_recovery": "Recuperación de billetera",
       "remove_passkey": "Eliminar clave de acceso",
-      "remove_passkey_description": "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
+      "remove_passkey_description": "No podrás usar esta clave de acceso en MetaMask. Para eliminarla por completo, quítala de tu gestor de contraseñas.",
       "remove_email": "Eliminar correo electrónico",
       "remove_email_description": "Ya no podrás iniciar sesión ni verificar transacciones mediante un código enviado por correo electrónico.",
       "remove_totp": "Eliminar aplicación de autenticación",
@@ -9660,7 +9927,6 @@
       "last_email_description": "Este correo electrónico es el único método de seguridad de esta cuenta. Agrega un segundo método antes de eliminarlo.",
       "last_totp_title": "No se puede eliminar la aplicación de autenticación",
       "last_totp_description": "Esta aplicación de autenticación es el único método de seguridad de esta cuenta. Agrega un segundo método antes de eliminarla.",
-      "only_passkeys_description": "Las claves de acceso solo se pueden eliminar después de verificar tu identidad con otro método. Primero, agrega un correo electrónico o una aplicación de autenticación.",
       "got_it": "Entendido",
       "passkey_added": "Se agregó la clave de acceso",
       "passkey_removed": "Se eliminó la clave de acceso",
@@ -10419,7 +10685,7 @@
       }
     },
     "first_time_deposit": {
-      "title": "Primer depósito, realizado",
+      "title": "Todo está listo",
       "content": "Está en tu Money Account,\n y ya está generando ganancias.",
       "button_text": "Hecho"
     },
@@ -10482,55 +10748,59 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}, no disponible",
       "add_funds": "Agregar fondos",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
-      "cash_reserve": "Cash reserve",
+      "vault_composition": "Bóveda de MetaMask Money",
+      "vault_composition_position_one": "{{count}} posición",
+      "vault_composition_positions_other": "{{count}} posiciones",
+      "cash_reserve": "Reserva de efectivo",
       "markets": "Mercados",
       "allocation": "Asignación",
       "apy": "APY",
       "unavailable": "No disponible",
-      "apy_average_title": "Average APY",
+      "apy_average_title": "APY promedio",
       "apy_period_7d": "7 días",
       "apy_period_30d": "30 días",
       "apy_period_90d": "90 días",
       "apy_period_180d": "180 días",
-      "apy_average_disclaimer": "Variable rate, paid in MetaMask USD. Past rates don’t guarantee future returns.",
-      "apy_current": "Current APY",
-      "apy_past": "Past APY",
+      "apy_average_disclaimer": "Tasa variable, pagada en USD a través de MetaMask. Las tasas pasadas no garantizan rendimientos futuros.",
+      "apy_current": "APY actual",
+      "apy_past": "APY anterior",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}} %",
       "apy_axis_label": "{{percentage}} %",
-      "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
-      "apy_current_accessibility": "Current APY, {{percentage}}% APY",
-      "apy_chart_accessibility": "APY history chart",
-      "apy_range_selector_accessibility": "APY history range",
-      "apy_empty": "No APY data is available for this period.",
-      "apy_error": "We couldn't load APY data. Try again.",
+      "apy_point_accessibility": "APY del {{percentage}} % el {{date}}",
+      "apy_current_accessibility": "APY actual, APY del {{percentage}} %",
+      "apy_chart_accessibility": "Gráfico del historial de APY",
+      "apy_range_selector_accessibility": "Rango del historial de APY",
+      "apy_empty": "No hay datos de APY disponibles para este período.",
+      "apy_error": "No se pudieron cargar los datos de APY. Inténtalo de nuevo.",
       "apy_retry": "Inténtalo de nuevo",
       "monad": "Monad",
-      "chart_empty": "No allocation data is available yet.",
-      "chart_invalid": "We couldn't display allocation data. Try again later.",
-      "allocation_loading": "Loading allocation data",
-      "allocation_error": "We couldn't load allocation data. Try again.",
+      "chart_empty": "Aún no hay datos de asignación disponibles.",
+      "chart_invalid": "No se pudieron mostrar los datos de asignación. Vuelve a intentarlo más tarde.",
+      "allocation_loading": "Cargando datos de asignación",
+      "allocation_error": "No se pudieron cargar los datos de asignación. Vuelve a intentarlo más tarde.",
       "allocation_retry": "Inténtalo de nuevo",
-      "allocation_empty": "No allocation data is available yet.",
-      "allocation_degraded": "Allocation data may be out of date.",
+      "allocation_empty": "Aún no hay datos de asignación disponibles.",
+      "allocation_degraded": "Es posible que los datos de asignación no estén actualizados.",
       "allocation_details": {
         "title": "Detalles",
-        "vault": "Vault",
+        "vault": "Bóveda",
         "vault_value": "MetaMask Money",
-        "base_asset": "Base asset",
+        "base_asset": "Activo base",
         "base_asset_value": "MetaMask USD (mUSD)",
-        "average_apy": "30-day average APY",
+        "average_apy": "APY promedio a 30 días",
         "average_apy_value": "{{value}} % de APY",
         "average_apy_zero": "—",
-        "lockup_period": "Lockup period",
+        "lockup_period": "Período de bloqueo",
         "lockup_period_value": "Ninguna",
-        "managed_by": "Managed by",
+        "managed_by": "Gestionado por",
         "managed_by_value": "Veda",
-        "monitored_by": "Monitored by",
+        "monitored_by": "Supervisado por",
         "monitored_by_value": "Steakhouse Financial"
       },
       "risks_and_disclosures": {
         "title": "Riesgos y divulgaciones",
-        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money account involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
+        "description": "MetaMask Money no es una cuenta bancaria, una cuenta de ahorros ni un producto de depósito asegurado. El APY es variable y no está garantizado. La cuenta MetaMask Money implica riesgos relacionados con contratos inteligentes, protocolos, liquidez y otros factores, por lo que podrías perder parte o la totalidad de tus fondos. Sujeto a restricciones regionales. Se aplican los términos y condiciones."
       },
       "error": "No pudimos cargar las ganancias. Inténtalo de nuevo.",
       "retry": "Reintentar",
@@ -10596,16 +10866,16 @@
       "update_pending_title": "Actualizando tu límite de gasto",
       "update_success_title": "Tu límite de gasto se actualizó",
       "update_error": "Se produjo un error al actualizar tu límite de gasto",
-      "link_card_sheet_title": "Spend your crypto",
+      "link_card_sheet_title": "Gasta tus criptomonedas",
       "link_card_sheet_description_prefix": "Vincula tu tarjeta para gastar el saldo de Money Account mientras sigue generando hasta",
       "link_card_sheet_description_suffix": " (variable).",
       "link_card_sheet_description_no_apy": "Vincula tu tarjeta para gastar el saldo de Money Account en cualquier lugar donde se acepte Mastercard.",
       "link_card_sheet_cta": "Vincular tarjeta",
-      "unlink_card_sheet_title_no_funding_source": "¿Desvincular Money Account?",
+      "unlink_card_sheet_title_no_funding_source": "Unlink MetaMask Money?",
       "unlink_card_sheet_title_with_funding_source": "¿Estás seguro?",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
-      "unlink_card_sheet_description_with_funding_source": "Tu tarjeta ya no utilizará el saldo de Money para realizar pagos. Las compras futuras con la tarjeta se financiarán mediante {{fundingSource}}. Puedes volver a conectar tu Money Account en cualquier momento.",
-      "unlink_card_sheet_another_money_account": "otra Money Account",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_another_money_account": "another MetaMask Money balance",
       "unlink_card_sheet_keep_linked": "Mantener vinculada",
       "unlink_card_sheet_unlink_account": "Desvincular cuenta",
       "verification_pending": "Estamos revisando tu verificación de identidad. La mayoría de las solicitudes se revisan en pocas horas."
@@ -10639,45 +10909,44 @@
       "contact_support": "Contactar a soporte"
     },
     "mfa": {
-      "card_title": "Protect your Money account",
-      "card_description": "Add 2-step verification on transactions.",
+      "card_title": "Protege tu cuenta Money",
+      "card_description": "Añade verificación en 2 pasos para las transacciones.",
       "card_cta": "Configurar ahora",
-      "intro_title": "Protect your account with a passkey",
-      "intro_description": "Get an extra layer of protection in case you lose your wallet or your login is compromised.",
-      "intro_benefit_login": "Log in without your password",
-      "intro_benefit_devices": "Use it across your devices",
-      "intro_benefit_approve": "Approve every Money transaction",
+      "intro_title": "Protege tu cuenta con una clave de acceso",
+      "intro_description": "Obtén una capa adicional de protección en caso de que pierdas tu billetera o tu inicio de sesión se vea comprometido.",
+      "intro_benefit_login": "Inicia sesión sin tu contraseña",
+      "intro_benefit_devices": "Úsala en todos tus dispositivos",
+      "intro_benefit_approve": "Aprueba cada transacción de Money",
       "intro_cta": "{{count}} clave de acceso",
-      "intro_screen_title": "Protect your\nMoney account",
-      "intro_screen_description": "Confirm it’s you before money moves, adding protection even if your password or recovery phrase is compromised.",
+      "intro_screen_title": "Protege tu\ncuenta Money",
+      "intro_screen_description": "Confirma tu identidad antes de que se mueva el dinero, agregando protección incluso si tu contraseña o frase de recuperación está comprometida.",
       "intro_continue": "Continuar",
       "intro_not_now": "Ahora no",
-      "setting_up_title": "Setting up 2-step verification",
-      "setting_up_description": "We're getting everything ready. This takes about a minute.",
-      "failed_title": "Couldn't turn on 2-step verification",
+      "setting_up_title": "Configuración de la verificación en 2 pasos",
+      "setting_up_description": "Estamos preparando todo. Esto tarda aproximadamente un minuto.",
+      "failed_title": "No se pudo activar la verificación en 2 pasos",
       "failed_description": "Algo salió mal.",
       "failed_retry": "Inténtalo de nuevo",
-      "enabled_title": "2-step verification is on",
-      "enabled_description": "Passkeys are used to confirm every Money account transaction, protecting you from unauthorized transfers.",
+      "enabled_title": "La verificación en 2 pasos está activada",
+      "enabled_description": "Las claves de acceso se utilizan para confirmar cada transacción en tu cuenta Money, protegiéndote frente a transferencias no autorizadas.",
       "got_it": "Entendido",
-      "send_blocked_title": "Setting up verification",
-      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This takes about a minute.",
+      "send_blocked_title": "Configuración de la verificación",
+      "send_blocked_description": "Tu cuenta Money estará lista para usarse una vez que se complete la configuración. Esto tarda aproximadamente un minuto.",
       "more_sheet_title": "Verificación en 2 pasos",
-      "more_sheet_description": "Protect your Money transactions.",
-      "turn_off_title": "Turn off 2-step verification",
-      "turn_off_description": "Your Money account will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
+      "more_sheet_description": "Protege tus transacciones de Money.",
+      "turn_off_title": "Desactiva la verificación en 2 pasos",
+      "turn_off_description": "Tu cuenta Money ya no contará con una capa de protección adicional. Si otro método de seguridad se ve comprometido, aumenta la probabilidad de que se produzcan transacciones no autorizadas.",
       "turn_off_cta": "Desactivar",
-      "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
+      "turn_off_verify_description": "Confirma que eres tú para desactivar la verificación en 2 pasos",
       "cancel": "Cancelar",
-      "dismiss": "Ignorar",
-      "badge_label": "2-step verification is on",
-      "toast_on": "2-step verification is on",
-      "toast_off": "2-step verification is off",
-      "sign_in_verify_description": "Use your passkey or another method to access your Money account.",
-      "sign_in_toast": "Money account is ready",
-      "signing_in_title": "Signing in to your Money account",
-      "sign_in_failed_title": "Couldn't sign in to your Money account",
-      "sign_in_failed_description": "Your funds are safe. Try again to use your Money account on this device."
+      "badge_label": "La verificación en 2 pasos está activada",
+      "toast_on": "La verificación en 2 pasos está activada",
+      "toast_off": "La verificación en 2 pasos está desactivada",
+      "sign_in_verify_description": "Utiliza tu clave de acceso u otro método para acceder a tu cuenta Money.",
+      "sign_in_toast": "Tu cuenta Money está lista",
+      "signing_in_title": "Iniciar sesión en tu cuenta Money",
+      "sign_in_failed_title": "No se pudo iniciar sesión en tu cuenta Money",
+      "sign_in_failed_description": "Tus fondos están seguros. Intenta utilizar de nuevo tu cuenta Money en este dispositivo."
     },
     "transfer_sheet": {
       "move_title": "Transferir fondos",
@@ -10716,12 +10985,12 @@
       "in_progress_body": "Esto puede tardar unos minutos.",
       "deposit_in_progress_title_convert": "Convirtiendo criptomonedas",
       "deposit_in_progress_title_add_musd": "Agregar fondos",
-      "deposit_in_progress_title_card": "Depositando",
+      "deposit_in_progress_title_card": "Agregar fondos",
       "deposit_in_progress_body_card": "Los pedidos de tarjetas pueden tardar unos minutos.",
       "success_title": "Transacción completa",
       "deposit_success_title_convert": "Conversión completa",
       "deposit_success_title_add_musd": "Fondos agregados",
-      "deposit_success_title_card": "Depósito completo",
+      "deposit_success_title_card": "Fondos agregados",
       "deposit_success_body": "{{amount}} agregado(s) a Money Account.",
       "deposit_success_body_no_amount": "Agregado a Money Account.",
       "withdraw_in_progress_title": "Transferencia en curso",
@@ -10731,7 +11000,7 @@
       "withdraw_fallback_destination": "tu cuenta",
       "deposit_failed_title_convert": "Conversión fallida",
       "deposit_failed_title_add_musd": "Error al agregar fondos",
-      "deposit_failed_title_card": "Depósito fallido",
+      "deposit_failed_title_card": "Error al agregar fondos",
       "deposit_failed_body_convert": "No se pudo realizar la conversión. Inténtalo de nuevo.",
       "deposit_failed_body_add_musd": "No se pudieron agregar fondos. Inténtalo de nuevo.",
       "deposit_declined_title_card": "Pago con tarjeta rechazado",
@@ -10761,7 +11030,8 @@
       "where_it_comes_from_title": "De dónde proviene",
       "where_it_comes_from_body": "Tus fondos se depositan en una bóveda DeFi que ofrece préstamos en mercados consolidados. Veda administra la bóveda y Steakhouse Financial supervisa sus riesgos.",
       "paragraph_3": "Cuando vincules tu tarjeta MetaMask, las compras se descontarán de este saldo.",
-      "paragraph_4": "Money Account cuenta con la tecnología de Monad."
+      "paragraph_4": "Money Account cuenta con la tecnología de Monad.",
+      "learn_more": "Conozca más"
     },
     "estimated_balance_sheet": {
       "title": "Tu depósito de {{depositAmount}} podría crecer hasta {{projectedAmount}}",
@@ -10799,7 +11069,7 @@
       "retry": "Reintentar",
       "pending": "Pendiente",
       "filter_all": "Todas",
-      "filter_deposits": "Depósitos",
+      "filter_deposits": "Adds",
       "filter_sends": "Envía",
       "filter_purchases": "Compras"
     },
@@ -10809,7 +11079,7 @@
       "what_you_get_title": "Explora tus beneficios"
     },
     "transaction": {
-      "deposited": "Depositado",
+      "deposited": "Agregada",
       "bank_transfer": "Transferencia bancaria",
       "microdeposit": "Depósito de verificación",
       "microdeposit_from": "De {{name}}",
@@ -10823,11 +11093,12 @@
       "refund": "Reembolso",
       "musd_back": "Cashback en mUSD",
       "converted": "Convertido",
-      "depositing": "Depositando",
+      "depositing": "Agregar fondos",
+      "adding": "Adding",
       "converting": "Convirtiendo",
       "sending": "Enviando",
       "receiving": "Recibiendo",
-      "deposit_failed": "Depósito fallido",
+      "deposit_failed": "Error al agregar fondos",
       "conversion_failed": "Conversión fallida",
       "send_failed": "Error al enviar",
       "received_from": "De: {{address}}",
@@ -10883,8 +11154,12 @@
       "faq_a1_no_apy": "Una cuenta que genera un APY variable. Agregas fondos, que se mantienen en la cuenta como mUSD. mUSD es la moneda estable respaldada por dólares de MetaMask. Puedes usar o retirar tus fondos en cualquier momento sin penalizaciones. También puedes gastar tus fondos con la tarjeta MetaMask en más de 150 millones de comercios que aceptan Mastercard en todo el mundo.",
       "faq_q2": "¿MetaMask Money Account es segura?",
       "faq_a2": "Sí, pero, como todos los productos DeFi, conlleva riesgos. Es una billetera de autocustodia, lo que significa que tienes el control total de tu cuenta mediante tu frase secreta de recuperación. Entre los riesgos se incluyen fallas en los contratos inteligentes, vulnerabilidades de los protocolos, escasez de liquidez, fallas de terceros y restricciones legales o regulatorias. La Money Account no está asegurada por la FDIC ni por ningún organismo gubernamental. Existe el riesgo de perder fondos.",
-      "faq_q3": "¿Quién controla mi MetaMask Money Account?",
-      "faq_a3": "Tú tienes el control. MetaMask es de autocustodia, por lo que MetaMask no puede acceder a tus fondos, congelarlos ni transferirlos. Esto es lo que nos diferencia de los bancos y las plataformas de criptomonedas de custodia. Ningún tercero tiene tus fondos. Tu Money Account está vinculada a tu frase secreta de recuperación, así que haz una copia de seguridad y guárdala en un lugar seguro. Si importas una cuenta con una clave privada, no recuperarás tu Money Account. Si pierdes tu frase secreta de recuperación, perderás el acceso a los fondos de tu Money Account.",
+      "faq_q3": "¿Quién controla mis fondos en MetaMask Money?",
+      "faq_a3": "Tú tienes el control. MetaMask es de autocustodia, por lo que MetaMask no puede acceder a tus fondos, congelarlos ni transferirlos. Esto es lo que nos diferencia de los bancos y las plataformas de criptomonedas de custodia. Ningún tercero tiene tus fondos. MetaMask Money está vinculada a tu frase secreta de recuperación principal, así que haz una copia de seguridad y guárdala en un lugar seguro. Importar una cuenta con una clave privada no restaurará MetaMask Money. Si pierdes tu frase secreta de recuperación principal, perderás el acceso a tus fondos de MetaMask Money.",
+      "faq_q11": "¿A qué frase secreta de recuperación está vinculada MetaMask Money?",
+      "faq_a11": "MetaMask Money está vinculada a tu frase secreta de recuperación principal. Es la primera frase de tu billetera: la que creaste cuando configuraste MetaMask o la primera que importaste. Agregar fondos desde una cuenta con una frase secreta de recuperación distinta no cambia esto. Haz una copia de seguridad de tu frase secreta de recuperación principal y guárdala en un lugar seguro. Si la pierdes, perderás el acceso a tus fondos de MetaMask Money.",
+      "faq_q12": "Reinstalé MetaMask y mi saldo de MetaMask Money desapareció. ¿Qué sucedió?",
+      "faq_a12": "MetaMask Money solo muestra los fondos correspondientes a tu frase secreta de recuperación principal. Si restauraste tu billetera primero con una frase distinta, verás una MetaMask Money diferente. Para recuperar tu saldo, reinstala MetaMask e importa primero tu frase secreta de recuperación principal. Importar una cuenta con una clave privada no restaurará MetaMask Money.",
       "faq_q4": "¿Cuáles son las tarifas de MetaMask Money Account?",
       "faq_a4": "No hay ninguna tarifa por abrir una Money Account ni por agregar monedas estables. Se aplican tarifas al agregar tokens que no sean monedas estables. También hay tarifas asociadas con las transacciones de la tarjeta MetaMask, los retiros en cajeros automáticos y los costos por convertir fondos a moneda local. ",
       "faq_a4_link": "Consulta aquí el desglose completo de las tarifas de la tarjeta.",
@@ -10997,6 +11272,10 @@
     },
     "stake_eth": "Hacer staking de ETH",
     "unstake_eth": "Dejar de hacer staking de ETH",
+    "end_of_service_banner": {
+      "description": "Pooled Staking ends January 31 2027. Unstake and claim now to get your ETH and rewards.",
+      "cta": "Unstake and claim now"
+    },
     "staked_balance": "Saldo en staking",
     "staked_ethereum": "Ethereum con staking",
     "unstake": "Cancelar el staking",
@@ -11326,8 +11605,14 @@
       "perps_deposit": {
         "transaction_fee": "Canjearemos tus tokens por USDC en HyperCore, la red que usan los contratos perpetuos. Los proveedores de canje pueden cobrar una comisión, pero MetaMask no."
       },
+      "perps_lighter_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
+      },
       "predict_deposit": {
         "transaction_fee": "Canjearemos tus tokens por pUSD en Polygon, la red que usa Predicciones. Los proveedores de canje pueden cobrar una comisión, pero MetaMask no."
+      },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
       },
       "perps_withdraw": {
         "swap_to_token": "MetaMask canjeará el token que desees por ti."
@@ -11707,6 +11992,7 @@
         "other": "{{count}} veces"
       },
       "percent_filled": "{{percent}} % ejecutado",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "Completado",
       "cancelled": "Cancelado",
       "you_sent": "Enviaste",
@@ -11799,7 +12085,6 @@
     "slippage": "Deslizamiento",
     "slippage_info": "Si el precio cambia entre el momento en que se coloca la orden y cuando se confirma, se denomina \"deslizamiento\". Su intercambio se cancelará automáticamente si el deslizamiento supera la tolerancia que establezca aquí.",
     "network_fee": "Tarifa de red",
-    "stablecoin_account": "Cuenta de monedas estables",
     "relayer_fee": "Tarifa de retransmisión",
     "gas_fees_sponsored": "Pagado por MetaMask",
     "included": "Incluida",
@@ -11813,9 +12098,9 @@
     "quote_info_title": "Tasa",
     "network_fee_info_title": "Tarifa de red",
     "network_fee_info_content": "Las tarifas de red dependen de qué tan ocupada esté la red y de qué tan compleja sea tu transacción.",
-    "network_fee_info_content_high_fee": "Network fees depend on how busy the network is and how complex your transaction is. This fee is {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
-    "network_fee_info_content_gasless": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. Network fees depend on how busy the network is and how complex your transaction is.",
-    "network_fee_info_content_gasless_high_fee": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. It's {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
+    "network_fee_info_content_high_fee": "Las tarifas de red dependen del nivel de congestión de la red y de la complejidad de tu transacción. Esta tarifa equivale al {{percent}} % de lo que recibirás. Al canjear una cantidad mayor, ese porcentaje disminuye.",
+    "network_fee_info_content_gasless": "Esta tarifa se paga en {{feeToken}} y se descuenta de tu canje, por lo que puedes realizar el canje sin necesidad de disponer de {{networkToken}}. Las tarifas de red dependen del nivel de congestión de la red y de la complejidad de tu transacción.",
+    "network_fee_info_content_gasless_high_fee": "Esta tarifa se paga en {{feeToken}} y se deduce de tu canje, por lo que puede canjear sin {{networkToken}}. Es el {{percent}} % de lo que recibirás. Canjear una cantidad mayor reduce esa participación.",
     "batch_sell_network_fee_info_content": "Las tarifas de red dependen de qué tan ocupada esté la red y de qué tan compleja sea tu transacción. Si no tienes fondos suficientes para cubrir la tarifa, la descontaremos del token al que estás convirtiendo.",
     "network_fee_info_content_sponsored": "Esta tarifa de red la paga MetaMask, por lo que puedes realizar transacciones sin {{nativeToken}} en tu cuenta.",
     "points": "Puntos estimados",
@@ -11943,7 +12228,7 @@
     "submit": "Enviar",
     "default_slippage_description": "Tu transacción no se realizará si el precio cambia más que el porcentaje de deslizamiento.",
     "cost_tolerance": "Tolerancia de precio",
-    "cost_tolerance_tooltip_content": "Includes slippage, price impact, network fees, and MetaMask fee.",
+    "cost_tolerance_tooltip_content": "Incluye deslizamiento, impacto en el precio, comisiones de red y la comisión de MetaMask.",
     "default_cost_tolerance_description": "Tu orden límite no se ejecutará si no podemos ejecutarla dentro del {{costTolerance}} % del monto de salida mostrado.",
     "exceeding_lower_cost_tolerance_error": "Enter a price tolerance greater than {{value}}%",
     "exceeding_upper_cost_tolerance_error": "Enter a price tolerance lower than {{value}}%",
@@ -12174,13 +12459,13 @@
       "confirm_button": "Confirmar"
     },
     "add_wallet": "Agregar billetera",
-    "add_wallet_srp_description": "Using your Secret Recovery Phrase",
-    "add_wallet_private_key_description": "Via a Private Key",
+    "add_wallet_srp_description": "Usar tu frase secreta de recuperación",
+    "add_wallet_private_key_description": "Mediante una clave privada",
     "add_wallet_hardware_description": "Usando Bluetooth o un código QR",
     "add_hardware_wallet": "Agregar billetera física",
     "syncing": "Sincronización",
     "link_metamask_extension": "Importar desde la extensión MetaMask",
-    "link_metamask_extension_description": "Scan the QR code in your extension",
+    "link_metamask_extension_description": "Escanea el código QR en tu extensión",
     "account_details": {
       "header_title": "Detalles de la cuenta",
       "account_name": "Nombre de la cuenta",
@@ -12206,7 +12491,7 @@
     "private_key_list": {
       "list_title": "Claves privadas",
       "warning_title": "No compartas tu clave privada",
-      "warning_description": "Esta clave otorga control total sobre tu cuenta para la cadena asociada.",
+      "warning_description": "Esta clave otorga control total de tu cuenta para la cadena asociada. Ningún sitio web necesita tu clave privada para iniciar sesión.",
       "learn_more": "Más información",
       "enter_password": "Ingresa tu contraseña",
       "password_placeholder": "Contraseña",
@@ -12297,8 +12582,8 @@
       "remove": "Eliminar",
       "remove_wallet": "Eliminar billetera"
     },
-    "create_wallet_description": "Generates a new Secret Recovery Phrase",
-    "import_wallet_description": "From MetaMask extension or Secret Recovery Phrase"
+    "create_wallet_description": "Genera una nueva frase secreta de recuperación",
+    "import_wallet_description": "Desde la extensión de MetaMask o la frase secreta de recuperación"
   },
   "deep_link_modal": {
     "private_link": {
@@ -12560,7 +12845,7 @@
       "immersve_funding_approval": {
         "title": "Configurar la fuente de fondos de la tarjeta",
         "description": "Aprueba la tarjeta MetaMask para usar tus USDC en Base para realizar compras.",
-        "money_account_description": "Aprueba la tarjeta MetaMask para usar tu Money Account para realizar compras.",
+        "money_account_description": "Approve MetaMask Card to use your MetaMask Money balance for purchases.",
         "helper_text": "Esto suele tardar unos segundos. No cierres la aplicación.",
         "confirm_button": "Aprobar la fuente de fondos",
         "retry_button": "Inténtalo de nuevo",
@@ -12877,7 +13162,7 @@
         "manage_spending_limit_description_restricted": "Hay un gasto limitado",
         "manage_spending_limit_description_remaining": "Quedan {{remaining}} {{symbol}} de {{total}} {{symbol}}",
         "manage_spending_limit_description_full": "El acceso completo está activado",
-        "unlink_money_account": "Desvincular Money Account",
+        "unlink_money_account": "Unlink MetaMask Money",
         "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Desvincular tarjeta",
         "unlink_funding_account_description": "Evitar compras futuras con {{accountName}}",
@@ -12888,7 +13173,7 @@
         "order_metal_card": "Tarjeta Metal",
         "order_metal_card_description": "Solicita ya tu tarjeta Metal física",
         "cashback": "Cashback en mUSD",
-        "cashback_description": "View your balance",
+        "cashback_description": "Ver tu saldo",
         "freeze_card": "Tarjeta suspendida",
         "unfreeze_card": "Reactivar la tarjeta",
         "freeze_card_description": "Pausa todos los gastos de tu tarjeta",
@@ -12991,7 +13276,7 @@
       "report_email_body": "ID de transacción: {{transactionId}}",
       "report_back": "Cancelar",
       "you_withdrew": "Retiraste",
-      "you_deposited": "Depositaste",
+      "you_deposited": "You added",
       "you_received": "Recibiste",
       "manage_entry_title": "Historial de transacciones",
       "manage_entry_description": "Compras y actividad con tarjeta"
@@ -13024,10 +13309,10 @@
       "on_linea": "en Linea",
       "account_label": "Cuenta",
       "token_label": "Token",
-      "money_account_label": "Money Account",
+      "money_account_label": "MetaMask Money",
       "money_account_token_symbol": "mUSD",
-      "use_money_account_cta": "Usar Money Account",
-      "spend_and_earn_title": "Spend your crypto",
+      "use_money_account_cta": "Use MetaMask Money",
+      "spend_and_earn_title": "Gasta tus criptomonedas",
       "spend_and_earn_description_prefix": "Vincula tu saldo a tu tarjeta y úsalo para pagar en cualquier lugar. Además, genera hasta ",
       "spend_and_earn_description_apy": "{{apy}} % de APY",
       "spend_and_earn_description_suffix": " (variable) sobre tu saldo.",
@@ -13043,19 +13328,20 @@
       "withdraw": "Retirar",
       "withdraw_unavailable": "Retiro no disponible",
       "withdrawal_success": "Retiro finalizado",
-      "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
+      "withdrawal_success_description": "Es posible que estos fondos tarden hasta unos minutos en aparecer en tu cuenta.",
       "withdrawal_failed": "Retiro fallido. Inténtalo de nuevo.",
       "no_cashback": "No hay cashback en mUSD disponible",
-      "loading_error": "Error al cargar el cashback en mUSD. Inténtalo de nuevo.",
+      "loading_error": "Error al cargar el reembolso en mUSD.",
+      "retry": "Inténtalo de nuevo",
       "funding_required": {
         "title": "Configurar financiación en Linea",
         "description": "Necesitas al menos una fuente de financiación aprobada en Linea antes de canjear el cashback en mUSD.",
         "confirm_button_label": "Configurar financiación"
       },
       "money_account_required": {
-        "title": "Configurar Money Account",
-        "description": "Necesitas una Money Account vinculada antes de canjear cashback en mUSD.",
-        "confirm_button_label": "Configurar Money Account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your mUSD back.",
+        "confirm_button_label": "Set up MetaMask Money"
       }
     },
     "credit_screen": {
@@ -13065,38 +13351,39 @@
       "expected_to_receive": "Se espera recibir",
       "to": "Para",
       "withdraw": "Transferir fondos",
-      "withdraw_to_money_account": "Transferir a Money Account",
+      "withdraw_to_money_account": "Move to MetaMask Money",
       "withdraw_unavailable": "Canje no disponible",
       "withdrawal_success": "Canje finalizado correctamente",
       "withdrawal_failed": "Canje fallido. Inténtalo de nuevo.",
-      "loading_error": "Error al cargar el crédito. Inténtalo de nuevo.",
+      "loading_error": "Error al cargar crédito.",
+      "retry": "Inténtalo de nuevo",
       "funding_required": {
         "title": "Configurar financiación",
         "description": "Necesitas al menos una fuente de fondos aprobada antes de canjear tu crédito.",
         "confirm_button_label": "Configurar financiación"
       },
       "money_account_required": {
-        "title": "Configurar Money Account",
-        "description": "Necesitas una Money Account vinculada antes de canjear tu crédito.",
-        "confirm_button_label": "Configurar Money Account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your credit.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "refund_info": {
         "title": "Saldo de reembolsos",
-        "description": "Este saldo incluye todos los reembolsos que has recibido. Es el primer saldo del que se descontarán las compras realizadas con tu tarjeta. Puedes transferirlo a tu Money Account en cualquier momento.",
+        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
         "description_no_money_account": "Este saldo incluye todos los reembolsos que has recibido. Es el primer saldo del que se descontarán las compras realizadas con tu tarjeta. Puedes canjearlo a tu billetera en cualquier momento."
       }
     },
     "credit_balance_tooltip": {
       "title": "Saldo disponible",
-      "description": "Tu saldo está compuesto por el saldo de tu Money Account y todos los reembolsos que has recibido.",
+      "description": "Your balance is made up of your MetaMask Money balance and any refunds you've received.",
       "description_no_money_account": "Tu saldo está compuesto por el saldo de tu billetera y todos los reembolsos que has recibido.",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "wallet": "billetera",
       "refund_balance": "Saldo de reembolsos"
     },
     "credit_banner": {
       "title": "Saldo de reembolsos: {{amount}}",
-      "description": "Gástalo o transfiérelo a tu Money Account para seguir ganando sobre tu saldo.",
+      "description": "Spend it or move it to MetaMask Money to keep earning on your balance.",
       "description_no_money_account": "Gástalo o canjéalo a tu billetera.",
       "confirm_button_label": "Transferir fondos"
     },
@@ -13143,9 +13430,9 @@
       "request_email_code_button": "Enviarme un código por correo electrónico",
       "login_button": "Iniciar sesión",
       "money_account_required": {
-        "title": "Configurar Money Account",
-        "description": "Se necesita una Money Account para obtener la tarjeta en tu país.",
-        "confirm_button_label": "Configurar Money Account"
+        "title": "Set up MetaMask Money",
+        "description": "You need MetaMask Money to get the card in your country.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "continue_button": "Continuar",
       "uk_login_button": "Iniciar sesión con esta cuenta",
@@ -13325,6 +13612,7 @@
     "report_submitted": "Se ha enviado un informe de error."
   },
   "pay_with_modal": {
+    "balance_too_low": "Balance too low",
     "modal_title": "Selecciona un token",
     "no_gas": "No hay saldo nativo para gas",
     "not_supported": "No compatible",
@@ -14019,7 +14307,7 @@
       "predict_claim": "Ganancias reclamadas",
       "predict_deposit": "Cuenta de Predict financiada",
       "predict_withdraw": "Retiro",
-      "money_account_deposit": "Depositar en Money Account",
+      "money_account_deposit": "Transfer to Money account",
       "money_account_withdraw": "Transferir desde Money Account",
       "default": "Detalles de la transacción"
     },
@@ -14509,65 +14797,177 @@
     "also_included": {
       "title": "También se incluye",
       "transaction_protection": {
-        "title": "Protección de transacciones",
-        "badge": "Extensión",
-        "subtitle": "Protección de hasta $10.000 en cadena"
+        "title": "Transaction Protection"
       },
       "priority_support": {
-        "title": "Soporte prioritario",
-        "subtitle": "Soporte humano real, las 24 horas del día"
+        "title": "Soporte prioritario"
       },
       "disclaimer": "Los límites se restablecen mensualmente. El APY es variable y no está garantizado. Los beneficios y la disponibilidad de la tarjeta varían según la región."
     },
-    "membership_brand": "METAMASK",
-    "membership_label": "Pro",
     "membership_status": {
       "active": "Activo",
-      "processing": "Procesamiento",
       "free_trial": "Prueba gratuita",
       "overdue": "Vencido",
       "deactivated": "Desactivado",
       "cancelled": "Cancelado",
       "unavailable": "No disponible"
     },
-    "lifetime_earnings": "Ganancias totales",
-    "money_balance": "{{apy}} de APY sobre el saldo de tu Money Account",
-    "musd_back": "{{rate}} de cashback en mUSD",
+    "membership_value": "Membership value",
+    "details": {
+      "total_earned": "Total ganado",
+      "member_since": "Member since {{date}}",
+      "maximize_title": "Put your membership to work",
+      "membership_so_far_title": "Your membership at work",
+      "no_fees_title": "No MetaMask fees",
+      "values_note": "Values based on entire membership period.",
+      "money_earnings": "Member rate",
+      "card_earnings": "Cashback en mUSD",
+      "swaps_earnings": "Canjes",
+      "predict_earnings": "Predicciones",
+      "perps_earnings": "Perps",
+      "apy_title": "Up to {{rate}} APY",
+      "money_subtitle_filled": "On MetaMask Money",
+      "money_subtitle_empty": "Add funds to MetaMask Money",
+      "card_back_title": "3 % de mUSD de cashback",
+      "card_subtitle_filled": "On eligible card purchases",
+      "card_subtitle_empty": "Spend with your MetaMask Orange Card",
+      "predictions_title": "Predicciones",
+      "up_to_per_month": "Up to {{amount}}/mo",
+      "trades_per_month": "{{count}} per month",
+      "transaction_protection_subtitle": "Up to $10,000 on eligible transactions",
+      "priority_support_subtitle": "Faster help from a real person",
+      "orange_card_title": "MetaMask Orange Card",
+      "orange_card_subtitle": "Included with an annual plan",
+      "physical_card_title": "Physical MetaMask Card",
+      "physical_card_subtitle": "Coming soon for annual plans",
+      "go_to_money": "Go to MetaMask Money",
+      "go_to_card": "Go to MetaMask Card",
+      "get_orange_card": "Get MetaMask Orange Card",
+      "go_to_swaps": "Iniciar un canje",
+      "go_to_predict": "Haz una predicción",
+      "go_to_perps": "Opera con perps",
+      "contact_support": "Contactar a soporte",
+      "learn_more": "Conozca más",
+      "earned_with_orange": "Earned with Orange",
+      "saved_with_orange": "Saved with Orange",
+      "included_with_orange": "Included with Orange",
+      "money_offer_title": "You’re earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_unavailable": "You’re earning a higher rate on MetaMask Money",
+      "money_offer_title_empty": "You could be earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_empty_unavailable": "You could be earning a higher rate on MetaMask Money",
+      "money_offer_body_empty": "Your membership gives you a higher rate. Add funds to start earning.",
+      "money_cta_hint": "Want to earn even more? Add to MetaMask Money.",
+      "standard_rate": "Standard rate",
+      "your_rate": "Your rate",
+      "member_rate": "Member rate",
+      "earned_this_month": "Ganado este mes",
+      "apy_up_to": "Up to {{apy}} APY",
+      "money_risk": "APY is variable and isn't guaranteed. It moves with borrowing demand and with incentives, which can change or end. Rates come from third-party DeFi protocols. Risks apply, including a risk of loss.",
+      "card_offer_title": "You’re earning 3% mUSD back on card purchases",
+      "card_offer_title_empty": "You could be earning 3% mUSD back on card purchases",
+      "card_offer_body": "Paid to your MetaMask Money balance, where it earns up to {{apy}}.",
+      "card_offer_body_unavailable": "Paid to your MetaMask Money balance, where it starts earning.",
+      "monthly_members": "Monthly members",
+      "annual_members": "Annual members",
+      "up_to_a_month": "Up to {{amount}} a month",
+      "up_to_a_year": "Up to {{amount}} a year",
+      "left_on_eligible_spend": "Left on eligible spend",
+      "purchases_this_month": "Purchases this month",
+      "card_fees_title": "No added fees from MetaMask",
+      "card_fees_body": "No ATM or foreign transaction fees from MetaMask. Use your card at more than 150 million merchants worldwide, anywhere Mastercard is accepted. Other banks and ATMs may still charge their own fees.",
+      "card_region_note": "MetaMask Card availability varies by region.",
+      "swaps_empty_hint": "Make your first swap trade to start saving on MetaMask fees.",
+      "swaps_offer_title": "Swap with no MetaMask fee",
+      "swaps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Network and provider fees still apply.",
+      "amount_left": "{{amount}} restante",
+      "left_before_fees": "Left before fees apply",
+      "allowance_resets": "Resets",
+      "swaps_this_month": "Swaps this month",
+      "perps_empty_hint": "Make your first perps trade to start saving on MetaMask fees.",
+      "perps_offer_title": "Trade perps with no MetaMask fee",
+      "perps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Other trading fees still apply.",
+      "perps_offer_body_empty": "On up to {{allowance}} a month. Other trading fees still apply.",
+      "perps_this_month": "Perps this month",
+      "predict_empty_hint": "Make your first prediction to use your fee-free trade.",
+      "predict_offer_title": "Pay no MetaMask fee on one prediction each month",
+      "fee_free_trades": "Fee-free trades",
+      "trades_every_month": "{{count}} every month",
+      "left_this_month": "Left this month",
+      "trade_available": "{{count}} trade available",
+      "trades_available": "{{count}} trades available",
+      "predict_footnote": "Unused trades don't roll over. Network and provider fees still apply.",
+      "membership_id": "Membership ID",
+      "membership_id_hint": "Support may ask for it.",
+      "membership_id_copied": "Membership ID copied",
+      "protection_title": "Protección de hasta $10.000",
+      "protection_body": "You're protected on eligible transactions in the MetaMask extension.",
+      "transactions": "Transacciones",
+      "transactions_up_to": "Up to 100 a month",
+      "limit_resets": "Limit resets",
+      "whats_covered": "What's covered",
+      "covered_defi": "Canjes de DeFi",
+      "covered_nft": "Acuñaciones de NFT",
+      "covered_airdrop": "Reclamaciones de airdrops",
+      "protection_note": "You'll get an in-app alert whenever a transaction is covered. Losses that happen before or after a transaction aren't covered.",
+      "terms_apply": "Se aplican términos y condiciones",
+      "extension_only_title": "Only in the MetaMask extension",
+      "extension_only_body": "Transaction Protection works for transactions in the MetaMask extension.",
+      "get_extension": "Get the extension",
+      "priority_support_body": "Get priority support anytime, any day. Your requests go to the priority queue."
+    },
+    "your_benefits": {
+      "title": "Tus beneficios",
+      "money": "Money",
+      "card": "Tarjeta",
+      "apy": "{{apy}} APY",
+      "back": "{{rate}} back",
+      "earned": "{{amount}} earned"
+    },
+    "money_card": {
+      "start_earning": "Comenzar a ganar"
+    },
+    "money_upsell": {
+      "pay_for_itself_prefix": "Your membership could pay for itself if you add",
+      "pay_for_itself_suffix": "to your Money account",
+      "earn_more_prefix": "Podría ganar",
+      "earn_more_suffix": "if you add your idle assets",
+      "add_funds": "Add funds to your Money account to start earning"
+    },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
-      "title": "Precios exclusivos para miembros en operaciones",
       "allowance_currency": "${{amount}}",
-      "allowance_count_one": "{{count}} operación",
-      "allowance_count_other": "{{count}} operaciones",
+      "total_count_one": "{{count}} operación",
+      "total_count_other": "{{count}} operaciones",
+      "available_currency": "{{amount}} disponible(s)",
+      "available_count_one": "{{count}} trade available",
+      "available_count_other": "{{count}} trades available",
       "swaps": {
-        "label": "Canjes",
-        "footnote": "El límite se restablece mensualmente. Se aplican tarifas por montos superiores a $500."
+        "label": "Canjes"
       },
       "perps": {
-        "label": "Perps",
-        "footnote": "El límite se restablece mensualmente. Se aplican tarifas por montos superiores a $1000."
+        "label": "Perps"
       },
       "predict": {
-        "label": "Predecir",
-        "footnote": "Una operación de predicción al mes. Las operaciones no utilizadas no se acumulan."
+        "label": "Predecir"
       },
-      "resets_on": "Se reinicia el {{date}}",
       "load_error": "No se pudieron cargar tus asignaciones.",
       "pending_confirmation": "Tus precios exclusivos para miembros se activarán una vez que se confirme tu membresía.",
       "unavailable": "Los precios exclusivos para miembros no están disponibles en este momento.",
       "paused": "Los precios para miembros quedan en pausa mientras tu membresía esté desactivada.",
       "retry": "Inténtalo de nuevo"
     },
-    "physical_card": {
-      "title": "Obtén tu tarjeta MetaMask gratis",
-      "description": "Obtén un 3 % de cashback en mUSD por tus compras",
-      "trial_title": "Unlock {{rate}} mUSD back",
-      "trial_description": "Unlock card when you complete your free trial"
+    "unlock_more_value": {
+      "title": "Unlock more value",
+      "description": "Earn {{rate}} back on purchases with your free MetaMask Card",
+      "trial_description": "Unlock card when you complete your free trial",
+      "cta": "Get {{rate}} back"
     },
     "membership_alert": {
       "low_balance": {
         "title": "Agrega fondos antes del {{date}}",
+        "title_no_date": "Your Money account is low.",
         "description": "Tu saldo de Money Account es bajo. Agrega fondos para mantener tu membresía.",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "Inténtalo de nuevo"
       },
       "renewal_failed": {
@@ -14587,43 +14987,48 @@
       },
       "cancelled": {
         "title": "Tu membresía está cancelada",
-        "description": "Renueva antes del {{date}} para seguir obteniendo un 7 % de APY, un 3 % de cashback en mUSD y mucho más.",
+        "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Renovar membresía"
       },
       "pending_cancel": {
-        "description": "Reactívala antes del {{date}} para conservar el 7 % de APY, el 3 % de cashback en mUSD y mucho más."
+        "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "Reanudar"
       }
     },
     "earned": {
       "total_label": "Ganado desde que te uniste a Pro",
       "interest_title": "Interés",
-      "interest_subtitle": "Hasta un 7 % de APY en el saldo de Money",
+      "interest_subtitle": "Up to {{rate}} APY on Money balance",
+      "interest_subtitle_unavailable": "A higher rate on Money balance",
       "card_cashback_title": "Reembolso de tarjeta",
       "card_cashback_subtitle": "3 % de mUSD en {{amount}}",
       "paid_for_itself_title": "Pro se ha amortizado por sí solo",
       "paid_for_itself_description": "Recuperado desde que te uniste: {{multiplier}}x tu tarifa de membresía {{fee}}.",
       "grow_title": "Aumenta tu saldo",
-      "grow_description": "Cada $1000 en tu cuenta Money gana alrededor de $70 al año con hasta un 7 % de APY.",
+      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
       "add_money": "Agregar dinero"
     },
     "membership": {
+      "header_title": "Administrar membresía",
       "title": "Tu plan",
       "plan": "Plan",
-      "lifetime_earnings": "Ganancias totales",
+      "membership_value": "Membership value",
       "payment_details": "Detalles de pago",
       "total": "Total",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Pagar con",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "renews_on": "Se renueva el",
       "ends_on": "Finaliza el",
       "ended_on": "Finalizó el",
-      "months_on_us_one": "{{count}} mes por nuestra cuenta",
-      "months_on_us_other": "{{count}} meses por nuestra cuenta",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Administrar plan",
-      "invoices": "Facturas",
-      "invoices_in_progress": "Abriendo facturas",
-      "invoices_failed": "No pudimos abrir tus facturas. Inténtalo de nuevo.",
-      "contact_support": "Contactar a soporte",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "cancel_membership": "Cancelar membresía",
       "cancel_not_allowed": "La cancelación no está disponible en este momento.",
       "resume_membership": "Reanudar membresía",
@@ -14654,9 +15059,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "{{monthlyPrice}}/mes ({{annualPrice}} para la suscripción anual)",
-    "description_monthly": "{{monthlyPrice}}/mes",
-    "description_annual": "{{annualPrice}} para la suscripción anual",
     "join_pro": "Actualizar",
     "join_error": "No pudimos activar tu membresía Orange. Inténtalo de nuevo.",
     "join_error_geo_blocked": "MetaMask Orange no está disponible en tu ubicación, por lo que no pudimos activar tu membresía.",
@@ -14667,6 +15069,46 @@
     "insufficient_balance": "Tu Money Account no tiene saldo suficiente para activar la membresía Orange.",
     "enable_stripe_test_clocks": "Habilitar los relojes de prueba de Stripe (solo para desarrollo y pruebas)",
     "pro": "Orange",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "Cerrar",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "Soporte prioritario",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "Elige tu plan",
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Únete a MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
+    },
     "pricing": {
       "loading": "Cargando los planes...",
       "error": "No pudimos cargar los precios de los planes. Inténtalo de nuevo.",
@@ -14707,7 +15149,7 @@
         "label": "Anuales",
         "price": "{{price}}",
         "sub_price": "({{price}}/mes)",
-        "badge": "2 meses gratis",
+        "badge": "Save {{amount}} a year",
         "cta": "Únete a Pro por {{price}}/mes"
       },
       "monthly": {
@@ -14763,11 +15205,14 @@
       "view_membership": "Ver membresía",
       "failed_title": "Pago fallido",
       "failed_body": "Mueve fondos a tu cuenta Money para mantener el acceso a tus beneficios.",
-      "try_again": "Inténtalo de nuevo"
+      "try_again": "Inténtalo de nuevo",
+      "ended_title": "Your membership didn’t start",
+      "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
+      "join_again": "Join again"
     },
     "success": {
-      "title": "[insert header]",
-      "description": "[insert subheader]",
+      "title": "Bienvenido a MetaMask Orange",
+      "description": "Tu acceso comienza ahora.",
       "cta": "Continuar",
       "continue_error": "No pudimos confirmar tu membresía. Inténtalo de nuevo."
     }
