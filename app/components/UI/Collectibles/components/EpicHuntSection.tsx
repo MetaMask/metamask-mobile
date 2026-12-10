@@ -46,6 +46,7 @@ function EpicHuntPackTile({
             value: pullsOverAverageText,
           })}
           accessibilityHint={strings('collectibles.epic_hunt.info')}
+          hitSlop={12}
           onPress={onOpenInfo}
         >
           <CapsuleGlass
