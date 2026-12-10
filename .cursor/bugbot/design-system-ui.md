@@ -21,7 +21,6 @@ repo-wide migration.
   itself. Instead name the replacement its JSDoc or README gives, when the
   installed MMDS package exports one. If none is exported, say so instead of
   inventing one.
-- Zero resets (`padding: 0`, `margin: 0`, `borderRadius: 0`) are never findings.
 
 ## Component choice: align with MMDS or explain why
 
@@ -62,6 +61,9 @@ Native primitive (`Text`, `View` with `onPress`) where MMDS has an equivalent.
   preset or tokens: `rounded-[16px]`, `text-[14px]`, `borderRadius: 16`. ESLint
   already covers spacing and hex colors. Suggest the preset class,
   token, or `TextVariant` instead.
+- Flag hand-written zero or fixed values for padding, margin, or radius
+  (`padding: 0`, `margin: 0`, `borderRadius: 0`) when a Tailwind class does the same
+  job (`p-0`, `m-0`, `rounded-none`).
 - Use `const tw = useTailwind();`. Flag `import tw from 'twrnc'`.
 - Flag new `StyleSheet.create()` calls and new `.styles.ts` files. Inline style objects
   are only for truly dynamic values. When a PR adds or edits styles in an existing
