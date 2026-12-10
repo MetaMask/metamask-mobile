@@ -400,6 +400,70 @@ describe('useNotificationStoragePreferences', () => {
     });
   });
 
+  it('seeds cache with lastSavedPreferences when an overlapping write fails and the post-settle refetch also fails', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let rejectFirst: (err: Error) => void = () => undefined;
+    let resolveSecond: (saved: NotificationPreferences) => void = () =>
+      undefined;
+    const firstWrite = new Promise<NotificationPreferences>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const secondWrite = new Promise<NotificationPreferences>((resolve) => {
+      resolveSecond = resolve;
+    });
+    mockUpdateNotificationPreferences
+      .mockReturnValueOnce(firstWrite)
+      .mockReturnValueOnce(secondWrite);
+    const refetchError = new Error('refetch failed');
+    mockInvalidateQueries.mockRejectedValueOnce(refetchError);
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let firstPromise: Promise<void> | undefined;
+    let secondPromise: Promise<void> | undefined;
+    await act(async () => {
+      firstPromise = result.current
+        .updateSectionChannel('perps', 'pushNotificationsEnabled', false)
+        .catch(() => undefined);
+    });
+    await act(async () => {
+      secondPromise = result.current.updateSectionChannel(
+        'marketing',
+        'inAppNotificationsEnabled',
+        true,
+      );
+    });
+
+    await act(async () => {
+      rejectFirst(new Error('network down'));
+      await firstPromise;
+    });
+
+    const savedBySecond = buildPreferences({
+      marketing: {
+        inAppNotificationsEnabled: true,
+        pushNotificationsEnabled: false,
+      },
+    });
+    await act(async () => {
+      resolveSecond(savedBySecond);
+      await secondPromise;
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: [GET_ACTION],
+    });
+    expect(Logger.error).toHaveBeenCalledWith(
+      refetchError,
+      'Failed to refresh notification preferences',
+    );
+    expect(queryCache).toEqual(savedBySecond);
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(true);
+  });
+
   it('reverts only the failed write changed fields when no other write is pending', async () => {
     const initialPreferences = buildPreferences();
     queryCache = initialPreferences;
@@ -442,7 +506,7 @@ describe('useNotificationStoragePreferences', () => {
         buildPreferences({
           perps: {
             inAppNotificationsEnabled: false,
-            pushNotificationsEnabled: false,
+            pushNotificationsEnabled: true,
           },
         }),
       );
