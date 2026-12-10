@@ -8,17 +8,12 @@ import {
 } from '../../../../reducers/rewardsMoney/selectors';
 import { selectRewardsMoneyControllerEnabled } from '../../../../selectors/featureFlagController/rewardsMoneyController';
 import { selectSessionProfileId } from '../../../../selectors/identity';
-import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
 import type { EarningsSummaryDto } from '../../../../core/Engine/controllers/rewards-money-controller/types';
-import { getHardwareTier } from '../../../../util/deviceCapability';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import {
   claimRouteOptions,
-  displayClaimTotals,
   showEarningsIndicator,
   type ClaimRouteOptions,
 } from '../utils/claimEarnings';
-import { isPositiveBaseUnits } from '../utils/formatUtils';
 import { useClaimMechanisms } from './useFollowTradeClaimOpen';
 import { useEarningsSummary } from './useEarningsSummary';
 
@@ -29,33 +24,16 @@ export interface RewardsEarningsStatus {
    */
   showClaimIndicator: boolean;
   /**
-   * Earnings not yet paid out, in mUSD base units: claimable, pending, held
-   * and blocked. Claimed and voided amounts are left out. Undefined when
-   * there is no summary to read.
+   * The summary's `lifetime_total` in mUSD base units: everything earned,
+   * claimed or not. Undefined when there is no summary to read.
    */
-  unclaimedBaseUnits: string | undefined;
-  /** That amount is positive, or this profile has claimed before. */
-  hasUnclaimedOrHasClaimed: boolean;
+  lifetimeTotalBaseUnits: string | undefined;
 }
 
 const NO_REWARDS_EARNINGS: RewardsEarningsStatus = {
   showClaimIndicator: false,
-  unclaimedBaseUnits: undefined,
-  hasUnclaimedOrHasClaimed: false,
+  lifetimeTotalBaseUnits: undefined,
 };
-
-/** Zero when the value is missing, negative or not an integer string. */
-function readBaseUnits(value: string | undefined): bigint {
-  if (!value) {
-    return 0n;
-  }
-  try {
-    const amount = BigInt(value);
-    return amount > 0n ? amount : 0n;
-  } catch {
-    return 0n;
-  }
-}
 
 /**
  * Reduces an earnings summary to what surfaces outside Rewards show. The
@@ -69,51 +47,47 @@ export function rewardsEarningsStatus(
   if (!summary) {
     return NO_REWARDS_EARNINGS;
   }
-  // The display split moves a claimable under the minimum to pending. The
-  // sum of the two is the same money either way.
-  const display = displayClaimTotals(summary);
-  const unclaimedBaseUnits = (
-    readBaseUnits(display.claimable) +
-    readBaseUnits(display.pending) +
-    readBaseUnits(summary.held) +
-    readBaseUnits(summary.blocked)
-  ).toString();
-
   return {
     showClaimIndicator: showEarningsIndicator(summary, options),
-    unclaimedBaseUnits,
-    hasUnclaimedOrHasClaimed:
-      isPositiveBaseUnits(unclaimedBaseUnits) ||
-      isPositiveBaseUnits(summary.claimed),
+    lifetimeTotalBaseUnits: summary.lifetime_total,
   };
 }
 
-/** The session profile, or undefined while Rewards Money is unavailable. */
-function useRewardsMoneyProfileId(): string | undefined {
-  const basicFunctionalityEnabled = useSelector(
-    selectBasicFunctionalityEnabled,
-  );
-  const moneyEnabled = useSelector(selectRewardsMoneyControllerEnabled);
-  const profileId = useSelector(selectSessionProfileId);
-  return basicFunctionalityEnabled && moneyEnabled ? profileId : undefined;
-}
-
 /**
- * Reads the earnings status from the `rewardsMoney` slice the Rewards screen
- * fills. It does not fetch: mount `useRefreshRewardsEarningsOnFocus` once on
- * the screen that shows it.
+ * The earnings status for surfaces outside Rewards, such as the wallet home.
+ *
+ * It reads the `rewardsMoney` slice and loads it: the earnings summary and the
+ * claim routes are requested for the session profile, the way the Rewards
+ * screen requests them. The controller caches both per profile and shares a
+ * request already in flight, so several mounted readers cost one request.
+ *
+ * Like the Earnings tab's dot, it reads whatever the slice holds. A failed or
+ * stale refresh leaves the stored summary in place, and nothing is shown until
+ * one exists. The income routes need the tax form link from `referral/me`;
+ * until that is stored, only cashback can light the indicator.
+ *
+ * With the Rewards Money flag off, which also covers basic functionality
+ * being off, nothing is requested and nothing is shown, even if the persisted
+ * slice still holds a summary.
  */
 export function useRewardsEarningsStatus(): RewardsEarningsStatus {
-  const profileId = useRewardsMoneyProfileId();
+  const enabled = useSelector(selectRewardsMoneyControllerEnabled);
+  const sessionProfileId = useSelector(selectSessionProfileId);
+  const fetchProfileId = enabled ? sessionProfileId : undefined;
+
+  useEarningsSummary(fetchProfileId);
+  useClaimMechanisms(fetchProfileId);
+
   const summary = useSelector(
-    (state: RootState) => selectEarningsSummaryEntry(state, profileId)?.data,
+    (state: RootState) =>
+      selectEarningsSummaryEntry(state, sessionProfileId)?.data,
   );
   const taxFormUrl = useSelector(
     (state: RootState) =>
-      selectReferralMeLocalizedText(state, profileId)?.taxFormUrl,
+      selectReferralMeLocalizedText(state, sessionProfileId)?.taxFormUrl,
   );
   const mechanisms = useSelector((state: RootState) =>
-    selectCommissionMechanisms(state, profileId),
+    selectCommissionMechanisms(state, sessionProfileId),
   );
   const followTradeClaimOpen =
     mechanisms?.SOCIAL_FOLLOW_TRADE?.claim_open === true;
@@ -121,33 +95,16 @@ export function useRewardsEarningsStatus(): RewardsEarningsStatus {
 
   return useMemo(
     () =>
-      rewardsEarningsStatus(
-        summary,
-        claimRouteOptions(taxFormUrl, followTradeClaimOpen, revShareClaimOpen),
-      ),
-    [followTradeClaimOpen, revShareClaimOpen, summary, taxFormUrl],
+      enabled
+        ? rewardsEarningsStatus(
+            summary,
+            claimRouteOptions(
+              taxFormUrl,
+              followTradeClaimOpen,
+              revShareClaimOpen,
+            ),
+          )
+        : NO_REWARDS_EARNINGS,
+    [enabled, followTradeClaimOpen, revShareClaimOpen, summary, taxFormUrl],
   );
-}
-
-/**
- * Loads the earnings summary and the claim routes into the `rewardsMoney`
- * slice each time the screen gains focus, so `useRewardsEarningsStatus` has
- * data before Rewards is opened. The controller caches both reads per
- * profile. Without a session profile, or with Rewards Money off, nothing is
- * requested.
- *
- * Device capability: nothing is requested offline, on 2g / 3g, or on
- * low-memory hardware. The stored summary still shows there, and Rewards
- * refreshes it when opened. An unknown tier keeps the default.
- */
-export function useRefreshRewardsEarningsOnFocus(): void {
-  const profileId = useRewardsMoneyProfileId();
-  const networkTier = useNetworkTier();
-  const skipRefresh =
-    networkTier === 'NONE' ||
-    networkTier === 'SLOW_CELLULAR' ||
-    getHardwareTier() === 'LOW';
-  const refreshProfileId = skipRefresh ? undefined : profileId;
-  useEarningsSummary(refreshProfileId);
-  useClaimMechanisms(refreshProfileId);
 }

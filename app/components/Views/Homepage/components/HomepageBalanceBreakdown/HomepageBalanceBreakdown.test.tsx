@@ -15,6 +15,7 @@ import HomepageBalanceBreakdown from './HomepageBalanceBreakdown';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
 import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
+import { musdAmount } from '../../../../UI/Rewards/components/Money/Tabs/earningsSummarySection';
 import type {
   BreakdownData,
   SliceData,
@@ -285,8 +286,7 @@ describe('HomepageBalanceBreakdown', () => {
     jest.mocked(useBalanceBreakdown).mockReturnValue(breakdown);
     jest.mocked(useRewardsEarningsStatus).mockReturnValue({
       showClaimIndicator: false,
-      unclaimedBaseUnits: undefined,
-      hasUnclaimedOrHasClaimed: false,
+      lifetimeTotalBaseUnits: undefined,
     });
   });
 
@@ -994,11 +994,10 @@ describe('HomepageBalanceBreakdown', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('is hidden with a zero balance and no past claim', () => {
+    it('is hidden when nothing has been earned', () => {
       jest.mocked(useRewardsEarningsStatus).mockReturnValue({
         showClaimIndicator: false,
-        unclaimedBaseUnits: '0',
-        hasUnclaimedOrHasClaimed: false,
+        lifetimeTotalBaseUnits: '0',
       });
 
       const { queryByTestId } = render(<HomepageBalanceBreakdown />);
@@ -1008,11 +1007,10 @@ describe('HomepageBalanceBreakdown', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows the Rewards balance after the balance slices', () => {
+    it('shows the lifetime total after the balance slices', () => {
       jest.mocked(useRewardsEarningsStatus).mockReturnValue({
         showClaimIndicator: false,
-        unclaimedBaseUnits: '500000',
-        hasUnclaimedOrHasClaimed: true,
+        lifetimeTotalBaseUnits: '500000',
       });
 
       const { getAllByTestId, getByTestId } = render(
@@ -1029,14 +1027,26 @@ describe('HomepageBalanceBreakdown', () => {
       ]);
       expect(
         getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
-      ).toHaveTextContent('$0.50');
+      ).toHaveTextContent(musdAmount('500000'));
+    });
+
+    it('shows a lifetime total that has all been claimed', () => {
+      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+        showClaimIndicator: false,
+        lifetimeTotalBaseUnits: '3000000',
+      });
+
+      const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+      expect(
+        getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
+      ).toHaveTextContent(musdAmount('3000000'));
     });
 
     it('opens Rewards and reports the tap', () => {
       jest.mocked(useRewardsEarningsStatus).mockReturnValue({
         showClaimIndicator: true,
-        unclaimedBaseUnits: '2500000',
-        hasUnclaimedOrHasClaimed: true,
+        lifetimeTotalBaseUnits: '2500000',
       });
       const { getByTestId } = render(<HomepageBalanceBreakdown />);
 

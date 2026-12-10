@@ -1,5 +1,34 @@
 import type { EarningsSummaryDto } from '../../../../core/Engine/controllers/rewards-money-controller/types';
-import { rewardsEarningsStatus } from './useRewardsEarningsStatus';
+import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
+import { selectRewardsMoneyControllerEnabled } from '../../../../selectors/featureFlagController/rewardsMoneyController';
+import { selectSessionProfileId } from '../../../../selectors/identity';
+import {
+  rewardsEarningsStatus,
+  useRewardsEarningsStatus,
+} from './useRewardsEarningsStatus';
+import { useClaimMechanisms } from './useFollowTradeClaimOpen';
+import { useEarningsSummary } from './useEarningsSummary';
+
+jest.mock('./useEarningsSummary', () => ({ useEarningsSummary: jest.fn() }));
+jest.mock('./useFollowTradeClaimOpen', () => ({
+  useClaimMechanisms: jest.fn(),
+}));
+jest.mock('../../../../selectors/identity', () => ({
+  selectSessionProfileId: jest.fn(),
+}));
+jest.mock(
+  '../../../../selectors/featureFlagController/rewardsMoneyController',
+  () => ({
+    selectRewardsMoneyControllerEnabled: jest.fn(),
+  }),
+);
+// The real check reads the build environment. A present link counts as on.
+jest.mock('../utils/taxDocumentation', () => ({
+  ...jest.requireActual('../utils/taxDocumentation'),
+  isTaxFlowEnabled: (url: string | undefined) => Boolean(url),
+}));
+
+const PROFILE_ID = 'profile-a';
 
 const ONE_DOLLAR = '1000000';
 const UNDER_DOLLAR = '999999';
@@ -64,8 +93,7 @@ describe('rewardsEarningsStatus', () => {
   it('shows nothing without a summary', () => {
     const empty = {
       showClaimIndicator: false,
-      unclaimedBaseUnits: undefined,
-      hasUnclaimedOrHasClaimed: false,
+      lifetimeTotalBaseUnits: undefined,
     };
 
     expect(rewardsEarningsStatus(null)).toEqual(empty);
@@ -73,71 +101,177 @@ describe('rewardsEarningsStatus', () => {
   });
 
   it('lights the indicator at the claim minimum', () => {
-    const status = rewardsEarningsStatus(summary({ cashback: ONE_DOLLAR }));
+    const status = rewardsEarningsStatus(
+      summary({ cashback: ONE_DOLLAR, lifetime: ONE_DOLLAR }),
+    );
 
     expect(status).toEqual({
       showClaimIndicator: true,
-      unclaimedBaseUnits: ONE_DOLLAR,
-      hasUnclaimedOrHasClaimed: true,
+      lifetimeTotalBaseUnits: ONE_DOLLAR,
     });
   });
 
-  it('shows a balance under the minimum without the indicator', () => {
-    const status = rewardsEarningsStatus(summary({ cashback: UNDER_DOLLAR }));
+  it('reports the lifetime total without the indicator under the minimum', () => {
+    const status = rewardsEarningsStatus(
+      summary({ cashback: UNDER_DOLLAR, lifetime: UNDER_DOLLAR }),
+    );
 
     expect(status).toEqual({
       showClaimIndicator: false,
-      unclaimedBaseUnits: UNDER_DOLLAR,
-      hasUnclaimedOrHasClaimed: true,
+      lifetimeTotalBaseUnits: UNDER_DOLLAR,
     });
   });
 
-  it('lights the indicator when an open income route is held for tax', () => {
-    const held = summary({ held: ONE_DOLLAR });
-    const revShare = held.earned_by_others.by_claim_family.REFERRAL_REV_SHARE;
-    if (revShare) {
-      revShare.held = ONE_DOLLAR;
-      revShare.blocking_reason = 'TAX_DETERMINATION_REQUIRED';
-    }
-
-    const openRoute = rewardsEarningsStatus(held, { includeRevShare: true });
-    const closedRoute = rewardsEarningsStatus(held);
-
-    expect(openRoute.showClaimIndicator).toBe(true);
-    expect(closedRoute.showClaimIndicator).toBe(false);
-    expect(openRoute.unclaimedBaseUnits).toBe(ONE_DOLLAR);
-  });
-
-  it('adds claimable, pending, held and blocked into the unclaimed balance', () => {
-    const status = rewardsEarningsStatus(
-      summary({
-        cashback: '2000000',
-        pending: '300000',
-        held: '40000',
-        blocked: '5000',
-        claimed: '9000000',
-        lifetime: '11345000',
-      }),
-    );
-
-    expect(status.unclaimedBaseUnits).toBe('2345000');
-  });
-
-  it('leaves claimed earnings out of the balance but keeps the row', () => {
+  it('reports the lifetime total whatever has been claimed', () => {
     const status = rewardsEarningsStatus(
       summary({ claimed: '3000000', lifetime: '3000000' }),
     );
 
     expect(status).toEqual({
       showClaimIndicator: false,
-      unclaimedBaseUnits: '0',
-      hasUnclaimedOrHasClaimed: true,
+      lifetimeTotalBaseUnits: '3000000',
     });
   });
 
-  it('hides a profile with no balance and no claim', () => {
-    const status = rewardsEarningsStatus(summary());
+  it('lights the indicator when an open income route is held for tax', () => {
+    const held = heldRevShare();
 
-    expect(status.hasUnclaimedOrHasClaimed).toBe(false);
+    const openRoute = rewardsEarningsStatus(held, { includeRevShare: true });
+    const closedRoute = rewardsEarningsStatus(held);
+
+    expect(openRoute.showClaimIndicator).toBe(true);
+    expect(closedRoute.showClaimIndicator).toBe(false);
+  });
+});
+
+function heldRevShare(): EarningsSummaryDto {
+  const held = summary({ held: ONE_DOLLAR, lifetime: ONE_DOLLAR });
+  const revShare = held.earned_by_others.by_claim_family.REFERRAL_REV_SHARE;
+  if (revShare) {
+    revShare.held = ONE_DOLLAR;
+    revShare.blocking_reason = 'TAX_DETERMINATION_REQUIRED';
+  }
+  return held;
+}
+
+describe('useRewardsEarningsStatus', () => {
+  const mockEnabled = jest.mocked(selectRewardsMoneyControllerEnabled);
+  const mockSessionProfileId = jest.mocked(selectSessionProfileId);
+
+  function render(
+    rewardsMoney: {
+      summary?: EarningsSummaryDto | null;
+      summaryError?: boolean;
+      taxFormUrl?: string;
+      revShareClaimOpen?: boolean;
+    } = {},
+  ) {
+    const state = {
+      rewardsMoney: {
+        earningsSummary: {
+          [PROFILE_ID]: {
+            data: rewardsMoney.summary ?? null,
+            loading: false,
+            error: rewardsMoney.summaryError ?? false,
+          },
+        },
+        referralMe: rewardsMoney.taxFormUrl
+          ? {
+              [PROFILE_ID]: {
+                data: {
+                  localized_text: { taxFormUrl: rewardsMoney.taxFormUrl },
+                },
+                loading: false,
+                error: false,
+              },
+            }
+          : {},
+        commissionMechanisms: rewardsMoney.revShareClaimOpen
+          ? { [PROFILE_ID]: { REFERRAL_REV_SHARE: { claim_open: true } } }
+          : {},
+      },
+    };
+    return renderHookWithProvider(() => useRewardsEarningsStatus(), {
+      state,
+    });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockEnabled.mockReturnValue(true);
+    mockSessionProfileId.mockReturnValue(PROFILE_ID);
+  });
+
+  it('loads the summary and the claim routes for the session profile', () => {
+    render();
+
+    expect(useEarningsSummary).toHaveBeenCalledWith(PROFILE_ID);
+    expect(useClaimMechanisms).toHaveBeenCalledWith(PROFILE_ID);
+  });
+
+  it('requests nothing and shows nothing while the Rewards Money flag is off', () => {
+    mockEnabled.mockReturnValue(false);
+
+    const { result } = render({
+      summary: summary({ cashback: ONE_DOLLAR, lifetime: ONE_DOLLAR }),
+    });
+
+    expect(useEarningsSummary).toHaveBeenCalledWith(undefined);
+    expect(useClaimMechanisms).toHaveBeenCalledWith(undefined);
+    expect(result.current).toEqual({
+      showClaimIndicator: false,
+      lifetimeTotalBaseUnits: undefined,
+    });
+  });
+
+  it('requests nothing without a session profile', () => {
+    mockSessionProfileId.mockReturnValue(undefined);
+
+    const { result } = render();
+
+    expect(useEarningsSummary).toHaveBeenCalledWith(undefined);
+    expect(useClaimMechanisms).toHaveBeenCalledWith(undefined);
+    expect(result.current.lifetimeTotalBaseUnits).toBeUndefined();
+  });
+
+  it('shows nothing before a summary is stored', () => {
+    const { result } = render();
+
+    expect(result.current).toEqual({
+      showClaimIndicator: false,
+      lifetimeTotalBaseUnits: undefined,
+    });
+  });
+
+  it('keeps showing the stored summary after a failed refresh', () => {
+    const { result } = render({
+      summary: summary({ cashback: ONE_DOLLAR, lifetime: ONE_DOLLAR }),
+      summaryError: true,
+    });
+
+    expect(result.current).toEqual({
+      showClaimIndicator: true,
+      lifetimeTotalBaseUnits: ONE_DOLLAR,
+    });
+  });
+
+  it('lights the indicator for tax-held income once the tax link is stored', () => {
+    const { result } = render({
+      summary: heldRevShare(),
+      taxFormUrl: 'https://tax.example/form',
+      revShareClaimOpen: true,
+    });
+
+    expect(result.current.showClaimIndicator).toBe(true);
+  });
+
+  it('leaves tax-held income off until the tax link is stored', () => {
+    const { result } = render({
+      summary: heldRevShare(),
+      revShareClaimOpen: true,
+    });
+
+    expect(result.current.showClaimIndicator).toBe(false);
+    expect(result.current.lifetimeTotalBaseUnits).toBe(ONE_DOLLAR);
   });
 });

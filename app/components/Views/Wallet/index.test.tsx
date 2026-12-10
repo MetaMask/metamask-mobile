@@ -448,11 +448,9 @@ jest.mock('../../../hooks/usePrefetchMoneyAccountPlusSubscriptions', () => ({
 }));
 
 jest.mock('../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
-  useRefreshRewardsEarningsOnFocus: jest.fn(),
   useRewardsEarningsStatus: jest.fn(() => ({
     showClaimIndicator: false,
-    unclaimedBaseUnits: undefined,
-    hasUnclaimedOrHasClaimed: false,
+    lifetimeTotalBaseUnits: undefined,
   })),
 }));
 

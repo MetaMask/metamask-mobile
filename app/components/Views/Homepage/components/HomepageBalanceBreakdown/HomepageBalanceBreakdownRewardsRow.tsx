@@ -14,31 +14,27 @@ import { strings } from '../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { useTheme } from '../../../../../util/theme';
 import DottedUnderline from '../../../../UI/DottedUnderline';
-import {
-  formatMusdBaseUnits,
-  isPositiveBaseUnits,
-} from '../../../../UI/Rewards/utils/formatUtils';
+import { musdAmount } from '../../../../UI/Rewards/components/Money/Tabs/earningsSummarySection';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 
 export interface HomepageBalanceBreakdownRewardsRowProps {
-  /** Unclaimed Rewards earnings, in mUSD base units. */
-  balanceBaseUnits: string;
+  /** Lifetime Rewards earnings, in mUSD base units. */
+  lifetimeTotalBaseUnits: string;
   onPress: () => void;
 }
 
 /**
- * Unclaimed Rewards earnings under the balance slices, formatted the way the
+ * Lifetime Rewards earnings under the balance slices, formatted the way the
  * Rewards earnings card formats its amounts.
  */
 const HomepageBalanceBreakdownRewardsRow = ({
-  balanceBaseUnits,
+  lifetimeTotalBaseUnits,
   onPress,
 }: HomepageBalanceBreakdownRewardsRowProps) => {
   const privacyMode = useSelector(selectPrivacyMode);
   const { colors } = useTheme();
   const label = strings('homepage.sections.rewards');
-  const displayValue =
-    formatMusdBaseUnits(balanceBaseUnits, { maximumFractionDigits: 2 }) ?? '—';
+  const displayValue = musdAmount(lifetimeTotalBaseUnits);
 
   return (
     <ListItem
@@ -62,11 +58,7 @@ const HomepageBalanceBreakdownRewardsRow = ({
       value={
         <DottedUnderline color={colors.text.alternative}>
           <SensitiveText
-            color={
-              isPositiveBaseUnits(balanceBaseUnits)
-                ? TextColor.TextDefault
-                : TextColor.TextAlternative
-            }
+            color={TextColor.TextDefault}
             isHidden={privacyMode}
             length={SensitiveTextLength.Medium}
             testID={HomepageBalanceBreakdownTestIds.REWARDS_VALUE}

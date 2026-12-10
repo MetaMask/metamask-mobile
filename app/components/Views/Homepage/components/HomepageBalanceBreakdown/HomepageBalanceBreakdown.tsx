@@ -9,6 +9,7 @@ import { selectShouldShowWalletHomeOnboardingSteps } from '../../../../../select
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
 import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
+import { isPositiveBaseUnits } from '../../../../UI/Rewards/utils/formatUtils';
 import HomepageBalanceBreakdownHero from './HomepageBalanceBreakdownHero';
 import HomepageBalanceBreakdownRow from './HomepageBalanceBreakdownRow';
 import HomepageBalanceBreakdownRewardsRow from './HomepageBalanceBreakdownRewardsRow';
@@ -36,11 +37,10 @@ const HomepageBalanceBreakdown = ({
     transactionActiveAbTests,
   });
   // Rewards earnings are not wallet funds, so they get a row but stay out of
-  // the hero total and the allocation percentages.
-  const { unclaimedBaseUnits: rewardsBalance, hasUnclaimedOrHasClaimed } =
-    useRewardsEarningsStatus();
-  const showRewardsRow =
-    rewardsBalance !== undefined && hasUnclaimedOrHasClaimed;
+  // the hero total and the allocation percentages. The row is the lifetime
+  // total, the same figure the Rewards card falls back to.
+  const { lifetimeTotalBaseUnits } = useRewardsEarningsStatus();
+  const showRewardsRow = isPositiveBaseUnits(lifetimeTotalBaseUnits);
   const isWalletHomeOnboardingActive = useSelector(
     selectShouldShowWalletHomeOnboardingSteps,
   );
@@ -83,9 +83,9 @@ const HomepageBalanceBreakdown = ({
               userCurrency={hero.userCurrency}
             />
           ))}
-          {showRewardsRow ? (
+          {showRewardsRow && lifetimeTotalBaseUnits ? (
             <HomepageBalanceBreakdownRewardsRow
-              balanceBaseUnits={rewardsBalance}
+              lifetimeTotalBaseUnits={lifetimeTotalBaseUnits}
               onPress={() => openRewards(SLICE_ORDER.length)}
             />
           ) : null}

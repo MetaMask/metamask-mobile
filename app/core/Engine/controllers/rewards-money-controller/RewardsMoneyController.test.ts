@@ -1547,6 +1547,90 @@ describe('RewardsMoneyController', () => {
       ).toHaveLength(1);
     });
 
+    it('shares one request between concurrent reads of the same scope', async () => {
+      let resolveRead: (page: CommissionsPageDto) => void = () => undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolveRead = resolve;
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      resolveRead(mockCommissions);
+
+      await expect(reads).resolves.toEqual([
+        mockCommissions,
+        mockCommissions,
+        mockCommissions,
+      ]);
+      expect(
+        dataServiceCalls(mockMessenger.call).filter(
+          (call: unknown[]) =>
+            call[0] === 'RewardsMoneyDataService:getCommissions',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('does not share a rejected read with a later call', async () => {
+      let calls = 0;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          calls += 1;
+          return calls === 1
+            ? Promise.reject(new Error('commissions down'))
+            : Promise.resolve(mockCommissions);
+        }
+        return undefined;
+      });
+
+      await expect(controller.getCommissions()).rejects.toThrow(
+        'commissions down',
+      );
+      await expect(controller.getCommissions()).resolves.toEqual(
+        mockCommissions,
+      );
+      expect(calls).toBe(2);
+    });
+
+    it('fetches again for forceFresh while a normal read is in flight', async () => {
+      const resolvers: ((page: CommissionsPageDto) => void)[] = [];
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolvers.push(resolve);
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions(),
+        controller.getCommissions({ forceFresh: true }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(resolvers).toHaveLength(2);
+      resolvers.forEach((resolve) => resolve(mockCommissions));
+
+      await expect(reads).resolves.toHaveLength(2);
+    });
+
     it('keeps separate mechanisms in separate buckets', async () => {
       await controller.getCommissions({ originType: 'REFERRAL_REV_SHARE' });
       await controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' });

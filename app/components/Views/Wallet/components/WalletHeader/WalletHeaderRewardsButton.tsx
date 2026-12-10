@@ -49,8 +49,11 @@ const WalletHeaderRewardsButton = ({
         showClaimIndicator ? (
           <BadgeStatus
             status={BadgeStatusStatus.Active}
+            // The Md button is 32px around a 24px glyph, so the badge's
+            // default corner sits 4px above the glyph's top edge. This drops
+            // it to match the Social tab's dot on its glyph.
+            className="translate-y-1"
             pointerEvents="none"
-            className="-translate-x-1 translate-y-1 border-transparent"
             testID={WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON_BADGE}
           />
         ) : null
