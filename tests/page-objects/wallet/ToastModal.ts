@@ -9,8 +9,8 @@ const DEFAULT_TOAST_APPEAR_TIMEOUT_MS = 5_000;
 const TOAST_POLL_INTERVAL_MS = 250;
 
 class ToastModal {
-  /** Root of the design-system Toaster (ToasterOverlay). Only mounted while a toast is showing. */
-  get container(): Promise<AppiumElement> {
+  /** Design-system Toaster (ToasterOverlay). */
+  get designSystemContainer(): Promise<AppiumElement> {
     return Matchers.getElementByID(TOASTER_TOAST_TEST_ID);
   }
 
@@ -29,12 +29,12 @@ class ToastModal {
     const appearTimeout =
       options.appearTimeout ?? DEFAULT_TOAST_APPEAR_TIMEOUT_MS;
 
-    const visible = await this.pollToastVisible(appearTimeout);
-    if (!visible) {
+    const isVisible = await this.pollToastVisible(appearTimeout);
+    if (!isVisible) {
       return;
     }
     try {
-      await Assertions.expectElementToNotBeVisible(this.container, {
+      await Assertions.expectElementToNotBeVisible(this.designSystemContainer, {
         description: 'Toast dismissed',
         timeout: dismissTimeout,
       });
@@ -43,17 +43,24 @@ class ToastModal {
     }
   }
 
+  private async isToastVisible(timeout: number): Promise<boolean> {
+    try {
+      await Assertions.expectElementToBeVisible(this.designSystemContainer, {
+        timeout,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private async pollToastVisible(appearTimeout: number): Promise<boolean> {
     const deadline = Date.now() + appearTimeout;
     while (Date.now() < deadline) {
-      try {
-        await Assertions.expectElementToBeVisible(this.container, {
-          timeout: TOAST_POLL_INTERVAL_MS,
-        });
+      if (await this.isToastVisible(TOAST_POLL_INTERVAL_MS)) {
         return true;
-      } catch {
-        await sleep(TOAST_POLL_INTERVAL_MS);
       }
+      await sleep(TOAST_POLL_INTERVAL_MS);
     }
     return false;
   }
