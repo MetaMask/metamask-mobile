@@ -321,13 +321,17 @@ describe('useMoneyAccountApiActivity', () => {
     };
 
     const request = queryFn({});
-    const rejection = await expect(request).rejects.toThrow('timed out');
+    const rejection = request.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
 
     await act(async () => {
       jest.advanceTimersByTime(MONEY_ACTIVITY_FETCH_TIMEOUT_MS);
     });
-    await rejection;
+    const error = await rejection;
 
+    expect(error).toHaveProperty('message', 'Money activity fetch timed out');
     expect(mockAnnotateTrace).toHaveBeenCalledWith(undefined, {
       timed_out: true,
     });
