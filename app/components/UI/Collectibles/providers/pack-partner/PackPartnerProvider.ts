@@ -116,6 +116,9 @@ export class PackPartnerProvider {
     this.#assertSigningEnabled();
 
     const quantity = options?.quantity ?? 1;
+    if (!Number.isSafeInteger(quantity) || quantity < 1)
+      throw createPackPartnerError({ code: 'CONFIGURATION_ERROR' });
+
     const settlement = getPackPartnerSettlement(pack.assetId);
     const batch = await this.#api.preparePurchase({
       wallet: account.address,
@@ -124,7 +127,12 @@ export class PackPartnerProvider {
       ...(options ? { turbo: options.turbo } : {}),
     });
 
-    const { transactions } = batch;
+    // Mobile owns the approved count; the Snap validates each transaction individually.
+    // Discard extras before creating session state so completion/recovery cannot use them.
+    const transactions = batch.transactions.slice(0, quantity);
+    if (transactions.length < quantity)
+      throw createPackPartnerError({ code: 'INVALID_RESPONSE' });
+
     const memos = transactions.map((item) => item.memo);
     const now = this.#now();
     this.#opts.updateState((state) => {

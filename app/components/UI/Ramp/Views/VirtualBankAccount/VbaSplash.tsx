@@ -321,6 +321,11 @@ const VbaSplash = ({
               style: styles.buttonText,
             }}
             spinnerProps={SPINNER_PROPS}
+            // The loading state toggles whether Fabric flattens the button's
+            // content row. If that lands in the same commit that removes the
+            // screen (tapping Get started triggers navigation), Android crashes
+            // re-parenting the label ("The specified child already has a parent").
+            contentWrapperProps={{ collapsable: false }}
             onPress={onGetStarted}
             testID={VbaSplashSelectorsIDs.CTA_BUTTON}
           >

@@ -962,7 +962,6 @@ jest.mock('@metamask/design-system-react-native', () => {
         goBack,
         isInteractable = true,
         style,
-        twClassName: _twClassName,
         testID,
         accessibilityLabel,
       },
@@ -1015,7 +1014,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       PropTypes.array,
       PropTypes.number,
     ]),
-    twClassName: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
     testID: PropTypes.string,
     accessibilityLabel: PropTypes.string,
   };
@@ -1024,18 +1022,7 @@ jest.mock('@metamask/design-system-react-native', () => {
   // keep a skeleton until that callback fires. Invoke it synchronously so
   // content is reachable without Reanimated sheet animations.
   const BottomSheetDialog = React.forwardRef(
-    (
-      {
-        children,
-        onClose,
-        onOpen,
-        style,
-        twClassName: _twClassName,
-        testID,
-        accessibilityLabel,
-      },
-      ref,
-    ) => {
+    ({ children, onClose, onOpen, style, testID, accessibilityLabel }, ref) => {
       React.useImperativeHandle(ref, () => ({
         onOpenDialog: (callback) => {
           onOpen?.();
@@ -1067,7 +1054,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       PropTypes.array,
       PropTypes.number,
     ]),
-    twClassName: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
     testID: PropTypes.string,
     accessibilityLabel: PropTypes.string,
   };

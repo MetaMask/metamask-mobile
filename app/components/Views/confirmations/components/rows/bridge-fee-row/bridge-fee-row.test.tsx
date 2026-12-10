@@ -547,6 +547,44 @@ describe('BridgeFeeRow', () => {
         getByText('MetaMask will swap to your desired token for you.'),
       ).toBeOnTheScreen();
     });
+
+    it('renders the HyperCore fee copy for perpsDeposit', async () => {
+      const { getByTestId, getByText } = render({
+        type: TransactionType.perpsDeposit,
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it.each([
+      [TransactionType.perpsLighterDeposit],
+      [TransactionType.perpsLighterDepositAndOrder],
+    ])('renders the Lighter fee copy for %s', async (type) => {
+      const { getByTestId, getByText, queryByText } = render({ type });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        queryByText(
+          "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeNull();
+    });
   });
 
   describe('network fee token icon', () => {

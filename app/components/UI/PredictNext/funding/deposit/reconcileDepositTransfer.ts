@@ -1,4 +1,5 @@
 import { providerErrors } from '@metamask/rpc-errors';
+import { TransactionPayStrategy } from '@metamask/transaction-pay-controller';
 import {
   TransactionStatus,
   TransactionType,
@@ -104,26 +105,37 @@ export type DepositResumeMatch =
   | { kind: 'none' };
 
 /**
- * Whether a failed or rejected MetaMask Pay transfer may still pay its plan.
+ * Whether a locally terminated MetaMask Pay transfer may still pay its plan.
  * A Pay route sends its own source transactions (`requiredTransactionIds`)
  * while the transfer waits for the settlement hash, and the wallet fails both
  * when the app restarts in between. MetaMask Pay does not resume those routes,
  * so their outcome is unknown. A rejection is not proof that nothing went out
  * either: a route signs leg by leg, so a later rejection can follow an earlier
  * broadcast. A valid source hash, or a present non-approval leg with a valid
- * hash or signed/submitted status, means funds may have gone out. An approved
- * or unapproved leg without a hash is not enough. Treat a missing leg as
+ * hash or signed/submitted status, means funds may have gone out. On direct
+ * Kalshi transfers, signed bytes or an uncertain external publish also count.
+ * An unsigned approval is not payment evidence. Treat a missing leg as
  * dispatched because it may have been broadcast before leaving wallet state.
  */
 export const hasDispatchedPayRoute = (
   tx: TransactionMeta,
   transactions: readonly TransactionMeta[],
 ): boolean => {
-  if (
-    tx.status !== TransactionStatus.failed &&
-    tx.status !== TransactionStatus.rejected
-  ) {
+  if (!TERMINAL_FAILURE_STATUSES.has(tx.status)) {
     return false;
+  }
+  // A provider may have accepted the payment before the wallet recorded a
+  // publish failure. A user rejection alone doesn't imply provider dispatch.
+  const strategy = tx.metamaskPay?.strategy;
+  const uncertainPublish =
+    tx.status !== TransactionStatus.rejected &&
+    (tx.isExternalSign === true ||
+      (strategy && strategy !== TransactionPayStrategy.None));
+  if (
+    tx.type === TransactionType.predictKalshiDeposit &&
+    (tx.hash || tx.rawTx || uncertainPublish)
+  ) {
+    return true;
   }
   if (isValidTxHash(tx.metamaskPay?.sourceHash)) {
     return true;
@@ -134,6 +146,7 @@ export const hasDispatchedPayRoute = (
       !leg ||
       (leg.type !== TransactionType.tokenMethodApprove &&
         (isValidTxHash(leg.hash) ||
+          Boolean(leg.rawTx) ||
           leg.status === TransactionStatus.signed ||
           leg.status === TransactionStatus.submitted))
     );
