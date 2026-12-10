@@ -10556,7 +10556,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/keyring-api@npm:^24.3.0":
+"@metamask/keyring-api@npm:^24.4.0":
   version: 24.4.0
   resolution: "@metamask/keyring-api@npm:24.4.0"
   dependencies:
@@ -37693,9 +37693,9 @@ __metadata:
     "@metamask/json-rpc-engine": "npm:^11.0.0"
     "@metamask/json-rpc-middleware-stream": "npm:^9.0.0"
     "@metamask/key-tree": "npm:^11.0.0"
-    "@metamask/keyring-api": "npm:^24.3.0"
+    "@metamask/keyring-api": "npm:^24.4.0"
     "@metamask/keyring-controller": "npm:^28.3.0"
-    "@metamask/keyring-internal-api": "npm:^12.1.2"
+    "@metamask/keyring-internal-api": "npm:^12.2.0"
     "@metamask/keyring-sdk": "npm:^4.3.1"
     "@metamask/keyring-utils": "npm:^5.0.0"
     "@metamask/kyc-controller": "npm:^5.0.0"
