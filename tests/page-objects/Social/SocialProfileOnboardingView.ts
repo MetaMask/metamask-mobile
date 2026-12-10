@@ -65,6 +65,7 @@ class SocialProfileOnboardingView {
   async tapContinueButton(): Promise<void> {
     await Gestures.waitAndTap(this.continueButton, {
       elemDescription: 'Social profile onboarding - Continue button',
+      waitForInteractive: true,
     });
   }
 
