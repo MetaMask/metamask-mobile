@@ -398,7 +398,7 @@ const CreateVirtualBankAccount = ({
           isLoading={isAccepting || isAdvancing}
           // The loading state toggles whether Fabric flattens this row. If that
           // lands in the same commit that removes the screen, Android crashes
-          // re-parenting the label ("The specified child already has a parent").
+          // re-parenting the label ("addViewAt: ... View already has a parent").
           contentWrapperProps={{ collapsable: false }}
           isDisabled={!canAgreeAndContinue}
           onPress={handleAgreeAndContinue}
