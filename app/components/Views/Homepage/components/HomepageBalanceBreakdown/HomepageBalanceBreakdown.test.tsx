@@ -14,6 +14,7 @@ import I18n, { strings } from '../../../../../../locales/i18n';
 import HomepageBalanceBreakdown from './HomepageBalanceBreakdown';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
+import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
 import type {
   BreakdownData,
   SliceData,
@@ -122,6 +123,8 @@ jest.mock('../../Sections/Perpetuals/hooks/usePerpsNavigationHandlers', () => ({
 }));
 
 jest.mock('../../BalanceBreakdown/hooks/useBalanceBreakdown');
+
+jest.mock('../../../../UI/Rewards/hooks/useRewardsEarningsStatus');
 
 jest.mock(
   '../../../../UI/Assets/components/Balance/AccountGroupBalance',
@@ -280,6 +283,11 @@ describe('HomepageBalanceBreakdown', () => {
       });
     });
     jest.mocked(useBalanceBreakdown).mockReturnValue(breakdown);
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+      showClaimIndicator: false,
+      unclaimedBaseUnits: undefined,
+      hasUnclaimedOrHasClaimed: false,
+    });
   });
 
   afterAll(() => {
@@ -975,5 +983,73 @@ describe('HomepageBalanceBreakdown', () => {
       queryByTestId(HomepageBalanceBreakdownTestIds.ROWS),
     ).not.toBeOnTheScreen();
     expect(mockAccountGroupBalance).not.toHaveBeenCalled();
+  });
+
+  describe('Rewards row', () => {
+    it('is hidden when there is no earnings summary', () => {
+      const { queryByTestId } = render(<HomepageBalanceBreakdown />);
+
+      expect(
+        queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('is hidden with a zero balance and no past claim', () => {
+      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+        showClaimIndicator: false,
+        unclaimedBaseUnits: '0',
+        hasUnclaimedOrHasClaimed: false,
+      });
+
+      const { queryByTestId } = render(<HomepageBalanceBreakdown />);
+
+      expect(
+        queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the Rewards balance after the balance slices', () => {
+      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+        showClaimIndicator: false,
+        unclaimedBaseUnits: '500000',
+        hasUnclaimedOrHasClaimed: true,
+      });
+
+      const { getAllByTestId, getByTestId } = render(
+        <HomepageBalanceBreakdown />,
+      );
+
+      expect(
+        getAllByTestId(/^homepage-balance-breakdown-row-/).map(
+          (row) => row.props.testID,
+        ),
+      ).toEqual([
+        ...SLICE_ORDER.map((key) => HomepageBalanceBreakdownTestIds.ROW(key)),
+        HomepageBalanceBreakdownTestIds.REWARDS_ROW,
+      ]);
+      expect(
+        getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
+      ).toHaveTextContent('$0.50');
+    });
+
+    it('opens Rewards and reports the tap', () => {
+      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+        showClaimIndicator: true,
+        unclaimedBaseUnits: '2500000',
+        hasUnclaimedOrHasClaimed: true,
+      });
+      const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+      fireEvent.press(getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW));
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.REWARDS_VIEW);
+      expect(mockAddProperties).toHaveBeenCalledWith(
+        expect.objectContaining({
+          interaction_type: 'balance_breakdown_row_tapped',
+          section_name: 'rewards',
+          position: SLICE_ORDER.length,
+        }),
+      );
+    });
   });
 });

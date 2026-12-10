@@ -14,6 +14,7 @@ import {
   useHomepageEntryPoint,
 } from './hooks';
 import { usePrefetchMoneyAccountPlusSubscriptions } from '../../../hooks/usePrefetchMoneyAccountPlusSubscriptions';
+import { useRefreshRewardsEarningsOnFocus } from '../../UI/Rewards/hooks/useRewardsEarningsStatus';
 
 import {
   ActivityIndicator,
@@ -358,6 +359,9 @@ const Wallet = ({
   // Fills SubscriptionController before the accounts menu or profile drawer
   // opens, so the Orange row can use the stored membership.
   usePrefetchMoneyAccountPlusSubscriptions();
+  // Fills the earnings summary the header's Rewards dot and the balance
+  // breakdown's Rewards row read, so both work before Rewards is opened.
+  useRefreshRewardsEarningsOnFocus();
   const appNavigation = useNavigation<AppNavigationProp>();
   const { navigate } = appNavigation;
   useMoneyMfaHomePrompt();
