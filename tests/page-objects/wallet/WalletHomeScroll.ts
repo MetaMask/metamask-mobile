@@ -222,20 +222,37 @@ export class WalletHomeScroll {
     }
   }
 
+  // EXPERIMENT (do not merge): the floating tab bar does not move within a
+  // session, so measure the Wallet tab button once and reuse its top edge
+  // instead of probing it and reading its rect on every section call.
+  private tabBarTopCache: { key: string; top: number } | null = null;
+
+  private async getTabBarTop(description: string): Promise<number> {
+    const windowHeight = getWindowSize().height;
+    const key = `${getDriver().sessionId}:${windowHeight}`;
+    if (this.tabBarTopCache?.key === key) {
+      return this.tabBarTopCache.top;
+    }
+
+    const tabBarButton = TabBarComponent.tabBarWalletButton;
+    if (await Utilities.isElementVisible(tabBarButton, 1_000)) {
+      const top = (await (await tabBarButton).unwrap().getLocation()).y;
+      this.tabBarTopCache = { key, top };
+      return top;
+    }
+
+    const fallbackTop = Math.floor(windowHeight * 0.82);
+    logger.info(
+      `Wallet tab button not found; clearing "${description}" against y=${fallbackTop}`,
+    );
+    return fallbackTop;
+  }
+
   async scrollClearOfTabBar(
     target: Promise<AppiumElement>,
     description: string,
   ): Promise<AppiumElement> {
-    const windowHeight = getWindowSize().height;
-    let tabBarTop = Math.floor(windowHeight * 0.82);
-    const tabBarButton = TabBarComponent.tabBarWalletButton;
-    if (await Utilities.isElementVisible(tabBarButton, 1_000)) {
-      tabBarTop = (await (await tabBarButton).unwrap().getLocation()).y;
-    } else {
-      logger.info(
-        `Wallet tab button not found; clearing "${description}" against y=${tabBarTop}`,
-      );
-    }
+    const tabBarTop = await this.getTabBarTop(description);
 
     let current = await this.resolveFreshWalletHomeTarget(target);
     for (let scroll = 1; scroll <= MAX_TAB_BAR_CLEARANCE_SCROLLS; scroll += 1) {
