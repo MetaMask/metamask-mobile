@@ -11286,7 +11286,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@npm:^28.0.0":
+"@metamask/perps-controller@npm:28.0.0":
   version: 28.0.0
   resolution: "@metamask/perps-controller@npm:28.0.0"
   dependencies:
@@ -11301,6 +11301,24 @@ __metadata:
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
   checksum: 10/014f9817ec1af2a37c02483af73f4752b2ebc848dd60d92032bfa5382c789e5b5f5fb8c1bd0b17a283090661cee505068933a58f27504f16d00111500bee6507
+  languageName: node
+  linkType: hard
+
+"@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch":
+  version: 28.0.0
+  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch::version=28.0.0&hash=a40712"
+  dependencies:
+    "@metamask/abi-utils": "npm:^3.0.0"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.1.0"
+    "@nktkas/hyperliquid": "npm:^0.33.3"
+    bignumber.js: "npm:^9.1.2"
+    reselect: "npm:^5.3.0"
+    uuid: "npm:^14.0.3"
+  checksum: 10/391202ce61959f86b1866a3720ad96b386de6285e28ad156c333f7b2cb2d7c4d725f7369afb47c5eb0c25164d3c8dcbf58b6faef43168eeff600a984ff1b6890
   languageName: node
   linkType: hard
 
@@ -37711,7 +37729,7 @@ __metadata:
     "@metamask/notification-services-controller": "npm:^29.0.3"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
-    "@metamask/perps-controller": "npm:^28.0.0"
+    "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch"
     "@metamask/phishing-controller": "npm:^18.3.1"
     "@metamask/platform-api-docs": "npm:^0.2.1"
     "@metamask/post-message-stream": "npm:^10.0.0"
