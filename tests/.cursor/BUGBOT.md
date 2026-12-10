@@ -1,6 +1,8 @@
 <!--
-Condensed review rules from docs/testing/e2e-testing.md, tests/docs/appium-smoke-testing.md and
-tests/AGENTS.md. Those guides stay the source of truth; update this file when their rules change.
+Condensed review rules from docs/testing/e2e-testing.md, tests/docs/appium-smoke-testing.md,
+tests/AGENTS.md, tests/docs/README.md, tests/docs/MOCKING.md, tests/api-mocking/api-mock-catalog.md
+and the mobile-testing skill's appium-e2e reference in MetaMask/skills. Those stay the source of
+truth; update this file when their rules change.
 Keep it link-free: Bugbot loads every linked file into its rules budget.
 -->
 
@@ -19,8 +21,9 @@ own rules. Unit tests under `tests/` follow the unit test rules in the root
   that start with "should", combine behaviors with "and", or are vague.
 - Smoke specs live at `tests/smoke-appium/<feature>/<name>.spec.ts`, and the describe
   title uses the matching smoke tag helper from `tests/tags.js` (for example
-  `SmokeAccounts('My feature')`). The JSON-RPC coverage spec in
-  `tests/smoke-appium/api-specs/` is deliberately not smoke-tagged.
+  `SmokeAccounts('My feature')`). Two specs are deliberately not smoke-tagged: the
+  JSON-RPC coverage spec in `tests/smoke-appium/api-specs/` and
+  `tests/smoke-appium/fixtures/fixture-validation.spec.ts` (`FixtureValidation`).
 
 ## Smoke spec shape (`tests/smoke-appium/`)
 
@@ -49,8 +52,18 @@ reliability rules.
   direct `waitFor` calls, and raw driver calls in specs.
 - Page object getters use `Matchers.getElementByID`, `getElementByText`, or
   `getElementByLabel`; actions use `Gestures` and checks use `Assertions`.
-- New import lines take framework utilities from `tests/framework/index.ts`, not from
-  individual files. Do not ask to rewrite existing imports.
+- Page objects, flows, and smoke specs use `Matchers`, `Gestures`, and `Assertions`,
+  never `AppiumMatchers`, `AppiumGestures`, `AppiumAssertions`, or `AppiumWebMatchers`.
+- UI step sequences belong in a page object (one screen) or a flow in `tests/flows/`
+  (several screens), not in helpers inside a spec. Flag a sequence the PR repeats
+  across specs or that an existing flow already provides.
+- Flows and helpers use page object getters, not raw `Matchers.getElementByID('…')`,
+  when a getter exists.
+- New imports of what `tests/framework/index.ts` exports (`Matchers`, `Gestures`,
+  `Assertions`, `Utilities`, `PlatformDetector`, `resolve`) come from that index, not
+  individual files. `withFixtures` (`fixtures/FixtureHelper`), `FixtureBuilder`, and the
+  Playwright fixtures are imported from their own files. Do not ask to rewrite existing
+  imports.
 - Define each selector once and reuse it.
 - Platform differences, from least to most branching: the same `Matchers` call when it
   works on both platforms; `resolve({ testID, iosAppiumTestID })` or
@@ -63,14 +76,28 @@ reliability rules.
 
 - Never wait for UI with fixed delays (`sleep`, `setTimeout`). Use `Assertions`, which
   retry, or `Gestures` with element state checks.
-- Every `Gestures` and `Assertions` call has a descriptive `description` or
-  `elemDescription`.
+- Every `Gestures` call has a descriptive `elemDescription`, and every `Assertions`
+  call a descriptive `description`.
 - Timeouts are named for what they wait on, not magic numbers.
 - Element state checks default to `checkVisibility: true`, `checkEnabled: true`,
   `checkStability: false`. Enable `checkStability` only for animated or moving
   elements, and disable checks only for loading or temporarily disabled elements.
 - For taps that sometimes do not register, wrap the tap and its verification in
   `Utilities.executeWithRetry` with short inner timeouts and a longer overall timeout.
+  Flag hand-written retry loops (a `while` around `try`/`catch`).
+
+## API and feature flag mocks
+
+- Per-test mocks go in `testSpecificMock` on `withFixtures`. Extend the shared
+  responses in `tests/api-mocking/mock-responses/` instead of re-declaring them in a
+  spec.
+- Mock catalogued endpoints through `tests/api-mocking/api-mocks.ts`
+  (`endpoint.mock()`, `combineMocks`, `endpoint.register(server, ..., { priority })`).
+  A new endpoint shared across specs is added there and to `API_MOCKS`, with a pattern
+  in `api-mocks-guard.test.ts`.
+- Mock remote feature flags with `setupRemoteFeatureFlagsMock` inside
+  `testSpecificMock`, using a preset from
+  `tests/api-mocking/mock-responses/feature-flags-mocks.ts` where one exists.
 
 ## Maintenance
 
