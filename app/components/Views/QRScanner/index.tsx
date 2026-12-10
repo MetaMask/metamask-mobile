@@ -924,7 +924,7 @@ const QRScanner = ({
       <View style={styles.overlayContainerColumn}>
         <View style={styles.overlay} />
         <View style={styles.overlayContainerRow}>
-          {isDappRequest && requesterName ? (
+          {isDappRequest ? (
             <View style={styles.requesterLabel}>
               <Text
                 variant={TextVariant.BodyLg}
@@ -941,7 +941,7 @@ const QRScanner = ({
                 numberOfLines={1}
                 ellipsizeMode="head"
               >
-                {requesterName}
+                {requesterName ?? strings('confirm.label.external_app')}
               </Text>
             </View>
           ) : (

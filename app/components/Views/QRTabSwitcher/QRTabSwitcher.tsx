@@ -70,8 +70,10 @@ export interface QRTabSwitcherParams {
   disableTabber?: boolean;
   origin?: string;
   /**
-   * Hostname of the site that asked for the scan. Shown on the camera
-   * screen when `origin` is `AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST`.
+   * Verified hostname of the site that asked for the scan, shown on the
+   * camera screen when `origin` is `AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST`.
+   * Omit it when the requester's identity can't be verified (WalletConnect,
+   * SDK, MetaMask Connect); the scanner then shows "External app".
    */
   requesterName?: string;
   networkName?: string;

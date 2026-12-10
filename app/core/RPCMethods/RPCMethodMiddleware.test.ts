@@ -1710,6 +1710,40 @@ describe('getRpcMethodMiddleware', () => {
       );
     });
 
+    it.each([
+      ['WalletConnect', getMinimalWalletConnectOptions()],
+      [
+        'MetaMask SDK',
+        { ...getMinimalOptions(), analytics: { isRemoteConn: true } },
+      ],
+      [
+        'MetaMask Connect',
+        {
+          ...getMinimalOptions(),
+          analytics: { isRemoteConn: true, transport: 'mwp' },
+        },
+      ],
+    ])(
+      'does not pass the self-reported hostname for %s requests',
+      async (_transport, middlewareOptions) => {
+        const selfReportedHostname = 'claimed-site.example';
+
+        await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'), {
+          middlewareOptions,
+          hostname: selfReportedHostname,
+        });
+
+        const routeParams = mockNavigate.mock.calls.at(-1)?.[1];
+        expect(routeParams).toStrictEqual(
+          expect.objectContaining({
+            origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
+          }),
+        );
+        expect(routeParams.requesterName).toBeUndefined();
+        expect(JSON.stringify(routeParams)).not.toContain(selfReportedHostname);
+      },
+    );
+
     it('resolves with the raw scanned string', async () => {
       const response = await sendScanRequest(({ onScanSuccess }) =>
         onScanSuccess('hello world', 'hello world'),

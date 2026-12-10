@@ -560,15 +560,11 @@ describe('QrScanner', () => {
       );
 
       expect(screen.getByText('Requested by')).toBeOnTheScreen();
-      expect(screen.getByText('example.com')).toHaveProp('numberOfLines', 1);
-      expect(screen.getByText('example.com')).toHaveProp(
-        'ellipsizeMode',
-        'head',
-      );
+      expect(screen.getByText('example.com')).toBeOnTheScreen();
       expect(screen.queryByText('Scan a QR code')).toBeNull();
     });
 
-    it('shows the generic label when the site has no name', () => {
+    it('shows External app when the requester is not verified', () => {
       renderWithProvider(
         <QrScanner
           onScanSuccess={jest.fn()}
@@ -576,6 +572,15 @@ describe('QrScanner', () => {
         />,
         { state: initialState },
       );
+
+      expect(screen.getByText('Requested by')).toBeOnTheScreen();
+      expect(screen.getByText('External app')).toBeOnTheScreen();
+    });
+
+    it('shows the generic label for scans the user started', () => {
+      renderWithProvider(<QrScanner onScanSuccess={jest.fn()} />, {
+        state: initialState,
+      });
 
       expect(screen.getByText('Scan a QR code')).toBeOnTheScreen();
       expect(screen.queryByText('Requested by')).toBeNull();

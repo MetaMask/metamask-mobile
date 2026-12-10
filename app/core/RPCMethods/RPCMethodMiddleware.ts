@@ -48,6 +48,10 @@ import {
   requestPermittedChainsPermissionIncremental,
 } from '@metamask/chain-agnostic-permission';
 import { preprocessTypedSignRequest } from '../../components/Views/confirmations/utils/typed-sign-security';
+import {
+  isExternalAppOrigin,
+  isExternalAppRequestSource,
+} from '../../components/Views/confirmations/utils/origin';
 
 // TODO: Replace "any" with type
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -978,9 +982,16 @@ export const getRpcMethodMiddleware = ({
         new Promise<void>((resolve, reject) => {
           checkTabActive();
           const [pattern] = Array.isArray(req.params) ? req.params : [];
+          // Same policy as the confirmation "Request from" rows: remote
+          // transports self-report their hostname, so it is not shown.
+          const isUnverifiableRequester =
+            isExternalAppOrigin(origin) ||
+            isExternalAppRequestSource(getSource());
           navigation.navigate(Routes.QR_TAB_SWITCHER, {
             origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
-            requesterName: getHost(hostname),
+            requesterName: isUnverifiableRequester
+              ? undefined
+              : getHost(hostname),
             onScanSuccess: (data: ScanSuccess | string, content?: string) => {
               const scannedContent =
                 typeof data === 'string'
