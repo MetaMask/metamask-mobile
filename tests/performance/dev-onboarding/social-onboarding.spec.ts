@@ -25,14 +25,40 @@ const ENTRY_STEP_PROBE_TIMEOUT_MS = 250;
 const ENTRY_STEP_POLL_INTERVAL_MS = 100;
 const ENTRY_STEP_TIMEOUT_MS = 15_000;
 
+const isElementInHierarchy = async (
+  elem: Promise<Awaited<typeof SocialProfileOnboardingView.gateSheet>>,
+): Promise<boolean> => {
+  try {
+    const resolved = await elem;
+    return await resolved.unwrap().isExisting();
+  } catch {
+    return false;
+  }
+};
+
+type SocialOnboardingEntryStep = 'gate-sheet' | 'intro' | 'username';
+
 /**
- * Polls sequentially for either the TSA-1925 `skipIntro` treatment entry
- * (`usernameStep`) or the control entry (`intro`) using non-recovering probes
- * so no losing wait keeps polling or triggers guard recovery mid-flow.
+ * Polls sequentially for the first Social profile onboarding surface using
+ * non-recovering probes so no losing wait keeps polling or triggers guard
+ * recovery mid-flow:
+ * - Variant B: `ProfileGateSheet` ("Create your Social profile" bottom sheet)
+ * - Variant A (`skipIntro`): `USERNAME_STEP` ("Create your profile")
+ * - Control: `INTRO`
  */
-const waitForOnboardingEntryStep = async (): Promise<'intro' | 'username'> =>
+const waitForOnboardingEntryStep = async (
+  includeGateSheet = true,
+): Promise<SocialOnboardingEntryStep> =>
   Utilities.executeWithRetry(
     async () => {
+      if (
+        includeGateSheet &&
+        (await isElementInHierarchy(
+          SocialProfileOnboardingView.gateSheetCreateManuallyButton,
+        ))
+      ) {
+        return 'gate-sheet' as const;
+      }
       if (
         await Utilities.isElementVisible(
           SocialProfileOnboardingView.usernameStep,
@@ -129,12 +155,18 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       });
 
       await SocialV1View.tapPlusButton();
-      // TSA-1925 A/B test: treatment skips the intro and opens directly on the
-      // username step ("Create your profile"), accepting terms on Continue.
-      let entryStep: 'intro' | 'username' = 'intro';
+      // Measures Post tap → first profile-onboarding surface across all A/B
+      // arms (ProfileGateSheet, intro, or skipIntro username step). The user
+      // choice ("Create manually") stays outside this timer, matching control.
+      let entryStep: SocialOnboardingEntryStep | undefined;
       await socialIntroTimer.measure(async () => {
         entryStep = await waitForOnboardingEntryStep();
       });
+
+      if (entryStep === 'gate-sheet') {
+        await SocialProfileOnboardingView.tapGateSheetCreateManuallyButton();
+        entryStep = await waitForOnboardingEntryStep(false);
+      }
 
       if (entryStep === 'intro') {
         await SocialProfileOnboardingView.tapCreateManuallyButton();

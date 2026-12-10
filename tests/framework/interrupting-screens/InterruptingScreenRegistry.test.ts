@@ -81,6 +81,19 @@ describe('InterruptingScreenRegistry', () => {
       expect(findInterruptingScreensInPageSource(pageSource)).toEqual([]);
     });
 
+    it('does not treat the Social profile gate sheet as an interrupting screen', () => {
+      const pageSource = [
+        '<hierarchy>',
+        '<android.view.ViewGroup resource-id="social-profile-gate-sheet">',
+        '<android.widget.Button resource-id="social-profile-gate-sheet-close-button"/>',
+        '<android.widget.Button resource-id="social-profile-gate-sheet-create-manually-button" text="Create manually"/>',
+        '</android.view.ViewGroup>',
+        '</hierarchy>',
+      ].join('');
+
+      expect(findInterruptingScreensInPageSource(pageSource)).toEqual([]);
+    });
+
     it('detects the onboarding notification permission screen', () => {
       const pageSource = [
         '<hierarchy>',

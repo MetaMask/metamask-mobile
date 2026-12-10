@@ -1,6 +1,8 @@
 import { MoneyActionButtonRowTestIds } from '../../../app/components/UI/Money/components/MoneyActionButtonRow/MoneyActionButtonRow.testIds';
 import { MoneyActivityListTestIds } from '../../../app/components/UI/Money/components/MoneyActivityList/MoneyActivityList.testIds';
+import { MoneyActivityLoadingTestIds } from '../../../app/components/UI/Money/components/MoneyActivityLoading/MoneyActivityLoading.testIds';
 import { MoneyBalanceSummaryTestIds } from '../../../app/components/UI/Money/components/MoneyBalanceSummary/MoneyBalanceSummary.testIds';
+import { MoneyCondensedInfoCardsTestIds } from '../../../app/components/UI/Money/components/MoneyCondensedInfoCards/MoneyCondensedInfoCards.testIds';
 import { MoneyEarningsTestIds } from '../../../app/components/UI/Money/components/MoneyEarnings/MoneyEarnings.testIds';
 import { MoneyOnboardingCardTestIds } from '../../../app/components/UI/Money/components/MoneyOnboardingCard/MoneyOnboardingCard.testIds';
 import { MoneyHomeViewTestIds } from '../../../app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.testIds';
@@ -144,8 +146,20 @@ class MoneyHomeView {
     return Matchers.scrollContainer(MoneyHomeViewTestIds.SCROLL_VIEW);
   }
 
+  get scrollViewElement(): Promise<AppiumElement> {
+    return Matchers.getElementByID(MoneyHomeViewTestIds.SCROLL_VIEW);
+  }
+
   get activityList(): Promise<AppiumElement> {
     return Matchers.getElementByID(MoneyActivityListTestIds.CONTAINER);
+  }
+
+  get activityLoading(): Promise<AppiumElement> {
+    return Matchers.getElementByID(MoneyActivityLoadingTestIds.CONTAINER);
+  }
+
+  get condensedInfoCards(): Promise<AppiumElement> {
+    return Matchers.getElementByID(MoneyCondensedInfoCardsTestIds.CONTAINER);
   }
 
   async scrollToActivitySection(): Promise<void> {
@@ -153,6 +167,10 @@ class MoneyHomeView {
       elemDescription: 'Money home activity section',
       direction: 'down',
     });
+  }
+
+  async scrollToTop(): Promise<void> {
+    await Gestures.swipe(this.scrollViewElement, 'down', { percentage: 0.8 });
   }
 
   async verifyActivityItemLabelAndAmount(
@@ -237,12 +255,70 @@ class MoneyHomeView {
 
   async waitForActivityLoaded(
     timeout = MONEY_HOME_LOAD_TIMEOUT_MS,
-  ): Promise<void> {
-    // The activity section is below the fold; mounted rows are the load signal.
-    await Assertions.expectElementToExist(this.activityList, {
-      description: 'Money Home activity list should be populated',
-      timeout,
-    });
+  ): Promise<boolean> {
+    if (await this.isElementExisting(this.activityList)) {
+      return false;
+    }
+
+    // On Android UiAutomator2, MoneyOnboardingCard pushes the activity slot
+    // below the viewport in Animated.ScrollView, so it may be clipped from the
+    // accessibility hierarchy until scrolled into view. Also, MoneyHomeView
+    // omits MoneyActivityList entirely when settled with 0 items, leaving
+    // MoneyCondensedInfoCards directly below MoneyEarnings.
+    let scrollsPerformed = 0;
+    const maxScrolls = 2;
+
+    await Utilities.executeWithRetry(
+      async () => {
+        if (await this.isElementExisting(this.activityList)) {
+          return;
+        }
+        const isSettling = await this.isElementExisting(this.activityLoading);
+        if (isSettling) {
+          throw new Error('Money Home activity list is still settling');
+        }
+        if (
+          scrollsPerformed > 0 &&
+          (await this.isElementExisting(this.condensedInfoCards))
+        ) {
+          return;
+        }
+        if (scrollsPerformed < maxScrolls) {
+          await Gestures.swipe(this.scrollViewElement, 'up', {
+            percentage: 0.6,
+          });
+          scrollsPerformed += 1;
+        }
+        if (await this.isElementExisting(this.activityList)) {
+          return;
+        }
+        if (
+          !(await this.isElementExisting(this.activityLoading)) &&
+          (await this.isElementExisting(this.condensedInfoCards))
+        ) {
+          return;
+        }
+        throw new Error('Money Home activity section not settled yet');
+      },
+      {
+        timeout,
+        interval: 300,
+        description: 'Money Home activity list should be populated or settled',
+      },
+    );
+
+    return scrollsPerformed > 0;
+  }
+
+  private async isElementExisting(
+    elem: Promise<AppiumElement>,
+  ): Promise<boolean> {
+    try {
+      const resolved = await elem;
+      return await resolved.unwrap().isExisting();
+    } catch {
+      return false;
+    }
   }
 
   // Post-load state assertions

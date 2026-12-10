@@ -1,9 +1,20 @@
 import Matchers from '../../framework/Matchers';
 import Gestures from '../../framework/Gestures';
 import type { AppiumElement } from '../../framework/AppiumElement';
+import { ProfileGateSheetSelectorsIDs } from '../../../app/components/Views/SocialLeaderboard/ProfileGateSheet/ProfileGateSheet.testIds';
 import { SocialProfileOnboardingSelectorsIDs } from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding/SocialProfileOnboardingView.testIds';
 
 class SocialProfileOnboardingView {
+  get gateSheet(): Promise<AppiumElement> {
+    return Matchers.getElementByID(ProfileGateSheetSelectorsIDs.CONTAINER);
+  }
+
+  get gateSheetCreateManuallyButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      ProfileGateSheetSelectorsIDs.CREATE_MANUALLY_BUTTON,
+    );
+  }
+
   get container(): Promise<AppiumElement> {
     return Matchers.getElementByID(
       SocialProfileOnboardingSelectorsIDs.CONTAINER,
@@ -54,6 +65,13 @@ class SocialProfileOnboardingView {
     return Matchers.getElementByID(
       SocialProfileOnboardingSelectorsIDs.LETS_GO_BUTTON,
     );
+  }
+
+  async tapGateSheetCreateManuallyButton(): Promise<void> {
+    await Gestures.waitAndTap(this.gateSheetCreateManuallyButton, {
+      elemDescription: 'Social profile gate sheet - Create manually button',
+      checkForDisplayed: false,
+    });
   }
 
   async tapCreateManuallyButton(): Promise<void> {
