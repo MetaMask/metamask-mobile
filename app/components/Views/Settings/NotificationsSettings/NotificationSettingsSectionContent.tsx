@@ -25,9 +25,12 @@ import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events';
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
+import { ensureError } from '../../../../util/errorUtils';
 import { useOptimisticToggleValue } from './hooks/useOptimisticToggleValue';
 import Engine from '../../../../core/Engine';
+import OAuthService from '../../../../core/OAuthService/OAuthService';
 import { selectDataCollectionForMarketingEnabled } from '../../../../selectors/engagement';
+import { selectSeedlessOnboardingLoginFlow } from '../../../../selectors/seedlessOnboardingController';
 import MarketingConsentSheet from '../../../UI/MarketingConsentSheet/MarketingConsentSheet';
 import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import { PushPermissionWarning } from './PushPermissionWarning';
@@ -350,6 +353,9 @@ export const NotificationSettingsSectionContent = ({
   const hasMarketingConsent = useSelector(
     selectDataCollectionForMarketingEnabled,
   );
+  const isSeedlessOnboardingLoginFlow = useSelector(
+    selectSeedlessOnboardingLoginFlow,
+  );
   const requiresMarketingConsent = type === 'marketing' && !hasMarketingConsent;
   const [pendingMarketingChannel, setPendingMarketingChannel] =
     useState<NotificationChannel | null>(null);
@@ -379,6 +385,14 @@ export const NotificationSettingsSectionContent = ({
         'MarketingConsentSyncService:setMarketingConsent',
         true,
       );
+      if (isSeedlessOnboardingLoginFlow) {
+        // Social-login wallets also store marketing opt-in server-side so the
+        // auth service can create the HubSpot contact for email marketing.
+        // A failed sync keeps the local decision; only reads are dropped.
+        OAuthService.updateMarketingOptInStatus(true).catch((error) => {
+          Logger.error(ensureError(error));
+        });
+      }
       if (analytics.isEnabled()) {
         await analytics.identify({
           [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
@@ -411,6 +425,7 @@ export const NotificationSettingsSectionContent = ({
     analytics,
     createEventBuilder,
     hasMarketingConsent,
+    isSeedlessOnboardingLoginFlow,
     pendingMarketingChannel,
     persistInApp,
     persistPush,

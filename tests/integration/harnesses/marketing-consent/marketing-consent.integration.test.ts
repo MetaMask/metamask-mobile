@@ -17,8 +17,10 @@ import { setDataCollectionForMarketing } from '../../../../app/actions/security'
 import { saveAttribution } from '../../../../app/core/redux/slices/attribution';
 import { UserProfileProperty } from '../../../../app/util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import {
+  AUTH_SERVER_MARKETING_OPT_IN_URL,
   buildMarketingConsentHarness,
   HARNESS_ANALYTICS_ID,
+  HARNESS_SEEDLESS_ACCESS_TOKEN,
   type MarketingConsentHarness,
 } from './marketing-consent';
 
@@ -241,6 +243,57 @@ describe('Marketing consent — integration', () => {
         decisionMade: true,
         optedIn: false,
       });
+    });
+  });
+
+  describe('remote consent sync (seedless auth server)', () => {
+    it('writes the opt-in decision to the auth server with the seedless access token', async () => {
+      // Arrange
+      const harness = await buildMarketingConsentHarness();
+
+      // Act
+      await harness.oauthService.updateMarketingOptInStatus(true);
+
+      // Assert
+      expect(harness.mocks.getAccessToken).toHaveBeenCalledTimes(1);
+      const calls = harness.marketingOptInCalls();
+      expect(calls).toHaveLength(1);
+      const remoteCall = calls[0];
+      expect(remoteCall.url).toBe(AUTH_SERVER_MARKETING_OPT_IN_URL);
+      expect(remoteCall.method).toBe('POST');
+      expect(remoteCall.headers).toEqual(
+        expect.objectContaining({
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${HARNESS_SEEDLESS_ACCESS_TOKEN}`,
+        }),
+      );
+      expect(JSON.parse(remoteCall.body)).toEqual({ opt_in_status: true });
+    });
+
+    it('keeps local consent intact when the auth-server write fails', async () => {
+      // Arrange
+      const harness = await buildMarketingConsentHarness();
+      harness.store.dispatch(setDataCollectionForMarketing(false));
+      await waitForControllerConsent(harness, {
+        optedInToMarketing: false,
+        decisionMade: true,
+      });
+      harness.setAuthServerResponse({ postStatus: 500 });
+
+      // Act — the remote opt-out write fails; production callers catch this
+      await expect(
+        harness.oauthService.updateMarketingOptInStatus(false),
+      ).rejects.toThrow('Failed to update marketing opt-in status: 500');
+
+      // Assert — local state stays opted out
+      expect(controllerConsent(harness)).toEqual({
+        optedInToMarketing: false,
+        decisionMade: true,
+        optedIn: false,
+      });
+      expect(harness.store.getState().security.dataCollectionForMarketing).toBe(
+        false,
+      );
     });
   });
 

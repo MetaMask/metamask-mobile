@@ -18,9 +18,10 @@ const MetaMetricsScreenWithParams = ({
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { strings } from '../../../../../../../locales/i18n';
+import OAuthService from '../../../../../../core/OAuthService/OAuthService';
+import Logger from '../../../../../../util/Logger';
 import { selectIsPna25Acknowledged } from '../../../../../../selectors/legalNotices';
 import { storePna25Acknowledged } from '../../../../../../actions/legalNotices';
-import Logger from '../../../../../../util/Logger';
 
 const { InteractionManager, Alert, Linking } =
   jest.requireActual('react-native');
@@ -56,6 +57,10 @@ jest.mock('../../../../../../util/analytics/analytics', () => ({
   },
 }));
 
+jest.mock('../../../../../../core/OAuthService/OAuthService', () => ({
+  updateMarketingOptInStatus: jest.fn(),
+}));
+
 const mockAutoSignIn = jest.fn();
 jest.mock('../../../../../../util/identity/hooks/useAuthentication', () => ({
   useAutoSignIn: () => ({
@@ -69,6 +74,11 @@ import { analytics } from '../../../../../../util/analytics/analytics';
 const mockAnalytics = analytics as jest.Mocked<typeof analytics>;
 // Alias for tests that reference mockMetrics
 const mockMetrics = mockAnalytics;
+
+const mockUpdateMarketingOptInStatus =
+  OAuthService.updateMarketingOptInStatus as jest.MockedFunction<
+    typeof OAuthService.updateMarketingOptInStatus
+  >;
 
 jest.mock('../../../../../../selectors/onboarding', () => ({
   selectOnboardingAccountType: jest.fn(),
@@ -170,6 +180,7 @@ describe('MetaMetricsAndDataCollectionSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockMessengerCall.mockReset();
+    mockUpdateMarketingOptInStatus.mockClear();
     (mockAnalytics.isEnabled as jest.Mock).mockReturnValue(false);
     (mockAnalytics.trackEvent as jest.Mock).mockClear();
     (mockAnalytics.optIn as jest.Mock).mockClear();
@@ -1148,6 +1159,192 @@ describe('MetaMetricsAndDataCollectionSection', () => {
           }
         },
       );
+    });
+  });
+
+  describe('Marketing OAuth backend sync', () => {
+    let loggerErrorSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      mockUpdateMarketingOptInStatus.mockResolvedValue(undefined);
+      loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(jest.fn());
+    });
+
+    afterEach(() => {
+      loggerErrorSpy.mockRestore();
+    });
+
+    it.each([true, false])(
+      'posts the marketing switch value to the OAuth backend without reverting when set to %s for social login users',
+      async (value) => {
+        mockMetrics.isEnabled.mockReturnValue(true);
+
+        const { findByTestId } = renderScreen(
+          MetaMetricsAndDataCollectionSection,
+          { name: 'MetaMetricsAndDataCollectionSection' },
+          { state: initialStateSocialLogin(!value) },
+        );
+
+        const marketingSwitch = await findByTestId(
+          SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+        );
+        expect(marketingSwitch.props.value).toBe(!value);
+
+        fireEvent(marketingSwitch, 'valueChange', value);
+
+        await waitFor(() => {
+          expect(mockMessengerCall).toHaveBeenCalledWith(
+            'MarketingConsentSyncService:setMarketingConsent',
+            value,
+          );
+          expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledTimes(1);
+        });
+        expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledWith(value);
+      },
+    );
+
+    it('does not post to the OAuth backend for non-social-login users', async () => {
+      mockMetrics.isEnabled.mockReturnValue(true);
+
+      const { findByTestId } = renderScreen(
+        MetaMetricsAndDataCollectionSection,
+        { name: 'MetaMetricsAndDataCollectionSection' },
+        { state: initialStateMarketingFalse },
+      );
+
+      const marketingSwitch = await findByTestId(
+        SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+      );
+      fireEvent(marketingSwitch, 'valueChange', true);
+
+      await waitFor(() => {
+        expect(mockMessengerCall).toHaveBeenCalledWith(
+          'MarketingConsentSyncService:setMarketingConsent',
+          true,
+        );
+      });
+      expect(mockUpdateMarketingOptInStatus).not.toHaveBeenCalled();
+    });
+
+    it('does not post to the OAuth backend when saving marketing consent to AUS fails', async () => {
+      mockMetrics.isEnabled.mockReturnValue(true);
+      mockMessengerCall.mockRejectedValueOnce(new Error('AUS error'));
+
+      const { findByTestId } = renderScreen(
+        MetaMetricsAndDataCollectionSection,
+        { name: 'MetaMetricsAndDataCollectionSection' },
+        { state: initialStateSocialLogin(false) },
+      );
+
+      const marketingSwitch = await findByTestId(
+        SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+      );
+      fireEvent(marketingSwitch, 'valueChange', true);
+
+      await waitFor(() => {
+        expect(loggerErrorSpy).toHaveBeenCalledWith(
+          expect.any(Error),
+          'Failed to save marketing consent',
+        );
+      });
+      expect(mockUpdateMarketingOptInStatus).not.toHaveBeenCalled();
+    });
+
+    it('keeps the local marketing decision and logs when the OAuth backend sync fails', async () => {
+      mockMetrics.isEnabled.mockReturnValue(true);
+      const syncError = new Error('sync failed');
+      mockUpdateMarketingOptInStatus.mockRejectedValue(syncError);
+
+      const { findByTestId } = renderScreen(
+        MetaMetricsAndDataCollectionSection,
+        { name: 'MetaMetricsAndDataCollectionSection' },
+        { state: initialStateSocialLogin(true) },
+      );
+
+      const marketingSwitch = await findByTestId(
+        SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+      );
+
+      fireEvent(marketingSwitch, 'valueChange', false);
+
+      await waitFor(() => {
+        expect(mockMessengerCall).toHaveBeenCalledWith(
+          'MarketingConsentSyncService:setMarketingConsent',
+          false,
+        );
+        expect(loggerErrorSpy).toHaveBeenCalledWith(syncError);
+      });
+      expect(mockAnalytics.identify).toHaveBeenCalledWith({
+        has_marketing_consent: false,
+      });
+      expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledTimes(1);
+      expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledWith(false);
+    });
+
+    it('posts opt-out to the OAuth backend only after confirming the opt-out sheet and keeps the sheet closed if OAuth fails', async () => {
+      mockMetrics.isEnabled.mockReturnValue(true);
+      const syncError = new Error('sync failed');
+      mockUpdateMarketingOptInStatus.mockRejectedValue(syncError);
+      const socialSignedInState = {
+        ...initialStateSocialLogin(true),
+        engine: {
+          backgroundState: {
+            ...initialStateSocialLogin(true).engine.backgroundState,
+            AuthenticationController: {
+              ...backgroundState.AuthenticationController,
+              isSignedIn: true,
+            },
+          },
+        },
+      };
+      mockMessengerCall.mockImplementation(async (action: string) => {
+        if (
+          action ===
+          'AuthenticatedUserStorageService:getNotificationPreferences'
+        ) {
+          return {
+            marketing: {
+              pushNotificationsEnabled: true,
+              inAppNotificationsEnabled: false,
+            },
+          };
+        }
+        return undefined;
+      });
+
+      const { findByTestId, queryByTestId } = renderScreen(
+        MetaMetricsAndDataCollectionSection,
+        { name: 'MetaMetricsAndDataCollectionSection' },
+        { state: socialSignedInState },
+      );
+
+      const marketingSwitch = await findByTestId(
+        SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+      );
+      fireEvent(marketingSwitch, 'valueChange', false);
+
+      await findByTestId(MARKETING_CONSENT_OPT_OUT_SHEET_TEST_ID);
+      expect(mockUpdateMarketingOptInStatus).not.toHaveBeenCalled();
+
+      fireEvent.press(
+        await findByTestId(
+          `${MARKETING_CONSENT_OPT_OUT_SHEET_TEST_ID}-confirm`,
+        ),
+      );
+
+      await waitFor(() => {
+        expect(mockMessengerCall).toHaveBeenCalledWith(
+          'MarketingConsentSyncService:setMarketingConsent',
+          false,
+        );
+        expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledWith(false);
+        expect(loggerErrorSpy).toHaveBeenCalledWith(syncError);
+        expect(
+          queryByTestId(MARKETING_CONSENT_OPT_OUT_SHEET_TEST_ID),
+        ).not.toBeOnTheScreen();
+      });
     });
   });
 });
