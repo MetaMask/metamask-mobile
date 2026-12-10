@@ -9177,7 +9177,7 @@
   },
   "app/components/UI/PredictNext/contracts/v1/funding.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/PredictNext/contracts/v1/trading.ts": {
