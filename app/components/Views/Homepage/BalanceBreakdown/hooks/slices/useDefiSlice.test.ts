@@ -50,7 +50,7 @@ const mockUseSelector = jest.mocked(useSelector);
 const mockAggregateSelectorFactory = jest.mocked(
   selectDeFiV2BalanceAggregateBySelectedAccountGroup,
 ) as jest.Mock;
-const mockSelectDefiPositionsByChainIds = jest.mocked(
+const mockSelectDefiPositionsByChainIds: jest.Mock = jest.mocked(
   selectDefiPositionsByChainIds,
 );
 const mockUseNetworkEnablement = jest.mocked(useNetworkEnablement);
@@ -162,7 +162,7 @@ describe('useDefiSlice', () => {
       if (selector === selectDeFiPositionsSectionEnabled) return isV1Enabled;
       if (selector === selectDeFiPositionsV2SectionEnabled) return isV2Enabled;
       if (selector === aggregateSelector) return aggregate;
-      return selector({} as never);
+      return selector({});
     });
   });
 
@@ -204,9 +204,7 @@ describe('useDefiSlice', () => {
       },
     ])('returns zero when $name', ({ enabled, positions, expectedStatus }) => {
       isV1Enabled = enabled;
-      mockSelectDefiPositionsByChainIds.mockReturnValue(
-        positions as unknown as GroupedDeFiPositions | undefined,
-      );
+      mockSelectDefiPositionsByChainIds.mockReturnValue(positions);
 
       const { result } = renderHook(() => useDefiSlice((amount) => amount));
 
