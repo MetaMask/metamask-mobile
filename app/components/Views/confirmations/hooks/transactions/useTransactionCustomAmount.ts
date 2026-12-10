@@ -1,3 +1,4 @@
+import type { Hex } from '@metamask/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTokenFiatRate } from '../tokens/useTokenFiatRates';
 import { BigNumber } from 'bignumber.js';
@@ -89,8 +90,10 @@ export function useTransactionCustomAmount({
    */
   exactOutputAtPar?: boolean;
 } = {}) {
-  const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
-  const { chainId, id: transactionId } = transactionMeta;
+  // Absent when the caller has no pending transaction.
+  const transactionMeta = useTransactionMetadataRequest();
+  const chainId = transactionMeta?.chainId as Hex;
+  const transactionId = transactionMeta?.id ?? '';
 
   const isMoneyAccountDeposit = hasTransactionType(
     transactionMeta,
@@ -355,6 +358,10 @@ export function useTransactionCustomAmount({
 
   const setIsMax = useCallback(
     (value: boolean) => {
+      if (!transactionId) {
+        return;
+      }
+
       const { TransactionPayController } = Engine.context;
 
       TransactionPayController.setTransactionConfig(transactionId, (config) => {

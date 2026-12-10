@@ -207,12 +207,12 @@ export function usePerpsOrderForm(
 
   // Get saved trade configuration for this asset (user preference for new positions)
   const savedConfig = usePerpsSelector((state) =>
-    selectTradeConfiguration(state, initialAsset),
+    selectTradeConfiguration(state, initialAsset, params.providerId),
   );
 
   // Get pending trade configuration for this asset (temporary, expires after 30 seconds)
   const pendingConfig = usePerpsSelector((state) =>
-    selectPendingTradeConfiguration(state, initialAsset),
+    selectPendingTradeConfiguration(state, initialAsset, params.providerId),
   );
 
   const persistedOrderType = usePerpsSelector(selectSelectedOrderType);
@@ -617,13 +617,14 @@ export function usePerpsOrderForm(
         Engine.context.PerpsController.saveTradeConfiguration(
           initialAsset,
           updates.leverage,
+          params.providerId,
         );
       }
       if (updates.type !== undefined) {
         Engine.context.PerpsController.setSelectedOrderType(updates.type);
       }
     },
-    [initialAsset],
+    [initialAsset, params.providerId],
   );
 
   // Individual setters for common operations
@@ -638,9 +639,10 @@ export function usePerpsOrderForm(
       Engine.context.PerpsController.saveTradeConfiguration(
         initialAsset,
         leverage,
+        params.providerId,
       );
     },
-    [initialAsset],
+    [initialAsset, params.providerId],
   );
 
   const setDirection = useCallback((direction: 'long' | 'short') => {

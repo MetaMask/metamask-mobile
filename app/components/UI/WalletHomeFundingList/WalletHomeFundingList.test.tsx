@@ -2,6 +2,9 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { strings } from '../../../../locales/i18n';
 import { selectIsMoneyAccountVisible } from '../Money/selectors/visibility';
+import type { UseMoneyVaultApyOptions } from '../Money/hooks/useMoneyVaultApy';
+import { MONEY_VAULT_POLL_DEADLINE } from '../Money/utils/moneyPolling';
+import type { NetworkTier } from '../../../hooks/useNetworkTier';
 import WalletHomeFundingList from './WalletHomeFundingList';
 import { WalletHomeFundingListSelectors } from './WalletHomeFundingList.testIds';
 
@@ -9,6 +12,16 @@ const mockDispatch = jest.fn();
 const mockUseSelector = jest.fn();
 let mockFunded = false;
 let mockIsMoneyAccountVisible = true;
+let mockIsFocused = true;
+let mockNetworkTier: NetworkTier | null = 'WIFI';
+
+jest.mock('../../../hooks/useIsScreenFocused', () => ({
+  useIsScreenFocused: () => mockIsFocused,
+}));
+
+jest.mock('../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockNetworkTier,
+}));
 
 jest.mock('../Money/selectors/visibility', () => ({
   selectIsMoneyAccountVisible: jest.fn(),
@@ -35,13 +48,13 @@ jest.mock(
 
 let mockApyPercent: number | undefined = 7;
 let mockIsBaseApyLoading = false;
-const mockUseMoneyVaultApy = jest.fn((_options?: { enabled?: boolean }) => ({
+const mockUseMoneyVaultApy = jest.fn((_options?: UseMoneyVaultApyOptions) => ({
   apyPercent: mockApyPercent,
   isBaseApyLoading: mockIsBaseApyLoading,
 }));
 jest.mock('../Money/hooks/useMoneyVaultApy', () => ({
   __esModule: true,
-  default: (options?: { enabled?: boolean }) => mockUseMoneyVaultApy(options),
+  default: (options?: UseMoneyVaultApyOptions) => mockUseMoneyVaultApy(options),
 }));
 
 const mockOnReceivePress = jest.fn();
@@ -67,6 +80,8 @@ describe('WalletHomeFundingList', () => {
     mockApyPercent = 7;
     mockIsBaseApyLoading = false;
     mockIsMoneyAccountVisible = true;
+    mockIsFocused = true;
+    mockNetworkTier = 'WIFI';
     mockUseSelector.mockImplementation((selector: unknown) => {
       if (selector === selectIsMoneyAccountVisible) {
         return mockIsMoneyAccountVisible;
@@ -92,7 +107,11 @@ describe('WalletHomeFundingList', () => {
         strings('wallet.home_onboarding_steps.notifications_title'),
       ),
     ).toBeNull();
-    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: true });
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      enabled: true,
+      baseVaultRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+      positionsRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+    });
   });
 
   it.each([
@@ -152,7 +171,11 @@ describe('WalletHomeFundingList', () => {
         exact: false,
       }),
     ).toBeNull();
-    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: false });
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      enabled: false,
+      baseVaultRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+      positionsRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+    });
   });
 
   it('exposes accessible row buttons and calls handlers on press', () => {
@@ -198,7 +221,46 @@ describe('WalletHomeFundingList', () => {
     expect(
       screen.queryByTestId(WalletHomeFundingListSelectors.LOADING_SUBTITLE),
     ).toBeNull();
-    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({ enabled: false });
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      enabled: false,
+      baseVaultRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+      positionsRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+    });
+  });
+
+  it.each([
+    {
+      name: 'the screen is blurred',
+      pause: () => {
+        mockIsFocused = false;
+      },
+    },
+    {
+      name: 'the network tier is none',
+      pause: () => {
+        mockNetworkTier = 'NONE';
+      },
+    },
+  ])('pauses Money APY polling when $name', ({ pause }) => {
+    pause();
+    render(<WalletHomeFundingList />);
+
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      enabled: true,
+      baseVaultRefetchInterval: false,
+      positionsRefetchInterval: false,
+    });
+  });
+
+  it('keeps polling when the network tier is unresolved', () => {
+    mockNetworkTier = null;
+    render(<WalletHomeFundingList />);
+
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      enabled: true,
+      baseVaultRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+      positionsRefetchInterval: MONEY_VAULT_POLL_DEADLINE,
+    });
   });
 
   it('suppresses with account_funded once funded after the shell clears', () => {

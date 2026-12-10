@@ -6,6 +6,7 @@ import { Severity } from '../../types/alerts';
 import { strings } from '../../../../../../locales/i18n';
 
 const PENDING_AMOUNT_ALERTS: AlertKeys[] = [
+  AlertKeys.PredictDepositMinimum,
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.FiatBuyAmountLimit,
@@ -21,10 +22,13 @@ const KEYBOARD_ALERTS: AlertKeys[] = [
   AlertKeys.MMPayHardwareAccount,
   AlertKeys.PayBalanceUnavailable,
   AlertKeys.PerpsDepositMinimum,
+  AlertKeys.PredictDepositAccountUnsupported,
+  AlertKeys.PredictDepositMinimum,
   AlertKeys.SignedOrSubmitted,
 ];
 
 const ON_CHANGE_ALERTS = [
+  AlertKeys.PredictDepositMinimum,
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.FiatBuyAmountLimit,
@@ -33,11 +37,10 @@ const ON_CHANGE_ALERTS = [
 
 const PRIORITY_ALERT_KEYS: AlertKeys[] = [
   AlertKeys.MMPayHardwareAccount,
+  AlertKeys.PredictDepositAccountUnsupported,
   AlertKeys.LighterAccountLookupFailed,
   AlertKeys.LighterAccountLookupPending,
 ];
-
-const PRIORITY_ALERT_KEY_SET = new Set<string>(PRIORITY_ALERT_KEYS);
 
 export function useTransactionCustomAmountAlerts({
   isInputChanged,
@@ -81,7 +84,7 @@ export function useTransactionCustomAmountAlerts({
     });
   }, [confirmationAlerts, isInputChanged, isKeyboardVisible]);
 
-  const alerts = useMemo(() => {
+  const firstAlert = useMemo(() => {
     // An alert evaluated from the pending amount can also be registered as a
     // confirmation alert (deposit and fiat buy limits are both), which would
     // otherwise surface the same key twice. Keep the pending copy, which is
@@ -107,23 +110,23 @@ export function useTransactionCustomAmountAlerts({
       });
     }
 
-    // The hardware wallet alert can only be fixed by switching accounts, and
-    // Lighter lookup status owns confirmation blocking while switching into a
-    // Lighter deposit, so neither should be hidden by generic route/quote alerts.
-    return [
-      ...PRIORITY_ALERT_KEYS.flatMap((key) =>
-        merged.filter((a) => a.key === key),
-      ),
-      ...merged.filter((a) => !PRIORITY_ALERT_KEY_SET.has(a.key)),
-    ];
+    // Changing the amount cannot fix an unsupported account, and Lighter
+    // lookup status owns confirmation blocking while switching into a Lighter
+    // deposit, so neither should be hidden by generic route/quote alerts.
+    for (const key of PRIORITY_ALERT_KEYS) {
+      const priorityAlert = merged.find((a) => a.key === key);
+      if (priorityAlert) {
+        return priorityAlert;
+      }
+    }
+
+    return merged[0];
   }, [
     filteredAlerts,
     pendingTokenAlerts,
     isClampCommitPending,
     isClampCommitFailed,
   ]);
-
-  const firstAlert = alerts?.[0];
 
   if (!firstAlert) {
     return {};

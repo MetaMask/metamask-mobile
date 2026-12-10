@@ -35,6 +35,7 @@ export {
   confirmPredictDepositSubmit,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
+  usePredictDepositMinimumUsd,
   type PredictDepositConfirmation,
   type PredictDepositSubmitCheck,
   type PredictDepositToken,

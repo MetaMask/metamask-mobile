@@ -456,6 +456,14 @@ describe('useTransactionCustomAmount', () => {
     expect(result.current.amountFiat).toBe('1'.repeat(27));
   });
 
+  it('does not throw when there is no pending transaction', () => {
+    jest.mocked(useTransactionMetadataRequest).mockReturnValue(undefined);
+
+    const { result } = runHook();
+
+    expect(result.current.amountFiat).toBe('0');
+  });
+
   describe('fiat payment maximum purchase limit', () => {
     function mockFiatBuyLimit(maxAmount?: number) {
       useMMPayFiatConfigMock.mockReturnValue({

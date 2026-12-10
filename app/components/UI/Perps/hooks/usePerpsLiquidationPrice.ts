@@ -1,6 +1,7 @@
 import { debounce } from 'lodash';
 import { useEffect, useMemo, useState } from 'react';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
 
 interface LiquidationPriceParams {
@@ -8,6 +9,8 @@ interface LiquidationPriceParams {
   leverage: number;
   direction: 'long' | 'short';
   asset: string;
+  /** Venue whose margin rules apply; omitted, the controller picks its default. */
+  providerId?: PerpsProviderType;
 }
 
 interface LiquidationPriceOptions {
@@ -35,7 +38,7 @@ export const usePerpsLiquidationPrice = (
   const [error, setError] = useState<string | null>(null);
 
   const debounceMs = options?.debounceMs ?? 0;
-  const { entryPrice, leverage, direction, asset } = params;
+  const { entryPrice, leverage, direction, asset, providerId } = params;
 
   const calculatePrice = useMemo(
     () =>
@@ -56,6 +59,7 @@ export const usePerpsLiquidationPrice = (
             direction,
             asset,
             marginType: 'isolated', // We use isolated margin for all orders
+            ...(providerId !== undefined ? { providerId } : {}),
           });
 
           setLiquidationPrice(price);
@@ -79,6 +83,7 @@ export const usePerpsLiquidationPrice = (
       leverage,
       direction,
       asset,
+      providerId,
       calculateLiquidationPrice,
       debounceMs,
     ],
