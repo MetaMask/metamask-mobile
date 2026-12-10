@@ -19,6 +19,7 @@ import { REWARDS_MONEY_DASHBOARD_TEST_IDS } from './RewardsMoneyDashboard.testId
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants';
 import { CLAIMABLE_REWARDS_CARD_TEST_IDS } from '../components/Money/ClaimableRewardsCard.testIds';
 import { EARNINGS_HISTORY_TEST_IDS } from '../components/Money/EarningsHistoryRows.testIds';
+import { EARN_ACTION_SECTION_TEST_IDS } from '../components/Money/Tabs/EarnActionSection.testIds';
 import { REWARDS_OPT_IN_SECTION_TEST_IDS } from '../components/Money/RewardsOptInSection';
 import { SHARE_CODE_SHEET_TEST_IDS } from '../components/Money/ShareCodeSheet';
 import { BENEFITS_TAB_TEST_IDS } from '../components/Money/Tabs/BenefitsTab.testIds';
@@ -29,6 +30,7 @@ import { renderRewardsMoneyDashboard } from '../../../../../tests/component-view
 import {
   CLAIMABLE_EARNINGS_SUMMARY,
   EARNINGS_HISTORY_ROW,
+  earningsSummaryFixture,
   referralMeFixture,
   REFERRAL_LOCALIZED_TEXT,
 } from '../../../../../tests/component-view/presets/rewardsMoney';
@@ -358,10 +360,13 @@ describe('RewardsMoneyDashboard settings', () => {
   });
 
   it('keeps Ways to earn and Earnings visible in an excluded region (A4)', async () => {
+    // A plain user has no Earnings tab, so the A4 invariant is checked for a
+    // referee, whose Earnings tab stays on screen.
     const { getByTestId, queryByTestId } = await openDashboard({
+      persona: 'referee',
       geoLocation: 'GB',
       referralMe: {
-        ...referralMeFixture('plain'),
+        ...referralMeFixture('referee'),
         excluded_regions: ['GB'],
       },
     });
@@ -390,6 +395,60 @@ describe('RewardsMoneyDashboard settings', () => {
     expect(
       await findByTestId(getRouteProbeTestId(Routes.REWARDS_SETTINGS_VIEW)),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('RewardsMoneyDashboard plain persona', () => {
+  it('shows Ways to earn, Campaigns and Benefits, and no Earn tab', async () => {
+    const { findByTestId, queryByTestId } = renderRewardsMoneyDashboard({
+      persona: 'plain',
+      subscriptionId: null,
+    });
+
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('opens Campaigns from the Next steps opt-in row on the three-tab layout', async () => {
+    const { findByTestId, getByTestId } = renderRewardsMoneyDashboard({
+      persona: 'plain',
+      subscriptionId: null,
+    });
+
+    fireEvent.press(
+      await findByTestId(
+        `${EARN_ACTION_SECTION_TEST_IDS.NEXT_STEPS_ROW}-campaign`,
+      ),
+    );
+
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the claim card with a zero balance', async () => {
+    const { findByTestId } = renderRewardsMoneyDashboard({
+      persona: 'plain',
+      subscriptionId: null,
+      summary: earningsSummaryFixture({ lifetimeTotal: '0', claimable: '0' }),
+    });
+
+    expect(
+      await findByTestId(CLAIMABLE_REWARDS_CARD_TEST_IDS.AMOUNT),
+    ).toHaveTextContent('$0.00');
   });
 });
 

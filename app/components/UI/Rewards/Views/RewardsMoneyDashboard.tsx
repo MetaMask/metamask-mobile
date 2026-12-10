@@ -14,17 +14,7 @@ import {
 import { useSelector } from 'react-redux';
 import {
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  ButtonAnimated,
-  ButtonIconSize,
-  FontWeight,
-  Icon,
-  IconName,
-  IconSize,
   Skeleton,
-  Text,
-  TextVariant,
   TitleStandard,
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
@@ -42,10 +32,19 @@ import { useFloatingTabBarInset } from '../../../../component-library/components
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../reducers';
-import { selectCandidateSubscriptionId } from '../../../../reducers/rewards/selectors';
+import {
+  selectCandidateSubscriptionId,
+  selectHasAcceptedVipInvite,
+  selectHasAcceptedVipRefereeInvite,
+  selectIsVipReferee,
+} from '../../../../reducers/rewards/selectors';
 import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
 import { selectSessionProfileId } from '../../../../selectors/identity';
-import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
+import {
+  selectIsCurrentSubscriptionVipEnabled,
+  selectRewardsSubscriptionId,
+} from '../../../../selectors/rewards';
+import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
 import {
   moneyDashboardPersona,
   selectEarningsSummaryEntry,
@@ -55,8 +54,6 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
-import ButtonIconGlass from '../../../../component-library/components-temp/ButtonIconGlass';
-import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import RewardsErrorBanner from '../components/RewardsErrorBanner';
@@ -68,6 +65,9 @@ import ShareCodeSheet from '../components/Money/ShareCodeSheet';
 import WaysToEarnTab from '../components/Money/Tabs/WaysToEarnTab';
 import RewardsTabSkeleton from '../components/RewardsTabSkeleton/RewardsTabSkeleton';
 import { useReferralMe } from '../hooks/useReferralMe';
+import { useRewardsDashboardEffects } from '../hooks/useRewardsDashboardEffects';
+import { useVipTitleUnlock } from '../hooks/useVipTitleUnlock';
+import RewardsHeaderActions from '../components/RewardsHeaderActions';
 import { navigateToRewardsRoute } from '../utils';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import {
@@ -84,6 +84,9 @@ import { rewardsMoneyScrollClipSpacer } from './rewardsMoneyScrollClipSpacer';
 import { REWARDS_MONEY_DASHBOARD_TEST_IDS } from './RewardsMoneyDashboard.testIds';
 
 const TAB_ORDER = ['waysToEarn', 'earnings', 'campaigns', 'benefits'] as const;
+
+/** A plain user has no referral earnings to show, so the Earn tab is hidden. */
+const PLAIN_TAB_ORDER = ['waysToEarn', 'campaigns', 'benefits'] as const;
 
 type RewardsMoneyTab = (typeof TAB_ORDER)[number];
 
@@ -110,51 +113,6 @@ function referralReadSettledEmpty(
 function stableLayoutHeight(current: number, next: number): number {
   return Math.abs(current - next) < 1 ? current : next;
 }
-
-/**
- * Header share control. Same composition as the other labeled glass capsules:
- * the capsule is the only fixed height and centres a row that hugs its icon
- * and label. A full-height button inside it leaves the label's line box low.
- */
-const ShareCodeHeaderButton: React.FC<{
-  isGlass: boolean;
-  label: string;
-  onPress: () => void;
-}> = ({ isGlass, label, onPress }) => {
-  const tw = useTailwind();
-  const button = (
-    <ButtonAnimated
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.SHARE_BUTTON}
-      style={tw.style(
-        'flex-row items-center justify-center gap-1 pl-3 pr-4',
-        isGlass ? undefined : 'h-10 rounded-full bg-muted',
-      )}
-    >
-      <Icon
-        name={IconName.Share}
-        size={IconSize.Sm}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-      />
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-    </ButtonAnimated>
-  );
-
-  if (!isGlass) {
-    return button;
-  }
-
-  return <CapsuleGlass className="shrink-0">{button}</CapsuleGlass>;
-};
 
 function dashboardStillLoading(
   identityReady: boolean,
@@ -246,23 +204,47 @@ const RewardsMoneyDashboard: React.FC = () => {
       revShareClaimOpen,
     ),
   );
+  // Behaviour both dashboards run: referral details, opt-in and bulk-link
+  // resumes, the not-supported sheet and the campaign outcome toasts.
+  useRewardsDashboardEffects();
+
   const isPushedScreen = navigation.getParent()?.getState()?.type !== 'tab';
+  // The persona decides which tabs exist. If the selected tab has left the
+  // list (roles changed while mounted; the navigator key does not remount it),
+  // show the first visible tab instead. Derived during render, with no effect.
+  const persona = moneyDashboardPersona(referralMe);
+  const visibleTabs: readonly RewardsMoneyTab[] =
+    persona === 'plain' ? PLAIN_TAB_ORDER : TAB_ORDER;
+  const currentTab: RewardsMoneyTab = visibleTabs.includes(activeTab)
+    ? activeTab
+    : visibleTabs[0];
+
   // The panels share this scroller. A tab press returns to the top so a
   // long Campaigns page cannot leave Earnings opened mid-list. Pressing
   // the tab that is already selected leaves the offset alone. scrollY is reset
   // with the list because a programmatic scroll does not always emit onScroll,
   // and the collapsing title reads that shared value.
   const selectTab = useCallback(
-    (index: number) => {
-      const nextTab = TAB_ORDER[index];
-      if (!nextTab || nextTab === activeTab) {
+    (key: RewardsMoneyTab) => {
+      if (key === currentTab) {
         return;
       }
       panelScrollRef.current?.scrollTo({ y: 0, animated: false });
       scrollY.value = 0;
-      setActiveTab(nextTab);
+      setActiveTab(key);
     },
-    [activeTab, scrollY],
+    [currentTab, scrollY],
+  );
+
+  // The tab bar reports the index of the tab it shows; map it to the key.
+  const onTabPress = useCallback(
+    (index: number) => {
+      const key = visibleTabs[index];
+      if (key) {
+        selectTab(key);
+      }
+    },
+    [visibleTabs, selectTab],
   );
 
   // The scroller's layout box includes the title overdraw, which the parent
@@ -297,43 +279,44 @@ const RewardsMoneyDashboard: React.FC = () => {
   ]);
 
   const tabs = useMemo<TabItem[]>(
-    () => [
-      {
-        key: 'waysToEarn',
-        label: localizedText?.overviewTab ?? '',
-        content: null,
-        testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB,
-        // The claim card lives on this tab, so the dot marks it.
-        endAccessory: showClaimDot ? (
-          // Absolute so the dot drops out of the tab layout and does not
-          // widen the underline. top-1 cancels the tab's py-1 so it sits on
-          // the label's top-right corner.
-          <Box
-            testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB_DOT}
-            className="absolute -right-1 top-1 size-1.5 flex-none rounded-full bg-success-default"
-          />
-        ) : undefined,
-      },
-      {
-        key: 'earnings',
-        label: localizedText?.earningsTab ?? '',
-        content: null,
-        testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB,
-      },
-      {
-        key: 'campaigns',
-        label: strings('rewards.campaigns_view.title'),
-        content: null,
-        testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB,
-      },
-      {
-        key: 'benefits',
-        label: strings('rewards.benefits.title'),
-        content: null,
-        testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB,
-      },
-    ],
-    [localizedText, showClaimDot],
+    () =>
+      [
+        {
+          key: 'waysToEarn',
+          label: localizedText?.overviewTab ?? '',
+          content: null,
+          testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB,
+          // The claim card lives on this tab, so the dot marks it.
+          endAccessory: showClaimDot ? (
+            // Absolute so the dot drops out of the tab layout and does not
+            // widen the underline. top-1 cancels the tab's py-1 so it sits on
+            // the label's top-right corner.
+            <Box
+              testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB_DOT}
+              className="absolute -right-1 top-1 size-1.5 flex-none rounded-full bg-success-default"
+            />
+          ) : undefined,
+        },
+        {
+          key: 'earnings',
+          label: localizedText?.earningsTab ?? '',
+          content: null,
+          testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB,
+        },
+        {
+          key: 'campaigns',
+          label: strings('rewards.campaigns_view.title'),
+          content: null,
+          testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB,
+        },
+        {
+          key: 'benefits',
+          label: strings('rewards.benefits.title'),
+          content: null,
+          testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB,
+        },
+      ].filter((tab) => visibleTabs.includes(tab.key as RewardsMoneyTab)),
+    [localizedText, showClaimDot, visibleTabs],
   );
 
   // Anyone with their own active, non-empty code can share it, referee or referrer.
@@ -344,34 +327,57 @@ const RewardsMoneyDashboard: React.FC = () => {
   const shareLabel =
     referralMe?.localized_text.shareCode ??
     strings('rewards.referral.actions.share_referral_link');
-  const headerEndAccessory =
-    !showShareCode && settingsDisabled ? null : (
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        className="shrink-0 gap-2"
-      >
-        {showShareCode ? (
-          <ShareCodeHeaderButton
-            isGlass={isGlassHeader}
-            label={shareLabel}
-            onPress={() => setIsShareOpen(true)}
-          />
-        ) : null}
-        {settingsDisabled ? null : (
-          <ButtonIconGlass
-            isCapsule={isGlassHeader}
-            iconName={IconName.Setting}
-            onPress={() =>
-              navigateToRewardsRoute(navigation, Routes.REWARDS_SETTINGS_VIEW)
-            }
-            size={ButtonIconSize.Md}
-            accessibilityLabel={strings('rewards.settings.title')}
-            testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON}
-          />
-        )}
-      </Box>
+  const isVipProgramEnabled = useSelector(selectVipProgramEnabled);
+  const isVipEnabled = useSelector(selectIsCurrentSubscriptionVipEnabled);
+  const isVipReferee = useSelector(selectIsVipReferee);
+  const hasAcceptedVipInvite = useSelector(
+    selectHasAcceptedVipInvite(subscriptionId),
+  );
+  const hasAcceptedVipRefereeInvite = useSelector(
+    selectHasAcceptedVipRefereeInvite(subscriptionId),
+  );
+  const showVip = isVipProgramEnabled && isVipEnabled;
+  const showVipReferee = isVipProgramEnabled && isVipReferee;
+  const handleTitlePress = useVipTitleUnlock({ subscriptionId, isVipEnabled });
+
+  const handleVipPress = useCallback(() => {
+    navigateToRewardsRoute(
+      navigation,
+      hasAcceptedVipInvite
+        ? Routes.REWARDS_VIP_VIEW
+        : Routes.REWARDS_VIP_SPLASH_VIEW,
     );
+  }, [hasAcceptedVipInvite, navigation]);
+
+  const handleVipRefereePress = useCallback(() => {
+    navigateToRewardsRoute(
+      navigation,
+      hasAcceptedVipRefereeInvite
+        ? Routes.REWARDS_VIP_REFEREE_VIEW
+        : Routes.REWARDS_VIP_REFEREE_SPLASH_VIEW,
+    );
+  }, [hasAcceptedVipRefereeInvite, navigation]);
+
+  const showSettings = !settingsDisabled;
+  const hasHeaderActions =
+    showShareCode || showSettings || showVip || showVipReferee;
+  // Without an action the title keeps its centred layout, so no end accessory.
+  const headerEndAccessory = hasHeaderActions ? (
+    <RewardsHeaderActions
+      isGlass={isGlassHeader}
+      showVipReferee={showVipReferee}
+      onVipRefereePress={handleVipRefereePress}
+      showVip={showVip}
+      onVipPress={handleVipPress}
+      showShare={showShareCode}
+      shareLabel={shareLabel}
+      onSharePress={() => setIsShareOpen(true)}
+      showSettings={showSettings}
+      onSettingsPress={() =>
+        navigateToRewardsRoute(navigation, Routes.REWARDS_SETTINGS_VIEW)
+      }
+    />
+  ) : null;
 
   const sessionSettledWithoutProfile = sessionHasNoProfile(
     identityReady,
@@ -466,7 +472,12 @@ const RewardsMoneyDashboard: React.FC = () => {
           scrollY={scrollY}
           titleSectionHeight={titleSectionHeightSv}
           title={strings('rewards.main_title')}
-          titleProps={{ accessibilityRole: 'header', numberOfLines: 1 }}
+          titleProps={{
+            accessibilityRole: 'header',
+            numberOfLines: 1,
+            onPress: handleTitlePress,
+            suppressHighlighting: true,
+          }}
           onBack={isPushedScreen ? navigation.goBack : undefined}
           // HeaderBase gives both accessory slots the wider one's width so the
           // title stays centered. That mirrored width, plus the Share code
@@ -506,14 +517,18 @@ const RewardsMoneyDashboard: React.FC = () => {
                     stableLayoutHeight(current, height),
                   );
                 }}
-                titleProps={{ accessibilityRole: 'header' }}
+                titleProps={{
+                  accessibilityRole: 'header',
+                  onPress: handleTitlePress,
+                  suppressHighlighting: true,
+                }}
               />
             </Animated.View>
             <Box testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.TABS}>
               <TabsBar
                 tabs={tabs}
-                activeIndex={TAB_ORDER.indexOf(activeTab)}
-                onTabPress={selectTab}
+                activeIndex={visibleTabs.indexOf(currentTab)}
+                onTabPress={onTabPress}
               />
             </Box>
             <Animated.ScrollView
@@ -540,33 +555,28 @@ const RewardsMoneyDashboard: React.FC = () => {
                   );
                 }}
               >
-                {activeTab === 'waysToEarn' ? (
+                {currentTab === 'waysToEarn' ? (
                   <Box
                     testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_BODY}
                   >
                     <WaysToEarnTab
                       profileId={profileId}
                       onOpenShareCode={() => setIsShareOpen(true)}
-                      onOpenCampaigns={() =>
-                        selectTab(TAB_ORDER.indexOf('campaigns'))
-                      }
+                      onOpenCampaigns={() => selectTab('campaigns')}
                     />
                   </Box>
                 ) : null}
-                {activeTab === 'earnings' ? (
+                {currentTab === 'earnings' ? (
                   <Box testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_BODY}>
-                    <EarningsTab
-                      profileId={profileId}
-                      persona={moneyDashboardPersona(referralMe)}
-                    />
+                    <EarningsTab profileId={profileId} persona={persona} />
                   </Box>
                 ) : null}
-                {activeTab === 'campaigns' ? (
+                {currentTab === 'campaigns' ? (
                   <Box testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY}>
                     {subscriptionPanel(<CampaignsTab />)}
                   </Box>
                 ) : null}
-                {activeTab === 'benefits' ? (
+                {currentTab === 'benefits' ? (
                   <Box testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_BODY}>
                     {subscriptionPanel(<BenefitsTab />)}
                   </Box>

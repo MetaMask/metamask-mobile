@@ -1,6 +1,5 @@
-import React, { useEffect, useCallback, useMemo, useRef } from 'react';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { runAfterInteractions } from '../utils/runAfterInteractions';
+import React, { useEffect, useCallback, useRef } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
 import {
@@ -40,20 +39,15 @@ import {
   selectHasAcceptedVipInvite,
   selectHasAcceptedVipRefereeInvite,
   selectIsVipReferee,
-  selectHideCurrentAccountNotOptedInBannerArray,
 } from '../../../../reducers/rewards/selectors';
 import {
   selectIsCurrentSubscriptionVipEnabled,
   selectRewardsSubscriptionId,
 } from '../../../../selectors/rewards';
 import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
-import { useRewardOptinSummary } from '../hooks/useRewardOptinSummary';
-import { useBulkLinkState } from '../hooks/useBulkLinkState';
-import { useResumePendingMasSeriesOptIn } from '../hooks/useMoneyAccountSweepstakesOptIn';
+import { useRewardsDashboardEffects } from '../hooks/useRewardsDashboardEffects';
+import { useVipTitleUnlock } from '../hooks/useVipTitleUnlock';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
-import { selectSelectedAccountGroup } from '../../../../selectors/multichainAccounts/accountTreeController';
-import { selectInternalAccountsByGroupId } from '../../../../selectors/multichainAccounts/accounts';
-import { isHardwareAccount } from '../../../../util/address';
 import { selectSessionProfileId } from '../../../../selectors/identity';
 import type { RootState } from '../../../../reducers';
 import {
@@ -64,13 +58,8 @@ import {
   RewardsDashboardKind,
   trackRewardsDashboardViewed,
 } from '../utils/rewardsDashboardViewedTracking';
-import { useReferralDetails } from '../hooks/useReferralDetails';
 import { navigateToRewardsRoute } from '../utils';
 import { useOpenSocialPostComposer } from '../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
-import {
-  hasShownNotSupportedSheet,
-  markNotSupportedSheetShown,
-} from '../utils/notSupportedSheetSession';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import CampaignsPreview from '../components/Campaigns/CampaignsPreview';
 import EarnRewardsPreview from '../components/EarnRewards/EarnRewardsPreview';
@@ -78,15 +67,7 @@ import BenefitsPreview from '../components/Benefits/BenefitsPreview.tsx';
 import RewardsOptInSection from '../components/Money/RewardsOptInSection';
 import { Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useOndoOutcomeToast } from '../hooks/useOndoOutcomeToast';
-import { usePerpsTradingCampaignEndedOutcomeToast } from '../hooks/usePerpsTradingCampaignEndedOutcomeToast';
-import { useGetPredictThePitchOutcomeToast } from '../hooks/useGetPredictThePitchOutcomeToast';
-import { useMoneyAccountSweepstakesOutcomeToast } from '../hooks/useMoneyAccountSweepstakesOutcomeToast';
 import VipIcon from '../../../../images/rewards/vip.svg';
-import Engine from '../../../../core/Engine';
-
-const VIP_UNLOCK_TAP_COUNT = 5;
-const VIP_UNLOCK_TAP_WINDOW_MS = 3000;
 
 function selectRewardsDashboardReferralMe(state: RootState) {
   const profileId = selectSessionProfileId(state);
@@ -116,151 +97,7 @@ const RewardsDashboard: React.FC = () => {
   const { createEventBuilder } = useAnalytics();
   const hasTrackedDashboardViewed = useRef(false);
 
-  useOndoOutcomeToast();
-  usePerpsTradingCampaignEndedOutcomeToast();
-  useGetPredictThePitchOutcomeToast();
-  useMoneyAccountSweepstakesOutcomeToast();
-
-  // Data hooks that populate Redux for the dashboard and its pushed sub-pages.
-  // The version guard and candidate-subscription fetch live one level up in
-  // RewardsHome (MainNavigator) so they also cover the onboarding entry path for
-  // non-enrolled users; only dashboard-specific hooks remain here.
-  useReferralDetails();
-
-  const hideCurrentAccountNotOptedInBannerMap = useSelector(
-    selectHideCurrentAccountNotOptedInBannerArray,
-  );
-  const selectedAccountGroup = useSelector(selectSelectedAccountGroup);
-  const hideCurrentAccountNotOptedInBanner = useMemo((): boolean => {
-    if (hideCurrentAccountNotOptedInBannerMap && selectedAccountGroup?.id) {
-      return (
-        hideCurrentAccountNotOptedInBannerMap.find(
-          (item) => item.accountGroupId === selectedAccountGroup?.id,
-        )?.hide || false
-      );
-    }
-    return false;
-  }, [selectedAccountGroup?.id, hideCurrentAccountNotOptedInBannerMap]);
-
-  const getAccountsByGroupId = useSelector(selectInternalAccountsByGroupId);
-
-  const {
-    currentAccountGroupPartiallySupported,
-    refresh: refreshOptInSummary,
-  } = useRewardOptinSummary();
-  const refreshOptInSummaryRef = useRef(refreshOptInSummary);
-  refreshOptInSummaryRef.current = refreshOptInSummary;
-  const skipNextOptInFocusRefresh = useRef(true);
-
-  // Use the bulk link state hook for resuming interrupted opt-in processes
-  const { wasInterrupted, isRunning, resumeBulkLink } = useBulkLinkState();
-
-  // Quietly finish incomplete Money Account Sweepstakes series opt-ins
-  useResumePendingMasSeriesOptIn();
-
-  // Auto-resume interrupted bulk link process when screen comes into focus.
-  // This handles the case where the app was closed during a bulk opt-in process.
-  // The saga is idempotent - it re-fetches opt-in status to skip already-linked accounts.
-  useFocusEffect(
-    useCallback(() => {
-      const handle = runAfterInteractions(() => {
-        if (wasInterrupted && !isRunning) {
-          resumeBulkLink();
-        }
-      });
-      return () => handle.cancel();
-    }, [wasInterrupted, isRunning, resumeBulkLink]),
-  );
-
-  // The opt-in summary fetches on mount. Later visits no longer remount the
-  // tab, so refresh when it is focused again, after the shell has painted.
-  useFocusEffect(
-    useCallback(() => {
-      if (skipNextOptInFocusRefresh.current) {
-        skipNextOptInFocusRefresh.current = false;
-        return undefined;
-      }
-      const handle = runAfterInteractions(() => {
-        void refreshOptInSummaryRef.current();
-      });
-      return () => handle.cancel();
-    }, []),
-  );
-
-  // Tell the user when the selected account group is entirely not supported
-  // (e.g. a hardware wallet account group). Shown once per account group per
-  // app session: closing the sheet refocuses the dashboard, and transient
-  // loading or error states must not bring it back.
-  useFocusEffect(
-    useCallback(() => {
-      const groupId = selectedAccountGroup?.id;
-      if (
-        currentAccountGroupPartiallySupported !== false ||
-        hideCurrentAccountNotOptedInBanner ||
-        !groupId ||
-        hasShownNotSupportedSheet(groupId)
-      ) {
-        return;
-      }
-      markNotSupportedSheetShown(groupId);
-
-      const hasHardwareAccounts = getAccountsByGroupId(groupId).some(
-        (account) => isHardwareAccount(account.address),
-      );
-
-      navigation.navigate(Routes.MODAL.REWARDS_INFO_SHEET_MODAL, {
-        title: strings(
-          'rewards.dashboard_modal_info.account_not_supported.title',
-        ),
-        description: hasHardwareAccounts
-          ? strings(
-              'rewards.dashboard_modal_info.account_not_supported.description_hardware',
-            )
-          : strings(
-              'rewards.dashboard_modal_info.account_not_supported.description_general',
-            ),
-      });
-    }, [
-      currentAccountGroupPartiallySupported,
-      hideCurrentAccountNotOptedInBanner,
-      selectedAccountGroup?.id,
-      getAccountsByGroupId,
-      navigation,
-    ]),
-  );
-
-  useEffect(() => {
-    if (!hasTrackedDashboardViewed.current) {
-      trackRewardsDashboardViewed(createEventBuilder, {
-        dashboard: RewardsDashboardKind.REWARDS,
-        hasSubscription: Boolean(subscriptionId),
-        referralMe,
-      });
-      hasTrackedDashboardViewed.current = true;
-    }
-  }, [createEventBuilder, referralMe, subscriptionId]);
-
-  // Hidden VIP unlock: 5 taps on the title within 3s, once per dashboard visit,
-  // only attempted when the user isn't already VIP. A non-null
-  // getVIPDashboard response means the backend considers them VIP-eligible,
-  // so we flip the cached subscription flag locally.
-  const vipUnlockTapCountRef = useRef(0);
-  const vipUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const vipUnlockTriggeredRef = useRef(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      vipUnlockTapCountRef.current = 0;
-      vipUnlockTriggeredRef.current = false;
-      return () => {
-        if (vipUnlockTimerRef.current) {
-          clearTimeout(vipUnlockTimerRef.current);
-          vipUnlockTimerRef.current = null;
-        }
-        vipUnlockTapCountRef.current = 0;
-      };
-    }, []),
-  );
+  useRewardsDashboardEffects();
 
   const isPushedScreen = navigation.getParent()?.getState()?.type !== 'tab';
   const { scrollY, titleSectionHeightSv, setTitleSectionHeight, onScroll } =
@@ -274,48 +111,18 @@ const RewardsDashboard: React.FC = () => {
     navigation.goBack();
   }, [navigation]);
 
-  const handleTitlePress = useCallback(() => {
-    if (isVipEnabled || vipUnlockTriggeredRef.current || !subscriptionId) {
-      return;
+  const handleTitlePress = useVipTitleUnlock({ subscriptionId, isVipEnabled });
+
+  useEffect(() => {
+    if (!hasTrackedDashboardViewed.current) {
+      trackRewardsDashboardViewed(createEventBuilder, {
+        dashboard: RewardsDashboardKind.REWARDS,
+        hasSubscription: Boolean(subscriptionId),
+        referralMe,
+      });
+      hasTrackedDashboardViewed.current = true;
     }
-
-    vipUnlockTapCountRef.current += 1;
-
-    if (vipUnlockTimerRef.current) {
-      clearTimeout(vipUnlockTimerRef.current);
-    }
-    vipUnlockTimerRef.current = setTimeout(() => {
-      vipUnlockTapCountRef.current = 0;
-      vipUnlockTimerRef.current = null;
-    }, VIP_UNLOCK_TAP_WINDOW_MS);
-
-    if (vipUnlockTapCountRef.current < VIP_UNLOCK_TAP_COUNT) {
-      return;
-    }
-
-    vipUnlockTriggeredRef.current = true;
-    vipUnlockTapCountRef.current = 0;
-    if (vipUnlockTimerRef.current) {
-      clearTimeout(vipUnlockTimerRef.current);
-      vipUnlockTimerRef.current = null;
-    }
-
-    void (async () => {
-      try {
-        // The controller flips `subscription.features.vip.enabled` as a side
-        // effect when the VIP dashboard fetch returns a non-null payload, so
-        // calling this is enough to update the icon visibility.
-        await Engine.controllerMessenger.call(
-          'RewardsController:getVIPDashboard',
-          subscriptionId,
-        );
-      } catch {
-        // Network/other error — leave the flag as-is. The easter-egg can be
-        // retried by re-entering the dashboard.
-        vipUnlockTriggeredRef.current = false;
-      }
-    })();
-  }, [isVipEnabled, subscriptionId]);
+  }, [createEventBuilder, referralMe, subscriptionId]);
 
   const handleVipPress = useCallback(() => {
     navigateToRewardsRoute(

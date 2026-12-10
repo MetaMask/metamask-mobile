@@ -479,17 +479,16 @@ const RewardsHome = () => {
   // have not joined, so fetching at this shared entry point keeps the tab from
   // waiting forever.
   useCandidateSubscriptionId();
-  // Same altitude, same reason: the Money referral persona decides which of the
-  // two homes this stack opens on, so it is resolved once here rather than by
-  // whichever screen happened to mount.
-  const { moneyEnabled, moneyReferralResolved, moneyPersona, navigatorKey } =
+  // Same altitude, same reason: with the Money flag on, the stack opens the
+  // Money dashboard once referral-me settles, whatever the persona, so it is
+  // resolved once here rather than by whichever screen happened to mount.
+  const { moneyEnabled, moneyReferralResolved, navigatorKey } =
     useRewardsMoneyTabRouting();
   // Tab time-to-content: tap Rewards → the points dashboard or the Money dashboard.
   useRewardsTabPerformance({
     isVersionBlocked,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
 
   // Shared with the time-to-content trace above, so the screen the tab opens on
@@ -500,10 +499,9 @@ const RewardsHome = () => {
     candidateSubscriptionId,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
-  // Both homes share this. A money persona never mounts RewardsDashboard, so a
-  // deeplink read only there would stay on the money home.
+  // Both homes share this. A deeplink read on only one of them would be lost
+  // when the stack opens the other, so the hook runs for either variant.
   useRewardsPendingDeeplink({
     enabled:
       tabContent.status === 'ready' &&
