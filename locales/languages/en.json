@@ -13587,6 +13587,7 @@
     "report_submitted": "Error report has been submitted."
   },
   "pay_with_modal": {
+    "balance_too_low": "Balance too low",
     "modal_title": "Select a token",
     "no_gas": "No native balance for gas",
     "not_supported": "Not supported",
