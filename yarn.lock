@@ -11357,9 +11357,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+<<<<<<< HEAD
 "@metamask/perps-controller@npm:^29.0.0":
   version: 29.0.0
   resolution: "@metamask/perps-controller@npm:29.0.0"
+=======
+"@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch":
+  version: 28.0.0
+  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch::version=28.0.0&hash=6ccc8a"
+>>>>>>> ded0eff3ddd (fix(perps): show aggregated-mode activity when a venue fails)
   dependencies:
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11371,7 +11377,11 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
+<<<<<<< HEAD
   checksum: 10/c55343851a64b47d1a3cc8a786bb68a9c5ccb558e5b2a955859047d7e635ace0d038c60f4b6c77617054883ed25f6cfadc7517cbe84c0fc04ce2ed05a54ff427
+=======
+  checksum: 10/7036f4914e6724e011cda311269af87ee7c5c1060a595929a4a19b1d2dbf35eba1bd2e82d3d28d44dd11c271071bb212424cdf95dc21a57227d5cedbd6afea84
+>>>>>>> ded0eff3ddd (fix(perps): show aggregated-mode activity when a venue fails)
   languageName: node
   linkType: hard
 

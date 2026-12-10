@@ -10,7 +10,9 @@ import {
 import type { CaipAccountId } from '@metamask/utils';
 import type { OrderFill } from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
+import { settleHistoryLegs } from '../../../../UI/Perps/utils/settleHistoryLegs';
 import { MINUTE } from '../../../../../constants/time';
+import { selectPerpsProvider } from '../../../../UI/Perps/selectors/perpsController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import { selectNonReplacedTransactions } from '../../../../../selectors/transactionController';
 import { areAddressesEqual } from '../../../../../util/address';
@@ -90,15 +92,20 @@ async function fetchPerpsActivityPage({
     };
   }
 
-  const [fills, orders, funding, userHistory] = await Promise.all([
-    controller.getOrderFills(
-      { accountId, aggregateByTime: false },
-      { forceRefresh: true },
-    ),
-    controller.getOrders({ accountId }, { forceRefresh: true }),
-    controller.getFunding({ accountId }, { forceRefresh: true }),
-    provider.getUserHistory({ accountId }),
-  ]);
+  // One failing leg (e.g. a venue's order history in aggregated mode) must
+  // not blank the whole list.
+  const { fills, orders, funding, userHistory } = await settleHistoryLegs(
+    {
+      fills: controller.getOrderFills(
+        { accountId, aggregateByTime: false },
+        { forceRefresh: true },
+      ),
+      orders: controller.getOrders({ accountId }, { forceRefresh: true }),
+      funding: controller.getFunding({ accountId }, { forceRefresh: true }),
+      userHistory: provider.getUserHistory({ accountId }),
+    },
+    'Perps activity',
+  );
 
   const orderMap = new Map(orders.map((order) => [order.orderId, order]));
   const fillSizeByOrderId = new Map<string, BigNumber>();
@@ -180,8 +187,11 @@ export function usePerpsActivityQuery(
   enabled: boolean,
   { fillDisplay = 'aggregated' }: UsePerpsActivityQueryOptions = {},
 ) {
+  const activeProvider = useSelector(selectPerpsProvider);
   const query = useInfiniteQuery({
-    queryKey: ['perpsActivity', accountId ?? null],
+    // Provider mode is part of the key so switching between aggregated and a
+    // single venue never shows the other mode's cached rows.
+    queryKey: ['perpsActivity', accountId ?? null, activeProvider ?? null],
     queryFn: ({ pageParam }: { pageParam: number | undefined }) =>
       fetchPerpsActivityPage({ accountId, cursor: pageParam }),
     initialPageParam: undefined as number | undefined,
