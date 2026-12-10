@@ -59,9 +59,11 @@ const buildNumber = readNativeBuildNumber();
 const buildType = process.env.METAMASK_BUILD_TYPE;
 const environment = process.env.METAMASK_ENVIRONMENT;
 const configuration = process.env.CONFIGURATION;
-// Set by builds.yml for side-by-side packaging (main-beta-rc → 'beta'); unset for every other build
-const isBetaVariant = process.env.MM_APP_VARIANT === 'beta';
-const artifactBuildType = isBetaVariant ? `${buildType}-beta` : buildType;
+// Set by builds.yml for the side-by-side MetaMask Internal app (*-internal builds); unset for every other build
+const isInternalVariant = process.env.MM_APP_VARIANT === 'internal';
+const artifactBuildType = isInternalVariant
+  ? `${buildType}-internal`
+  : buildType;
 
 if (!buildType || !environment) {
   console.error(
@@ -108,7 +110,7 @@ function renameAndroid() {
   let appFlavor;
   switch (buildType) {
     case 'main':
-      appFlavor = isBetaVariant ? 'beta' : 'prod';
+      appFlavor = isInternalVariant ? 'internal' : 'prod';
       break;
     case 'flask':
       appFlavor = 'flask';
@@ -242,12 +244,12 @@ function renameIos() {
       process.exit(1);
   }
 
-  // The beta variant is the MetaMask target archived through the MetaMask-Beta scheme
-  // with the Release-Beta configuration (see scripts/build.sh buildIos).
-  const archiveName = isBetaVariant ? 'MetaMask-Beta' : appName;
+  // The internal variant is the MetaMask target archived through the MetaMask-Internal scheme
+  // with the Release-Internal configuration (see scripts/build.sh buildIos).
+  const archiveName = isInternalVariant ? 'MetaMask-Internal' : appName;
   const iosConfiguration =
-    isBetaVariant && configuration !== 'Debug'
-      ? 'Release-Beta'
+    isInternalVariant && configuration !== 'Debug'
+      ? 'Release-Internal'
       : configuration || 'Release';
 
   const baseSuffix = `-${environment}-${artifactBuildType}-${appVersion}-${buildNumber}`;

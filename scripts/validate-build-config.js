@@ -24,6 +24,73 @@ const ENV_KEYS_ALLOWED_EMPTY = new Set([
   'BRIDGE_USE_CUSTOM_BASE_URL',
 ]);
 
+// MM_APP_VARIANT values build.sh and rename-artifacts.js know how to package.
+const APP_VARIANTS = new Set(['internal']);
+// build.yml selects the MetaMask Internal Firebase iOS app by this build-name suffix.
+const INTERNAL_BUILD_SUFFIX = '-internal';
+
+// Environments in the `distribution` section and the apps they can upload to.
+const DISTRIBUTION_ENVIRONMENTS = ['rc', 'exp', 'dev', 'beta'];
+const DISTRIBUTION_APPS = new Set(['main', 'internal']);
+
+function validateAppVariant(name, build, errors) {
+  const variant = build.env?.MM_APP_VARIANT;
+  const isInternalName = name.endsWith(INTERNAL_BUILD_SUFFIX);
+
+  if (variant === undefined) {
+    if (isInternalName) {
+      errors.push(`${name}: builds named *${INTERNAL_BUILD_SUFFIX} must set env.MM_APP_VARIANT: 'internal'`);
+    }
+    return;
+  }
+  if (!APP_VARIANTS.has(variant)) {
+    errors.push(`${name}: unknown env.MM_APP_VARIANT '${variant}' (expected: ${[...APP_VARIANTS].join(', ')})`);
+  }
+  if (!isInternalName) {
+    errors.push(`${name}: builds that set env.MM_APP_VARIANT must be named *${INTERNAL_BUILD_SUFFIX}`);
+  }
+  if (build.env?.METAMASK_BUILD_TYPE !== 'main') {
+    errors.push(`${name}: env.MM_APP_VARIANT is only supported for METAMASK_BUILD_TYPE 'main'`);
+  }
+}
+
+function validateDistribution(config, errors) {
+  const { distribution } = config;
+  if (!distribution || typeof distribution !== 'object' || Array.isArray(distribution)) {
+    errors.push('distribution: must map each environment to the apps it uploads to');
+    return;
+  }
+
+  for (const environment of Object.keys(distribution)) {
+    if (!DISTRIBUTION_ENVIRONMENTS.includes(environment)) {
+      errors.push(`distribution.${environment}: unknown environment (expected: ${DISTRIBUTION_ENVIRONMENTS.join(', ')})`);
+    }
+  }
+
+  for (const environment of DISTRIBUTION_ENVIRONMENTS) {
+    const apps = distribution[environment];
+    const key = `distribution.${environment}`;
+    if (!Array.isArray(apps) || apps.length === 0) {
+      errors.push(`${key}: must list at least one app (${[...DISTRIBUTION_APPS].join(', ')})`);
+      continue;
+    }
+    apps
+      .filter((app) => !DISTRIBUTION_APPS.has(app))
+      .forEach((app) => errors.push(`${key}: unknown app '${app}'`));
+    if (new Set(apps).size !== apps.length) {
+      errors.push(`${key}: lists an app more than once`);
+    }
+    // Callers always build and upload the main app; skipping it is Phase 1 of the rollout.
+    if (!apps.includes('main')) {
+      errors.push(`${key}: must include main until CI supports skipping main uploads`);
+    }
+    const internalBuild = `main-${environment}${INTERNAL_BUILD_SUFFIX}`;
+    if (apps.includes('internal') && !config.builds[internalBuild]) {
+      errors.push(`${key}: uploads to internal but builds.${internalBuild} does not exist`);
+    }
+  }
+}
+
 function validate() {
   if (!fs.existsSync(BUILDS_PATH)) {
     console.error('❌ builds.yml not found');
@@ -75,7 +142,11 @@ function validate() {
         issues.forEach((issue) => errors.push(issue.message));
       }
     }
+
+    validateAppVariant(name, build, errors);
   });
+
+  validateDistribution(config, errors);
 
   if (errors.length > 0) {
     console.error('❌ Validation errors:');

@@ -96,13 +96,16 @@ on:
         options:
           - main-beta
           - main-rc
-          - main-beta-rc
           - main-test
           - main-e2e
           - main-exp
           - main-dev
           - main-dev-testflight
           - main-dev-expo
+          - main-rc-internal
+          - main-exp-internal
+          - main-beta-internal
+          - main-dev-internal
           - flask-prod
           - flask-test
           - flask-e2e
@@ -654,8 +657,8 @@ jobs:
           # build-android-upload-to-testmu.yml; keep them in sync.
           MM_SENTRY_AUTH_TOKEN: ${{ secrets.MM_SENTRY_AUTH_TOKEN }}
           MM_SENTRY_DSN: ${{ secrets.MM_SENTRY_DSN }}
-          # The side-by-side beta app (io.metamask.MetaMask-Beta) is a separate Firebase iOS app.
-          GOOGLE_SERVICES_B64_IOS: ${{ inputs.build_name == 'main-beta-rc' && secrets.GOOGLE_SERVICES_B64_IOS_BETA || secrets.GOOGLE_SERVICES_B64_IOS }}
+          # MetaMask Internal (io.metamask.MetaMask-Internal, *-internal builds) is a separate Firebase iOS app.
+          GOOGLE_SERVICES_B64_IOS: ${{ endsWith(inputs.build_name, '-internal') && secrets.GOOGLE_SERVICES_B64_IOS_INTERNAL || secrets.GOOGLE_SERVICES_B64_IOS }}
           GOOGLE_SERVICES_B64_ANDROID: ${{ secrets.GOOGLE_SERVICES_B64_ANDROID }}
           MM_INFURA_PROJECT_ID: ${{ secrets.MM_INFURA_PROJECT_ID }}
           WALLET_CONNECT_PROJECT_ID: ${{ secrets.WALLET_CONNECT_PROJECT_ID }}
@@ -754,14 +757,14 @@ jobs:
             SCRIPT_NAME="build:${{ matrix.platform }}:${SCRIPT_BASE//-/:}"
             yarn "$SCRIPT_NAME"
 
-      # Skipped for the side-by-side beta app (MM_APP_VARIANT=beta): it builds betaRelease, not prodRelease.
+      # Skipped for MetaMask Internal (MM_APP_VARIANT=internal): it builds internalRelease, not prodRelease.
       - name: Android Play Store lint and bundle validation (prodRelease, non-blocking)
         if: >-
           success() &&
           matrix.platform == 'android' &&
           env.CONFIGURATION != 'Debug' &&
           env.METAMASK_BUILD_TYPE == 'main' &&
-          env.MM_APP_VARIANT != 'beta'
+          env.MM_APP_VARIANT == ''
         env:
           SENTRY_DISABLE_AUTO_UPLOAD: true
         run: node scripts/android-play-store-check-slack.mjs

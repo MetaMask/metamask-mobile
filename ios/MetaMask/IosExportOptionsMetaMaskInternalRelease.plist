@@ -4,8 +4,8 @@
   <dict>
     <key>provisioningProfiles</key>
     <dict>
-      <key>io.metamask.MetaMask-Beta</key>
-      <string>Bitrise AppStore io.metamask.MetaMask-Beta</string>
+      <key>io.metamask.MetaMask-Internal</key>
+      <string>Bitrise AppStore io.metamask.MetaMask-Internal</string>
     </dict>
     <key>uploadSymbols</key>
     <true/>

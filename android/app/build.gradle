@@ -355,12 +355,21 @@ android {
                 signingConfig signingConfigs.mainProd
             }
           }
-          // Side-by-side beta app (builds.yml main-beta-rc, MM_APP_VARIANT=beta); same code as prod
-          beta {
+          // Side-by-side MetaMask Internal app (builds.yml *-internal builds, MM_APP_VARIANT=internal).
+          // Same code as prod; signs with the keystore of the environment's prod build.
+          internal {
             dimension "version"
             applicationId "io.metamask"
-            applicationIdSuffix ".beta"
-            signingConfig signingConfigs.mainRc
+            applicationIdSuffix ".internal"
+            def env = System.getenv("METAMASK_ENVIRONMENT")
+
+            if (env == 'exp') {
+                signingConfig signingConfigs.mainExp
+            } else if (env == 'beta') {
+                signingConfig signingConfigs.mainBeta
+            } else {
+                signingConfig signingConfigs.mainRc
+            }
           }
           flask {
             dimension "version"

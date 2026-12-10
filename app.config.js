@@ -23,19 +23,20 @@ const CODE_SIGNING_KEYIDS = {
 };
 
 const IS_FLASK = process.env.METAMASK_BUILD_TYPE === 'flask';
-// MM_APP_VARIANT=beta is the side-by-side main-beta-rc app (see builds.yml)
-const IS_BETA_VARIANT = !IS_FLASK && process.env.MM_APP_VARIANT === 'beta';
+// MM_APP_VARIANT=internal is the side-by-side MetaMask Internal app (builds.yml *-internal builds)
+const IS_INTERNAL_VARIANT =
+  !IS_FLASK && process.env.MM_APP_VARIANT === 'internal';
 
 const ANDROID_PACKAGE = IS_FLASK
   ? 'io.metamask.flask'
-  : IS_BETA_VARIANT
-    ? 'io.metamask.beta'
+  : IS_INTERNAL_VARIANT
+    ? 'io.metamask.internal'
     : 'io.metamask';
 
 const IOS_BUNDLE_IDENTIFIER = IS_FLASK
   ? 'io.metamask.MetaMask-Flask'
-  : IS_BETA_VARIANT
-    ? 'io.metamask.MetaMask-Beta'
+  : IS_INTERNAL_VARIANT
+    ? 'io.metamask.MetaMask-Internal'
     : 'io.metamask.MetaMask';
 
 module.exports = {

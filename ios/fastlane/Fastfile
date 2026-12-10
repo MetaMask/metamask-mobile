@@ -87,7 +87,7 @@ platform :ios do
     UI.message("Uploading IPA to TestFlight: #{ipa_path}")
 
     # The Appfile app_identifier (io.metamask.MetaMask) would otherwise win over the IPA's own
-    # bundle id, uploading side-by-side apps (io.metamask.MetaMask-Beta) to the wrong App Store Connect app.
+    # bundle id, uploading side-by-side apps (io.metamask.MetaMask-Internal) to the wrong App Store Connect app.
     app_identifier = FastlaneCore::IpaFileAnalyser.fetch_app_identifier(ipa_path)
     if app_identifier.nil? || app_identifier.to_s.strip.empty?
       UI.user_error!("Could not read CFBundleIdentifier from IPA: #{ipa_path}")

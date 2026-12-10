@@ -167,7 +167,7 @@
 		683865D794CE6007E46CAD3A /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-MetaMask/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		6E7939D848B5467AA6602966 /* Inter-MediumItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-MediumItalic.ttf"; path = "../app/fonts/Inter-MediumItalic.ttf"; sourceTree = "<group>"; };
 		7D2A2666F9BADDF2418B01A1 /* Pods-MetaMask.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MetaMask.release.xcconfig"; path = "Target Support Files/Pods-MetaMask/Pods-MetaMask.release.xcconfig"; sourceTree = "<group>"; };
-		88179ADA877493E917281B0A /* Pods-MetaMask.release-beta.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MetaMask.release-beta.xcconfig"; path = "Target Support Files/Pods-MetaMask/Pods-MetaMask.release-beta.xcconfig"; sourceTree = "<group>"; };
+		88179ADA877493E917281B0A /* Pods-MetaMask.release-internal.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MetaMask.release-internal.xcconfig"; path = "Target Support Files/Pods-MetaMask/Pods-MetaMask.release-internal.xcconfig"; sourceTree = "<group>"; };
 		7FF1597C0ACA4902B86140B2 /* Zocial.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = Zocial.ttf; path = "../node_modules/react-native-vector-icons/Fonts/Zocial.ttf"; sourceTree = "<group>"; };
 		8E369AC13A2049B6B21E5120 /* libRCTSearchApi.a */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = archive.ar; path = libRCTSearchApi.a; sourceTree = "<group>"; };
 		8EB256CB3A1A7A1D942A95F6 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-MetaMask-Flask/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
@@ -199,7 +199,7 @@
 		F0B2A3E101000001000000A0 /* BrazeHelper.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MetaMask/BrazeHelper.mm; sourceTree = "<group>"; };
 		B8D4F02C5E3A49B1C7F26D99 /* GrotzecCond-Bold.otf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "GrotzecCond-Bold.otf"; path = "../app/fonts/GrotzecCond/GrotzecCond-Bold.otf"; sourceTree = "<group>"; };
 		F1CCBB0591B4D16C1710A05D /* Pods-MetaMask-Flask.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MetaMask-Flask.release.xcconfig"; path = "Target Support Files/Pods-MetaMask-Flask/Pods-MetaMask-Flask.release.xcconfig"; sourceTree = "<group>"; };
-		633FF2B294064913501BC129 /* Pods-MetaMask-Flask.release-beta.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MetaMask-Flask.release-beta.xcconfig"; path = "Target Support Files/Pods-MetaMask-Flask/Pods-MetaMask-Flask.release-beta.xcconfig"; sourceTree = "<group>"; };
+		633FF2B294064913501BC129 /* Pods-MetaMask-Flask.release-internal.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MetaMask-Flask.release-internal.xcconfig"; path = "Target Support Files/Pods-MetaMask-Flask/Pods-MetaMask-Flask.release-internal.xcconfig"; sourceTree = "<group>"; };
 		F562CA6B28AA4A67AA29B61C /* MaterialIcons.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = MaterialIcons.ttf; path = "../node_modules/react-native-vector-icons/Fonts/MaterialIcons.ttf"; sourceTree = "<group>"; };
 		F961A36A28105CF9007442B5 /* LinkPresentation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = LinkPresentation.framework; path = System/Library/Frameworks/LinkPresentation.framework; sourceTree = SDKROOT; };
 		F9DFF7AC557B46B6BEFAA1C1 /* libRNShakeEvent.a */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = archive.ar; path = libRNShakeEvent.a; sourceTree = "<group>"; };
@@ -427,8 +427,8 @@
 				7D2A2666F9BADDF2418B01A1 /* Pods-MetaMask.release.xcconfig */,
 				91B348F39D8AD3220320E89D /* Pods-MetaMask-Flask.debug.xcconfig */,
 				F1CCBB0591B4D16C1710A05D /* Pods-MetaMask-Flask.release.xcconfig */,
-				88179ADA877493E917281B0A /* Pods-MetaMask.release-beta.xcconfig */,
-				633FF2B294064913501BC129 /* Pods-MetaMask-Flask.release-beta.xcconfig */,
+				88179ADA877493E917281B0A /* Pods-MetaMask.release-internal.xcconfig */,
+				633FF2B294064913501BC129 /* Pods-MetaMask-Flask.release-internal.xcconfig */,
 			);
 			path = Pods;
 			sourceTree = "<group>";
@@ -1126,14 +1126,14 @@
 			};
 			name = Release;
 		};
-		61BAD5958F5A6C5D578C9A47 /* Release-Beta */ = {
+		61BAD5958F5A6C5D578C9A47 /* Release-Internal */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 88179ADA877493E917281B0A /* Pods-MetaMask.release-beta.xcconfig */;
+			baseConfigurationReference = 88179ADA877493E917281B0A /* Pods-MetaMask.release-internal.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_OPTIMIZATION = time;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = MetaMask/MetaMaskBeta.entitlements;
+				CODE_SIGN_ENTITLEMENTS = MetaMask/MetaMaskInternal.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Distribution";
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 4823;
@@ -1172,7 +1172,7 @@
 				);
 				LLVM_LTO = YES;
 				MARKETING_VERSION = 8.25.0;
-				MM_APP_DISPLAY_NAME = "MetaMask Beta";
+				MM_APP_DISPLAY_NAME = "MetaMask Internal";
 				ONLY_ACTIVE_ARCH = NO;
 				OTHER_CFLAGS = "$(inherited)";
 				OTHER_LDFLAGS = (
@@ -1181,16 +1181,16 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = "io.metamask.MetaMask-Beta";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.metamask.MetaMask-Internal";
 				PRODUCT_NAME = MetaMask;
-				PROVISIONING_PROFILE_SPECIFIER = "Bitrise AppStore io.metamask.MetaMask-Beta";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Bitrise AppStore io.metamask.MetaMask-Beta";
+				PROVISIONING_PROFILE_SPECIFIER = "Bitrise AppStore io.metamask.MetaMask-Internal";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Bitrise AppStore io.metamask.MetaMask-Internal";
 				SWIFT_OBJC_BRIDGING_HEADER = "MetaMask-Bridging-Header.h";
 				SWIFT_PRECOMPILE_BRIDGING_HEADER = NO;
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
-			name = "Release-Beta";
+			name = "Release-Internal";
 		};
 		2EF282902B0FF86900D7B4B1 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1324,9 +1324,9 @@
 			};
 			name = Release;
 		};
-		AAAA806DA1D5DC98E8D3DBFC /* Release-Beta */ = {
+		AAAA806DA1D5DC98E8D3DBFC /* Release-Internal */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 633FF2B294064913501BC129 /* Pods-MetaMask-Flask.release-beta.xcconfig */;
+			baseConfigurationReference = 633FF2B294064913501BC129 /* Pods-MetaMask-Flask.release-internal.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Flask";
 				ASSETCATALOG_COMPILER_OPTIMIZATION = time;
@@ -1386,7 +1386,7 @@
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
-			name = "Release-Beta";
+			name = "Release-Internal";
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1502,7 +1502,7 @@
 			};
 			name = Release;
 		};
-		2B5C418C4BB6E26CF0832629 /* Release-Beta */ = {
+		2B5C418C4BB6E26CF0832629 /* Release-Internal */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -1554,7 +1554,7 @@
 				USE_HERMES = true;
 				VALIDATE_PRODUCT = YES;
 			};
-			name = "Release-Beta";
+			name = "Release-Internal";
 		};
 /* End XCBuildConfiguration section */
 
@@ -1564,7 +1564,7 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
-				61BAD5958F5A6C5D578C9A47 /* Release-Beta */,
+				61BAD5958F5A6C5D578C9A47 /* Release-Internal */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -1574,7 +1574,7 @@
 			buildConfigurations = (
 				2EF282902B0FF86900D7B4B1 /* Debug */,
 				2EF282912B0FF86900D7B4B1 /* Release */,
-				AAAA806DA1D5DC98E8D3DBFC /* Release-Beta */,
+				AAAA806DA1D5DC98E8D3DBFC /* Release-Internal */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -1584,7 +1584,7 @@
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,
 				83CBBA211A601CBA00E9B192 /* Release */,
-				2B5C418C4BB6E26CF0832629 /* Release-Beta */,
+				2B5C418C4BB6E26CF0832629 /* Release-Internal */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -268,10 +268,18 @@ prebuild_android(){
 	fi
 }
 
-# The beta app variant (main-beta-rc) has no local debug variant; it is built in CI only
-rejectLocalAppVariant(){
-	if [ -n "$MM_APP_VARIANT" ] ; then
+# MM_APP_VARIANT=internal packages the MetaMask Internal app (builds.yml *-internal builds).
+# It has no local debug variant, so it is built in CI only.
+checkAppVariant(){
+	if [ -z "$MM_APP_VARIANT" ] ; then
+		return
+	fi
+	if [ "$IS_LOCAL" = true ] ; then
 		printError "MM_APP_VARIANT '${MM_APP_VARIANT}' is CI-only. Unset it for local builds."
+		exit 1
+	fi
+	if [ "$MM_APP_VARIANT" != "internal" ] ; then
+		printError "MM_APP_VARIANT '${MM_APP_VARIANT}' is not recognized! Only internal is supported"
 		exit 1
 	fi
 }
@@ -303,22 +311,22 @@ buildIosFlaskLocal(){
 }
 
 # Generates the iOS binary for the given scheme and configuration
-# Optional second argument overrides CONFIGURATION (e.g. Release-Beta for the MetaMask-Beta scheme)
+# Optional second argument overrides CONFIGURATION (e.g. Release-Internal for the MetaMask-Internal scheme)
 generateIosBinary() {
 	scheme="$1"
 	configuration="${2:-${CONFIGURATION:-"Release"}}"
 
 	# Check if configuration is valid
-	if [ "$configuration" != "Debug" ] && [ "$configuration" != "Release" ] && [ "$configuration" != "Release-Beta" ] ; then
+	if [ "$configuration" != "Debug" ] && [ "$configuration" != "Release" ] && [ "$configuration" != "Release-Internal" ] ; then
 		# Configuration is not recognized
-		echo "Configuration $configuration is not recognized! Only Debug, Release, and Release-Beta are supported"
+		echo "Configuration $configuration is not recognized! Only Debug, Release, and Release-Internal are supported"
 		exit 1
 	fi
 
 	# Check if scheme is valid
-	if [ "$scheme" != "MetaMask" ] && [ "$scheme" != "MetaMask-Flask" ] && [ "$scheme" != "MetaMask-Beta" ] ; then
+	if [ "$scheme" != "MetaMask" ] && [ "$scheme" != "MetaMask-Flask" ] && [ "$scheme" != "MetaMask-Internal" ] ; then
 		# Scheme is not recognized
-		echo "Scheme $scheme is not recognized! Only MetaMask, MetaMask-Flask, and MetaMask-Beta are supported"
+		echo "Scheme $scheme is not recognized! Only MetaMask, MetaMask-Flask, and MetaMask-Internal are supported"
 		exit 1
 	fi
 
@@ -337,12 +345,12 @@ generateIosBinary() {
 		else
 			exportOptionsPlist="MetaMask/IosExportOptionsMetaMaskFlaskRelease.plist"
 		fi
-	elif [ "$scheme" = "MetaMask-Beta" ] ; then
+	elif [ "$scheme" = "MetaMask-Internal" ] ; then
 		if [ "$profile" = "development" ] ; then
-			echo "PROFILE=development is not supported for MetaMask-Beta; only App Store (TestFlight) signing is configured"
+			echo "PROFILE=development is not supported for MetaMask-Internal; only App Store (TestFlight) signing is configured"
 			exit 1
 		fi
-		exportOptionsPlist="MetaMask/IosExportOptionsMetaMaskBetaRelease.plist"
+		exportOptionsPlist="MetaMask/IosExportOptionsMetaMaskInternalRelease.plist"
 	fi
 
 	echo "exportOptionsPlist: $exportOptionsPlist"
@@ -414,9 +422,9 @@ generateAndroidBinary() {
 	fi
 
 	# Check if flavor is valid
-	if [ "$flavor" != "Prod" ] && [ "$flavor" != "Flask" ] && [ "$flavor" != "Beta" ] ; then
+	if [ "$flavor" != "Prod" ] && [ "$flavor" != "Flask" ] && [ "$flavor" != "Internal" ] ; then
 		# Flavor is not recognized
-		echo "Flavor $flavor is not recognized! Only Prod, Flask, Beta are supported"
+		echo "Flavor $flavor is not recognized! Only Prod, Flask, Internal are supported"
 		exit 1
 	fi
 
@@ -662,8 +670,8 @@ buildExpoUpdate() {
 buildAndroid() {
 	echo "Build Android $METAMASK_BUILD_TYPE started..."
 	if [ "$METAMASK_BUILD_TYPE" == "main" ] ; then
+		checkAppVariant
 		if [ "$IS_LOCAL" = true ] ; then
-			rejectLocalAppVariant
 			buildAndroidMainLocal
 		else
 			# Prepare Android dependencies
@@ -671,8 +679,8 @@ buildAndroid() {
 			# Go to android directory
 			cd android
 			# Generate Android binary
-			if [ "$MM_APP_VARIANT" = "beta" ] ; then
-				generateAndroidBinary "Beta"
+			if [ "$MM_APP_VARIANT" = "internal" ] ; then
+				generateAndroidBinary "Internal"
 			else
 				generateAndroidBinary "Prod"
 			fi
@@ -697,8 +705,8 @@ buildAndroid() {
 buildIos() {
 	echo "Build iOS $METAMASK_BUILD_TYPE started..."
 	if [ "$METAMASK_BUILD_TYPE" == "main" ] ; then
+		checkAppVariant
 		if [ "$IS_LOCAL" = true ] ; then
-			rejectLocalAppVariant
 			buildIosMainLocal
 		else
 			# Prepare iOS dependencies
@@ -706,8 +714,8 @@ buildIos() {
 			# Go to ios directory
 			cd ios
 			# Generate iOS binary
-			if [ "$MM_APP_VARIANT" = "beta" ] ; then
-				generateIosBinary "MetaMask-Beta" "Release-Beta"
+			if [ "$MM_APP_VARIANT" = "internal" ] ; then
+				generateIosBinary "MetaMask-Internal" "Release-Internal"
 			else
 				generateIosBinary "MetaMask"
 			fi

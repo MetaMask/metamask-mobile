@@ -9,6 +9,7 @@
 #   - env: sets environment variables directly (servers, build config, etc.)
 #   - signing: (optional) AWS role + secret for code signing (omit for dev/simulator builds)
 #   - script_name: (optional) yarn script base name override (defaults to the build key name)
+#   - distribution (top level): which app each environment's builds upload to
 #
 # Secrets are not listed here. Each workflow step that bundles the app maps the GitHub
 # Secrets it needs in its own `env:` (build.yml, eas-update-platform.yml,
@@ -125,7 +126,8 @@ _main_dev_env: &main_dev_env
 
 # Signing config (AWS Secrets Manager) - omit for dev/simulator builds
 # android_keystore_path: filename in android/keystores/ (build.gradle expects fixed paths)
-# GH Environments vs AWS: build-production=prod signer; build-rc & build-beta=rc signer (main-beta-rc: rc role, beta-rc secret); build-uat/build-e2e/build-exp=uat signer; build-flask-prod=flask prod; build-flask-uat/build-flask-e2e=flask uat
+# GH Environments vs AWS: build-production=prod signer; build-rc & build-beta=rc signer; build-uat/build-e2e/build-exp=uat signer; build-flask-prod=flask prod; build-flask-uat/build-flask-e2e=flask uat
+# MetaMask Internal (*-internal builds) uses the same role as the build it mirrors, with an internal-app secret
 _signing_prod: &signing_prod
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-prod-signer'
   aws_secret: 'metamask-mobile-main-prod-signer-v2'
@@ -134,14 +136,19 @@ _signing_rc: &signing_rc
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-rc-signer'
   aws_secret: 'metamask-mobile-main-rc-signer'
   android_keystore_path: 'rc.keystore'
-# Same RC certificate and keystore as signing_rc; IOS_SIGNING_PROFILE is the io.metamask.MetaMask-Beta App Store profile
-_signing_beta_rc: &signing_beta_rc
+# Same certificate and keystore as signing_rc; IOS_SIGNING_PROFILE is the io.metamask.MetaMask-Internal App Store profile
+_signing_internal_rc: &signing_internal_rc
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-rc-signer'
-  aws_secret: 'metamask-mobile-beta-rc-signer'
+  aws_secret: 'metamask-mobile-internal-rc-signer'
   android_keystore_path: 'rc.keystore'
 _signing_uat: &signing_uat
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
   aws_secret: 'metamask-mobile-main-uat-signer'
+  android_keystore_path: 'internalRelease.keystore'
+# Same certificate and keystore as signing_uat; IOS_SIGNING_PROFILE is the io.metamask.MetaMask-Internal App Store profile
+_signing_internal_uat: &signing_internal_uat
+  aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
+  aws_secret: 'metamask-mobile-internal-uat-signer'
   android_keystore_path: 'internalRelease.keystore'
 _signing_flask_prod: &signing_flask_prod
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-prod-signer'
@@ -155,6 +162,32 @@ _signing_flask_uat: &signing_flask_uat
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
   aws_secret: 'metamask-mobile-flask-uat-signer'
   android_keystore_path: 'flask-uat.keystore'
+
+# =============================================================================
+# App distribution
+# =============================================================================
+# Which app each environment's builds are uploaded to:
+#   main:     MetaMask (io.metamask.MetaMask / io.metamask)
+#   internal: MetaMask Internal (io.metamask.MetaMask-Internal / io.metamask.internal),
+#             installs next to MetaMask; built from main-<environment>-internal
+# When an environment lists both, CI builds both apps in parallel with the same build
+# number (nightly-build.yml, runway-rc-builds.yml, build-and-upload-to-testflight.yml).
+# CI reads this map at the branch being built (resolve-app-distribution.yml), so branches
+# cut before a change keep their own distribution. A manual build-and-upload-to-testflight.yml
+# run can override it with its `app` input. Production ships to main only and is not listed.
+#
+# Rollout (MCRM-168):
+#   Setup:   rc, exp, dev, beta: [main]. Internal stays off until its App Store Connect app,
+#            signing secrets and Firebase apps exist.
+#   Phase 0: rc, exp, dev, beta: [main, internal]
+#   Phase 1: rc: [main]; exp, dev, beta: [internal]
+#   Phase 2: rc, exp, dev, beta: [internal]; main ships production only
+# validate-build-config.js rejects a list without main until CI can skip main uploads (Phase 1).
+distribution:
+  rc: [main]
+  exp: [main]
+  dev: [main]
+  beta: [main]
 
 # =============================================================================
 # Build Configurations
@@ -180,7 +213,7 @@ builds:
   main-beta:
     github_environment: build-beta
     signing: *signing_rc
-    env:
+    env: &main_beta_env
       <<: *public_envs
       METAMASK_ENVIRONMENT: 'beta'
       METAMASK_BUILD_TYPE: 'main'
@@ -189,23 +222,10 @@ builds:
   main-rc:
     github_environment: build-rc
     signing: *signing_rc
-    env:
+    env: &main_rc_env
       <<: *public_envs
       METAMASK_ENVIRONMENT: 'rc'
       METAMASK_BUILD_TYPE: 'main'
-
-  # Same app as main-rc, installed beside production as io.metamask.MetaMask-Beta (iOS)
-  # and io.metamask.beta (Android). MM_APP_VARIANT only selects native packaging in
-  # build.sh / rename-artifacts.js; the JS bundle is identical to main-rc.
-  main-beta-rc:
-    script_name: main-rc
-    github_environment: build-rc
-    signing: *signing_beta_rc
-    env:
-      <<: *public_envs
-      METAMASK_ENVIRONMENT: 'rc'
-      METAMASK_BUILD_TYPE: 'main'
-      MM_APP_VARIANT: 'beta'
 
   # BrowserStack performance builds — seedless onboarding (E2E_MOCK_OAUTH baked in)
   # IS_PERFORMANCE_TEST suppresses E2E startup overhead (ReadOnlyNetworkStore, command
@@ -318,7 +338,7 @@ builds:
   main-exp:
     github_environment: build-exp
     signing: *signing_uat
-    env:
+    env: &main_exp_env
       <<: *api_uat
       METAMASK_ENVIRONMENT: 'exp'
       METAMASK_BUILD_TYPE: 'main'
@@ -388,7 +408,7 @@ builds:
     script_name: main-dev
     github_environment: build-dev
     signing: *signing_rc
-    env:
+    env: &main_dev_testflight_env
       <<: *main_dev_env
       PROFILE: 'release'
 
@@ -411,6 +431,48 @@ builds:
       # TODO: Decouple configuration, profile, and build type
       PROFILE: 'development'
       DEV_OAUTH_CONFIG: 'true'
+
+  # ---------------------------------------------------------------------------
+  # METAMASK INTERNAL BUILDS
+  # ---------------------------------------------------------------------------
+  # Each main-<environment>-internal ships exactly what its main build ships, as the
+  # side-by-side MetaMask Internal app: io.metamask.MetaMask-Internal (iOS) and
+  # io.metamask.internal (Android). MM_APP_VARIANT only selects native packaging in
+  # build.sh and rename-artifacts.js; the JS bundle is identical. Only the signing
+  # secret differs. scripts/builds-internal-app.test.ts keeps each pair in sync.
+
+  main-rc-internal:
+    script_name: main-rc
+    github_environment: build-rc
+    signing: *signing_internal_rc
+    env:
+      <<: *main_rc_env
+      MM_APP_VARIANT: 'internal'
+
+  main-exp-internal:
+    script_name: main-exp
+    github_environment: build-exp
+    signing: *signing_internal_uat
+    env:
+      <<: *main_exp_env
+      MM_APP_VARIANT: 'internal'
+
+  main-beta-internal:
+    script_name: main-beta
+    github_environment: build-beta
+    signing: *signing_internal_rc
+    env:
+      <<: *main_beta_env
+      MM_APP_VARIANT: 'internal'
+
+  # Mirrors main-dev-testflight. iOS only.
+  main-dev-internal:
+    script_name: main-dev
+    github_environment: build-dev
+    signing: *signing_internal_rc
+    env:
+      <<: *main_dev_testflight_env
+      MM_APP_VARIANT: 'internal'
 
   # ---------------------------------------------------------------------------
   # FLASK BUILDS
