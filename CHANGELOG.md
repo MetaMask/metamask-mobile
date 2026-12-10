@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added FAQs explaining which Secret Recovery Phrase MetaMask Money is tied to (#41598)
+- Added a warning banner on the Ethereum asset details screen notifying users with staked ETH that Pooled Staking ends on January 31, 2027 (#41558)
+- Added analytics for views and interactions on the Money earnings screen (#41340)
+- Added the date to each fill on a position's Transactions tab, grouped under day headers (#41271)
 - Added trader search to the Social tab, behind a remote flag (#41139)
 - Added toast messages to the social post composer when Post is tapped without a position or text (#41241)
 - Added an A/B test on Home that shows a Receive and Buy funding list after onboarding instead of the checklist for eligible empty-balance users (#41027)
@@ -80,6 +84,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed a crash on app launch that could affect signed-in users (#41841)
+- Fixed the Buy button on the empty home screen opening directly on mUSD instead of showing the token selection list (#41826)
+- Fixed Tron sends showing "Insufficient balance to cover fee" on the amount screen before a recipient is selected (#41745)
+- Fixed Arc tokens missing from token search results (#41768)
+- Fixed an Android crash after tapping Get started on the Virtual Bank Account splash screen (#41779)
+- Fixed Post to feed not appearing on the perp market page right after a new position fills (#41622)
+- Fixed the token details Overview/Security tabs floating above the navigation header when scrolling on standard token details (#41685)
+- Fixed the token details page to show an empty chart instead of the outdated chart layout when Basic Functionality is turned off (#41687)
+- Fixed Home funding list showing a Money pitch when Money is unavailable (#41654)
+- Fixed transparent backgrounds on unselected Watchlist filter pills (#41628)
+- Fixed the bank transfer welcome screen showing for customers who already have a bank account (#41546)
+- Fixed a bug where moving averages on the perps chart could be drawn in the wrong place and not follow the candles when zooming the price axis (#41548)
+- Fixed Social profile creation for wallets set up before v7.61 that had MetaMetrics turned off (#41504)
+- Fixed the Money home Card section showing Log in after signing in to Card (#41459)
+- Fixed a bug where selecting the Money Account on the card spending limit screen could approve card spending from a regular wallet account instead of the Money Account (#41456)
+- Fixed Card sign-in asking for an email and password in countries that sign in with a wallet (#41453)
+- Fixed Card Home showing a redundant transaction history entry for users whose history already lives in Money (#41447)
+- Fixed Card sign-in not auto-selecting the United States when geolocation includes a state (#41448)
+- Fixed the Social feed so the action you tapped, such as opening the reaction menu, resumes after you finish profile onboarding (#41374)
+- Fixed a bug that prevented users with many claimable Predict positions from claiming their winnings (#41387)
+- Fixed stablecoins landing on the Holders tab in standard Token Details by hiding Holders and opening Overview instead (#41331)
+- Fixed empty rows in the Holders tab on standard Token Details (#41332)
+- Fixed the pinned viewer row on the Social leaderboard to show the user's handle instead of their display name, falling back to a truncated address when no handle is available (#41270)
 - Routed Add funds deposits through the Money entry flow so first-time users see the Money intro and analytics reports the actual destination (#41135)
 - Fixed Ramp sell Max to reserve the network-estimated fee for the sale (#40492)
 - Fixed MetaMask Pay deposit confirmations to show "You'll receive" for input-based and subsidized quotes, and "Total" for target-based non-subsidized quotes (#40701)
