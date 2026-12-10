@@ -45,7 +45,8 @@ import {
 import { useMoneyDepositNavigation } from '../../../../UI/Money/hooks/useMoneyDepositNavigation';
 import { useMoneyAnalytics } from '../../../../UI/Money/hooks/useMoneyAnalytics';
 import { hasSliceValue, type SliceData } from '../../BalanceBreakdown/types';
-import { useMoneyRowPerformance } from '../../BalanceBreakdown/hooks/useMoneyRowPerformance';
+import { useMoneyHomePerformance } from '../../../../UI/Money/hooks/useMoneyHomePerformance';
+import { TraceName, TraceOperation } from '../../../../../util/trace';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { getSliceLabel } from './homepageBalanceBreakdown.constants';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
@@ -139,19 +140,41 @@ const HomepageBalanceBreakdownRow = ({
   const isMoneyRow = slice.key === 'money';
   const [isMoneyRowLaidOut, setIsMoneyRowLaidOut] = useState(false);
 
-  useMoneyRowPerformance({
-    enabled: isMoneyRow,
-    laidOut: isMoneyRowLaidOut,
-    balanceSettled: slice.status !== 'loading',
-    apySettled: !slice.apyLoading,
-    contentState:
-      slice.status === 'error'
-        ? 'error'
-        : hasSliceValue[slice.status] && slice.valueFiat > 0
-          ? 'filled'
-          : 'empty',
-    balanceSource: slice.valueSource ?? 'none',
-    apySource: slice.apySource ?? 'none',
+  const moneyRowContentState =
+    slice.status === 'error'
+      ? 'error'
+      : hasSliceValue[slice.status] && slice.valueFiat > 0
+        ? 'filled'
+        : 'empty';
+
+  useMoneyHomePerformance({
+    op: TraceOperation.HomepageMoneyRowPerformance,
+    segments: [
+      {
+        name: TraceName.HomepageMoneyRowTimeToContent,
+        enabled: isMoneyRow,
+        ready: isMoneyRowLaidOut,
+        contentState: moneyRowContentState,
+        data: {
+          balance_source: slice.valueSource ?? 'none',
+          apy_source: slice.apySource ?? 'none',
+        },
+      },
+      {
+        name: TraceName.HomepageMoneyRowBalanceTimeToContent,
+        enabled: isMoneyRow,
+        ready: slice.status !== 'loading',
+        contentState: moneyRowContentState,
+        data: { balance_source: slice.valueSource ?? 'none' },
+      },
+      {
+        name: TraceName.HomepageMoneyRowApyTimeToContent,
+        enabled: isMoneyRow,
+        ready: !slice.apyLoading,
+        contentState: moneyRowContentState,
+        data: { apy_source: slice.apySource ?? 'none' },
+      },
+    ],
   });
 
   // A subtotal is displayable, but not a complete allocation percentage.

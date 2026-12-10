@@ -19,6 +19,7 @@ jest.mock('../../../../util/trace', () => ({
   },
   TraceOperation: {
     MoneyHomePerformance: 'money.home.performance',
+    HomepageMoneyRowPerformance: 'homepage.money_row.performance',
   },
 }));
 
@@ -234,6 +235,34 @@ describe('useMoneyHomePerformance', () => {
           details_present: false,
           success: true,
         }),
+      }),
+    );
+  });
+
+  it('uses the caller op and reports an error content state', () => {
+    renderHook(() =>
+      useMoneyHomePerformance({
+        op: TraceOperation.HomepageMoneyRowPerformance,
+        segments: [
+          {
+            name: BALANCE,
+            ready: true,
+            contentState: 'error',
+          },
+        ],
+      }),
+    );
+
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: BALANCE,
+        op: TraceOperation.HomepageMoneyRowPerformance,
+      }),
+    );
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: BALANCE,
+        data: expect.objectContaining({ content_state: 'error' }),
       }),
     );
   });
