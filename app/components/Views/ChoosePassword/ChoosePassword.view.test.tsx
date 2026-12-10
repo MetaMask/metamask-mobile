@@ -17,9 +17,6 @@ import {
   type RenderAPI,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, InteractionManager, Platform } from 'react-native';
-import { Button as DesignSystemButton } from '@metamask/design-system-react-native';
-import type { DeepPartial } from '../../../util/test/renderWithProvider';
-import type { RootState } from '../../../reducers';
 import {
   describeForPlatforms,
   itEach,
