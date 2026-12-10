@@ -26,7 +26,10 @@ import {
 } from '../selectors/featureFlags';
 import { MUSD_MONEY_ACCOUNT_CHAIN_IDS } from '../../Earn/constants/musd';
 import { MINUTE } from '../../../../constants/time';
-import type { AccountsApiActivity } from '../types/moneyActivity';
+import type {
+  AccountsApiActivity,
+  MoneyActivitySurface,
+} from '../types/moneyActivity';
 import {
   oldestRawActivityTime,
   parseAccountsApiActivity,
@@ -41,6 +44,7 @@ import { useMoneyActivityValuations } from './useMoneyActivityValuations';
 interface UseMoneyAccountApiActivityOptions {
   enabled?: boolean;
   refetchIntervalMs?: number | false;
+  surface?: MoneyActivitySurface;
 }
 
 export interface UseMoneyAccountApiActivityResult {
@@ -80,6 +84,15 @@ const ACCOUNT_ACTIVITY_QUERY_OPTIONS = {
   sortDirection: 'DESC' as const,
 };
 
+export const MONEY_ACTIVITY_FETCH_TIMEOUT_MS = 5000;
+
+class MoneyActivityFetchTimeoutError extends Error {
+  constructor() {
+    super('Money activity fetch timed out');
+    this.name = 'MoneyActivityFetchTimeoutError';
+  }
+}
+
 /**
  * Off-device MetaMask Card activity (spends and cashback) for the primary Money
  * account, sourced from the Accounts API via the shared {@link apiClient} (same
@@ -94,6 +107,7 @@ const ACCOUNT_ACTIVITY_QUERY_OPTIONS = {
 export function useMoneyAccountApiActivity({
   enabled: callerEnabled = true,
   refetchIntervalMs = false,
+  surface = 'unknown',
 }: UseMoneyAccountApiActivityOptions = {}): UseMoneyAccountApiActivityResult {
   const rawAddress = useSelector(selectMoneyAccountDisplayAddress);
   const cashbackMultisendContracts = useSelector(
@@ -158,21 +172,40 @@ export function useMoneyAccountApiActivity({
         {
           name: TraceName.MoneyActivityFetch,
           op: TraceOperation.MoneyAccountDataFetch,
-          tags: { is_initial_page: pageParam === undefined },
+          tags: { is_initial_page: pageParam === undefined, surface },
         },
         async (context) => {
-          const response = await apiClient.accounts.fetchV1AccountTransactions(
-            moneyAddress,
-            {
-              ...ACCOUNT_ACTIVITY_QUERY_OPTIONS,
-              cursor: pageParam,
-            },
-          );
-          annotateTrace(context, {
-            row_count: response.data?.length ?? 0,
-            has_next_page: response.pageInfo?.hasNextPage ?? false,
+          let timeoutId: ReturnType<typeof setTimeout> | undefined;
+          const timeout = new Promise<never>((_resolve, reject) => {
+            timeoutId = setTimeout(
+              () => reject(new MoneyActivityFetchTimeoutError()),
+              MONEY_ACTIVITY_FETCH_TIMEOUT_MS,
+            );
           });
-          return response;
+
+          try {
+            const response = await Promise.race([
+              apiClient.accounts.fetchV1AccountTransactions(moneyAddress, {
+                ...ACCOUNT_ACTIVITY_QUERY_OPTIONS,
+                cursor: pageParam,
+              }),
+              timeout,
+            ]);
+            annotateTrace(context, {
+              row_count: response.data?.length ?? 0,
+              has_next_page: response.pageInfo?.hasNextPage ?? false,
+            });
+            return response;
+          } catch (error) {
+            if (error instanceof MoneyActivityFetchTimeoutError) {
+              annotateTrace(context, { timed_out: true });
+            }
+            throw error;
+          } finally {
+            if (timeoutId !== undefined) {
+              clearTimeout(timeoutId);
+            }
+          }
         },
       );
 
@@ -275,6 +308,7 @@ export function useMoneyAccountApiActivity({
       moneyAddress,
       vaultShareTokens,
       enabled: Boolean(historicalValuationsEnabled && enabled),
+      surface,
     });
 
   const activity = useMemo(() => {
