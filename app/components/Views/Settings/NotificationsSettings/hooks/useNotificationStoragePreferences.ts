@@ -95,6 +95,19 @@ const getChangedFields = <Section extends object>(
     ),
   ) as Partial<Section>;
 
+const getRevertedFields = <Section extends object>(
+  currentSection: Section,
+  snapshotSection: Section,
+  changedFields: Partial<Section>,
+): Partial<Section> =>
+  Object.fromEntries(
+    Object.entries(changedFields).flatMap(([key, writtenValue]) =>
+      currentSection[key as keyof Section] === writtenValue
+        ? [[key, snapshotSection[key as keyof Section]]]
+        : [],
+    ),
+  ) as Partial<Section>;
+
 export const useNotificationStoragePreferences =
   (): UseNotificationStoragePreferencesResult => {
     const { data, isLoading, error, refetch } =
@@ -236,10 +249,34 @@ export const useNotificationStoragePreferences =
               });
           }
         } catch (err) {
-          if (snapshot !== undefined) {
+          const snapshotSection = snapshot?.[type];
+          if (pendingWritesRef.current === 1 && snapshotSection) {
             queryClient.setQueryData<NotificationPreferencesQueryData>(
               QUERY_KEY,
-              snapshot,
+              (current) => {
+                if (!current) {
+                  return current;
+                }
+                const currentSection = current[type];
+                if (!currentSection) {
+                  return current;
+                }
+                const revertedFields = getRevertedFields(
+                  currentSection,
+                  snapshotSection,
+                  changedFields,
+                );
+                if (Object.keys(revertedFields).length === 0) {
+                  return current;
+                }
+                return {
+                  ...current,
+                  [type]: {
+                    ...currentSection,
+                    ...revertedFields,
+                  },
+                };
+              },
             );
           }
           Logger.error(
