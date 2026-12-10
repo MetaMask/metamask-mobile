@@ -6262,7 +6262,8 @@
       "accounts": "Accounts",
       "security_and_privacy": "Security and privacy",
       "transactions_and_assets": "Transactions and assets",
-      "more": "More"
+      "more": "More",
+      "develop": "Develop"
     },
     "current_conversion": "Base currency",
     "current_language": "Current language",

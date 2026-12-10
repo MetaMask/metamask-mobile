@@ -302,6 +302,23 @@ const Settings = () => {
           startAccessory={renderIcon(IconName.Flask)}
           testID={SettingsViewSelectorsIDs.EXPERIMENTAL}
         />
+        <SettingsDrawer
+          title={strings('app_settings.info_title')}
+          onPress={onPressAbout}
+          startAccessory={renderIcon(IconName.Info)}
+          testID={SettingsViewSelectorsIDs.ABOUT_METAMASK}
+        />
+
+        {/* TMCU-1969 prototype: developer-only entries grouped separately. */}
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+        <Box
+          style={tw.style('px-4 pb-2 pt-0')}
+          testID={SettingsViewSelectorsIDs.GROUP_DEVELOP}
+        >
+          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+            {strings('app_settings.groups.develop')}
+          </Text>
+        </Box>
         {
           /**
            * This drawer is only visible in test mode.
@@ -332,12 +349,6 @@ const Settings = () => {
             startAccessory={renderIcon(IconName.Details)}
           />
         )}
-        <SettingsDrawer
-          title={strings('app_settings.info_title')}
-          onPress={onPressAbout}
-          startAccessory={renderIcon(IconName.Info)}
-          testID={SettingsViewSelectorsIDs.ABOUT_METAMASK}
-        />
       </ScrollView>
     </SafeAreaView>
   );

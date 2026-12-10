@@ -15,6 +15,7 @@ export const SettingsViewSelectorsIDs = {
   GROUP_SECURITY_AND_PRIVACY: 'settings-group-security-and-privacy',
   GROUP_TRANSACTIONS_AND_ASSETS: 'settings-group-transactions-and-assets',
   GROUP_MORE: 'settings-group-more',
+  GROUP_DEVELOP: 'settings-group-develop',
   GENERAL: 'general-settings',
   MANAGE_ACCOUNTS: 'manage-accounts-settings',
   SECURITY: 'security-settings',
