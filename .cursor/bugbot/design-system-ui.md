@@ -15,11 +15,7 @@ these rules for files with no UI surface: tests, constants, types, non-UI helper
 Flag only issues introduced or worsened by this PR's changes — never demand a
 repo-wide migration.
 
-## Already enforced or exempt: do not flag
-
-Type checking, Sonar Cloud and Oxlint (`@deprecated` usage), and ESLint (static hex
-colors, spacing off the 4px grid including arbitrary spacing classes, Tailwind class
-validity) already catch these. Spend the review on what they cannot see.
+## Exempt: do not flag
 
 - When new code uses something marked `@deprecated`, do not flag the deprecation
   itself. Instead name the replacement its JSDoc or README gives, when the
@@ -68,8 +64,9 @@ Native primitive (`Text`, `View` with `onPress`) where MMDS has an equivalent.
 - Where Tailwind does not apply (style objects, third-party components, charts,
   animations), use a semantic token from `@metamask/design-tokens` through the app
   theme.
-- Flag arbitrary classes and hand-written values that bypass the preset or tokens:
-  `rounded-[16px]`, `text-[14px]`, `borderRadius: 16`. Suggest the preset class,
+- Flag arbitrary radius and text classes and hand-written values that bypass the
+  preset or tokens: `rounded-[16px]`, `text-[14px]`, `borderRadius: 16`. ESLint
+  already covers spacing and hex colors. Suggest the preset class,
   token, or `TextVariant` instead.
 - Use `const tw = useTailwind();`. Flag `import tw from 'twrnc'`.
 - Flag new `StyleSheet.create()` calls and new `.styles.ts` files. Inline style objects
