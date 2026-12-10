@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import { BigNumber } from 'bignumber.js';
-import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayIsMaxAmount } from '../pay/useTransactionPayData';
 
@@ -42,9 +41,7 @@ export function useSnapAmountToMax({
         2,
         BigNumber.ROUND_DOWN,
       );
-      const amount = new BigNumber(
-        dotAndCommaDecimalFormatter(amountFiat || '0'),
-      );
+      const amount = new BigNumber(amountFiat || '0');
 
       return (
         displayedBalance.isFinite() &&
@@ -60,7 +57,7 @@ export function useSnapAmountToMax({
     (amountFiat: string) =>
       isSnapToMax(amountFiat)
         ? new BigNumber(balanceUsd).toFixed()
-        : dotAndCommaDecimalFormatter(amountFiat),
+        : amountFiat,
     [balanceUsd, isSnapToMax],
   );
 

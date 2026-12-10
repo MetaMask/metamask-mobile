@@ -106,7 +106,11 @@ export function useTransactionCustomAmount({
   const isMembershipSubscription = hasTransactionType(transactionMeta, [
     TransactionType.membershipSubscription,
   ]);
-  const { amount: defaultAmount } = useParams<ConfirmationParams>();
+  const { amount: rawDefaultAmount } = useParams<ConfirmationParams>();
+  const defaultAmount =
+    rawDefaultAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawDefaultAmount);
   const [amountFiat, setAmountFiat] = useState(defaultAmount ?? '0');
   const [isInputChanged, setInputChanged] = useState(false);
   const [hasInput, setHasInput] = useState(false);
@@ -373,9 +377,10 @@ export function useTransactionCustomAmount({
       if (isMembershipSubscription) {
         return;
       }
-      let newAmount = value.replace(/^0+/, '') || '0';
+      let newAmount =
+        dotAndCommaDecimalFormatter(value).replace(/^0+/, '') || '0';
 
-      if (newAmount.startsWith('.') || newAmount.startsWith(',')) {
+      if (newAmount.startsWith('.')) {
         newAmount = '0' + newAmount;
       }
 
@@ -386,7 +391,7 @@ export function useTransactionCustomAmount({
       if (
         isFiatBuyLimited &&
         fiatMaxAmount != null &&
-        Number(dotAndCommaDecimalFormatter(newAmount)) > fiatMaxAmount
+        Number(newAmount) > fiatMaxAmount
       ) {
         return;
       }
@@ -683,18 +688,18 @@ function getAmountHumanFromFiat(
   skipFiatRateConversion: boolean,
   isExactOutputAtPar: boolean,
 ): string {
-  const normalizedAmount = dotAndCommaDecimalFormatter(amountFiatValue || '0');
-
   if (isExactOutputAtPar) {
-    const amount = new BigNumber(normalizedAmount);
+    const amount = new BigNumber(amountFiatValue || '0');
     return amount.isFinite() ? amount.toFixed() : '0';
   }
 
   if (skipFiatRateConversion) {
-    return normalizedAmount;
+    return amountFiatValue || '0';
   }
 
   return tokenFiatRate
-    ? new BigNumber(normalizedAmount).dividedBy(tokenFiatRate).toString(10)
+    ? new BigNumber(amountFiatValue || '0')
+        .dividedBy(tokenFiatRate)
+        .toString(10)
     : '0';
 }

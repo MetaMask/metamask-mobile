@@ -18,7 +18,6 @@ import { getTokenTransferData } from '../../utils/transaction-pay';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useTransactionPayIsMaxAmount } from '../pay/useTransactionPayData';
 import Logger from '../../../../../util/Logger';
-import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 
 export function useUpdateTokenAmount() {
   const dispatch = useDispatch();
@@ -66,7 +65,7 @@ export function useUpdateTokenAmount() {
       // ROUND_DOWN on Max so direct same-token transfers never overshoot
       // balanceRaw; keep ROUND_UP for non-Max so exact-output orders stay funded.
       const newAmountRaw = calcTokenValue(
-        dotAndCommaDecimalFormatter(amountHuman),
+        amountHuman,
         decimals ?? 18,
       ).decimalPlaces(
         0,

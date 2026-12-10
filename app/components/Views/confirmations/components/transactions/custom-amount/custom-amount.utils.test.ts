@@ -72,13 +72,6 @@ describe('parseAmountWithAssistiveDecimals', () => {
       });
     });
 
-    it('normalizes a comma decimal separator within 2 decimals for grouping and assistive text', () => {
-      expect(parseAmountWithAssistiveDecimals('10000,5', true)).toEqual({
-        typedText: '10,000.5',
-        assistiveText: '0',
-      });
-    });
-
     it('preserves malformed multi-dot input unchanged', () => {
       expect(parseAmountWithAssistiveDecimals('1.2.3456', true)).toEqual({
         typedText: '1.2.3456',
@@ -113,10 +106,6 @@ describe('parseAmountWithAssistiveDecimals', () => {
       });
       expect(parseAmountWithAssistiveDecimals('10000.09', false)).toEqual({
         typedText: '10,000.09',
-        assistiveText: '',
-      });
-      expect(parseAmountWithAssistiveDecimals('10000,50', false)).toEqual({
-        typedText: '10,000.50',
         assistiveText: '',
       });
     });

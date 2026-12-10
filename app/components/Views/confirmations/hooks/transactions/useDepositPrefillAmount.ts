@@ -103,7 +103,11 @@ export function useDepositPrefillAmount({
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
-  const { amount } = useParams<{ amount?: string }>();
+  const { amount: rawAmount } = useParams<{ amount?: string }>();
+  const amount =
+    rawAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawAmount);
   const { payToken } = useTransactionPayToken();
   const fiatPayment = useTransactionPayFiatPayment();
   const { availableTokens } = useTransactionPayAvailableTokens();
@@ -159,7 +163,7 @@ export function useDepositPrefillAmount({
     // Explicit amounts use the same quote preparation flow without opting into
     // balance-based prefill or changing card funding behavior.
     if (amount !== undefined) {
-      const explicitAmount = new BigNumber(dotAndCommaDecimalFormatter(amount));
+      const explicitAmount = new BigNumber(amount);
       return (
         depositIntent !== 'card' &&
         explicitAmount.isFinite() &&
@@ -221,7 +225,7 @@ export function useDepositPrefillAmount({
 
     if (isMoneyAccountDeposit && amount !== undefined) {
       return {
-        prefillAmount: dotAndCommaDecimalFormatter(amount),
+        prefillAmount: amount,
         percentage: undefined,
         isLimitCapped: false,
       };

@@ -426,7 +426,7 @@ describe('useTransactionCustomAmount', () => {
   });
 
   it.each([',', '.'])(
-    'adds leading zero to amount fiat if starts with %s',
+    'adds leading zero and normalizes separator if amount starts with %s',
     async (char) => {
       const { result } = runHook();
 
@@ -434,7 +434,7 @@ describe('useTransactionCustomAmount', () => {
         result.current.updatePendingAmount(char + '123');
       });
 
-      expect(result.current.amountFiat).toBe('0' + char + '123');
+      expect(result.current.amountFiat).toBe('0.123');
     },
   );
 
@@ -3132,55 +3132,6 @@ describe('useTransactionCustomAmount', () => {
       expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('450');
     });
 
-    it('clamps a comma-decimal amount above 90% when switching into a first Lighter deposit', async () => {
-      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
-
-      const perpsDepositMeta = {
-        type: TransactionType.perpsDeposit,
-        id: transactionIdMock,
-        chainId: '0x1' as Hex,
-        txParams: { from: '0xabc' as Hex },
-      } as unknown as Partial<TransactionMeta>;
-
-      const { result, rerender } = runHook({
-        transactionMeta: perpsDepositMeta,
-      });
-
-      await act(async () => {
-        result.current.updatePendingAmount('950,5');
-      });
-
-      const actualHook = jest.requireActual(
-        './useTransactionMetadataRequest',
-      ).useTransactionMetadataRequest;
-
-      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
-        const current = actualHook();
-        return {
-          ...current,
-          id: 'replacement-lighter-deposit',
-          type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
-        } as TransactionMeta;
-      });
-      mockPayToken(undefined);
-
-      await act(async () => {
-        rerender({});
-        jest.runAllTimers();
-      });
-
-      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
-
-      await act(async () => {
-        rerender({});
-        jest.runAllTimers();
-      });
-
-      expect(result.current.amountFiat).toBe('900');
-      expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('450');
-    });
-
     it('does not write the first-deposit cap for a flow with commitAmount', async () => {
       mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
       const commitAmountMock = jest.fn().mockResolvedValue(true);
@@ -4359,11 +4310,8 @@ describe('useTransactionCustomAmount', () => {
   });
 
   describe('comma-decimal amounts', () => {
-    beforeEach(() => {
+    it('normalizes comma-decimal input at updatePendingAmount before storing state or quoting', async () => {
       jest.useFakeTimers();
-    });
-
-    it('converts a comma-decimal fiat amount to dot-decimal human amount for token rate conversion', async () => {
       useTokenFiatRateMock.mockReturnValue(1);
       const { result } = runHook({
         transactionMeta: {
@@ -4379,6 +4327,8 @@ describe('useTransactionCustomAmount', () => {
         jest.runAllTimers();
       });
 
+      expect(result.current.amountFiat).toBe('10.36');
+      expect(result.current.amountFiatDebounced).toBe('10.36');
       expect(result.current.amountHuman).toBe('10.36');
       expect(result.current.hasInput).toBe(true);
 
@@ -4389,44 +4339,20 @@ describe('useTransactionCustomAmount', () => {
       expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('10.36');
     });
 
-    it('normalizes a comma-decimal fiat amount for Money Account deposit', async () => {
-      const { result } = runHook({
-        transactionMeta: {
-          type: TransactionType.moneyAccountDeposit,
-        },
-      });
+    it('normalizes comma-decimal default amount from navigation params', () => {
+      useTokenFiatRateMock.mockReturnValue(1);
+      useParamsMock.mockReturnValue({ amount: '10,36' });
 
-      await act(async () => {
-        result.current.updatePendingAmount('10,36');
-      });
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
-      expect(result.current.amountHuman).toBe('10.36');
-      expect(result.current.hasInput).toBe(true);
-    });
-
-    it('normalizes a comma-decimal fiat amount when exactOutputAtPar is enabled', async () => {
-      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
       const { result } = runHook({
         transactionMeta: {
           id: transactionIdMock,
-          chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type: TransactionType.perpsLighterDeposit,
         },
-        hookOptions: { exactOutputAtPar: true },
       });
 
-      await act(async () => {
-        result.current.updatePendingAmount('10,36');
-      });
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
+      expect(result.current.amountFiat).toBe('10.36');
+      expect(result.current.amountFiatDebounced).toBe('10.36');
       expect(result.current.amountHuman).toBe('10.36');
-      expect(result.current.hasInput).toBe(true);
     });
   });
 });

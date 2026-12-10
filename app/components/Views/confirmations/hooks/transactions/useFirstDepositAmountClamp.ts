@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { BigNumber } from 'bignumber.js';
 import { TransactionMeta } from '@metamask/transaction-controller';
 import Logger from '../../../../../util/Logger';
-import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import {
   isLighterAccountCreationDeposit,
   LIGHTER_FIRST_DEPOSIT_CAP_PERCENTAGE,
@@ -47,7 +46,7 @@ function clampToFirstDepositCap(
     return amountFiat;
   }
 
-  const amount = new BigNumber(dotAndCommaDecimalFormatter(amountFiat));
+  const amount = new BigNumber(amountFiat);
   const cap = firstDepositCap(balanceUsd);
 
   if (amount.isGreaterThan(cap)) {
@@ -80,9 +79,7 @@ function isAtFirstDepositCap(
     return false;
   }
 
-  return new BigNumber(dotAndCommaDecimalFormatter(amountFiat)).isEqualTo(
-    firstDepositCap(balanceUsd),
-  );
+  return new BigNumber(amountFiat).isEqualTo(firstDepositCap(balanceUsd));
 }
 
 /**
