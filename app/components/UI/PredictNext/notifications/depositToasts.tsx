@@ -104,11 +104,12 @@ export const showDepositCompletedToast = ({
  */
 export const showDepositFailedToast = ({
   onRetry,
+  description = strings('predict.deposit.error_description'),
 }: {
   onRetry?: () => void;
+  description?: string;
 } = {}): void => {
   const title = strings('predict.deposit.error_title');
-  const description = strings('predict.deposit.error_description');
   toast({
     title,
     description,

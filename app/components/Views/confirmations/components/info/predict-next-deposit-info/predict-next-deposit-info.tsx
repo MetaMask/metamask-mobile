@@ -70,6 +70,7 @@ export function PredictNextDepositInfo() {
         // PredictNext errors are already the copy to show.
         amountUpdateErrorPrefix={null}
         beforeConfirm={checkDepositSubmit}
+        reopenAmount={deposit.isPredictDeposit && deposit.reopenAmount}
         commitAmount={commitDepositAmount}
         currency={PREDICT_CURRENCY}
         disableConfirm={isSubmitBlocked}

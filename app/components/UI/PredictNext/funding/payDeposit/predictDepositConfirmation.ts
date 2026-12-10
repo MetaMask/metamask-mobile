@@ -11,6 +11,7 @@ import { strings } from '../../../../../../locales/i18n';
 import type { RootState } from '../../../../../reducers';
 import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
+import { signatureRefusal } from '../deposit/depositRefusal';
 import { formatUsd } from '../../utils/formatUsd';
 import {
   createPayDepositContinueDeps,
@@ -51,7 +52,9 @@ const FAILURE_COPY: Record<ShownFailure, string> = {
   address_pending: 'predict_next.deposit.pay_errors.address_pending',
   plan_mismatch: 'predict_next.deposit.plan_mismatch',
   signature_unverified: 'predict_next.deposit.signature_unverified',
-  address_expired: 'predict_next.deposit.address_expired',
+  address_expired: 'predict_next.deposit.pay_errors.address_expired',
+  verification_unavailable: 'predict_next.deposit.verification_unavailable',
+  cancel_failed: 'predict_next.deposit.pay_errors.cancel_failed',
   signing_refused: 'predict_next.deposit.pay_errors.signing_refused',
   unavailable: 'predict_next.deposit.unavailable_error',
   dismissed: 'predict_next.deposit.failed',
@@ -261,12 +264,12 @@ async function checkSubmit(
   }
 
   if (payable && 'signatureReason' in payable) {
-    const failure =
-      payable.signatureReason === 'expired'
-        ? 'address_expired'
-        : 'signature_unverified';
-    await refusePayDepositPlan(deps, id, payable.deposit);
-    throw new Error(failureMessage(failure));
+    const gone = await refusePayDepositPlan(deps, id, payable.deposit, true);
+    throw new Error(
+      failureMessage(
+        gone ? signatureRefusal(payable.signatureReason) : 'cancel_failed',
+      ),
+    );
   }
 
   if (
@@ -277,6 +280,7 @@ async function checkSubmit(
     updatePayDepositSession(id, {
       plan: undefined,
       clientOperation: undefined,
+      reopenAmount: true,
     });
     throw offerExpired();
   }
@@ -318,6 +322,7 @@ export type PredictDepositConfirmation =
       depositToken: PredictDepositToken;
       /** Whether Add funds may submit the transfer now. */
       submit: PayDepositSubmitState;
+      reopenAmount?: boolean;
     };
 
 /** `setTimeout` fires at once for a longer delay. */
@@ -389,5 +394,6 @@ export const usePredictDepositConfirmation = (
     minimumAmountUsd: payDepositMinimumUsd(),
     depositToken: toDepositToken(session.network),
     submit,
+    reopenAmount: session.reopenAmount === true,
   };
 };

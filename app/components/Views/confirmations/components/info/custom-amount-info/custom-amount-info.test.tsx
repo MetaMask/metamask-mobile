@@ -42,7 +42,7 @@ import {
 } from '@metamask/transaction-pay-controller';
 import { useRoute } from '@react-navigation/native';
 import { getMoneyAccountDepositIntent } from '../../../../../UI/Money/hooks/useMoneyAccount';
-import { fireEvent, within } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import { KeypadTestIds } from '../../../../../Base/Keypad/Keypad.testIds';
 import { Platform } from 'react-native';
 import { TransactionType } from '@metamask/transaction-controller';
@@ -3707,6 +3707,43 @@ describe('CustomAmountInfo', () => {
       expect(
         view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
       ).not.toBeDisabled();
+    });
+
+    it('reopens the keypad when the reviewed plan is refused', async () => {
+      useTransactionCustomAmountMock.mockReturnValue(
+        createCustomAmountMock({ amountFiat: '25.50' }),
+      );
+      const view = renderPredictNextDeposit();
+      await act(async () => {
+        fireEvent.press(view.getByTestId('deposit-keyboard-done-button'));
+      });
+      useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+      useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: true,
+        isAccountSupported: true,
+        minimumAmountUsd: 1,
+        depositToken: DEPOSIT_TOKEN_MOCK,
+        submit: 'ready',
+      });
+      view.rerender(<PredictNextDepositInfo />);
+      expect(view.queryByTestId('deposit-keyboard')).toBeNull();
+
+      usePredictDepositConfirmationMock.mockReturnValue({
+        isPredictDeposit: true,
+        isAccountSupported: true,
+        minimumAmountUsd: 1,
+        depositToken: DEPOSIT_TOKEN_MOCK,
+        submit: 'not_ready',
+        reopenAmount: true,
+      });
+      view.rerender(<PredictNextDepositInfo />);
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId('deposit-keyboard-done-button'),
+        ).toBeOnTheScreen(),
+      );
     });
 
     it.each([

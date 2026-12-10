@@ -14,8 +14,10 @@ import type {
 } from '../../types';
 import {
   depositTransferRequestId,
+  readDepositTransferOperationId,
   type SubmittedDepositTransfer,
 } from './depositTransferExecutor';
+import { readDepositSigningRefusal } from './depositRefusal';
 import { decodeUsdcTransfer, toUsdcBaseUnits } from './usdcTransfer';
 
 const TERMINAL_FAILURE_STATUSES: ReadonlySet<TransactionStatus> = new Set([
@@ -57,11 +59,10 @@ export const isValidTxHash = (hash: unknown): hash is PredictHex =>
   typeof hash === 'string' && TX_HASH.test(hash);
 
 const readChainId = (chainId: string | undefined): number | undefined => {
-  if (typeof chainId !== 'string') {
+  if (typeof chainId !== 'string' || !/^0x[0-9a-f]+$/iu.test(chainId)) {
     return undefined;
   }
-  const parsed = Number.parseInt(chainId, 16);
-  return Number.isNaN(parsed) ? undefined : parsed;
+  return Number(chainId);
 };
 
 const isZeroNativeValue = (value: string | undefined): boolean => {
@@ -121,7 +122,10 @@ export const hasDispatchedPayRoute = (
   tx: TransactionMeta,
   transactions: readonly TransactionMeta[],
 ): boolean => {
-  if (!TERMINAL_FAILURE_STATUSES.has(tx.status)) {
+  if (
+    !TERMINAL_FAILURE_STATUSES.has(tx.status) ||
+    readDepositSigningRefusal(tx.error)
+  ) {
     return false;
   }
   // A provider may have accepted the payment before the wallet recorded a
@@ -131,9 +135,23 @@ export const hasDispatchedPayRoute = (
     tx.status !== TransactionStatus.rejected &&
     (tx.isExternalSign === true ||
       (strategy && strategy !== TransactionPayStrategy.None));
+  const isTaggedDirect =
+    tx.type === TransactionType.tokenMethodTransfer &&
+    Boolean(readDepositTransferOperationId(tx.requestId));
+  const directReverted =
+    isTaggedDirect &&
+    tx.status === TransactionStatus.failed &&
+    tx.error?.name === 'OnChainFailureError' &&
+    isValidTxHash(tx.hash) &&
+    !uncertainPublish &&
+    !tx.metamaskPay?.sourceHash &&
+    !tx.requiredTransactionIds?.length;
+  if (directReverted) {
+    return false;
+  }
   if (
-    tx.type === TransactionType.predictKalshiDeposit &&
-    (tx.hash || tx.rawTx || uncertainPublish)
+    (tx.type === TransactionType.predictKalshiDeposit || isTaggedDirect) &&
+    (isValidTxHash(tx.hash) || tx.rawTx || uncertainPublish)
   ) {
     return true;
   }
@@ -269,6 +287,13 @@ export const findMatchingDepositTransaction = ({
   const createdAtMs = Date.parse(createdAt);
   const expectedRequestId = depositTransferRequestId(operationId);
 
+  const uncertainDirect = transactions.find(
+    (tx) =>
+      tx.type === TransactionType.tokenMethodTransfer &&
+      tx.requestId === expectedRequestId &&
+      tx.txParams.from?.toLowerCase() === from.toLowerCase() &&
+      hasDispatchedPayRoute(tx, transactions),
+  );
   let best: TransactionMeta | undefined;
   let bestRank = 0;
 
@@ -302,6 +327,11 @@ export const findMatchingDepositTransaction = ({
     }
   }
 
+  // An exact tag can rule out sending again even when the refreshed plan
+  // no longer matches the uncertain transfer. Only exact matches may report.
+  if (uncertainDirect && bestRank <= 2) {
+    return { kind: 'dispatched', transactionMeta: uncertainDirect };
+  }
   if (!best) {
     return undefined;
   }
@@ -384,6 +414,12 @@ export const matchDepositTransferForResume = ({
   const expectedRequestId = depositTransferRequestId(deposit.operationId);
   const expectedToken = target.tokenContract.toLowerCase();
   const expectedRecipient = target.depositAddress.toLowerCase();
+  const uncertainDirect = transactions.find(
+    (tx) =>
+      tx.type === TransactionType.tokenMethodTransfer &&
+      tx.requestId === expectedRequestId &&
+      hasDispatchedPayRoute(tx, transactions),
+  );
 
   let best: TransactionMeta | undefined;
   let bestRank = 0;
@@ -428,6 +464,9 @@ export const matchDepositTransferForResume = ({
     }
   }
 
+  if (uncertainDirect && bestRank <= 2) {
+    return { kind: 'dispatched', transactionMeta: uncertainDirect };
+  }
   if (!best) {
     return { kind: 'none' };
   }
@@ -618,7 +657,9 @@ export const waitForPendingDepositTransaction = ({
         return;
       }
       if (TERMINAL_FAILURE_STATUSES.has(tx.status)) {
-        finishReject(new Error(`Deposit transaction ${tx.status}`));
+        finishReject(
+          new Error(tx.error?.message ?? `Deposit transaction ${tx.status}`),
+        );
         return;
       }
       const submitted = toSubmitted(tx);
@@ -660,7 +701,11 @@ export const waitForPendingDepositTransaction = ({
 
     const onFailed: TransactionPayloadHandler = ({ transactionMeta }) => {
       if (transactionMeta.id === txId) {
-        finishReject(new Error('Deposit transaction failed'));
+        finishReject(
+          new Error(
+            transactionMeta.error?.message ?? 'Deposit transaction failed',
+          ),
+        );
       }
     };
 

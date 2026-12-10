@@ -190,7 +190,13 @@ export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
 export const createPayDepositSharedDeps = (venueId: PredictVenueId) => ({
   funding: createEngineDepositFunding(venueId),
   walletAddresses: readWalletAddresses(),
-  ...createDepositPlanVerification(() => ReduxService.store.getState()),
+  ...createDepositPlanVerification(
+    () => ReduxService.store.getState(),
+    async () =>
+      Engine.controllerMessenger.call(
+        'AuthenticationController:getSessionProfile',
+      ),
+  ),
   now: Date.now,
   wait,
   addressPoll: ADDRESS_POLL,

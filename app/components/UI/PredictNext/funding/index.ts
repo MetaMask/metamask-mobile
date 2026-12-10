@@ -46,7 +46,16 @@ export {
 export {
   checkDepositPlan,
   MINIMUM_DEPOSIT_USD,
+  type DepositPlanMismatchReason,
+  type DepositPlanVerificationDeps,
+  type DepositSignatureFailureReason,
 } from './deposit/checkDepositPlan';
+export { checkDepositBeforeSign } from './deposit/checkDepositBeforeSign';
+export {
+  readDepositSigningRefusal,
+  signatureRefusal,
+  type DepositRefusal,
+} from './deposit/depositRefusal';
 export { createDepositPlanVerification } from './deposit/depositPlanVerification';
 export { toUsdcBaseUnits } from './deposit/usdcTransfer';
 export {

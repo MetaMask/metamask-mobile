@@ -33,7 +33,7 @@ import {
 } from '../../analytics/fundingEvents';
 import { readKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
 import { PredictError, PredictErrorCode } from '../../errors';
-import type { DepositOutcome } from '../../funding';
+import type { DepositOutcome, DepositRefusal } from '../../funding';
 import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
@@ -45,6 +45,7 @@ import {
   PredictAmountDisplay,
   PredictKeypad,
 } from '../../components/PredictAmountEntry';
+import { depositRefusalNotice } from './internal/depositRefusalNotice';
 import { DepositInProgressSheet } from './internal/DepositInProgressSheet';
 import { DepositPayWithRow } from './internal/DepositPayWithRow';
 import { DepositProcessing } from './internal/DepositProcessing';
@@ -79,24 +80,20 @@ type DepositStage =
   | { kind: 'review' }
   | { kind: 'processing'; amount: PredictAmount };
 
-type DepositNotice =
-  | 'plan_mismatch'
-  | 'signature_unverified'
-  | 'address_expired'
-  | 'rejected'
-  | 'failed'
-  | 'mismatch';
+type DepositNotice = DepositRefusal | 'rejected' | 'failed' | 'mismatch';
 
 interface InProgressSheetState {
   deposit: PredictDepositOperation | null;
   isCancelling: boolean;
   cancelFailed: boolean;
+  refusal?: DepositRefusal;
 }
 
 const NOTICE_COPY: Record<DepositNotice, string> = {
   plan_mismatch: 'predict_next.deposit.plan_mismatch',
   signature_unverified: 'predict_next.deposit.signature_unverified',
   address_expired: 'predict_next.deposit.address_expired',
+  verification_unavailable: 'predict_next.deposit.verification_unavailable',
   rejected: 'predict_next.deposit.rejected',
   failed: 'predict_next.deposit.failed',
   mismatch: 'predict_next.deposit.transfer_mismatch',
@@ -104,12 +101,6 @@ const NOTICE_COPY: Record<DepositNotice, string> = {
 
 const noticeFor = (outcome: DepositOutcome): DepositNotice | undefined => {
   switch (outcome.kind) {
-    case 'plan_mismatch':
-      return outcome.reason === 'expiry' ? 'address_expired' : 'plan_mismatch';
-    case 'signature_unverified':
-      return outcome.reason === 'expired'
-        ? 'address_expired'
-        : 'signature_unverified';
     case 'rejected':
       return 'rejected';
     case 'failed':
@@ -211,6 +202,13 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
   const [notice, setNotice] = useState<DepositNotice>();
   const [sheet, setSheet] = useState<InProgressSheetState>();
+  const refusedOperation = useRef<
+    | {
+        operationId: string;
+        refusal: DepositRefusal;
+      }
+    | undefined
+  >(undefined);
   /** Reading the step at a refusal is a network round trip after the runner
    * has finished, so the funding buttons stay disabled for its duration. */
   const [isCheckingStepUp, setIsCheckingStepUp] = useState(false);
@@ -304,6 +302,24 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       if (!outcome) {
         return;
       }
+      const refused = depositRefusalNotice(outcome);
+      if (refused) {
+        if (refused.unpaidDeposit) {
+          refusedOperation.current = {
+            operationId: refused.unpaidDeposit.operationId,
+            refusal: refused.refusal,
+          };
+          setSheet({
+            deposit: refused.unpaidDeposit,
+            isCancelling: false,
+            cancelFailed: true,
+            refusal: refused.refusal,
+          });
+        } else {
+          setNotice(refused.refusal);
+        }
+        return;
+      }
       if (outcome.kind === 'failed' && outcome.stage === 'prepare') {
         // A deposit refused by the venue arrives as `deposit_rejected` and
         // does not name its reason. The cached step may be older than the
@@ -333,10 +349,16 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         return;
       }
       if (outcome.kind === 'in_progress') {
+        const previous = refusedOperation.current;
+        const refusal =
+          previous?.operationId === outcome.deposit?.operationId
+            ? previous?.refusal
+            : undefined;
         setSheet({
           deposit: outcome.deposit,
           isCancelling: false,
-          cancelFailed: false,
+          cancelFailed: refusal !== undefined,
+          refusal,
         });
         return;
       }
@@ -435,6 +457,10 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         deposit.amount,
         tracker,
       );
+      if (cancelled && sheet?.refusal) {
+        refusedOperation.current = undefined;
+        setNotice(sheet.refusal);
+      }
       setSheet((current) => {
         if (!current || cancelled) {
           return undefined;
@@ -442,7 +468,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         return { ...current, isCancelling: false, cancelFailed: true };
       });
     },
-    [analytics, flow, trackDepositSteps],
+    [analytics, flow, sheet?.refusal, trackDepositSteps],
   );
 
   const closeSheet = useCallback(() => setSheet(undefined), []);
@@ -603,7 +629,12 @@ export const PredictDepositScreen = (): React.JSX.Element => {
                 variant={ButtonVariant.Primary}
                 size={ButtonSize.Lg}
                 isFullWidth
-                isDisabled={!canContinue || flow.isWorking || isCheckingStepUp}
+                isDisabled={
+                  !canContinue ||
+                  flow.isWorking ||
+                  isCheckingStepUp ||
+                  Boolean(sheet?.refusal)
+                }
                 isLoading={flow.isWorking || isCheckingStepUp}
                 onPress={addFunds}
                 testID={PredictDepositScreenTestIds.ADD_FUNDS}
@@ -619,7 +650,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
           deposit={sheet.deposit}
           hasSubmittedTransfer={sheetHasSubmittedTransfer}
           environmentResolution={environmentResolution}
-          canContinue={canContinueSheet}
+          canContinue={canContinueSheet && !sheet.refusal}
           canCancel={Boolean(fundingWallet)}
           isCancelling={sheet.isCancelling}
           cancelFailed={sheet.cancelFailed}

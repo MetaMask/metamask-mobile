@@ -119,6 +119,8 @@ export interface CustomAmountInfoProps {
    * Resolve `false` to stop the submit. See `CustomAmountConfirmButton`.
    */
   beforeConfirm?: () => Promise<boolean>;
+  /** Reopen the keypad if a flow invalidates a reviewed amount. */
+  reopenAmount?: boolean;
   children?: ReactNode;
   /**
    * Writes the amount on Continue in place of the MetaMask Pay amount update,
@@ -171,6 +173,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     autoSelectFiatPayment,
     amountUpdateErrorPrefix = AMOUNT_UPDATE_ERROR_PREFIX,
     beforeConfirm,
+    reopenAmount,
     children,
     commitAmount,
     currency,
@@ -546,6 +549,12 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       hasUserOpenedKeypadRef.current = true;
       setStage(CustomAmountStage.AmountInput);
     }, [setStage]);
+
+    useEffect(() => {
+      if (reopenAmount) {
+        handleAmountPress();
+      }
+    }, [handleAmountPress, reopenAmount]);
 
     const isAccountSelectionNeeded =
       supportAccountSelection && !accountOverride;

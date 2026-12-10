@@ -129,12 +129,13 @@ type Handler = (...params: never[]) => unknown;
 /** Answers the funding routes; every other action resolves to nothing. */
 const mockFunding = (handlers: Record<string, Handler>): void => {
   mockPredictNextMessenger((action, ...params) => {
+    if (handlers[action]) {
+      return handlers[action](...params);
+    }
     if (action === 'AuthenticationController:getSessionProfile') {
       return Promise.resolve({ canonicalProfileId: DEPOSIT_TEST_SUBJECT });
     }
-    return handlers[action]
-      ? handlers[action](...params)
-      : Promise.resolve(undefined);
+    return Promise.resolve(undefined);
   });
 };
 
@@ -1355,6 +1356,85 @@ describe('PredictDepositScreen', () => {
       );
     },
   );
+
+  it('requests a fresh offer with a new operation key after an expired offer', async () => {
+    const expired = makeDeposit({ planExpiresAt: minutesFromNow(-1) });
+    const fresh = makeDeposit({ operationId: 'fresh-op' });
+    const prepare = jest
+      .fn()
+      .mockResolvedValueOnce(expired)
+      .mockResolvedValueOnce(fresh);
+    const report = jest.fn(async () => ({ ...fresh, status: 'processing' }));
+    mockFunding({
+      'PredictFundingService:prepareDeposit': prepare,
+      'PredictFundingService:cancelDeposit': async () => ({
+        ...expired,
+        status: 'cancelled',
+        next: null,
+      }),
+      'PredictFundingService:reportDepositTransfer': report,
+    });
+    mockWallet(async () => TX_HASH);
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    await typeAmount(view, '25');
+    await addFunds(view);
+    await view.findByTestId(TestIds.NOTICE);
+
+    await act(async () => fireEvent.press(view.getByTestId(TestIds.ADD_FUNDS)));
+
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(prepare.mock.calls[0][1].clientOperationId).not.toBe(
+      prepare.mock.calls[1][1].clientOperationId,
+    );
+    expect(
+      Engine.context.TransactionController.addTransaction,
+    ).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(KALSHI_VENUE_ID, fresh.operationId, {
+      txHash: TX_HASH,
+      chainId: BASE_DEPOSIT_NETWORK.chainId,
+    });
+  });
+
+  it('keeps a refused deposit in a cancel-only sheet when cancellation fails', async () => {
+    const deposit = makeDeposit();
+    const cancelDeposit = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ...deposit, status: 'cancelled', next: null });
+    mockFunding({
+      'AuthenticationController:getSessionProfile': async () => ({
+        canonicalProfileId: 'relinked-profile',
+      }),
+      'PredictFundingService:prepareDeposit': async () => deposit,
+      'PredictFundingService:cancelDeposit': cancelDeposit,
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    await typeAmount(view, '25');
+
+    await addFunds(view);
+
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.IN_PROGRESS_CONTINUE)).toBeDisabled(),
+    );
+    expect(
+      Engine.context.TransactionController.addTransaction,
+    ).not.toHaveBeenCalled();
+    expect(
+      view.getByText(strings('predict_next.deposit.in_progress.cancel_failed')),
+    ).toBeOnTheScreen();
+    await act(async () =>
+      fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL)),
+    );
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.NOTICE)).toHaveTextContent(
+        strings('predict_next.deposit.verification_unavailable'),
+      ),
+    );
+    expect(cancelDeposit).toHaveBeenLastCalledWith(
+      KALSHI_VENUE_ID,
+      deposit.operationId,
+    );
+  });
 
   it('announces a failing deposit notice as an alert', async () => {
     mockFunding({

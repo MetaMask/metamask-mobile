@@ -433,7 +433,11 @@ describe('payDeposit', () => {
 
     await expect(
       payDeposit(deps, awaitingTransfer({ amount: '30.00' }), AMOUNT),
-    ).resolves.toStrictEqual({ kind: 'plan_mismatch', reason: 'amount' });
+    ).resolves.toMatchObject({
+      kind: 'plan_mismatch',
+      reason: 'amount',
+      unpaidDeposit: { operationId: OPERATION_ID },
+    });
     expect(deps.logError).toHaveBeenCalled();
   });
 
@@ -667,11 +671,30 @@ describe('payDeposit', () => {
     expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
   });
 
+  it('does not cancel or resend when a transfer dispatches during verification', async () => {
+    const deposit = awaitingTransfer();
+    const { deps, funding, executor } = setup();
+    let dispatched = false;
+    deps.findExistingTransfer = () =>
+      dispatched ? { kind: 'dispatched' } : undefined;
+    deps.getExpectedSubject = async () => {
+      dispatched = true;
+      return undefined;
+    };
+
+    const result = await payDeposit(deps, deposit, AMOUNT);
+
+    expect(result).toStrictEqual({ kind: 'in_progress', deposit });
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+  });
+
   it('keeps the deposit open across a lost publish response and a second payment attempt', async () => {
     const deposit = awaitingTransfer();
     const { deps, funding, executor } = setup();
     const tx = makeDepositTransferTx(deposit, {
-      type: TransactionType.predictKalshiDeposit,
+      type: TransactionType.tokenMethodTransfer,
       hash: undefined,
       status: TransactionStatus.signed,
       rawTx: '0x02f8',

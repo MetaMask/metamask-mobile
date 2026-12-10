@@ -360,7 +360,7 @@ describe('confirmPredictDepositSubmit', () => {
     });
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
-      copy('signature_unverified'),
+      copy('verification_unavailable'),
     );
 
     expect(mockGetSessionProfile).toHaveBeenCalledTimes(2);
@@ -380,7 +380,7 @@ describe('confirmPredictDepositSubmit', () => {
     jest.setSystemTime(Date.parse(PAY_DEPOSIT.planExpiresAt ?? '') + 1000);
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
-      copy('address_expired'),
+      copy('pay_errors.address_expired'),
     );
 
     expect(messengerCall()).toHaveBeenCalledWith(
@@ -388,7 +388,10 @@ describe('confirmPredictDepositSubmit', () => {
       'kalshi',
       PAY_DEPOSIT.operationId,
     );
-    expect(getPayDepositSession(PAY_TRANSACTION_ID)?.plan).toBeUndefined();
+    expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
+      plan: undefined,
+      reopenAmount: true,
+    });
   });
 
   it('forgets the client operation so the next Continue cancels the dead deposit', async () => {
@@ -723,6 +726,7 @@ describe('usePredictDepositConfirmation', () => {
         decimals: 6,
       },
       submit: 'not_ready',
+      reopenAmount: false,
     });
 
     act(() => preparePayDepositTestPlan());

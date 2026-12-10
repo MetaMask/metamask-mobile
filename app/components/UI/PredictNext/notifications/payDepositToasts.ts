@@ -4,6 +4,8 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
+import { strings } from '../../../../../locales/i18n';
+import type { DepositRefusal } from '../funding/deposit/depositRefusal';
 import { RPC } from '../../../../constants/network';
 import Engine from '../../../../core/Engine';
 import NavigationService from '../../../../core/NavigationService';
@@ -167,12 +169,14 @@ export const notifyPayDepositUnknown = (
 export const notifyPayDepositFailed = (
   from: string,
   retry: () => void,
+  description?: string,
 ): void => {
   const isFundingWalletSelected = (): boolean =>
     selectSelectedInternalAccountAddress(
       ReduxService.store.getState(),
     )?.toLowerCase() === from.toLowerCase();
   showDepositFailedToast({
+    ...(description === undefined ? {} : { description }),
     onRetry: isFundingWalletSelected()
       ? (): void => {
           if (isFundingWalletSelected()) {
@@ -182,6 +186,28 @@ export const notifyPayDepositFailed = (
       : undefined,
   });
 };
+
+/** The signing boundary stopped the transfer. Retry only after cancellation. */
+export function notifyPayDepositSigningRefused(
+  refusal: DepositRefusal,
+  cancelled: boolean,
+  from: string,
+  retry: () => void,
+): void {
+  const key =
+    refusal === 'address_expired' ? 'approval_offer_expired' : refusal;
+  if (!cancelled) {
+    showDepositFailedToast({
+      description: strings('predict_next.deposit.approval_cancel_failed'),
+    });
+  } else if (refusal === 'verification_unavailable') {
+    showDepositFailedToast({
+      description: strings(`predict_next.deposit.${key}`),
+    });
+  } else {
+    notifyPayDepositFailed(from, retry, strings(`predict_next.deposit.${key}`));
+  }
+}
 
 /** A rejected submit is safe only if the wallet still shows an unsent failure. */
 export const classifyPayDepositSubmitError = (

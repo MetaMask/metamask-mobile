@@ -9492,9 +9492,6 @@
   "app/components/UI/PredictNext/views/PredictDeposit/internal/useDepositFlow.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 12
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/PredictEventScreen.tsx": {

@@ -178,7 +178,7 @@ describe('Pay deposit signature enforcement', () => {
 
     await expectFailure(
       preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
-      'signature_unverified',
+      'verification_unavailable',
     );
 
     expect(deps.writeTransfer).not.toHaveBeenCalled();
@@ -333,6 +333,51 @@ describe('preparePayDepositTransfer', () => {
       expect(funding.cancelDeposit).not.toHaveBeenCalled();
     },
   );
+
+  it('refuses same-amount reuse when the signing key is revoked', async () => {
+    const { deps, funding } = setup();
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    deps.getSigningKeySet = () => {
+      const keys = depositTestVerification.getSigningKeySet();
+      if (keys.status !== 'ready') return keys;
+      return { ...keys, keys: [{ ...keys.keys[0], revoked: true }] };
+    };
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'signature_unverified',
+    );
+
+    expect(deps.writeTransfer).toHaveBeenCalledTimes(1);
+    expect(funding.prepareDeposit).toHaveBeenCalledTimes(1);
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.plan).toBeUndefined();
+  });
+
+  it('replaces a signature that expires on the fresh read without asking for a second Continue', async () => {
+    const { deps, funding } = setup();
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    funding.getDeposit.mockResolvedValueOnce(
+      awaitingTransfer({ planExpiresAt: '2026-11-30T11:59:00.000Z' }),
+    );
+    funding.prepareDeposit.mockResolvedValueOnce(
+      awaitingTransfer({ operationId: SECOND_OPERATION_ID }),
+    );
+
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+
+    expect(funding.cancelDeposit).toHaveBeenCalledTimes(1);
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(funding.prepareDeposit).toHaveBeenLastCalledWith({
+      amount: '25.50',
+      clientOperationId: 'client-operation-2',
+    });
+    expect(deps.writeTransfer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        requestId: depositTransferRequestId(SECOND_OPERATION_ID),
+      }),
+    );
+  });
 
   it('cancels the earlier deposit and creates a new one when the amount changes', async () => {
     const { deps, funding } = setup();
@@ -539,7 +584,7 @@ describe('preparePayDepositTransfer', () => {
 
     await expectFailure(
       preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
-      'plan_mismatch',
+      'cancel_failed',
     );
 
     expect(getPayDepositSession(TRANSACTION_ID)).toMatchObject({
@@ -570,7 +615,7 @@ describe('preparePayDepositTransfer', () => {
 
     await expectFailure(
       preparePayDepositTransfer(TRANSACTION_ID, '30', deps),
-      'failed',
+      'cancel_failed',
     );
 
     expect(funding.prepareDeposit).toHaveBeenCalledTimes(1);

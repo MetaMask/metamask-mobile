@@ -6,6 +6,10 @@ export {
   type DepositEnvironmentResolution,
   type DepositEnvironmentUnavailableReason,
 } from './internal/DepositEnvironment';
+export {
+  depositRefusalMessage,
+  depositRefusalNotice,
+} from './internal/depositRefusalNotice';
 export { useDepositFlow } from './internal/useDepositFlow';
 export {
   usePredictDepositLauncher,

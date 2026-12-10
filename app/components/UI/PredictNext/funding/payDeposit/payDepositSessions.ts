@@ -32,10 +32,15 @@ export interface PayDepositSession {
   deposit?: PredictDepositOperation;
   /** The deposit's checked Funding Plan, set once the transfer pays it. */
   plan?: PredictFundingPlan;
+  /** Reopen amount entry after an unpayable plan is removed at review. */
+  reopenAmount?: boolean;
 }
 
 export type PayDepositSessionUpdate = Partial<
-  Pick<PayDepositSession, 'clientOperation' | 'deposit' | 'plan'>
+  Pick<
+    PayDepositSession,
+    'clientOperation' | 'deposit' | 'plan' | 'reopenAmount'
+  >
 >;
 
 const sessions = new Map<string, PayDepositSession>();

@@ -45,6 +45,12 @@ import {
   makeDepositTransferTx,
   makeFailedDeposit,
 } from '../../funding/deposit/testUtils';
+import {
+  DEPOSIT_TEST_SUBJECT,
+  depositTestFeatureFlags,
+  signTestDeposit,
+} from '../../funding/deposit/depositSignature.testUtils';
+import { parsePredictDepositOperation } from '../../contracts/v1/funding';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
   clearAllSessionDepositTransfers,
@@ -3229,6 +3235,72 @@ describe('PredictHome', () => {
         ).toHaveLength(0);
       },
     );
+
+    it('shows how to get a new offer when Continue from the status line finds an expired signature', async () => {
+      const planExpiresAt = new Date(Date.now() - 60_000).toISOString();
+      const expired = signTestDeposit(
+        parsePredictDepositOperation({
+          ...awaitingTransferDeposit,
+          planExpiresAt,
+          next: { ...awaitingTransferDeposit.next, planExpiresAt },
+        }),
+      );
+      configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: 'sandbox',
+      });
+      const base = messengerCall.getMockImplementation();
+      messengerCall.mockImplementation((action: string, ...args: unknown[]) => {
+        switch (action) {
+          case 'PredictFundingService:getDeposit':
+            return Promise.resolve(expired);
+          case 'PredictFundingService:cancelDeposit':
+            return Promise.resolve(cancelledDeposit);
+          case 'AuthenticationController:getSessionProfile':
+            return Promise.resolve({
+              canonicalProfileId: DEPOSIT_TEST_SUBJECT,
+            });
+          default:
+            return base?.(action, ...args);
+        }
+      });
+      const view = renderPredictNext(false, {
+        remoteFeatureFlags: depositTestFeatureFlags,
+        flagsLoaded: true,
+      });
+      fireEvent.press(
+        await view.findByTestId(PredictHomeTestIds.DEPOSIT_STATUS),
+      );
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+        ).toBeEnabled(),
+      );
+
+      await act(async () =>
+        fireEvent.press(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+        ),
+      );
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(`${PredictHomeTestIds.DEPOSIT_STATUS}-refusal`),
+        ).toHaveTextContent(strings('predict_next.deposit.address_expired')),
+      );
+      expect(messengerCall).toHaveBeenCalledWith(
+        'PredictFundingService:cancelDeposit',
+        'kalshi',
+        expired.operationId,
+      );
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+      expect(
+        callsTo('PredictFundingService:reportDepositTransfer'),
+      ).toHaveLength(0);
+    });
 
     it('hides Continue live when an open sheet transitions to cancelled', async () => {
       configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });

@@ -132,6 +132,27 @@ describe('buildDepositApiStatusProperties', () => {
 });
 
 describe('depositOutcomeSteps', () => {
+  it.each([
+    ['user-mismatch', 'signature_unverified'],
+    ['no-usable-keys', 'signature_unverified'],
+    ['expired', 'plan_expired'],
+  ] as const)(
+    'records %s as %s without sending the verifier reason',
+    (reason, failureReason) => {
+      const steps = depositOutcomeSteps({
+        kind: 'signature_unverified',
+        reason,
+      });
+
+      expect(steps).toStrictEqual([
+        {
+          status: 'client_failed',
+          failure_reason: failureReason,
+          failure_stage: 'prepare',
+        },
+      ]);
+    },
+  );
   it('sends nothing more for a reported transfer, already sent when it went out', () => {
     expect(
       depositOutcomeSteps({

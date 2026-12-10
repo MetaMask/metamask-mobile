@@ -144,7 +144,7 @@ export const useDepositFlow = ({
       ? createWalletTransferExecutor({
           findNetworkClientId: (chainId) =>
             findNetworkClientId(Number.parseInt(chainId, 16)),
-          addTransaction: (params, options) =>
+          addTransaction: async (params, options) =>
             Engine.context.TransactionController.addTransaction(
               params,
               options,
@@ -171,7 +171,7 @@ export const useDepositFlow = ({
       resolvedExecutor: DepositTransferExecutor | undefined,
     ): DepositWorkflowDeps => ({
       funding: {
-        prepareDeposit: (params) =>
+        prepareDeposit: async (params) =>
           Engine.controllerMessenger.call(
             'PredictFundingService:prepareDeposit',
             venueId,
@@ -180,25 +180,25 @@ export const useDepositFlow = ({
               kind: 'user-approved',
             },
           ),
-        getDeposit: (operationId) =>
+        getDeposit: async (operationId) =>
           Engine.controllerMessenger.call(
             'PredictFundingService:getDeposit',
             venueId,
             operationId,
           ),
-        listOpenDeposits: () =>
+        listOpenDeposits: async () =>
           Engine.controllerMessenger.call(
             'PredictFundingService:listOpenDeposits',
             venueId,
           ),
-        reportDepositTransfer: (operationId, params) =>
+        reportDepositTransfer: async (operationId, params) =>
           Engine.controllerMessenger.call(
             'PredictFundingService:reportDepositTransfer',
             venueId,
             operationId,
             params,
           ),
-        cancelDeposit: (operationId) =>
+        cancelDeposit: async (operationId) =>
           Engine.controllerMessenger.call(
             'PredictFundingService:cancelDeposit',
             venueId,
@@ -211,9 +211,15 @@ export const useDepositFlow = ({
       walletAddresses: selectInternalAccounts(store.getState()).map(
         (account) => account.address,
       ),
-      ...createDepositPlanVerification(() => store.getState()),
+      ...createDepositPlanVerification(
+        () => store.getState(),
+        async () =>
+          Engine.controllerMessenger.call(
+            'AuthenticationController:getSessionProfile',
+          ),
+      ),
       now: Date.now,
-      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      wait: async (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       addressPoll: {
         intervalMs: addressPollIntervalMs,
         attempts: ADDRESS_POLL_ATTEMPTS,
@@ -242,7 +248,7 @@ export const useDepositFlow = ({
           return {
             kind: 'pending',
             status: matched.transactionMeta.status,
-            wait: () =>
+            wait: async () =>
               waitForPendingDepositTransaction({
                 txId: matched.transactionMeta.id,
                 fallbackChainId: plan.chainId,
@@ -384,9 +390,9 @@ export const useDepositFlow = ({
   /** Starts and pays a deposit of `amount`. The press that calls it is the
    * user's approval to sign the deposit request. */
   const start = useCallback(
-    (amount: PredictAmount) =>
+    async (amount: PredictAmount) =>
       run(
-        (deps) => {
+        async (deps) => {
           if (clientOperationRef.current?.amount !== amount) {
             clientOperationRef.current = { amount, id: uuidv4() };
           }
@@ -402,16 +408,19 @@ export const useDepositFlow = ({
 
   /** Pays an open deposit the user chose to continue, after re-reading its live state. */
   const payOpenDeposit = useCallback(
-    (deposit: PredictDepositOperation) =>
-      run((deps) => continueDeposit(deps, deposit), {
+    async (deposit: PredictDepositOperation) =>
+      run(async (deps) => continueDeposit(deps, deposit), {
         requireEnvironment: !hasSubmittedTransfer(deposit),
       }),
     [hasSubmittedTransfer, run],
   );
 
-  /** Cancels an open deposit. Answers whether the backend cancelled it. */
+  /** Cancels an unpaid deposit, never one with an approved or dispatched payment. */
   const cancelOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation): Promise<boolean> => {
+      if (hasSubmittedTransfer(deposit)) {
+        return false;
+      }
       try {
         await Engine.controllerMessenger.call(
           'PredictFundingService:cancelDeposit',
@@ -442,7 +451,7 @@ export const useDepositFlow = ({
         return false;
       }
     },
-    [fundingWallet, venueId],
+    [fundingWallet, hasSubmittedTransfer, venueId],
   );
 
   return {

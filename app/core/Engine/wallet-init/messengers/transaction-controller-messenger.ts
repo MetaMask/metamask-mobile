@@ -44,6 +44,8 @@ import {
   KeyringControllerSignTypedMessageAction,
   KeyringControllerUnlockEvent,
 } from '@metamask/keyring-controller';
+import type { AuthenticationController } from '@metamask/profile-sync-controller';
+import type { PredictFundingServiceGetDepositAction } from '../../../../components/UI/PredictNext/services/PredictFundingService';
 import type { PreferencesControllerGetStateAction } from '@metamask/preferences-controller';
 import {
   BridgeStatusControllerActions,
@@ -77,6 +79,8 @@ export type TransactionControllerInitMessengerActions =
   | AccountTrackerControllerGetStateAction
   | AssetsControllerGetStateAction
   | ApprovalControllerActions
+  | AuthenticationController.AuthenticationControllerGetSessionProfileAction
+  | PredictFundingServiceGetDepositAction
   | BridgeStatusControllerActions
   | CurrencyRateControllerActions
   | DelegationControllerSignDelegationAction
@@ -150,6 +154,8 @@ export function getTransactionControllerInitMessenger(
       'ApprovalController:endFlow',
       'ApprovalController:startFlow',
       'ApprovalController:updateRequestState',
+      'AuthenticationController:getSessionProfile',
+      'PredictFundingService:getDeposit',
       'BridgeStatusController:getState',
       'BridgeStatusController:submitTx',
       'CurrencyRateController:getState',

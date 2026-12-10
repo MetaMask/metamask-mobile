@@ -14,6 +14,10 @@ import {
   type DepositPlanVerificationDeps,
   type DepositSignatureFailureReason,
 } from '../deposit/checkDepositPlan';
+import {
+  signatureRefusal,
+  type DepositRefusal,
+} from '../deposit/depositRefusal';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
 import {
   awaitFundingPlan,
@@ -65,9 +69,8 @@ export type PayDepositFailure =
   | 'in_progress'
   | 'amount_rejected'
   | 'address_pending'
-  | 'plan_mismatch'
-  | 'signature_unverified'
-  | 'address_expired'
+  | DepositRefusal
+  | 'cancel_failed'
   | 'signing_refused'
   | 'unavailable'
   | 'dismissed'
@@ -221,16 +224,19 @@ export async function refusePayDepositPlan(
   deps: PayDepositContinueDeps,
   transactionId: string,
   deposit: PredictDepositOperation,
-): Promise<void> {
+  reopenAmount = false,
+): Promise<boolean> {
   const cleared = deps.updateSession(transactionId, {
     deposit,
     plan: undefined,
     clientOperation: undefined,
+    reopenAmount,
   });
   const gone = await cancelOrForget(deps, deposit);
   if (gone && cleared && deps.getSession(transactionId) === cleared) {
     deps.updateSession(transactionId, { deposit: undefined });
   }
+  return gone;
 }
 
 /** Rechecks the latest parsed plan before reuse or submit. Keep signature
@@ -251,6 +257,9 @@ export const readPayableDeposit = async (
     return undefined;
   }
   const latest = await deps.funding.getDeposit(deposit.operationId);
+  if (latest.operationId !== deposit.operationId) {
+    throw new Error('Unexpected operation ID for Pay deposit');
+  }
   if (latest.status !== 'awaiting_transfer') {
     return undefined;
   }
@@ -481,22 +490,32 @@ async function tryReusePlan(run: ContinueRun): Promise<boolean> {
   }
   await ensureOpen(payable.deposit);
   if ('signatureReason' in payable) {
-    await refusePayDepositPlan(deps, transactionId, payable.deposit);
+    const gone = await refusePayDepositPlan(
+      deps,
+      transactionId,
+      payable.deposit,
+    );
+    await ensureOpen(payable.deposit);
+    if (!gone) {
+      throw new PayDepositContinueError('cancel_failed');
+    }
+    if (payable.signatureReason === 'expired') {
+      return false;
+    }
     throw new PayDepositContinueError(
-      payable.signatureReason === 'expired'
-        ? 'address_expired'
-        : 'signature_unverified',
+      signatureRefusal(payable.signatureReason),
     );
   }
   await writePlan(payable.deposit, payable.plan);
-  deps.updateSession(transactionId, payable);
+  deps.updateSession(transactionId, { ...payable, reopenAmount: false });
   return true;
 }
 
 /** Cancels an earlier deposit Continue cannot resume, then creates or resumes
  * the deposit and waits for its Funding Plan. */
 async function openDeposit(run: ContinueRun): Promise<PredictDepositOperation> {
-  const { transactionId, deps, session, amount, ensureOpen } = run;
+  const { transactionId, deps, amount, ensureOpen } = run;
+  const session = requireOpenSession(deps, transactionId);
   // A deposit still waiting for its address resumes at the same amount;
   // the backend answers its Client Operation ID with the same deposit.
   const isResumable =
@@ -507,15 +526,13 @@ async function openDeposit(run: ContinueRun): Promise<PredictDepositOperation> {
   let { clientOperation } = session;
   if (session.deposit && !isResumable) {
     const gone = await cancelOrForget(deps, session.deposit);
-    if (!deps.getSession(transactionId)) {
-      throw new PayDepositContinueError('dismissed');
-    }
+    await ensureOpen(session.deposit);
     if (!gone) {
       deps.updateSession(transactionId, {
         plan: undefined,
         clientOperation: undefined,
       });
-      throw new PayDepositContinueError('failed');
+      throw new PayDepositContinueError('cancel_failed');
     }
     clientOperation = undefined;
     deps.updateSession(transactionId, {
@@ -587,12 +604,12 @@ async function acceptPlan(
         'PredictNext: refused a deposit Funding Plan',
       );
     }
-    await refusePayDepositPlan(deps, transactionId, deposit);
+    if (!(await refusePayDepositPlan(deps, transactionId, deposit))) {
+      throw new PayDepositContinueError('cancel_failed');
+    }
     if (check.reason === 'signature_unverified') {
       throw new PayDepositContinueError(
-        check.signatureReason === 'expired'
-          ? 'address_expired'
-          : 'signature_unverified',
+        signatureRefusal(check.signatureReason),
       );
     }
     throw new PayDepositContinueError(
@@ -601,7 +618,7 @@ async function acceptPlan(
   }
 
   await writePlan(deposit, check.plan);
-  deps.updateSession(transactionId, { plan: check.plan });
+  deps.updateSession(transactionId, { plan: check.plan, reopenAmount: false });
 }
 
 /**

@@ -174,9 +174,18 @@ describe('useDepositFlow', () => {
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
 
       Engine.context.TransactionController.state.transactions = [
-        makeTx({ status: TransactionStatus.failed, hash: TX_HASH }),
+        makeTx({ status: TransactionStatus.failed, hash: undefined }),
       ];
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(false);
+
+      Engine.context.TransactionController.state.transactions = [
+        makeTx({
+          status: TransactionStatus.failed,
+          hash: undefined,
+          rawTx: '0x02f8',
+        }),
+      ];
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
 
       Engine.context.TransactionController.state.transactions =
         makeDispatchedPayRoute();

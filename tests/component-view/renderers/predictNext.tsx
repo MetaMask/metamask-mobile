@@ -260,11 +260,13 @@ export const renderPredictNext = (
   {
     venueId = DEFAULT_VENUE_ID,
     remoteFeatureFlags = {},
+    flagsLoaded = false,
     queryClient,
     geolocation,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
+    flagsLoaded?: boolean;
     /** A caller-owned client, for tests that warm or refetch the cache. */
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
@@ -294,12 +296,20 @@ export const renderPredictNext = (
       { name: Routes.TRENDING_VIEW },
     ],
     {
-      state: withGeolocation(
-        initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
-          remoteFeatureFlags,
-        ),
-        geolocation,
-      ).build(),
+      state: (() => {
+        const state = withGeolocation(
+          initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
+            remoteFeatureFlags,
+          ),
+          geolocation,
+        ).build();
+        const flagState =
+          state.engine?.backgroundState?.RemoteFeatureFlagController;
+        if (flagsLoaded && flagState) {
+          flagState.cacheTimestamp = Date.now();
+        }
+        return state;
+      })(),
     },
     undefined,
     queryClient,

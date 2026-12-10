@@ -16,6 +16,10 @@ import {
   type DepositPlanVerificationDeps,
   type DepositSignatureFailureReason,
 } from './checkDepositPlan';
+import {
+  readDepositSigningRefusal,
+  type DepositRefusal,
+} from './depositRefusal';
 import type {
   DepositTransferExecutor,
   SubmittedDepositTransfer,
@@ -95,7 +99,8 @@ export interface DepositWorkflowDeps extends DepositPlanVerificationDeps {
  * - `plan_mismatch`: the Funding Plan was refused before any wallet call,
  * and the deposit cancelled.
  * - `signature_unverified`: the Kalshi signature or claims could not be
- * verified. Nothing was sent and the unpaid deposit was cancelled if possible.
+ * verified. `signing_refused` is a later wallet-side refusal. Both preserve
+ * the unpaid deposit when cancellation fails.
  * - `rejected`: the user rejected the transfer; the deposit was cancelled.
  * - `failed`: `stage` says where. Nothing moved, with two exceptions that
  * carry `DEPOSIT_TRANSFER_MISMATCH`: at `transfer`, the wallet submitted
@@ -107,8 +112,21 @@ export type DepositOutcome =
   | { kind: 'submitted'; deposit: PredictDepositOperation; reported: boolean }
   | { kind: 'in_progress'; deposit: PredictDepositOperation | null }
   | { kind: 'already_resolved'; deposit: PredictDepositOperation }
-  | { kind: 'plan_mismatch'; reason: DepositPlanMismatchReason }
-  | { kind: 'signature_unverified'; reason: DepositSignatureFailureReason }
+  | {
+      kind: 'plan_mismatch';
+      reason: DepositPlanMismatchReason;
+      unpaidDeposit?: PredictDepositOperation;
+    }
+  | {
+      kind: 'signature_unverified';
+      reason: DepositSignatureFailureReason;
+      unpaidDeposit?: PredictDepositOperation;
+    }
+  | {
+      kind: 'signing_refused';
+      refusal: DepositRefusal;
+      unpaidDeposit?: PredictDepositOperation;
+    }
   | { kind: 'rejected' }
   | {
       kind: 'failed';
@@ -361,10 +379,15 @@ export const payDeposit = async (
           );
         }
       }
-      await cancelQuietly(deps, deposit);
+      const cancelled = await cancelQuietly(deps, deposit);
+      const unpaid = cancelled ? {} : { unpaidDeposit: deposit };
       return check.reason === 'signature_unverified'
-        ? { kind: 'signature_unverified', reason: check.signatureReason }
-        : { kind: 'plan_mismatch', reason: check.reason };
+        ? {
+            kind: 'signature_unverified',
+            reason: check.signatureReason,
+            ...unpaid,
+          }
+        : { kind: 'plan_mismatch', reason: check.reason, ...unpaid };
     }
     checkedPlan = check.ok ? check.plan : undefined;
   }
@@ -400,7 +423,15 @@ export const payDeposit = async (
       if (deps.findExistingTransfer?.(lookup)?.kind === 'dispatched') {
         return { kind: 'in_progress', deposit };
       }
-      await cancelQuietly(deps, deposit);
+      const cancelled = await cancelQuietly(deps, deposit);
+      const refusal = readDepositSigningRefusal(error);
+      if (refusal) {
+        return {
+          kind: 'signing_refused',
+          refusal,
+          ...(cancelled ? {} : { unpaidDeposit: deposit }),
+        };
+      }
       if (deps.isUserRejection(error)) {
         return { kind: 'rejected' };
       }
@@ -554,6 +585,9 @@ export const continueDeposit = async (
       stage: 'prepare',
       error: toPredictError(error),
     };
+  }
+  if (latest.operationId !== deposit.operationId) {
+    return { kind: 'plan_mismatch', reason: 'no_plan' };
   }
   if (latest.status !== 'awaiting_transfer') {
     if (latest.status === 'processing' || latest.status === 'under_review') {

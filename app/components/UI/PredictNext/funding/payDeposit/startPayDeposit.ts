@@ -13,6 +13,7 @@ import {
   classifyPayDepositSubmitError,
   notifyPayDepositFailed,
   notifyPayDepositUnknown,
+  notifyPayDepositSigningRefused,
   watchPayDepositSubmission,
   type PayDepositSubmissionObserver,
 } from '../../notifications/payDepositToasts';
@@ -33,6 +34,7 @@ import {
   isValidTxHash,
   recordSessionDepositTransfer,
 } from '../deposit/reconcileDepositTransfer';
+import { readDepositSigningRefusal } from '../deposit/depositRefusal';
 import { cancelQuietly, payDeposit, paysPlan } from '../deposit/runDeposit';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
@@ -406,6 +408,22 @@ const runPayDeposit = async (
       removePayDepositSession(transactionId);
       const transaction = findPayDepositTransaction(transactionId);
       const trackingHash = submission?.getTrackingHash();
+      const refusal = readDepositSigningRefusal(error);
+      if (refusal) {
+        const cancelled =
+          !session?.deposit ||
+          (await cancelQuietly(
+            {
+              funding: createEngineDepositFunding(session.venueId),
+              logError: logPayDepositError,
+            },
+            session.deposit,
+          ));
+        notifyPayDepositSigningRefused(refusal, cancelled, options.from, () =>
+          options.retry(isConfirmationOpen),
+        );
+        return;
+      }
       const outcome =
         submission && session?.deposit
           ? classifyPayDepositSubmitError(

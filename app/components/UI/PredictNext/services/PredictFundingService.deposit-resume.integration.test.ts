@@ -862,7 +862,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
 
     /** The Predict API: records a reported transfer once, and loses the
      * response to the first report. */
-    const makeApi = () => {
+    const makeApi = (cancelFails = false) => {
       const api = { state: awaitingTransfer as unknown, credits: 0 };
       let dropResponse = true;
       const routes = routePredictApi({
@@ -876,6 +876,9 @@ describe('PredictFundingService deposit resume across service restart', () => {
         }),
         [DEPOSIT_PATH]: () => ({ body: api.state }),
         [CANCEL_PATH]: () => {
+          if (cancelFails) {
+            return { status: 503, body: { code: 'unavailable' } };
+          }
           api.state = cancelled;
           return { body: cancelled };
         },
@@ -966,10 +969,10 @@ describe('PredictFundingService deposit resume across service restart', () => {
 
     it.each([
       [
-        'a signed direct payment with no publish response',
+        'a signed direct Base USDC payment with no publish response',
         [
           makeDepositTransferTx(awaitingTransfer, {
-            type: TransactionType.predictKalshiDeposit,
+            type: TransactionType.tokenMethodTransfer,
             status: TransactionStatus.signed,
             rawTx: '0x02f8',
             hash: undefined,
@@ -989,7 +992,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
         jest.useFakeTimers();
         let nowMs = Date.parse(awaitingTransfer.createdAt) + 5_000;
         const now = () => nowMs;
-        const { api, handler } = makeApi();
+        const { api, handler } = makeApi(true);
         let transactions = initialTransactions;
         const sessionA = startAppSession(handler, () => transactions, now);
         await sessionA.service.listOpenDeposits(KALSHI_VENUE_ID);

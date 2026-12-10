@@ -10,9 +10,19 @@ import type { PredictDepositTransferMode } from '../../config/depositEnvironment
 import type { PredictAmount, PredictHex } from '../../types';
 import { encodeUsdcTransfer, toUsdcBaseUnits } from './usdcTransfer';
 
+const DEPOSIT_REQUEST_PREFIX = 'predict-deposit:';
+
 /** Clock-independent request identifier binding a wallet transaction to one deposit operation. */
 export const depositTransferRequestId = (operationId: string): string =>
-  `predict-deposit:${operationId}`;
+  `${DEPOSIT_REQUEST_PREFIX}${operationId}`;
+
+/** The operation ID on a tagged wallet transfer, never inferred from its address. */
+export const readDepositTransferOperationId = (
+  requestId?: string,
+): string | undefined =>
+  requestId?.startsWith(DEPOSIT_REQUEST_PREFIX)
+    ? requestId.slice(DEPOSIT_REQUEST_PREFIX.length)
+    : undefined;
 
 /** One USDC transfer that pays a checked Funding Plan. */
 export interface DepositTransfer {

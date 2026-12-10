@@ -1,5 +1,4 @@
-import type { DepositOutcome } from '../funding';
-import type { DepositPlanMismatchReason } from '../funding/deposit/checkDepositPlan';
+import type { DepositOutcome, DepositPlanMismatchReason } from '../funding';
 import type { PredictDepositEnvironment } from '../config/depositEnvironment';
 import { PredictErrorCode, type PredictError } from '../errors';
 import type {
@@ -42,6 +41,7 @@ export type PredictDepositFailureReason =
   | 'amount_rejected'
   | 'deposit_rejected'
   | 'plan_mismatch'
+  | 'signature_unverified'
   | 'plan_expired'
   | 'request_mismatch'
   | 'transfer_mismatch'
@@ -141,6 +141,19 @@ export const depositFailureReason = (
   return DEPOSIT_FAILURE_REASONS[error.code] ?? 'unknown';
 };
 
+const signingRefusalReason = (
+  refusal: Extract<DepositOutcome, { kind: 'signing_refused' }>['refusal'],
+): PredictDepositFailureReason => {
+  switch (refusal) {
+    case 'address_expired':
+      return 'plan_expired';
+    case 'plan_mismatch':
+      return 'plan_mismatch';
+    default:
+      return 'signature_unverified';
+  }
+};
+
 const planMismatchReason = (
   reason: DepositPlanMismatchReason,
 ): PredictDepositFailureReason =>
@@ -175,15 +188,18 @@ export const depositOutcomeSteps = (
       return [];
     case 'plan_mismatch':
     case 'signature_unverified':
+    case 'signing_refused':
       return [
         {
           status: 'client_failed',
           failure_reason:
             outcome.kind === 'plan_mismatch'
               ? planMismatchReason(outcome.reason)
-              : outcome.reason === 'expired'
-                ? 'plan_expired'
-                : 'plan_mismatch',
+              : outcome.kind === 'signature_unverified'
+                ? outcome.reason === 'expired'
+                  ? 'plan_expired'
+                  : 'signature_unverified'
+                : signingRefusalReason(outcome.refusal),
           failure_stage: 'prepare',
         },
       ];
