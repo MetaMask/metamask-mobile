@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { selectPerpsWatchlistMarkets } from '../../Perps/selectors/perpsController';
 import { usePerpsMarkets } from '../../Perps/hooks';
@@ -7,6 +8,7 @@ import {
   selectTokenWatchlistEnabled,
 } from '../../Assets/selectors/featureFlags';
 import { useTokenWatchlistQuery } from '../../Assets/watchlist/hooks/useTokenWatchlistQuery';
+import { tokenWatchlistQueryKeys } from '../../Assets/watchlist/hooks/watchlist-query-keys';
 import { useTokenWatchlistMembershipQuery } from '../../Assets/watchlist/hooks/useTokenWatchlist';
 import { mapWatchlistTokenToTrendingAsset } from '../../../Views/Homepage/Sections/Watchlist/utils/mapWatchlistTokenToTrendingAsset';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
@@ -39,6 +41,7 @@ const runRefreshTask = async (task: () => Promise<unknown>): Promise<unknown> =>
  * shared watchlist presentation.
  */
 export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
+  const queryClient = useQueryClient();
   const isTokenWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
   const isPerpsEnabled = useSelector(selectIsUnifiedWatchlistActive);
   const watchlistSymbols =
@@ -173,6 +176,10 @@ export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
       refreshes.push(runRefreshTask(refetchTokenMembership));
     }
     if (!isOffline) {
+      // Invalidate the blob cache so the hydrated query re-fetches from server.
+      await queryClient.invalidateQueries({
+        queryKey: tokenWatchlistQueryKeys.blob,
+      });
       refreshes.push(runRefreshTask(refetchTokens));
     }
     if (isPerpsEnabled && !isOffline) {
@@ -188,6 +195,7 @@ export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
     isPerpsEnabled,
     isTokenWatchlistEnabled,
     orderError,
+    queryClient,
     refetchTokenMembership,
     refetchTokens,
     refreshPerps,
