@@ -54,6 +54,11 @@ import { isBridgeDepositTx } from '../../bridge/money-operations';
 
 const STX_GET_FEES_ERROR_METRIC_NAME = 'stx_get_fees_error';
 
+const PAY_MISSING_QUOTE_ERROR = 'MetaMask Pay: Missing quote';
+
+const isPayMissingQuoteError = (error: unknown) =>
+  error instanceof Error && error.message === PAY_MISSING_QUOTE_ERROR;
+
 const TRANSACTION_SUBMISSION_METHOD_METRIC_NAME =
   'transaction_submission_method';
 
@@ -96,14 +101,14 @@ async function getNextNonce(
 function beforePublishHook({
   initMessenger,
 }: TransactionControllerHookRequest) {
-  return (transactionMeta: TransactionMeta) =>
+  return async (transactionMeta: TransactionMeta) =>
     initMessenger.call('PredictController:beforePublish', {
       transactionMeta,
     });
 }
 
 function beforeSignHook({ initMessenger }: TransactionControllerHookRequest) {
-  return (hookRequest: { transactionMeta: TransactionMeta }) =>
+  return async (hookRequest: { transactionMeta: TransactionMeta }) =>
     initMessenger.call('PredictController:beforeSign', hookRequest);
 }
 
@@ -135,10 +140,23 @@ function publishHook({
 
     const { stxDisabled } = selectMetaMaskPayFlags(state);
 
-    const payResult = await new TransactionPayPublishHook({
-      isSmartTransaction: () => shouldUseSmartTransaction && !stxDisabled,
-      messenger: initMessenger as TransactionPayControllerMessenger,
-    }).getHook()(transactionMeta, signedTransactionInHex);
+    let payResult: { transactionHash?: string } | undefined;
+    try {
+      payResult = await new TransactionPayPublishHook({
+        isSmartTransaction: () => shouldUseSmartTransaction && !stxDisabled,
+        messenger: initMessenger as TransactionPayControllerMessenger,
+      }).getHook()(transactionMeta, signedTransactionInHex);
+    } catch (error) {
+      // Pay 34 fail-closes on paymentOverride + no-op. Bridge deposits are
+      // that path (BSC sets MoneyAccount override, Pay emits a no-op). Match
+      // Pay 33.5: skip execute and let the signed 7702 batch publish.
+      if (
+        !isBridgeDepositTx(transactionMeta) ||
+        !isPayMissingQuoteError(error)
+      ) {
+        throw error;
+      }
+    }
 
     if (payResult?.transactionHash) {
       return payResult;
@@ -167,8 +185,10 @@ function publishHook({
     ) {
       const transactionController = getTransactionController();
       const hook = new Delegation7702PublishHook({
-        getNextNonce: (address: string, networkClientId: NetworkClientId) =>
-          getNextNonce(transactionController, address, networkClientId),
+        getNextNonce: async (
+          address: string,
+          networkClientId: NetworkClientId,
+        ) => getNextNonce(transactionController, address, networkClientId),
         isAtomicBatchSupported:
           transactionController.isAtomicBatchSupported.bind(
             transactionController,
@@ -203,8 +223,7 @@ function publishHook({
       (sendBundleSupport || transactionMeta.selectedGasFeeToken === undefined)
     ) {
       const result = await submitSmartTransactionHook({
-        controllerMessenger:
-          initMessenger as unknown as SubmitSmartTransactionRequest['controllerMessenger'],
+        controllerMessenger: initMessenger,
         featureFlags,
         shouldUseSmartTransaction,
         signedTransactionInHex,
@@ -302,6 +321,12 @@ function validateRequiredQuote(
     return;
   }
 
+  // BSC sets paymentOverride, which blocks isPayTokenSubmitReady. A matching
+  // no-op still means no conversion, same as Pay 33.5.
+  if (isBridgeDepositTransaction && hasMatchingNoOpQuote(data)) {
+    return;
+  }
+
   if (isPayTokenRequiredType || isBridgeDepositTransaction) {
     if (isPayTokenSubmitReady(data)) {
       return;
@@ -353,7 +378,7 @@ function publishBatchHook({
     request: PublishBatchHookRequest,
   ): Promise<PublishBatchHookResult> => {
     const transactionController = getTransactionController();
-    const transactions = request.transactions as PublishBatchHookTransaction[];
+    const transactions = request.transactions;
 
     const lastTransaction = transactions[transactions.length - 1];
     const transactionMeta = getTransactionById(
@@ -376,8 +401,7 @@ function publishBatchHook({
     }
 
     const result = await submitBatchSmartTransactionHook({
-      controllerMessenger:
-        initMessenger as unknown as SubmitSmartTransactionRequest['controllerMessenger'],
+      controllerMessenger: initMessenger,
       featureFlags,
       shouldUseSmartTransaction,
       smartTransactionsController:
@@ -418,7 +442,7 @@ function publishBatchHook({
 
 function getKeyringController(messenger: TransactionControllerInitMessenger) {
   return {
-    getKeyringForAccount: (address: string) =>
+    getKeyringForAccount: async (address: string) =>
       messenger.call('KeyringController:getKeyringForAccount', address),
   };
 }
@@ -427,9 +451,10 @@ function getSmartTransactionsController(
   messenger: TransactionControllerInitMessenger,
 ): SmartTransactionsController {
   return {
-    getFees: (...args: Parameters<SmartTransactionsController['getFees']>) =>
-      messenger.call('SmartTransactionsController:getFees', ...args),
-    setStatusRefreshInterval: (
+    getFees: async (
+      ...args: Parameters<SmartTransactionsController['getFees']>
+    ) => messenger.call('SmartTransactionsController:getFees', ...args),
+    setStatusRefreshInterval: async (
       ...args: Parameters<
         SmartTransactionsController['setStatusRefreshInterval']
       >
@@ -438,7 +463,7 @@ function getSmartTransactionsController(
         'SmartTransactionsController:setStatusRefreshInterval',
         ...args,
       ),
-    submitSignedTransactions: (
+    submitSignedTransactions: async (
       ...args: Parameters<
         SmartTransactionsController['submitSignedTransactions']
       >
