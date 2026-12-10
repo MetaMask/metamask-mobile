@@ -60,7 +60,9 @@ describeForPlatforms(
       jest.clearAllMocks();
       identifySpy = jest.spyOn(analytics, 'identify');
       trackEventSpy = jest.spyOn(analytics, 'trackEvent');
-      loggerErrorSpy = jest.spyOn(Logger, 'error').mockResolvedValue(undefined);
+      loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(jest.fn());
     });
 
     afterEach(() => {

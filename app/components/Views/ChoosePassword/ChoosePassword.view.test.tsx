@@ -490,7 +490,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
     const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
     const loggerErrorSpy = jest
       .spyOn(Logger, 'error')
-      .mockResolvedValue(undefined);
+      .mockImplementation(jest.fn());
 
     try {
       const screen = renderChoosePasswordForSocialLogin({

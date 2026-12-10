@@ -795,7 +795,9 @@ describe('MetaMetricsAndDataCollectionSection', () => {
 
     beforeEach(() => {
       mockUpdateMarketingOptInStatus.mockResolvedValue(undefined);
-      loggerErrorSpy = jest.spyOn(Logger, 'error').mockResolvedValue(undefined);
+      loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(jest.fn());
     });
 
     afterEach(() => {
