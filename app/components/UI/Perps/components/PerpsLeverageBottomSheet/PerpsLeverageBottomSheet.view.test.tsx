@@ -11,9 +11,9 @@ import { describeForPlatforms } from '../../../../../../tests/component-view/pla
 import { createLongPositionForViews } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import {
   openMarginModeSheet,
-  resetMarginModeControllerMocks,
   selectCrossMarginMode,
 } from '../../../../../../tests/component-view/helpers/perpsMarginModeTestHelpers';
+import { resetMarginModeControllerMocks } from '../../__mocks__/perpsViewControllerMocks';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getPerpsLeveragePickerItemTestId,

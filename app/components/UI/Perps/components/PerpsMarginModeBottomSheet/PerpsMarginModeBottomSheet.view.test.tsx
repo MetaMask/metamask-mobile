@@ -16,9 +16,9 @@ import {
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import {
   openMarginModeSheet,
-  resetMarginModeControllerMocks,
   selectCrossMarginMode,
 } from '../../../../../../tests/component-view/helpers/perpsMarginModeTestHelpers';
+import { resetMarginModeControllerMocks } from '../../__mocks__/perpsViewControllerMocks';
 import { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
 import {

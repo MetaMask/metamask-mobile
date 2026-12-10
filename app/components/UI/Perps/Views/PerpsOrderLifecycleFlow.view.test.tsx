@@ -34,6 +34,7 @@ import {
 import PerpsOrderTypeBottomSheet from '../components/PerpsOrderTypeBottomSheet/PerpsOrderTypeBottomSheet';
 import PerpsQuoteExpiredModal from '../components/PerpsQuoteExpiredModal/PerpsQuoteExpiredModal';
 import PerpsSelectOrderTypeView from './PerpsSelectOrderTypeView/PerpsSelectOrderTypeView';
+import { installPerpsViewControllerMocks } from '../__mocks__/perpsViewControllerMocks';
 
 describe('Order Lifecycle & Funds Flow', () => {
   const originalEnvironment = process.env.METAMASK_ENVIRONMENT;
@@ -50,6 +51,7 @@ describe('Order Lifecycle & Funds Flow', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    installPerpsViewControllerMocks();
     process.env.METAMASK_ENVIRONMENT = 'dev';
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
   });
