@@ -202,6 +202,44 @@ export function oldestRawActivityTime(
   return oldest;
 }
 
+/** Card or subscription payment row: a spend, or a refund of one. */
+function parseSpendOrRefund(
+  tx: AccountsApiTransaction,
+  moneyAddress: string,
+): AccountsApiActivity[] {
+  const isSubscription =
+    tx.transactionType === METAMASK_SUBSCRIPTION_PAYMENT_TYPE;
+  // A spend debits the money account (outbound leg). A refund of a spend
+  // reverses that: mUSD is credited back, so there's an inbound leg and
+  // no outbound one.
+  const outbound = outboundTransfer(tx, moneyAddress);
+  if (outbound) {
+    const parsed = parseSettlement(tx, outbound);
+    if (!parsed) {
+      return [];
+    }
+    return [
+      {
+        ...parsed,
+        kind: isSubscription ? 'subscription' : 'card',
+        paidTo: outbound.to as Hex,
+      },
+    ];
+  }
+  const inbound = inboundSettlementTransfer(tx, moneyAddress, []);
+  const parsed = parseSettlement(tx, inbound);
+  if (!parsed || !inbound) {
+    return [];
+  }
+  return [
+    {
+      ...parsed,
+      kind: isSubscription ? 'subscription_refund' : 'refund',
+      receivedFrom: inbound.from as Hex,
+    },
+  ];
+}
+
 /**
  * Parse the latest Accounts-API page into Money activity rows.
  **/
@@ -216,37 +254,7 @@ export function parseAccountsApiActivity(
       tx.transactionType === METAMASK_CARD_PAYMENT_TYPE ||
       tx.transactionType === METAMASK_SUBSCRIPTION_PAYMENT_TYPE
     ) {
-      const isSubscription =
-        tx.transactionType === METAMASK_SUBSCRIPTION_PAYMENT_TYPE;
-      // A spend debits the money account (outbound leg). A refund of a spend
-      // reverses that: mUSD is credited back, so there's an inbound leg and
-      // no outbound one.
-      const outbound = outboundTransfer(tx, moneyAddress);
-      if (outbound) {
-        const parsed = parseSettlement(tx, outbound);
-        if (!parsed) {
-          return [];
-        }
-        return [
-          {
-            ...parsed,
-            kind: isSubscription ? 'subscription' : 'card',
-            paidTo: outbound.to as Hex,
-          },
-        ];
-      }
-      const inbound = inboundSettlementTransfer(tx, moneyAddress, []);
-      const parsed = parseSettlement(tx, inbound);
-      if (!parsed || !inbound) {
-        return [];
-      }
-      return [
-        {
-          ...parsed,
-          kind: isSubscription ? 'subscription_refund' : 'refund',
-          receivedFrom: inbound.from as Hex,
-        },
-      ];
+      return parseSpendOrRefund(tx, moneyAddress);
     }
     if (
       isCashbackTransaction(
