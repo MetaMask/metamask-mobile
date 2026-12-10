@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Share } from 'react-native';
+import { Share } from 'react-native';
+import { StackActions } from '@react-navigation/native';
 import {
   act,
   fireEvent,
@@ -18,21 +19,24 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
+import { usdcSolana } from '#app/components/UI/PayWith/constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
 import { mockRevealedCard } from '../mocks/revealedCard';
-import type { RevealedCardParams } from '../routeNames';
+import type { CardParams } from '../routeNames';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
-import { RevealedCard } from './RevealedCard';
+import { CollectibleCard } from './CollectibleCard';
 
 const mockGoBack = jest.fn();
+const mockDispatch = jest.fn();
 const mockGetRevealedCard = jest.fn();
-let mockParams: RevealedCardParams | undefined;
+const mockPayWithOptions = [{ ...usdcSolana, balance: '932.97' }];
+let mockParams: CardParams | undefined;
 let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
+  useNavigation: () => ({ goBack: mockGoBack, dispatch: mockDispatch }),
   useRoute: () => ({ params: mockParams }),
 }));
 
@@ -44,11 +48,15 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetworkTier,
 }));
 
+jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
+  usePayWithTokens: () => ({ options: mockPayWithOptions }),
+}));
+
 jest.mock('../../primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
 }));
 
-const { formatCurrency } = getFormatters();
+const { formatCurrency, formatNumber } = getFormatters();
 
 function render(component: React.ReactElement) {
   const queryClient = createUIQueryClient(
@@ -66,12 +74,13 @@ function render(component: React.ReactElement) {
   );
 }
 
-describe('RevealedCard', () => {
+describe('CollectibleCard', () => {
   beforeEach(() => {
     mockParams = { mockPurchase: true };
     mockNetworkTier = null;
     mockGetRevealedCard.mockReset();
     mockGoBack.mockClear();
+    mockDispatch.mockClear();
   });
 
   afterEach(() => {
@@ -110,7 +119,7 @@ describe('RevealedCard', () => {
     jest.useFakeTimers();
 
     try {
-      render(<RevealedCard />);
+      render(<CollectibleCard />);
       const slab = screen.getByTestId(collectiblesTestIds.slab);
       const restingTransform = getAnimatedStyle(slab).transform;
 
@@ -136,7 +145,7 @@ describe('RevealedCard', () => {
     const shareSpy = jest
       .spyOn(Share, 'share')
       .mockResolvedValue({ action: 'sharedAction' });
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     fireEvent.press(screen.getByLabelText(strings('browser.share')));
 
@@ -149,7 +158,7 @@ describe('RevealedCard', () => {
   it('shows mock card details and the USD offer offline without a live read', () => {
     mockNetworkTier = 'NONE';
 
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.slabSkeleton, {
@@ -182,7 +191,7 @@ describe('RevealedCard', () => {
       thumbnailUrl,
     });
 
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     const image = await screen.findByTestId(collectiblesTestIds.slabImage, {
       includeHiddenElements: true,
@@ -191,7 +200,7 @@ describe('RevealedCard', () => {
   });
 
   it('keeps the slab skeleton and the Keep action usable after an image failure', () => {
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     fireEvent(
       screen.getByTestId(collectiblesTestIds.slabImage, {
@@ -210,8 +219,7 @@ describe('RevealedCard', () => {
   });
 
   it('flips the slab after a deliberate swipe and can flip back in the other direction', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
     const slab = () => screen.getByTestId(collectiblesTestIds.slab);
     const swipe = async (translationX: number) =>
       act(async () =>
@@ -256,11 +264,11 @@ describe('RevealedCard', () => {
     expect(slab().props.accessibilityHint).toBe(
       strings('collectibles.revealed_card.show_back'),
     );
-    expect(alert).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it('offers an accessibility action to flip without swiping', () => {
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
     fireEvent(
       screen.getByTestId(collectiblesTestIds.slabImage, {
         includeHiddenElements: true,
@@ -281,9 +289,8 @@ describe('RevealedCard', () => {
     ).toBe(strings('collectibles.revealed_card.show_front'));
   });
 
-  it('opens the placeholder only after a completed right swipe', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
-    render(<RevealedCard />);
+  it('shows the sold state only after a completed right swipe', async () => {
+    render(<CollectibleCard />);
     const slider = screen.getByTestId(collectiblesTestIds.buybackSlider);
     fireEvent(slider, 'layout', { nativeEvent: { layout: { width: 300 } } });
     const sliderGesture = screen
@@ -296,19 +303,43 @@ describe('RevealedCard', () => {
     await act(async () => fireGestureHandler(pan, [{ translationX: -230 }]));
     await act(async () => fireGestureHandler(pan, [{ translationX: 75 }]));
 
-    expect(alert).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(collectiblesTestIds.soldCard)).toBeNull();
 
     await act(async () => fireGestureHandler(pan, [{ translationX: 230 }]));
 
-    expect(alert).toHaveBeenCalledWith(
-      strings('collectibles.revealed_card.buyback_placeholder_title'),
-      strings('collectibles.revealed_card.buyback_placeholder_message'),
+    expect(screen.getByTestId(collectiblesTestIds.soldCard)).toBeOnTheScreen();
+    expect(screen.getAllByTestId(collectiblesTestIds.soldRibbon)).toHaveLength(
+      2,
     );
+    expect(
+      screen.getAllByTestId(collectiblesTestIds.slabGrayscale, {
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(2);
+    expect(
+      screen.getByTestId(collectiblesTestIds.soldCardReceived),
+    ).toHaveTextContent(
+      strings('collectibles.sold_card.received', {
+        amount: formatNumber(31.45, {
+          signDisplay: 'exceptZero',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+      }),
+    );
+    expect(
+      screen.getByTestId(collectiblesTestIds.soldCardBalance),
+    ).toHaveTextContent(
+      formatNumber(932.97, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    );
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
-  it('opens the buyback placeholder through the accessibility action', () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
-    render(<RevealedCard />);
+  it('shows the sold state through the accessibility action', () => {
+    render(<CollectibleCard />);
 
     fireEvent(
       screen.getByTestId(collectiblesTestIds.buybackSlider),
@@ -316,17 +347,54 @@ describe('RevealedCard', () => {
       { nativeEvent: { actionName: 'activate' } },
     );
 
-    expect(alert).toHaveBeenCalledWith(
-      strings('collectibles.revealed_card.buyback_placeholder_title'),
-      strings('collectibles.revealed_card.buyback_placeholder_message'),
+    expect(screen.getByTestId(collectiblesTestIds.soldCard)).toBeOnTheScreen();
+    expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
+  });
+
+  it('opens the buy sheet for the same pack from the sold state', async () => {
+    mockParams = { cardId: 'live-card' };
+    mockGetRevealedCard.mockResolvedValue({
+      ...mockRevealedCard,
+      cardId: 'live-card',
+      imageUrl: 'https://example.com/slab.png',
+      sourcePackType: 'pokemon-elite',
+    });
+    render(<CollectibleCard />);
+
+    fireEvent(
+      await screen.findByTestId(collectiblesTestIds.buybackSlider),
+      'accessibilityAction',
+      { nativeEvent: { actionName: 'activate' } },
     );
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
+
+    expect(mockDispatch).toHaveBeenCalledWith(
+      StackActions.replace('CollectiblesBuySheet', {
+        packType: 'pokemon-elite',
+      }),
+    );
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
+  it('goes back from the sold state when the pack is unknown', () => {
+    render(<CollectibleCard />);
+
+    fireEvent(
+      screen.getByTestId(collectiblesTestIds.buybackSlider),
+      'accessibilityAction',
+      { nativeEvent: { actionName: 'activate' } },
+    );
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it('shows the detail skeleton while requesting the pulled card', async () => {
     mockParams = { cardId: 'live-card' };
     mockGetRevealedCard.mockReturnValue(new Promise(() => undefined));
 
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.revealedCardSkeleton),
@@ -345,7 +413,7 @@ describe('RevealedCard', () => {
     mockParams = { cardId: 'live-card' };
     mockNetworkTier = 'NONE';
 
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
     expect(screen.getByTestId(collectiblesTestIds.keepCard)).toBeOnTheScreen();
@@ -359,7 +427,7 @@ describe('RevealedCard', () => {
   it('disables retry without a card ID', () => {
     mockParams = undefined;
 
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
     expect(
@@ -373,7 +441,7 @@ describe('RevealedCard', () => {
     mockParams = { cardId: 'live-card' };
     mockGetRevealedCard.mockResolvedValue(mockRevealedCard);
 
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     await screen.findByTestId(collectiblesTestIds.revealedCardError);
     expect(screen.queryByText(mockRevealedCard.name)).toBeNull();
@@ -394,7 +462,7 @@ describe('RevealedCard', () => {
         year: null,
         insuredValue: null,
       });
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     await screen.findByTestId(collectiblesTestIds.revealedCardError);
     expect(screen.getByTestId(collectiblesTestIds.keepCard)).toBeOnTheScreen();
@@ -420,7 +488,7 @@ describe('RevealedCard', () => {
       cardId: 'live-card',
       buyback: { ...mockRevealedCard.buyback, expiresAt: Date.now() - 1 },
     });
-    render(<RevealedCard />);
+    render(<CollectibleCard />);
 
     await screen.findByText(
       strings('collectibles.revealed_card.buyback_unavailable'),
