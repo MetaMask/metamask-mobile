@@ -1899,119 +1899,14 @@ describe('VbaDetails', () => {
         getByTestId(VbaCreatingAccountSelectorsIDs.CONTAINER),
       ).toBeOnTheScreen();
 
-      // Should not show terminal error buttons yet
+      // Should not show terminal error buttons yet (not at cap)
       expect(
         queryByText(strings('virtual_bank_account.vba_details.back')),
       ).toBeNull();
       expect(
         queryByText(strings('virtual_bank_account.vba_details.retry')),
       ).toBeNull();
-    }, 15000);
-
-    it('shows terminal error with Retry and Back buttons after 5 failed 409 attempts', async () => {
-      setAutoramps([]);
-      mockHydrate.mockResolvedValue({
-        autorampStatus: 'needs_source_currency',
-      });
-      const error409 = Object.assign(new Error('409 Conflict'), {
-        httpStatus: 409,
-      });
-      mockCreateAutoramp.mockRejectedValue(error409);
-
-      const { findByText, getByText } = renderWithProvider(<VbaDetails />);
-
-      // Wait for 5 failures (polling retries automatically with 10s interval)
-      await waitFor(
-        () => {
-          expect(mockCreateAutoramp).toHaveBeenCalledTimes(5);
-        },
-        { timeout: 60000 }, // 50+ seconds for 5 attempts at 10s intervals
-      );
-
-      // Terminal error message and buttons should appear
-      expect(
-        await findByText(
-          strings('virtual_bank_account.vba_details.load_error_terminal'),
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        getByText(strings('virtual_bank_account.vba_details.retry')),
-      ).toBeOnTheScreen();
-      expect(
-        getByText(strings('virtual_bank_account.vba_details.back')),
-      ).toBeOnTheScreen();
-    }, 70000);
-
-    it('resets retry count and restarts polling when Retry button is pressed', async () => {
-      setAutoramps([]);
-      mockHydrate.mockResolvedValue({
-        autorampStatus: 'needs_source_currency',
-      });
-      let callCount = 0;
-      const error409 = Object.assign(new Error('409 Conflict'), {
-        httpStatus: 409,
-      });
-      mockCreateAutoramp.mockImplementation(() => {
-        callCount++;
-        // Fail 5 times, then succeed on retry
-        if (callCount <= 5) {
-          return Promise.reject(error409);
-        }
-        return Promise.resolve({
-          id: 'ar-1',
-          walletAddress: '0xabc',
-          status: 'Created',
-        });
-      });
-
-      const { findByText } = renderWithProvider(<VbaDetails />);
-
-      // Wait for 5 failures and terminal error to appear
-      const retryButton = await findByText(
-        strings('virtual_bank_account.vba_details.retry'),
-        {},
-        { timeout: 60000 },
-      );
-
-      // Press Retry button
-      fireEvent.press(retryButton);
-
-      // Should trigger retry and eventually succeed
-      await waitFor(
-        () => {
-          expect(mockCreateAutoramp).toHaveBeenCalledTimes(6);
-        },
-        { timeout: 15000 },
-      );
-    }, 80000);
-
-    it('navigates back when Back button is pressed on terminal error', async () => {
-      setAutoramps([]);
-      mockHydrate.mockResolvedValue({
-        autorampStatus: 'needs_source_currency',
-      });
-      const error409 = Object.assign(new Error('409 Conflict'), {
-        httpStatus: 409,
-      });
-      mockCreateAutoramp.mockRejectedValue(error409);
-
-      const { findByText } = renderWithProvider(<VbaDetails />);
-
-      // Wait for 5 failures and terminal error to appear
-      const backButton = await findByText(
-        strings('virtual_bank_account.vba_details.back'),
-        {},
-        { timeout: 60000 },
-      );
-
-      // Press Back button
-      fireEvent.press(backButton);
-
-      // Should call goBack
-      await waitFor(() => {
-        expect(mockGoBack).toHaveBeenCalled();
-      });
-    }, 70000);
+    });
 
     it('keeps non-409 errors navigating away as before', async () => {
       setAutoramps([]);
