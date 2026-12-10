@@ -28,6 +28,7 @@ import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import SecureContentView from '../../UI/SecureContentView';
 import { strings } from '../../../../locales/i18n';
 import { seedphraseBackedUp, srpBackedUp } from '../../../actions/user';
+import Logger from '../../../util/Logger';
 import { saveOnboardingEvent as saveEvent } from '../../../actions/onboarding';
 import {
   compareMnemonics,
@@ -107,6 +108,12 @@ const ManualBackupStep2 = ({
       if (isNewWallet) {
         if (keyringId) {
           srpBackedUp(keyringId);
+        } else {
+          Logger.error(
+            new Error(
+              'ManualBackupStep2: missing keyringId when completing new-wallet backup',
+            ),
+          );
         }
         trackOnboarding(
           AnalyticsEventBuilder.createEventBuilder(

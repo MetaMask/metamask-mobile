@@ -14,6 +14,7 @@ import { ManualBackUpStepsSelectorsIDs } from '../ManualBackupStep1/ManualBackUp
 import { ManualBackupConfirmErrorSheetSelectorsIDs } from './ManualBackupConfirmErrorSheet.testIds';
 import Routes from '../../../constants/navigation/Routes';
 import { srpBackedUp } from '../../../actions/user';
+import Logger from '../../../util/Logger';
 import { InteractionManager, Platform } from 'react-native';
 import {
   AccountType,
@@ -432,6 +433,41 @@ describe('ManualBackupStep2', () => {
       );
       expect(mockNavigate).not.toHaveBeenCalled();
 
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('logs an error when completing new-wallet backup without keyringId', () => {
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: undefined,
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigationDispatch, mockDispatch } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(loggerErrorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message:
+            'ManualBackupStep2: missing keyringId when completing new-wallet backup',
+        }),
+      );
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'SRP_BACKED_UP' }),
+      );
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
+
+      loggerErrorSpy.mockRestore();
       mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
     });
 

@@ -824,6 +824,29 @@ describe('ManualBackupStep1', () => {
       ).toBeOnTheScreen();
     });
 
+    it('refuses to export the primary SRP when isNewWallet is true without keyringId', async () => {
+      mockGetPassword.mockResolvedValue({ password: 'test-password' });
+      mockExportSeedPhrase.mockClear();
+
+      const { wrapper } = renderComponent({
+        seedPhrase: undefined,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: undefined,
+      });
+
+      await waitFor(() => {
+        expect(
+          wrapper.getByTestId(
+            ManualBackUpStepsSelectorsIDs.CONFIRM_PASSWORD_INPUT,
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      expect(mockExportSeedPhrase).not.toHaveBeenCalled();
+    });
+
     it('shows Remind me later and pops to HomeNav even when another account has funds', async () => {
       mockHasFunds.mockReturnValue(true);
 

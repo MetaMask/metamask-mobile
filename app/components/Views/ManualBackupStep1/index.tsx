@@ -115,6 +115,11 @@ const ManualBackupStep1 = () => {
 
   const tryExportSeedPhrase = useCallback(
     async (pwd: string): Promise<string[]> => {
+      if (isNewWallet && !keyringId) {
+        throw new Error(
+          'ManualBackupStep1: missing keyringId for new-wallet SRP export',
+        );
+      }
       const { KeyringController } = Engine.context;
       // Pass keyringId only when backing up a specific (non-primary) SRP so the
       // default primary-keyring export path is preserved.
@@ -123,7 +128,7 @@ const ManualBackupStep1 = () => {
         : await KeyringController.exportSeedPhrase({ password: pwd });
       return uint8ArrayToMnemonic(uint8ArrayMnemonic, wordlist).split(' ');
     },
-    [keyringId],
+    [isNewWallet, keyringId],
   );
 
   const showWhatIsSeedphrase = useCallback(() => {
