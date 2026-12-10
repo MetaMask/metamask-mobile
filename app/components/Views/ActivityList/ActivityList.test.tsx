@@ -254,12 +254,23 @@ jest.mock('../ActivityScreen/components/ActivityEmptyState', () => {
   };
 });
 
-jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
-  useAnalytics: () => ({
-    createEventBuilder: jest.fn(),
-    trackEvent: jest.fn(),
-  }),
-}));
+const mockTrackEvent = jest.fn();
+jest.mock('../../hooks/useAnalytics/useAnalytics', () => {
+  const { AnalyticsEventBuilder } = jest.requireActual(
+    '../../../util/analytics/AnalyticsEventBuilder',
+  );
+  return {
+    useAnalytics: () => ({
+      createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
+      trackEvent: mockTrackEvent,
+    }),
+  };
+});
+
+const getActivityDetailsOpenedCalls = () =>
+  mockTrackEvent.mock.calls.filter(
+    ([event]) => event.name === 'Activity Details Opened',
+  );
 
 jest.mock('../../../util/analytics/externalLinkTracking', () => ({
   trackBlockExplorerLinkClicked: jest.fn(),
@@ -1139,6 +1150,22 @@ describe('ActivityList', () => {
     });
   });
 
+  it('tracks Activity Details Opened once when a row opens details', () => {
+    render(<ActivityList header={<></>} />);
+
+    fireEvent.press(screen.getByTestId('row-0xconfirmed'));
+
+    const calls = getActivityDetailsOpenedCalls();
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0].properties).toStrictEqual({
+      transaction_type: 'simple_send',
+      transaction_status: 'confirmed',
+      location: 'home',
+      chain_id_source: '1',
+      chain_id_destination: '1',
+    });
+  });
+
   it('routes Ramp sell rows to legacy OrderDetails', () => {
     const sellOrder = {
       id: 'ramp-sell-order-id',
@@ -1161,6 +1188,11 @@ describe('ActivityList', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.RAMP.ORDER_DETAILS, {
       orderId: 'ramp-sell-order-id',
+    });
+    expect(getActivityDetailsOpenedCalls()).toHaveLength(1);
+    expect(getActivityDetailsOpenedCalls()[0][0].properties).toMatchObject({
+      transaction_type: 'ramp_sell',
+      monetized_primitive: 'ramps',
     });
     expect(mockNavigate).not.toHaveBeenCalledWith(
       Routes.ACTIVITY_DETAILS,
@@ -1210,6 +1242,7 @@ describe('ActivityList', () => {
 
     expect(mockGoToBuy).toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
+    expect(getActivityDetailsOpenedCalls()).toHaveLength(0);
   });
 
   it('uses unique chain-aware fallback keys for rows without hashes', () => {

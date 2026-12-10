@@ -27,6 +27,19 @@ jest.mock('../../../util/theme', () => ({
   }),
 }));
 
+const mockTrackEvent = jest.fn();
+jest.mock('../../hooks/useAnalytics/useAnalytics', () => {
+  const { AnalyticsEventBuilder } = jest.requireActual(
+    '../../../util/analytics/AnalyticsEventBuilder',
+  );
+  return {
+    useAnalytics: () => ({
+      createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
+      trackEvent: mockTrackEvent,
+    }),
+  };
+});
+
 jest.mock('../Bridge/utils/transaction-history', () => ({
   handleUnifiedSwapsTxHistoryItemClick: jest.fn(),
 }));
@@ -197,6 +210,34 @@ describe('AssetDetailsActivityListItem', () => {
         txIdentifier: '0xabc',
       }),
     );
+  });
+
+  it('tracks Activity Details Opened with the asset details location', () => {
+    const navigation = createNavigation();
+
+    const { getByTestId } = renderItem(
+      <AssetDetailsActivityListItem
+        transaction={createTransaction()}
+        index={0}
+        assetSymbol="ETH"
+        chainId="0x1"
+        navigation={navigation}
+      />,
+    );
+
+    fireEvent.press(getByTestId('activity-list-item-row'));
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    expect(mockTrackEvent.mock.calls[0][0]).toMatchObject({
+      name: 'Activity Details Opened',
+      properties: {
+        transaction_type: 'simple_send',
+        transaction_status: 'confirmed',
+        location: 'asset_details',
+        chain_id_source: '1',
+        chain_id_destination: '1',
+      },
+    });
   });
 
   it('routes a transaction without a hash to ActivityDetails using its id as the identifier', () => {

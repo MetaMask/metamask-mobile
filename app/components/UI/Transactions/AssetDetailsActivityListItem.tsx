@@ -4,6 +4,12 @@ import { Box } from '@metamask/design-system-react-native';
 import type { Hex } from '@metamask/utils';
 import Routes from '../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
+import {
+  ACTIVITY_DETAIL_EVENTS,
+  TransactionDetailLocation,
+  getActivityDetailsOpenedProperties,
+} from '../../../core/Analytics/events/transactions';
+import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { selectErc20MetadataLookup } from '../../../selectors/assets/assets-controller';
 import { ActivityListItemRow } from '../ActivityListItemRow/ActivityListItemRow';
 import { type ActivityListItem } from '../../../util/activity-adapters';
@@ -63,6 +69,7 @@ export const AssetDetailsActivityListItem = ({
   );
 
   const getErc20Metadata = useSelector(selectErc20MetadataLookup);
+  const analytics = useAnalytics();
 
   const activityItem = useMemo(() => {
     const resolvedChainId = (tx.chainId ?? tokenChainId ?? currentChainId) as
@@ -105,10 +112,21 @@ export const AssetDetailsActivityListItem = ({
     (item: ActivityListItem) => {
       const detailsRoute = getActivityDetailsRoute(item);
       if (detailsRoute) {
+        analytics.trackEvent(
+          analytics
+            .createEventBuilder(ACTIVITY_DETAIL_EVENTS.OPENED)
+            .addProperties(
+              getActivityDetailsOpenedProperties(
+                item,
+                TransactionDetailLocation.AssetDetails,
+              ),
+            )
+            .build(),
+        );
         navigation.navigate(Routes.ACTIVITY_DETAILS, detailsRoute);
       }
     },
-    [navigation],
+    [analytics, navigation],
   );
 
   const handleImportTimePress = useCallback(() => {
