@@ -260,7 +260,12 @@ const EarnFamilyEarningsSection: React.FC<EarnFamilyEarningsSectionProps> = ({
           />
         </Box>
       ) : null}
-      {showTrailingDivider ? <SectionDivider marginVertical={8} /> : null}
+      {showTrailingDivider ? (
+        <SectionDivider
+          marginVertical={8}
+          testID={EARN_FAMILY_EARNINGS_TEST_IDS.TRAILING_DIVIDER}
+        />
+      ) : null}
     </>
   );
 };

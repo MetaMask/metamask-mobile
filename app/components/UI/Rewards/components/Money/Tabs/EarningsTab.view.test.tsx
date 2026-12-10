@@ -124,6 +124,33 @@ describe('EarningsTab', () => {
   });
 
   it.each([
+    ['a referrer who was also referred', 'referee', ['REFERRER', 'REFEREE']],
+    [
+      'a referrer in the cashback experiment',
+      'referrer',
+      ['REFERRER', 'CASHBACK_EXPERIMENT'],
+    ],
+  ] as const)(
+    'lists referrals, trading and trading commissions for %s',
+    async (_label, persona, roles) => {
+      const { findByTestId, getByTestId } = renderEarningsTab({
+        persona,
+        summary: BREAKDOWN_SUMMARY,
+        referralMe: referralMeFixture(persona, { roles: [...roles] }),
+      });
+
+      expect(
+        await findByTestId(EARNINGS_TAB_TEST_IDS.BREAKDOWN),
+      ).toBeOnTheScreen();
+      for (const key of ['referrals', 'trading', 'social']) {
+        expect(
+          getByTestId(`${EARNINGS_TAB_TEST_IDS.BREAKDOWN_ROW}-${key}`),
+        ).toBeOnTheScreen();
+      }
+    },
+  );
+
+  it.each([
     ['CASHBACK_EXPERIMENT', 'trading', 'social'],
     ['COPY_TRADING', 'social', 'trading'],
   ] as const)(

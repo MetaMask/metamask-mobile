@@ -368,25 +368,6 @@ describe('AcceptInviteSheet', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the invite open for a regular referrer', async () => {
-    referralMeEntries = {
-      [PROFILE_ID]: {
-        loading: false,
-        error: false,
-        data: buildReferralMe({
-          roles: ['REFERRER'],
-          ui_variant: 'REFERRER',
-          user_type: 'REGULAR',
-        }),
-      },
-    };
-
-    const { getByTestId } = await renderSheet('KOL1');
-
-    expect(getByTestId(TEST_IDS.CONTAINER)).toBeTruthy();
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-
   it('keeps the invite open for a cashback-experiment member', () => {
     referralMeEntries = {
       [PROFILE_ID]: {

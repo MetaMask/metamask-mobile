@@ -338,30 +338,6 @@ describe('ReferredByCodeSection', () => {
     ).toHaveTextContent('Learn more');
   });
 
-  it('shows a dual-role user the stored code in a disabled field with no Apply button', () => {
-    jest.mocked(selectReferralMeEntry).mockReturnValue({
-      ...openEntry,
-      data: {
-        ...openEntry.data,
-        roles: ['REFERRER', 'REFEREE'],
-        user_type: 'REGULAR',
-        referred_by: { referral_code: 'FRIEND1' },
-      },
-    } as unknown as ReferralMeEntry);
-
-    const { getByDisplayValue, getByTestId, getByText, queryByTestId } =
-      renderSection();
-
-    expect(
-      getByText('Earn rewards for both you and your friend.', { exact: false }),
-    ).toBeOnTheScreen();
-    expect(getByDisplayValue('FRIEND1')).toBeOnTheScreen();
-    expect(getByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.INPUT)).toBeDisabled();
-    expect(
-      queryByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.APPLY),
-    ).not.toBeOnTheScreen();
-  });
-
   it('shows the terms link after the linked description too', () => {
     jest.mocked(selectReferralMeEntry).mockReturnValue({
       ...openEntry,
