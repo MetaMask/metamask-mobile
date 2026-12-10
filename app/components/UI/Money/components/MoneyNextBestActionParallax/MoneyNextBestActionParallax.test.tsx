@@ -30,7 +30,14 @@ const mockNumberProperty = jest.fn((path: string) => ({
 }));
 let mockInstanceReady = true;
 let mockViewReady = true;
-const mockRiveViewRefValue = { playIfNeeded: jest.fn() };
+// Readiness is driven by the `useRive` mock below (`mockViewReady`), so the
+// view's own awaitViewReady() never settles.
+const mockRiveViewRefValue = {
+  playIfNeeded: jest.fn(),
+  awaitViewReady: jest.fn(
+    async (): Promise<boolean> => new Promise(() => undefined),
+  ),
+};
 const mockSetHybridRef = { f: jest.fn() };
 let mockRiveFileResult: {
   riveFile: unknown;
