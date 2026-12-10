@@ -53,6 +53,7 @@ if (Device.isAndroid()) {
 export const SDK = OnRampSdk.create(environment, context, {
   verbose: isDevelopment,
   locale: I18n.locale,
+  domain: 'io',
 });
 
 interface RampSDKConfig {
