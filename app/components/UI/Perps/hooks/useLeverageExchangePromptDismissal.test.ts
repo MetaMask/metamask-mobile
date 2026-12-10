@@ -39,13 +39,15 @@ describe('useLeverageExchangePromptDismissal', () => {
   });
 
   it('keeps the prompt hidden for good once dismissed', async () => {
-    mockGetItem.mockResolvedValue('1');
+    mockGetItem.mockResolvedValue(String(NOW - 365 * 24 * 60 * 60 * 1000));
 
     const { result } = renderHook(() =>
       useLeverageExchangePromptDismissal('btc'),
     );
 
-    await waitFor(() => expect(mockGetItem).toHaveBeenCalled());
+    await act(async () => {
+      await mockGetItem.mock.results[0].value;
+    });
     expect(result.current.isDismissed).toBe(true);
   });
 
