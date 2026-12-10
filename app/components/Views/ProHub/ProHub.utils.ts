@@ -1,6 +1,6 @@
 import {
   CANCEL_TYPES,
-  INVOICE_PAYMENT_STATUSES,
+  SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
 import I18n from '../../../../locales/i18n';
@@ -8,7 +8,6 @@ import {
   getIntlDateTimeFormatter,
   getIntlNumberFormatter,
 } from '../../../util/intl';
-import { isConfirmedSubscriptionStatus } from '../../../util/subscription/moneyAccountPlusStatus';
 
 /**
  * Whether a period-end cancellation is still inside its end date.
@@ -69,10 +68,9 @@ export const isMembershipPeriodEnded = (
 /**
  * Whether a pending period-end cancellation can still be reversed.
  *
- * Resume stays available only for an active or trialing plan whose latest
- * invoice has not failed, while the period-end cancellation is still open.
- * Past due, paused, unpaid, and awaiting-funds plans keep their payment
- * state. A missing or past period end means uncancel would fail.
+ * Resume stays available for any non-canceled plan while the period-end
+ * cancellation is still open. A missing or past period end means uncancel
+ * would fail.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -82,14 +80,7 @@ export const canResumeMembership = (
   subscription: Subscription | undefined,
   now: Date = new Date(),
 ): boolean => {
-  if (!subscription) {
-    return false;
-  }
-
-  if (
-    !isConfirmedSubscriptionStatus(subscription.status) ||
-    subscription.lastInvoice?.status === INVOICE_PAYMENT_STATUSES.FAILED
-  ) {
+  if (!subscription || subscription.status === SUBSCRIPTION_STATUSES.canceled) {
     return false;
   }
 
