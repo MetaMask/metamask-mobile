@@ -234,13 +234,33 @@ export function useContinueWithQuote(
             },
           });
         }
-        throw new Error(
+        const wrappedError: Error & {
+          headlessBuyErrorCode?: string;
+          details?: Record<string, unknown>;
+        } = new Error(
           reportRampsError(
             error,
             { message: 'Failed to route native provider flow' },
             strings('deposit.buildQuote.unexpectedError'),
           ),
         );
+        if (
+          error instanceof Error &&
+          (error.name === 'LimitExceededError' ||
+            ('headlessBuyErrorCode' in error &&
+              error.headlessBuyErrorCode === 'LIMIT_EXCEEDED'))
+        ) {
+          wrappedError.name = error.name;
+          wrappedError.headlessBuyErrorCode = 'LIMIT_EXCEEDED';
+          if (
+            'details' in error &&
+            typeof error.details === 'object' &&
+            error.details !== null
+          ) {
+            wrappedError.details = error.details as Record<string, unknown>;
+          }
+        }
+        throw wrappedError;
       }
     },
     [
