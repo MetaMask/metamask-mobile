@@ -9,9 +9,12 @@ import {
 
 export type MoneyHomeEntrySource = 'tab' | 'in_app';
 
+const NAVIGATION_TRACE_MAX_LIFETIME_MS = 15_000;
+
 interface PendingMoneyHomeNavigation {
   id: string;
   source: MoneyHomeEntrySource;
+  startedAt: number;
 }
 
 let pending: PendingMoneyHomeNavigation | null = null;
@@ -19,17 +22,18 @@ let pending: PendingMoneyHomeNavigation | null = null;
 export function startMoneyHomeNavigationTrace(
   source: MoneyHomeEntrySource,
 ): void {
-  if (pending) {
+  const now = Date.now();
+  if (pending && now - pending.startedAt < NAVIGATION_TRACE_MAX_LIFETIME_MS) {
     return;
   }
 
   const id = uuidv4();
-  pending = { id, source };
+  pending = { id, source, startedAt: now };
   trace({
     name: TraceName.MoneyHomeNavigationTimeToContent,
     op: TraceOperation.MoneyHomePerformance,
     id,
-    maxLifetimeMs: 15_000,
+    maxLifetimeMs: NAVIGATION_TRACE_MAX_LIFETIME_MS,
   });
 }
 

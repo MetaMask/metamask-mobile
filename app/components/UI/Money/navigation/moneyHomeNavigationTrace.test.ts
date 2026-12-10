@@ -23,6 +23,10 @@ describe('moneyHomeNavigationTrace', () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('starts once and completes the span with its entry source', () => {
     startMoneyHomeNavigationTrace('tab');
     startMoneyHomeNavigationTrace('in_app');
@@ -53,6 +57,21 @@ describe('moneyHomeNavigationTrace', () => {
 
     completeMoneyHomeNavigationTrace({ already_mounted: true });
     expect(mockEndTrace).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces a pending entry once it has outlived the span', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    startMoneyHomeNavigationTrace('tab');
+    startMoneyHomeNavigationTrace('in_app');
+    expect(mockTrace).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(1_000_000 + 15_000);
+    startMoneyHomeNavigationTrace('tab');
+
+    expect(mockTrace).toHaveBeenCalledTimes(2);
+
+    completeMoneyHomeNavigationTrace({ already_mounted: true });
   });
 
   it('does nothing without a pending navigation', () => {
