@@ -344,6 +344,14 @@ jest.mock('../../hooks/useMoneyHomePerformance', () => ({
   useMoneyHomePerformance: jest.fn(),
 }));
 
+jest.mock('../../navigation/moneyHomeNavigationTrace', () => ({
+  completeMoneyHomeNavigationTrace: jest.fn(),
+}));
+
+const {
+  completeMoneyHomeNavigationTrace: mockCompleteMoneyHomeNavigationTrace,
+} = jest.requireMock('../../navigation/moneyHomeNavigationTrace');
+
 jest.mock('../../../Earn/hooks/useMusdBalance', () => ({
   useMusdBalance: jest.fn(),
 }));
@@ -1947,6 +1955,21 @@ describe('MoneyHomeView', () => {
       expect(
         getLastMoneyHomeSegment(TraceName.MoneyVbaEligibilityResolve),
       ).toEqual(expect.objectContaining({ enabled: false, ready: true }));
+    });
+
+    it('completes the entry-navigation trace on the first layout', () => {
+      const { getByTestId } = renderWithProvider(<MoneyHomeView />);
+
+      fireEvent(getByTestId(MoneyHomeViewTestIds.CONTAINER), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 600 } },
+      });
+
+      expect(mockCompleteMoneyHomeNavigationTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          already_mounted: false,
+          content_state: 'filled',
+        }),
+      );
     });
   });
 

@@ -154,7 +154,7 @@ import {
   useMoneyHomePerformance,
   type MoneyHomeSegment,
 } from '../../hooks/useMoneyHomePerformance';
-import { completeMoneyHomeNavigationTrace } from '../../navigation/moneyHomeNavigationTrace';
+import { useMoneyHomeNavigationTrace } from '../../hooks/useMoneyHomeNavigationTrace';
 import {
   COMPONENT_NAMES,
   MONEY_TOOLTIP_NAMES,
@@ -240,7 +240,6 @@ const MoneyHomeView = () => {
   // Pull-to-refresh state
   const [refreshing, setRefreshing] = useState(false);
   const [actionRowLaidOut, setActionRowLaidOut] = useState(false);
-  const hasLaidOutRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -603,20 +602,7 @@ const MoneyHomeView = () => {
     !!totalFiatRaw &&
     new BigNumber(totalFiatRaw).abs().gte(DUST_THRESHOLD);
   const isFunded = hasSpendableBalance || activityItems.length > 0;
-  const isFundedRef = useRef(isFunded);
-  isFundedRef.current = isFunded;
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!hasLaidOutRef.current) {
-        return;
-      }
-      completeMoneyHomeNavigationTrace({
-        already_mounted: true,
-        content_state: isFundedRef.current ? 'filled' : 'empty',
-      });
-    }, []),
-  );
+  const moneyHomeNavigationTrace = useMoneyHomeNavigationTrace(isFunded);
 
   // Providers without a verification status never resolve card state, so card
   // home data settling is what makes the card mode final for them.
@@ -1552,16 +1538,7 @@ const MoneyHomeView = () => {
       style={[styles.safeArea, { paddingTop: topInset }]}
       className="flex-1 bg-default"
       testID={MoneyHomeViewTestIds.CONTAINER}
-      onLayout={() => {
-        if (hasLaidOutRef.current) {
-          return;
-        }
-        hasLaidOutRef.current = true;
-        completeMoneyHomeNavigationTrace({
-          already_mounted: false,
-          content_state: isFunded ? 'filled' : 'empty',
-        });
-      }}
+      onLayout={moneyHomeNavigationTrace.onLayout}
     >
       {/* Mounted before the content so assistive tech reads the header first. */}
       {!isNativeHeader && (

@@ -10,6 +10,7 @@ import {
 export type MoneyHomeEntrySource = 'tab' | 'in_app';
 
 const NAVIGATION_TRACE_MAX_LIFETIME_MS = 15_000;
+const SAME_NAVIGATION_WINDOW_MS = 1000;
 
 interface PendingMoneyHomeNavigation {
   id: string;
@@ -23,8 +24,15 @@ export function startMoneyHomeNavigationTrace(
   source: MoneyHomeEntrySource,
 ): void {
   const now = Date.now();
-  if (pending && now - pending.startedAt < NAVIGATION_TRACE_MAX_LIFETIME_MS) {
-    return;
+  if (pending) {
+    if (now - pending.startedAt < SAME_NAVIGATION_WINDOW_MS) {
+      return;
+    }
+    endTrace({
+      name: TraceName.MoneyHomeNavigationTimeToContent,
+      id: pending.id,
+      data: { success: false, reason: 'superseded' },
+    });
   }
 
   const id = uuidv4();
