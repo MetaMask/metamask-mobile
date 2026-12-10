@@ -106,6 +106,18 @@ describe('marketingAttribution sagas', () => {
         .not.put(clearAttribution())
         .silentRun(50);
     });
+
+    it('ignores UPDATE_BG_STATE_KEY actions for other controllers', async () => {
+      await expectSaga(watchMarketingAttributionOnControllerConsent)
+        .dispatch({
+          type: UPDATE_BG_STATE_KEY,
+          payload: { key: 'TransactionController' },
+        })
+        .not.select(selectMarketingConsent)
+        .not.select(selectAttributionRecord)
+        .not.put(clearAttribution())
+        .silentRun(50);
+    });
   });
 
   describe('watchMarketingAttributionOnClearOnboarding', () => {
