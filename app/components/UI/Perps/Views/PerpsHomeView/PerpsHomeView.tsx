@@ -156,7 +156,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderHubGlass from '../../../../../component-library/components-temp/HeaderHubGlass';
-import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
@@ -1308,6 +1307,7 @@ const PerpsHomeView = () => {
       leadingItem="back"
       onLeadingPress={handleBackPress}
       leadingAccessibilityLabel="Back"
+      leadingTestID={PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON}
       endAccessory={
         <Box
           accessible={false}

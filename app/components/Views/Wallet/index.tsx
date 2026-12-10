@@ -60,7 +60,6 @@ import WalletHeaderAccountPickerRow from './components/WalletHeader/WalletHeader
 import WalletHeaderCompact from './components/WalletHeader/WalletHeaderCompact';
 import { useWalletHeaderNativeHeader } from './components/WalletHeader/useWalletHeaderNativeHeader';
 import HeaderHubGlass from '../../../component-library/components-temp/HeaderHubGlass';
-import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 import { useAccountsMenuAttention } from '../../hooks/useAccountsMenuAttention';
 import { NATIVE_HEADER_BAR_HEIGHT } from '../../hooks/useNativeHeader';
 import HomepageSearchReturnTransition from './components/HomepageSearchReturnTransition/HomepageSearchReturnTransition';
@@ -77,7 +76,6 @@ import {
   IconColor as MMDSIconColor,
   IconName as MMDSIconName,
   IconSize as MMDSIconSize,
-  Text,
   Text as CustomText,
   TextColor,
   TextVariant,

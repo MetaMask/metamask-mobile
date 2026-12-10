@@ -100,8 +100,6 @@ export interface MultichainAccountSelectorListProps
    * The parent component is responsible for determining if an address is external.
    */
   selectedExternalAddress?: string;
-  /** Hide the balance shown on the right of each account cell. */
-  hideBalance?: boolean;
   /** Hide wallet section headers so accounts render as a flat list. */
   hideSectionHeaders?: boolean;
   /** Size the list to its content instead of expanding to fill the parent. */

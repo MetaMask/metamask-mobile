@@ -45,7 +45,6 @@ import {
   SocialLeaderboardEventValues,
   useSocialLeaderboardAnalytics,
   useSocialInteraction,
-  useTrackSocialActionBlocked,
   buildFeedFilterAppliedProperties,
 } from '../analytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -239,9 +238,6 @@ const SocialV1ViewContent: React.FC = () => {
     getLandingIndex(route.params?.initialTab),
   );
   const [activeIndex, setActiveIndex] = useState(landingIndex);
-  const onActionBlocked = useTrackSocialActionBlocked(
-    SOCIAL_EVENT_TAB_CONTEXT[tabOrder[activeIndex] ?? 'trending'][0],
-  );
   const { pageActiveIndex, activate, onPagerRest } =
     usePageActivation(landingIndex);
   const socialPerformanceByTab = useMemo(

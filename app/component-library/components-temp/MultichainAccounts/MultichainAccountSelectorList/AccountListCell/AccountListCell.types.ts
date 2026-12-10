@@ -12,6 +12,4 @@ export interface AccountListCellProps {
   onMenuPress?: (accountGroup: AccountGroupObject) => void;
   /** TMCU-1969 prototype: shows the "Social" tag on this row. */
   isLinked?: boolean;
-  /** Hide the balance on the right of the cell. */
-  hideBalance?: boolean;
 }

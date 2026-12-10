@@ -10,7 +10,10 @@ import {
   MarketInsightsEntryCardSkeleton,
   selectMarketInsightsEnabled,
 } from '../../MarketInsights';
-import { TokenDetailsInlineHeader } from '../components/TokenDetailsInlineHeader';
+import {
+  TokenDetailsInlineHeader,
+  TokenDetailsAssetIdentity,
+} from '../components/TokenDetailsInlineHeader';
 import { TokenDetailsActionsSkeleton } from '../components/TokenDetailsActions';
 import type { TokenDetailsRouteParams } from '../constants/constants';
 import { TokenDetailsIds } from '../testIds';
@@ -149,8 +152,11 @@ const TokenDetailsPagePending = ({
     >
       <TokenDetailsInlineHeader
         token={token}
-        securityData={null}
         onBackPress={() => navigation.goBack()}
+      />
+      <TokenDetailsAssetIdentity
+        token={token}
+        securityData={null}
         hideContractAddress
       />
       <TokenPriceTitleHub

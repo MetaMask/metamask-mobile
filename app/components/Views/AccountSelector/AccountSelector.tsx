@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Modal, Platform } from 'react-native';
+import { Modal } from 'react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,7 +76,6 @@ const AccountSelector = ({ route }: AccountSelectorProps) => {
 
   const {
     navigateToAddAccountActions,
-    disableAddAccountButton,
     isEvmOnly,
     onSelectAccount: onSelectAccountFromRoute,
   } = routeParams || {};

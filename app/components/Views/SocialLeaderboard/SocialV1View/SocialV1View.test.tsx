@@ -74,7 +74,6 @@ const mockUsePrototypeProfileToggle = jest.fn<
 >(() => [false, jest.fn()]);
 jest.mock('../../../../hooks/prototypeProfileState', () => ({
   usePrototypeProfileToggle: () => mockUsePrototypeProfileToggle(),
-  MOCK_PROFILE: { name: 'Foxy Tomato', handle: '@foxy_tomato' },
 }));
 
 jest.mock('../../../../util/social/useSocialProfileId', () => ({

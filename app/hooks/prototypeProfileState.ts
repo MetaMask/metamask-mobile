@@ -9,7 +9,6 @@ import { useCallback, useSyncExternalStore } from 'react';
 export const MOCK_PROFILE = {
   name: 'Foxy Tomato',
   handle: '@foxy_tomato',
-  address: '0xDe61F3f1f519E24f9E6E4e50e6F61a22EB9C8d7E',
 };
 
 let hasProfile = false;

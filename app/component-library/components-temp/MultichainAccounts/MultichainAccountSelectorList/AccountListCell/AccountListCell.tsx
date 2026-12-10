@@ -22,7 +22,6 @@ const AccountListCell = memo(
     hideMenu = false,
     onMenuPress,
     isLinked = false,
-    hideBalance = false,
   }: AccountListCellProps) => {
     const { styles } = useStyles(createStyles, {
       isSelected,
@@ -57,9 +56,7 @@ const AccountListCell = memo(
             chainId={chainId}
             hideMenu={hideMenu}
             onMenuPress={onMenuPress}
-            isSelected={isSelected}
             isLinked={isLinked}
-            hideBalance={hideBalance}
             onSelectAccount={handlePress}
           />
         </View>

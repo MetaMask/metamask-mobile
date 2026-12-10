@@ -93,7 +93,6 @@ const MultichainAccountSelectorList = ({
   showExternalAccountOnEmptySearch = false,
   onSelectExternalAccount,
   selectedExternalAddress,
-  hideBalance = false,
   hideSectionHeaders = false,
   contentSized = false,
   ...props
@@ -412,7 +411,6 @@ const MultichainAccountSelectorList = ({
                 isLinked={
                   isLinkedAccount && item.data.id === firstAccountCellId
                 }
-                hideBalance={hideBalance}
               />
             );
           }
@@ -459,7 +457,6 @@ const MultichainAccountSelectorList = ({
         onAccountMenuPress,
         isLinkedAccount,
         firstAccountCellId,
-        hideBalance,
         selectedExternalAddress,
       ],
     );

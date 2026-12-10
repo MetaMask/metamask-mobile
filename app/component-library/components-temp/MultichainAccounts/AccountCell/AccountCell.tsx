@@ -58,21 +58,13 @@ interface AccountCellProps {
   onSelectAccount?: () => void;
   /** Overrides the default ⋮ action (opens account group actions). */
   onMenuPress?: (accountGroup: AccountGroupObject) => void;
-  /** TMCU-1969 prototype: marks the selected (current) account row. */
-  isSelected?: boolean;
   /** TMCU-1969 prototype: pins the "Social" tag to this row. */
   isLinked?: boolean;
-  /** Hide the balance on the right of the cell. */
-  hideBalance?: boolean;
 }
 
 type BalanceEndContainerProps = Pick<
   AccountCellProps,
-  | 'accountGroup'
-  | 'hideMenu'
-  | 'onSelectAccount'
-  | 'onMenuPress'
-  | 'hideBalance'
+  'accountGroup' | 'hideMenu' | 'onSelectAccount' | 'onMenuPress'
 > & {
   networkImageSource?: React.ComponentProps<typeof AvatarNetwork>['src'];
 };
@@ -82,7 +74,6 @@ const BalanceEndContainer = ({
   hideMenu,
   onSelectAccount,
   onMenuPress,
-  hideBalance = false,
   networkImageSource,
 }: BalanceEndContainerProps) => {
   const { styles } = useStyles(styleSheet, {});
@@ -105,29 +96,27 @@ const BalanceEndContainer = ({
 
   return (
     <>
-      {!hideBalance && (
-        <Pressable onPress={onSelectAccount}>
-          <View style={styles.balanceContainer}>
-            <SensitiveText
-              variant={TextVariant.BodySm}
-              color={TextColor.TextAlternative}
-              fontWeight={FontWeight.Medium}
-              length={SensitiveTextLength.Long}
-              isHidden={isBalanceHidden}
-              testID={AccountCellIds.BALANCE}
-            >
-              {balanceLabel ?? null}
-            </SensitiveText>
-            {networkImageSource && (
-              <AvatarNetwork
-                size={AvatarNetworkSize.Xs}
-                style={styles.networkBadge}
-                src={networkImageSource}
-              />
-            )}
-          </View>
-        </Pressable>
-      )}
+      <Pressable onPress={onSelectAccount}>
+        <View style={styles.balanceContainer}>
+          <SensitiveText
+            variant={TextVariant.BodySm}
+            color={TextColor.TextAlternative}
+            fontWeight={FontWeight.Medium}
+            length={SensitiveTextLength.Long}
+            isHidden={isBalanceHidden}
+            testID={AccountCellIds.BALANCE}
+          >
+            {balanceLabel ?? null}
+          </SensitiveText>
+          {networkImageSource && (
+            <AvatarNetwork
+              size={AvatarNetworkSize.Xs}
+              style={styles.networkBadge}
+              src={networkImageSource}
+            />
+          )}
+        </View>
+      </Pressable>
       {!hideMenu && (
         <Pressable
           testID={AccountCellIds.MENU}
@@ -197,9 +186,7 @@ const AccountCell = ({
   chainId,
   onSelectAccount,
   onMenuPress,
-  isSelected = false,
   isLinked = false,
-  hideBalance = false,
 }: AccountCellProps) => {
   const { styles } = useStyles(styleSheet, {});
   const avatarAccountVariant = getAvatarAccountVariant(avatarAccountType);
@@ -271,7 +258,6 @@ const AccountCell = ({
             hideMenu={hideMenu}
             onSelectAccount={onSelectAccount}
             onMenuPress={onMenuPress}
-            hideBalance={hideBalance}
             networkImageSource={networkImageSource}
           />
         )}

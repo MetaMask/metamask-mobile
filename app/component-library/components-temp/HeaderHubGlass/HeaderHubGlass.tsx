@@ -154,8 +154,10 @@ const renderLeadingAccessory = ({
   avatarTestID,
   hasLeadingChevron,
   leadingTestID,
+  isGlass,
 }: Pick<
   HeaderHubGlassProps,
+  | 'isGlass'
   | 'leadingItem'
   | 'onLeadingPress'
   | 'leadingAccessibilityLabel'
@@ -168,11 +170,12 @@ const renderLeadingAccessory = ({
   if (leadingItem === 'back') {
     return (
       <ButtonIconGlass
-        isCapsule
+        isCapsule={isGlass}
         size={ButtonIconSize.Md}
         iconName={IconName.ArrowLeft}
         onPress={onLeadingPress}
         accessibilityLabel={leadingAccessibilityLabel ?? 'Back'}
+        testID={leadingTestID}
         className={HEADER_ICON_BUTTON_CLASS}
       />
     );
@@ -227,11 +230,12 @@ const renderLeadingAccessory = ({
       }
     >
       <ButtonIconGlass
-        isCapsule
+        isCapsule={isGlass}
         size={ButtonIconSize.Md}
         iconName={IconName.Menu}
         onPress={onLeadingPress}
         accessibilityLabel={leadingAccessibilityLabel ?? 'Menu'}
+        testID={leadingTestID}
         className={HEADER_ICON_BUTTON_CLASS}
       />
     </BadgeWrapper>
@@ -240,6 +244,7 @@ const renderLeadingAccessory = ({
 
 const renderEndActions = (
   endActions: HeaderHubActionItem[],
+  isGlass: boolean,
 ): React.ReactNode => {
   if (endActions.length === 0) {
     return undefined;
@@ -258,7 +263,7 @@ const renderEndActions = (
         }
       >
         <ButtonIconGlass
-          isCapsule
+          isCapsule={isGlass}
           size={ButtonIconSize.Md}
           iconName={action.iconName}
           onPress={action.onPress}
@@ -270,37 +275,42 @@ const renderEndActions = (
     );
   }
 
-  return (
-    <CapsuleGlass className="px-2">
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        gap={2}
-      >
-        {endActions.map((action, index) => (
-          <BadgeWrapper
-            key={`header-hub-action-${index}`}
-            position={BadgeWrapperPosition.TopRight}
-            positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
-            badge={
-              action.hasUnreadDot ? (
-                <BadgeStatus status={BadgeStatusStatus.Attention} />
-              ) : null
-            }
-          >
-            <ButtonIcon
-              iconName={action.iconName}
-              onPress={action.onPress}
-              size={ButtonIconSize.Md}
-              accessibilityLabel={action.accessibilityLabel}
-              testID={action.testID}
-              hitSlop={CAPSULE_ITEM_HIT_SLOP}
-              className={HEADER_ICON_BUTTON_CLASS}
-            />
-          </BadgeWrapper>
-        ))}
-      </Box>
-    </CapsuleGlass>
+  const actions = (
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      gap={2}
+    >
+      {endActions.map((action, index) => (
+        <BadgeWrapper
+          key={`header-hub-action-${index}`}
+          position={BadgeWrapperPosition.TopRight}
+          positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
+          badge={
+            action.hasUnreadDot ? (
+              <BadgeStatus status={BadgeStatusStatus.Attention} />
+            ) : null
+          }
+        >
+          <ButtonIcon
+            iconName={action.iconName}
+            onPress={action.onPress}
+            size={ButtonIconSize.Md}
+            accessibilityLabel={action.accessibilityLabel}
+            testID={action.testID}
+            hitSlop={CAPSULE_ITEM_HIT_SLOP}
+            className={HEADER_ICON_BUTTON_CLASS}
+          />
+        </BadgeWrapper>
+      ))}
+    </Box>
+  );
+
+  // Glass headers group the actions in one capsule; plain headers stay bare.
+  return isGlass ? (
+    <CapsuleGlass className="px-2">{actions}</CapsuleGlass>
+  ) : (
+    actions
   );
 };
 
@@ -346,6 +356,7 @@ const HeaderHubGlass = ({
   leadingTestID,
 }: HeaderHubGlassProps) => {
   const resolvedLeadingAccessory = renderLeadingAccessory({
+    isGlass,
     leadingItem,
     onLeadingPress,
     leadingAccessibilityLabel,
@@ -356,7 +367,8 @@ const HeaderHubGlass = ({
     leadingTestID,
   });
 
-  const resolvedEndAccessory = endAccessory ?? renderEndActions(endActions);
+  const resolvedEndAccessory =
+    endAccessory ?? renderEndActions(endActions, isGlass);
 
   // An explicit startAccessory sits 16px to the right of the leading control
   // and replaces the centered accessory (which is then unused).

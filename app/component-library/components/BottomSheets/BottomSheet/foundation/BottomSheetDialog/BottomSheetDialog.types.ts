@@ -9,8 +9,6 @@ export interface BottomSheetDialogProps extends ViewProps {
    * Optional content to wrap to display.
    */
   children?: React.ReactNode;
-  /** Optional boolean to hide the top drag-notch. */
-  hideNotch?: boolean;
   /**
    * Optional prop to toggle full screen state of BottomSheetDialog.
    * @default false

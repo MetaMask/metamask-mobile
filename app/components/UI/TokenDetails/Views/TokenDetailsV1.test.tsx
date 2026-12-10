@@ -429,19 +429,10 @@ jest.mock('../components/TokenDetailsInlineHeader', () => {
       props: React.ComponentProps<typeof TokenDetailsInlineHeader>,
     ) => {
       mockInlineHeaderProps.push(props);
-      const {
-        token,
-        description,
-        titleEndAccessory,
-        onBackPress,
-        onPriceAlertPress,
-        onSharePress,
-      } = props;
+      const { token, onBackPress, onPriceAlertPress, onSharePress } = props;
       return (
         <>
           <MockText>{token.symbol}</MockText>
-          {titleEndAccessory}
-          {description}
           <MockPressable testID="mock-back" onPress={onBackPress} />
           {onPriceAlertPress && (
             <MockPressable

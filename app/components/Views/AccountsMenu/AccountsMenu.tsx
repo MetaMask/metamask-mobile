@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { ScrollView, Alert, View, Image } from 'react-native';
 import {
   SafeAreaView,
@@ -60,16 +60,16 @@ import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlas
 import BoxGlass from '../../../component-library/components-temp/BoxGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import metamaskOrangePiggy from '../../../images/metamask-orange-piggy.png';
+import AvatarSocialDefaultIcon from '../../../images/AvatarSocialDefault.svg';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { useMyProfile } from '../SocialLeaderboard/MyProfileView/hooks/useMyProfile';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import { SvgXml } from 'react-native-svg';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import ProfileAvatar from '../SocialLeaderboard/MyProfileView/components/ProfileAvatar';
 import { useAccountName } from '../../hooks/useAccountName';
 import { useAccountGroupName } from '../../hooks/multichainAccounts/useAccountGroupName';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { createAccountSelectorNavDetails } from '../AccountSelector';
+import { navigateWithDetails } from '../../../util/navigation/navUtils';
 
 import {
   MOCK_PROFILE,
@@ -78,9 +78,6 @@ import {
   getReopenAccountSelector,
   setReopenAccountSelector,
 } from '../../../hooks/prototypeProfileState';
-
-// eslint-disable-next-line @metamask/design-tokens/color-no-hex -- SVG asset color from Figma export
-const AVATAR_SOCIAL_DEFAULT_SVG = `<svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="54" height="54" rx="27" stroke="#E2E2FF" stroke-opacity="0.14902" stroke-width="2"/><mask id="mask0_2119_28149" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="10" y="10" width="36" height="36"><path d="M46.0001 10H10V46.0001H46.0001V10Z" fill="white"/></mask><g mask="url(#mask0_2119_28149)"><path d="M43.6807 43.2774L35.916 40.9581L30.0673 44.4875H25.9328L20.084 40.9581L12.3193 43.2774L10 35.4118L12.3193 26.6387L10 19.1765L12.3193 10L24.4202 17.1597H31.5799L43.6807 10L46.0001 19.1765L43.6807 26.6387L46.0001 35.4118L43.6807 43.2774Z" fill="#FF5C16"/><path d="M12.3193 10L24.521 17.1597L24.0168 22.1009L12.3193 10Z" fill="#FF5C16"/><path d="M20.084 35.4121L25.4285 39.4457L20.084 40.9583V35.4121Z" fill="#FF5C16"/><path d="M25.0259 28.7566L24.0175 22.1011L17.4629 26.6389V31.2776L20.0847 28.7566H25.0259Z" fill="#FF5C16"/><path d="M43.6809 10L31.5801 17.1597L31.9834 22.1009L43.6809 10Z" fill="#FF5C16"/><path d="M35.9158 35.4121L30.5713 39.4457L35.9158 40.9583V35.4121Z" fill="#FF5C16"/><path d="M38.5376 26.6389L31.983 22.1011L30.9746 28.7566H35.9158L38.5376 31.2776V26.6389Z" fill="#FF5C16"/><path d="M20.084 40.9583L12.3193 43.2777L10 35.4121H20.084V40.9583Z" fill="#FF5C16"/><path d="M25.0259 28.7563L26.5385 38.2353L24.4209 32.9917L17.4629 31.2774L20.0847 28.7563H25.0259Z" fill="#FF5C16"/><path d="M35.916 40.9583L43.6807 43.2777L46.0001 35.4121H35.916V40.9583Z" fill="#FF5C16"/><path d="M30.9755 28.7563L29.4629 38.2353L31.5805 32.9917L38.5385 31.2774L35.9167 28.7563H30.9755Z" fill="#FF5C16"/><path d="M10 35.4118L12.3193 26.6387H17.4622V31.2773L24.4202 32.9916L26.5378 38.2353L25.4286 39.4454L20.084 35.4118H10Z" fill="#FF8552"/><path d="M46.0007 35.4118L43.6814 26.6387H38.5385V31.2773L31.5805 32.9916L29.4629 38.2353L30.5721 39.4454L35.9167 35.4118H46.0007Z" fill="#FF8552"/><path d="M31.5796 17.1597H28.0502H24.42L24.0166 22.1008L26.5376 38.2353H29.462L31.983 22.1008L31.5796 17.1597Z" fill="#FF8552"/><path d="M12.3193 10L10 19.1765L12.3193 26.6387H17.4622L24.0168 22.1009L12.3193 10Z" fill="#5C1600"/><path d="M23.3115 30.168H20.5888L19.0762 31.5798L24.4207 32.9915L23.3115 30.168Z" fill="#5C1600"/><path d="M43.6809 10L46.0002 19.1765L43.6809 26.6387H38.538L31.9834 22.1009L43.6809 10Z" fill="#5C1600"/><path d="M32.6893 30.168H35.412L36.9246 31.5798L31.5801 32.9915L32.6893 30.168Z" fill="#5C1600"/><path d="M30.0674 41.3614L30.5716 39.4454L29.4623 38.2354H26.538L25.4287 39.4454L25.9329 41.3614" fill="#5C1600"/><path d="M30.0671 41.3613V44.4874H25.9326V41.3613H30.0671Z" fill="#E1E3EA"/><path d="M20.084 40.9579L25.9327 44.4873V41.3613L25.4285 39.4453L20.084 40.9579Z" fill="#E1E3EA"/><path d="M35.9161 40.9579L30.0674 44.4873V41.3613L30.5716 39.4453L35.9161 40.9579Z" fill="#E1E3EA"/></g></svg>`;
 
 const AccountsMenu = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -127,7 +124,10 @@ const AccountsMenu = () => {
   const currentAccountName = accountGroupName ?? accountName;
 
   const openAccountSelector = useCallback(() => {
-    navigation.navigate(...createAccountSelectorNavDetails({}));
+    navigateWithDetails(
+      { navigate: navigation.navigate },
+      createAccountSelectorNavDetails({}),
+    );
   }, [navigation]);
 
   // TMCU-1969 prototype: reopen the account selector when returning from
@@ -408,8 +408,8 @@ const AccountsMenu = () => {
               accessibilityLabel="Create profile"
             >
               <Box style={tw.style('items-center gap-3')}>
-                <SvgXml
-                  xml={AVATAR_SOCIAL_DEFAULT_SVG}
+                <AvatarSocialDefaultIcon
+                  name="AvatarSocialDefault"
                   width={56}
                   height={56}
                   testID={WalletViewSelectorsIDs.ACCOUNT_PICKER_AVATAR}

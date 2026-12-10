@@ -37,11 +37,7 @@ export interface UseMetamaskOrangeEntryResult {
   label: string;
   /** Tracks the Accounts Menu Orange click and opens the hub or subscription flow. */
   onPress: () => void;
-  /**
-   * Opens the membership details page (Pro Hub Membership) for an existing
-   * member. Falls back to the Money Account (Money Now) home when the
-   * membership page is not available.
-   */
+  /** Opens the membership details page (Pro Hub Membership) for an existing member. */
   onPressMembership: () => void;
 }
 
@@ -132,18 +128,8 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
       redirect_target: SCREEN_NAMES.PRO_HUB,
     });
 
-    // Membership details lives on Pro Hub; fall back to Money (Money Now)
-    // home when the membership page is unavailable.
-    const membershipRoute = Routes.PRO_HUB?.MEMBERSHIP;
-    if (membershipRoute) {
-      navigation.navigate(membershipRoute, {
-        source: 'accounts_menu',
-      });
-    } else {
-      navigation.navigate(Routes.MONEY.HOME, {
-        source: 'accounts_menu',
-      });
-    }
+    // ProHubMembership takes no route params, so `source` cannot be passed.
+    navigation.navigate(Routes.PRO_HUB.MEMBERSHIP);
   }, [isMember, navigation, trackButtonClicked]);
 
   return {

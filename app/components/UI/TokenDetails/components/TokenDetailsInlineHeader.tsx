@@ -30,6 +30,7 @@ import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import HeaderHubGlass from '../../../../component-library/components-temp/HeaderHubGlass';
 import { toFormattedAddress } from '../../../../util/address';
+import { CommonSelectorsIDs } from '../../../../util/Common.testIds';
 import AssetLogo from '../../Assets/components/AssetLogo/AssetLogo';
 import { resolveTokenContractAddress } from '../../AssetOverview/utils/getTokenDetails';
 import { TokenOverviewSelectorsIDs } from '../../AssetOverview/TokenOverview.testIds';
@@ -43,13 +44,6 @@ import type { TdpVersion } from '../analytics/getTdpAnalyticsBase';
 import { TokenDetailsIds } from '../testIds';
 
 const COMPACT_ADDRESS_EDGE_LENGTH = 4;
-
-const TITLE_PROPS = {
-  numberOfLines: 1,
-  ellipsizeMode: 'tail',
-  className: 'shrink min-w-0',
-  testID: 'token-details-title',
-} as const;
 
 const formatCompactContractAddress = (address: string): string => {
   const formatted = toFormattedAddress(address);
@@ -109,7 +103,7 @@ export const TokenDetailsAssetIdentity = ({
       securityData?.resultType === 'Verified'
         ? securityConfig.badge
         : undefined;
-    const showStock = isStockToken(token);
+    const showStock = isStockToken(token as BridgeToken);
 
     const verifiedBadge = verifiedBadgeConfig ? (
       <ButtonIcon
@@ -367,6 +361,7 @@ export const TokenDetailsInlineHeader = ({
       leadingItem="back"
       onLeadingPress={onBackPress}
       leadingAccessibilityLabel="Back"
+      leadingTestID={CommonSelectorsIDs.BACK_ARROW_BUTTON}
       endAccessory={endAccessory}
       title={tokenName}
       titleMode="scroll"
