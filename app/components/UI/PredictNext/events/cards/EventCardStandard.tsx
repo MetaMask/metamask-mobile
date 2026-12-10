@@ -16,7 +16,7 @@ import {
 } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
-import { EventCardStandardTestIds } from './EventCardStandard.testIds';
+import { EventCardTestIds } from './EventCard.testIds';
 import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
@@ -69,7 +69,10 @@ const DefaultStandardCard = ({
 
   return (
     <EventCard.Root
-      onBackgroundPress={onPress}
+      background={{
+        onPress,
+        testID: EventCardTestIds.background(event.venueId, event.id),
+      }}
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
       <EventCard.Pressable
@@ -203,7 +206,7 @@ const TrendingMarketRow = ({
         accessible={false}
         focusable={false}
         onPress={onPress}
-        testID={EventCardStandardTestIds.outcomeContent(quoteTestId)}
+        testID={EventCardTestIds.outcomeContent(quoteTestId)}
         style={tw.style('min-w-0 flex-1 justify-center self-stretch')}
       >
         <Text
@@ -261,14 +264,17 @@ const TrendingStandardCard = ({
   return (
     <EventCard.Root
       className="gap-3 py-4"
-      onBackgroundPress={onPress}
+      background={{
+        onPress,
+        testID: EventCardTestIds.background(event.venueId, event.id),
+      }}
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
       <EventCard.Pressable
         accessible={false}
         focusable={false}
         onPress={onPress}
-        testID={EventCardStandardTestIds.trendingHeaderContent(event.id)}
+        testID={EventCardTestIds.trendingHeaderContent(event.id)}
       >
         <EventCard.HeaderRow testID={`predict-next-event-header-${event.id}`}>
           <Text

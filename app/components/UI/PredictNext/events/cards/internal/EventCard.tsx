@@ -3,6 +3,7 @@ import {
   Pressable as NativePressable,
   type PressableProps,
   StyleSheet,
+  type ViewProps,
 } from 'react-native';
 import {
   AvatarBase,
@@ -36,14 +37,14 @@ import {
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
-import { EventCardStandardTestIds } from '../EventCardStandard.testIds';
+import { EventCardTestIds } from '../EventCard.testIds';
 
 export const EVENT_CARD_VISIBLE_MARKET_COUNT = 3;
 
 interface RootProps {
   children: React.ReactNode;
   testID?: string;
-  onBackgroundPress?: () => void;
+  background?: { onPress: () => void; testID: string };
   /** Additional Tailwind classes for the card body layout. */
   className?: string;
 }
@@ -55,7 +56,7 @@ const DEFAULT_CARD_LAYOUT_CLASS_NAME = 'gap-3 p-4 pt-3';
 const Root = ({
   children,
   testID,
-  onBackgroundPress,
+  background,
   className = DEFAULT_CARD_LAYOUT_CLASS_NAME,
 }: RootProps) => (
   <Box
@@ -68,14 +69,15 @@ const Root = ({
       .join(' ')}
     testID={testID}
   >
-    {/* Padding and gaps fall through to this sibling of the quote buttons. */}
-    {onBackgroundPress ? (
+    {/* Non-pressable layout wrappers over this target need box-none so taps
+        on padding and gaps reach it; quote pills stay separate targets. */}
+    {background ? (
       <NativePressable
         accessible={false}
         focusable={false}
-        onPress={onBackgroundPress}
+        onPress={background.onPress}
         style={StyleSheet.absoluteFill}
-        testID={testID ? `${testID}-background` : undefined}
+        testID={background.testID}
       />
     ) : null}
     {children}
@@ -139,7 +141,7 @@ const Body = ({
 }: {
   children: React.ReactNode;
   className?: string;
-  pointerEvents?: PressableProps['pointerEvents'];
+  pointerEvents?: ViewProps['pointerEvents'];
 }) => (
   <Box className={className} pointerEvents={pointerEvents}>
     {children}
@@ -408,9 +410,7 @@ const OutcomeRow = ({
         accessible={false}
         focusable={false}
         onPress={onPress}
-        testID={
-          testID ? EventCardStandardTestIds.outcomeContent(testID) : undefined
-        }
+        testID={testID ? EventCardTestIds.outcomeContent(testID) : undefined}
         style={tw.style(
           'min-w-0 flex-1 flex-row items-center gap-2 self-stretch',
         )}

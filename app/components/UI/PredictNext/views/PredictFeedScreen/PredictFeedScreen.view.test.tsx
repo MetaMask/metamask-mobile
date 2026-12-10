@@ -30,7 +30,7 @@ import {
   type PredictTimestamp,
 } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
-import { EventCardStandardTestIds } from '../../events/cards';
+import { EventCardTestIds } from '../../events/cards';
 import {
   NCAA_FEED_SCREEN_ID,
   NFL_FEED_SCREEN_ID,
@@ -322,19 +322,21 @@ describe('Politics Feed Screen', () => {
     },
   );
 
-  it('opens the Event screen from a Politics card outcome label', async () => {
+  it.each([
+    ['title', PredictHomeTestIds.eventContent(KALSHI_VENUE_ID, trumpEvent.id)],
+    [
+      'outcome label',
+      EventCardTestIds.outcomeContent(
+        PredictHomeTestIds.outcome(trumpEvent.id, 'yes'),
+      ),
+    ],
+  ])('opens the Event screen from a Politics card %s', async (_, testId) => {
     const view = renderPredictFeedScreen({
       venueId: KALSHI_VENUE_ID,
       feedScreenId: POLITICS_FEED_SCREEN_ID,
     });
 
-    const outcomeContent = await view.findByTestId(
-      EventCardStandardTestIds.outcomeContent(
-        PredictHomeTestIds.outcome(trumpEvent.id, 'yes'),
-      ),
-    );
-
-    await userEvent.setup().press(outcomeContent);
+    await userEvent.setup().press(await view.findByTestId(testId));
 
     await waitFor(() => {
       expect(

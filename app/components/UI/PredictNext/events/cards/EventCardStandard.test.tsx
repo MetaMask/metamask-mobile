@@ -21,7 +21,7 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { EventCardStandard } from './EventCardStandard';
-import { EventCardStandardTestIds } from './EventCardStandard.testIds';
+import { EventCardTestIds } from './EventCard.testIds';
 import { isEventLive } from './internal/isEventLive';
 
 jest.mock('./internal/isEventLive', () => {
@@ -557,12 +557,9 @@ describe('EventCardStandard', () => {
     it.each([
       [
         'outcome content',
-        EventCardStandardTestIds.outcomeContent(
-          'predict-next-outcome-event-1-yes',
-        ),
+        EventCardTestIds.outcomeContent('predict-next-outcome-event-1-yes'),
       ],
-      ['price bar', 'predict-next-outcome-event-1-yes-bar'],
-      ['card background', 'predict-next-event-kalshi-event-1-background'],
+      ['card background', EventCardTestIds.background('kalshi', 'event-1')],
     ] as const)(
       'opens the Event from the %s without ordering',
       async (_, testId) => {
@@ -584,7 +581,7 @@ describe('EventCardStandard', () => {
       },
     );
 
-    it('keeps card navigation independent from Outcome actions', async () => {
+    it('opens the Event from a tradeable row bar and orders only from the pills', async () => {
       const onPress = jest.fn();
       const onOrder = jest.fn();
       const value = event([market('market-1')]);
@@ -593,9 +590,13 @@ describe('EventCardStandard', () => {
         <EventCardStandard event={value} onPress={onPress} onOrder={onOrder} />,
       );
       const user = userEvent.setup();
+
       await user.press(
-        screen.getByTestId('predict-next-event-content-kalshi-event-1'),
+        screen.getByTestId('predict-next-outcome-event-1-yes-bar'),
       );
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onOrder).not.toHaveBeenCalled();
+
       await user.press(screen.getByTestId('predict-next-outcome-event-1-yes'));
       await user.press(screen.getByTestId('predict-next-outcome-event-1-no'));
 
@@ -1184,18 +1185,15 @@ describe('EventCardStandard trending', () => {
     });
 
     it.each([
-      [
-        'category header',
-        EventCardStandardTestIds.trendingHeaderContent(EVENT_ID),
-      ],
+      ['category header', EventCardTestIds.trendingHeaderContent(EVENT_ID)],
       ['event header', `predict-next-event-content-kalshi-${EVENT_ID}`],
       [
         'first outcome row',
-        EventCardStandardTestIds.outcomeContent(priceTestId(SWIFT)),
+        EventCardTestIds.outcomeContent(priceTestId(SWIFT)),
       ],
       [
         'second outcome row',
-        EventCardStandardTestIds.outcomeContent(priceTestId(EILISH)),
+        EventCardTestIds.outcomeContent(priceTestId(EILISH)),
       ],
     ] as const)(
       'opens the Event from the %s without ordering',
@@ -1221,9 +1219,7 @@ describe('EventCardStandard trending', () => {
       await userEvent
         .setup()
         .press(
-          screen.getByTestId(
-            `predict-next-event-kalshi-${EVENT_ID}-background`,
-          ),
+          screen.getByTestId(EventCardTestIds.background('kalshi', EVENT_ID)),
         );
 
       expect(onPress).toHaveBeenCalledTimes(1);
