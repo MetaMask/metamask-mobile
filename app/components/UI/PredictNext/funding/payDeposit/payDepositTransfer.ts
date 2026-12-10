@@ -536,13 +536,17 @@ async function openDeposit(
         ? error.metadata?.depositOperationId
         : undefined;
     if (typeof operationId === 'string') {
-      deps.updateSession(transactionId, { knownOperationId: operationId });
+      // The session now tracks an operation it did not create, on the
+      // replacement path too. Set before `ensureOpen`, which keeps the
+      // deposit when superseded.
+      deps.updateSession(transactionId, {
+        knownOperationId: operationId,
+        ownsDeposit: false,
+      });
       if (replacement) {
         throw new PayDepositContinueError('in_progress');
       }
       const existing = await readForContinue(run, operationId);
-      // Set before `ensureOpen`, which keeps the deposit when superseded.
-      deps.updateSession(transactionId, { ownsDeposit: false });
       await ensureOpen(existing);
       deps.updateSession(transactionId, { deposit: existing });
       return existing;

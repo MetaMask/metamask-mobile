@@ -301,6 +301,43 @@ describe('preparePayDepositTransfer', () => {
     });
   });
 
+  it('never cancels a deposit adopted when its own replacement hit a conflict', async () => {
+    const { deps, funding } = setup();
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    funding.getDeposit.mockResolvedValueOnce(closedPlan());
+    funding.getDeposit.mockResolvedValueOnce(closedPlan());
+    funding.prepareDeposit.mockRejectedValueOnce(
+      PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+        metadata: { depositOperationId: SECOND_OPERATION_ID },
+      }),
+    );
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'in_progress',
+    );
+    expect(getPayDepositSession(TRANSACTION_ID)).toMatchObject({
+      knownOperationId: SECOND_OPERATION_ID,
+      ownsDeposit: false,
+    });
+
+    funding.getDeposit.mockResolvedValue(
+      awaitingTransfer({ operationId: SECOND_OPERATION_ID }),
+    );
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '30', deps),
+      'in_progress',
+    );
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '30', deps),
+      'in_progress',
+    );
+
+    expect(funding.cancelDeposit).toHaveBeenCalledTimes(1);
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(funding.prepareDeposit).toHaveBeenCalledTimes(2);
+  });
+
   it('replaces its own closed plan when the amount also changed', async () => {
     const { deps, funding } = setup();
     await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
