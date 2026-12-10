@@ -1,5 +1,5 @@
 import { test as perfTest } from '../../framework/fixtures/playwright';
-import { AppiumAssertions } from '../../framework';
+import { AppiumAssertions, Utilities } from '../../framework';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent';
 import SocialV1View from '../../page-objects/Social/SocialV1View';
 import SocialProfileOnboardingView from '../../page-objects/Social/SocialProfileOnboardingView';
@@ -21,21 +21,42 @@ import {
   System,
 } from '../../tags.performance.js';
 
-const waitForFirstSuccessful = async <TResult>(
-  promises: Promise<TResult>[],
-): Promise<TResult> =>
-  await new Promise<TResult>((resolve, reject) => {
-    let rejectedCount = 0;
+const ENTRY_STEP_PROBE_TIMEOUT_MS = 250;
+const ENTRY_STEP_POLL_INTERVAL_MS = 100;
+const ENTRY_STEP_TIMEOUT_MS = 15_000;
 
-    promises.forEach((promise) => {
-      promise.then(resolve).catch(() => {
-        rejectedCount += 1;
-        if (rejectedCount === promises.length) {
-          reject(new Error('All onboarding entry detection promises failed'));
-        }
-      });
-    });
-  });
+/**
+ * Polls sequentially for either the TSA-1925 `skipIntro` treatment entry
+ * (`usernameStep`) or the control entry (`intro`) using non-recovering probes
+ * so no losing wait keeps polling or triggers guard recovery mid-flow.
+ */
+const waitForOnboardingEntryStep = async (): Promise<'intro' | 'username'> =>
+  Utilities.executeWithRetry(
+    async () => {
+      if (
+        await Utilities.isElementVisible(
+          SocialProfileOnboardingView.usernameStep,
+          ENTRY_STEP_PROBE_TIMEOUT_MS,
+        )
+      ) {
+        return 'username' as const;
+      }
+      if (
+        await Utilities.isElementVisible(
+          SocialProfileOnboardingView.intro,
+          ENTRY_STEP_PROBE_TIMEOUT_MS,
+        )
+      ) {
+        return 'intro' as const;
+      }
+      throw new Error('Social profile onboarding entry step not visible yet');
+    },
+    {
+      timeout: ENTRY_STEP_TIMEOUT_MS,
+      interval: ENTRY_STEP_POLL_INTERVAL_MS,
+      description: 'Social profile onboarding entry step should be visible',
+    },
+  );
 
 /**
  * Create-new-wallet onboarding, then Social profile onboarding, against the
@@ -112,18 +133,7 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       // username step ("Create your profile"), accepting terms on Continue.
       let entryStep: 'intro' | 'username' = 'intro';
       await socialIntroTimer.measure(async () => {
-        entryStep = await waitForFirstSuccessful([
-          AppiumAssertions.expectElementToBeVisible(
-            SocialProfileOnboardingView.intro,
-            { description: 'Profile onboarding intro should be visible' },
-          ).then(() => 'intro' as const),
-          AppiumAssertions.expectElementToBeVisible(
-            SocialProfileOnboardingView.usernameStep,
-            {
-              description: 'Profile onboarding username step should be visible',
-            },
-          ).then(() => 'username' as const),
-        ]);
+        entryStep = await waitForOnboardingEntryStep();
       });
 
       if (entryStep === 'intro') {
