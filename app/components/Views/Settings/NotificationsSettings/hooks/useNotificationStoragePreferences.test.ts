@@ -309,6 +309,75 @@ describe('useNotificationStoragePreferences', () => {
     );
   });
 
+  it('restores the cached preferences snapshot when persisting fails', async () => {
+    const initialPreferences = buildPreferences();
+    queryCache = initialPreferences;
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+    mockUpdateNotificationPreferences.mockRejectedValueOnce(
+      new Error('network down'),
+    );
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    await act(async () => {
+      try {
+        await result.current.updateSectionChannel(
+          'marketing',
+          'inAppNotificationsEnabled',
+          true,
+        );
+      } catch {
+        // expected — the write failed
+      }
+    });
+
+    expect(queryCache).toEqual(initialPreferences);
+    expect(mockSetQueryData).toHaveBeenLastCalledWith(
+      [GET_ACTION],
+      initialPreferences,
+    );
+  });
+
+  it('awaits cancelQueries before applying the optimistic cache update', async () => {
+    queryCache = buildPreferences();
+    mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));
+
+    let resolveCancel: () => void = () => undefined;
+    mockCancelQueries.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveCancel = resolve;
+      }),
+    );
+
+    const { result } = renderHook(() => useNotificationStoragePreferences());
+
+    let updatePromise: Promise<void> | undefined;
+    act(() => {
+      updatePromise = result.current.updateSectionChannel(
+        'perps',
+        'pushNotificationsEnabled',
+        false,
+      );
+    });
+    await Promise.resolve();
+
+    expect(mockCancelQueries).toHaveBeenCalledWith({
+      queryKey: [GET_ACTION],
+    });
+    expect(mockSetQueryData).not.toHaveBeenCalled();
+    expect(mockUpdateNotificationPreferences).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveCancel();
+      await updatePromise;
+    });
+
+    expect(mockSetQueryData).toHaveBeenCalledTimes(1);
+    expect(mockUpdateNotificationPreferences).toHaveBeenCalledWith({
+      perps: { pushNotificationsEnabled: false },
+    });
+    expect(queryCache?.perps.pushNotificationsEnabled).toBe(false);
+  });
+
   it('keeps the latest change when overlapping updates settle out of order', async () => {
     queryCache = buildPreferences();
     mockUseQuery.mockReturnValue(makeQueryResult({ data: queryCache }));

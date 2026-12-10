@@ -19,10 +19,9 @@ import { renderSecuritySettingsMarketingSection } from '../../../../../../../tes
 import { describeForPlatforms } from '../../../../../../../tests/component-view/platform';
 import { SecurityPrivacyViewSelectorsIDs } from '../../SecurityPrivacyView.testIds';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import Engine from '../../../../../../core/Engine';
 import { analytics } from '../../../../../../util/analytics/analytics';
 import { UserProfileProperty } from '../../../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
-import type { DeepPartial } from '../../../../../../util/test/renderWithProvider';
-import type { RootState } from '../../../../../../reducers';
 
 /**
  * The RN Switch host element differs per platform in the jest tree:
@@ -41,6 +40,10 @@ const renderedSwitchValue = (
 describeForPlatforms(
   'MetaMetricsAndDataCollectionSection — social login marketing consent',
   () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+
     afterEach(() => {
       clearSeedlessAuthServerMocks();
     });
@@ -59,21 +62,25 @@ describeForPlatforms(
       fireEvent(marketingSwitch, 'valueChange', false);
 
       await waitFor(() => {
-        expect(
-          screen.store.getState().security.dataCollectionForMarketing,
-        ).toBe(false);
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'MarketingConsentSyncService:setMarketingConsent',
+          false,
+        );
       });
 
-      // Relaunch: the section remounts on the restored local state.
-      const persistedState = screen.store.getState();
+      // Relaunch: the section remounts on the restored controller state.
       screen.unmount();
 
       const remounted = renderSecuritySettingsMarketingSection({
-        overrides: persistedState as DeepPartial<RootState>,
+        dataCollectionForMarketing: false,
       });
 
       expect(
-        remounted.store.getState().security.dataCollectionForMarketing,
+        renderedSwitchValue(
+          remounted.getByTestId(
+            SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+          ),
+        ),
       ).toBe(false);
     });
   },
@@ -120,9 +127,10 @@ describeForPlatforms(
       fireEvent(marketingSwitch, 'valueChange', true);
 
       await waitFor(() => {
-        expect(
-          screen.store.getState().security.dataCollectionForMarketing,
-        ).toBe(true);
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'MarketingConsentSyncService:setMarketingConsent',
+          true,
+        );
       });
       expect(identifySpy).not.toHaveBeenCalled();
       expect(
@@ -145,9 +153,10 @@ describeForPlatforms(
       fireEvent(marketingSwitch, 'valueChange', true);
 
       await waitFor(() => {
-        expect(
-          screen.store.getState().security.dataCollectionForMarketing,
-        ).toBe(true);
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'MarketingConsentSyncService:setMarketingConsent',
+          true,
+        );
       });
       expect(identifySpy).toHaveBeenCalledWith({
         [UserProfileProperty.HAS_MARKETING_CONSENT]: true,

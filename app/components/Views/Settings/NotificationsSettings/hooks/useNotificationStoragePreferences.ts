@@ -186,17 +186,17 @@ export const useNotificationStoragePreferences =
           return;
         }
 
-        // Show the change straight away; NotificationServicesController
-        // queues updates and merges each one over the stored preferences. The
-        // cache update must not wait, so a quick second toggle reads it.
+        // Cancel in-flight fetches before snapshotting and updating the cache,
+        // so a settling fetch cannot overwrite the optimistic change.
         writeSequenceRef.current += 1;
         const sequence = writeSequenceRef.current;
         beginWrite();
-        queryClient
+        await queryClient
           .cancelQueries({ queryKey: QUERY_KEY })
           .catch((cancelError: unknown) =>
             Logger.error(cancelError as Error, 'Failed to cancel query'),
           );
+        const snapshot = getCachedPreferences();
         queryClient.setQueryData<NotificationPreferencesQueryData>(
           QUERY_KEY,
           (current) =>
@@ -236,6 +236,12 @@ export const useNotificationStoragePreferences =
               });
           }
         } catch (err) {
+          if (snapshot !== undefined) {
+            queryClient.setQueryData<NotificationPreferencesQueryData>(
+              QUERY_KEY,
+              snapshot,
+            );
+          }
           Logger.error(
             err as Error,
             'Failed to persist notification preferences',
