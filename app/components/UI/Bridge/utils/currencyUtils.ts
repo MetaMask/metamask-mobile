@@ -31,11 +31,11 @@ function formatTokenAmountWithRounding(
   const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
   if (isNaN(numAmount)) return '0';
 
-  const flooredAmount = new BigNumber(numAmount).decimalPlaces(
+  const cappedAmount = new BigNumber(numAmount).decimalPlaces(
     TOKEN_AMOUNT_DECIMALS,
-    BigNumber.ROUND_FLOOR,
+    roundingMode,
   );
-  const integerDigits = flooredAmount
+  const integerDigits = cappedAmount
     .integerValue(BigNumber.ROUND_DOWN)
     .abs()
     .toFixed().length;
@@ -46,7 +46,7 @@ function formatTokenAmountWithRounding(
   );
 
   return getFormatters().formatNumber(
-    flooredAmount.precision(significantDigits, roundingMode).toNumber(),
+    cappedAmount.precision(significantDigits, roundingMode).toNumber(),
     { maximumSignificantDigits: significantDigits },
   );
 }

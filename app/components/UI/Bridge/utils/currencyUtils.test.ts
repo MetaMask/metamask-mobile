@@ -187,6 +187,8 @@ describe('formatTokenAmount', () => {
 
   it.each([
     { amount: '1234.56789999', expected: '1,234.5679' },
+    { amount: 0.123456789, expected: '0.12345679' },
+    { amount: 0.999999999, expected: '1' },
     { amount: '99999999.95', expected: '100,000,000' },
     { amount: '123456789.12', expected: '123,456,789' },
     { amount: 0.5, expected: '0.5' },
