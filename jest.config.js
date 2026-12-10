@@ -140,6 +140,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/key-tree',
   '@metamask/kyc-controller',
   '@metamask/logging-controller',
+  '@metamask/marketing-consent-sync-service',
   '@metamask/money-account-balance-service',
   '@metamask/mfa-wallet-cl24',
   '@metamask/mfa-wallet-dkls23',

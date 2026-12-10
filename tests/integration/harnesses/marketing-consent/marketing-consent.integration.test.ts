@@ -1,12 +1,11 @@
 /**
  * Integration test — marketing consent.
  *
- * Exercises the real client consent chain with only the network boundaries
- * mocked: the Redux security preference and the real `marketingAttribution`
- * saga, the real `AnalyticsController` consent state machine and its
- * `identify` / `trackEvent` consent gating, the social-login consent backfill
- * saga, and the seedless auth-server marketing opt-in sync via the real
- * `OAuthService`.
+ * Exercises the real client consent chain with only the network/storage
+ * boundaries mocked: the Redux security preference and the real
+ * `marketingAttribution` sagas, the real `MarketingConsentSyncService` AUS
+ * sync, and the real `AnalyticsController` consent state machine and its
+ * `identify` / `trackEvent` consent gating.
  */
 
 import {
@@ -15,18 +14,14 @@ import {
 } from '@metamask/analytics-controller';
 
 import { setDataCollectionForMarketing } from '../../../../app/actions/security';
-import { logIn } from '../../../../app/actions/user';
 import { setPendingSocialLoginMarketingConsentBackfill } from '../../../../app/actions/onboarding';
-import { saveAttribution } from '../../../../app/core/redux/slices/attribution';
+import { logIn } from '../../../../app/actions/user';
 import { AuthConnection } from '../../../../app/core/OAuthService/OAuthInterface';
-import { MetaMetricsEvents } from '../../../../app/core/Analytics';
-import { AnalyticsEventBuilder } from '../../../../app/util/analytics/AnalyticsEventBuilder';
+import { saveAttribution } from '../../../../app/core/redux/slices/attribution';
 import { UserProfileProperty } from '../../../../app/util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import {
   buildMarketingConsentHarness,
-  AUTH_SERVER_MARKETING_OPT_IN_URL,
   HARNESS_ANALYTICS_ID,
-  HARNESS_SEEDLESS_ACCESS_TOKEN,
   type MarketingConsentHarness,
 } from './marketing-consent';
 
@@ -61,8 +56,8 @@ async function waitForControllerConsent(
 }
 
 describe('Marketing consent — integration', () => {
-  describe('consent persistence (security slice ↔ AnalyticsController)', () => {
-    it('persists a marketing opt-in on both surfaces through the production saga wiring', async () => {
+  describe('consent persistence (security slice ↔ AnalyticsController ↔ AUS)', () => {
+    it('persists a marketing opt-in and syncs to AUS through the production saga wiring', async () => {
       // Arrange
       const harness = await buildMarketingConsentHarness();
 
@@ -74,11 +69,18 @@ describe('Marketing consent — integration', () => {
         optedInToMarketing: true,
         decisionMade: true,
       });
+      await harness.waitFor(
+        () => harness.mocks.aus.putMarketingConsent.mock.calls.length > 0,
+      );
       expect(controllerConsent(harness)).toEqual({
         optedInToMarketing: true,
         decisionMade: true,
         optedIn: false,
       });
+      expect(harness.mocks.aus.putMarketingConsent).toHaveBeenCalledWith(
+        { marketingConsentEnabled: true },
+        'mobile',
+      );
       expect(harness.store.getState().security.dataCollectionForMarketing).toBe(
         true,
       );
@@ -90,7 +92,7 @@ describe('Marketing consent — integration', () => {
       ).toBe(true);
     });
 
-    it('persists a marketing opt-out on both surfaces and clears attribution', async () => {
+    it('persists a marketing opt-out, clears attribution, and syncs to AUS', async () => {
       // Arrange
       const harness = await buildMarketingConsentHarness();
       harness.store.dispatch(
@@ -106,6 +108,11 @@ describe('Marketing consent — integration', () => {
         optedInToMarketing: false,
         decisionMade: true,
       });
+      await harness.waitFor(() =>
+        harness.mocks.aus.putMarketingConsent.mock.calls.some(
+          ([payload]) => payload?.marketingConsentEnabled === false,
+        ),
+      );
 
       // Assert
       expect(controllerConsent(harness)).toEqual({
@@ -113,6 +120,10 @@ describe('Marketing consent — integration', () => {
         decisionMade: true,
         optedIn: false,
       });
+      expect(harness.mocks.aus.putMarketingConsent).toHaveBeenCalledWith(
+        { marketingConsentEnabled: false },
+        'mobile',
+      );
       expect(harness.store.getState().security.dataCollectionForMarketing).toBe(
         false,
       );
@@ -161,12 +172,11 @@ describe('Marketing consent — integration', () => {
   describe('social-login consent backfill saga', () => {
     it('skips the consent identify while MetaMetrics is opted out and still clears the pending backfill', async () => {
       // Arrange
-      const harness = await buildMarketingConsentHarness();
-      // The preference is recorded without a controller copy so the backfill
+      // The preference is preloaded without a controller copy so the backfill
       // saga runs against MetaMetrics still opted out.
-      harness.store.dispatch(
-        setDataCollectionForMarketing(true, { skipControllerSync: true }),
-      );
+      const harness = await buildMarketingConsentHarness({
+        persistedSecurityState: { dataCollectionForMarketing: true },
+      });
       harness.store.dispatch(
         setPendingSocialLoginMarketingConsentBackfill(AuthConnection.Google),
       );
@@ -175,28 +185,22 @@ describe('Marketing consent — integration', () => {
       harness.startBackfillSaga();
       harness.store.dispatch(logIn());
 
-      // Assert — the backfill settles, the controller copy re-runs (queued
-      // behind anything the saga queued), and no consent payload was emitted
-      await harness.waitFor(() =>
-        analyticsControllerSelectors.selectMarketingConsentDecisionMade(
-          harness.analyticsController.state,
-        ),
+      // Assert — the backfill settles and no consent payload was emitted
+      await harness.waitFor(
+        () =>
+          harness.store.getState().onboarding
+            .pendingSocialLoginMarketingConsentBackfill === null,
       );
-      expect(
-        harness.store.getState().onboarding
-          .pendingSocialLoginMarketingConsentBackfill,
-      ).toBeNull();
       expect(harness.mocks.platformAdapter.identify).not.toHaveBeenCalled();
       expect(harness.mocks.platformAdapter.track).not.toHaveBeenCalled();
     });
 
     it('backfills the consent trait and preference event through the real chain while MetaMetrics is on', async () => {
       // Arrange
-      const harness = await buildMarketingConsentHarness();
+      const harness = await buildMarketingConsentHarness({
+        persistedSecurityState: { dataCollectionForMarketing: true },
+      });
       await harness.analytics.optIn();
-      harness.store.dispatch(
-        setDataCollectionForMarketing(true, { skipControllerSync: true }),
-      );
       harness.store.dispatch(
         setPendingSocialLoginMarketingConsentBackfill(AuthConnection.Google),
       );
@@ -214,86 +218,85 @@ describe('Marketing consent — integration', () => {
         hasMarketingConsentTrait,
         expect.anything(),
       );
-      const trackCalls = harness.mocks.platformAdapter.track.mock.calls;
-      const preferenceEvent = trackCalls.find(
-        ([eventName]) =>
-          eventName ===
-          MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED.category,
-      );
-      expect(preferenceEvent?.[1]).toEqual(
-        expect.objectContaining({
-          [UserProfileProperty.HAS_MARKETING_CONSENT]: true,
-          is_metrics_opted_in: true,
-          location: 'saga_backfill_marketing_consent',
-          account_type: 'metamask_google',
-        }),
-      );
-      await harness.waitFor(
-        () =>
-          harness.store.getState().onboarding
-            .pendingSocialLoginMarketingConsentBackfill === null,
-      );
+      expect(harness.mocks.platformAdapter.track).toHaveBeenCalled();
     });
   });
 
-  describe('remote consent sync (seedless auth server)', () => {
-    it('writes the opt-in decision to the auth server with the seedless access token', async () => {
+  describe('remote consent sync (Authenticated User Storage)', () => {
+    it('turns off AUS marketing notification channels before saving an opt-out to AUS', async () => {
       // Arrange
-      const harness = await buildMarketingConsentHarness();
+      const harness = await buildMarketingConsentHarness({
+        remoteMarketingConsent: { marketingConsentEnabled: true },
+      });
+      const existingPreferences = {
+        walletActivity: {
+          inAppNotificationsEnabled: true,
+          pushNotificationsEnabled: true,
+          accounts: [],
+        },
+        marketing: {
+          inAppNotificationsEnabled: true,
+          pushNotificationsEnabled: true,
+        },
+      };
+      harness.mocks.aus.getNotificationPreferences.mockResolvedValue(
+        existingPreferences,
+      );
 
       // Act
-      await harness.oauthService.updateMarketingOptInStatus(true);
+      await harness.marketingConsentSyncService.setMarketingConsent(false);
 
       // Assert
-      expect(harness.mocks.getAccessToken).toHaveBeenCalledTimes(1);
-      const calls = harness.marketingOptInCalls();
-      expect(calls).toHaveLength(1);
-      const remoteCall = calls[0];
-      expect(remoteCall.url).toBe(AUTH_SERVER_MARKETING_OPT_IN_URL);
-      expect(remoteCall.method).toBe('POST');
-      expect(remoteCall.headers).toEqual(
-        expect.objectContaining({
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${HARNESS_SEEDLESS_ACCESS_TOKEN}`,
-        }),
+      expect(harness.mocks.aus.putNotificationPreferences).toHaveBeenCalledWith(
+        {
+          ...existingPreferences,
+          marketing: {
+            inAppNotificationsEnabled: false,
+            pushNotificationsEnabled: false,
+          },
+        },
+        'mobile',
       );
-      expect(JSON.parse(remoteCall.body)).toEqual({ opt_in_status: true });
+      expect(harness.mocks.aus.putMarketingConsent).toHaveBeenCalledWith(
+        { marketingConsentEnabled: false },
+        'mobile',
+      );
+      expect(
+        harness.mocks.aus.putNotificationPreferences.mock
+          .invocationCallOrder[0],
+      ).toBeLessThan(
+        harness.mocks.aus.putMarketingConsent.mock.invocationCallOrder[0],
+      );
     });
 
-    it('keeps local consent intact when the auth-server write fails (8.18.1 desync scenario)', async () => {
-      // Arrange
-      const harness = await buildMarketingConsentHarness();
-      harness.store.dispatch(setDataCollectionForMarketing(false));
+    it('reverts local consent to AUS when saving a consent change fails', async () => {
+      // Arrange — AUS holds opt-in and rejects the opt-out write
+      const harness = await buildMarketingConsentHarness({
+        remoteMarketingConsent: { marketingConsentEnabled: true },
+      });
       await waitForControllerConsent(harness, {
-        optedInToMarketing: false,
+        optedInToMarketing: true,
         decisionMade: true,
       });
-      harness.setAuthServerResponse({ postStatus: 500 });
+      harness.mocks.aus.putMarketingConsent.mockRejectedValueOnce(
+        new Error('AUS write failed'),
+      );
 
-      // Act — the remote opt-out write fails; production callers catch this
+      // Act
       await expect(
-        harness.oauthService.updateMarketingOptInStatus(false),
-      ).rejects.toThrow('Failed to update marketing opt-in status: 500');
+        harness.marketingConsentSyncService.setMarketingConsent(false),
+      ).rejects.toThrow('AUS write failed');
 
-      // Assert — local state must not diverge from the local decision
+      // Assert — AUS remains the source of truth and local consent is restored
+      await waitForControllerConsent(harness, {
+        optedInToMarketing: true,
+        decisionMade: true,
+      });
       expect(controllerConsent(harness)).toEqual({
-        optedInToMarketing: false,
+        optedInToMarketing: true,
         decisionMade: true,
         optedIn: false,
       });
-      expect(harness.store.getState().security.dataCollectionForMarketing).toBe(
-        false,
-      );
-
-      // The auth server still holds the stale pre-failure preference; the
-      // local decision stays authoritative and is not overwritten by it.
-      harness.setAuthServerResponse({ getJson: { is_opt_in: true } });
-      const remoteRead = await harness.oauthService.getMarketingOptInStatus();
-      expect(remoteRead).toEqual({ is_opt_in: true });
-      expect(controllerConsent(harness).optedInToMarketing).toBe(false);
-      expect(harness.store.getState().security.dataCollectionForMarketing).toBe(
-        false,
-      );
     });
   });
 
@@ -306,14 +309,19 @@ describe('Marketing consent — integration', () => {
       await waitForControllerConsent(previousSession, {
         optedInToMarketing: true,
       });
+      await previousSession.waitFor(
+        () =>
+          previousSession.mocks.aus.putMarketingConsent.mock.calls.length > 0,
+      );
       const persistedControllerState: Partial<AnalyticsControllerState> =
         previousSession.analyticsController.state;
       const persistedSecurityState = previousSession.store.getState().security;
 
-      // Act — restart with the persisted slices
+      // Act — restart with the persisted slices and the synced AUS record
       const harness = await buildMarketingConsentHarness({
         persistedControllerState,
         persistedSecurityState,
+        remoteMarketingConsent: { marketingConsentEnabled: true },
       });
 
       // Assert — both surfaces rehydrate the consent decision

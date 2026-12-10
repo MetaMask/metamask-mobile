@@ -6,57 +6,58 @@ layer assignments live in [`marketing-consent-use-cases.md`](marketing-consent-u
 
 ## TL;DR
 
-Integration for marketing consent proves the surfaces mobile couples today —
-the Redux `security` preference, the `AnalyticsController` consent state
-machine, the `has_marketing_consent` identify trait gated on MetaMetrics (the
-AND rule), and the seedless auth-server opt-in sync — as one chain, with only
-the network/storage boundaries mocked. The app glue runs for real: the
-`marketingAttribution` saga, the analytics helper's queue, and the Engine →
-Redux state sync (`updateBgState`).
+Integration for marketing consent proves the full client consent chain —
+the `AnalyticsController` consent state machine, `MarketingConsentSyncService`
+reconciliation and writes to Authenticated User Storage (AUS), the
+`marketingAttribution` sagas, and the `has_marketing_consent` identify trait
+gated on MetaMetrics (the AND rule) — as one chain, with only the
+network/storage boundaries mocked.
 
-## What is and isn't wired
+## What is wired
 
-There is **no core `MarketingConsentController` package mobile can consume
-yet** (nothing under `@metamask/*` ships one; mobile's consent state machine
-lives in `@metamask/analytics-controller`). The harness therefore wires the
-real client consent chain:
-
-- **Wired for real** — `AnalyticsController` consent actions and its
-  identify/trackEvent consent gating; the app `analytics` entry point and its
-  queue manager; the `marketingAttribution` saga (redux → controller copy +
-  attribution clearing); the `backfillSocialLoginMarketingConsent` saga; the
-  real `security` / `engine` / `attribution` / `onboarding` reducers with the
-  real selectors; the real `OAuthService` marketing opt-in sync.
-- **Pending migration** — a core `MarketingConsentController` and an AUS /
-  user-storage remote consent record. Mobile main's only remote consent
-  surface today is the auth-server marketing opt-in endpoint; when the core
-  controller lands, this harness should be re-pointed at it and the remote
-  coverage extended to the AUS-backed record.
+- **Wired for real** — `AnalyticsController` consent state machine and its
+  `identify` / `trackEvent` consent gating; `MarketingConsentSyncService`
+  (AUS reconciliation, pending-write flushing, disabling AUS marketing
+  notification channels on opt-out, reverting to AUS on write failure) on its
+  production messenger layout (`getMarketingConsentSyncServiceMessenger`);
+  the app `analytics` entry point and its queue manager; the
+  `marketingAttribution` sagas (`watchMarketingAttributionOnConsentChange` +
+  `watchMarketingAttributionOnControllerConsent`) with the social-login
+  `backfillSocialLoginMarketingConsentSaga`; and the real `security` /
+  `engine` / `attribution` / `onboarding` reducers with Engine → Redux state
+  sync (`updateBgState`).
+- **Mocked boundaries** — `platformAdapter` (Segment/Braze HTTP),
+  `AuthenticatedUserStorageService` messenger actions,
+  `AuthenticationController:getState`, `KeyringController:getState`, and the
+  documented app-shell shims (`Engine`, `store`, `analyticsId`).
 
 ## Marketing consent harness shapes
 
 Shape B (app-flow) is the primary shape: the bug surface IS the seam between
-the store and the controller. A Shape A slice (controller + remote service)
-covers the consent machine and the remote sync directly.
+the store, the sagas, `MarketingConsentSyncService`, and `AnalyticsController`.
+A Shape A slice (controller + sync service) covers the consent machine and AUS
+reconciliation directly.
 
-| Layer of the stack                                                                                                          | Shape B: app flow | Shape A: controller + remote service |
-| --------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------ |
-| `@metamask/analytics-controller` (`AnalyticsController` + selectors)                                                        | ✓ real            | ✓ real                               |
-| Production messenger layout (`AnalyticsController` child of the root controller messenger, as `@metamask/wallet` builds it) | ✓ real            | ✓ real                               |
-| `app/util/analytics/analytics.ts` (queue manager + consent mapping)                                                         | ✓ real            | ✗ (the singleton is unit-covered)    |
-| `marketingAttribution` / `backfillSocialLoginMarketingConsent` sagas                                                        | ✓ real            | ✗                                    |
-| Real Redux reducers (`security`, `engine`, `attribution`, `onboarding`) + real selectors                                    | ✓ real            | ✓ real (security slice)              |
-| Engine → Redux state sync (`updateBgState` mechanism)                                                                       | ✓ real            | ✓ real                               |
-| `OAuthService.updateMarketingOptInStatus` / `getMarketingOptInStatus`                                                       | ✓ real            | ✓ real                               |
-| `platformAdapter` (Segment/Braze HTTP)                                                                                      | mocked            | mocked                               |
-| `global fetch` (auth-server marketing opt-in API)                                                                           | mocked            | mocked                               |
-| Engine module (seedless access token, controller messenger, state read)                                                     | shimmed           | shimmed                              |
-| `app/store` singleton + `analyticsId` MMKV storage                                                                          | shimmed           | n/a                                  |
-| Settings screen / hooks                                                                                                     | ✗ (CV owns)       | ✗ (CV owns)                          |
+| Layer of the stack                                                                                     | Shape B: app flow | Shape A: controller + sync service |
+| ------------------------------------------------------------------------------------------------------ | ----------------- | ---------------------------------- |
+| `@metamask/analytics-controller` (`AnalyticsController` + selectors)                                   | ✓ real            | ✓ real                             |
+| `@metamask/marketing-consent-sync-service` (`MarketingConsentSyncService` + production messenger)      | ✓ real            | ✓ real                             |
+| Production messenger layout (`AnalyticsController` + `MarketingConsentSyncService` on root messenger)  | ✓ real            | ✓ real                             |
+| `app/util/analytics/analytics.ts` (queue manager + consent mapping)                                    | ✓ real            | ✗ (the singleton is unit-covered)  |
+| `marketingAttribution` sagas (`watchMarketingAttributionOnConsentChange` + controller-consent watcher) | ✓ real            | ✗                                  |
+| `backfillSocialLoginMarketingConsentSaga` + `onboarding` reducer                                       | ✓ real            | ✗                                  |
+| Real Redux reducers (`security`, `engine`, `attribution`) + real selectors                             | ✓ real            | ✓ real (security slice)            |
+| Engine → Redux state sync (`updateBgState` mechanism)                                                  | ✓ real            | ✓ real                             |
+| `platformAdapter` (Segment/Braze HTTP)                                                                 | mocked            | mocked                             |
+| `AuthenticatedUserStorageService` / `AuthenticationController` / `KeyringController` messenger actions | mocked            | mocked                             |
+| Engine module (controller messenger, state read)                                                       | shimmed           | shimmed                            |
+| `app/store` singleton + `analyticsId` MMKV storage                                                     | shimmed           | n/a                                |
+| Settings screen / hooks                                                                                | ✗ (CV owns)       | ✗ (CV owns)                        |
 
 The Engine / store / `analyticsId` shims are the documented app-shell glue:
-the real target chain (saga → helper → queue → messenger → controller →
-adapter, and OAuthService → fetch) still runs.
+the real target chain (saga → `MarketingConsentSyncService` →
+`AnalyticsController` / AUS, and `analytics` → queue → messenger → controller →
+adapter) still runs.
 
 ## Harness inventory
 
@@ -67,29 +68,31 @@ documenting authoring rules here. Shared agent index: [`../../AGENTS.md`](../../
 ### Marketing consent — [`marketing-consent.ts`](marketing-consent.ts)
 
 - **Shape:** A + B — controller/service harness plus the real app flow (sagas)
-- **Real:** `AnalyticsController` (from `@metamask/analytics-controller`) on
-  the production messenger layout; the app `analytics` singleton and its queue
-  manager (required fresh per build via `jest.isolateModulesAsync` so the
-  singleton binds to this build's messenger); `watchMarketingAttributionOnConsentChange`
-  mounted on the store's saga middleware; `backfillSocialLoginMarketingConsentSaga`
-  (started per test via `startBackfillSaga`); real `security` / `engine` /
-  `attribution` / `onboarding` reducers; real `OAuthService`
-- **Mocked:** `platformAdapter` (Segment/Braze); `global fetch` (auth-server
-  marketing opt-in API); the `app/core/Engine/Engine` module (+ its index
-  re-export) — seedless `getAccessToken`, `controllerMessenger`, `state`;
-  the `app/store` singleton (getState → this build's store);
-  `app/util/analytics/analyticsId` (MMKV)
-- **Factory:** `await buildMarketingConsentHarness({ persistedControllerState?, persistedSecurityState?, seedlessAccessToken? })`
-- **Returns:** `{ analyticsController, controllerMessenger, rootMessenger, analytics, oauthService, store, startBackfillSaga, marketingOptInCalls(), setAuthServerResponse({ postStatus?, getJson? }), waitFor(condition, timeoutMs?), mocks: { platformAdapter, fetch, getAccessToken } }`
-- **Constants:** `HARNESS_ANALYTICS_ID` (UUIDv4), `HARNESS_SEEDLESS_ACCESS_TOKEN`,
-  `AUTH_SERVER_MARKETING_OPT_IN_URL` (the real endpoint the harness asserts against)
+- **Real:** `AnalyticsController` (from `@metamask/analytics-controller`) and
+  `MarketingConsentSyncService` (from `@metamask/marketing-consent-sync-service`)
+  on their production messenger layouts; the app `analytics` singleton and its
+  queue manager (required fresh per build via `jest.isolateModulesAsync` so the
+  singleton binds to this build's messenger);
+  `watchMarketingAttributionOnConsentChange` and
+  `watchMarketingAttributionOnControllerConsent` mounted on the store's saga
+  middleware; real `security` / `engine` / `attribution` reducers
+- **Mocked:** `platformAdapter` (Segment/Braze);
+  `AuthenticatedUserStorageService` messenger actions (`invalidateQueries`,
+  `getMarketingConsent`, `putMarketingConsent`, `getNotificationPreferences`,
+  `putNotificationPreferences`); `AuthenticationController:getState` and
+  `KeyringController:getState`; the `app/core/Engine/Engine` module (+ its index
+  re-export) — `controllerMessenger`, `state`; the `app/store` singleton
+  (`getState` → this build's store); `app/util/analytics/analyticsId` (MMKV)
+- **Factory:** `await buildMarketingConsentHarness({ persistedControllerState?, persistedSecurityState?, remoteMarketingConsent?, isSignedIn?, isUnlocked? })`
+- **Returns:** `{ analyticsController, marketingConsentSyncService, controllerMessenger, rootMessenger, analytics, store, waitFor(condition, timeoutMs?), mocks: { platformAdapter, aus } }`
+- **Constants:** `HARNESS_ANALYTICS_ID` (UUIDv4)
 - **Singleton handling:** the analytics singleton is re-required per build
   inside `jest.isolateModulesAsync`, so every build gets a fresh queue bound
   to its own messenger — no cross-test leak. The Engine → Redux mirror
-  (`updateBgState`) keeps `selectAnalyticsEnabled` /
-  `selectAnalyticsOptedInToMarketing` honest inside the sagas.
-- **Use when:** proving a consent decision survives the store → controller →
-  adapter / remote-sync chain, and that the trait honours the AND rule.
+  (`updateBgState`) keeps selectors honest inside the sagas.
+- **Use when:** proving a consent decision survives the store → saga →
+  `MarketingConsentSyncService` → `AnalyticsController` / AUS chain, and that
+  the trait honours the AND rule.
   Smoke: [`marketing-consent.integration.test.ts`](marketing-consent.integration.test.ts)
 - **Use cases:** see [`marketing-consent-use-cases.md`](marketing-consent-use-cases.md) (`MC-*`)
 
@@ -98,13 +101,13 @@ documenting authoring rules here. Shared agent index: [`../../AGENTS.md`](../../
 Driven by [`marketing-consent-use-cases.md`](marketing-consent-use-cases.md):
 (see the matrix file for the authoritative list):
 
-| Area                                                |   E2E | Integration |    CV |  Unit | Total |
-| --------------------------------------------------- | ----: | ----------: | ----: | ----: | ----: |
-| Consent persistence (security slice ↔ controller)  |       |           2 |       |       |     2 |
-| `has_marketing_consent` trait (AND rule) + backfill |       |           3 |       |       |     3 |
-| Remote consent sync (auth server, incl. desync)     |       |           2 |       |       |     2 |
-| Restart rehydration                                 |       |           1 |       |       |     1 |
-| **Total (current matrix)**                          | **0** |       **8** | **0** | **0** | **8** |
+| Area                                                      |   E2E | Integration |    CV |  Unit | Total |
+| --------------------------------------------------------- | ----: | ----------: | ----: | ----: | ----: |
+| Consent persistence (security slice ↔ controller ↔ AUS) |       |           2 |       |       |     2 |
+| `has_marketing_consent` trait (AND rule)                  |       |           1 |       |       |     1 |
+| Remote consent sync (AUS channels + failure revert)       |       |           2 |       |       |     2 |
+| Restart rehydration                                       |       |           1 |       |       |     1 |
+| **Total (current matrix)**                                | **0** |       **6** | **0** | **0** | **6** |
 
 Integration owns the consent chain end to end; CV owns the screens and sheets
 that drive the toggles; no E2E is justified — there is no device or native
@@ -112,9 +115,6 @@ boundary in the consent flows.
 
 ## Optional follow-on (not in current matrix)
 
-- Re-point the harness at the core `MarketingConsentController` when mobile
-  can consume it, and extend the remote coverage to the AUS-backed consent
-  record.
 - `resetMarketingConsentDecision` driven from wallet reset / account deletion
   journeys once those flows expose a seam to drive.
 
@@ -134,8 +134,9 @@ describe('My consent flow', () => {
         harness.analyticsController.state.marketingConsentDecisionMade === true,
     );
 
-    expect(harness.store.getState().security.dataCollectionForMarketing).toBe(
-      false,
+    expect(harness.mocks.aus.putMarketingConsent).toHaveBeenCalledWith(
+      { marketingConsentEnabled: false },
+      'mobile',
     );
   });
 });
