@@ -13,12 +13,6 @@ It does not apply to `tests/component-view/` or `tests/integration/`, which have
 own rules. Unit tests under `tests/` follow the unit test rules in the root
 `.cursor/BUGBOT.md`. Flag only issues in code this PR adds or modifies.
 
-## Already enforced: do not re-flag
-
-ESLint errors on dual-framework imports in page objects, flows, and `tests/smoke-appium/`
-(`FrameworkDetector`, `AppiumMatchers`, `AppiumGestures`, `AppiumAssertions`,
-`AppiumWebMatchers`). Mention it only when a disable comment hides it.
-
 ## Naming and organization
 
 - Test names state what the test verifies (`adds Bob to the address book`). Flag names
