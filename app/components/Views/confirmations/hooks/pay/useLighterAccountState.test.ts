@@ -342,4 +342,67 @@ describe('useLighterAccountState', () => {
     );
     expect(callMock).not.toHaveBeenCalled();
   });
+
+  it('clears the previous balance snapshot and stays loading across reinitialization', async () => {
+    jest.useFakeTimers();
+    const initialState = createAccountStateMock({ withdrawableBalance: '5.0' });
+    const refreshedState = createAccountStateMock({
+      withdrawableBalance: '9.5',
+    });
+    callMock
+      .mockResolvedValueOnce(initialState)
+      .mockRejectedValueOnce(new Error(PERPS_ERROR_CODES.CLIENT_REINITIALIZING))
+      .mockResolvedValueOnce(refreshedState);
+
+    const { result, store } = setup();
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.status).toBe('ready');
+    expect(result.current.accountState).toStrictEqual(initialState);
+
+    act(() => {
+      Engine.state.PerpsController = {
+        ...backgroundState.PerpsController,
+        initializationState: InitializationState.Initializing,
+        isTestnet: false,
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'PerpsController' },
+      });
+    });
+
+    expect(result.current.status).toBe('loading');
+    expect(result.current.accountState).toBeUndefined();
+
+    await act(async () => {
+      Engine.state.PerpsController = {
+        ...backgroundState.PerpsController,
+        initializationState: InitializationState.Initialized,
+        isTestnet: false,
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'PerpsController' },
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.status).toBe('loading');
+    expect(result.current.accountState).toBeUndefined();
+
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.status).toBe('ready');
+    expect(result.current.accountState).toStrictEqual(refreshedState);
+  });
 });

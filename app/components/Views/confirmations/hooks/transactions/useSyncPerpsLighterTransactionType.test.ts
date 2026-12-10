@@ -1208,4 +1208,67 @@ describe('useSyncPerpsLighterTransactionType', () => {
     );
     expect(mockControllerCall).not.toHaveBeenCalled();
   });
+
+  it('drops an in-flight lookup and surfaces an error when the selected account switches mid-lookup', async () => {
+    let resolveLookup: (response: unknown) => void = () => undefined;
+    mockControllerCall.mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          resolveLookup = resolve;
+        }),
+    );
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const { store } = renderSync({
+      destination: 'lighter',
+      source: 'hyperliquid',
+    });
+
+    const { result } = renderHook(() =>
+      useLighterAccountLookupState(hyperliquidDeposit.id),
+    );
+
+    await waitFor(() => {
+      expect(mockControllerCall).toHaveBeenCalledTimes(1);
+      expect(result.current.isPending).toBe(true);
+    });
+
+    act(() => {
+      Engine.state.AccountsController = {
+        ...backgroundState.AccountsController,
+        internalAccounts: {
+          ...backgroundState.AccountsController.internalAccounts,
+          accounts: {
+            [SELECTED_ACCOUNT_ID]: {
+              address: OTHER_USER,
+              id: SELECTED_ACCOUNT_ID,
+            },
+          },
+          selectedAccount: SELECTED_ACCOUNT_ID,
+        },
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'AccountsController' },
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current.isPending).toBe(false);
+    });
+    expect(result.current.error?.message).toBe(
+      'Lighter account status does not match selected account',
+    );
+
+    resolveLookup({ registered: true });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(mockRejectRequest).not.toHaveBeenCalled();
+  });
 });

@@ -638,11 +638,9 @@ export function useSyncPerpsLighterTransactionType({
     }
 
     const baseRequestKey = `${transactionId}:${nextType}`;
-    const requestKey =
-      isLighterPerpsDeposit(nextType) &&
-      initializationState === InitializationState.Failed
-        ? `${baseRequestKey}:${initializationState}`
-        : baseRequestKey;
+    const requestKey = isLighterPerpsDeposit(nextType)
+      ? `${baseRequestKey}:${selectedAddress?.toLowerCase() ?? ''}:${initializationState === InitializationState.Failed ? initializationState : ''}`
+      : baseRequestKey;
     if (appliedKeyRef.current === requestKey) {
       return;
     }

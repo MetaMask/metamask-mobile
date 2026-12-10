@@ -72,14 +72,13 @@ export function useLighterAccountState({
   );
 
   useEffect(() => {
-    if (!enabled || hasAddressMismatch) {
-      return undefined;
-    }
-
     if (
+      !enabled ||
+      hasAddressMismatch ||
       initializationState === InitializationState.Uninitialized ||
       initializationState === InitializationState.Initializing
     ) {
+      setStored((prev) => (prev === undefined ? prev : undefined));
       return undefined;
     }
 
@@ -92,6 +91,8 @@ export function useLighterAccountState({
       });
       return undefined;
     }
+
+    setStored((prev) => (prev === undefined ? prev : undefined));
 
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
