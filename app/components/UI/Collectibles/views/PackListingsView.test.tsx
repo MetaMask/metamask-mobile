@@ -7,8 +7,15 @@ import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectible
 import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { buildPacksCatalog } from '#app/components/UI/Collectibles/utils/packsCatalog';
 import { PackListingsView } from '#app/components/UI/Collectibles/views/PackListingsView';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 
 let mockCatalog: ReturnType<typeof buildPacksCatalog> & { isLoading: boolean };
+const mockNavigate = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+}));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => mockCatalog,
@@ -95,6 +102,18 @@ describe('PackListingsView', () => {
       screen.getByText(strings('collectibles.packs.all')),
     ).toBeOnTheScreen();
     expect(screen.getByTestId(collectiblesTestIds.packsGrid)).toBeOnTheScreen();
+  });
+
+  it('opens the buy sheet from a pack price button', () => {
+    renderWithProvider(<PackListingsView />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsTileBuy('pokemon-25')),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.buySheet, {
+      packType: 'pokemon-25',
+    });
   });
 
   it('reads pack count and "Lowest price" by default', () => {
