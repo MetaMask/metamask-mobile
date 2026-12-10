@@ -15596,12 +15596,12 @@ __metadata:
 
 "@rive-app/react-native@patch:@rive-app/react-native@npm%3A0.4.19#~/.yarn/patches/@rive-app-react-native-npm-0.4.19-ba7928467a.patch":
   version: 0.4.19
-  resolution: "@rive-app/react-native@patch:@rive-app/react-native@npm%3A0.4.19#~/.yarn/patches/@rive-app-react-native-npm-0.4.19-ba7928467a.patch::version=0.4.19&hash=7f8c30"
+  resolution: "@rive-app/react-native@patch:@rive-app/react-native@npm%3A0.4.19#~/.yarn/patches/@rive-app-react-native-npm-0.4.19-ba7928467a.patch::version=0.4.19&hash=d7912c"
   peerDependencies:
     react: "*"
     react-native: "*"
     react-native-nitro-modules: ">=0.35.10 <0.36"
-  checksum: 10/cec588f5644ef4caaa3e8df99ebe2cee0ad784bb3f4bdab204a7d055a14b8279add218e8aaa11b1d0d2c0b03ff219cda16c90544facd221c5b0ac390572da7cc
+  checksum: 10/e489ecf9a2cb5b38e9ce9162d60c15d0902897ffbd15b04e66e249a655592f0fa8c296d5269e17f9b8f2bbc3b1e48c054cd84f06339e5e19e0006f50fab4790e
   languageName: node
   linkType: hard
 
