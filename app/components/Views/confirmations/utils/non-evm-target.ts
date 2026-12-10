@@ -9,13 +9,11 @@ import {
 import { BigNumber } from 'bignumber.js';
 
 import Engine from '../../../../core/Engine';
-import { SOLANA_TEST_TRANSACTION_TYPE } from '../constants/confirmations';
+import { NON_EVM_TARGET_TRANSACTION_TYPE } from '../constants/confirmations';
 import Logger from '../../../../util/Logger';
 import { addTransaction } from '../../../../util/transaction-controller';
 import { signAndSendMultichainTransaction } from './multichain-snaps';
 import { buildSolanaTokenSelfTransfer } from './solana-token-transfer';
-
-export const SOLANA_TEST_AMOUNT_USDC = '0.5';
 
 const SOLANA_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const SOLANA_USDC_DECIMALS = 6;
@@ -36,16 +34,15 @@ const FINAL_STATUSES = [
 ];
 
 /**
- * Create a placeholder transaction that MetaMask Pay funds by delivering the
- * test amount in Solana USDC to the Solana account, then purchase once
- * confirmed.
+ * Create a placeholder transaction that MetaMask Pay funds by delivering
+ * Solana USDC to the Solana account, then purchase once confirmed.
  *
- * The required amount starts at zero and is set by the confirmation, which
- * is prefilled with the returned amount.
+ * The required amount starts at zero and is set by the amount the user enters
+ * in the confirmation.
  *
- * @returns The placeholder transaction ID and the human USDC amount to deposit.
+ * @returns The placeholder transaction ID.
  */
-export async function startSolanaTest({
+export async function startNonEvmTarget({
   evmAddress,
   networkClientId,
   solanaAccount,
@@ -53,7 +50,7 @@ export async function startSolanaTest({
   evmAddress: Hex;
   networkClientId: string;
   solanaAccount: InternalAccount;
-}): Promise<{ amount: string; transactionId: string }> {
+}): Promise<{ transactionId: string }> {
   // MetaMask Pay reads the required token's metadata and price from
   // AssetsController, which may not track Solana USDC if it was never held.
   await Engine.context.AssetsController.addCustomAsset(
@@ -82,13 +79,13 @@ export async function startSolanaTest({
         },
       ],
       skipInitialGasEstimate: true,
-      type: SOLANA_TEST_TRANSACTION_TYPE,
+      type: NON_EVM_TARGET_TRANSACTION_TYPE,
     },
   );
 
   purchaseOnConfirmation(transactionMeta.id, solanaAccount);
 
-  return { amount: SOLANA_TEST_AMOUNT_USDC, transactionId: transactionMeta.id };
+  return { transactionId: transactionMeta.id };
 }
 
 /**
@@ -100,7 +97,7 @@ export async function startSolanaTest({
  *
  * @param serverBaseUrl - Optional intents API base URL, such as a local server.
  */
-export function enableSolanaTestServerStrategy(serverBaseUrl?: string) {
+export function enableNonEvmTargetServerStrategy(serverBaseUrl?: string) {
   overrideFlag(PAY_SERVER_FLAG, (flags) => ({
     ...flags,
     ...(serverBaseUrl ? { baseUrl: serverBaseUrl } : {}),
@@ -140,9 +137,11 @@ function purchaseOnConfirmation(
       handler,
     );
 
-    if (transactionMeta.status === TransactionStatus.confirmed) {
-      purchaseSolanaTest(solanaAccount).catch((error) =>
-        Logger.error(error as Error, 'Solana test purchase failed'),
+    const amount = transactionMeta.requiredAssets?.[0]?.amount;
+
+    if (transactionMeta.status === TransactionStatus.confirmed && amount) {
+      purchaseNonEvmTarget(solanaAccount, amount).catch((error) =>
+        Logger.error(error as Error, 'Non-EVM target purchase failed'),
       );
     }
   };
@@ -154,15 +153,19 @@ function purchaseOnConfirmation(
 }
 
 /**
- * Stand-in for the Solana test purchase: a transfer of the funded USDC, signed
- * and sent by the Solana snap without a second confirmation, since the user
- * already approved it in the deposit confirmation.
+ * Stand-in for a purchase with the funded asset: a transfer of the funded USDC,
+ * signed and sent by the Solana snap without a second confirmation, since the
+ * user already approved it in the deposit confirmation.
+ *
+ * @param solanaAccount - Solana account that received the USDC.
+ * @param amount - Raw USDC amount the user entered, as hex.
  */
-async function purchaseSolanaTest(solanaAccount: InternalAccount) {
+async function purchaseNonEvmTarget(
+  solanaAccount: InternalAccount,
+  amount: Hex,
+) {
   const transaction = await buildSolanaTokenSelfTransfer({
-    amount: new BigNumber(SOLANA_TEST_AMOUNT_USDC)
-      .shiftedBy(SOLANA_USDC_DECIMALS)
-      .toNumber(),
+    amount: new BigNumber(amount).toNumber(),
     decimals: SOLANA_USDC_DECIMALS,
     mint: SOLANA_USDC_MINT,
     owner: solanaAccount.address,
@@ -173,5 +176,5 @@ async function purchaseSolanaTest(solanaAccount: InternalAccount) {
     transaction,
   });
 
-  Logger.log('Solana test purchase submitted', result);
+  Logger.log('Non-EVM target purchase submitted', result);
 }

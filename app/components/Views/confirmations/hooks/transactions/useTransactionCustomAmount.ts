@@ -46,10 +46,9 @@ import {
 } from './useDepositPrefillAmount';
 import { useMoneyAccountDepositAtomic } from '../../../../UI/Money/hooks/useMoneyAccountDepositAtomic';
 import {
-  FIXED_AMOUNT_TRANSACTION_TYPES,
   MONEY_ACCOUNT_DEPOSIT_TYPES,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
   NO_PAY_MAX_BALANCE_TYPES,
-  SOLANA_TEST_TRANSACTION_TYPE,
 } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 import { useFirstDepositAmountClamp } from './useFirstDepositAmountClamp';
@@ -104,10 +103,9 @@ export function useTransactionCustomAmount({
       getMoneyAccountDepositIntent(transactionMeta?.batchId),
     );
 
-  const isFixedAmount = hasTransactionType(
-    transactionMeta,
-    FIXED_AMOUNT_TRANSACTION_TYPES,
-  );
+  const isMembershipSubscription = hasTransactionType(transactionMeta, [
+    TransactionType.membershipSubscription,
+  ]);
   const { amount: defaultAmount } = useParams<ConfirmationParams>();
   const [amountFiat, setAmountFiat] = useState(defaultAmount ?? '0');
   const [isInputChanged, setInputChanged] = useState(false);
@@ -179,9 +177,9 @@ export function useTransactionCustomAmount({
     isMoneyAccountDeposit ||
     isMoneyAccountWithdraw ||
     isExactOutputAtPar ||
-    // Solana test deposits require Solana USDC, which has no price on the
+    // Non-EVM target deposits require Solana USDC, which has no price on the
     // placeholder EVM chain, so treat it as par as well.
-    hasTransactionType(transactionMeta, [SOLANA_TEST_TRANSACTION_TYPE]);
+    hasTransactionType(transactionMeta, [NON_EVM_TARGET_TRANSACTION_TYPE]);
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
@@ -377,7 +375,7 @@ export function useTransactionCustomAmount({
 
   const updatePendingAmount = useCallback(
     (value: string) => {
-      if (isFixedAmount) {
+      if (isMembershipSubscription) {
         return;
       }
       let newAmount = value.replace(/^0+/, '') || '0';
@@ -419,7 +417,7 @@ export function useTransactionCustomAmount({
       setAmountFiat(newAmount);
     },
     [
-      isFixedAmount,
+      isMembershipSubscription,
       isFiatBuyLimited,
       fiatMaxAmount,
       isMaxAmount,
@@ -431,7 +429,7 @@ export function useTransactionCustomAmount({
 
   const updatePendingAmountPercentage = useCallback(
     (percentage: number, inputType = `${percentage}%`): boolean => {
-      if (isFixedAmount) {
+      if (isMembershipSubscription) {
         return false;
       }
       if (!balanceUsd) {
@@ -497,7 +495,7 @@ export function useTransactionCustomAmount({
       balanceUsd,
       isPayMaxBalanceUnavailable,
       isMaxAmount,
-      isFixedAmount,
+      isMembershipSubscription,
       setIsMax,
       setConfirmationMetric,
     ],
@@ -536,7 +534,7 @@ export function useTransactionCustomAmount({
   useEffect(() => {
     // Keep the original payment amount through token/account changes; prefill
     // readiness still triggers quote preparation in CustomAmountInfo.
-    if (isFixedAmount) {
+    if (isMembershipSubscription) {
       return;
     }
     // Skip if the user has manually typed on the keypad — a transient
@@ -589,12 +587,12 @@ export function useTransactionCustomAmount({
     // of waiting for hasPrefilled to toggle. Same-token balance updates do not
     // change payTokenKey, so the one-shot prefill is preserved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDepositPrefilled, payTokenKey, isFixedAmount]);
+  }, [isDepositPrefilled, payTokenKey, isMembershipSubscription]);
 
   useEffect(() => {
     if (
       isFullBalanceDepositFlow &&
-      !isFixedAmount &&
+      !isMembershipSubscription &&
       balanceUsd &&
       balanceUsd > 0 &&
       !hasPrefilled.current
@@ -613,7 +611,7 @@ export function useTransactionCustomAmount({
     }
   }, [
     isFullBalanceDepositFlow,
-    isFixedAmount,
+    isMembershipSubscription,
     balanceUsd,
     setConfirmationMetric,
     updatePendingAmountPercentage,

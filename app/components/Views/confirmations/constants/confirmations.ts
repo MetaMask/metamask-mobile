@@ -4,10 +4,11 @@ import { TransactionType } from '@metamask/transaction-controller';
 export const MMM_ORIGIN = 'metamask';
 
 /**
- * Placeholder transaction type of the Solana test deposit, which is not a
+ * Placeholder transaction type of the non-EVM target deposit, which is not a
  * `TransactionType` in core.
  */
-export const SOLANA_TEST_TRANSACTION_TYPE = 'solanaTest' as TransactionType;
+export const NON_EVM_TARGET_TRANSACTION_TYPE =
+  'nonEvmTarget' as TransactionType;
 export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
 
 export const SIGNATURE_APPROVAL_TYPES = [
@@ -54,15 +55,6 @@ export const PERPS_WITHDRAW_TYPES = [
   TransactionType.perpsLighterWithdraw,
 ];
 
-/**
- * Custom amount confirmations whose amount is provided by the caller and
- * cannot be edited by the user.
- */
-export const FIXED_AMOUNT_TRANSACTION_TYPES = [
-  TransactionType.membershipSubscription,
-  SOLANA_TEST_TRANSACTION_TYPE,
-];
-
 export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.batch,
   TransactionType.contractInteraction,
@@ -76,7 +68,7 @@ export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -115,7 +107,7 @@ export const FULL_SCREEN_CONFIRMATIONS = [
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -199,7 +191,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
   TransactionType.predictDepositAndOrder,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
 ];
 
 /**
@@ -208,7 +200,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
  */
 export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
 ] as const;
 
 /**
@@ -223,5 +215,5 @@ export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
   TransactionType.predictKalshiDeposit,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
 ] as const;

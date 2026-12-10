@@ -4,13 +4,12 @@ import { SolScope } from '@metamask/keyring-api';
 import { getAssetsBalance } from '../../../../../../selectors/assets/assets-controller';
 import { selectSelectedInternalAccountByScope } from '../../../../../../selectors/multichainAccounts/accounts';
 import useNavbar from '../../../hooks/ui/useNavbar';
-import { SOLANA_TEST_AMOUNT_USDC } from '../../../utils/solana-test';
 import { CustomAmountInfo } from '../custom-amount-info';
 
 const SOLANA_NATIVE_ASSET_ID = `${SolScope.Mainnet}/slip44:501` as const;
 
-export function SolanaTestInfo() {
-  useNavbar('Solana Test');
+export function NonEvmTargetInfo() {
+  useNavbar('Non-EVM Target');
 
   const solanaAccount = useSelector(selectSelectedInternalAccountByScope)(
     SolScope.Mainnet,
@@ -26,7 +25,7 @@ export function SolanaTestInfo() {
 
   return (
     <CustomAmountInfo
-      footerText={`Then: Solana test purchase · ${SOLANA_TEST_AMOUNT_USDC} USDC on Solana · Gas balance ${solBalance} SOL`}
+      footerText={`Then: Solana USDC purchase · Gas balance ${solBalance} SOL`}
     />
   );
 }

@@ -25,7 +25,7 @@ import ContractDeployment from '../info/contract-deployment';
 import { PerpsDepositInfo } from '../info/perps-deposit-info';
 import { PredictDepositInfo } from '../info/predict-deposit-info';
 import { PredictNextDepositInfo } from '../info/predict-next-deposit-info';
-import { SolanaTestInfo } from '../info/solana-test-info';
+import { NonEvmTargetInfo } from '../info/non-evm-target-info';
 import { PredictClaimInfo } from '../info/predict-claim-info';
 import { PredictWithdrawInfo } from '../info/predict-withdraw-info';
 import { PerpsWithdrawInfo } from '../info/perps-withdraw-info';
@@ -37,7 +37,7 @@ import { useTransactionPayAutoFiatSubmission } from '../../hooks/pay/useTransact
 import PerpsOrderView from '../../../../UI/Perps/Views/PerpsOrderView';
 import {
   MONEY_ACCOUNT_DEPOSIT_TYPES,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
 } from '../../constants/confirmations';
 
 interface ConfirmationInfoComponentRequest {
@@ -138,9 +138,9 @@ const Info = ({ route }: InfoProps) => {
 
   if (
     transactionMetadata &&
-    hasTransactionType(transactionMetadata, [SOLANA_TEST_TRANSACTION_TYPE])
+    hasTransactionType(transactionMetadata, [NON_EVM_TARGET_TRANSACTION_TYPE])
   ) {
-    return <SolanaTestInfo />;
+    return <NonEvmTargetInfo />;
   }
 
   if (

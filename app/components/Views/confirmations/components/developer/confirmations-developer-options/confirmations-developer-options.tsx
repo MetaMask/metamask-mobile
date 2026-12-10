@@ -46,9 +46,9 @@ import { isRc, isTestEnvironment } from '../../../../../../util/test/utils';
 import { selectSelectedInternalAccountByScope } from '../../../../../../selectors/multichainAccounts/accounts';
 import { SolScope } from '@metamask/keyring-api';
 import {
-  enableSolanaTestServerStrategy,
-  startSolanaTest,
-} from '../../../utils/solana-test';
+  enableNonEvmTargetServerStrategy,
+  startNonEvmTarget,
+} from '../../../utils/non-evm-target';
 
 const POLYGON_USDCE_ADDRESS =
   '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174' as Hex;
@@ -94,7 +94,7 @@ export function ConfirmationsDeveloperOptions() {
             <ConfirmMembershipTrial />
           </>
         )}
-        <SolanaTest />
+        <NonEvmTarget />
         {isMoneyAccountDepositEnabled && (
           <>
             <MembershipSubscription />
@@ -402,7 +402,7 @@ function MoneyAccountWithdraw() {
   );
 }
 
-function SolanaTest() {
+function NonEvmTarget() {
   const evmAddress = useSelector(selectSelectedInternalAccountAddress);
   const solanaAccount = useSelector(selectSelectedInternalAccountByScope)(
     SolScope.Mainnet,
@@ -417,30 +417,30 @@ function SolanaTest() {
   const handleDeposit = useCallback(async () => {
     if (!evmAddress || !solanaAccount || !networkClientId) {
       Logger.log(
-        'Developer Options: Solana test deposit requires EVM and Solana',
+        'Developer Options: non-EVM target deposit requires EVM and Solana',
       );
       return;
     }
 
     try {
-      enableSolanaTestServerStrategy(process.env.MM_PAY_SERVER_BASE_URL);
+      enableNonEvmTargetServerStrategy(process.env.MM_PAY_SERVER_BASE_URL);
 
-      const { amount } = await startSolanaTest({
+      await startNonEvmTarget({
         evmAddress: evmAddress as Hex,
         networkClientId,
         solanaAccount,
       });
 
-      navigateToConfirmation({ amount, stack: Routes.PREDICT.ROOT });
+      navigateToConfirmation({ stack: Routes.PREDICT.ROOT });
     } catch (error) {
       Logger.error(
         error as Error,
-        'Developer Options: Solana test deposit failed',
+        'Developer Options: non-EVM target deposit failed',
       );
     }
   }, [evmAddress, navigateToConfirmation, networkClientId, solanaAccount]);
 
-  return <DeveloperButton label="Solana Test" onPress={handleDeposit} />;
+  return <DeveloperButton label="Non-EVM Target" onPress={handleDeposit} />;
 }
 
 function useAddTransactionBatch() {

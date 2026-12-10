@@ -13,7 +13,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import {
   MONEY_ACCOUNT_DEPOSIT_TYPES,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
 } from '../../constants/confirmations';
 
 import { ConfirmationUIType } from '../../ConfirmationView.testIds';
@@ -81,7 +81,7 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.predictWithdraw,
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
-  SOLANA_TEST_TRANSACTION_TYPE,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
 ];
 
 export enum ConfirmationLoader {
