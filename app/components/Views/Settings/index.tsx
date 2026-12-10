@@ -17,6 +17,7 @@ import { createSnapsSettingsListNavDetails } from '../Snaps/SnapsSettingsList/Sn
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
 import { CAN_INSTALL_THIRD_PARTY_SNAPS } from '../../../constants/snaps';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
+import { ManageAccountsViewedSource } from '../../../core/Analytics/events/accounts';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications';
 import { isTestEnvironment } from '../../../util/test/utils';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
@@ -70,6 +71,12 @@ const Settings = () => {
   const onPressGeneral = () => {
     trackEvent(createEventBuilder(MetaMetricsEvents.SETTINGS_GENERAL).build());
     navigation.navigate('GeneralSettings');
+  };
+
+  const onPressManageAccounts = () => {
+    navigation.navigate(Routes.MANAGE_ACCOUNTS_VIEW, {
+      source: ManageAccountsViewedSource.AccountMenu,
+    });
   };
 
   const onPressAdvanced = () => {
@@ -147,7 +154,7 @@ const Settings = () => {
   const oauthFlow = useSelector(selectSeedlessOnboardingLoginFlow);
 
   return (
-    <SafeAreaView style={styles.wrapper}>
+    <SafeAreaView style={styles.wrapper} edges={['left', 'right']}>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -164,6 +171,22 @@ const Settings = () => {
       >
         <Box
           style={tw.style('px-4 pb-2 pt-3')}
+          testID={SettingsViewSelectorsIDs.GROUP_ACCOUNTS}
+        >
+          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+            {strings('app_settings.groups.accounts')}
+          </Text>
+        </Box>
+        <SettingsDrawer
+          onPress={onPressManageAccounts}
+          title={strings('multichain_accounts.manage_accounts.title')}
+          startAccessory={renderIcon(IconName.Wallet)}
+          testID={SettingsViewSelectorsIDs.MANAGE_ACCOUNTS}
+        />
+
+        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+        <Box
+          style={tw.style('px-4 pb-2 pt-0')}
           testID={SettingsViewSelectorsIDs.GROUP_GENERAL}
         >
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -196,7 +219,7 @@ const Settings = () => {
         </Box>
         <SettingsDrawer
           onPress={onPressSecurity}
-          title={strings('app_settings.security_title')}
+          title={strings('app_settings.security_row_title')}
           startAccessory={renderIcon(IconName.Lock)}
           warning={
             !oauthFlow && !seedphraseBackedUp

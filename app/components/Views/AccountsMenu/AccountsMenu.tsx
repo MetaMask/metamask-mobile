@@ -32,7 +32,6 @@ import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
 import { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activity';
 import { Authentication } from '../../../core/';
 import { useTheme } from '../../../util/theme';
-import DottedUnderline from '../../UI/Money/components/DottedUnderline';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 import { AccountsMenuSelectorsIDs } from './AccountsMenu.testIds';
@@ -352,13 +351,11 @@ const AccountsMenu = () => {
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        endButtonIconProps={[
-          {
-            iconName: IconName.Close,
-            onPress: handleBack,
-            testID: AccountsMenuSelectorsIDs.BACK_BUTTON,
-          },
-        ]}
+        startButtonIconProps={{
+          iconName: IconName.Close,
+          onPress: handleBack,
+          testID: AccountsMenuSelectorsIDs.BACK_BUTTON,
+        }}
         includesTopInset
       />
       <ScrollView
@@ -369,7 +366,7 @@ const AccountsMenu = () => {
         testID={AccountsMenuSelectorsIDs.ACCOUNTS_MENU_SCROLL_ID}
       >
         {/* Identity Block: no-profile empty state vs profile (local prototype toggle) */}
-        <Box style={tw.style('gap-4 px-4')}>
+        <Box style={tw.style('gap-4 px-4 pt-4')}>
           {hasProfile ? (
             <ButtonAnimated
               onPress={openMyProfile}
@@ -389,19 +386,17 @@ const AccountsMenu = () => {
                 <Box style={tw.style('gap-1')}>
                   <Text
                     variant={TextVariant.HeadingMd}
-                    fontWeight={FontWeight.Medium}
+                    fontWeight={FontWeight.Bold}
                     color={TextColor.TextDefault}
                   >
                     {socialProfile?.displayName ?? MOCK_PROFILE.name}
                   </Text>
-                  <DottedUnderline color={colors.text.alternative}>
-                    <Text
-                      variant={TextVariant.BodySm}
-                      color={TextColor.TextAlternative}
-                    >
-                      {`@${(socialProfile?.handle ?? MOCK_PROFILE.handle).replace(/^@/, '')}`}
-                    </Text>
-                  </DottedUnderline>
+                  <Text
+                    variant={TextVariant.BodySm}
+                    color={TextColor.TextAlternative}
+                  >
+                    {`@${(socialProfile?.handle ?? MOCK_PROFILE.handle).replace(/^@/, '')}`}
+                  </Text>
                 </Box>
               </Box>
             </ButtonAnimated>
@@ -422,19 +417,17 @@ const AccountsMenu = () => {
                 <Box style={tw.style('gap-1')}>
                   <Text
                     variant={TextVariant.HeadingMd}
-                    fontWeight={FontWeight.Medium}
+                    fontWeight={FontWeight.Bold}
                     color={TextColor.TextDefault}
                   >
                     {'Create username'}
                   </Text>
-                  <DottedUnderline color={colors.text.alternative}>
-                    <Text
-                      variant={TextVariant.BodySm}
-                      color={TextColor.TextAlternative}
-                    >
-                      {'Get social'}
-                    </Text>
-                  </DottedUnderline>
+                  <Text
+                    variant={TextVariant.BodySm}
+                    color={TextColor.TextAlternative}
+                  >
+                    {'Get social'}
+                  </Text>
                 </Box>
               </Box>
             </ButtonAnimated>

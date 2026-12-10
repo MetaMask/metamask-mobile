@@ -86,6 +86,7 @@ export const TokenDetailsAssetIdentity = ({
 }: TokenDetailsAssetIdentityProps) => {
   const { securityConfig, handleSecurityBadgePress } =
     useTokenSecurityBadgePress(token, securityData, tdpVersion);
+  const { isStockToken } = useRWAToken();
 
   const isNativeToken = token.isETH || token.isNative;
   const contractAddress = useMemo(() => {
@@ -147,6 +148,7 @@ export const TokenDetailsAssetIdentity = ({
     securityConfig.badge,
     securityConfig.label,
     handleSecurityBadgePress,
+    isStockToken,
     token,
   ]);
 
