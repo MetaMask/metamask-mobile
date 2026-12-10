@@ -65,6 +65,11 @@ describe('SoldCard', () => {
     expect(
       screen.getByText(strings('collectibles.sold_card.sold')),
     ).toBeOnTheScreen();
+    expect(
+      screen.getAllByTestId(collectiblesTestIds.slabGrayscale, {
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(2);
     expect(screen.getByText('You received 31.45 USDC')).toBeOnTheScreen();
   });
 

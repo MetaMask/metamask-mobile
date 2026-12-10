@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -30,6 +30,11 @@ import { rarityColors } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+
+const styles = StyleSheet.create({
+  grayscale: { filter: [{ grayscale: 1 }] },
+  saturationBlend: { mixBlendMode: 'saturation' },
+});
 
 type CardDetailsData = Pick<
   ApiCard,
@@ -72,11 +77,13 @@ function CardRarityGlow({ rarity }: { rarity: keyof typeof rarityColors }) {
 function SlabFace({
   uri,
   isBack,
+  isSold,
   onLoad,
   onError,
 }: {
   uri?: string;
   isBack?: boolean;
+  isSold?: boolean;
   onLoad?: () => void;
   onError?: () => void;
 }) {
@@ -86,6 +93,7 @@ function SlabFace({
   return (
     <View
       className="flex-1"
+      style={isSold ? styles.grayscale : undefined}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -119,6 +127,15 @@ function SlabFace({
           }
         />
       )}
+      {/* iOS ignores the grayscale filter, so a neutral saturation blend drops the color instead. */}
+      {isSold && Platform.OS === 'ios' && (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 bg-background-default"
+          style={styles.saturationBlend}
+          testID={collectiblesTestIds.slabGrayscale}
+        />
+      )}
     </View>
   );
 }
@@ -130,9 +147,9 @@ function SoldRibbon() {
       className="absolute inset-0 overflow-hidden rounded-xl"
       testID={collectiblesTestIds.soldRibbon}
     >
-      <View className="absolute -left-10 top-6 w-40 -rotate-45 items-center bg-warning-default py-1">
+      <View className="absolute -left-16 top-8 w-56 -rotate-45 items-center bg-warning-default py-3">
         <Text
-          variant={TextVariant.BodySm}
+          variant={TextVariant.BodyLg}
           fontWeight={FontWeight.Bold}
           color={TextColor.WarningInverse}
           className="uppercase"
@@ -286,13 +303,18 @@ function Slab({
         <Animated.View style={[faceStyle, frontStyle]}>
           <SlabFace
             uri={uri}
+            isSold={isSold}
             onLoad={() => setIsFrontLoaded(true)}
             onError={() => setIsFrontLoaded(false)}
           />
         </Animated.View>
         {backUri && (
           <Animated.View style={[faceStyle, backStyle]}>
-            <SlabFace uri={hasRequestedBack ? backUri : undefined} isBack />
+            <SlabFace
+              uri={hasRequestedBack ? backUri : undefined}
+              isBack
+              isSold={isSold}
+            />
           </Animated.View>
         )}
         {isSold && <SoldRibbon />}

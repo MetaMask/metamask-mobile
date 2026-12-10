@@ -47,6 +47,7 @@ export const collectiblesTestIds = {
   soldCardClose: 'collectibles-sold-card-close',
   soldCardOpenAgain: 'collectibles-sold-card-open-again',
   soldRibbon: 'collectibles-sold-ribbon',
+  slabGrayscale: 'collectibles-slab-grayscale',
   packsSkeleton: 'collectibles-packs-skeleton',
   packsEmpty: 'collectibles-packs-empty',
   packsCategoryChip: (id: string) => `collectibles-packs-chip-${id}`,
