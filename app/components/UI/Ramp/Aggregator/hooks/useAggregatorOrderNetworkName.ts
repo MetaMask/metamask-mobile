@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux';
-import { Order } from '@consensys/on-ramp-sdk';
+import { Order } from '@metamask/money-mvmt-sdk';
 import { selectNetworkConfigurationsByCaipChainId } from '../../../../../selectors/networkController';
 import { isCaipChainId, CaipChainId } from '@metamask/utils';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';

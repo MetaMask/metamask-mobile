@@ -6,7 +6,7 @@ import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
 } from '../../../../constants/on-ramp';
-import { Order } from '@consensys/on-ramp-sdk';
+import { Order } from '@metamask/money-mvmt-sdk';
 import { NativeTransakAccessToken } from '../types/legacyDeposit';
 import initialRootState from '../../../../util/test/initial-root-state';
 import { getProviderToken } from '../utils/ProviderTokenVault';

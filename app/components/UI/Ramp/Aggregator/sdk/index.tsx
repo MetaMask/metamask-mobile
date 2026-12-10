@@ -14,7 +14,7 @@ import {
   CryptoCurrency,
   Payment,
   Environment,
-} from '@consensys/on-ramp-sdk';
+} from '@metamask/money-mvmt-sdk';
 import { getSdkEnvironment } from './getSdkEnvironment';
 import { getCaipChainIdFromCryptoCurrency } from '../utils';
 

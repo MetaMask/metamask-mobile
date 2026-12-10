@@ -12,7 +12,7 @@ import {
   mapRampOrder,
   type ActivityListItem,
 } from '../../../../util/activity-adapters';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,

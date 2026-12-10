@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-hooks';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import useHandleSuccessfulOrder from './useHandleSuccessfulOrder';
 import { FiatOrder } from '../../../../../reducers/fiatOrders';
 

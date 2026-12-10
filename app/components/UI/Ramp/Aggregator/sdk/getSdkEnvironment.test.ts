@@ -1,4 +1,4 @@
-import { Environment } from '@consensys/on-ramp-sdk';
+import { Environment } from '@metamask/money-mvmt-sdk';
 import { getSdkEnvironment } from './getSdkEnvironment';
 
 describe('getSdkEnvironment', () => {

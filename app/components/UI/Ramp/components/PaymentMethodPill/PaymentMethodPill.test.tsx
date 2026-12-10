@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import PaymentMethodPill from './PaymentMethodPill';
 import { ThemeContext, mockTheme } from '../../../../../util/theme';
 

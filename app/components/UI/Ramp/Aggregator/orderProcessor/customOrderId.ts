@@ -1,5 +1,8 @@
-import { Order, OrderStatusEnum } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import {
+  Order,
+  OrderStatusEnum,
+  OrderOrderTypeEnum,
+} from '@metamask/money-mvmt-sdk';
 import AppConstants from '../../../../../core/AppConstants';
 import { CustomIdData } from '../../../../../reducers/fiatOrders/types';
 import { SDK } from '../sdk';

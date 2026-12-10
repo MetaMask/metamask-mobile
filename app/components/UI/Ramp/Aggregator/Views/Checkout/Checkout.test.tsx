@@ -1,4 +1,4 @@
-import { CryptoCurrency, Order, Provider } from '@consensys/on-ramp-sdk';
+import { CryptoCurrency, Order, Provider } from '@metamask/money-mvmt-sdk';
 import { fireEvent, act } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import {

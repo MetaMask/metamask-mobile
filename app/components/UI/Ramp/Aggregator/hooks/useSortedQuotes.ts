@@ -1,14 +1,14 @@
 import useQuotes from './useQuotes';
 import { useMemo } from 'react';
 import { sortQuotes } from '../utils';
-import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
-import { useSelector } from 'react-redux';
-import { getOrdersProviders } from '../../../../../reducers/fiatOrders';
 import {
+  QuoteSortBy,
   QuoteError,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
+} from '@metamask/money-mvmt-sdk';
+import { useSelector } from 'react-redux';
+import { getOrdersProviders } from '../../../../../reducers/fiatOrders';
 
 function useSortedQuotes(amount: number | string) {
   const ordersProviders = useSelector(getOrdersProviders);

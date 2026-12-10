@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useRampSDK } from '../sdk';
 import { Region } from '../types';
 import useSDKMethod from './useSDKMethod';
-import { Country, State } from '@consensys/on-ramp-sdk';
+import { Country, State } from '@metamask/money-mvmt-sdk';
 
 const isCountry = (region: Country | State | null): region is Country =>
   (region as Country).states !== undefined;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RegionsService, ServicesSignatures } from '@consensys/on-ramp-sdk';
+import { RegionsService, ServicesSignatures } from '@metamask/money-mvmt-sdk';
 import { useRampSDK, SDK } from '../sdk';
 import Logger from '../../../../../util/Logger';
 

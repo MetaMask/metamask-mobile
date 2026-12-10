@@ -1,4 +1,4 @@
-import { Order, OrderStatusEnum } from '@consensys/on-ramp-sdk';
+import { Order, OrderStatusEnum } from '@metamask/money-mvmt-sdk';
 import { SDK } from '../sdk';
 import {
   FIAT_ORDER_PROVIDERS,

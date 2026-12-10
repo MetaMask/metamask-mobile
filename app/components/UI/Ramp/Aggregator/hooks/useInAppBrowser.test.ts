@@ -1,9 +1,13 @@
 import { Linking } from 'react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import { merge } from 'lodash';
-import { Order, OrderStatusEnum, Provider } from '@consensys/on-ramp-sdk';
-import BuyAction from '@consensys/on-ramp-sdk/dist/regions/BuyAction';
-import { BuyWidgetInformation } from '@consensys/on-ramp-sdk/dist/API';
+import {
+  Order,
+  OrderStatusEnum,
+  Provider,
+  BuyWidgetInformation,
+  BuyAction,
+} from '@metamask/money-mvmt-sdk';
 import { type RampSDK, SDK } from '../sdk';
 import useInAppBrowser from './useInAppBrowser';
 import {

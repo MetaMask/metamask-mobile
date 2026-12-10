@@ -1,5 +1,7 @@
-import { QuoteResponse } from '@consensys/on-ramp-sdk';
-import { ApplePayPurchaseStatus } from '@consensys/on-ramp-sdk/dist/ApplePay';
+import {
+  QuoteResponse,
+  ApplePayPurchaseStatus,
+} from '@metamask/money-mvmt-sdk';
 // @ts-expect-error ts(7016) react-native-payments is not typed
 import { PaymentRequest } from '@metamask/react-native-payments';
 import useApplePay from './useApplePay';

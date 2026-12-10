@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 
-import { SellOrder } from '@consensys/on-ramp-sdk/dist/API';
+import { SellOrder } from '@metamask/money-mvmt-sdk';
 import { WalletDevice } from '@metamask/transaction-controller';
 import { CaipAssetType, isCaipChainId } from '@metamask/utils';
 

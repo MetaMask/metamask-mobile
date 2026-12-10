@@ -3,7 +3,7 @@ import {
   CryptoCurrency,
   FiatCurrency,
   Payment,
-} from '@consensys/on-ramp-sdk';
+} from '@metamask/money-mvmt-sdk';
 import APP_CONSTANTS from '../../../../../../core/AppConstants';
 
 const {

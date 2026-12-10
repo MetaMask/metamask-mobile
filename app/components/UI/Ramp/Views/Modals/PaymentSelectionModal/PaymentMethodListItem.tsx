@@ -10,7 +10,7 @@ import {
   TextColor,
   FontWeight,
 } from '@metamask/design-system-react-native';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import PaymentMethodIcon from '../../../Aggregator/components/PaymentMethodIcon';
 import QuoteDisplay from './QuoteDisplay';
 import { formatDelayFromArray } from '../../../Aggregator/utils';

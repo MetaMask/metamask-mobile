@@ -2,7 +2,7 @@ import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { merge } from 'lodash';
-import { SellOrder } from '@consensys/on-ramp-sdk/dist/API';
+import { SellOrder } from '@metamask/money-mvmt-sdk';
 import {
   FiatOrder,
   updateFiatOrder,

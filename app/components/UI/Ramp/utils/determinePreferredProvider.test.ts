@@ -8,7 +8,7 @@ import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
 } from '../../../../constants/on-ramp';
-import { Order } from '@consensys/on-ramp-sdk';
+import { Order } from '@metamask/money-mvmt-sdk';
 
 const makeFiatOrder = (
   overrides: Partial<FiatOrder> & { provider: string },
