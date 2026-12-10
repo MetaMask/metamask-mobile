@@ -23,6 +23,11 @@ export interface DefiSlice extends BalanceSlice {
    * AssetsController `selectedCurrency`. Always 0 for the V1 source.
    */
   overlappingTokensFiat: number;
+  /**
+   * The same token value one day ago, in AssetsController `selectedCurrency`,
+   * so the Tokens 24h delta can be deducted consistently. Always 0 for V1.
+   */
+  overlappingTokensPreviousFiat: number;
 }
 
 export function sumDefiPositionsUsd(
@@ -87,13 +92,16 @@ function useV1DefiSlice(toUserCurrency: FiatConverter): BalanceSlice {
  * no fiat conversion is applied.
  *
  * Status rules:
- * - Nothing usable offline: `ineligible`, so a cached Tokens total stands alone
- * instead of waiting on a request that cannot run.
+ * - Offline before a settled fetch for this group and currency: `ineligible`,
+ * so a cached Tokens total stands alone instead of crediting positions that
+ * may be priced in another currency. The same applies without a homepage
+ * provider, because nothing would settle the fetch.
  * - Failed with no cached positions: `error`, which stays local to the row.
  * - No settled fetch for this group and currency yet: `loading`.
  * - Settled (including confirmed empty): `ready`.
  *
- * A failed refresh with cached positions keeps showing them.
+ * A failed refresh, or going offline, after a settled fetch keeps showing that
+ * fetch's values.
  */
 function useV2DefiSlice(): DefiSlice {
   const lifecycle = useDeFiPositionsV2Lifecycle();
@@ -121,8 +129,13 @@ function useV2DefiSlice(): DefiSlice {
       key: 'defi' as const,
       isVisible: isEnabled,
       overlappingTokensFiat: aggregate.overlappingTokensFiat,
+      overlappingTokensPreviousFiat: aggregate.overlappingTokensPreviousFiat,
     }),
-    [aggregate.overlappingTokensFiat, isEnabled],
+    [
+      aggregate.overlappingTokensFiat,
+      aggregate.overlappingTokensPreviousFiat,
+      isEnabled,
+    ],
   );
 
   return useMemo(() => {
@@ -138,30 +151,28 @@ function useV2DefiSlice(): DefiSlice {
       hasPositions: hasCachedPositions,
     };
 
-    if (lifecycle) {
-      if (hasFetched) {
-        return isError && !hasCachedPositions
-          ? { ...base, valueFiat: 0, status: 'error' as const }
-          : ready;
-      }
-
-      // Offline without a settled fetch: show cache when present, otherwise
-      // stay out of the total rather than blocking it behind an unreachable
-      // request.
-      if (isOffline) {
-        return hasCachedPositions
-          ? ready
-          : { ...base, valueFiat: 0, status: 'ineligible' as const };
-      }
-
-      return { ...base, valueFiat: 0, status: 'loading' as const };
+    if (!lifecycle) {
+      // Nothing drives the fetch outside the homepage provider, so cached
+      // values cannot be shown without knowing which currency they were
+      // priced in.
+      return { ...base, valueFiat: 0, status: 'ineligible' as const };
     }
 
-    // No page-level lifecycle (rendered outside the homepage provider): credit
-    // cached positions and never wait on a fetch nobody started.
-    return hasCachedPositions
-      ? ready
-      : { ...base, valueFiat: 0, status: 'ineligible' as const };
+    if (hasFetched) {
+      return isError && !hasCachedPositions
+        ? { ...base, valueFiat: 0, status: 'error' as const }
+        : ready;
+    }
+
+    // Without a settled fetch for this group and currency, persisted positions
+    // may have been priced in another currency, so they are not credited even
+    // offline — a wrong-currency subtotal is worse than no subtotal. Going
+    // offline after a settled fetch keeps showing that fetch's values.
+    if (isOffline) {
+      return { ...base, valueFiat: 0, status: 'ineligible' as const };
+    }
+
+    return { ...base, valueFiat: 0, status: 'loading' as const };
   }, [
     aggregate.hasPositions,
     aggregate.valueFiat,
@@ -180,7 +191,14 @@ export function useDefiSlice(toUserCurrency: FiatConverter): DefiSlice {
   const v2Slice = useV2DefiSlice();
 
   return useMemo(
-    () => (isV2Enabled ? v2Slice : { ...v1Slice, overlappingTokensFiat: 0 }),
+    () =>
+      isV2Enabled
+        ? v2Slice
+        : {
+            ...v1Slice,
+            overlappingTokensFiat: 0,
+            overlappingTokensPreviousFiat: 0,
+          },
     [isV2Enabled, v1Slice, v2Slice],
   );
 }

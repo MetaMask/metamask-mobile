@@ -139,6 +139,7 @@ describe('useDefiSlice', () => {
       valueFiat: 0,
       hasPositions: false,
       overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
     };
     lifecycle = null;
     networkTier = 'FAST_CELLULAR';
@@ -178,6 +179,7 @@ describe('useDefiSlice', () => {
         valueFiat: 200,
         status: 'ready',
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       });
     });
 
@@ -214,6 +216,7 @@ describe('useDefiSlice', () => {
         valueFiat: 0,
         status: expectedStatus,
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       });
     });
 
@@ -226,6 +229,7 @@ describe('useDefiSlice', () => {
         valueFiat: 0,
         status: 'error',
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       });
     });
 
@@ -234,6 +238,7 @@ describe('useDefiSlice', () => {
         valueFiat: 70,
         hasPositions: true,
         overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 0,
       };
       mockUseDeFiPositionsV2Lifecycle.mockReturnValue(makeLifecycle());
 
@@ -245,6 +250,7 @@ describe('useDefiSlice', () => {
         valueFiat: 100,
         status: 'ready',
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       });
     });
   });
@@ -259,6 +265,7 @@ describe('useDefiSlice', () => {
         valueFiat: 70,
         hasPositions: true,
         overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 10,
       };
       mockUseDeFiPositionsV2Lifecycle.mockReturnValue(makeLifecycle());
 
@@ -271,6 +278,7 @@ describe('useDefiSlice', () => {
         status: 'ready',
         hasPositions: true,
         overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 10,
       });
     });
 
@@ -279,6 +287,7 @@ describe('useDefiSlice', () => {
         valueFiat: 0,
         hasPositions: false,
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       };
       mockUseDeFiPositionsV2Lifecycle.mockReturnValue(
         makeLifecycle({ hasFetched: false }),
@@ -292,6 +301,7 @@ describe('useDefiSlice', () => {
         valueFiat: 0,
         status: 'loading',
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       });
     });
 
@@ -308,6 +318,7 @@ describe('useDefiSlice', () => {
         valueFiat: 0,
         status: 'error',
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       });
     });
 
@@ -316,6 +327,7 @@ describe('useDefiSlice', () => {
         valueFiat: 70,
         hasPositions: true,
         overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 0,
       };
       mockUseDeFiPositionsV2Lifecycle.mockReturnValue(
         makeLifecycle({ isError: true, hasFetched: true }),
@@ -328,6 +340,7 @@ describe('useDefiSlice', () => {
         status: 'ready',
         hasPositions: true,
         overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 0,
       });
     });
 
@@ -345,18 +358,40 @@ describe('useDefiSlice', () => {
         valueFiat: 0,
         status: 'ineligible',
         overlappingTokensFiat: 0,
+        overlappingTokensPreviousFiat: 0,
       });
     });
 
-    it('shows cached positions offline', () => {
+    it('does not credit positions priced before a settled fetch while offline', () => {
       networkTier = 'NONE';
       aggregate = {
         valueFiat: 70,
         hasPositions: true,
         overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 10,
       };
       mockUseDeFiPositionsV2Lifecycle.mockReturnValue(
         makeLifecycle({ hasFetched: false, isOffline: true }),
+      );
+
+      const { result } = renderHook(() => useDefiSlice((amount) => amount));
+
+      expect(result.current).toMatchObject({
+        valueFiat: 0,
+        status: 'ineligible',
+      });
+    });
+
+    it('keeps showing positions from a settled fetch while offline', () => {
+      networkTier = 'NONE';
+      aggregate = {
+        valueFiat: 70,
+        hasPositions: true,
+        overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 10,
+      };
+      mockUseDeFiPositionsV2Lifecycle.mockReturnValue(
+        makeLifecycle({ hasFetched: true, isOffline: true }),
       );
 
       const { result } = renderHook(() => useDefiSlice((amount) => amount));
@@ -366,18 +401,23 @@ describe('useDefiSlice', () => {
         status: 'ready',
         hasPositions: true,
         overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 10,
       });
     });
 
-    it('stays ineligible without a provider to drive the fetch', () => {
+    it('stays ineligible without a provider even when positions are cached', () => {
+      aggregate = {
+        valueFiat: 70,
+        hasPositions: true,
+        overlappingTokensFiat: 40,
+        overlappingTokensPreviousFiat: 10,
+      };
+
       const { result } = renderHook(() => useDefiSlice((amount) => amount));
 
-      expect(result.current).toEqual({
-        key: 'defi',
-        isVisible: true,
+      expect(result.current).toMatchObject({
         valueFiat: 0,
         status: 'ineligible',
-        overlappingTokensFiat: 0,
       });
     });
 

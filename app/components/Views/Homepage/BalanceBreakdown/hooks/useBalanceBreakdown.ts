@@ -86,7 +86,10 @@ export function useBalanceBreakdown(): BreakdownData {
   // DeFi first: its overlap projection tells the Tokens slice how much of the
   // token balance DeFi already accounts for.
   const defiSlice = useDefiSlice(toUserCurrency);
-  const tokensSlice = useTokensSlice(defiSlice.overlappingTokensFiat);
+  const tokensSlice = useTokensSlice(
+    defiSlice.overlappingTokensFiat,
+    defiSlice.overlappingTokensPreviousFiat,
+  );
   const moneySlice = useMoneySlice(toUserCurrency);
   const perpsSlice = usePerpsSlice(toUserCurrency);
   const predictSlice = usePredictSlice(toUserCurrency);

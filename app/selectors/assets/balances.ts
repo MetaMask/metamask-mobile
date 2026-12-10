@@ -390,12 +390,19 @@ export interface DeFiV2BalanceAggregate {
   hasPositions: boolean;
   /** Token value already counted by the Tokens slice for those holdings. */
   overlappingTokensFiat: number;
+  /**
+   * Value of {@link overlappingTokensFiat} one day ago, on the same
+   * AssetsController 1d price baseline. The Tokens delta deducts it too, so the
+   * 24h change matches the deducted subtotal.
+   */
+  overlappingTokensPreviousFiat: number;
 }
 
 const EMPTY_DEFI_V2_AGGREGATE: DeFiV2BalanceAggregate = {
   valueFiat: 0,
   hasPositions: false,
   overlappingTokensFiat: 0,
+  overlappingTokensPreviousFiat: 0,
 };
 
 const isChainInEnabledNetworkMap = (
@@ -465,7 +472,12 @@ export function getDeFiV2BalanceAggregate({
 
   let valueFiat = 0;
   let hasPositions = false;
-  const overlappingAssetIdsByAccount = new Map<string, Set<string>>();
+  // Sum of positive position values per account and canonical asset id, used
+  // as the cap on how much token value one asset can duplicate.
+  const positivePositionValuesByAccount = new Map<
+    string,
+    Map<string, number>
+  >();
 
   for (const accountId of accountIds) {
     const groups = positionsByAccount[accountId];
@@ -491,59 +503,101 @@ export function getDeFiV2BalanceAggregate({
           ) {
             continue;
           }
-          let assetIds = overlappingAssetIdsByAccount.get(accountId);
-          if (!assetIds) {
-            assetIds = new Set();
-            overlappingAssetIdsByAccount.set(accountId, assetIds);
+          let assetValues = positivePositionValuesByAccount.get(accountId);
+          if (!assetValues) {
+            assetValues = new Map();
+            positivePositionValuesByAccount.set(accountId, assetValues);
           }
-          assetIds.add(toCanonicalAssetId(position.assetId));
+          const canonicalAssetId = toCanonicalAssetId(position.assetId);
+          assetValues.set(
+            canonicalAssetId,
+            (assetValues.get(canonicalAssetId) ?? 0) + position.marketValue,
+          );
         }
       }
     }
   }
 
-  if (overlappingAssetIdsByAccount.size === 0) {
-    return { valueFiat, hasPositions, overlappingTokensFiat: 0 };
+  if (positivePositionValuesByAccount.size === 0) {
+    return {
+      valueFiat,
+      hasPositions,
+      overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
+    };
   }
 
-  // Restrict the unified aggregation to the overlapping holdings so it returns
-  // exactly the token contribution that must be removed from the Tokens slice.
+  let overlappingTokensFiat = 0;
+  let overlappingTokensPreviousFiat = 0;
+
+  // Per account, restrict the unified aggregation to the matched holdings and
+  // deduct no more than the position value for each asset. A wallet can hold
+  // more of the same token than the DeFi position is worth (e.g. $10,000 of
+  // liquid USDC next to a $10 supplied position); only the position-sized part
+  // is double-counted, so the rest must stay in the Tokens subtotal.
   // Keys are plain strings here because they come back from `Object.entries`;
   // the source record already guarantees CAIP-19 ids.
-  const overlappingBalance: Record<string, Record<string, AssetBalance>> = {};
-  for (const [accountId, assetIds] of overlappingAssetIdsByAccount) {
+  for (const [accountId, assetValues] of positivePositionValuesByAccount) {
     const balances = augmentedState.assetsBalance?.[accountId];
     if (!balances) {
       continue;
     }
     const matching: Record<string, AssetBalance> = {};
     for (const [assetId, balance] of Object.entries(balances)) {
-      if (assetIds.has(toCanonicalAssetId(assetId))) {
+      if (assetValues.has(toCanonicalAssetId(assetId))) {
         matching[assetId] = balance;
       }
     }
-    overlappingBalance[accountId] = matching;
+    if (Object.keys(matching).length === 0) {
+      continue;
+    }
+
+    // `getAggregatedBalanceForAccount` resolves explicit account ids; the
+    // selected-account argument is only a placeholder.
+    const { entries = [] } = getAggregatedBalanceForAccount(
+      { ...augmentedState, assetsBalance: { [accountId]: matching } },
+      { id: accountId } as InternalAccount,
+      enabledNetworkMap,
+      undefined,
+      [accountId],
+    );
+
+    for (const entry of entries) {
+      const positionValue = assetValues.get(toCanonicalAssetId(entry.assetId));
+      const price = augmentedState.assetsPrice?.[entry.assetId] as
+        | { price?: number; pricePercentChange1d?: number }
+        | undefined;
+      const contribution = Number(entry.amount) * (price?.price ?? 0);
+      if (positionValue === undefined || !(contribution > 0)) {
+        continue;
+      }
+
+      const deducted = Math.min(contribution, positionValue);
+      if (!(deducted > 0)) {
+        continue;
+      }
+
+      // Mirrors the unified selector's 1d baseline: a -100% move is treated as
+      // flat so the previous contribution never divides by zero.
+      const percentChange = Number.isFinite(price?.pricePercentChange1d)
+        ? Number(price?.pricePercentChange1d)
+        : 0;
+      const denominator = Number((1 + percentChange / 100).toFixed(8));
+      const previousContribution =
+        denominator === 0 ? contribution : contribution / denominator;
+
+      overlappingTokensFiat += deducted;
+      overlappingTokensPreviousFiat +=
+        previousContribution * (deducted / contribution);
+    }
   }
 
-  const overlappingAccountIds = Object.keys(overlappingBalance);
-  if (overlappingAccountIds.length === 0) {
-    return { valueFiat, hasPositions, overlappingTokensFiat: 0 };
-  }
-
-  // `getAggregatedBalanceForAccount` resolves explicit account ids; the
-  // selected-account argument is only a placeholder.
-  const placeholderAccount = {
-    id: overlappingAccountIds[0],
-  } as InternalAccount;
-  const { totalBalanceInFiat = 0 } = getAggregatedBalanceForAccount(
-    { ...augmentedState, assetsBalance: overlappingBalance },
-    placeholderAccount,
-    enabledNetworkMap,
-    undefined,
-    overlappingAccountIds,
-  );
-
-  return { valueFiat, hasPositions, overlappingTokensFiat: totalBalanceInFiat };
+  return {
+    valueFiat,
+    hasPositions,
+    overlappingTokensFiat,
+    overlappingTokensPreviousFiat,
+  };
 }
 
 /**

@@ -56,21 +56,21 @@ const makePositions = (
 
 const createState = (
   overrides: Partial<AssetsControllerState> = {},
-): AssetsControllerState =>
-  ({
-    assetsInfo: {},
-    assetsBalance: {},
-    assetsPrice: {},
-    customAssets: {},
-    assetPreferences: {},
-    selectedCurrency: 'usd',
-    ...overrides,
-  }) as AssetsControllerState;
+): AssetsControllerState => ({
+  assetsInfo: {},
+  assetsBalance: {},
+  assetsPrice: {},
+  customAssets: {},
+  assetPreferences: {},
+  selectedCurrency: 'usd',
+  ...overrides,
+});
 
 const tokenState = (
   options: {
     amount?: string;
     price?: number;
+    percentChange?: number;
     hidden?: boolean;
     assetId?: CaipAssetType;
   } = {},
@@ -91,7 +91,10 @@ const tokenState = (
     assetsPrice: (options.price === undefined
       ? {}
       : {
-          [assetId]: { price: options.price },
+          [assetId]: {
+            price: options.price,
+            pricePercentChange1d: options.percentChange ?? 0,
+          },
         }) as unknown as AssetsControllerState['assetsPrice'],
     assetPreferences: (options.hidden
       ? { [assetId]: { hidden: true } }
@@ -129,6 +132,7 @@ describe('getDeFiV2BalanceAggregate', () => {
       hasPositions: true,
       // 100 USDC at $0.50, counted once despite two matching positions.
       overlappingTokensFiat: 50,
+      overlappingTokensPreviousFiat: 50,
     });
   });
 
@@ -146,13 +150,24 @@ describe('getDeFiV2BalanceAggregate', () => {
       valueFiat: 0,
       hasPositions: false,
       overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
     });
   });
 
   it('sums the token contribution of every account in scope', () => {
+    const withPositionValue = (marketValue: number) =>
+      makeGroup({
+        marketValue,
+        sections: [
+          {
+            productName: 'Aave V3',
+            positions: [makePosition({ marketValue })],
+          },
+        ],
+      });
     const positions: DeFiPositionsByAccount = {
-      'account-1': [makeGroup({ marketValue: 10 })],
-      'account-2': [makeGroup({ marketValue: 10 })],
+      'account-1': [withPositionValue(10)],
+      'account-2': [withPositionValue(10)],
     };
     const state = createState({
       assetsInfo: {
@@ -182,8 +197,87 @@ describe('getDeFiV2BalanceAggregate', () => {
     expect(result).toEqual({
       valueFiat: 20,
       hasPositions: true,
-      overlappingTokensFiat: 60,
+      overlappingTokensFiat: 20,
+      overlappingTokensPreviousFiat: 20,
     });
+  });
+
+  it('deducts no more than the value of the matched DeFi position', () => {
+    // $10,000 of liquid USDC backing a $10 supplied position: only the $10 the
+    // position contributes is double-counted.
+    const positions = makePositions([
+      makeGroup({
+        marketValue: 10,
+        sections: [
+          {
+            productName: 'Aave V3',
+            positions: [makePosition({ marketValue: 10 })],
+          },
+        ],
+      }),
+    ]);
+
+    const result = getDeFiV2BalanceAggregate({
+      positionsByAccount: positions,
+      accountIds: ['account-1'],
+      assetsControllerState: tokenState({ amount: '10000', price: 1 }),
+      enabledNetworkMap: ENABLED_MAINNET,
+    });
+
+    expect(result).toEqual({
+      valueFiat: 10,
+      hasPositions: true,
+      overlappingTokensFiat: 10,
+      overlappingTokensPreviousFiat: 10,
+    });
+  });
+
+  it('reports the deducted contribution one day ago on the same price baseline', () => {
+    const positions = makePositions([makeGroup({ marketValue: 60 })]);
+
+    const result = getDeFiV2BalanceAggregate({
+      positionsByAccount: positions,
+      accountIds: ['account-1'],
+      assetsControllerState: tokenState({
+        amount: '100',
+        price: 0.5,
+        percentChange: 25,
+      }),
+      enabledNetworkMap: ENABLED_MAINNET,
+    });
+
+    // $50 now, $40 one day ago at +25%.
+    expect(result.overlappingTokensFiat).toBe(50);
+    expect(result.overlappingTokensPreviousFiat).toBe(40);
+  });
+
+  it('scales the one-day baseline by the capped deduction', () => {
+    const positions = makePositions([
+      makeGroup({
+        marketValue: 10,
+        sections: [
+          {
+            productName: 'Aave V3',
+            positions: [makePosition({ marketValue: 10 })],
+          },
+        ],
+      }),
+    ]);
+
+    const result = getDeFiV2BalanceAggregate({
+      positionsByAccount: positions,
+      accountIds: ['account-1'],
+      assetsControllerState: tokenState({
+        amount: '100',
+        price: 1,
+        percentChange: 100,
+      }),
+      enabledNetworkMap: ENABLED_MAINNET,
+    });
+
+    // $100 now ($50 yesterday); the $10 position deducts $10 now and $5 then.
+    expect(result.overlappingTokensFiat).toBe(10);
+    expect(result.overlappingTokensPreviousFiat).toBe(5);
   });
 
   it('excludes positions on networks outside the enabled map', () => {
@@ -202,6 +296,7 @@ describe('getDeFiV2BalanceAggregate', () => {
       valueFiat: 0,
       hasPositions: false,
       overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
     });
   });
 
@@ -267,6 +362,7 @@ describe('getDeFiV2BalanceAggregate', () => {
       valueFiat: 80,
       hasPositions: true,
       overlappingTokensFiat: 50,
+      overlappingTokensPreviousFiat: 50,
     });
   });
 
@@ -297,6 +393,7 @@ describe('getDeFiV2BalanceAggregate', () => {
       valueFiat: 0,
       hasPositions: true,
       overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
     });
   });
 
@@ -318,6 +415,7 @@ describe('getDeFiV2BalanceAggregate', () => {
       valueFiat: 60,
       hasPositions: true,
       overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
     });
   });
 
@@ -359,11 +457,13 @@ describe('getDeFiV2BalanceAggregate', () => {
       valueFiat: 0,
       hasPositions: false,
       overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
     });
     expect(noAccounts).toEqual({
       valueFiat: 0,
       hasPositions: false,
       overlappingTokensFiat: 0,
+      overlappingTokensPreviousFiat: 0,
     });
   });
 });
