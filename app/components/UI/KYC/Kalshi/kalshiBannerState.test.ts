@@ -7,7 +7,7 @@ import {
 const mockRefreshStep = jest.fn();
 const mockVendors: Record<
   string,
-  { step: KycStepObject; status: KycStepStatus }
+  { step: KycStepObject; status: KycStepStatus; reasons?: readonly string[] }
 > = {};
 
 jest.mock('../../../../core/Engine', () => ({

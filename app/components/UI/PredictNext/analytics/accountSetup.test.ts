@@ -44,10 +44,13 @@ describe('PREDICT_BANNER_STATE / getPredictBannerState', () => {
     ['pending', undefined, 'verifying'],
     ['rejected', undefined, 'cant_verify'],
     ['approved', undefined, 'verified'],
-  ])('names the card for status %s reasons %s as %s', (status, reasons, name) => {
-    const { state } = getKalshiBannerState(status, reasons);
-    expect(getPredictBannerState(state, status, reasons)).toBe(name);
-  });
+  ])(
+    'names the card for status %s reasons %s as %s',
+    (status, reasons, name) => {
+      const { state } = getKalshiBannerState(status, reasons);
+      expect(getPredictBannerState(state, status, reasons)).toBe(name);
+    },
+  );
 
   it('covers every card state', () => {
     const states: KalshiBannerState[] = [

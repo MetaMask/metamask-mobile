@@ -285,26 +285,29 @@ describe('GetStartedBanner', () => {
       status?: KycStepStatus | null,
       reasons: string[] = [],
     ) =>
-      renderWithProvider(<GetStartedBanner setupGuard={{ guard: mockGuard }} />, {
-        state: {
-          engine: {
-            backgroundState: {
-              VendorOnboardingController: {
-                vendors:
-                  step || status
-                    ? {
-                        kalshi: {
-                          ...(step ? { step: { id: step } } : {}),
-                          ...(status ? { status } : {}),
-                          reasons,
-                        },
-                      }
-                    : {},
+      renderWithProvider(
+        <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+        {
+          state: {
+            engine: {
+              backgroundState: {
+                VendorOnboardingController: {
+                  vendors:
+                    step || status
+                      ? {
+                          kalshi: {
+                            ...(step ? { step: { id: step } } : {}),
+                            ...(status ? { status } : {}),
+                            reasons,
+                          },
+                        }
+                      : {},
+                },
               },
             },
           },
         },
-      });
+      );
 
     const setupEvents = () =>
       mockTrackEvent.mock.calls.filter(

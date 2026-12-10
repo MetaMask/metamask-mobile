@@ -84,7 +84,9 @@ const render = (
         backgroundState: {
           VendorOnboardingController: {
             vendors: step
-              ? { kalshi: { step: { id: step }, status, mfaCompleted, reasons } }
+              ? {
+                  kalshi: { step: { id: step }, status, mfaCompleted, reasons },
+                }
               : {},
           },
         },
