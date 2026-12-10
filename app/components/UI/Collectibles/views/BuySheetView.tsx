@@ -133,7 +133,7 @@ export function BuySheetView({
     buyPacks(undefined, {
       onSuccess: (params) =>
         navigation.dispatch(
-          StackActions.replace(collectiblesRoutes.revealedCard, params),
+          StackActions.replace(collectiblesRoutes.card, params),
         ),
     });
   };
