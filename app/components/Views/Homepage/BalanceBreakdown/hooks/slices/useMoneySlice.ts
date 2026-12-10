@@ -9,55 +9,68 @@ import type { BalanceSlice, FiatConverter, SliceStatus } from '../../types';
 export function getMoneySliceStatus({
   isMoneyAccountVisible,
   hasMoneyAccount,
-  isBalanceLoading,
   isBalanceFetchError,
   hasTokenTotal,
+  hasCachedTotal,
 }: {
   isMoneyAccountVisible: boolean;
   hasMoneyAccount: boolean;
-  isBalanceLoading: boolean;
   isBalanceFetchError: boolean;
   hasTokenTotal: boolean;
+  hasCachedTotal: boolean;
 }): SliceStatus {
   if (!isMoneyAccountVisible || !hasMoneyAccount) {
     return 'ineligible';
   }
+  if (hasTokenTotal || hasCachedTotal) return 'ready';
   if (isBalanceFetchError) return 'error';
-  if (isBalanceLoading || !hasTokenTotal) return 'loading';
-  return 'ready';
+  return 'loading';
 }
 
 export function useMoneySlice(toUserCurrency: FiatConverter): BalanceSlice {
   const { isMoneyAccountFeatureEnabled, hasMoneyAccount } =
     useMoneyAccountInfo();
   const isMoneyAccountAvailable = useSelector(selectIsMoneyAccountVisible);
-  const { tokenTotal, isBalanceLoading, isBalanceFetchError } =
+  const { tokenTotal, isBalanceFetchError, lastKnownTotalFiat } =
     useMoneyAccountBalance({ enabled: isMoneyAccountFeatureEnabled });
-  const { apyPercent, vaultApyQuery } = useMoneyVaultApy({
+  const { apyPercent, apySource, vaultApyQuery } = useMoneyVaultApy({
     enabled: isMoneyAccountFeatureEnabled,
   });
-  const hasNonZeroBalance = tokenTotal?.isZero() === false;
+  const hasNonZeroBalance =
+    tokenTotal?.isZero() === false || (lastKnownTotalFiat ?? 0) > 0;
+  const isBalanceUnknown =
+    tokenTotal === undefined && lastKnownTotalFiat === undefined;
   const isMoneyAccountVisible =
     isMoneyAccountAvailable ||
-    (isMoneyAccountFeatureEnabled && hasMoneyAccount && hasNonZeroBalance);
+    (isMoneyAccountFeatureEnabled &&
+      hasMoneyAccount &&
+      (hasNonZeroBalance || isBalanceUnknown));
   const moneyStatus = getMoneySliceStatus({
     isMoneyAccountVisible,
     hasMoneyAccount,
-    isBalanceLoading,
     isBalanceFetchError,
     hasTokenTotal: tokenTotal !== undefined,
+    hasCachedTotal: lastKnownTotalFiat !== undefined,
   });
 
+  const balanceValue = tokenTotal?.toNumber() ?? lastKnownTotalFiat;
   const convertedValue =
-    moneyStatus === 'ready'
-      ? toUserCurrency(tokenTotal?.toNumber() ?? 0)
-      : undefined;
+    moneyStatus === 'ready' ? toUserCurrency(balanceValue ?? 0) : undefined;
   const status =
     moneyStatus === 'ready' && convertedValue === undefined
       ? 'error'
       : moneyStatus;
   const valueFiat = status === 'ready' ? (convertedValue ?? 0) : 0;
-  const apyLoading = isMoneyAccountVisible && vaultApyQuery.isLoading;
+  const valueSource =
+    tokenTotal !== undefined
+      ? 'live'
+      : lastKnownTotalFiat !== undefined
+        ? 'cached'
+        : 'none';
+  const apyLoading =
+    isMoneyAccountVisible &&
+    apyPercent === undefined &&
+    vaultApyQuery.isLoading;
   const visibleApyPercent =
     isMoneyAccountVisible && !apyLoading && apyPercent !== undefined
       ? apyPercent
@@ -68,10 +81,20 @@ export function useMoneySlice(toUserCurrency: FiatConverter): BalanceSlice {
       key: 'money',
       isVisible: isMoneyAccountVisible,
       valueFiat,
+      valueSource,
       status,
       apyPercent: visibleApyPercent,
       apyLoading,
+      apySource: visibleApyPercent !== undefined ? apySource : undefined,
     }),
-    [apyLoading, isMoneyAccountVisible, status, valueFiat, visibleApyPercent],
+    [
+      apyLoading,
+      apySource,
+      isMoneyAccountVisible,
+      status,
+      valueFiat,
+      valueSource,
+      visibleApyPercent,
+    ],
   );
 }
