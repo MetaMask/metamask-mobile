@@ -1,0 +1,21 @@
+diff --git a/android/src/main/java/com/rive/RiveReactNativeView.kt b/android/src/main/java/com/rive/RiveReactNativeView.kt
+index c07af64e92415d9ea68c9e6d9cf22ab395844718..9fa6dd57af2c19b8c8dcc7e515b15d464f3723a8 100644
+--- a/android/src/main/java/com/rive/RiveReactNativeView.kt
++++ b/android/src/main/java/com/rive/RiveReactNativeView.kt
+@@ -149,7 +149,15 @@ class RiveReactNativeView(context: ThemedReactContext) : FrameLayout(context) {
+         // Create the state machine without advancing Entry transitions.
+         // The first Choreographer frame will advance it with the user's
+         // VM instance already bound via applyDataBinding() below.
+-        riveAnimationView?.play(settleInitialState = false)
++        // Start it by name: the no-arg play() also starts the artboard's
++        // first linear animation, which iOS never plays.
++        val smName = config.stateMachineName
++          ?: riveAnimationView?.controller?.activeArtboard?.stateMachineNames?.firstOrNull()
++        if (smName != null) {
++          riveAnimationView?.play(smName, isStateMachine = true, settleInitialState = false)
++        } else {
++          riveAnimationView?.play(settleInitialState = false)
++        }
+       }
+       _activeStateMachineName = getSafeStateMachineName()
+       configuredStateMachineName = config.stateMachineName
