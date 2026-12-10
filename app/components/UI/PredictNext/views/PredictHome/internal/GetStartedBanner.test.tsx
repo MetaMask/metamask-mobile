@@ -238,6 +238,47 @@ describe('GetStartedBanner', () => {
     ).toBeNull();
   });
 
+  it.each(['rejected', 'approved'] as const)(
+    'keeps the closed card closed after the user leaves Home and comes back (status %s)',
+    (status) => {
+      const firstVisit = render('decision', status);
+      fireEvent.press(
+        firstVisit.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+      );
+      const persistedState = firstVisit.store.getState();
+      firstVisit.unmount();
+
+      const secondVisit = renderWithProvider(
+        <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+        { state: persistedState },
+      );
+
+      expect(secondVisit.toJSON()).toBeNull();
+    },
+  );
+
+  it('shows a different state after an earlier one was closed', () => {
+    const screen = renderWithProvider(
+      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+      {
+        state: {
+          banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors: {
+                  kalshi: { step: { id: 'decision' }, status: 'approved' },
+                },
+              },
+            },
+          },
+        },
+      },
+    );
+
+    expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
+  });
+
   it('logs, and still shows, when kyc-api cannot be reached', async () => {
     refreshStep.mockRejectedValue(new Error('offline'));
     const screen = render();

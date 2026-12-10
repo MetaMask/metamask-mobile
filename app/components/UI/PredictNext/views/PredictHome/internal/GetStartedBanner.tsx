@@ -1,7 +1,8 @@
-import React, { useState, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import { Image, Linking, Pressable } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   Box,
   Button,
@@ -22,6 +23,8 @@ import {
   type KalshiBannerState,
   useKalshiBannerState,
 } from '../../../../KYC/Kalshi/kalshiBannerState';
+import { dismissBanner } from '../../../../../../reducers/banners';
+import { selectDismissedBanners } from '../../../../../../selectors/banner';
 import VerifiedCheckAnimation from '../../../../KYC/components/VerifiedCheckAnimation';
 import MoneyVbaHomeCardHeroAnimation from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
 import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardConfig';
@@ -70,6 +73,10 @@ const VERIFIED_CHECK_WIDTH = 140;
 const VERIFIED_CHECK_HEIGHT = 107;
 
 const noop = () => undefined;
+
+/** The id a closed banner state is kept under in the persisted `banners` slice. */
+const getDismissedBannerId = (state: KalshiBannerState): string =>
+  `predict-kalshi-kyc-${state}`;
 
 /**
  * The green verified tick, from `VerifiedCheckAnimation`. The tick and its
@@ -283,11 +290,11 @@ export const GetStartedBanner = ({
   const bannerState = useKalshiBannerState();
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
-  // The banner the user closed on this visit. It stays hidden while kyc-api
-  // reports the same state, and comes back if the state changes.
-  const [dismissedState, setDismissedState] =
-    useState<KalshiBannerState | null>(null);
-  const isShown = bannerState !== dismissedState;
+  const dispatch = useDispatch();
+  // A closed state stays hidden on later visits and after a restart, and a
+  // different state kyc-api reports still shows.
+  const dismissedBanners = useSelector(selectDismissedBanners);
+  const isShown = !dismissedBanners.includes(getDismissedBannerId(bannerState));
   const analytics = useVerificationCardAnalytics(bannerState, isShown);
 
   if (!isShown) {
@@ -320,7 +327,7 @@ export const GetStartedBanner = ({
         config.isDismissible
           ? () => {
               analytics.trackDismissed();
-              setDismissedState(bannerState);
+              dispatch(dismissBanner(getDismissedBannerId(bannerState)));
             }
           : undefined
       }
