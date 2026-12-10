@@ -417,6 +417,31 @@ describe('HomepageBalanceBreakdown', () => {
     ).toBe(true);
   });
 
+  it('marks an errored Money row as failed without failing its APY', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        money: makeSlice('money', {
+          status: 'error',
+          valueFiat: 0,
+          apyPercent: 4.1,
+        }),
+      },
+    });
+
+    render(<HomepageBalanceBreakdown />);
+
+    const moneyConfig = mockUseMoneyHomePerformance.mock.calls
+      .map(([config]) => config)
+      .find((config) => config.segments.some((segment) => segment.enabled));
+
+    expect(moneyConfig?.segments[0].failed).toBe(true);
+    expect(moneyConfig?.segments[1].failed).toBe(true);
+    expect(moneyConfig?.segments[2].failed).toBe(false);
+    expect(moneyConfig?.segments[2].contentState).toBe('filled');
+  });
+
   it('localizes balance percentages and APY numbers', () => {
     I18n.locale = 'de-DE';
 

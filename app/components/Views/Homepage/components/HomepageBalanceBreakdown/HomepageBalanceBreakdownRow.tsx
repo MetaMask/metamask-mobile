@@ -146,6 +146,13 @@ const HomepageBalanceBreakdownRow = ({
       : hasSliceValue[slice.status] && slice.valueFiat > 0
         ? 'filled'
         : 'empty';
+  const apyContentState =
+    slice.apyPercent !== undefined
+      ? 'filled'
+      : slice.status === 'error'
+        ? 'error'
+        : 'empty';
+  const hasBalanceError = slice.status === 'error';
 
   useMoneyHomePerformance({
     op: TraceOperation.HomepageMoneyRowPerformance,
@@ -154,6 +161,7 @@ const HomepageBalanceBreakdownRow = ({
         name: TraceName.HomepageMoneyRowTimeToContent,
         enabled: isMoneyRow,
         ready: isMoneyRowLaidOut,
+        failed: hasBalanceError,
         contentState: moneyRowContentState,
         data: {
           balance_source: slice.valueSource ?? 'none',
@@ -164,6 +172,7 @@ const HomepageBalanceBreakdownRow = ({
         name: TraceName.HomepageMoneyRowBalanceTimeToContent,
         enabled: isMoneyRow,
         ready: slice.status !== 'loading',
+        failed: hasBalanceError,
         contentState: moneyRowContentState,
         data: { balance_source: slice.valueSource ?? 'none' },
       },
@@ -171,7 +180,8 @@ const HomepageBalanceBreakdownRow = ({
         name: TraceName.HomepageMoneyRowApyTimeToContent,
         enabled: isMoneyRow,
         ready: !slice.apyLoading,
-        contentState: moneyRowContentState,
+        failed: hasBalanceError && slice.apyPercent === undefined,
+        contentState: apyContentState,
         data: { apy_source: slice.apySource ?? 'none' },
       },
     ],
