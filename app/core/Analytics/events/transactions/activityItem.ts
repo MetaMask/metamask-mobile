@@ -1,6 +1,8 @@
+import { formatChainIdToDec } from '@metamask/bridge-controller';
 import { TransactionStatus } from '@metamask/transaction-controller';
 import {
   isCaipAssetType,
+  numberToHex,
   parseCaipAssetType,
   parseCaipChainId,
   type CaipChainId,
@@ -23,10 +25,12 @@ const TRANSACTION_TYPE_BY_KIND: Partial<Record<ActivityKind, string>> = {
   send: 'simple_send',
   receive: 'incoming',
   approveSpendingCap: 'token_method_approve',
+  revokeSpendingCap: 'token_method_approve',
   increaseSpendingCap: 'token_method_increase_allowance',
   contractDeployment: 'deploy_contract',
   stake: 'staking_deposit',
   unstake: 'staking_unstake',
+  claim: 'staking_claim',
   buy: 'ramp_buy',
   sell: 'ramp_sell',
   perpsAddFunds: 'perps_deposit',
@@ -91,15 +95,6 @@ function getMonetizedPrimitive(
   return undefined;
 }
 
-/**
- * EVM chains use the decimal chain ID, as the legacy rows did. Other chains
- * keep the CAIP-2 ID, as the legacy non-EVM rows did.
- */
-function formatChainId(chainId: CaipChainId): string {
-  const { namespace, reference } = parseCaipChainId(chainId);
-  return namespace === 'eip155' ? reference : chainId;
-}
-
 function getMoneyMovementType(
   item: ActivityListItem,
   moneyAccountAddresses: readonly string[],
@@ -115,6 +110,31 @@ function getMoneyMovementType(
       : undefined;
   }
   return undefined;
+}
+
+function isEvmChain(chainId: CaipChainId): boolean {
+  return parseCaipChainId(chainId).namespace === 'eip155';
+}
+
+// Each format matches what that row's legacy surface sent.
+function getChainIdProperties(item: ActivityListItem): {
+  chain_id_source: string;
+  chain_id_destination: string;
+} {
+  const destination = getDestinationChainId(item);
+  if (!isEvmChain(item.chainId)) {
+    return { chain_id_source: item.chainId, chain_id_destination: destination };
+  }
+  if (isPerpsActivityKind(item.type)) {
+    const hexChainId = numberToHex(
+      Number(parseCaipChainId(item.chainId).reference),
+    );
+    return { chain_id_source: hexChainId, chain_id_destination: hexChainId };
+  }
+  return {
+    chain_id_source: parseCaipChainId(item.chainId).reference,
+    chain_id_destination: String(formatChainIdToDec(destination)),
+  };
 }
 
 function getDestinationChainId(item: ActivityListItem): CaipChainId {
@@ -147,12 +167,16 @@ export function getActivityDetailsOpenedProperties(
     ? MonetizedPrimitive.MoneyAccount
     : getMonetizedPrimitive(item.type);
 
+  const isNonEvmTransfer =
+    !isEvmChain(item.chainId) &&
+    (item.type === 'send' || item.type === 'receive');
   return {
-    transaction_type: moneyMovementType ?? getTransactionType(item.type),
+    transaction_type:
+      moneyMovementType ??
+      (isNonEvmTransfer ? item.type : getTransactionType(item.type)),
     transaction_status: TRANSACTION_STATUS_BY_STATUS[item.status],
     location,
-    chain_id_source: formatChainId(item.chainId),
-    chain_id_destination: formatChainId(getDestinationChainId(item)),
+    ...getChainIdProperties(item),
     ...(monetizedPrimitive && { monetized_primitive: monetizedPrimitive }),
   };
 }

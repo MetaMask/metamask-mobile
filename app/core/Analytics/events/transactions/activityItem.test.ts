@@ -70,8 +70,9 @@ describe('getActivityDetailsOpenedProperties', () => {
     ['receive', 'incoming', undefined],
     ['contractInteraction', 'contract_interaction', undefined],
     ['approveSpendingCap', 'token_method_approve', undefined],
-    ['revokeSpendingCap', 'revoke_spending_cap', undefined],
+    ['revokeSpendingCap', 'token_method_approve', undefined],
     ['stake', 'staking_deposit', undefined],
+    ['claim', 'staking_claim', undefined],
     ['swap', 'swap', MonetizedPrimitive.Swaps],
     ['buy', 'ramp_buy', MonetizedPrimitive.Ramps],
     ['sell', 'ramp_sell', MonetizedPrimitive.Ramps],
@@ -137,6 +138,53 @@ describe('getActivityDetailsOpenedProperties', () => {
     expect(result).not.toHaveProperty('monetized_primitive');
   });
 
+  it.each(['send', 'receive'] as const)(
+    'keeps the non-EVM %s type, as the legacy non-EVM rows did',
+    (type) => {
+      const result = getActivityDetailsOpenedProperties(
+        createItem({
+          type,
+          chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        }),
+        TransactionDetailLocation.AssetDetails,
+      );
+
+      expect(result.transaction_type).toBe(type);
+    },
+  );
+
+  it('keeps CAIP-2 chain IDs for a bridge from a non-EVM chain', () => {
+    const result = getActivityDetailsOpenedProperties(
+      createItem({
+        type: 'bridge',
+        chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        data: {
+          sourceToken: {
+            assetId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501',
+            direction: 'out',
+          },
+          destinationToken: { assetId: 'eip155:1/slip44:60', direction: 'in' },
+        },
+      }),
+      TransactionDetailLocation.Home,
+    );
+
+    expect(result.chain_id_source).toBe(
+      'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+    );
+    expect(result.chain_id_destination).toBe('eip155:1');
+  });
+
+  it('sends the hex Arbitrum chain for Perps rows, as the Perps screens do', () => {
+    const result = getActivityDetailsOpenedProperties(
+      createItem({ type: 'perpsOpenLong', chainId: 'eip155:42161' }),
+      TransactionDetailLocation.Home,
+    );
+
+    expect(result.chain_id_source).toBe('0xa4b1');
+    expect(result.chain_id_destination).toBe('0xa4b1');
+  });
+
   it('keeps the CAIP-2 chain ID for non-EVM rows', () => {
     const solana = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 
@@ -168,7 +216,7 @@ describe('getActivityDetailsOpenedProperties', () => {
     expect(result).toMatchObject({
       transaction_type: 'bridge',
       chain_id_source: '8453',
-      chain_id_destination: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+      chain_id_destination: '1151111081099710',
       monetized_primitive: MonetizedPrimitive.Swaps,
     });
   });
