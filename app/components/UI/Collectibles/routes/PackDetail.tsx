@@ -69,15 +69,12 @@ function PackDetailSkeleton() {
   );
 }
 
-function PackStats({
-  packType,
-  cataloguePack,
-}: {
-  packType: string;
-  cataloguePack?: CataloguePack;
-}) {
+function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
   const { formatCurrency, formatNumber } = useFormatters();
-  const { data: topOpenings } = useOpenedPacks(topOpeningRequest(packType));
+  const { data: topOpenings } = useOpenedPacks(
+    topOpeningRequest(cataloguePack?.packType ?? ''),
+    { enabled: Boolean(cataloguePack) },
+  );
 
   const topCardValue = openingsFrom(topOpenings)[0]?.card.insuredValue;
 
@@ -192,7 +189,7 @@ function PackDetailContent({
           {pack.name}
         </Text>
 
-        <PackStats packType={pack.code} cataloguePack={cataloguePack} />
+        <PackStats cataloguePack={cataloguePack} />
 
         <View className="flex-row items-center justify-center gap-1">
           <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>

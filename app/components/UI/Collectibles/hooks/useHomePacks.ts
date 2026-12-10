@@ -7,7 +7,7 @@ interface Options {
   limit?: number;
 }
 
-export function useHomePacks({ availableOnly = false, limit }: Options = {}) {
+export function useHomePacks({ availableOnly, limit }: Options = {}) {
   const query = usePackTypes(featuredPackTypesRequest);
   const items = availableOnly
     ? query.data?.items.filter(isPackAvailable)
