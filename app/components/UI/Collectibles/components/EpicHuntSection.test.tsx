@@ -11,7 +11,7 @@ import type { EpicHuntPack } from '#app/components/UI/Collectibles/types/packs';
 import { EpicHuntSection } from '#app/components/UI/Collectibles/components/EpicHuntSection';
 import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 
-let mockResult: { data: EpicHuntPack[]; isPending: boolean };
+let mockResult: { data: EpicHuntPack[]; isLoading: boolean };
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => mockResult,
@@ -36,18 +36,18 @@ function BuySheetStub() {
 
 describe('EpicHuntSection', () => {
   beforeEach(() => {
-    mockResult = { data: [pack], isPending: false };
+    mockResult = { data: [pack], isLoading: false };
   });
 
   it('shows skeleton tiles while loading', () => {
-    mockResult = { data: [], isPending: true };
+    mockResult = { data: [], isLoading: true };
     render(<EpicHuntSection />);
 
     expect(screen.getByTestId(collectiblesTestIds.skeleton)).toBeOnTheScreen();
   });
 
   it('shows the empty state when no pack qualifies', () => {
-    mockResult = { data: [], isPending: false };
+    mockResult = { data: [], isLoading: false };
     render(<EpicHuntSection />);
 
     expect(
@@ -87,11 +87,7 @@ describe('EpicHuntSection', () => {
 
     expect(
       await screen.findByText(
-        `buy sheet: ${JSON.stringify({
-          packCode: pack.code,
-          name: pack.name,
-          priceUsd: pack.priceUsd,
-        })}`,
+        `buy sheet: ${JSON.stringify({ packType: pack.code })}`,
       ),
     ).toBeOnTheScreen();
   });
@@ -109,7 +105,7 @@ describe('EpicHuntSection', () => {
   it('signs a gauge above the average', () => {
     mockResult = {
       data: [{ ...pack, pullsOverAverage: 12, ratio: 1.12 }],
-      isPending: false,
+      isLoading: false,
     };
     render(<EpicHuntSection />);
 
@@ -119,7 +115,7 @@ describe('EpicHuntSection', () => {
   it('shows an unsigned zero at the average', () => {
     mockResult = {
       data: [{ ...pack, pullsOverAverage: 0, ratio: 1.0 }],
-      isPending: false,
+      isLoading: false,
     };
     render(<EpicHuntSection />);
 
@@ -149,7 +145,7 @@ describe('EpicHuntSection', () => {
       ['at_average', '0'],
       ['just_past_average', '+1'],
       ['well_past_average', '+6'],
-      ['far_past_average', '+16'],
+      ['far_past_average', '+50'],
     ]) {
       expect(
         screen.getByText(strings(`collectibles.epic_hunt.${label}`)),

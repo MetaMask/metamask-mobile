@@ -7,35 +7,52 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
+import { useFormatters } from '../../../hooks/useFormatters';
+import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import {
   CollectiblesCarousel,
   CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from './CollectiblesCarousel';
-import { EpicOverdueBadge } from './EpicOverdueBadge';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
+import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
 
 function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
+  const { formatNumber } = useFormatters();
   const buySheetLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.buySheet,
-    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
+    params: { packType: pack.code },
   });
 
   return (
     <PackTile
       pack={pack}
       badge={
-        <EpicOverdueBadge
-          code={pack.code}
-          value={pack.pullsOverAverage}
-          ratio={pack.ratio}
-        />
+        <CapsuleGlass
+          testID={collectiblesTestIds.epicHuntGauge(pack.code)}
+          className="h-6 px-2"
+        >
+          <FlameCounter
+            compact
+            value={pack.ratio}
+            displayText={formatNumber(pack.pullsOverAverage, {
+              signDisplay: 'exceptZero',
+            })}
+            thresholds={gaugeRatioThresholds}
+            accessibilityLabel={(formattedValue) =>
+              strings('collectibles.epic_hunt.gauge_label', {
+                value: formattedValue,
+              })
+            }
+          />
+        </CapsuleGlass>
       }
       caption={pack.subtitle}
       ctaLink={buySheetLink}
@@ -48,7 +65,7 @@ const renderItem = ({ item }: { item: EpicHuntPack }) => (
 );
 
 export function EpicHuntSection() {
-  const { data: packs, isPending } = useEpicHuntPacks();
+  const { data: packs, isLoading } = useEpicHuntPacks();
 
   const infoSheetRef = useRef<SheetRef>(null);
   const openInfo = () => infoSheetRef.current?.present();
@@ -70,7 +87,7 @@ export function EpicHuntSection() {
     >
       {packs.length ? (
         <CollectiblesCarousel packs={packs} renderItem={renderItem} />
-      ) : isPending ? (
+      ) : isLoading ? (
         <CollectiblesCarouselSkeleton />
       ) : (
         <CollectiblesCarouselEmpty />

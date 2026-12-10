@@ -55,28 +55,25 @@ const KycPendingV2 = ({ onLeave, onResultViewed }: KycPendingV2Props) => {
         testID={KycPendingV2SelectorsIDs.CONTAINER}
       >
         <Box alignItems={BoxAlignItems.Center}>
-          <Box
-            twClassName="mb-6"
-            testID={KycPendingV2SelectorsIDs.ILLUSTRATION}
-          >
+          <Box className="mb-6" testID={KycPendingV2SelectorsIDs.ILLUSTRATION}>
             <KycIllustration
               source={KycIllustrationSource.scanner}
-              twClassName="h-[104px] w-[149px]"
+              className="h-[104px] w-[149px]"
             />
           </Box>
-          <Text variant={TextVariant.HeadingLg} twClassName="text-center">
+          <Text variant={TextVariant.HeadingLg} className="text-center">
             {strings('kyc.kyc_taking_longer.title')}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="mt-1 text-center"
+            className="mt-1 text-center"
           >
             {strings('kyc.kyc_taking_longer.description_few_minutes')}
           </Text>
         </Box>
       </ScrollView>
-      <Box twClassName="p-4">
+      <Box className="p-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

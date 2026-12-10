@@ -1871,11 +1871,6 @@
       "traders_you_follow_empty": "Sie folgen noch keinem Trader.",
       "error_loading_followed": "Die von Ihnen gefolgten Trader können nicht geladen werden."
     },
-    "settings": {
-      "section_title": "Top-Trader",
-      "show_account_on_leaderboard": "Konto in der Rangliste anzeigen",
-      "show_account_on_leaderboard_description": "Erscheinen Sie auf der Rangliste der besten Trader, wenn Ihre wöchentlichen Gewinne einen bestimmten Rang erreichen."
-    },
     "follow": "Folgen",
     "following": "Verfolgen",
     "share_link": {
@@ -5807,9 +5802,10 @@
       },
       "add_funds": "Gelder hinzufügen",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "insufficient_funds": "Insufficient funds",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "age_disclaimer": "You must be 18 or older to purchase",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",

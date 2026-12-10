@@ -39,9 +39,12 @@ const mockMarketStats: UsePerpsMarketStatsReturn = {
   hasError: false,
   refresh: jest.fn(),
 };
-const mockUsePerpsMarketStats = jest.fn((_symbol?: string) => mockMarketStats);
+const mockUsePerpsMarketStats = jest.fn(
+  (_symbol?: string, _providerId?: string) => mockMarketStats,
+);
 jest.mock('../../hooks/usePerpsMarketStats', () => ({
-  usePerpsMarketStats: (symbol: string) => mockUsePerpsMarketStats(symbol),
+  usePerpsMarketStats: (symbol: string, providerId?: string) =>
+    mockUsePerpsMarketStats(symbol, providerId),
 }));
 
 const mockUsePerpsLivePrices = jest.fn(() => ({}));
@@ -153,7 +156,13 @@ describe('PerpsProMarketStatsBar', () => {
   it('subscribes to live stats using the provided symbol', () => {
     renderComponent({ symbol: 'ETH' });
 
-    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH');
+    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH', undefined);
+  });
+
+  it('scopes live stats to the market exchange', () => {
+    renderComponent({ symbol: 'ETH', providerId: 'lighter' });
+
+    expect(mockUsePerpsMarketStats).toHaveBeenCalledWith('ETH', 'lighter');
   });
 
   it('keeps readiness loading until live volume or open interest arrives', () => {

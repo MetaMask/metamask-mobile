@@ -1,33 +1,28 @@
 import React, { type RefObject } from 'react';
-import { ScrollView, useWindowDimensions } from 'react-native';
 import {
   BottomSheetFooter,
   BottomSheetHeader,
   Box,
-  Button,
-  ButtonSize,
-  ButtonVariant,
-  FontWeight,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   KeyValueRow,
   Text,
-  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { useFormatters } from '../../../hooks/useFormatters';
+import { getAveragePullsPerEpic } from '../utils/epicOdds';
+import { gaugeRatioThresholds } from '../Collectibles.constants';
 import { Sheet, type SheetRef } from './Sheet';
+import { FlameCounter } from './FlameCounter';
+
+const exampleAveragePulls = getAveragePullsPerEpic(0.01);
 
 const examples = [
   { label: strings('collectibles.epic_hunt.below_average'), value: -6 },
   { label: strings('collectibles.epic_hunt.at_average'), value: 0 },
   { label: strings('collectibles.epic_hunt.just_past_average'), value: 1 },
   { label: strings('collectibles.epic_hunt.well_past_average'), value: 6 },
-  { label: strings('collectibles.epic_hunt.far_past_average'), value: 16 },
+  { label: strings('collectibles.epic_hunt.far_past_average'), value: 50 },
 ];
 
 interface Props {
@@ -35,8 +30,8 @@ interface Props {
 }
 
 export function EpicHuntInfoSheet({ ref }: Props) {
-  const close = () => ref.current?.dismiss();
   const { formatNumber } = useFormatters();
+  const close = () => ref.current?.dismiss();
 
   return (
     <Sheet ref={ref} testID={collectiblesTestIds.epicHuntInfoSheet}>
@@ -59,37 +54,22 @@ export function EpicHuntInfoSheet({ ref }: Props) {
         </Text>
 
         <Box>
-          {examples.map(({ label, value }) => {
-            const color =
-              value < 0
-                ? TextColor.TextAlternative
-                : value >= 6
-                  ? TextColor.ErrorDefault
-                  : TextColor.WarningDefault;
-
-            return (
-              <KeyValueRow
-                key={label}
-                className="px-0"
-                keyLabel={label}
-                value={formatNumber(value, { signDisplay: 'exceptZero' })}
-                valueTextProps={{ color }}
-                valueStartAccessory={
-                  value >= 0 ? (
-                    <Icon
-                      name={IconName.Fire}
-                      size={IconSize.Sm}
-                      color={
-                        value >= 6
-                          ? IconColor.ErrorDefault
-                          : IconColor.WarningDefault
-                      }
-                    />
-                  ) : undefined
-                }
-              />
-            );
-          })}
+          {examples.map(({ label, value }) => (
+            <KeyValueRow
+              key={label}
+              className="px-0"
+              keyLabel={label}
+              value={
+                <FlameCounter
+                  value={(exampleAveragePulls + value) / exampleAveragePulls}
+                  displayText={formatNumber(value, {
+                    signDisplay: 'exceptZero',
+                  })}
+                  thresholds={gaugeRatioThresholds}
+                />
+              }
+            />
+          ))}
         </Box>
       </Box>
 

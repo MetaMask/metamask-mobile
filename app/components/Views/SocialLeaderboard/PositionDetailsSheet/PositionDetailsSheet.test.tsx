@@ -18,7 +18,9 @@ import {
   getByGestureTestId,
 } from 'react-native-gesture-handler/jest-utils';
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
+import type { Position } from '@metamask/perps-controller';
 import { KLIPY_STATIC_GIF_EXAMPLE } from '../../../UI/SocialFeed/utils/klipyGifComment';
+import { formatTradeDayLabel } from '../../../UI/SocialFeed/utils/formatters';
 import type { UseOpenPerpsOrderOptions } from '../../../UI/SocialFeed/hooks/useOpenPerpsOrder';
 import type { PositionSheetData } from './hooks/usePositionSheetData';
 import PositionDetailsSheet from './PositionDetailsSheet';
@@ -202,14 +204,33 @@ jest.mock('../terms/useSocialTermsGate', () => ({
   }),
 }));
 
+const mockOpenPerpsModal = jest.fn();
 jest.mock('../../../UI/SocialFeed/hooks/useOpenPerpsOrder', () => ({
   useOpenPerpsOrder: ({ runNavigation }: UseOpenPerpsOrderOptions) => ({
     openPerpsOrder: (params: unknown) => {
       mockOpenPerpsOrder(params);
       runNavigation?.(() => mockNavigate('PerpsModals'));
     },
+    openPerpsModal: (route: string, params: unknown) => {
+      mockOpenPerpsModal(route, params);
+      runNavigation?.(() => mockNavigate('PerpsModals'));
+    },
     geoBlockSheet: null,
   }),
+}));
+
+let mockHeldPerpsPosition: Position | null;
+jest.mock('../../../UI/Perps/hooks/useHasExistingPosition', () => ({
+  useHasExistingPosition: () => ({
+    isLoading: false,
+    existingPosition: mockHeldPerpsPosition,
+  }),
+}));
+
+jest.mock('../../../UI/Perps/providers/PerpsStreamManager', () => ({
+  PerpsStreamProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
 }));
 
 const mockQuickBuyRender = jest.fn();
@@ -377,6 +398,7 @@ describe('PositionDetailsSheet', () => {
     mockProfile = { profileId: 'viewer-1', linkedAccountAddress: '0xViewer' };
     mockIsFollowing = false;
     mockHeldBalance = undefined;
+    mockHeldPerpsPosition = null;
     mockIsCopyTradeAllowed.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
@@ -1470,6 +1492,35 @@ describe('PositionDetailsSheet', () => {
       ).toBeOnTheScreen();
     });
 
+    it('shows a day header for each day of fills under Transactions', () => {
+      const today = buildTrade({
+        transactionHash: '0xtoday',
+        timestamp: NOW_MS,
+      });
+      const yesterday = buildTrade({
+        transactionHash: '0xyesterday',
+        timestamp: NOW_MS - DAY_MS,
+      });
+      mockParams = {
+        ...mockParams,
+        position: buildPosition({ trades: [yesterday, today] }),
+      };
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.TRANSACTIONS_TAB),
+      );
+
+      expect(
+        screen.getByText(formatTradeDayLabel(today.timestamp)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(formatTradeDayLabel(yesterday.timestamp)),
+      ).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xtoday')).toBeOnTheScreen();
+      expect(screen.getByTestId('trade-row-0xyesterday')).toBeOnTheScreen();
+    });
+
     it('switches to the fills under Transactions', () => {
       mockParams = {
         ...mockParams,
@@ -1628,6 +1679,30 @@ describe('PositionDetailsSheet', () => {
         screen.queryByTestId(PositionDetailsSheetSelectorsIDs.CONTAINER),
       ).toBeNull();
       expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('opens QuickBuy with the trade source when one is passed', () => {
+      mockParams = { ...mockParams, quickBuySource: 'token_details_chart' };
+
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockQuickBuyRender).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'token_details_chart' }),
+      );
+    });
+
+    it('falls back to trader_feed as the QuickBuy source', () => {
+      render(<PositionDetailsSheet />);
+      fireEvent.press(
+        screen.getByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+      );
+
+      expect(mockQuickBuyRender).toHaveBeenLastCalledWith(
+        expect.objectContaining({ source: 'trader_feed' }),
+      );
     });
 
     it('leaves the route once QuickBuy closes', () => {
@@ -1928,6 +2003,102 @@ describe('PositionDetailsSheet', () => {
         direction: 'long',
         asset: 'BTC',
         leverage: undefined,
+      });
+    });
+
+    describe('perp the viewer already holds', () => {
+      const viewerLong = { symbol: 'BTC', size: '0.25' } as Position;
+
+      beforeEach(() => {
+        mockParams = { ...mockParams, position: buildPerpPosition() };
+        // The trader is short; the viewer's long decides the actions.
+        mockSheetData = perpData();
+        mockHeldPerpsPosition = viewerLong;
+      });
+
+      it('offers Modify and Close long instead of Copy trade', () => {
+        render(<PositionDetailsSheet />);
+
+        expect(
+          screen.getByTestId(PositionDetailsSheetSelectorsIDs.MODIFY_BUTTON),
+        ).toBeOnTheScreen();
+        expect(
+          screen.getByTestId(
+            PositionDetailsSheetSelectorsIDs.CLOSE_POSITION_BUTTON,
+          ),
+        ).toHaveTextContent('Close long');
+        expect(
+          screen.queryByTestId(
+            PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON,
+          ),
+        ).toBeNull();
+      });
+
+      it('opens the Perps modify sheet for the viewer’s position', () => {
+        render(<PositionDetailsSheet />);
+        fireEvent.press(
+          screen.getByTestId(PositionDetailsSheetSelectorsIDs.MODIFY_BUTTON),
+        );
+
+        expect(mockOpenPerpsModal).toHaveBeenCalledWith(
+          Routes.PERPS.SELECT_MODIFY_ACTION,
+          {
+            position: viewerLong,
+            useBottomSheet: true,
+            source: 'trader_feed',
+            stayOnCurrentScreen: true,
+          },
+        );
+        expect(mockGoBack).toHaveBeenCalled();
+        expect(mockOpenPerpsOrder).not.toHaveBeenCalled();
+        expect(mockTrackInteraction).toHaveBeenCalledWith(
+          'position_modify_tapped',
+          { direction: 'long' },
+        );
+      });
+
+      it('opens Perps close for the viewer’s position without a copy-trade intent', () => {
+        mockParams = { ...mockParams, orderSource: 'social_trending' };
+
+        render(<PositionDetailsSheet />);
+        fireEvent.press(
+          screen.getByTestId(
+            PositionDetailsSheetSelectorsIDs.CLOSE_POSITION_BUTTON,
+          ),
+        );
+
+        expect(mockOpenPerpsModal).toHaveBeenCalledWith(
+          Routes.PERPS.CLOSE_POSITION,
+          {
+            position: viewerLong,
+            source: 'social_trending',
+            buttonClicked: 'close',
+            buttonLocation: 'screen',
+          },
+        );
+        expect(mockOpenPerpsModal.mock.calls[0][1]).not.toHaveProperty(
+          'isCopyTrade',
+        );
+        expect(mockTrackInteraction).toHaveBeenCalledWith(
+          'position_close_tapped',
+          { direction: 'long' },
+        );
+      });
+
+      it('does not open Perps when the terms gate redirects', () => {
+        mockEnsureSocialTermsAccepted.mockReturnValue(false);
+
+        render(<PositionDetailsSheet />);
+        fireEvent.press(
+          screen.getByTestId(
+            PositionDetailsSheetSelectorsIDs.CLOSE_POSITION_BUTTON,
+          ),
+        );
+
+        expect(mockOpenPerpsModal).not.toHaveBeenCalled();
+        expect(mockNavigate).toHaveBeenCalledWith(
+          'SocialProfileOnboardingView',
+        );
       });
     });
 

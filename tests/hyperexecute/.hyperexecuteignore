@@ -18,7 +18,6 @@ tmp/
 artifacts/
 tests/test-reports/
 tests/reporters/reports/
-storybook/
 *.mp4
 *.zip
 sourcemaps/

@@ -1,6 +1,5 @@
 import { BigNumber } from 'bignumber.js';
-import I18n from '../../locales/i18n';
-import { getFormatters } from '../components/hooks/useFormatters';
+import { getAppLocale, getFormatters } from '../components/hooks/useFormatters';
 
 // Intl accepts any three-letter code. The shared formatters drop the code for anything else, so those are handled here.
 const INTL_CURRENCY_CODE = /^[A-Za-z]{3}$/u;
@@ -64,10 +63,28 @@ const formatFiat = (
 
   if (currency && INTL_CURRENCY_CODE.test(currency) && isNumericString(value)) {
     try {
-      result = getFormatters(I18n.locale).formatCurrency(value, currency, {
-        currencyDisplay: 'narrowSymbol',
-        ...getFractionDigitOptions(hasDecimals, fractionDigits),
-      });
+      const localized = getFormatters(getAppLocale()).formatCurrency(
+        value,
+        currency,
+        {
+          currencyDisplay: 'narrowSymbol',
+          ...getFractionDigitOptions(hasDecimals, fractionDigits),
+        },
+      );
+      // USD always puts "$" before the number, with no space, whatever the app language.
+      result =
+        currency.toUpperCase() === 'USD'
+          ? localized.replace(
+              /^([-\u2212]?)(\D*)(\d.*\d|\d)(\D*)$/u,
+              (
+                _,
+                sign: string,
+                before: string,
+                amount: string,
+                after: string,
+              ) => `${sign}${(before + after).replace(/\s/gu, '')}${amount}`,
+            )
+          : localized;
     } catch {
       result = fallback;
     }

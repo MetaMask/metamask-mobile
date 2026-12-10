@@ -19,11 +19,14 @@ import {
 } from '../../hooks/useRiveParallaxTilt';
 import { CARD_TILT_DEADZONE } from '../../utils/parallax';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
-import { RIVE_LOAD_TIMEOUT_MS } from '../MoneyNextBestActionParallax/MoneyNextBestActionParallax';
+import { RIVE_LOAD_TIMEOUT_MS } from '../../hooks/useMountedRiveView';
+import VbaModuleRive from '../../../../../animations/vbas_module_v1.riv';
 import {
   getUseRiveViewMethods,
   mockRiveTriggerPropertyFire,
+  __getUseRiveFileCalls,
   __resetRiveMocks,
+  __setRiveFileError,
 } from '../../../../../__mocks__/rive-app-react-native';
 
 jest.mock('../../hooks/useReduceMotion');
@@ -65,7 +68,12 @@ jest.mock('@rive-app/react-native', () => {
     const rive = actual.useRive();
     return mockRiveViewNeverReady ? { ...rive, riveViewRef: null } : rive;
   };
-  return { __esModule: true, ...actual, RiveView: MockRiveView, useRive };
+  return {
+    __esModule: true,
+    ...actual,
+    RiveView: MockRiveView,
+    useRive,
+  };
 });
 
 let mockIsFocused = true;
@@ -568,5 +576,49 @@ describe('VbaModuleAnimation', () => {
         expect(queryByTestId(viewTestId)).not.toBeOnTheScreen();
       },
     );
+
+    it.each([
+      ['reduce motion is unresolved', null, 'HIGH'],
+      ['reduce motion is on', true, 'HIGH'],
+      ['hardware tier is LOW', false, 'LOW'],
+    ] as const)(
+      'does not load the Rive file when %s',
+      (_label, reduceMotion, hardwareTier) => {
+        mockUseReduceMotionState.mockReturnValue(reduceMotion);
+        jest.mocked(getHardwareTier).mockReturnValue(hardwareTier);
+
+        renderAnimation('banner');
+
+        const calls = __getUseRiveFileCalls();
+        expect(calls.length).toBeGreaterThan(0);
+        expect(calls.every((arg) => arg === undefined)).toBe(true);
+      },
+    );
+
+    it('loads the Rive file only when Reduce Motion is off and hardware is not LOW', () => {
+      renderAnimation('banner');
+
+      const calls = __getUseRiveFileCalls();
+      expect(calls).toContain(VbaModuleRive);
+      expect(calls.every((arg) => arg === VbaModuleRive)).toBe(true);
+    });
+
+    it('shows the static art when loading the Rive file fails', () => {
+      __setRiveFileError(new Error('load failed'));
+
+      const { getByTestId, queryByTestId } = renderAnimation('banner');
+
+      expect(getByTestId(VbaModuleAnimationTestIds.FALLBACK)).toBeOnTheScreen();
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.PARALLAX),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('reads the hardware tier only once across re-renders', () => {
+      const { rerender } = renderAnimation('banner');
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+
+      expect(getHardwareTier).toHaveBeenCalledTimes(1);
+    });
   });
 });

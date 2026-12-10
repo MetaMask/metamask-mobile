@@ -22,7 +22,6 @@ import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { formatGameStartShort } from '../../events/game';
-import { KalshiDebugTestIds } from '../../onboarding/KalshiDebugPanel';
 import { PredictVenueSelectorTestIds } from '../../venueSelection';
 import { PredictHomeTestIds } from './PredictHome.testIds';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
@@ -234,45 +233,15 @@ describe('PredictHome', () => {
     expect(view.getAllByText('Predictions').length).toBeGreaterThan(1);
   });
 
-  it('shows the user debug control on a development build with Kalshi on', async () => {
+  it('hides the vertical scroll indicator on the Home scroll', async () => {
     const view = renderPredictNext();
 
-    expect(await view.findByTestId(KalshiDebugTestIds.OPEN)).toBeOnTheScreen();
-  });
+    await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
-  it('hides the user debug control when Kalshi authentication is off', async () => {
-    const view = renderPredictNext(false, {
-      remoteFeatureFlags: {
-        predictConfig: {
-          enabled: true,
-          venues: {
-            polymarket: { enabled: false },
-            kalshi: { enabled: false },
-          },
-          venueSelection: { enabled: false },
-        },
-      },
-    });
-
-    await view.findByTestId(PredictHomeTestIds.HOME);
-
-    expect(view.queryByTestId(KalshiDebugTestIds.OPEN)).not.toBeOnTheScreen();
-  });
-
-  it('hides the user debug control on a release build', async () => {
-    const devGlobal = globalThis as { __DEV__?: boolean };
-    const originalDev = devGlobal.__DEV__;
-    devGlobal.__DEV__ = false;
-
-    try {
-      const view = renderPredictNext();
-
-      await view.findByTestId(PredictHomeTestIds.HOME);
-
-      expect(view.queryByTestId(KalshiDebugTestIds.OPEN)).not.toBeOnTheScreen();
-    } finally {
-      devGlobal.__DEV__ = originalDev;
-    }
+    expect(
+      view.getByTestId(PredictHomeTestIds.SCROLL).props
+        .showsVerticalScrollIndicator,
+    ).toBe(false);
   });
 
   describe('glass header', () => {
@@ -416,23 +385,6 @@ describe('PredictHome', () => {
       expect(
         view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
       ).not.toBeOnTheScreen();
-    });
-
-    it('keeps the debug control out of the header on a development build', async () => {
-      const view = renderPredictNext(false, {
-        remoteFeatureFlags: { ...BRAND_REFRESH, ...BOTH_VENUES },
-      });
-
-      const debugControl = await view.findByTestId(KalshiDebugTestIds.OPEN);
-
-      expect(
-        headerActions(view).queryByTestId(KalshiDebugTestIds.OPEN),
-      ).not.toBeOnTheScreen();
-      expect(
-        within(view.getByTestId(PredictHomeTestIds.SCROLL)).getByTestId(
-          KalshiDebugTestIds.OPEN,
-        ),
-      ).toBe(debugControl);
     });
 
     it('keeps the plain header while the device is offline', async () => {

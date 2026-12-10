@@ -17,6 +17,7 @@ import {
 } from '../../../../../../selectors/cardController';
 import {
   selectImmersveFundingSettling,
+  selectImmersveLastSetupStep,
   setImmersveFundingSourceId,
 } from '../../../../../../core/redux/slices/card';
 import {
@@ -53,9 +54,9 @@ const ACTIONABLE_ACTIONS = new Set<CardSetupStep>([
 ]);
 
 function isCardSetupStep(
-  action: ImmersveNextAction,
-): action is Extract<ImmersveNextAction, { type: CardSetupStep }> {
-  return ACTIONABLE_ACTIONS.has(action.type as CardSetupStep);
+  type: ImmersveNextAction['type'] | null,
+): type is CardSetupStep {
+  return type !== null && ACTIONABLE_ACTIONS.has(type as CardSetupStep);
 }
 
 /**
@@ -77,6 +78,7 @@ export function useImmersveEnableCard(
   const isImmersve = providerId === CardProviderIds.Immersve;
   const isMoneyAccountMode = useSelector(selectImmersveMoneyAccountMode);
   const isFundingSettling = useSelector(selectImmersveFundingSettling);
+  const lastSetupStep = useSelector(selectImmersveLastSetupStep);
   const { confirmLinkInBackground } = useMoneyAccountCardLinkage({
     consumesPendingLink: false,
   });
@@ -181,8 +183,16 @@ export function useImmersveEnableCard(
     verifyAgain().catch(() => undefined);
   }, [verifyAgain]);
 
-  const setupStep: CardSetupStep | null =
-    pendingAction && isCardSetupStep(pendingAction) ? pendingAction.type : null;
+  // A screen that mounts mid-setup has no action of its own until its first
+  // check lands. Use the step the last check resolved (on Money home, or on
+  // an earlier visit), so a card that still needs enabling opens on Enable
+  // card instead of flashing the "Checking your card" waiting view. The
+  // button stays disabled until this screen's own check lands.
+  const setupStepType =
+    pendingAction?.type ?? (isReconciling ? lastSetupStep : null);
+  const setupStep: CardSetupStep | null = isCardSetupStep(setupStepType)
+    ? setupStepType
+    : null;
 
   const canEnableCard = isAllowanceRevoked || setupStep !== null;
 

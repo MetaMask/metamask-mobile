@@ -5,13 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Linking,
-  ScrollView,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { Linking, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Box,
@@ -42,7 +36,11 @@ import {
 } from '../../constants';
 import { KycPartnerTermsSelectorsIDs } from './VerifyIdentity.testIds';
 import type { KycCatalogDisclaimerLink } from '../../hooks/useKycSessionDisclaimers';
-import { trackIdentityTerms } from '../../utils/identityTermsAnalytics';
+import { useConsentScrollGate } from '../../hooks/useConsentScrollGate';
+import {
+  trackIdentityTerms,
+  type KycIdentityTermsStatus,
+} from '../../utils/identityTermsAnalytics';
 import { useScreenPerformance } from '../../../../../hooks/useScreenPerformance';
 import {
   KYC_SCREEN_ID,
@@ -64,13 +62,6 @@ import {
 
 /** Pages the identity-verification terms are split across ("2 of 2"). */
 const TOTAL_PAGES = 2;
-
-/**
- * How much of the consent row must be on screen to count as seen: the
- * checkbox itself plus a little room, so the footer switches once the tick
- * target is visible rather than only when the whole sentence is.
- */
-const CHECKBOX_VISIBLE_HEIGHT = 24;
 
 const isUnitedStatesLocation = (location: string | undefined) =>
   location?.toUpperCase().split('-')[0] === 'US';
@@ -143,9 +134,8 @@ const KycPartnerTerms = ({
   const tw = useTailwind();
   const [hasBiometricConsent, setHasBiometricConsent] = useState(false);
   const checkboxRef = useRef<{ toggle: () => void }>(null);
-  const [consentRowY, setConsentRowY] = useState<number>();
-  const [viewportHeight, setViewportHeight] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState(0);
+  const { ctaLabel, scrollViewProps, consentRowProps } =
+    useConsentScrollGate(hasBiometricConsent);
 
   useScreenPerformance({
     config: KYC_SCREEN_PERFORMANCE_CONFIG,
@@ -216,33 +206,6 @@ const KycPartnerTerms = ({
     await onAgree();
   }, [onAgree]);
 
-  const handleViewportLayout = useCallback(
-    (event: LayoutChangeEvent) =>
-      setViewportHeight(event.nativeEvent.layout.height),
-    [],
-  );
-  const handleConsentRowLayout = useCallback(
-    (event: LayoutChangeEvent) => setConsentRowY(event.nativeEvent.layout.y),
-    [],
-  );
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-      setScrollOffset(event.nativeEvent.contentOffset.y),
-    [],
-  );
-
-  const isConsentRowInView =
-    consentRowY !== undefined &&
-    viewportHeight > 0 &&
-    consentRowY + CHECKBOX_VISIBLE_HEIGHT <= scrollOffset + viewportHeight;
-
-  let ctaLabel = strings('kyc.partner_terms.scroll_to_continue_button');
-  if (hasBiometricConsent) {
-    ctaLabel = strings('kyc.partner_terms.button');
-  } else if (isConsentRowInView) {
-    ctaLabel = strings('kyc.partner_terms.agree_to_consent_above_button');
-  }
-
   const stepIndicator = (
     <Text
       variant={TextVariant.BodySm}
@@ -281,9 +244,7 @@ const KycPartnerTerms = ({
         />
         <ScrollView
           contentContainerStyle={tw.style('flex-grow pb-4')}
-          scrollEventThrottle={16}
-          onScroll={handleScroll}
-          onLayout={handleViewportLayout}
+          {...scrollViewProps}
           testID={KycPartnerTermsSelectorsIDs.CONTAINER}
         >
           <Box className="px-4 pt-2">{stepIndicator}</Box>
@@ -363,7 +324,7 @@ const KycPartnerTerms = ({
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Start}
             className="mx-4 mt-4 gap-3"
-            onLayout={handleConsentRowLayout}
+            {...consentRowProps}
             testID={KycPartnerTermsSelectorsIDs.BIOMETRIC_CONSENT_ROW}
           >
             <Checkbox
@@ -397,7 +358,7 @@ const KycPartnerTerms = ({
         <Box className="gap-4 border-t border-muted px-4 pb-2 pt-4">
           <SentenceWithLinks
             i18nKey="kyc.partner_terms.agreement"
-            twClassName="text-center"
+            className="text-center"
             testID={KycPartnerTermsSelectorsIDs.AGREEMENT}
             links={{
               termsAndConditions: {

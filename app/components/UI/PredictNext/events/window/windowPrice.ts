@@ -1,26 +1,5 @@
-import type { BigNumber } from 'bignumber.js';
+import { formatUsd } from '../../utils/formatUsd';
 import { parsePredictDecimal } from '../shared/formatting';
-
-/** One formatter per decimals value: building one is slow, and a card formats
- * on every series update. */
-const usdFormatters = new Map<number, Intl.NumberFormat>();
-
-const getUsdFormatter = (decimals: number): Intl.NumberFormat => {
-  let formatter = usdFormatters.get(decimals);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    });
-    usdFormatters.set(decimals, formatter);
-  }
-  return formatter;
-};
-
-const formatUsd = (value: BigNumber, decimals: number): string =>
-  getUsdFormatter(decimals).format(value.toNumber());
 
 /**
  * An index price as USD with the window's own decimals, or `undefined` when

@@ -222,9 +222,12 @@ const VARIANTS: MoneyVbaHomeCardVariant[] = [
   'kyc_retry',
 ];
 
-/** Variants with a pressable CTA. KYC_PENDING's CTA is disabled. */
-const CTA_VARIANTS = VARIANTS.filter(
-  (variant) => variant !== 'kyc_pending' && variant !== 'kyc_decision',
+/** Variants whose CTA hydrates in place on the card before navigating. */
+const HYDRATING_CTA_VARIANTS = VARIANTS.filter(
+  (variant) =>
+    variant !== 'kyc_pending' &&
+    variant !== 'kyc_decision' &&
+    variant !== 'get_started',
 );
 
 /**
@@ -416,7 +419,7 @@ describe('MoneyVbaHomeCard', () => {
     expect(mockTrackComponentViewed).toHaveBeenCalledTimes(1);
   });
 
-  it.each(CTA_VARIANTS)(
+  it.each(HYDRATING_CTA_VARIANTS)(
     'hydrates on the card and opens the resolved destination for %s',
     async (variant) => {
       const expectations = VARIANT_EXPECTATIONS[variant];
@@ -543,11 +546,6 @@ describe('MoneyVbaHomeCard', () => {
   });
 
   it('tracks the CTA click before starting the VBA journey', () => {
-    mockResolve.mockReturnValue(
-      new Promise<Awaited<ReturnType<typeof resolveVbaOnboarding>>>(
-        () => undefined,
-      ),
-    );
     const { getByTestId } = render(<MoneyVbaHomeCard variant="get_started" />);
 
     fireEvent.press(
@@ -580,6 +578,32 @@ describe('MoneyVbaHomeCard', () => {
     expect(cta.props.accessibilityState?.busy).toBeFalsy();
   });
 
+  it('opens VBA entry directly without waiting when the get_started card is tapped', () => {
+    const { getByTestId } = render(<MoneyVbaHomeCard variant="get_started" />);
+    const cta = getByTestId(
+      MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CTA_BUTTON,
+    );
+
+    fireEvent.press(cta);
+
+    expect(mockTrackButtonClicked).toHaveBeenCalledWith(
+      expect.objectContaining({
+        button_type: MONEY_BUTTON_TYPES.TEXT,
+        button_intent: MONEY_BUTTON_INTENTS.GET_STARTED,
+        label_key: 'money.vba_home_card.get_started.cta',
+        redirect_target: SCREEN_NAMES.VBA_ONBOARDING,
+      }),
+    );
+    expect(mockStartVbaCufJourney).toHaveBeenCalledWith(
+      VBA_CUF_ENTRY_SURFACE.HOME_CARD,
+    );
+    expect(mockResolve).not.toHaveBeenCalled();
+    expect(mockOpenVbaEntry).toHaveBeenCalledWith(mockNavigation, {
+      source: 'vba-home-card-get-started',
+    });
+    expect(cta.props.accessibilityState?.busy).toBeFalsy();
+  });
+
   it('keeps the CTA busy while onboarding status resolves', () => {
     mockResolve.mockReturnValue(
       new Promise<Awaited<ReturnType<typeof resolveVbaOnboarding>>>(
@@ -604,9 +628,11 @@ describe('MoneyVbaHomeCard', () => {
         () => undefined,
       ),
     );
-    const { getByTestId } = render(<MoneyVbaHomeCard variant="get_started" />);
+    const { getByTestId } = render(
+      <MoneyVbaHomeCard variant="finish_verification" />,
+    );
     const cta = getByTestId(
-      MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CTA_BUTTON,
+      MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON,
     );
 
     fireEvent.press(cta);
@@ -618,10 +644,12 @@ describe('MoneyVbaHomeCard', () => {
 
   it('opens the error destination when onboarding cannot resolve', async () => {
     mockResolve.mockResolvedValue({ status: 'error' });
-    const { getByTestId } = render(<MoneyVbaHomeCard variant="get_started" />);
+    const { getByTestId } = render(
+      <MoneyVbaHomeCard variant="finish_verification" />,
+    );
 
     fireEvent.press(
-      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CTA_BUTTON),
+      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON),
     );
 
     await waitFor(() => {
@@ -639,10 +667,12 @@ describe('MoneyVbaHomeCard', () => {
   it('logs rejected onboarding resolution and opens the error destination', async () => {
     const error = new Error('hydrate failed');
     mockResolve.mockRejectedValue(error);
-    const { getByTestId } = render(<MoneyVbaHomeCard variant="get_started" />);
+    const { getByTestId } = render(
+      <MoneyVbaHomeCard variant="finish_verification" />,
+    );
 
     fireEvent.press(
-      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CTA_BUTTON),
+      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON),
     );
 
     await waitFor(() => {
@@ -742,10 +772,10 @@ describe('MoneyVbaHomeCard', () => {
 
     const resolveOnboarding = deferResolveOnboarding();
     const { getByTestId, unmount } = render(
-      <MoneyVbaHomeCard variant="get_started" />,
+      <MoneyVbaHomeCard variant="finish_verification" />,
     );
     fireEvent.press(
-      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.get_started.CTA_BUTTON),
+      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.finish_verification.CTA_BUTTON),
     );
 
     unmount();
@@ -909,12 +939,9 @@ describe('MoneyVbaHomeCard', () => {
     openSupportUrl(consentedUrl);
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: consentedUrl,
-        timestamp: expect.any(Number),
-        fromMoney: true,
-      },
+      newTabUrl: consentedUrl,
+      timestamp: expect.any(Number),
+      fromMoney: true,
     });
   });
 

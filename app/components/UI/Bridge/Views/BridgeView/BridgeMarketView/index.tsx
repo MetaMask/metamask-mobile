@@ -52,6 +52,7 @@ import QuoteDetailsCard from '../../../components/QuoteDetailsCard';
 import QuoteDetailsCardSkeleton from '../../../components/QuoteDetailsCard/QuoteDetailsCardSkeleton';
 import { useBridgeQuoteRequest } from '../../../hooks/useBridgeQuoteRequest';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
+import Engine from '../../../../../../core/Engine';
 import { createStyles } from './BridgeMarketView.styles';
 import { useGasFeeEstimates } from '../../../../../Views/confirmations/hooks/gas/useGasFeeEstimates';
 import { selectSelectedNetworkClientId } from '../../../../../../selectors/networkController';
@@ -480,6 +481,11 @@ const BridgeMarketViewContent = ({
     }
   }, [isStockMarketClosed, hasValidBridgeInputs, updateQuoteParams]);
 
+  const handleGetNewQuote = useCallback(() => {
+    Engine.context.BridgeController?.resetState?.();
+    void updateQuoteParams({ isRefresh: true });
+  }, [updateQuoteParams]);
+
   const handleSourceMaxPress = () => {
     if (latestSourceBalance?.displayBalance) {
       const balance = latestSourceBalance.displayBalance;
@@ -590,6 +596,7 @@ const BridgeMarketViewContent = ({
                   selection={sourceAmountInput.selection}
                   token={sourceToken}
                   tokenBalance={latestSourceBalance?.displayBalance}
+                  tokenBalanceFiat={latestSourceBalance?.displayFiatBalance}
                   networkImageSource={
                     sourceToken?.chainId
                       ? getNetworkImageSource({
@@ -653,11 +660,6 @@ const BridgeMarketViewContent = ({
                     destToken?.isMoneyToken
                   }
                   secondaryValue={
-                    destToken?.isMoneyToken
-                      ? strings('bridge.money_name')
-                      : undefined
-                  }
-                  subtitle={
                     destToken?.apy !== undefined
                       ? strings('money.asset_overview.balance_cta.earn_apy', {
                           apy: destToken.apy,
@@ -725,6 +727,7 @@ const BridgeMarketViewContent = ({
           location={location}
           transactionActiveAbTests={transactionActiveAbTests}
           rebatePercent={rebatePercent}
+          onGetNewQuote={handleGetNewQuote}
         />
       </Box>
 
@@ -742,13 +745,14 @@ const BridgeMarketViewContent = ({
               <RebateBanner
                 rebatePercent={rebatePercent}
                 testID={SWAPS_REBATE_BANNER_TEST_ID}
-                twClassName="-mt-3"
+                className="-mt-3"
               />
             ) : null}
             <SwapsMarketOrderConfirmButton
               location={location}
               transactionActiveAbTests={transactionActiveAbTests}
               testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
+              onGetNewQuote={handleGetNewQuote}
             />
           </>
         ) : (

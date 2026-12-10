@@ -1,4 +1,8 @@
-import { Icon, IconSize } from '@metamask/design-system-react-native';
+import {
+  Icon,
+  IconSize,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import React from 'react';
 import {
   AccessibilityInfo,
@@ -17,7 +21,6 @@ import {
 import { StackActions } from '@react-navigation/native';
 import type { Position } from '@metamask/social-controllers';
 import Routes from '../../../../constants/navigation/Routes';
-import { ToastContext } from '../../../../component-library/components/Toast';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import SocialPostComposerView from './SocialPostComposerView';
 import { SocialPostComposerViewSelectorsIDs } from './SocialPostComposerView.testIds';
@@ -144,10 +147,6 @@ let mockNavigationState: unknown;
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockCreateSwapComment = jest.fn();
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-const mockShowToast = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: jest.fn() },
-};
 const mockUseMyProfile = jest.fn();
 const linkedProfile = {
   profileId: 'current-user',
@@ -962,11 +961,7 @@ describe('SocialPostComposerView', () => {
       Object.assign(new Error('forbidden'), { httpStatus: 403 }),
     );
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
@@ -982,18 +977,14 @@ describe('SocialPostComposerView', () => {
     await waitFor(() => {
       expect(mockInvalidateModerationStatus).toHaveBeenCalled();
     });
-    expect(mockShowToast).toHaveBeenCalled();
+    expect(mockDsToast).toHaveBeenCalled();
   });
 
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     mockCreateSwapComment.mockRejectedValue(new Error('409'));
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -1008,7 +999,7 @@ describe('SocialPostComposerView', () => {
     );
 
     await waitFor(() => {
-      expect(mockShowToast).toHaveBeenCalled();
+      expect(mockDsToast).toHaveBeenCalled();
     });
 
     expect(announce).toHaveBeenCalledWith(
@@ -1038,11 +1029,7 @@ describe('SocialPostComposerView', () => {
       () => new Promise(() => undefined),
     );
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
       'this is alpha',
@@ -1058,16 +1045,17 @@ describe('SocialPostComposerView', () => {
     await act(async () => {
       await jest.advanceTimersByTimeAsync(6999);
     });
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
     expect(mockReportSocialServiceFailure).not.toHaveBeenCalled();
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1);
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockDsToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'social_leaderboard.composer.post_failed' }],
+        severity: ToastSeverity.Danger,
+        title: 'social_leaderboard.composer.post_failed',
       }),
     );
     expect(announce).toHaveBeenCalledWith(
@@ -1621,11 +1609,7 @@ describe('SocialPostComposerView', () => {
       },
     };
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
@@ -1671,7 +1655,7 @@ describe('SocialPostComposerView', () => {
         item: expect.objectContaining({ variant: 'spotShare' }),
       }),
     });
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockDsToast).not.toHaveBeenCalled();
   });
 
   it('posts a Hyperliquid order id without a transaction hash', async () => {
@@ -1691,11 +1675,7 @@ describe('SocialPostComposerView', () => {
       },
     };
 
-    renderWithProvider(
-      <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-        <SocialPostComposerView />
-      </ToastContext.Provider>,
-    );
+    renderWithProvider(<SocialPostComposerView />);
 
     fireEvent.changeText(
       screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),

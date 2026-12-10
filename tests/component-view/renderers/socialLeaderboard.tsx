@@ -6,7 +6,6 @@
  * - renderTopTradersViewWithRoutes – leaderboard + extra registered routes (use for navigation assertions)
  * - renderTopTradersViewWithProps – leaderboard with host-owned props (pinned type, V1 chrome)
  * - renderHomeTopTradersSection – homepage "Top traders" carousel inside a measurable homepage viewport
- * - renderSettingsTopTradersSection – privacy toggle in SecuritySettings
  * - renderSocialMarkersBottomSheet – trades behind a tapped chart avatar marker
  */
 
@@ -29,8 +28,10 @@ import Routes from '../../../app/constants/navigation/Routes';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import type { ReduxStore } from '../../../app/core/redux/types';
 import TopTradersView from '../../../app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import SettingsTopTradersSection from '../../../app/components/Views/Settings/SecuritySettings/Sections/TopTradersSection';
+import {
+  SOCIAL_ONBOARDING_AB_KEY,
+  SocialOnboardingVariant,
+} from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding/abTestConfig';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import TopTradersSection from '../../../app/components/Views/Homepage/Sections/TopTraders/TopTradersSection';
 import {
@@ -40,9 +41,11 @@ import {
 } from '../../../app/components/Views/Homepage/context/HomepageScrollContext';
 import {
   initialStateSocialLeaderboard,
+  makeVersionFlag,
   type SocialLeaderboardPresetOptions,
 } from '../presets/socialLeaderboard';
 import SocialProfileOnboardingView from '../../../app/components/Views/SocialLeaderboard/ProfileOnboarding';
+import ProfileGateSheet from '../../../app/components/Views/SocialLeaderboard/ProfileGateSheet';
 import MyProfileView from '../../../app/components/Views/SocialLeaderboard/MyProfileView/MyProfileView';
 import SocialV1View from '../../../app/components/Views/SocialLeaderboard/SocialV1View';
 import TraderProfileView from '../../../app/components/Views/SocialLeaderboard/TraderProfileView';
@@ -57,6 +60,10 @@ import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance'
 import SocialMarkersBottomSheet, {
   type SocialMarkersBottomSheetParams,
 } from '../../../app/components/UI/Charts/socialMarkers/SocialMarkersBottomSheet';
+import {
+  SOCIAL_V1_AB_KEY,
+  SocialV1Variant,
+} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 
 type TopTradersViewProps = React.ComponentProps<typeof TopTradersView>;
@@ -297,6 +304,31 @@ export function stubHomepageSectionMeasurement(): jest.SpyInstance {
 
 const HOMEPAGE_SECTION_ROUTE = 'HomepageTopTradersSection';
 
+/**
+ * Points `ReduxService.store` at the store a view test rendered. Code that
+ * runs outside React (a resumed action, `navigateToSocialLeaderboard`) reads
+ * the app store through `ReduxService`, so it must see the same state as the
+ * rendered tree.
+ *
+ * @returns A function that puts back the store that was current before. Call
+ * it from `afterEach` so later suites on the same Jest worker do not read this
+ * test's store.
+ */
+export function bindReduxServiceToStore(store: unknown): () => void {
+  let previousStore: ReduxStore | undefined;
+  try {
+    previousStore = ReduxService.store;
+  } catch {
+    previousStore = undefined;
+  }
+  ReduxService.store = store as ReduxStore;
+  return () => {
+    if (previousStore) {
+      ReduxService.store = previousStore;
+    }
+  };
+}
+
 let restoreHomeTopTradersReduxStore: (() => void) | undefined;
 
 /**
@@ -353,18 +385,10 @@ export function renderHomeTopTradersSection(
     { state },
   );
   restoreHomeTopTradersSectionStore();
-  let previousStore: ReduxStore | undefined;
-  try {
-    previousStore = ReduxService.store;
-  } catch {
-    previousStore = undefined;
-  }
-  ReduxService.store = result.store as unknown as ReduxStore;
+  const restoreStore = bindReduxServiceToStore(result.store);
   restoreHomeTopTradersReduxStore = () => {
     restoreHomeTopTradersReduxStore = undefined;
-    if (previousStore) {
-      ReduxService.store = previousStore;
-    }
+    restoreStore();
   };
   return result;
 }
@@ -453,12 +477,38 @@ export function renderSocialProfileOnboarding(
   options: {
     includeSecondEvmAccount?: boolean;
     initialParams?: Record<string, unknown>;
+    /** Puts the user in the TSA-1925 treatment, which skips the intro. */
+    skipIntro?: boolean;
+    /** Puts the user in a specific TSA-1925 variant. Wins over `skipIntro`. */
+    variant?: SocialOnboardingVariant;
+    /** Turns Social V1 on, so the screen reports its Social analytics events. */
+    trackSocialAnalytics?: boolean;
+    /** Whether PNA25 is acknowledged. Defaults to `true`; `false` shows the sentence. */
+    pna25Acknowledged?: boolean;
   } = {},
 ) {
-  const state = createStateFixture()
+  let builder = createStateFixture()
     .withMinimalAccounts()
     .withMinimalKeyringController()
     .withMinimalMainnetNetwork()
+    .withOverrides({
+      legalNotices: { isPna25Acknowledged: options.pna25Acknowledged ?? true },
+    });
+  const onboardingVariant =
+    options.variant ??
+    (options.skipIntro ? SocialOnboardingVariant.Treatment : undefined);
+  if (onboardingVariant) {
+    builder = builder.withRemoteFeatureFlags({
+      [SOCIAL_ONBOARDING_AB_KEY]: onboardingVariant,
+    });
+  }
+  if (options.trackSocialAnalytics) {
+    builder = builder.withRemoteFeatureFlags({
+      aiSocialLeaderboardEnabled: makeVersionFlag(true),
+      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    });
+  }
+  const state = builder
     .withOverrides({
       engine: {
         backgroundState: {
@@ -552,9 +602,40 @@ export function renderSocialProfileOnboarding(
   );
 }
 
-// ---------------------------------------------------------------------------
-// Settings TopTradersSection – privacy opt-in/out toggle
-// ---------------------------------------------------------------------------
+/**
+ * Renders the TSA-1925 Variant B gate sheet as a screen, with the tapped
+ * action in `initialParams`. Registers `extraRoutes` for navigation assertions.
+ * Social V1 is on, so the sheet reports its Social analytics events.
+ */
+export function renderProfileGateSheet(
+  initialParams: { trigger: string; targetUsername?: string },
+  extraRoutes: { name: string; Component?: React.ComponentType<object> }[] = [],
+  options: { pna25Acknowledged?: boolean } = {},
+) {
+  const state = createStateFixture()
+    .withMinimalAccounts()
+    .withMinimalKeyringController()
+    .withMinimalMainnetNetwork()
+    .withRemoteFeatureFlags({
+      [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
+      aiSocialLeaderboardEnabled: makeVersionFlag(true),
+      [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+    })
+    .withOverrides({
+      legalNotices: {
+        isPna25Acknowledged: options.pna25Acknowledged ?? true,
+      },
+    })
+    .build();
+
+  return renderScreenWithRoutes(
+    ProfileGateSheet,
+    { name: Routes.SOCIAL.PROFILE_GATE_SHEET },
+    extraRoutes,
+    { state },
+    initialParams,
+  );
+}
 
 /**
  * Renders Social V1 with extra routes so copy-trade navigation can be
@@ -580,13 +661,6 @@ export function renderSocialV1ViewWithRoutes(
   );
 }
 
-/**
- * Renders the Security & Privacy `TopTradersSection` toggle in isolation.
- *
- * The component reads feature flags and `settings.showAccountOnLeaderboard`
- * from Redux, and calls Engine.controllerMessenger for opt-in/opt-out.
- * No external API mock is required; the default Engine mock is sufficient.
- */
 export const gifPickerSheetHarness = {
   onSelect: jest.fn(),
   onClose: jest.fn(),
@@ -661,20 +735,5 @@ export function renderSocialMarkersBottomSheet(
       ...extraRoutes,
     ],
     { state: builder.build() },
-  );
-}
-
-export function renderSettingsTopTradersSection(
-  options: RenderSocialLeaderboardOptions = {},
-) {
-  const { presetOptions, overrides } = options;
-  const builder = initialStateSocialLeaderboard(presetOptions);
-  if (overrides) builder.withOverrides(overrides);
-  const state = builder.build();
-
-  return renderComponentViewScreen(
-    SettingsTopTradersSection as unknown as React.ComponentType,
-    { name: 'SettingsTopTradersSection' },
-    { state },
   );
 }

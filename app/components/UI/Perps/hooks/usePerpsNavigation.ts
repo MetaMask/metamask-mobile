@@ -5,7 +5,10 @@ import { AnimationDuration } from '@metamask/design-tokens';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import Routes from '../../../../constants/navigation/Routes';
-import type { PerpsNavigationParamList } from '../types/navigation';
+import type {
+  PerpsEventSource,
+  PerpsNavigationParamList,
+} from '../types/navigation';
 import {
   PERPS_CONSTANTS,
   PERPS_EVENT_PROPERTY,
@@ -48,6 +51,29 @@ import {
 } from '../utils/perpsModeSwitch';
 
 /**
+ * The parts of a navigation object needed to walk up the navigator tree.
+ * `getState()` may return undefined when the navigator is not mounted
+ * (see `AppNavigationProp`), so it is typed that way here.
+ */
+interface RouteLookupNavigation {
+  getState(): { routeNames?: readonly string[] } | undefined;
+  getParent(id?: string): RouteLookupNavigation | undefined;
+}
+
+/** Whether `routeName` is registered in this navigator or one above it. */
+function canReachRoute(
+  navigation: RouteLookupNavigation,
+  routeName: string,
+): boolean {
+  let current: RouteLookupNavigation | undefined = navigation;
+  while (current) {
+    if (current.getState()?.routeNames?.includes(routeName)) return true;
+    current = current.getParent();
+  }
+  return false;
+}
+
+/**
  * Navigation handler result interface
  */
 export interface PerpsNavigationHandlers {
@@ -78,7 +104,16 @@ export interface PerpsNavigationHandlers {
   navigateToMarketListFromHeader: (
     params?: PerpsNavigationParamList['PerpsMarketListView'],
   ) => void;
-  navigateToOrder: (params: PerpsNavigationParamList['PerpsOrder']) => void;
+  navigateToOrder: (
+    params: PerpsNavigationParamList['PerpsOrder'],
+    options?: {
+      /**
+       * Called once the order screen opened (`true`) or the order could not
+       * be prepared (`false`, after the error toast).
+       */
+      onSettled?: (opened: boolean) => void;
+    },
+  ) => void;
   navigateToTutorial: (
     params?: PerpsNavigationParamList['PerpsTutorial'],
   ) => void;
@@ -89,7 +124,7 @@ export interface PerpsNavigationHandlers {
   ) => void;
   navigateToClosePosition: (
     position: Position,
-    source?: string,
+    source?: PerpsEventSource,
     entry?: {
       buttonClicked?: string;
       buttonLocation?: string;
@@ -135,18 +170,11 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
 
   // Main app navigation handlers
   const navigateToWallet = useCallback(() => {
-    navigation.navigate(Routes.WALLET.HOME, {
-      screen: Routes.WALLET.TAB_STACK_FLOW,
-      params: {
-        screen: Routes.WALLET_VIEW,
-      },
-    });
+    navigation.navigate(Routes.WALLET.HOME);
   }, [navigation]);
 
   const navigateToBrowser = useCallback(() => {
-    navigation.navigate(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-    });
+    navigation.navigate(Routes.BROWSER.HOME);
   }, [navigation]);
 
   const navigateToActions = useCallback(() => {
@@ -278,8 +306,11 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { track } = usePerpsEventTracking();
 
-  const navigateToOrder = useCallback(
-    (params: PerpsNavigationParamList['PerpsOrder']) => {
+  const navigateToOrder = useCallback<
+    PerpsNavigationHandlers['navigateToOrder']
+  >(
+    (params, options) => {
+      const onSettled = options?.onSettled;
       const useBottomSheet = Boolean(params.useBottomSheet);
       const orderProvider = params.providerId ?? activeProvider;
       const handleOrderError = (error: unknown) => {
@@ -302,7 +333,17 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       };
       // Lighter has no deposit-with-order route; it trades from its own balance.
       if (orderProvider === PROVIDER_CONFIG.LighterProvider) {
-        navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
+        // The order screen only lives in the Perps stack, which is not above
+        // the transparent Perps modal stack (e.g. the modify sheet from Social).
+        if (canReachRoute(navigation, Routes.PERPS.BALANCE_ORDER)) {
+          navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
+        } else {
+          navigation.navigate(Routes.PERPS.ROOT, {
+            screen: Routes.PERPS.BALANCE_ORDER,
+            params,
+          });
+        }
+        onSettled?.(true);
         return;
       }
       const depositProvider = resolveDepositOrderProvider(activeProvider);
@@ -358,12 +399,14 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
               ? false
               : CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
           });
+          onSettled?.(true);
         })
         .catch((error: unknown) => {
           if (useBottomSheet) {
             failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
           }
           handleOrderError(error);
+          onSettled?.(false);
         });
     },
     [
@@ -403,7 +446,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   const navigateToClosePosition = useCallback(
     (
       position: Position,
-      source?: string,
+      source?: PerpsEventSource,
       entry?: {
         buttonClicked?: string;
         buttonLocation?: string;
