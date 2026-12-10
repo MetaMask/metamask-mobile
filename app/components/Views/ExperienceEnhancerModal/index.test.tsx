@@ -61,7 +61,7 @@ describe('ExperienceEnhancerModal', () => {
       (selector: (state: unknown) => unknown) => selector({}),
     );
     updateMarketingOptInStatusMock.mockResolvedValue(undefined);
-    loggerErrorSpy = jest.spyOn(Logger, 'error').mockResolvedValue(undefined);
+    loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation(jest.fn());
     mockIsEnabled.mockReturnValue(true);
   });
 

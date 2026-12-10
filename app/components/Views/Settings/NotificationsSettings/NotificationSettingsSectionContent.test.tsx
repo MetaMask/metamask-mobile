@@ -844,7 +844,7 @@ describe('NotificationSettingsSectionContent', () => {
       const syncError = new Error('sync failed');
       const loggerErrorSpy = jest
         .spyOn(Logger, 'error')
-        .mockResolvedValue(undefined);
+        .mockImplementation(jest.fn());
       jest
         .mocked(OAuthService.updateMarketingOptInStatus)
         .mockRejectedValueOnce(syncError);

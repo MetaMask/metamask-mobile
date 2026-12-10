@@ -76,7 +76,7 @@ describe('useEnableMarketingConsent', () => {
     jest
       .mocked(OAuthService.updateMarketingOptInStatus)
       .mockResolvedValue(undefined);
-    loggerErrorSpy = jest.spyOn(Logger, 'error').mockResolvedValue(undefined);
+    loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation(jest.fn());
   });
 
   afterEach(() => {
