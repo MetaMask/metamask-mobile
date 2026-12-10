@@ -19,7 +19,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
-  useEpicHuntPacks: () => ({ data: [], isPending: true }),
+  useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
 describe('CollectiblesHomeScreen', () => {

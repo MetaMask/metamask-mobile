@@ -3,7 +3,7 @@ import type { PackCatalogue } from '#app/components/UI/Collectibles/services/cli
 import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { useEpicHuntPacks } from '#app/components/UI/Collectibles/hooks/useEpicHuntPacks';
 
-let mockResult: { data?: PackCatalogue; isPending: boolean };
+let mockResult: { data?: PackCatalogue; isLoading: boolean };
 const mockUsePackTypes = jest.fn();
 
 jest.mock(
@@ -33,7 +33,7 @@ const catalogue: PackCatalogue = {
 
 describe('useEpicHuntPacks', () => {
   beforeEach(() => {
-    mockResult = { data: catalogue, isPending: false };
+    mockResult = { data: catalogue, isLoading: false };
   });
 
   it('keys each pack by its API pack type', () => {
@@ -81,7 +81,7 @@ describe('useEpicHuntPacks', () => {
           { ...item, pack: { ...item.pack, packType: 'high' } },
         ],
       },
-      isPending: false,
+      isLoading: false,
     };
     const { result } = renderHook(() => useEpicHuntPacks());
 
@@ -100,7 +100,7 @@ describe('useEpicHuntPacks', () => {
           pack: { ...item.pack, packType: `pack-${index}` },
         })),
       },
-      isPending: false,
+      isLoading: false,
     };
     const { result } = renderHook(() => useEpicHuntPacks());
 
@@ -118,15 +118,22 @@ describe('useEpicHuntPacks', () => {
   ])('skips a pack %s', (_label, overrides) => {
     mockResult = {
       data: { ...catalogue, items: [{ ...item, ...overrides }] },
-      isPending: false,
+      isLoading: false,
     };
     const { result } = renderHook(() => useEpicHuntPacks());
 
     expect(result.current.data).toEqual([]);
   });
 
+  it('is not loading while the catalogue read is off', () => {
+    mockResult = { data: undefined, isLoading: false };
+    const { result } = renderHook(() => useEpicHuntPacks());
+
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('shows no packs without a catalogue', () => {
-    mockResult = { data: undefined, isPending: false };
+    mockResult = { data: undefined, isLoading: false };
     const { result } = renderHook(() => useEpicHuntPacks());
 
     expect(result.current.data).toEqual([]);
