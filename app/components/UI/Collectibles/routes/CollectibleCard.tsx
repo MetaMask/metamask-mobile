@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
@@ -23,7 +26,9 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
+import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { useBoolean } from '../../../hooks/useBoolean';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
@@ -38,15 +43,13 @@ import {
 } from '../routeNames';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { SoldBalancePill, SoldCardFooter } from '../components/SoldCard';
 
-export function RevealedCard() {
+export function CollectibleCard() {
   const { style } = useTailwind();
   const { params } =
     useRoute<
-      RouteProp<
-        CollectiblesStackParamList,
-        typeof collectiblesRoutes.revealedCard
-      >
+      RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.card>
     >();
   const navigation = useNavigation();
   const { formatCurrency } = useFormatters();
@@ -55,6 +58,12 @@ export function RevealedCard() {
   const card: Omit<ApiCard, 'external_id'> | undefined =
     params && 'mockPurchase' in params ? mockRevealedCard : data;
   const isLoading = !card && isEnabled && isFetching;
+  const { value: isSold, setTrue: setSold } = useBoolean();
+  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
+    true,
+    safeAreaTop,
+  );
   const handleShare = useShareCard(
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
   );
@@ -83,22 +92,33 @@ export function RevealedCard() {
   const openBuyback = () => {
     if (!amount || !isOfferActive()) return;
 
-    Alert.alert(
-      strings('collectibles.revealed_card.buyback_placeholder_title'),
-      strings('collectibles.revealed_card.buyback_placeholder_message'),
-    );
+    // Buyback will be implemented here
+    setSold();
   };
 
   return (
     <SafeAreaView
+      edges={['bottom', 'left', 'right']}
       style={style('flex-1 bg-background-default')}
-      testID={collectiblesTestIds.revealedCard}
+      testID={
+        isSold ? collectiblesTestIds.soldCard : collectiblesTestIds.revealedCard
+      }
     >
       <HeaderStandardGlass
-        isFloating={false}
-        backdrop="none"
+        onLayout={onHeaderLayout}
+        includesTopInset
+        title={isSold ? <SoldBalancePill /> : undefined}
+        onClose={isSold ? () => navigation.goBack() : undefined}
+        closeButtonProps={
+          isSold
+            ? {
+                accessibilityLabel: strings('navigation.close'),
+                testID: collectiblesTestIds.soldCardClose,
+              }
+            : undefined
+        }
         endAccessory={
-          card ? (
+          card && !isSold ? (
             <CapsuleGlass className="justify-center">
               <ButtonIcon
                 iconName={IconName.Share}
@@ -112,10 +132,15 @@ export function RevealedCard() {
           ) : undefined
         }
       />
-      <ScrollView contentContainerStyle={style('grow justify-center px-4')}>
-        {isLoading && <CardDetailsSkeleton />}
+      <ScrollView
+        contentContainerStyle={[
+          style('grow px-4'),
+          { paddingTop: headerInset },
+        ]}
+      >
+        {card && <CardDetails card={card} isSold={isSold} />}
 
-        {card && <CardDetails card={card} />}
+        {isLoading && <CardDetailsSkeleton />}
 
         {!card && !isLoading && (
           <View
@@ -151,7 +176,9 @@ export function RevealedCard() {
       </ScrollView>
 
       <View className="gap-3 px-4 pb-4 pt-7">
-        {isLoading ? (
+        {card && isSold ? (
+          <SoldCardFooter card={card} />
+        ) : isLoading ? (
           <>
             <Skeleton className="h-12 w-full rounded-full" />
             <Skeleton className="h-12 w-full rounded-full" />
