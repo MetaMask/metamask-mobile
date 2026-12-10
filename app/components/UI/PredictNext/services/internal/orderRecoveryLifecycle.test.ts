@@ -179,6 +179,57 @@ describe('order recovery lifecycle', () => {
     lifecycle.dispose();
   });
 
+  it('stays suspended instead of throwing when an eligibility check throws', async () => {
+    let appChanged: (state: AppStateStatus) => void = () => undefined;
+    let networkChanged: (state: NetInfoState) => void = () => undefined;
+    const service = {
+      resumeRecovery: jest.fn().mockResolvedValue(undefined),
+      suspendRecovery: jest.fn(),
+      getRecoveryGeneration: (): number => 0,
+    };
+    const bind = (): (() => void) =>
+      bindOrderRecoveryLifecycle({
+        service,
+        isUnlocked: () => true,
+        isSignedIn: () => true,
+        isEnabled: () => {
+          throw new TypeError(
+            "Cannot read property 'remoteFeatureFlags' of undefined",
+          );
+        },
+        getIdentityScope: jest.fn().mockResolvedValue('canonical-user-one'),
+        subscribeSession: () => jest.fn(),
+        appState: {
+          currentState: 'active',
+          addEventListener: jest.fn((_event, listener) => {
+            appChanged = listener;
+            return { remove: jest.fn() };
+          }),
+        },
+        network: {
+          addEventListener: jest.fn((listener) => {
+            networkChanged = listener;
+            return jest.fn();
+          }),
+        },
+      });
+
+    const dispose = bind();
+
+    expect(() => appChanged('background')).not.toThrow();
+    expect(() => appChanged('active')).not.toThrow();
+    expect(() =>
+      networkChanged({
+        isConnected: false,
+        isInternetReachable: false,
+      } as NetInfoState),
+    ).not.toThrow();
+    await settle();
+    expect(service.resumeRecovery).not.toHaveBeenCalled();
+    expect(service.suspendRecovery).toHaveBeenCalledTimes(4);
+    dispose();
+  });
+
   it('does not perform recovery while signed out, disabled or destroyed', async () => {
     const lifecycle = setup();
     await settle();

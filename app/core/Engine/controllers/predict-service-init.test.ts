@@ -239,6 +239,48 @@ describe('Predict service initialization', () => {
     controller.destroy();
   });
 
+  it('initializes an unlocked, signed-in Order service before Redux holds controller state', () => {
+    const rootMessenger = new Messenger<
+      MockAnyNamespace,
+      PredictOrderServiceActions,
+      PredictOrderServiceEvents
+    >({ namespace: MOCK_ANY_NAMESPACE });
+    const controllerMessenger: PredictOrderServiceMessenger = new Messenger({
+      namespace: 'PredictOrderService',
+      parent: rootMessenger,
+    });
+    const call = jest.fn((action: string) => {
+      if (action === 'KeyringController:getState') return { isUnlocked: true };
+      if (action === 'AuthenticationController:getState')
+        return { isSignedIn: true };
+      return undefined;
+    });
+    const request = {
+      ...buildMessengerClientInitRequestMock(
+        rootMessenger as unknown as RootExtendedMessenger,
+      ),
+      controllerMessenger,
+      initMessenger: {
+        call,
+        subscribe: jest.fn(),
+        unsubscribe: jest.fn(),
+      } as never,
+      getState: jest.fn(() => ({
+        settings: { basicFunctionalityEnabled: true },
+        engine: { backgroundState: {} },
+      })) as never,
+    };
+
+    const { controller } = predictOrderServiceInit(request);
+    const onAppStateChange = jest
+      .mocked(AppState.addEventListener)
+      .mock.calls.at(-1)?.[1];
+
+    expect(onAppStateChange).toBeDefined();
+    expect(() => onAppStateChange?.('active')).not.toThrow();
+    controller.destroy();
+  });
+
   it('registers the deposit actions on the Engine root messenger', async () => {
     const rootMessenger = new Messenger<
       MockAnyNamespace,

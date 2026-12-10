@@ -38,13 +38,22 @@ export const bindOrderRecoveryLifecycle = ({
   let destroyed = false;
   let online = true;
   let active = appState.currentState === 'active';
-  const eligible = () =>
-    !destroyed &&
-    active &&
-    online &&
-    isUnlocked() &&
-    isSignedIn() &&
-    isEnabled();
+  const eligible = (): boolean => {
+    try {
+      return (
+        !destroyed &&
+        active &&
+        online &&
+        isUnlocked() &&
+        isSignedIn() &&
+        isEnabled()
+      );
+    } catch {
+      // Runs from AppState and NetInfo listeners, where a throw is a fatal
+      // JS error. Recovery stays suspended until a check succeeds.
+      return false;
+    }
+  };
   const resume = () => {
     const captured = ++generation;
     if (!eligible()) {
