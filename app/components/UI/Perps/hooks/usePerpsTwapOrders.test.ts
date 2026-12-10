@@ -455,6 +455,39 @@ describe('usePerpsTwapOrders', () => {
     expect(result.current.twapOrders).toStrictEqual([refreshedOrder]);
   });
 
+  it('clears old schedules and ignores an outstanding read on a provider reset', async () => {
+    let resolveRead: (orders: TwapOrder[]) => void = () => undefined;
+    const read = new Promise<TwapOrder[]>((resolve) => {
+      resolveRead = resolve;
+    });
+    mockController.getTwapOrders.mockReturnValueOnce(read);
+    const { result } = renderHook(() =>
+      usePerpsTwapOrders({ enableLiveUpdates: true, skipInitialFetch: true }),
+    );
+    const [stream] = mockController.subscribeToTwapOrders.mock.calls[0];
+    const old = buildTwapOrder();
+    act(() => stream.callback([old]));
+    expect(result.current.twapOrders).toStrictEqual([old]);
+    let refresh: Promise<void> | undefined;
+    act(() => {
+      refresh = result.current.refresh();
+    });
+    expect(mockController.getTwapOrders).toHaveBeenCalledTimes(1);
+
+    act(() => stream.onReset?.());
+    expect(result.current.twapOrders).toStrictEqual([]);
+    await act(async () => {
+      resolveRead([old]);
+      await refresh;
+    });
+    expect(result.current.twapOrders).toStrictEqual([]);
+    expect(result.current.isLoading).toBe(true);
+    const next = buildTwapOrder({ orderId: 'new' });
+    act(() => stream.callback([next]));
+    expect(result.current.twapOrders).toStrictEqual([next]);
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it('retains a streamed order when a later REST read omits it', async () => {
     // Arrange
     const streamed = buildTwapOrder({ orderId: 'streamed' });

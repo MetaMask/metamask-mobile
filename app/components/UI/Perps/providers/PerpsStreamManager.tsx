@@ -846,17 +846,6 @@ abstract class StreamChannel<T> {
     // End any first-data trace still open, so clearing the cache before first
     // data doesn't leave a span running until the 5-minute auto-clean.
     this.endOpenFirstDataTrace();
-    // This ensures no timers are orphaned during the disconnect/reconnect cycle
-    this.subscribers.forEach((subscriber) => {
-      // Clear any pending updates and timers
-      if (subscriber.timer) {
-        clearTimeout(subscriber.timer);
-        subscriber.timer = undefined;
-      }
-      subscriber.pendingUpdate = undefined;
-      subscriber.hasReceivedFirstFreshUpdate = false;
-    });
-
     // Disconnect the old WebSocket subscription to stop receiving old account data
     if (this.wsSubscription) {
       this.disconnect();
@@ -872,16 +861,22 @@ abstract class StreamChannel<T> {
     this.cache.clear();
     this.#lifecycle?.onClear?.();
 
-    // Notify subscribers with cleared data to trigger loading state
-    // Using getClearedData() ensures type safety while maintaining loading semantics
-    this.subscribers.forEach((subscriber) => {
-      // Send cleared data to indicate "no data yet" (loading state)
+    this.notifyClearedSubscribers();
+  }
+
+  protected notifyClearedSubscribers(): void {
+    this.deliveryRevision += 1;
+    this.lastDeliveredAt = null;
+    for (const subscriber of this.subscribers.values()) {
+      if (subscriber.timer) {
+        clearTimeout(subscriber.timer);
+        subscriber.timer = undefined;
+      }
+      subscriber.pendingUpdate = undefined;
+      subscriber.hasReceivedFirstFreshUpdate = false;
       subscriber.callback(this.getClearedData());
       subscriber.onDelivery?.('cleared');
-    });
-
-    // If we have active subscribers, they'll trigger reconnect in their next render
-    // The connect() call will create a new WebSocket with the new account
+    }
   }
 
   protected abstract getClearedData(): T;
@@ -2005,6 +2000,13 @@ class AccountStreamChannel extends StreamChannel<AccountState | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToAccount({
+      onReset: () => {
+        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
+        // Keep the subscription, but never replay the old venue or preload.
+        this.cache.set('account', null);
+        this.aggregateMetadata = null;
+        this.notifyClearedSubscribers();
+      },
       callback: (
         account: AccountState | null,
         aggregate?: AccountAggregateMetadata,

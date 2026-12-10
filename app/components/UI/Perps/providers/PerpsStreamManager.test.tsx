@@ -7187,6 +7187,27 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
       );
     });
 
+    it('clears account data immediately on provider reset, including throttled deliveries', () => {
+      const callback = jest.fn();
+      testStreamManager.account.subscribe({ callback, throttleMs: 1000 });
+      const [source] = mockSubscribeToAccount.mock.calls[0];
+      const account = { totalBalance: '100', unrealizedPnl: '0' };
+      const metadata = {
+        status: 'complete',
+        availableProviders: ['hyperliquid'],
+        pendingProviders: [],
+        unavailableProviders: [],
+      };
+      source.callback(account, metadata);
+      source.callback({ ...account, totalBalance: '99' }, metadata);
+      source.onReset?.();
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getAggregateMetadata()).toBeNull();
+      jest.advanceTimersByTime(1000);
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getSnapshot()).toBeNull();
+    });
+
     it('exposes per-venue states from providerStates', () => {
       const accountCallback = jest.fn();
       mockSubscribeToAccount.mockImplementation(({ callback }) => {
