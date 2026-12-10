@@ -37,12 +37,22 @@ describe('usePerpsStoredDismissal', () => {
   });
 
   it('stays hidden without a re-show period, however old the dismissal', async () => {
-    mockGetItem.mockResolvedValue('1');
+    mockGetItem.mockResolvedValue(String(NOW - 365 * 24 * 60 * 60 * 1000));
 
     const { result } = renderHook(() => usePerpsStoredDismissal(STORAGE_KEY));
 
-    await waitFor(() => expect(mockGetItem).toHaveBeenCalled());
+    await act(async () => {
+      await mockGetItem.mock.results[0].value;
+    });
     expect(result.current.isDismissed).toBe(true);
+  });
+
+  it('shows when the stored value is not a dismissal time', async () => {
+    mockGetItem.mockResolvedValue('true');
+
+    const { result } = renderHook(() => usePerpsStoredDismissal(STORAGE_KEY));
+
+    await waitFor(() => expect(result.current.isDismissed).toBe(false));
   });
 
   it('shows again once the re-show period has passed', async () => {

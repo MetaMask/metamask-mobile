@@ -53,7 +53,9 @@ describe('useOtherExchangePositionBannerDismissal', () => {
       useOtherExchangePositionBannerDismissal(params),
     );
 
-    await waitFor(() => expect(mockGetItem).toHaveBeenCalled());
+    await act(async () => {
+      await mockGetItem.mock.results[0].value;
+    });
     expect(result.current.isDismissed).toBe(true);
   });
 
