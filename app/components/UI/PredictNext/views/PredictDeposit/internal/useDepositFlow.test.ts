@@ -128,7 +128,7 @@ describe('useDepositFlow', () => {
   });
 
   describe('hasSubmittedTransfer', () => {
-    it('returns true for submitted, confirmed, committed pending, and session transfers, and false for unapproved or failed ones', () => {
+    it('treats an uncertain direct failure as dispatched but not a proven direct revert', () => {
       const deposit = makeDeposit();
       const { result } = renderHookWithProvider(
         () =>
@@ -160,6 +160,18 @@ describe('useDepositFlow', () => {
 
       Engine.context.TransactionController.state.transactions = [
         makeTx({ status: TransactionStatus.failed, hash: TX_HASH }),
+      ];
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
+
+      Engine.context.TransactionController.state.transactions = [
+        makeTx({
+          status: TransactionStatus.failed,
+          hash: TX_HASH,
+          error: {
+            name: 'OnChainFailureError',
+            message: 'Transaction failed on-chain',
+          },
+        }),
       ];
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(false);
 

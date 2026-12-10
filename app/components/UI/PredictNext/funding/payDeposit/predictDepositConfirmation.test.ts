@@ -29,6 +29,7 @@ import {
   confirmPredictDepositSubmit,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
+  usePredictDepositMinimumUsd,
 } from './predictDepositConfirmation';
 import {
   addPayDepositTestSession as addSession,
@@ -614,6 +615,25 @@ describe('usePredictDepositConfirmation', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('gives amount alerts the same unrounded session minimum as Continue', () => {
+    addSession({
+      amountPolicy: {
+        minimumAmount: '2.125',
+        amountCurrency: 'USD',
+        amountDecimals: 3,
+      },
+    });
+    const { result } = renderHookWithProvider(() => ({
+      minimum: usePredictDepositMinimumUsd(transaction),
+      unrelated: usePredictDepositMinimumUsd(tokenTransfer),
+    }));
+
+    expect(result.current).toStrictEqual({
+      minimum: 2.125,
+      unrelated: undefined,
+    });
   });
 
   it.each([

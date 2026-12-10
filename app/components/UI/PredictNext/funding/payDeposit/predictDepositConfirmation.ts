@@ -317,6 +317,16 @@ export type PredictDepositConfirmation =
 /** `setTimeout` fires at once for a longer delay. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
+/** Reads the tracked deposit's catalog minimum without starting a plan timer. */
+export function usePredictDepositMinimumUsd(
+  transactionMeta: TransactionMeta | undefined,
+): number | undefined {
+  return useSyncExternalStore(subscribePayDepositSessions, () => {
+    const session = findDepositSession(transactionMeta);
+    return session ? payDepositMinimumUsd(session.amountPolicy) : undefined;
+  });
+}
+
 /**
  * What the deposit screen needs from the deposit: whether the Funding Wallet
  * may deposit, the minimum amount, the token it delivers, and whether the

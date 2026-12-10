@@ -218,7 +218,11 @@ export const readPayableDeposit = async (
     now: deps.now(),
   });
   return check.ok &&
-    !hasDepositDispatch(deps.getTransactions?.() ?? [], latest.operationId)
+    !hasDepositDispatch(
+      deps.getTransactions?.() ?? [],
+      latest.operationId,
+      latest.chainId,
+    )
     ? { deposit: latest, plan: check.plan }
     : undefined;
 };
@@ -315,7 +319,11 @@ async function prepareTransfer(
     }
     await run.ensureOpen(latest);
     if (
-      hasDepositDispatch(deps.getTransactions?.() ?? [], latest.operationId)
+      hasDepositDispatch(
+        deps.getTransactions?.() ?? [],
+        latest.operationId,
+        latest.chainId,
+      )
     ) {
       await readForContinue(run, latest.operationId).catch(() => undefined);
       throw new PayDepositContinueError('in_progress');
@@ -433,6 +441,7 @@ function buildContinueRun(
           !hasDepositDispatch(
             deps.getTransactions?.() ?? [],
             deposit.operationId,
+            deposit.chainId,
           ),
       });
     } catch (error) {
@@ -474,18 +483,16 @@ function canReplacePlan(
   if (deposit.next?.kind !== 'wallet_transfer') {
     return false;
   }
+  if (!isSameUsdAmount(deposit.amount, run.amount)) {
+    const previous = run.session.deposit;
+    return (
+      previous?.operationId === deposit.operationId &&
+      isSameUsdAmount(previous.amount, deposit.amount) &&
+      isSameUsdAmount(deposit.next.amount, deposit.amount)
+    );
+  }
   const checked = checkDepositPlan(deposit, run.expectation());
-  return (
-    !checked.ok &&
-    ((checked.reason === 'expiry' &&
-      isSameUsdAmount(deposit.amount, run.amount)) ||
-      (checked.reason === 'amount' &&
-        deposit.actions === undefined &&
-        deposit.serverTime === undefined &&
-        run.session.deposit?.operationId === deposit.operationId &&
-        isSameUsdAmount(run.session.deposit.amount, deposit.amount) &&
-        !isSameUsdAmount(deposit.amount, run.amount)))
-  );
+  return !checked.ok && checked.reason === 'expiry';
 }
 
 async function readForContinue(
@@ -564,7 +571,7 @@ async function acceptPlan(
     clientOperation: undefined,
   });
   const transactions = deps.getTransactions?.() ?? [];
-  if (hasDepositDispatch(transactions, deposit.operationId)) {
+  if (hasDepositDispatch(transactions, deposit.operationId, deposit.chainId)) {
     throw new PayDepositContinueError('in_progress');
   }
   if (deposit.next?.kind !== 'wallet_transfer') {

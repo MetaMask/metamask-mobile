@@ -212,7 +212,11 @@ export const cancelQuietly = async (
       !isCancellableDeposit(latest) ||
       (latest.actions !== undefined && !deps.getTransactions) ||
       beforeCancel?.(latest) === false ||
-      hasDepositDispatch(deps.getTransactions?.() ?? [], operationId)
+      hasDepositDispatch(
+        deps.getTransactions?.() ?? [],
+        operationId,
+        latest.chainId,
+      )
     ) {
       return false;
     }
@@ -221,7 +225,11 @@ export const cancelQuietly = async (
       cancelled?.operationId === operationId &&
       cancelled.status === 'cancelled' &&
       cancelled.txHash === null &&
-      !hasDepositDispatch(deps.getTransactions?.() ?? [], operationId)
+      !hasDepositDispatch(
+        deps.getTransactions?.() ?? [],
+        operationId,
+        latest.chainId,
+      )
     ) {
       return true;
     }
@@ -379,7 +387,11 @@ export const payDeposit = async (
   if (!isCommittedExistingTransfer(existing)) {
     if (
       !isResumableDepositPlan(deposit) ||
-      hasDepositDispatch(deps.getTransactions?.() ?? [], deposit.operationId)
+      hasDepositDispatch(
+        deps.getTransactions?.() ?? [],
+        deposit.operationId,
+        deposit.chainId,
+      )
     ) {
       return { kind: 'in_progress', deposit };
     }
@@ -624,7 +636,13 @@ export const continueDeposit = async (
         isSameUsdAmount(fresh.amount, deposit.amount),
     ))
   ) {
-    if (hasDepositDispatch(deps.getTransactions(), latest.operationId)) {
+    if (
+      hasDepositDispatch(
+        deps.getTransactions(),
+        latest.operationId,
+        latest.chainId,
+      )
+    ) {
       const observed = await readExactDeposit(
         deps.funding,
         latest.operationId,

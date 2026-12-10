@@ -895,6 +895,7 @@ describe('PredictDepositScreen', () => {
   });
 
   it('uses the catalog minimum and request precision on the keypad', async () => {
+    mockFunding({});
     configurePredictNextCatalog({
       ...KALSHI_STATIC_VENUE_CATALOG,
       environment: 'production',

@@ -106,6 +106,8 @@ A Kalshi deposit paid through MetaMask Pay (PRED-1622) runs on the shared custom
 
 The keypad and Pay Continue use the catalog's optional `funding.deposit` USD minimum and request precision. Invalid or missing hints fall back to $1 and two decimals. These are input hints: the create endpoint and signing profile still decide what can be signed. USDC still settles at six decimals.
 
+Pay amount alerts should read `usePredictDepositMinimumUsd(transactionMeta)` rather than a fixed floor. Compare the unrounded amount and display the full minimum (up to six decimal places); rounding `$2.125` to `$2.13` would show a different threshold from Continue.
+
 Continue reads a known operation by its exact ID. Only an ambiguous create without an operation ID can replay a client key. While `address_pending` is resumable, Continue polls within its address-read budget; a stale request, an unknown reason, or a transfer in progress does not start a new operation. A closed plan can be replaced at most once per Continue after a fresh cancellable response, no persisted wallet dispatch for `predict-deposit:<operationId>`, and a confirmed cancel. A lost or raced cancel is followed by a read of that exact operation and no replacement on that tap. The wallet check runs again immediately before replacement. Older replies without lifecycle hints still use status and next-step checks.
 
 Confirmations keeps no `predictKalshiDeposit` checks in the shared custom amount code. `info-root` routes the transaction to `PredictNextDepositInfo`, which sets the deposit's behaviour on `CustomAmountInfo` through props:

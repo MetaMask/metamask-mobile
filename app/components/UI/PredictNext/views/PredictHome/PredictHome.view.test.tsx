@@ -3285,14 +3285,25 @@ describe('PredictHome', () => {
         PredictDepositScreenTestIds.IN_PROGRESS_ALERT,
         strings('predict_next.deposit.unavailable'),
       ],
+      [
+        'failed detail read',
+        'pending' as const,
+        PredictDepositScreenTestIds.IN_PROGRESS_LOADING,
+        strings('predict_next.deposit.in_progress.checking_availability'),
+      ],
     ])(
       'shows %s reason and disables Continue while keeping Cancel enabled on the open sheet',
-      async (_label, catalogState, statusTestId, expectedCopy) => {
+      async (label, catalogState, statusTestId, expectedCopy) => {
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
         const baseImplementation = messengerCall.getMockImplementation();
         messengerCall.mockImplementation(
           (action: string, ...args: unknown[]) => {
+            if (action === 'PredictFundingService:getDeposit') {
+              return label === 'failed detail read'
+                ? Promise.reject(new Error('detail unavailable'))
+                : Promise.resolve(awaitingTransferDeposit);
+            }
             if (action === 'PredictFundingService:cancelDeposit') {
               return Promise.resolve({
                 ...awaitingTransferDeposit,
@@ -3328,12 +3339,32 @@ describe('PredictHome', () => {
           );
         });
 
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictFundingService:cancelDeposit',
+        const detailRead = [
+          'PredictFundingService:getDeposit',
           'kalshi',
           awaitingTransferDeposit.operationId,
+        ];
+        expect(
+          messengerCall.mock.calls.filter(
+            ([action]) =>
+              action === 'PredictFundingService:getDeposit' ||
+              action === 'PredictFundingService:cancelDeposit',
+          ),
+        ).toEqual(
+          label === 'failed detail read'
+            ? [detailRead, detailRead]
+            : [
+                detailRead,
+                [
+                  'PredictFundingService:cancelDeposit',
+                  'kalshi',
+                  awaitingTransferDeposit.operationId,
+                ],
+              ],
         );
-        await waitForDepositSheetClosed(view);
+        if (label !== 'failed detail read') {
+          await waitForDepositSheetClosed(view);
+        }
       },
     );
 

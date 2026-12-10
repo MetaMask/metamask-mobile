@@ -767,11 +767,89 @@ describe('PredictFundingService deposit resume across service restart', () => {
     },
   );
 
-  it.each([TransactionStatus.rejected, TransactionStatus.failed] as const)(
-    'cancels the deposit on restart without reporting a transfer when the wallet transaction is %s',
-    async (txStatus) => {
+  const revertedDirectTx = {
+    status: TransactionStatus.failed,
+    hash: TX_HASH,
+    rawTx: '0x1234',
+    error: {
+      name: 'OnChainFailureError',
+      message: 'Transaction failed on-chain',
+    },
+  } satisfies Partial<TransactionMeta>;
+
+  it.each<{
+    reason: string;
+    tx: Partial<TransactionMeta>;
+    cancels: boolean;
+    other?: Partial<TransactionMeta>;
+  }>([
+    {
+      reason: 'rejected before signing',
+      tx: { status: TransactionStatus.rejected, hash: undefined },
+      cancels: true,
+    },
+    {
+      reason: 'failed before signing',
+      tx: { status: TransactionStatus.failed, hash: undefined },
+      cancels: true,
+    },
+    {
+      reason: 'a persisted direct revert',
+      tx: revertedDirectTx,
+      cancels: true,
+    },
+    {
+      reason: 'a local publish failure',
+      tx: { ...revertedDirectTx, error: { name: 'Error', message: 'offline' } },
+      cancels: false,
+    },
+    {
+      reason: 'a dropped direct transfer',
+      tx: { ...revertedDirectTx, status: TransactionStatus.dropped },
+      cancels: false,
+    },
+    {
+      reason: 'a revert marker on another chain',
+      tx: { ...revertedDirectTx, chainId: '0x1' },
+      cancels: false,
+    },
+    {
+      reason: 'a failed Pay parent with a missing leg',
+      tx: {
+        ...revertedDirectTx,
+        type: TransactionType.predictKalshiDeposit,
+        requiredTransactionIds: ['missing-leg'],
+      },
+      cancels: false,
+    },
+    {
+      reason: 'a direct revert and another uncertain attempt',
+      tx: revertedDirectTx,
+      other: {
+        ...revertedDirectTx,
+        error: { name: 'Error', message: 'offline' },
+        txParams: { to: '0x1234' },
+      },
+      cancels: false,
+    },
+  ])(
+    'reconciles $reason on restart without reporting a transfer',
+    async ({ tx, cancels, other }) => {
       let depositState: unknown = awaitingTransfer;
       const nowMs = Date.parse(awaitingTransfer.createdAt) + 5_000;
+      const persistedWalletRows: TransactionMeta[] = JSON.parse(
+        JSON.stringify([
+          makeDepositTransferTx(awaitingTransfer, { time: nowMs, ...tx }),
+          ...(other
+            ? [
+                makeDepositTransferTx(awaitingTransfer, {
+                  id: 'other-attempt',
+                  ...other,
+                }),
+              ]
+            : []),
+        ]),
+      );
       const harness = createPredictNextIntegrationHarness(
         routePredictApi({
           [DEPOSITS_PATH]: () => ({
@@ -798,30 +876,26 @@ describe('PredictFundingService deposit resume across service restart', () => {
         messenger,
         funding: harness.adapter.funding,
         venueId: harness.adapter.venueId,
-        getTransactions: () => [
-          makeDepositTransferTx(awaitingTransfer, {
-            id: `tx-${txStatus}`,
-            status: txStatus,
-            time: nowMs,
-            hash: undefined,
-          }),
-        ],
+        getTransactions: () => persistedWalletRows,
         now: () => nowMs,
       });
       services.push(service);
 
       await service.resumeDeposits();
 
-      expect(callsTo(harness, CANCEL_PATH)).toHaveLength(1);
+      expect(callsTo(harness, DEPOSIT_PATH)).toHaveLength(
+        cancels || other ? 1 : 0,
+      );
+      expect(callsTo(harness, CANCEL_PATH)).toHaveLength(cancels ? 1 : 0);
       expect(callsTo(harness, TRANSFER_PATH)).toHaveLength(0);
       expect(service.getDepositStatus(KALSHI_VENUE_ID)?.status).toBe(
-        'cancelled',
+        cancels ? 'cancelled' : 'awaiting_transfer',
       );
       expect(
         publishSpy.mock.calls.filter(
           ([event]) => event === 'PredictFundingService:depositResolved',
         ),
-      ).toHaveLength(1);
+      ).toHaveLength(cancels ? 1 : 0);
     },
   );
 

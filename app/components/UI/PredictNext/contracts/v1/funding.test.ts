@@ -243,6 +243,10 @@ const DEPOSIT_FIXTURES = [
 ] as const;
 
 describe('parsePredictDepositOperation', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it.each(DEPOSIT_FIXTURES)(
     'parses the %s fixture',
     (_name, fixture, status, nextKind) => {
@@ -311,7 +315,7 @@ describe('parsePredictDepositOperation', () => {
   });
 
   it('keeps an unknown wait reason distinct from a legacy response and anchors server time on receipt', () => {
-    const receivedAt = jest.spyOn(Date, 'now').mockReturnValueOnce(12345);
+    jest.spyOn(Date, 'now').mockReturnValueOnce(12345);
     const serverTime = transferReported.createdAt;
     const actions = { cancellable: true, resumable: false };
 
@@ -328,7 +332,6 @@ describe('parsePredictDepositOperation', () => {
       serverTime,
       receivedAt: 12345,
     });
-    receivedAt.mockRestore();
     expect(parsePredictDepositOperation(transferReported).next).toEqual({
       kind: 'wait',
     });

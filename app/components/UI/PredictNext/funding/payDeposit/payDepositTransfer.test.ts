@@ -240,7 +240,7 @@ describe('preparePayDepositTransfer', () => {
     });
 
     await expectFailure(
-      preparePayDepositTransfer(TRANSACTION_ID, '2.124', deps),
+      preparePayDepositTransfer(TRANSACTION_ID, '2.12', deps),
       'minimum',
     );
     await expectFailure(
@@ -430,27 +430,107 @@ describe('preparePayDepositTransfer', () => {
     },
   );
 
-  it('cancels the earlier deposit and creates a new one when the amount changes', async () => {
-    const { deps, funding } = setup();
-    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
-    funding.prepareDeposit.mockResolvedValueOnce(
-      awaitingTransfer({ amount: '30.00', operationId: SECOND_OPERATION_ID }),
-    );
+  it.each([false, true])(
+    'replaces the earlier deposit for an amount edit (hints: %s)',
+    async (hinted) => {
+      const { deps, funding } = setup();
+      const deposit = {
+        ...awaitingTransfer(),
+        ...(hinted && { actions: { cancellable: true, resumable: true } }),
+      };
+      funding.prepareDeposit.mockResolvedValueOnce(deposit);
+      funding.getDeposit.mockResolvedValue(deposit);
+      await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+      funding.prepareDeposit.mockResolvedValueOnce(
+        awaitingTransfer({ amount: '30.00', operationId: SECOND_OPERATION_ID }),
+      );
 
-    await preparePayDepositTransfer(TRANSACTION_ID, '30', deps);
+      await preparePayDepositTransfer(TRANSACTION_ID, '30', deps);
 
-    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
-    expect(funding.prepareDeposit).toHaveBeenLastCalledWith({
-      amount: '30.00',
-      clientOperationId: 'client-operation-2',
-    });
-    expect(deps.writeTransfer).toHaveBeenLastCalledWith({
-      transactionId: TRANSACTION_ID,
-      data: encodeUsdcTransfer(DEPOSIT_ADDRESS, '30.00' as PredictAmount),
-      requestId: depositTransferRequestId(SECOND_OPERATION_ID),
-      canWrite: expect.any(Function),
-    });
-  });
+      expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+      expect(funding.prepareDeposit).toHaveBeenLastCalledWith({
+        amount: '30.00',
+        clientOperationId: 'client-operation-2',
+      });
+      const reads = funding.getDeposit.mock.invocationCallOrder;
+      expect(funding.getDeposit.mock.calls).toEqual([
+        [OPERATION_ID],
+        [OPERATION_ID],
+      ]);
+      expect(reads[1]).toBeLessThan(
+        funding.cancelDeposit.mock.invocationCallOrder[0],
+      );
+      expect(funding.cancelDeposit.mock.invocationCallOrder[0]).toBeLessThan(
+        funding.prepareDeposit.mock.invocationCallOrder[1],
+      );
+      expect(deps.writeTransfer).toHaveBeenLastCalledWith({
+        transactionId: TRANSACTION_ID,
+        data: encodeUsdcTransfer(DEPOSIT_ADDRESS, '30.00' as PredictAmount),
+        requestId: depositTransferRequestId(SECOND_OPERATION_ID),
+        canWrite: expect.any(Function),
+      });
+    },
+  );
+
+  it.each([
+    'uncertain cancel',
+    'other approval',
+    'dispatch',
+    'not cancellable',
+    'wrong operation',
+  ])(
+    'does not replace a hinted deposit on amount edit after %s',
+    async (blocker) => {
+      const { deps, funding } = setup();
+      const deposit = {
+        ...awaitingTransfer(),
+        actions: { cancellable: true, resumable: true },
+      };
+      funding.prepareDeposit.mockResolvedValueOnce(deposit);
+      await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+      funding.getDeposit.mockResolvedValue(
+        blocker === 'wrong operation'
+          ? { ...deposit, operationId: SECOND_OPERATION_ID }
+          : {
+              ...deposit,
+              actions: {
+                cancellable: blocker !== 'not cancellable',
+                resumable: true,
+              },
+            },
+      );
+      if (blocker === 'uncertain cancel') {
+        funding.cancelDeposit.mockRejectedValueOnce(new Error('offline'));
+      } else if (blocker === 'other approval' || blocker === 'dispatch') {
+        deps.getTransactions = () => [
+          makeTransaction({
+            id: 'other-transaction',
+            status:
+              blocker === 'dispatch'
+                ? TransactionStatus.signed
+                : TransactionStatus.unapproved,
+          }),
+        ];
+      }
+
+      await expect(
+        preparePayDepositTransfer(TRANSACTION_ID, '30', deps),
+      ).rejects.toBeInstanceOf(PayDepositContinueError);
+
+      expect(funding.prepareDeposit).toHaveBeenCalledTimes(1);
+      expect(deps.writeTransfer).toHaveBeenCalledTimes(1);
+      expect(funding.cancelDeposit).toHaveBeenCalledTimes(
+        blocker === 'uncertain cancel' ? 1 : 0,
+      );
+      if (blocker === 'uncertain cancel') {
+        expect(funding.getDeposit.mock.calls).toEqual([
+          [OPERATION_ID],
+          [OPERATION_ID],
+          [OPERATION_ID],
+        ]);
+      }
+    },
+  );
 
   it('cancels a plan with two minutes or less left and creates a new deposit', async () => {
     const { deps, funding } = setup();
