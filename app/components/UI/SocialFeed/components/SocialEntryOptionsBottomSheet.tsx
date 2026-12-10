@@ -47,12 +47,19 @@ export { SocialEntryReportReason };
 export interface SocialEntryOptionsTarget extends SocialModerationTarget {
   /** Feed data needed to share a published post or its underlying position. */
   post?: SocialV1FeedPost;
+  /**
+   * Set `false` to hide Share post and Copy link, e.g. on the single-post page
+   * the link already leads to. Defaults to showing them.
+   */
+  allowShare?: boolean;
 }
 
 export interface SocialEntryOptionsBottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
   post?: SocialV1FeedPost;
+  /** Whether Share post and Copy link are offered. Defaults to true. */
+  allowShare?: boolean;
   /** Whether the post can be reported: only a post with a comment can. */
   canReport?: boolean;
   /** Whether the post author can be blocked. */
@@ -81,6 +88,7 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
   onReport,
   onHidePost,
   onBlockUser,
+  allowShare = true,
   canReport = true,
   canBlockUser = true,
 }) => {
@@ -110,7 +118,12 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
 
   const handleShare = (): void => {
     setShareAction('share');
-    share();
+    // Stay open with the spinner until the native share sheet is requested.
+    share(() => {
+      if (mounted.current) {
+        onClose();
+      }
+    });
   };
   const handleCopyLink = (): void => {
     setShareAction('copy');
@@ -202,7 +215,7 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
               />
             ) : (
               <Box className="pb-4">
-                {canShare ? (
+                {canShare && allowShare ? (
                   <>
                     <ActionListItem
                       iconName={IconName.Share}
@@ -387,6 +400,7 @@ const SocialEntryOptionsHost: React.FC<{
         isOpen={target !== null}
         onClose={onClose}
         post={target?.post}
+        allowShare={target?.allowShare}
         canReport={Boolean(target?.commentId) && canModerateAuthor}
         canBlockUser={canModerateAuthor}
         onHidePost={handleHidePost}
@@ -463,6 +477,7 @@ export const useSocialEntryOptions = (
         isOpen={localOpen}
         onClose={closeLocal}
         post={target.post}
+        allowShare={target.allowShare}
         canReport={Boolean(target.commentId) && canModerateAuthor}
         canBlockUser={canModerateAuthor}
         onHidePost={() => hidePost(target, hideLocally)}

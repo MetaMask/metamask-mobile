@@ -99,7 +99,7 @@ describe('SocialPostPage', () => {
     await screen.findByText(THESIS);
     expect(screen.getAllByText(/^Copy trade/)).toHaveLength(1);
     expect(screen.getByText('Copy trade · PEPE')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Share post')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Share post')).not.toBeOnTheScreen();
     expect(messenger).toHaveBeenCalledWith(
       'SocialService:fetchFeedItemByCommentId',
       { commentId: COMMENT_ID },

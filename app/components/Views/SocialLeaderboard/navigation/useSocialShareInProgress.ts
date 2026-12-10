@@ -22,7 +22,7 @@ export const useSocialShareInProgress = () => {
     [],
   );
 
-  const runShare = useCallback((share: () => Promise<void>) => {
+  const runShare = useCallback((share: () => Promise<unknown>) => {
     if (inProgress.current) {
       return;
     }

@@ -36,7 +36,8 @@ export interface UseSocialPostShareOptions {
 }
 
 export interface UseSocialPostShareResult {
-  share: () => void;
+  /** `onOpened` runs only once the native share sheet has been requested. */
+  share: (onOpened?: () => void) => void;
   isSharing: boolean;
   canShare: boolean;
   canCopyLink: boolean;
@@ -137,43 +138,52 @@ export const useSocialPostShare = ({
     [post, source, trackInteraction],
   );
 
-  const share = useCallback(() => {
-    if (!canShare || !post) {
-      return;
-    }
-    const { commentId, item, position } = post;
-    const { id: traderId, username } = item.author;
-    const onShared = (): void =>
-      trackShare(SocialEvent.ShareDestination.EXTERNAL);
-    if (commentId) {
-      runShare(async () =>
-        shareSocialPost(
-          commentId,
-          traderId,
-          onShared,
-          buildSocialPostOpenGraph({
-            traderName: username,
-            text: item.comment,
-          }),
-          buildPostCard(post),
-        ),
-      );
-    } else if (position?.positionId) {
-      const { positionId } = position;
-      runShare(async () =>
-        shareSocialTraderPosition(
-          positionId,
-          traderId,
-          onShared,
-          buildSocialPositionOpenGraph({
-            traderName: username,
-            assetSymbol: item.asset.symbol,
-          }),
-          buildPostCard(post),
-        ),
-      );
-    }
-  }, [canShare, post, runShare, trackShare]);
+  const share = useCallback(
+    (onOpened?: () => void) => {
+      if (!canShare || !post) {
+        return;
+      }
+      const { commentId, item, position } = post;
+      const { id: traderId, username } = item.author;
+      const onShared = (): void =>
+        trackShare(SocialEvent.ShareDestination.EXTERNAL);
+      if (commentId) {
+        runShare(async () => {
+          const opened = await shareSocialPost(
+            commentId,
+            traderId,
+            onShared,
+            buildSocialPostOpenGraph({
+              traderName: username,
+              text: item.comment,
+            }),
+            buildPostCard(post),
+          );
+          if (opened) {
+            onOpened?.();
+          }
+        });
+      } else if (position?.positionId) {
+        const { positionId } = position;
+        runShare(async () => {
+          const opened = await shareSocialTraderPosition(
+            positionId,
+            traderId,
+            onShared,
+            buildSocialPositionOpenGraph({
+              traderName: username,
+              assetSymbol: item.asset.symbol,
+            }),
+            buildPostCard(post),
+          );
+          if (opened) {
+            onOpened?.();
+          }
+        });
+      }
+    },
+    [canShare, post, runShare, trackShare],
+  );
 
   const copyLink = useCallback(
     (onCopied?: () => void) => {

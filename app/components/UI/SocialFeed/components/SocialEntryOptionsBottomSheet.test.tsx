@@ -112,6 +112,7 @@ interface EntryProps {
   authorId?: string;
   commentId?: string;
   post?: SocialV1FeedPost;
+  allowShare?: boolean;
 }
 
 /** A feed row: renders nothing once hidden, like the real rows. */
@@ -120,6 +121,7 @@ const Entry = ({
   authorId = 'author-1',
   commentId,
   post,
+  allowShare,
 }: EntryProps) => {
   const { open, sheet, isHidden } = useSocialEntryOptions({
     postId,
@@ -127,6 +129,7 @@ const Entry = ({
     authorHandle: 'alice',
     commentId,
     post,
+    allowShare,
   });
   if (isHidden) {
     return null;
@@ -212,8 +215,21 @@ describe('sharing from post options', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(copySocialPostLink).mockResolvedValue(true);
-    jest.mocked(shareSocialPost).mockResolvedValue(undefined);
-    jest.mocked(shareSocialTraderPosition).mockResolvedValue(undefined);
+    jest.mocked(shareSocialPost).mockResolvedValue(true);
+    jest.mocked(shareSocialTraderPosition).mockResolvedValue(true);
+  });
+
+  it('keeps the sheet open when the native share sheet did not open', async () => {
+    jest.mocked(shareSocialPost).mockResolvedValueOnce(false);
+    renderPostOptions(buildPost());
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST);
+    });
+
+    expect(
+      screen.getByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.SHEET),
+    ).toBeOnTheScreen();
   });
 
   it('shares a published post and tracks only a completed native share', async () => {
@@ -231,6 +247,9 @@ describe('sharing from post options', () => {
       expect.objectContaining({ title: post.item.comment }),
       expect.any(Function),
     );
+    expect(
+      screen.queryByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.SHEET),
+    ).not.toBeOnTheScreen();
     expect(mockTrackInteraction).not.toHaveBeenCalled();
     jest.mocked(shareSocialPost).mock.calls[0][2]?.();
     expect(mockTrackInteraction).toHaveBeenCalledWith({
@@ -241,6 +260,32 @@ describe('sharing from post options', () => {
       post_id: 'comment-1',
       author_trader_id: 'author-1',
     });
+  });
+
+  it('hides Share post and Copy link when sharing is not allowed', () => {
+    renderWithProvider(
+      <SocialEntryOptionsProvider>
+        <Entry
+          postId="post-1"
+          commentId="comment-1"
+          allowShare={false}
+          post={buildPost()}
+        />
+      </SocialEntryOptionsProvider>,
+    );
+    openOptionsFor('post-1');
+
+    expect(
+      screen.queryByTestId(
+        SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST,
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.REPORT),
+    ).toBeOnTheScreen();
   });
 
   it('confirms and tracks a copied post link', async () => {

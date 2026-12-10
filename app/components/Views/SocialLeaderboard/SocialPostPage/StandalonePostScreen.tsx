@@ -10,9 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Box,
   Button,
-  ButtonIcon,
+  ButtonSize,
   ButtonVariant,
-  IconName,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -42,9 +41,7 @@ import {
   useSocialScreenAnalytics,
   useTrackSocialActionBlocked,
 } from '../analytics/useSocialV1Analytics';
-import ShareButtonSpinner from '../components/ShareButtonSpinner';
 import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
-import { useSocialPostShare } from '../hooks/useSocialPostShare';
 import { useSpotCopyTradeQuickBuy } from '../hooks/useSpotCopyTradeQuickBuy';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
 import { useSocialTermsGate } from '../terms/useSocialTermsGate';
@@ -118,22 +115,36 @@ const LoadedPost: React.FC<{
           post={post}
           onAuthorPress={viewProfile}
           showCopyTrade={false}
+          allowShare={false}
           gifVisible={showGif}
         />
-        <Box className="gap-2 border-t border-muted p-4">
-          <Text variant={TextVariant.BodyMd}>
+        <Box className="flex-row items-center justify-between gap-3 border-t border-muted p-4">
+          <Text
+            variant={TextVariant.HeadingSm}
+            className="flex-1"
+            numberOfLines={1}
+          >
             {strings('social_leaderboard.post_page.more_from', {
               author: item.author.username,
             })}
           </Text>
-          <Button variant={ButtonVariant.Secondary} onPress={viewProfile}>
+          <Button
+            variant={ButtonVariant.Secondary}
+            size={ButtonSize.Md}
+            onPress={viewProfile}
+          >
             {strings('social_leaderboard.post_page.view_profile')}
           </Button>
         </Box>
       </ScrollView>
       {canCopy && (
-        <Box className="border-t border-muted p-4">
-          <Button variant={ButtonVariant.Primary} onPress={copyTrade}>
+        <Box className="border-t border-muted px-4 pb-4 pt-3">
+          <Button
+            variant={ButtonVariant.Primary}
+            size={ButtonSize.Lg}
+            isFullWidth
+            onPress={copyTrade}
+          >
             {strings('social_leaderboard.post_page.copy_trade', {
               token: item.asset.symbol,
             })}
@@ -173,10 +184,6 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
   const unavailable =
     isUnavailable || authorIsBlocked || blockedCommentIds.has(commentId);
   const visiblePost = unavailable || isCheckingBlocks ? undefined : post;
-  const { share, canShare, isSharing } = useSocialPostShare({
-    post: visiblePost,
-    source: SocialEvent.Source.DEEPLINK,
-  });
   const unavailableAuthorId =
     unavailable && hasProfileBlocks && !authorIsBlocked && isOnline
       ? traderId
@@ -222,19 +229,6 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
         includesTopInset
         title={strings('social_leaderboard.post_page.title')}
         onBack={goBack}
-        endAccessory={
-          isSharing ? (
-            <ShareButtonSpinner />
-          ) : canShare ? (
-            <ButtonIcon
-              iconName={IconName.Share}
-              onPress={share}
-              accessibilityLabel={strings(
-                'social_leaderboard.entry_options.share_post',
-              )}
-            />
-          ) : undefined
-        }
       />
       {visiblePost ? (
         <LoadedPost

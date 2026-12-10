@@ -511,30 +511,30 @@ const shareLink = async (
   openGraph: SocialLinkOpenGraph | undefined,
   onShared?: () => void,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> => {
-  await deliverSocialShareLink(
+): Promise<boolean> =>
+  deliverSocialShareLink(
     routeUrl,
     openGraph,
     (url) => openShareSheet(toShareContent(url, Platform.OS), onShared),
     buildOgImageRequest,
   );
-};
 
 /**
  * Opens the native share sheet with the configured link type for the profile.
  * Pass `buildOgImageRequest` to use a server-rendered card as the preview
  * image instead of the brand image on `openGraph`.
  *
- * Resolves once the share sheet opens, or when the share ends without one
- * (a newer share replaced it, or it failed). Never rejects. Use it to show
- * progress while the card renders and the link is created.
+ * Resolves `true` once the native share sheet has been requested, or `false`
+ * when the share ended without one (a newer share replaced it, or it failed).
+ * Never rejects. Use it to show progress while the card renders and the link
+ * is created.
  */
 export const shareSocialProfile = (
   traderId: string,
   onShared?: () => void,
   openGraph?: SocialLinkOpenGraph,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> =>
+): Promise<boolean> =>
   shareLink(
     buildSocialTraderDeeplink(traderId),
     openGraph,
@@ -547,8 +547,8 @@ export const shareSocialProfile = (
  * Pass `buildOgImageRequest` to use a server-rendered card as the preview
  * image instead of the brand image on `openGraph`.
  *
- * Resolves once the share sheet opens, or when the share ends without one.
- * Never rejects. See {@link shareSocialProfile}.
+ * Resolves `true` once the native share sheet has been requested, or `false`
+ * when the share ended without one. Never rejects. See {@link shareSocialProfile}.
  */
 export const shareSocialTraderPosition = (
   positionId: string,
@@ -556,7 +556,7 @@ export const shareSocialTraderPosition = (
   onShared?: () => void,
   openGraph?: SocialLinkOpenGraph,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> =>
+): Promise<boolean> =>
   shareLink(
     buildSocialTraderPositionDeeplink(positionId, traderId),
     openGraph,
@@ -571,7 +571,7 @@ export const shareSocialPost = async (
   onShared?: () => void,
   openGraph?: SocialLinkOpenGraph,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> =>
+): Promise<boolean> =>
   shareLink(
     buildSocialPostDeeplink(commentId, traderId),
     openGraph,
