@@ -79,7 +79,7 @@ import {
 } from '@metamask/analytics-controller';
 import { MarketingConsentSyncService } from '@metamask/marketing-consent-sync-service';
 import { configureStore } from '@reduxjs/toolkit';
-import createSagaMiddleware, { type Task } from 'redux-saga';
+import createSagaMiddleware from 'redux-saga';
 import type { Reducer } from 'redux';
 
 import { getMarketingConsentSyncServiceMessenger } from '../../../../app/core/Engine/messengers/marketing-consent-sync-service-messenger';
@@ -93,9 +93,6 @@ import engineReducer, {
 import securityReducer, {
   initialState as securityInitialState,
 } from '../../../../app/reducers/security';
-import onboardingReducer, {
-  type OnboardingState,
-} from '../../../../app/reducers/onboarding';
 import { SecuritySettingsState } from '../../../../app/actions/security/state';
 import type { AnalyticsHelper } from '../../../../app/util/analytics/analytics';
 
@@ -103,8 +100,6 @@ type WatchMarketingAttributionOnConsentChange =
   (typeof import('../../../../app/store/sagas/marketingAttribution'))['watchMarketingAttributionOnConsentChange'];
 type WatchMarketingAttributionOnControllerConsent =
   (typeof import('../../../../app/store/sagas/marketingAttribution'))['watchMarketingAttributionOnControllerConsent'];
-type BackfillSocialLoginMarketingConsentSaga =
-  (typeof import('../../../../app/store/sagas/backfillSocialLoginMarketingConsent'))['backfillSocialLoginMarketingConsentSaga'];
 
 type MarketingConsentHarnessRootMessenger = Messenger<
   MockAnyNamespace,
@@ -200,7 +195,6 @@ export interface MarketingConsentStoreState {
   engine: { backgroundState: Record<string, unknown> };
   security: SecuritySettingsState;
   attribution: AttributionState;
-  onboarding: OnboardingState;
 }
 
 export interface MarketingConsentStore {
@@ -229,8 +223,6 @@ export interface MarketingConsentHarness {
   /** The real app analytics entry point, bound to this build. */
   analytics: AnalyticsHelper;
   store: MarketingConsentStore;
-  /** Runs the production social-login consent backfill saga. */
-  startBackfillSaga: () => Task;
   waitFor: (condition: () => boolean, timeoutMs?: number) => Promise<void>;
   mocks: {
     platformAdapter: PlatformAdapterMocks;
@@ -337,7 +329,6 @@ export async function buildMarketingConsentHarness(
     engine: engineReducer,
     security: securityReducer,
     attribution: attributionReducer,
-    onboarding: onboardingReducer,
   } as unknown as Record<string, Reducer>;
   const reduxStore = configureStore({
     reducer: reducerMap,
@@ -368,20 +359,16 @@ export async function buildMarketingConsentHarness(
   let freshAnalytics!: AnalyticsHelper;
   let consentWatcher!: WatchMarketingAttributionOnConsentChange;
   let controllerConsentWatcher!: WatchMarketingAttributionOnControllerConsent;
-  let backfillSaga!: BackfillSocialLoginMarketingConsentSaga;
 
   await jest.isolateModulesAsync(async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const analyticsModule = require('../../../../app/util/analytics/analytics');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const consentSagaModule = require('../../../../app/store/sagas/marketingAttribution');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const backfillSagaModule = require('../../../../app/store/sagas/backfillSocialLoginMarketingConsent');
     freshAnalytics = analyticsModule.analytics;
     consentWatcher = consentSagaModule.watchMarketingAttributionOnConsentChange;
     controllerConsentWatcher =
       consentSagaModule.watchMarketingAttributionOnControllerConsent;
-    backfillSaga = backfillSagaModule.backfillSocialLoginMarketingConsentSaga;
   });
 
   mockStoreHolder.store = reduxStore as unknown as MarketingConsentStore;
@@ -410,7 +397,6 @@ export async function buildMarketingConsentHarness(
     rootMessenger,
     analytics: freshAnalytics,
     store: reduxStore as unknown as MarketingConsentStore,
-    startBackfillSaga: () => sagaMiddleware.run(backfillSaga),
     waitFor,
     mocks: {
       platformAdapter,

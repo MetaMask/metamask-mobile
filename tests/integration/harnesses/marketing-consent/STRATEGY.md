@@ -22,10 +22,9 @@ network/storage boundaries mocked.
   production messenger layout (`getMarketingConsentSyncServiceMessenger`);
   the app `analytics` entry point and its queue manager; the
   `marketingAttribution` sagas (`watchMarketingAttributionOnConsentChange` +
-  `watchMarketingAttributionOnControllerConsent`) with the social-login
-  `backfillSocialLoginMarketingConsentSaga`; and the real `security` /
-  `engine` / `attribution` / `onboarding` reducers with Engine → Redux state
-  sync (`updateBgState`).
+  `watchMarketingAttributionOnControllerConsent`); and the real `security` /
+  `engine` / `attribution` reducers with Engine → Redux state sync
+  (`updateBgState`).
 - **Mocked boundaries** — `platformAdapter` (Segment/Braze HTTP),
   `AuthenticatedUserStorageService` messenger actions,
   `AuthenticationController:getState`, `KeyringController:getState`, and the
@@ -45,7 +44,6 @@ reconciliation directly.
 | Production messenger layout (`AnalyticsController` + `MarketingConsentSyncService` on root messenger)  | ✓ real            | ✓ real                             |
 | `app/util/analytics/analytics.ts` (queue manager + consent mapping)                                    | ✓ real            | ✗ (the singleton is unit-covered)  |
 | `marketingAttribution` sagas (`watchMarketingAttributionOnConsentChange` + controller-consent watcher) | ✓ real            | ✗                                  |
-| `backfillSocialLoginMarketingConsentSaga` + `onboarding` reducer                                       | ✓ real            | ✗                                  |
 | Real Redux reducers (`security`, `engine`, `attribution`) + real selectors                             | ✓ real            | ✓ real (security slice)            |
 | Engine → Redux state sync (`updateBgState` mechanism)                                                  | ✓ real            | ✓ real                             |
 | `platformAdapter` (Segment/Braze HTTP)                                                                 | mocked            | mocked                             |

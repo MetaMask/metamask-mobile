@@ -14,9 +14,6 @@ import {
 } from '@metamask/analytics-controller';
 
 import { setDataCollectionForMarketing } from '../../../../app/actions/security';
-import { setPendingSocialLoginMarketingConsentBackfill } from '../../../../app/actions/onboarding';
-import { logIn } from '../../../../app/actions/user';
-import { AuthConnection } from '../../../../app/core/OAuthService/OAuthInterface';
 import { saveAttribution } from '../../../../app/core/redux/slices/attribution';
 import { UserProfileProperty } from '../../../../app/util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import {
@@ -166,59 +163,6 @@ describe('Marketing consent — integration', () => {
           }),
         }),
       );
-    });
-  });
-
-  describe('social-login consent backfill saga', () => {
-    it('skips the consent identify while MetaMetrics is opted out and still clears the pending backfill', async () => {
-      // Arrange
-      // The preference is preloaded without a controller copy so the backfill
-      // saga runs against MetaMetrics still opted out.
-      const harness = await buildMarketingConsentHarness({
-        persistedSecurityState: { dataCollectionForMarketing: true },
-      });
-      harness.store.dispatch(
-        setPendingSocialLoginMarketingConsentBackfill(AuthConnection.Google),
-      );
-
-      // Act
-      harness.startBackfillSaga();
-      harness.store.dispatch(logIn());
-
-      // Assert — the backfill settles and no consent payload was emitted
-      await harness.waitFor(
-        () =>
-          harness.store.getState().onboarding
-            .pendingSocialLoginMarketingConsentBackfill === null,
-      );
-      expect(harness.mocks.platformAdapter.identify).not.toHaveBeenCalled();
-      expect(harness.mocks.platformAdapter.track).not.toHaveBeenCalled();
-    });
-
-    it('backfills the consent trait and preference event through the real chain while MetaMetrics is on', async () => {
-      // Arrange
-      const harness = await buildMarketingConsentHarness({
-        persistedSecurityState: { dataCollectionForMarketing: true },
-      });
-      await harness.analytics.optIn();
-      harness.store.dispatch(
-        setPendingSocialLoginMarketingConsentBackfill(AuthConnection.Google),
-      );
-
-      // Act
-      harness.startBackfillSaga();
-      harness.store.dispatch(logIn());
-
-      // Assert
-      await harness.waitFor(
-        () => harness.mocks.platformAdapter.identify.mock.calls.length > 0,
-      );
-      expect(harness.mocks.platformAdapter.identify).toHaveBeenCalledWith(
-        HARNESS_ANALYTICS_ID,
-        hasMarketingConsentTrait,
-        expect.anything(),
-      );
-      expect(harness.mocks.platformAdapter.track).toHaveBeenCalled();
     });
   });
 

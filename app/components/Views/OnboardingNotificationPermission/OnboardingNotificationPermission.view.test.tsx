@@ -5,7 +5,6 @@ import notifee, { AuthorizationStatus } from '@notifee/react-native';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import Engine from '../../../core/Engine';
-import OAuthService from '../../../core/OAuthService/OAuthService';
 import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../constants/storage';
 import storageWrapper from '../../../store/storage-wrapper';
 import Logger from '../../../util/Logger';
@@ -116,51 +115,40 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
   ])(
     'enables existing OS permission only after explicit consent when marketing is $label',
     async ({ hasMarketingConsent, isSocialLogin }) => {
-      const updateMarketingOptInStatus = jest.spyOn(
-        OAuthService,
-        'updateMarketingOptInStatus',
+      const view = renderOnboardingNotificationPermission({
+        hasMarketingConsent,
+        isSocialLogin,
+      });
+      const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
+      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
+      expect(
+        Engine.context.NotificationServicesController
+          .enableMetamaskNotifications,
+      ).not.toHaveBeenCalled();
+
+      await act(async () => {
+        fireEvent.press(enable);
+        fireEvent.press(enable);
+      });
+
+      await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
+      expect(
+        Engine.context.NotificationServicesController
+          .enableMetamaskNotifications,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        Engine.context.NotificationServicesController
+          .enableMetamaskNotifications,
+      ).toHaveBeenCalledWith({
+        hasMarketingConsent,
+        productAnnouncementEnabled: hasMarketingConsent,
+        registerPushNotifications: true,
+      });
+      expect(view.store.getState().security.dataCollectionForMarketing).toBe(
+        hasMarketingConsent,
       );
-      try {
-        const view = renderOnboardingNotificationPermission({
-          hasMarketingConsent,
-          isSocialLogin,
-        });
-        const enable = await view.findByTestId(IDs.ENABLE_BUTTON);
-        expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBeNull();
-        expect(
-          Engine.context.NotificationServicesController
-            .enableMetamaskNotifications,
-        ).not.toHaveBeenCalled();
-
-        await act(async () => {
-          fireEvent.press(enable);
-          fireEvent.press(enable);
-        });
-
-        await waitFor(() => expect(view.onComplete).toHaveBeenCalledTimes(1));
-        expect(
-          Engine.context.NotificationServicesController
-            .enableMetamaskNotifications,
-        ).toHaveBeenCalledTimes(1);
-        expect(
-          Engine.context.NotificationServicesController
-            .enableMetamaskNotifications,
-        ).toHaveBeenCalledWith({
-          hasMarketingConsent,
-          productAnnouncementEnabled: hasMarketingConsent,
-          registerPushNotifications: true,
-        });
-        expect(view.store.getState().security.dataCollectionForMarketing).toBe(
-          hasMarketingConsent,
-        );
-        // The screen never writes marketing consent, so the auth server is not
-        // told anything whether the user accepted earlier or declined.
-        expect(updateMarketingOptInStatus).not.toHaveBeenCalled();
-        expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
-        expect(notifee.requestPermission).not.toHaveBeenCalled();
-      } finally {
-        updateMarketingOptInStatus.mockRestore();
-      }
+      expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
+      expect(notifee.requestPermission).not.toHaveBeenCalled();
     },
   );
 
