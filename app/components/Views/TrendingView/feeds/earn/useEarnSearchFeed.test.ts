@@ -197,7 +197,6 @@ const mockMoneyBalance = ({
     balanceSource: 'api',
     usedFallback: false,
     lastKnownTotalFiatFormatted: totalFiatFormatted,
-    lastKnownTotalFiat: undefined,
     refetchBalance: jest.fn().mockResolvedValue(undefined),
     tokenTotal: undefined,
     totalFiatFormatted,

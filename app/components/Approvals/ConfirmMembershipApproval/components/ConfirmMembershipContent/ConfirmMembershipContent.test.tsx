@@ -29,7 +29,6 @@ const createMoneyAccountBalance = (
   balanceSource: undefined,
   usedFallback: false,
   lastKnownTotalFiatFormatted: undefined,
-  lastKnownTotalFiat: undefined,
   refetchBalance: jest.fn(),
   tokenTotal: undefined,
   totalFiatFormatted: '$1,000.00',

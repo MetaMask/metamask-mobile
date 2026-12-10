@@ -51,7 +51,7 @@ interface UseMoneyAccountBalanceResult {
   /** Whether the last successful balance used the secondary source. */
   usedFallback: boolean;
   lastKnownTotalFiatFormatted: string | undefined;
-  lastKnownTotalFiat: number | undefined;
+  lastKnownTotalFiat?: number;
   refetchBalance: () => Promise<void>;
   tokenTotal: BigNumber | undefined;
   totalFiatFormatted: string | undefined;
