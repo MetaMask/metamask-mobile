@@ -499,7 +499,7 @@ const AccountsMenu = () => {
 
         {/* MetaMask Orange membership promo card — hidden for existing members */}
         {showOrangeEntry && !isOrangeMember ? (
-          <Box style={tw.style('mt-3 px-4 pb-4')}>
+          <Box style={tw.style('mt-3 px-4 pb-2')}>
             <ButtonAnimated
               onPress={onPressOrangeBanner}
               testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
