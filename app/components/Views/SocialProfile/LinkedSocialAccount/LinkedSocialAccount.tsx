@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
@@ -25,6 +25,7 @@ import HeaderStandardGlass from '../../../../component-library/components-temp/H
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const LinkedSocialAccount = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -55,8 +56,7 @@ const LinkedSocialAccount = () => {
   }, [navigation]);
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={tw.style('flex-1 bg-default')}
       testID={LinkedSocialAccountSelectorsIDs.SAFE_AREA}
     >
@@ -72,7 +72,7 @@ const LinkedSocialAccount = () => {
         }}
       />
       <ScrollView
-        contentContainerStyle={tw.style('pb-8')}
+        contentContainerStyle={{ paddingBottom: bottomInset + 32 }}
         showsVerticalScrollIndicator={false}
         testID={LinkedSocialAccountSelectorsIDs.CONTENT}
       >
@@ -116,7 +116,7 @@ const LinkedSocialAccount = () => {
           </Box>
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

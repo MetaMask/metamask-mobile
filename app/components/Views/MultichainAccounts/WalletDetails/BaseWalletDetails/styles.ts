@@ -30,7 +30,6 @@ const styleSheet = (params: { theme: Theme }) => {
     container: {
       flex: 1,
       paddingHorizontal: 16,
-      paddingBottom: 16,
       paddingTop: 8,
     },
 
