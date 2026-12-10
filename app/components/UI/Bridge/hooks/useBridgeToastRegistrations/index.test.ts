@@ -333,10 +333,12 @@ describe('useBridgeToastRegistrations', () => {
 
     onHistory({ txHistory: history }, jest.fn());
 
-    expect(depositInProgress).toHaveBeenCalledWith({ intent: 'swap' });
+    expect(depositInProgress).toHaveBeenCalledWith();
     expect(mockShowToast).toHaveBeenCalledWith({
       kind: 'deposit-in-progress',
-      params: { intent: 'swap' },
+      params: undefined,
+      title: strings('money.toasts.in_progress_title'),
+      description: strings('money.toasts.in_progress_body'),
     });
   });
 
@@ -364,7 +366,13 @@ describe('useBridgeToastRegistrations', () => {
 
     onHistory({ txHistory: history }, jest.fn());
 
-    expect(withdrawInProgress).toHaveBeenCalledWith({ intent: 'swap' });
+    expect(withdrawInProgress).toHaveBeenCalledWith();
+    expect(mockShowToast).toHaveBeenCalledWith({
+      kind: 'withdraw-in-progress',
+      params: undefined,
+      title: strings('money.toasts.withdraw_in_progress_title_swap'),
+      description: strings('money.toasts.in_progress_body'),
+    });
   });
 
   it('matches history by withdraw tx id, deposit batch id, deposit id, action id, and tx meta id', () => {
@@ -497,7 +505,13 @@ describe('useBridgeToastRegistrations', () => {
 
     onHistory({ txHistory: history }, jest.fn());
 
-    expect(depositFailed).toHaveBeenCalledWith({ intent: 'swap' });
+    expect(depositFailed).toHaveBeenCalledWith();
+    expect(mockShowToast).toHaveBeenCalledWith({
+      kind: 'deposit-failed',
+      params: undefined,
+      title: strings('money.toasts.deposit_failed_title_swap'),
+      description: strings('money.toasts.deposit_failed_body_swap'),
+    });
   });
 
   it('shows a failed toast when any tracked withdraw segment fails', () => {
@@ -511,7 +525,13 @@ describe('useBridgeToastRegistrations', () => {
 
     onHistory({ txHistory: history }, jest.fn());
 
-    expect(withdrawFailed).toHaveBeenCalledWith({ intent: 'swap' });
+    expect(withdrawFailed).toHaveBeenCalledWith();
+    expect(mockShowToast).toHaveBeenCalledWith({
+      kind: 'withdraw-failed',
+      params: undefined,
+      title: strings('money.toasts.withdraw_failed_title_swap'),
+      description: strings('money.toasts.withdraw_failed_body'),
+    });
   });
 
   it('does not toast complete when a pending deposit still sits in next', () => {
@@ -600,8 +620,10 @@ describe('useBridgeToastRegistrations', () => {
 
     expect(depositSuccess).toHaveBeenCalledWith({
       amountFiat: '$25.00',
-      intent: 'swap',
     });
+    expect(mockShowToast.mock.calls[0][0].title).toBe(
+      strings('money.toasts.deposit_success_title_swap'),
+    );
 
     const { getByText } = render(mockShowToast.mock.calls[0][0].description);
     expect(getByText('$25.00 added to MetaMask Money.')).toBeOnTheScreen();
@@ -635,7 +657,6 @@ describe('useBridgeToastRegistrations', () => {
 
     expect(depositSuccess).toHaveBeenCalledWith({
       amountFiat: undefined,
-      intent: 'swap',
     });
   });
 
@@ -728,11 +749,18 @@ describe('useBridgeToastRegistrations', () => {
 
     expect(mockGetAccountByAddress).toHaveBeenCalledWith('0xdestwallet');
     expect(withdrawSuccess).toHaveBeenCalledWith({
-      intent: 'swap',
       amountFiat: '$10.00',
       destination: 'USDC',
-      accountName: 'Trading',
     });
+    expect(mockShowToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: strings('money.toasts.withdraw_success_title_swap'),
+        description: strings('money.toasts.withdraw_success_body_swap', {
+          amount: '$10.00',
+          accountName: 'Trading',
+        }),
+      }),
+    );
   });
 
   it('leaves the withdraw destination empty when the dest asset is missing', () => {
@@ -747,11 +775,16 @@ describe('useBridgeToastRegistrations', () => {
     onHistory({ txHistory: history }, jest.fn());
 
     expect(withdrawSuccess).toHaveBeenCalledWith({
-      intent: 'swap',
       amountFiat: undefined,
       destination: undefined,
-      accountName: undefined,
     });
+    expect(mockShowToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: strings('money.toasts.withdraw_success_body_no_amount', {
+          destination: undefined,
+        }),
+      }),
+    );
   });
 
   it('tracks a bridge tx that has a batch id but no transaction id', () => {
@@ -792,8 +825,16 @@ describe('useBridgeToastRegistrations', () => {
 
     onHistory({ txHistory: history }, jest.fn());
 
-    expect(withdrawSuccess).toHaveBeenCalledWith(
-      expect.objectContaining({ accountName: undefined }),
+    expect(withdrawSuccess).toHaveBeenCalledWith({
+      amountFiat: undefined,
+      destination: undefined,
+    });
+    expect(mockShowToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: strings('money.toasts.withdraw_success_body_no_amount', {
+          destination: undefined,
+        }),
+      }),
     );
   });
 
@@ -815,10 +856,15 @@ describe('useBridgeToastRegistrations', () => {
 
     onHistory({ txHistory: history }, jest.fn());
 
-    expect(withdrawSuccess).toHaveBeenCalledWith(
+    expect(withdrawSuccess).toHaveBeenCalledWith({
+      amountFiat: undefined,
+      destination: 'USDC',
+    });
+    expect(mockShowToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        destination: 'USDC',
-        accountName: undefined,
+        description: strings('money.toasts.withdraw_success_body_no_amount', {
+          destination: 'USDC',
+        }),
       }),
     );
   });

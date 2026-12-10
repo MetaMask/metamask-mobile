@@ -96,6 +96,16 @@ const getAccountName = (historyItem: BridgeHistoryItem) => {
   return accountName;
 };
 
+const withCopy = (
+  options: MoneyToastOptions,
+  title: string,
+  description: MoneyToastOptions['description'],
+): MoneyToastOptions => ({
+  ...options,
+  title,
+  description,
+});
+
 // Shows failed toast if any segment fails
 const showFailedToast = (
   toastId: string,
@@ -103,10 +113,19 @@ const showFailedToast = (
   moneyToastOptions: MoneyToastOptionsConfig,
   showOnce: (key: 'failed', id: string, options: MoneyToastOptions) => void,
 ) => {
+  const title =
+    operation === MoneyAccountAction.Deposit
+      ? strings('money.toasts.deposit_failed_title_swap')
+      : strings('money.toasts.withdraw_failed_title_swap');
+  const description =
+    operation === MoneyAccountAction.Deposit
+      ? strings('money.toasts.deposit_failed_body_swap')
+      : strings('money.toasts.withdraw_failed_body');
+
   showOnce(
     'failed',
     toastId,
-    moneyToastOptions[operation].failed({ intent: 'swap' }),
+    withCopy(moneyToastOptions[operation].failed(), title, description),
   );
 };
 
@@ -120,10 +139,19 @@ const showPendingToast = (
     options: MoneyToastOptions,
   ) => void,
 ) => {
+  const title =
+    operation === MoneyAccountAction.Deposit
+      ? strings('money.toasts.in_progress_title')
+      : strings('money.toasts.withdraw_in_progress_title_swap');
+
   showOnce(
     'in-progress',
     toastId,
-    moneyToastOptions[operation].inProgress({ intent: 'swap' }),
+    withCopy(
+      moneyToastOptions[operation].inProgress(),
+      title,
+      strings('money.toasts.in_progress_body'),
+    ),
   );
 };
 
@@ -169,12 +197,12 @@ const showCompleteToast = (
       return;
     }
 
-    showOnce('success', toastId, {
-      ...moneyToastOptions.deposit.success({
-        amountFiat,
-        intent: 'swap',
-      }),
-      description: (
+    showOnce(
+      'success',
+      toastId,
+      withCopy(
+        moneyToastOptions.deposit.success({ amountFiat }),
+        strings('money.toasts.deposit_success_title_swap'),
         <Box flexDirection={BoxFlexDirection.Column} gap={1}>
           <Text variant={TextVariant.BodySm}>
             {strings('money.toasts.deposit_success_body_swap', {
@@ -187,21 +215,30 @@ const showCompleteToast = (
           >
             {strings('money.toasts.deposit_success_action_button_label_swap')}
           </TextButton>
-        </Box>
+        </Box>,
       ),
-    });
+    );
     return;
   }
+
+  const destination = historyItem.quote?.destAsset?.symbol;
+  const accountName = getAccountName(historyItem);
 
   showOnce(
     'success',
     toastId,
-    moneyToastOptions.withdraw.success({
-      intent: 'swap',
-      amountFiat,
-      accountName: getAccountName(historyItem),
-      destination: historyItem.quote?.destAsset?.symbol,
-    }),
+    withCopy(
+      moneyToastOptions.withdraw.success({ amountFiat, destination }),
+      strings('money.toasts.withdraw_success_title_swap'),
+      amountFiat
+        ? strings('money.toasts.withdraw_success_body_swap', {
+            amount: amountFiat,
+            accountName,
+          })
+        : strings('money.toasts.withdraw_success_body_no_amount', {
+            destination,
+          }),
+    ),
   );
 };
 
