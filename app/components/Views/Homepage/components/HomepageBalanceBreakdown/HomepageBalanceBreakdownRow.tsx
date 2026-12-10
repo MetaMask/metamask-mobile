@@ -45,6 +45,7 @@ import {
 import { useMoneyDepositNavigation } from '../../../../UI/Money/hooks/useMoneyDepositNavigation';
 import { useMoneyAnalytics } from '../../../../UI/Money/hooks/useMoneyAnalytics';
 import { hasSliceValue, type SliceData } from '../../BalanceBreakdown/types';
+import { useMoneyRowPerformance } from '../../BalanceBreakdown/hooks/useMoneyRowPerformance';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { getSliceLabel } from './homepageBalanceBreakdown.constants';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
@@ -136,6 +137,23 @@ const HomepageBalanceBreakdownRow = ({
   const isLoading = slice.status === 'loading';
   const hasError = slice.status === 'error';
   const isMoneyRow = slice.key === 'money';
+  const [isMoneyRowLaidOut, setIsMoneyRowLaidOut] = useState(false);
+
+  useMoneyRowPerformance({
+    enabled: isMoneyRow,
+    laidOut: isMoneyRowLaidOut,
+    balanceSettled: slice.status !== 'loading',
+    apySettled: !slice.apyLoading,
+    contentState:
+      slice.status === 'error'
+        ? 'error'
+        : hasSliceValue[slice.status] && slice.valueFiat > 0
+          ? 'filled'
+          : 'empty',
+    balanceSource: slice.valueSource ?? 'none',
+    apySource: slice.apySource ?? 'none',
+  });
+
   // A subtotal is displayable, but not a complete allocation percentage.
   const percentageLabel =
     slice.status !== 'ready'
@@ -354,6 +372,7 @@ const HomepageBalanceBreakdownRow = ({
         className="min-h-10 py-0"
         value={value}
         variant={ListItemVariant.OneLine}
+        onLayout={isMoneyRow ? () => setIsMoneyRowLaidOut(true) : undefined}
       />
       {hasError && isErrorSheetVisible ? (
         <Modal
