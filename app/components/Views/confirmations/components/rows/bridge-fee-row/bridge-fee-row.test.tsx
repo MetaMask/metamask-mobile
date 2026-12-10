@@ -53,9 +53,12 @@ function createQuoteMock(
 
 function render(
   options: {
-    type?: TransactionType;
-    nestedTypes?: TransactionType[];
+    gas?: string | undefined;
     isGasFeeSponsored?: boolean;
+    maxFeePerGas?: string;
+    nativeUsdRate?: number | undefined;
+    nestedTypes?: TransactionType[];
+    type?: TransactionType;
   } = {},
 ) {
   const state = merge(
@@ -71,6 +74,35 @@ function render(
   ).transactions[0];
 
   tx.type = options.type ?? TransactionType.perpsDeposit;
+
+  if ('gas' in options) {
+    tx.txParams.gas = options.gas;
+    tx.gasLimitNoBuffer = options.gas;
+  }
+
+  if (options.maxFeePerGas !== undefined) {
+    tx.txParams.maxFeePerGas = options.maxFeePerGas;
+  }
+
+  if ('nativeUsdRate' in options) {
+    const assetsPrice = (
+      state.engine.backgroundState as {
+        AssetsController: {
+          assetsPrice: Record<
+            string,
+            { price?: number; usdPrice?: number } | undefined
+          >;
+        };
+      }
+    ).AssetsController.assetsPrice;
+
+    if (options.nativeUsdRate === undefined) {
+      delete assetsPrice['eip155:1/slip44:60'];
+    } else if (assetsPrice['eip155:1/slip44:60']) {
+      assetsPrice['eip155:1/slip44:60'].price = options.nativeUsdRate;
+      assetsPrice['eip155:1/slip44:60'].usdPrice = options.nativeUsdRate;
+    }
+  }
 
   if (options.nestedTypes) {
     tx.nestedTransactions = options.nestedTypes.map((type) => ({ type }));
@@ -715,6 +747,55 @@ describe('BridgeFeeRow', () => {
         }),
         undefined,
       );
+    });
+  });
+
+  describe('direct route and missing fiat rate', () => {
+    const zeroFeesTotals = {
+      fees: {
+        provider: { usd: '0' },
+        sourceNetwork: { estimate: { usd: '0' } },
+        targetNetwork: { usd: '0' },
+        metaMask: { usd: '0', fiat: '0' },
+      },
+    } as TransactionPayTotals;
+
+    it('renders computed network fee when there are no executable quotes and targetNetwork fee is zero', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionTotalsMock.mockReturnValue(zeroFeesTotals);
+
+      const { getByText } = render({
+        gas: '0x61a8', // 25,000
+        maxFeePerGas: '0x2540be400', // 10 Gwei
+        nativeUsdRate: 2000,
+      });
+
+      expect(getByText('$0.50')).toBeOnTheScreen();
+    });
+
+    it('renders Unknown instead of $0 when there are no executable quotes and native fiat rate is missing', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionTotalsMock.mockReturnValue(zeroFeesTotals);
+
+      const { getByText, queryByText } = render({
+        gas: '0x61a8',
+        maxFeePerGas: '0x2540be400',
+        nativeUsdRate: undefined,
+      });
+
+      expect(getByText('Unknown')).toBeOnTheScreen();
+      expect(queryByText('$0')).toBeNull();
+    });
+
+    it('renders Unknown when totals are unavailable and not loading', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionTotalsMock.mockReturnValue(undefined);
+
+      const { getByText } = render({
+        nativeUsdRate: undefined,
+      });
+
+      expect(getByText('Unknown')).toBeOnTheScreen();
     });
   });
 });

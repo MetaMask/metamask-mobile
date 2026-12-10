@@ -4,6 +4,7 @@ import {
   CustomAmountStage,
   useCustomAmountStage,
 } from './useCustomAmountStage';
+import { merge } from 'lodash';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayPrimaryRequiredToken,
@@ -11,6 +12,8 @@ import {
   useTransactionPayQuotesLastUpdated,
   useTransactionPayQuotesRaw,
 } from '../pay/useTransactionPayData';
+import { simpleSendTransactionControllerMock } from '../../__mocks__/controllers/transaction-controller-mock';
+import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
 
 jest.mock('../pay/useTransactionPayData');
 
@@ -71,14 +74,17 @@ const DEFAULT_OPTIONS: HookOptions = {
 // `renderHookWithProvider` does not thread `initialProps`/`rerender` props, so
 // the hook reads its options from a mutable holder. `setOptions` updates the
 // holder and re-renders so option changes can be exercised.
-function runHook(options: Partial<HookOptions> = {}) {
+function runHook(
+  options: Partial<HookOptions> = {},
+  state: Record<string, unknown> = {},
+) {
   const props: { current: HookOptions } = {
     current: { ...DEFAULT_OPTIONS, ...options },
   };
 
   const view = renderHookWithProvider(
     () => useCustomAmountStage(props.current),
-    { state: {} },
+    { state },
   );
 
   const setOptions = (next: Partial<HookOptions>) => {
@@ -731,6 +737,61 @@ describe('useCustomAmountStage', () => {
 
       expect(result.current.stage).toBe(CustomAmountStage.Loading);
       expect(result.current.isAmountUpdating).toBe(false);
+    });
+
+    it('leaves Loading when requiredToken is undefined (missing fiat rate) but requiredAssets has a non-zero amount', () => {
+      const state = merge(
+        {},
+        simpleSendTransactionControllerMock,
+        transactionApprovalControllerMock,
+        {
+          engine: {
+            backgroundState: {
+              TransactionController: {
+                transactions: [
+                  {
+                    requiredAssets: [
+                      {
+                        address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+                        amount: '0x989680',
+                        standard: 'erc20',
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      );
+
+      setupState({
+        amountRaw: undefined,
+        isQuotesLoading: false,
+        quotes: [],
+        quotesLastUpdated: undefined,
+      });
+      useTransactionPayPrimaryRequiredTokenMock.mockReset();
+
+      const { result, setOptions } = runHook({}, state);
+
+      act(() => {
+        result.current.setStage(CustomAmountStage.Loading);
+      });
+
+      setupState({
+        amountRaw: undefined,
+        isQuotesLoading: false,
+        quotes: [{ strategy: 'None' }],
+        quotesLastUpdated: 2,
+      });
+      useTransactionPayPrimaryRequiredTokenMock.mockReset();
+
+      act(() => {
+        setOptions({});
+      });
+
+      expect(result.current.stage).toBe(CustomAmountStage.ShowTotals);
     });
   });
 

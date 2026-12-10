@@ -1,6 +1,7 @@
 import {
   CHAIN_IDS,
   TransactionMeta,
+  TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
 import {
@@ -8,12 +9,14 @@ import {
   formatAmountForDisplay,
   getAvailableTokens,
   getBlockedTokensForTransactionType,
-  payBalanceUsd,
   getRequiredBalance,
   getTokenAddress,
   getTokenTransferData,
+  hasNonZeroRequiredAsset,
+  hasUnpricedRequiredAsset,
   isMatchingPayToken,
   isTokenBlocked,
+  payBalanceUsd,
   replaceAccountInNestedTransactions,
   resolvePreferredPayToken,
 } from './transaction-pay';
@@ -1341,6 +1344,206 @@ describe('Transaction Pay Utils', () => {
 
     it('returns 0 when the amount is not finite', () => {
       expect(payBalanceUsd(Number.NaN)).toBe('0');
+    });
+  });
+
+  describe('hasNonZeroRequiredAsset', () => {
+    function buildTransactionMetaMock(
+      overrides: Partial<TransactionMeta> = {},
+    ): TransactionMeta {
+      return {
+        chainId: CHAIN_ID_MOCK,
+        id: 'tx-1',
+        networkClientId: 'mainnet',
+        status: TransactionStatus.unapproved,
+        time: 0,
+        txParams: { from: '0x1234' },
+        ...overrides,
+      };
+    }
+
+    it('returns false when transactionMeta is undefined', () => {
+      expect(hasNonZeroRequiredAsset(undefined)).toBe(false);
+    });
+
+    it('returns true when requiredAssets has a positive amount', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            requiredAssets: [
+              { address: TO_MOCK, amount: '0x1', standard: 'erc20' },
+            ],
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false when requiredAssets has only zero amounts', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            requiredAssets: [
+              { address: TO_MOCK, amount: '0x0', standard: 'erc20' },
+            ],
+          }),
+        ),
+      ).toBe(false);
+    });
+
+    it('detects non-zero ERC-20 transfer calldata', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            txParams: {
+              data: TOKEN_TRANSFER_DATA_MOCK.replace(';', ''),
+              from: '0x1234',
+              to: TO_MOCK,
+            },
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('detects non-zero native txParams.value', () => {
+      expect(
+        hasNonZeroRequiredAsset(
+          buildTransactionMetaMock({
+            txParams: { from: '0x1234', value: '0xde0b6b3a7640000' },
+          }),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe('hasUnpricedRequiredAsset', () => {
+    function buildTransactionMetaMock(
+      overrides: Partial<TransactionMeta> = {},
+    ): TransactionMeta {
+      return {
+        chainId: CHAIN_ID_MOCK,
+        id: 'tx-1',
+        networkClientId: 'mainnet',
+        status: TransactionStatus.unapproved,
+        time: 0,
+        txParams: { from: '0x1234' },
+        ...overrides,
+      };
+    }
+
+    function buildRequiredTokenMock(
+      overrides: Partial<TransactionPayRequiredToken> = {},
+    ): TransactionPayRequiredToken {
+      return {
+        address: TO_MOCK,
+        allowUnderMinimum: false,
+        amountFiat: '0',
+        amountHuman: '0',
+        amountRaw: '0',
+        amountUsd: '0',
+        balanceFiat: '0',
+        balanceHuman: '0',
+        balanceRaw: '0',
+        balanceUsd: '0',
+        chainId: CHAIN_ID_MOCK,
+        decimals: 6,
+        skipIfBalance: false,
+        symbol: 'USDC',
+        ...overrides,
+      };
+    }
+
+    it('returns false when transactionMeta is undefined', () => {
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [],
+          transactionMeta: undefined,
+        }),
+      ).toBe(false);
+    });
+
+    it('returns true when a non-zero requiredAsset has no priced requiredToken entry', () => {
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [],
+          transactionMeta: buildTransactionMetaMock({
+            requiredAssets: [
+              {
+                address: TO_MOCK,
+                amount: '0x989680',
+                standard: 'erc20',
+              },
+            ],
+          }),
+        }),
+      ).toBe(true);
+    });
+
+    it('returns false when requiredAsset matches a priced requiredToken', () => {
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [
+            buildRequiredTokenMock({
+              address: TO_MOCK.toUpperCase() as Hex,
+              amountUsd: '10',
+            }),
+          ],
+          transactionMeta: buildTransactionMetaMock({
+            requiredAssets: [
+              {
+                address: TO_MOCK,
+                amount: '0x989680',
+                standard: 'erc20',
+              },
+            ],
+          }),
+        }),
+      ).toBe(false);
+    });
+
+    it('returns true for unpriced ERC-20 transfer calldata and false once priced', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK.replace(';', ''),
+          from: '0x1234',
+          to: TO_MOCK,
+        },
+      });
+
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(true);
+
+      expect(
+        hasUnpricedRequiredAsset({
+          requiredTokens: [buildRequiredTokenMock({ amountUsd: '1' })],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(false);
+    });
+
+    it('checks nativeUsdRate for native value transfers when requiredTokens is empty', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: { from: '0x1234', value: '0x1' },
+      });
+
+      expect(
+        hasUnpricedRequiredAsset({
+          nativeUsdRate: undefined,
+          requiredTokens: [],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(true);
+
+      expect(
+        hasUnpricedRequiredAsset({
+          nativeUsdRate: 2000,
+          requiredTokens: [],
+          transactionMeta: txMeta,
+        }),
+      ).toBe(false);
     });
   });
 });

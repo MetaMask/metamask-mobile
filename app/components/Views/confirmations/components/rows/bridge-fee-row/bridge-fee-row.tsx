@@ -25,6 +25,7 @@ import {
   useTransactionPaySourceAmounts,
   useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
+import { useDirectRouteNetworkFee } from '../../../hooks/pay/useDirectRouteNetworkFee';
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { BigNumber } from 'bignumber.js';
 import { InfoRowSkeleton, InfoRowVariant } from '../../UI/info-row/info-row';
@@ -70,6 +71,8 @@ export function BridgeFeeRow() {
   const totals = useTransactionPayTotals();
   const sourceAmounts = useTransactionPaySourceAmounts();
   const paidByMetaMask = useIsPaidByMetaMask();
+  const { fallbackNetworkFeeUsd, isEstimatingGas, isNetworkFeeUnknown } =
+    useDirectRouteNetworkFee();
   const { fieldAlerts } = useAlerts();
   const hasAlert = fieldAlerts.some((a) => a.field === RowAlertKey.PayWithFee);
   const { isHeadlessBuyInProgress } = useConfirmationContext();
@@ -78,13 +81,16 @@ export function BridgeFeeRow() {
 
   return (
     <TransactionFeeRow
+      fallbackNetworkFeeUsd={fallbackNetworkFeeUsd}
       totals={totals}
       quotes={quotes}
       transactionMeta={transactionMetadata}
       hasSourceAmounts={Boolean(sourceAmounts?.length)}
       hasAlert={hasAlert}
+      isEstimatingGas={isEstimatingGas}
       isLoading={isLoading}
       isFiatPayment={isFiatPayment}
+      isNetworkFeeUnknown={isNetworkFeeUnknown}
       paidByMetaMask={paidByMetaMask}
       tooltipDisabled={isHeadlessBuyInProgress}
       isDisabled={isHeadlessBuyInProgress}
@@ -93,24 +99,30 @@ export function BridgeFeeRow() {
 }
 
 function TransactionFeeRow({
+  fallbackNetworkFeeUsd,
   transactionMeta,
   hasAlert,
   hasSourceAmounts,
   quotes,
   totals,
+  isEstimatingGas,
   isLoading,
   isFiatPayment,
+  isNetworkFeeUnknown,
   paidByMetaMask,
   tooltipDisabled,
   isDisabled,
 }: {
+  fallbackNetworkFeeUsd?: BigNumber;
   transactionMeta: TransactionMeta;
   hasAlert: boolean;
   hasSourceAmounts: boolean;
   quotes?: TransactionPayQuote<Json>[];
   totals?: TransactionPayTotals;
+  isEstimatingGas: boolean;
   isLoading: boolean;
   isFiatPayment: boolean;
+  isNetworkFeeUnknown: boolean;
   paidByMetaMask: boolean;
   tooltipDisabled?: boolean;
   isDisabled?: boolean;
@@ -150,12 +162,21 @@ function TransactionFeeRow({
       return formatFiat(new BigNumber(0));
     }
 
-    if (!totals?.fees) return '';
+    if (isNetworkFeeUnknown) {
+      return strings('confirm.unknown');
+    }
+
+    if (!totals?.fees) {
+      return fallbackNetworkFeeUsd !== undefined
+        ? formatFiat(fallbackNetworkFeeUsd)
+        : strings('confirm.unknown');
+    }
 
     const metaMask = totals.fees.metaMask.usd ?? 0;
     const provider = totals.fees.provider.usd;
     const sourceNetwork = totals.fees.sourceNetwork.estimate.usd;
-    const targetNetwork = totals.fees.targetNetwork.usd;
+    const targetNetwork =
+      fallbackNetworkFeeUsd ?? totals.fees.targetNetwork.usd;
     const lighter = getLighterFee(totals.fees)?.usd ?? 0;
 
     return formatFiat(
@@ -166,14 +187,18 @@ function TransactionFeeRow({
         .plus(targetNetwork),
     );
   }, [
+    fallbackNetworkFeeUsd,
     totals,
     formatFiat,
     transactionMeta?.isGasFeeSponsored,
     hasSourceAmounts,
     isFiatPayment,
+    isNetworkFeeUnknown,
   ]);
 
-  if (isLoading) return <InfoRowSkeleton testId="bridge-fee-row-skeleton" />;
+  if (isLoading || isEstimatingGas) {
+    return <InfoRowSkeleton testId="bridge-fee-row-skeleton" />;
+  }
 
   const labelColor = isDisabled ? TextColor.TextMuted : undefined;
   const valueColor = isDisabled
@@ -403,7 +428,10 @@ function FeesTooltip({
   );
 
   const networkFeeUsd = useMemo(
-    () => (networkFeeUsdBN ? formatFiat(networkFeeUsdBN) : ''),
+    () =>
+      networkFeeUsdBN
+        ? formatFiat(networkFeeUsdBN)
+        : strings('confirm.unknown'),
     [networkFeeUsdBN, formatFiat],
   );
 

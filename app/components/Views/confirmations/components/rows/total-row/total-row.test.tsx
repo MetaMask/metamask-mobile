@@ -21,6 +21,7 @@ import {
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { TransactionType } from '@metamask/transaction-controller';
+import { Hex } from '@metamask/utils';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
 import { MoneyMusdInfoSheetTestIds } from '../../modals/money-musd-info-sheet';
 import { TotalRow } from './total-row';
@@ -61,7 +62,15 @@ function createTotalsMock(
   };
 }
 
-function render(options: { type?: TransactionType } = {}) {
+function render(
+  options: {
+    gas?: string | undefined;
+    maxFeePerGas?: string;
+    nativeUsdRate?: number | undefined;
+    requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
+    type?: TransactionType;
+  } = {},
+) {
   const state = merge(
     {},
     simpleSendTransactionControllerMock,
@@ -77,6 +86,46 @@ function render(options: { type?: TransactionType } = {}) {
       },
     },
   );
+
+  const tx = state.engine.backgroundState.TransactionController
+    .transactions[0] as {
+    gasLimitNoBuffer?: string;
+    requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
+    txParams: { gas?: string; maxFeePerGas?: string };
+  };
+
+  if ('gas' in options) {
+    tx.txParams.gas = options.gas;
+    tx.gasLimitNoBuffer = options.gas;
+  }
+
+  if (options.maxFeePerGas !== undefined) {
+    tx.txParams.maxFeePerGas = options.maxFeePerGas;
+  }
+
+  if (options.requiredAssets) {
+    tx.requiredAssets = options.requiredAssets;
+  }
+
+  if ('nativeUsdRate' in options) {
+    const assetsPrice = (
+      state.engine.backgroundState as {
+        AssetsController: {
+          assetsPrice: Record<
+            string,
+            { price?: number; usdPrice?: number } | undefined
+          >;
+        };
+      }
+    ).AssetsController.assetsPrice;
+
+    if (options.nativeUsdRate === undefined) {
+      delete assetsPrice['eip155:1/slip44:60'];
+    } else if (assetsPrice['eip155:1/slip44:60']) {
+      assetsPrice['eip155:1/slip44:60'].price = options.nativeUsdRate;
+      assetsPrice['eip155:1/slip44:60'].usdPrice = options.nativeUsdRate;
+    }
+  }
 
   return renderWithProvider(<TotalRow />, { state });
 }
@@ -544,6 +593,124 @@ describe('TotalRow', () => {
       } finally {
         I18n.locale = originalLocale;
       }
+    });
+  });
+
+  describe('missing fiat rate and direct route network fee', () => {
+    const USDC_MAINNET_ADDRESS =
+      '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' as Hex;
+
+    it('includes computed network fee in total when there are no executable quotes and targetNetwork fee is zero', () => {
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          total: { fiat: '10', usd: '10' },
+        }),
+      );
+
+      const { getByText } = render({
+        gas: '0x61a8', // 25,000
+        maxFeePerGas: '0x2540be400', // 10 Gwei
+        nativeUsdRate: 2000,
+      });
+
+      expect(getByText('$10.50')).toBeOnTheScreen();
+    });
+
+    it('renders Unknown instead of $0 when a non-zero required asset has no fiat rate', () => {
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          total: { fiat: '0', usd: '0' },
+        }),
+      );
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+
+      const { getByText, queryByText } = render({
+        requiredAssets: [
+          {
+            address: USDC_MAINNET_ADDRESS,
+            amount: '0x989680',
+            standard: 'erc20',
+          },
+        ],
+      });
+
+      expect(getByText('Unknown')).toBeOnTheScreen();
+      expect(queryByText('$0')).toBeNull();
+    });
+
+    it('renders Unknown instead of fee-only total when a non-zero required asset has no fiat rate', () => {
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          fees: {
+            metaMask: { fiat: '0', usd: '0' },
+            provider: { fiat: '0', usd: '0' },
+            sourceNetwork: {
+              estimate: { fiat: '0', human: '0', raw: '0', usd: '0' },
+              max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+            },
+            targetNetwork: { fiat: '0.50', usd: '0.50' },
+          },
+          total: { fiat: '0.50', usd: '0.50' },
+        }),
+      );
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+
+      const { getByText, queryByText } = render({
+        requiredAssets: [
+          {
+            address: USDC_MAINNET_ADDRESS,
+            amount: '0x989680',
+            standard: 'erc20',
+          },
+        ],
+      });
+
+      expect(getByText('Unknown')).toBeOnTheScreen();
+      expect(queryByText('$0.50')).toBeNull();
+    });
+
+    it('renders Unknown on ReceiveRow for a no-op route when a non-zero required asset has no fiat rate', () => {
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      useTransactionPayQuotesRawMock.mockReturnValue([
+        { strategy: TransactionPayStrategy.None },
+      ] as unknown as ReturnType<typeof useTransactionPayQuotesRaw>);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          targetAmount: { fiat: '0', usd: '0' },
+          total: { fiat: '0', usd: '0' },
+        }),
+      );
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+
+      const { getByText, queryByText } = render({
+        requiredAssets: [
+          {
+            address: USDC_MAINNET_ADDRESS,
+            amount: '0x989680',
+            standard: 'erc20',
+          },
+        ],
+      });
+
+      expect(getByText('Unknown')).toBeOnTheScreen();
+      expect(queryByText('$0')).toBeNull();
+    });
+
+    it('renders Unknown when there are no executable quotes and native fiat rate is missing', () => {
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          total: { fiat: '10', usd: '10' },
+        }),
+      );
+
+      const { getByText, queryByText } = render({
+        gas: '0x61a8',
+        maxFeePerGas: '0x2540be400',
+        nativeUsdRate: undefined,
+      });
+
+      expect(getByText('Unknown')).toBeOnTheScreen();
+      expect(queryByText('$10')).toBeNull();
     });
   });
 });
