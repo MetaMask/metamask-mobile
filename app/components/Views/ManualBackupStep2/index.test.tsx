@@ -3,7 +3,11 @@ import ManualBackupStep2 from './';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { CommonActions, useNavigation } from '@react-navigation/native';
+import {
+  CommonActions,
+  StackActions,
+  useNavigation,
+} from '@react-navigation/native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { ManualBackUpStepsSelectorsIDs } from '../ManualBackupStep1/ManualBackUpSteps.testIds';
@@ -423,8 +427,10 @@ describe('ManualBackupStep2', () => {
       fillMissingWordsInCorrectOrder(wrapper);
 
       expect(mockDispatch).toHaveBeenCalledWith(srpBackedUp('keyring:2'));
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV);
-      expect(mockNavigationDispatch).not.toHaveBeenCalled();
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
 
       mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
     });

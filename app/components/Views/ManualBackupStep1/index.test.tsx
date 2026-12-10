@@ -4,7 +4,11 @@ import Routes from '../../../constants/navigation/Routes';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import { ManualBackUpStepsSelectorsIDs } from './ManualBackUpSteps.testIds';
 import { AppThemeKey } from '../../../util/theme/models';
@@ -820,10 +824,10 @@ describe('ManualBackupStep1', () => {
       ).toBeOnTheScreen();
     });
 
-    it('shows Remind me later and navigates to HomeNav even when another account has funds', async () => {
+    it('shows Remind me later and pops to HomeNav even when another account has funds', async () => {
       mockHasFunds.mockReturnValue(true);
 
-      const { wrapper, navigate } = renderComponent({
+      const { wrapper, dispatch } = renderComponent({
         seedPhrase: MOCK_WORDS,
         backupFlow: false,
         settingsBackup: false,
@@ -840,7 +844,9 @@ describe('ManualBackupStep1', () => {
         fireEvent.press(remindLaterButton);
       });
 
-      expect(navigate).toHaveBeenCalledWith(Routes.ONBOARDING.HOME_NAV);
+      expect(dispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
     });
   });
 });

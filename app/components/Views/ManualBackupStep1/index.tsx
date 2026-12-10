@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { KeyboardAvoidingView, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch } from 'react-redux';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -225,7 +229,7 @@ const ManualBackupStep1 = () => {
       track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
         wallet_setup_type: 'new',
       });
-      navigation.navigate(Routes.ONBOARDING.HOME_NAV);
+      navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
       return;
     }
 

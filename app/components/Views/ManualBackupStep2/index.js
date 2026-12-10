@@ -40,7 +40,7 @@ import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboardi
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import Routes from '../../../constants/navigation/Routes';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
@@ -114,7 +114,7 @@ const ManualBackupStep2 = ({
           ).build(),
           saveOnboardingEvent,
         );
-        navigation.navigate(Routes.ONBOARDING.HOME_NAV);
+        navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
         return;
       }
 
