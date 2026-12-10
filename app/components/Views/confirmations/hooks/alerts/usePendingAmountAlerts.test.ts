@@ -1,6 +1,19 @@
 import { renderHook } from '@testing-library/react-native';
 import { usePendingAmountAlerts } from './usePendingAmountAlerts';
 import { useInsufficientPayTokenBalanceAlert } from './useInsufficientPayTokenBalanceAlert';
+import { usePredictDepositMinimumAlert } from './usePredictDepositMinimumAlert';
+import { AlertKeys } from '../../constants/alerts';
+import { Severity } from '../../types/alerts';
+
+jest.mock('../transactions/useTransactionMetadataRequest', () => ({
+  useTransactionMetadataRequest: jest.fn(),
+}));
+jest.mock('../../../../UI/PredictNext', () => ({
+  usePredictDepositMinimumUsd: (): number => 1,
+}));
+jest.mock('./usePredictDepositMinimumAlert', () => ({
+  usePredictDepositMinimumAlert: jest.fn(() => []),
+}));
 
 jest.mock('./useInsufficientPayTokenBalanceAlert', () => ({
   useInsufficientPayTokenBalanceAlert: jest.fn(() => [{ id: 'alert-3' }]),
@@ -37,6 +50,7 @@ const useInsufficientPayTokenBalanceAlertMock = jest.mocked(
 describe('usePendingAmountAlerts', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(usePredictDepositMinimumAlert).mockReturnValue([]);
     useInsufficientPayTokenBalanceAlertMock.mockReturnValue([
       { id: 'alert-3' } as never,
     ]);
@@ -56,7 +70,14 @@ describe('usePendingAmountAlerts', () => {
   });
 
   it('passes pendingFiatAmount as pendingAmountUsd when available', () => {
-    renderHook(() =>
+    const minimumAlert = {
+      key: AlertKeys.PredictDepositMinimum,
+      message: 'Minimum deposit is $1.00',
+      severity: Severity.Danger,
+      isBlocking: true,
+    };
+    jest.mocked(usePredictDepositMinimumAlert).mockReturnValue([minimumAlert]);
+    const { result } = renderHook(() =>
       usePendingAmountAlerts({
         pendingFiatAmount: '0.34',
       }),
@@ -65,6 +86,8 @@ describe('usePendingAmountAlerts', () => {
     expect(useInsufficientPayTokenBalanceAlertMock).toHaveBeenCalledWith({
       pendingAmountUsd: '0.34',
     });
+    expect(usePredictDepositMinimumAlert).toHaveBeenCalledWith(1, '0.34');
+    expect(result.current).toContain(minimumAlert);
   });
 
   it('falls back to zero when pendingFiatAmount is undefined', () => {

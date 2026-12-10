@@ -36,12 +36,18 @@ export interface PayDepositSession {
   deposit?: PredictDepositOperation;
   /** The deposit's checked Funding Plan, set once the transfer pays it. */
   plan?: PredictFundingPlan;
+  /** Add funds rejected the last plan. A successful Continue clears this. */
+  planInvalidated?: boolean;
 }
 
 export type PayDepositSessionUpdate = Partial<
   Pick<
     PayDepositSession,
-    'clientOperation' | 'deposit' | 'knownOperationId' | 'plan'
+    | 'clientOperation'
+    | 'deposit'
+    | 'knownOperationId'
+    | 'plan'
+    | 'planInvalidated'
   >
 >;
 

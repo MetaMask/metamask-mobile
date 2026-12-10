@@ -275,6 +275,7 @@ async function checkSubmit(
   ) {
     updatePayDepositSession(id, {
       plan: undefined,
+      planInvalidated: true,
       clientOperation: undefined,
     });
     throw offerExpired();
@@ -322,7 +323,7 @@ export type PredictDepositConfirmation =
 /** `setTimeout` fires at once for a longer delay. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
-/** Reads the tracked deposit's catalog minimum without starting a plan timer. */
+/** Reads the tracked deposit's catalog minimum without tracking the plan cutoff or MFA state. */
 export function usePredictDepositMinimumUsd(
   transactionMeta: TransactionMeta | undefined,
 ): number | undefined {
@@ -341,26 +342,22 @@ export function usePredictDepositMinimumUsd(
 export const usePredictDepositConfirmation = (
   transactionMeta: TransactionMeta | undefined,
 ): PredictDepositConfirmation => {
-  const transactionId = transactionMeta?.id;
   const session = useSyncExternalStore(subscribePayDepositSessions, () =>
-    getPayDepositSession(transactionId),
+    findDepositSession(transactionMeta),
   );
   const requiresMfa = useSelector((state: RootState) =>
     selectIsMfaKeyringAddress(state, session?.from),
   );
   const [tick, setTick] = useState(0);
 
-  const isDeposit =
-    transactionMeta !== undefined &&
-    session !== undefined &&
-    isVenueTransfer(transactionMeta, session);
   // Read the clock once and on every render, so a render after the app was
   // in the background sees a plan that expired while timers were paused.
   const now = Date.now();
-  const submit = isDeposit
-    ? checkPayDepositSubmit(session, transactionMeta, now)
-    : undefined;
-  const cutoff = isDeposit ? payDepositPlanCutoff(session) : undefined;
+  const submit =
+    session && transactionMeta
+      ? checkPayDepositSubmit(session, transactionMeta, now)
+      : undefined;
+  const cutoff = payDepositPlanCutoff(session);
 
   // Re-render at the cutoff, and on return from the background, where timers
   // pause. A timer that fires early changes `tick`, which schedules the rest.
@@ -389,7 +386,7 @@ export const usePredictDepositConfirmation = (
     };
   }, [cutoff, submit, tick]);
 
-  if (!isDeposit || !submit) {
+  if (!session || !submit) {
     return { isPredictDeposit: false };
   }
   return {
