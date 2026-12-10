@@ -67,8 +67,23 @@ describe('useMoneyAddMoneySheetPerformance', () => {
           bank_account_visibility: 'enabled',
           region_has_fiat_provider: true,
           fiat_deposit_enabled: true,
-          waited_for_vba: false,
+          waited_for_vba: true,
         },
+      }),
+    );
+  });
+
+  it('reports no VBA wait when eligibility was already settled at mount', () => {
+    renderHook(() =>
+      useMoneyAddMoneySheetPerformance({
+        ...CONFIG,
+        isLoadingVba: false,
+      }),
+    );
+
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ waited_for_vba: false }),
       }),
     );
   });
@@ -104,6 +119,7 @@ describe('useMoneyAddMoneySheetPerformance', () => {
         data: expect.objectContaining({
           success: false,
           outcome: 'unmounted',
+          reason: 'unmounted',
         }),
       }),
     );

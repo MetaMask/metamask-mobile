@@ -25,6 +25,7 @@ export function useMoneyAddMoneySheetPerformance(
 ): void {
   const traceIdRef = useRef(uuidv4());
   const endedRef = useRef(false);
+  const waitedForVbaRef = useRef(config.isLoadingVba);
   const configRef = useRef(config);
   configRef.current = config;
 
@@ -44,7 +45,8 @@ export function useMoneyAddMoneySheetPerformance(
         bank_account_visibility: current.bankAccountVisibility,
         region_has_fiat_provider: current.regionHasFiatProvider,
         fiat_deposit_enabled: current.fiatDepositEnabled,
-        waited_for_vba: outcome === 'timeout',
+        waited_for_vba: waitedForVbaRef.current,
+        ...(outcome === 'unmounted' ? { reason: 'unmounted' } : {}),
       },
     });
   }, []);
