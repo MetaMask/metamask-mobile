@@ -116,8 +116,8 @@ interface PredictPosition {
 | `averagePrice`         | Fee-exclusive, average-cost execution price of the held shares.                                                                                                                                                                                     | The backend's Order ledger cannot account for the holding | Crypto up/down position row, Position detail          |
 | `costBasis`            | USD paid for the held shares, under the [fee](#open-decisions-for-product) and [PnL](#open-decisions-for-product) rules.                                                                                                                            | The backend's Order ledger cannot account for the holding | Home rows ("$X on Yes"), resolved rows (lost amount)  |
 | `currentValue`         | USD. `open`: `shares` × best Bid of the held Outcome. Resolved: `shares` × the determined payout per share.                                                                                                                                         | No Bid, a stale Bid, or a disputed determination          | Home rows, Portfolio rows, resolved rows (won amount) |
-| `unrealizedPnl`        | `currentValue` − `costBasis`.                                                                                                                                                                                                                       | `currentValue` is absent                                  | Row PnL tone                                          |
-| `unrealizedPnlPercent` | `unrealizedPnl` / `costBasis` × 100.                                                                                                                                                                                                                | `currentValue` is absent, or `costBasis` is `0`           | Home rows, Portfolio rows, resolved rows              |
+| `unrealizedPnl`        | `open`: `currentValue` − `averagePrice` × `shares`, fee-exclusive. Resolved: `currentValue` − `costBasis`.                                                                                                                                          | `currentValue` is absent                                  | Row PnL tone                                          |
+| `unrealizedPnlPercent` | `unrealizedPnl` / the same cost × 100.                                                                                                                                                                                                              | `currentValue` is absent, or that cost is `0`             | Home rows, Portfolio rows, resolved rows              |
 | `context`              | [Shared catalog context](#shared-catalog-context).                                                                                                                                                                                                  | The Market is not in the canonical catalog                | Titles, images, navigation                            |
 
 ### Portfolio Summary
@@ -137,16 +137,16 @@ interface PredictPortfolioSummary {
 }
 ```
 
-| Field                  | Rule                                                                                                                                                          | Optional when              | Needed by                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------- |
-| `availableBalance`     | Same value as the Balance read.                                                                                                                               | Never                      | Portfolio header                               |
-| `positionsValue`       | Σ `currentValue` of `open` and `settled` Positions that have one.                                                                                             | Never                      | BalanceBreakdown (through `totalValue`)        |
-| `claimableValue`       | Σ `currentValue` of `claimable` Positions. `"0"` for a Venue without Claims.                                                                                  | Never                      | Claim affordance, BalanceBreakdown             |
-| `totalValue`           | `availableBalance` + `positionsValue` + `claimableValue`, summed after rounding so the identity holds exactly.                                                | Never                      | BalanceBreakdown, `usePredictPortfolioValue()` |
-| `unrealizedPnl`        | Σ (`currentValue` − `costBasis`) over `open` Positions that have a `currentValue`. `"0"` when there are none.                                                 | Never                      | Home PnL row, Portfolio header                 |
-| `unrealizedPnlPercent` | `unrealizedPnl` / Σ `costBasis` of the same Positions × 100.                                                                                                  | That cost-basis sum is `0` | Home PnL row, Portfolio header                 |
-| `asOf`                 | Backend time at which the Summary was computed. Every input was observed within the [freshness bound](#open-decisions-for-product) before it.                 | Never                      | Stale-data handling                            |
-| `complete`             | `true` only when every holding was traversed and every Position had a `currentValue`. When `false`, the sums cover only valued holdings and are lower bounds. | Never                      | Partial-value indicator                        |
+| Field                  | Rule                                                                                                                                                          | Optional when        | Needed by                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------- |
+| `availableBalance`     | Same value as the Balance read.                                                                                                                               | Never                | Portfolio header                               |
+| `positionsValue`       | Σ `currentValue` of `open` and `settled` Positions that have one.                                                                                             | Never                | BalanceBreakdown (through `totalValue`)        |
+| `claimableValue`       | Σ `currentValue` of `claimable` Positions. `"0"` for a Venue without Claims.                                                                                  | Never                | Claim affordance, BalanceBreakdown             |
+| `totalValue`           | `availableBalance` + `positionsValue` + `claimableValue`, summed after rounding so the identity holds exactly.                                                | Never                | BalanceBreakdown, `usePredictPortfolioValue()` |
+| `unrealizedPnl`        | Σ (`currentValue` − fee-exclusive cost) over `open` Positions that have a `currentValue`. `"0"` when there are none.                                          | Never                | Home PnL row, Portfolio header                 |
+| `unrealizedPnlPercent` | `unrealizedPnl` / Σ fee-exclusive cost of the same Positions × 100.                                                                                           | That cost sum is `0` | Home PnL row, Portfolio header                 |
+| `asOf`                 | Backend time at which the Summary was computed. Every input was observed within the [freshness bound](#open-decisions-for-product) before it.                 | Never                | Stale-data handling                            |
+| `complete`             | `true` only when every holding was traversed and every Position had a `currentValue`. When `false`, the sums cover only valued holdings and are lower bounds. | Never                | Partial-value indicator                        |
 
 The Summary is computed server-side over all holdings, never from a loaded Positions page. Mobile never adds row values to build or check it.
 
@@ -569,17 +569,17 @@ The Polymarket backend adapter supplies every field from upstream records, not f
 
 Each default is _Proposed, needs product sign-off_. Implementation proceeds on the default and changes only if product decides otherwise.
 
-| Decision                  | Proposed default                                                                                                                                                                                                                                                                           | Alternative and parity note                                                                                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fee inclusion             | `costBasis` includes entry fees. `averagePrice` excludes them. `currentValue` is gross of exit fees. Trade `amount` is the Balance movement, so it includes the fee. `realizedPnl` is net of all fees.                                                                                     | Legacy Home rows subtract an estimated exit fee from value when fee collection is on. Netting exit fees would make the value depend on fee schedules. Cash Out preview stays authoritative. |
-| Rounding                  | Money is returned with at most two decimal places, rounded half up from exact intermediate values. Percentages use 2 decimals. Prices keep Venue precision (at most 4 decimals). Shares are exact. Aggregates are computed before rounding. `totalValue` is the sum of rounded components. | Row values can differ from Summary sums by a few cents. Display thresholds, such as legacy hiding PnL under $0.01, stay presentation rules.                                                 |
-| Stale quotes              | A Bid used for valuation must have been observed within 60 seconds of `asOf`. Otherwise `currentValue` is absent and `complete` is `false`. Mobile does not revalue from streamed quotes.                                                                                                  | Legacy Home revalues from live prices. A longer bound means fewer upstream reads but older values.                                                                                          |
-| Missing liquidity         | Mark at the best Bid regardless of depth, with no book walk. No Bid means `currentValue` is absent, never zero.                                                                                                                                                                            | Depth-walked liquidation value is more honest for large Positions but costs a book read per Position. Legacy uses a Displayed Probability, which overstates illiquid Positions.             |
-| PnL definitions           | Average-cost method. Unrealized PnL = `currentValue` − `costBasis`, and the percent is relative to `costBasis`. The Summary's unrealized PnL covers `open` Positions only. Realized PnL is reported per sell and per Settlement. There is no lifetime realized-PnL total.                  | Legacy Home uses Polymarket's `/v2/user-pnl` series for the amount and Position sums for the percent. FIFO is the main alternative cost method.                                             |
-| Positions list order      | The Portfolio screen and legacy sections list Positions by status, then newest first. Only Home position rows read value order, as an unpaginated top N.                                                                                                                                   | Legacy lists sort by current value throughout. Paginated value order needs snapshot cursors (see [Read Positions](#read-positions)).                                                        |
-| Incomplete Summary        | Show `totalValue` with a partial indicator when `complete` is `false`. BalanceBreakdown includes it.                                                                                                                                                                                       | Hide the total. Legacy shows a silently truncated total.                                                                                                                                    |
-| Losing Settlements        | Show Settlements with zero `proceeds` when the Predict User held shares.                                                                                                                                                                                                                   | Legacy Polymarket excludes lost redemptions. Kalshi losses would then never appear in Activity.                                                                                             |
-| Values that may be absent | Only `currentValue`, `unrealizedPnl`, `unrealizedPnlPercent`, `realizedPnl` on sells and Settlements, and `context`, under the rules above.                                                                                                                                                | Anything else absent is a backend error, not a display state.                                                                                                                               |
+| Decision                  | Proposed default                                                                                                                                                                                                                                                                                                                                                                                          | Alternative and parity note                                                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fee inclusion             | `costBasis` includes entry fees. `averagePrice` and the unrealized PnL of `open` Positions exclude them. `currentValue` is gross of exit fees. Trade `amount` is the Balance movement, so it includes the fee. `realizedPnl` is net of all fees.                                                                                                                                                          | Legacy Home rows subtract an estimated exit fee from value when fee collection is on. Netting exit fees would make the value depend on fee schedules. Cash Out preview stays authoritative. |
+| Rounding                  | Money is returned with at most two decimal places, rounded half up from exact intermediate values. Percentages use 2 decimals. Prices keep Venue precision (at most 4 decimals). Shares are exact. Aggregates are computed before rounding. `totalValue` is the sum of rounded components.                                                                                                                | Row values can differ from Summary sums by a few cents. Display thresholds, such as legacy hiding PnL under $0.01, stay presentation rules.                                                 |
+| Stale quotes              | A Bid used for valuation must have been observed within 60 seconds of `asOf`. Otherwise `currentValue` is absent and `complete` is `false`. Mobile does not revalue from streamed quotes.                                                                                                                                                                                                                 | Legacy Home revalues from live prices. A longer bound means fewer upstream reads but older values.                                                                                          |
+| Missing liquidity         | Mark at the best Bid regardless of depth, with no book walk. No Bid means `currentValue` is absent, never zero.                                                                                                                                                                                                                                                                                           | Depth-walked liquidation value is more honest for large Positions but costs a book read per Position. Legacy uses a Displayed Probability, which overstates illiquid Positions.             |
+| PnL definitions           | Average-cost method. Unrealized PnL of an `open` Position = `currentValue` − `averagePrice` × `shares`, excluding entry fees so an unmoved price shows no loss; a resolved Position uses `costBasis`. The percent is relative to the same cost. The Summary's unrealized PnL covers `open` Positions only. Realized PnL is reported per sell and per Settlement. There is no lifetime realized-PnL total. | Legacy Home uses Polymarket's `/v2/user-pnl` series for the amount and Position sums for the percent. FIFO is the main alternative cost method.                                             |
+| Positions list order      | The Portfolio screen and legacy sections list Positions by status, then newest first. Only Home position rows read value order, as an unpaginated top N.                                                                                                                                                                                                                                                  | Legacy lists sort by current value throughout. Paginated value order needs snapshot cursors (see [Read Positions](#read-positions)).                                                        |
+| Incomplete Summary        | Show `totalValue` with a partial indicator when `complete` is `false`. BalanceBreakdown includes it.                                                                                                                                                                                                                                                                                                      | Hide the total. Legacy shows a silently truncated total.                                                                                                                                    |
+| Losing Settlements        | Show Settlements with zero `proceeds` when the Predict User held shares.                                                                                                                                                                                                                                                                                                                                  | Legacy Polymarket excludes lost redemptions. Kalshi losses would then never appear in Activity.                                                                                             |
+| Values that may be absent | Only `currentValue`, `unrealizedPnl`, `unrealizedPnlPercent`, `realizedPnl` on sells and Settlements, and `context`, under the rules above.                                                                                                                                                                                                                                                               | Anything else absent is a backend error, not a display state.                                                                                                                               |
 
 ## Examples
 
@@ -604,8 +604,8 @@ Both `open` Positions come first, newest first, then the `settled` one.
       "averagePrice": "0.55",
       "costBasis": "22.62",
       "currentValue": "24.40",
-      "unrealizedPnl": "1.78",
-      "unrealizedPnlPercent": "7.85",
+      "unrealizedPnl": "2.40",
+      "unrealizedPnlPercent": "10.91",
       "context": {
         "eventId": "KXNFLGAME-26OCT25KCBUF",
         "eventTitle": "Kansas City at Buffalo",
@@ -623,8 +623,8 @@ Both `open` Positions come first, newest first, then the `settled` one.
       "averagePrice": "0.38",
       "costBasis": "4.74",
       "currentValue": "3.60",
-      "unrealizedPnl": "-1.14",
-      "unrealizedPnlPercent": "-24.05",
+      "unrealizedPnl": "-0.96",
+      "unrealizedPnlPercent": "-21.05",
       "context": {
         "eventId": "KXNCAAFGAME-25OCT25PSUOSU",
         "eventTitle": "Penn State at Ohio State",
@@ -682,8 +682,8 @@ Home reads the top open Positions by value in one unpaginated read. The response
       "averagePrice": "0.55",
       "costBasis": "22.62",
       "currentValue": "24.40",
-      "unrealizedPnl": "1.78",
-      "unrealizedPnlPercent": "7.85",
+      "unrealizedPnl": "2.40",
+      "unrealizedPnlPercent": "10.91",
       "context": {
         "eventId": "KXNFLGAME-26OCT25KCBUF",
         "eventTitle": "Kansas City at Buffalo",
@@ -701,8 +701,8 @@ Home reads the top open Positions by value in one unpaginated read. The response
       "averagePrice": "0.38",
       "costBasis": "4.74",
       "currentValue": "3.60",
-      "unrealizedPnl": "-1.14",
-      "unrealizedPnlPercent": "-24.05",
+      "unrealizedPnl": "-0.96",
+      "unrealizedPnlPercent": "-21.05",
       "context": {
         "eventId": "KXNCAAFGAME-25OCT25PSUOSU",
         "eventTitle": "Penn State at Ohio State",
@@ -714,7 +714,7 @@ Home reads the top open Positions by value in one unpaginated read. The response
 }
 ```
 
-`GET /v1/venues/kalshi/portfolio/summary` covers all three Positions. `unrealizedPnl` covers the two `open` Positions, from unrounded values (1.776 − 1.14). `positionsValue` includes the `settled` Position awaiting automatic payout. Its payout is not yet in `availableBalance`, so it is counted once.
+`GET /v1/venues/kalshi/portfolio/summary` covers all three Positions. `unrealizedPnl` covers the two `open` Positions, against their fee-exclusive cost (2.40 − 0.96). `positionsValue` includes the `settled` Position awaiting automatic payout. Its payout is not yet in `availableBalance`, so it is counted once.
 
 ```json
 {
@@ -724,8 +724,8 @@ Home reads the top open Positions by value in one unpaginated read. The response
   "positionsValue": "33.00",
   "claimableValue": "0",
   "totalValue": "153.50",
-  "unrealizedPnl": "0.64",
-  "unrealizedPnlPercent": "2.32",
+  "unrealizedPnl": "1.44",
+  "unrealizedPnlPercent": "5.42",
   "asOf": "2026-10-23T12:00:05.120Z",
   "complete": true
 }
@@ -748,8 +748,8 @@ The second Position's Market has no Bid. Its value and PnL are absent, and the S
       "averagePrice": "0.55",
       "costBasis": "22.62",
       "currentValue": "24.40",
-      "unrealizedPnl": "1.78",
-      "unrealizedPnlPercent": "7.85"
+      "unrealizedPnl": "2.40",
+      "unrealizedPnlPercent": "10.91"
     },
     {
       "venueId": "kalshi",
@@ -772,8 +772,8 @@ The second Position's Market has no Bid. Its value and PnL are absent, and the S
   "positionsValue": "24.40",
   "claimableValue": "0",
   "totalValue": "74.40",
-  "unrealizedPnl": "1.78",
-  "unrealizedPnlPercent": "7.85",
+  "unrealizedPnl": "2.40",
+  "unrealizedPnlPercent": "10.91",
   "asOf": "2026-10-23T12:00:05.120Z",
   "complete": false
 }

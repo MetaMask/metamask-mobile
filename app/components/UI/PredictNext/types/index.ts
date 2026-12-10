@@ -813,10 +813,12 @@ export interface PredictPosition {
   /** USD at a fresh best Bid (`open`) or the determined payout (resolved).
    * Absent without an authoritative price. */
   currentValue?: PredictAmount;
-  /** `currentValue` − `costBasis`; present only with both. */
+  /** `currentValue` − what the shares cost; present only with both. `open`:
+   * the fee-exclusive cost, `averagePrice` × `shares`, so an unmoved price
+   * shows no loss. Resolved: `costBasis`, net of fees. */
   unrealizedPnl?: PredictSignedAmount;
-  /** `unrealizedPnl` / `costBasis` × 100; absent with no PnL or a zero cost
-   * basis. */
+  /** `unrealizedPnl` / the same cost × 100; absent with no PnL or a zero
+   * cost. */
   unrealizedPnlPercent?: PredictSignedPercent;
   context?: PredictEntryContext;
 }
@@ -837,9 +839,10 @@ export interface PredictPortfolioSummary {
   claimableValue: PredictAmount;
   /** `availableBalance` + `positionsValue` + `claimableValue`, exactly. */
   totalValue: PredictAmount;
-  /** Over `open` Positions with a current value; "0" when there are none. */
+  /** Over `open` Positions with a current value, against their fee-exclusive
+   * cost; "0" when there are none. */
   unrealizedPnl: PredictSignedAmount;
-  /** Absent when the cost basis of those Positions sums to zero. */
+  /** Absent when the fee-exclusive cost of those Positions sums to zero. */
   unrealizedPnlPercent?: PredictSignedPercent;
   asOf: PredictTimestamp;
   /** True only when every holding was traversed and valued. */
