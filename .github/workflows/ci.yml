@@ -467,11 +467,9 @@ jobs:
         with:
           fetch-depth: 2
       - uses: actions/setup-node@v6
-        # zizmor: ignore[cache-poisoning] At stake if this cache is poisoned: the job's GITHUB_TOKEN
-        # (contents: read), no secrets, and the lint result.
         with:
           node-version-file: '.nvmrc'
-          cache: yarn
+          package-manager-cache: false
       - name: Install Yarn dependencies with retry
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
         with:
