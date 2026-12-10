@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
@@ -342,11 +342,9 @@ describe('usePerpsTransactionHistory', () => {
         usePerpsTransactionHistory({ skipInitialFetch: true }),
       );
 
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      await waitFor(() => {
+        expect(result.current.transactions).toContainEqual(walletDepositTx);
       });
-
-      expect(result.current.transactions).toContainEqual(walletDepositTx);
       expect(mockTransformWalletPerpsDepositsToTransactions).toHaveBeenCalled();
     });
 
@@ -483,11 +481,11 @@ describe('usePerpsTransactionHistory', () => {
           usePerpsTransactionHistory({ skipInitialFetch: true }),
         );
 
-        await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 0));
+        await waitFor(() => {
+          expect(result.current.transactions).toContainEqual(
+            walletWithdrawalTx,
+          );
         });
-
-        expect(result.current.transactions).toContainEqual(walletWithdrawalTx);
         expect(mockWalletPerpsWithdrawalsToRequests).toHaveBeenCalled();
         expect(
           mockTransformWithdrawalRequestsToTransactions,

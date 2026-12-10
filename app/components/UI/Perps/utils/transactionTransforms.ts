@@ -1112,6 +1112,7 @@ function resolveLighterDepositAmount(tx: TransactionMeta): BigNumber {
     }
   }
 
+  // targetFiat is in USD; fall back to it for USDC amount assuming USDC ≈ $1.
   const targetFiat = tx.metamaskPay?.targetFiat;
   if (targetFiat) {
     const fiatAmount = new BigNumber(targetFiat);
