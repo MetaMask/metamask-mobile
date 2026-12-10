@@ -10,7 +10,7 @@ import { SoldCard } from './SoldCard';
 
 const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
-const mockRefetch = jest.fn(() => Promise.resolve());
+const mockRefetch = jest.fn().mockResolvedValue(undefined);
 let mockParams: RevealedCardParams;
 let mockQuery: {
   data?: typeof mockRevealedCard & { sourcePackType?: string };
