@@ -94,7 +94,10 @@ import {
   SOCIAL_FEED_ERROR_TEST_ID,
   SOCIAL_FEED_RETRY_TEST_ID,
 } from '../../../SocialFeed/components/SocialFeedStates.testIds';
-import { wirePerpsControllerForStore } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
+import {
+  wirePerpsControllerForStore,
+  withLighterBuildEnabled,
+} from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
   acceptSocialTerms,
@@ -2697,21 +2700,7 @@ describe('PerpsHomeView', () => {
   });
 
   describe('settings gear', () => {
-    const previousLighterBuildFlag =
-      process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
-
-    beforeEach(() => {
-      process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
-    });
-
-    afterEach(() => {
-      if (previousLighterBuildFlag === undefined) {
-        delete process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
-      } else {
-        process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED =
-          previousLighterBuildFlag;
-      }
-    });
+    withLighterBuildEnabled();
 
     it('opens settings from the header gear in place of the mode toggle', async () => {
       renderPerpsHomeView({

@@ -882,26 +882,6 @@ describe('PerpsHomeView', () => {
   });
 
   describe('settings gear with the multi-provider flag', () => {
-    it('replaces the Lite/Pro toggle with the Settings gear when multi-provider is enabled', () => {
-      // Arrange
-      mockUsePerpsProvider.mockReturnValue({
-        isMultiProviderEnabled: true,
-        activeProvider: 'hyperliquid',
-      });
-      mockUseSelector.mockImplementation(
-        (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
-      );
-
-      // Act
-      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
-
-      // Assert
-      expect(
-        getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
-      ).toBeOnTheScreen();
-      expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
-    });
-
     it('shows the Lite/Pro toggle and no gear when multi-provider is disabled', () => {
       // Arrange
       mockUsePerpsProvider.mockReturnValue({
