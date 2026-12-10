@@ -138,28 +138,34 @@ export function BuySheetView({
     });
   };
 
-  const statusMessage =
-    needsAddFunds && !isAddingFunds
-      ? {
-          text: strings('collectibles.buy_sheet.add_funds_shortfall', {
-            amount: formatCurrency(funds.shortfallUsd, 'USD'),
-          }),
-          color: TextColor.TextAlternative,
-          isAlert: false,
-        }
-      : isShort && !isUsdcSolana
-        ? {
-            text: strings('collectibles.buy_sheet.switch_to_usdc_solana'),
-            color: TextColor.ErrorDefault,
-            isAlert: true,
-          }
-        : isBuyFailed
-          ? {
-              text: strings('collectibles.buy_sheet.purchase_failed'),
-              color: TextColor.ErrorDefault,
-              isAlert: true,
-            }
-          : null;
+  function getStatusMessage() {
+    if (needsAddFunds && !isAddingFunds) {
+      return {
+        text: strings('collectibles.buy_sheet.add_funds_shortfall', {
+          amount: formatCurrency(funds.shortfallUsd, 'USD'),
+        }),
+        color: TextColor.TextAlternative,
+        isAlert: false,
+      };
+    }
+    if (isShort && !isUsdcSolana) {
+      return {
+        text: strings('collectibles.buy_sheet.switch_to_usdc_solana'),
+        color: TextColor.ErrorDefault,
+        isAlert: true,
+      };
+    }
+    if (isBuyFailed) {
+      return {
+        text: strings('collectibles.buy_sheet.purchase_failed'),
+        color: TextColor.ErrorDefault,
+        isAlert: true,
+      };
+    }
+    return null;
+  }
+
+  const statusMessage = getStatusMessage();
 
   return (
     <>
