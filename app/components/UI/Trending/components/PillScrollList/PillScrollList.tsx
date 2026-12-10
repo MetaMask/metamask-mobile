@@ -56,15 +56,13 @@ export interface PillScrollListProps<T> {
    * Pass vertical spacing (e.g. `bg-transparent py-3`) when the parent owns gap.
    */
   wrapperClassName?: string;
-  /** @deprecated Use `wrapperClassName` instead. */
-  wrapperTwClassName?: string;
 }
 
 /**
  * Multi-row horizontal scroll of pill-shaped items. Used for compact movers sections.
  * Splits incoming data evenly between rows.
  */
-const DEFAULT_WRAPPER_TW = 'bg-transparent' as const;
+const DEFAULT_WRAPPER_CLASS_NAME = 'bg-transparent' as const;
 
 function PillScrollList<T>({
   data,
@@ -76,10 +74,9 @@ function PillScrollList<T>({
   rowCount = DEFAULT_ROW_COUNT,
   listTestId,
   wrapperClassName,
-  wrapperTwClassName,
 }: PillScrollListProps<T>) {
   const resolvedWrapperClassName =
-    wrapperClassName ?? wrapperTwClassName ?? DEFAULT_WRAPPER_TW;
+    wrapperClassName ?? DEFAULT_WRAPPER_CLASS_NAME;
   const tw = useTailwind();
   const displayData = useMemo(() => data.slice(0, maxPills), [data, maxPills]);
   const normalizedRowCount = normalizeRowCount(rowCount);
