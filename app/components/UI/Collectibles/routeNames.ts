@@ -45,4 +45,7 @@ export type CollectiblesParamList = ReactNavigation.RootParamList &
     NavigatorScreenParams<CollectiblesStackParamList> | undefined
   > &
   // useLinkProps requires a root-compatible type even for a link inside CollectiblesLayout.
-  Pick<CollectiblesStackParamList, typeof collectiblesRoutes.buySheet>;
+  Pick<
+    CollectiblesStackParamList,
+    typeof collectiblesRoutes.buySheet | typeof collectiblesRoutes.packDetail
+  >;

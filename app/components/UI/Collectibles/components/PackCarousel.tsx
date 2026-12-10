@@ -180,6 +180,10 @@ function PackCarouselContent({ packs }: Props) {
     screen: collectiblesRoutes.buySheet,
     params: { packType: pack.code },
   });
+  const packDetailLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.packDetail,
+    params: { packType: pack.code },
+  });
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
   const handleCollectorCryptPress = useCallback(() => {
@@ -220,7 +224,11 @@ function PackCarouselContent({ packs }: Props) {
   }: CarouselRenderItemInfo<HomePack>) => (
     <PackCarouselItem
       pack={item}
-      onPress={() => focusPack(itemIndex)}
+      onPress={
+        itemIndex === index
+          ? () => packDetailLink.onPress()
+          : () => focusPack(itemIndex)
+      }
       isFocused={itemIndex === index}
       isLowHardware={isLowHardware}
       shouldRenderArtwork={

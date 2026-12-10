@@ -6,19 +6,13 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 interface Props {
   name: string;
   title: string;
-  titleAccessory?: ReactNode;
   children?: ReactNode;
 }
 
-export function LandingSection({
-  name,
-  title,
-  titleAccessory,
-  children,
-}: Props) {
+export function LandingSection({ name, title, children }: Props) {
   return (
     <View testID={collectiblesTestIds.landingSection(name)}>
-      <SectionHeader title={title} titleAccessory={titleAccessory} />
+      <SectionHeader title={title} />
       {children}
     </View>
   );

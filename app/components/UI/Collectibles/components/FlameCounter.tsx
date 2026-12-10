@@ -106,14 +106,6 @@ export function FlameCounter({
       accessible={Boolean(spokenLabel)}
       accessibilityLabel={spokenLabel}
     >
-      <Text
-        variant={textVariant}
-        fontWeight={FontWeight.Medium}
-        className={colorClass}
-      >
-        {label}
-      </Text>
-
       {showFlame && color && (
         <FireSvg
           width={iconSize}
@@ -123,6 +115,14 @@ export function FlameCounter({
           testID={testID}
         />
       )}
+
+      <Text
+        variant={textVariant}
+        fontWeight={FontWeight.Medium}
+        className={colorClass}
+      >
+        {label}
+      </Text>
     </Box>
   );
 }

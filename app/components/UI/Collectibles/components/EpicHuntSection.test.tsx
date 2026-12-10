@@ -80,7 +80,10 @@ describe('EpicHuntSection', () => {
     fireEvent.press(
       screen.getByRole('link', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     );
@@ -122,7 +125,7 @@ describe('EpicHuntSection', () => {
     expect(screen.getByText('0')).toBeOnTheScreen();
   });
 
-  it('opens the info sheet from the info icon', () => {
+  it('opens the info sheet from the flame gauge', () => {
     render(<EpicHuntSection />);
 
     fireEvent.press(screen.getByTestId(collectiblesTestIds.epicHuntInfoButton));
