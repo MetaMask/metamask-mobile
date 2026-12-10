@@ -22,8 +22,8 @@ export interface GetMoneyUpsellParams {
   stablecoinsElsewhere: number;
   /** Vault APY as a percentage, such as `7`. Undefined while it loads. */
   apyPercent: number | undefined;
-  /** Annual price of the membership, in USD. */
-  membershipAnnualPrice: number;
+  /** Annual price of the membership, in USD. Undefined skips the break-even branch. */
+  membershipAnnualPrice: number | undefined;
 }
 
 /** Formats USD with a plus sign. Whole amounts have no cents. */
@@ -69,14 +69,16 @@ export const getMoneyUpsell = ({
     return undefined;
   }
 
-  const gap =
-    getBreakEvenBalance(membershipAnnualPrice, apyPercent) - moneyBalance;
+  if (membershipAnnualPrice !== undefined && membershipAnnualPrice > 0) {
+    const gap =
+      getBreakEvenBalance(membershipAnnualPrice, apyPercent) - moneyBalance;
 
-  if (gap > 0 && stablecoinsElsewhere >= gap) {
-    return {
-      kind: MoneyUpsellKind.PayForItself,
-      amount: formatUpsellAmount(Number(gap.toFixed(2))),
-    };
+    if (gap > 0 && stablecoinsElsewhere >= gap) {
+      return {
+        kind: MoneyUpsellKind.PayForItself,
+        amount: formatUpsellAmount(Number(gap.toFixed(2))),
+      };
+    }
   }
 
   const yearlyEarnings = stablecoinsElsewhere * (apyPercent / 100);

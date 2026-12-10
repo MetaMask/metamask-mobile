@@ -43,8 +43,10 @@ import {
 } from './hooks/useMoneyAccountPlusBenefits';
 import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
 import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
+import { useMoneyDepositTokens } from '../../UI/Money/hooks/useMoneyDepositTokens';
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import type { MoneyDepositAsset } from '../../UI/Money/selectors/depositTokens';
 
 const mockCheckMoneyAccountBalance = jest.fn();
 
@@ -142,6 +144,11 @@ const mockUseMoneyPremiumVaultRate = jest.mocked(useMoneyPremiumVaultRate);
 jest.mock('../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+
+const mockUseMoneyDepositTokens = jest.mocked(useMoneyDepositTokens);
+jest.mock('../../UI/Money/hooks/useMoneyDepositTokens', () => ({
+  useMoneyDepositTokens: jest.fn(),
 }));
 
 const mockUseMembershipBannerModel = jest.mocked(useMembershipBannerModel);
@@ -327,6 +334,16 @@ describe('ProHub', () => {
       totalFiatFormatted: '$948.86',
       tokenTotal: new BigNumber('948.86'),
     } as ReturnType<typeof useMoneyAccountBalance>);
+    mockUseMoneyDepositTokens.mockReturnValue({
+      tokens: [
+        {
+          address: '0x1',
+          chainId: '0x1',
+          fiat: { balance: 15435.48, currency: 'usd' },
+        } as unknown as MoneyDepositAsset,
+      ],
+      isNoFeeToken: jest.fn(() => false),
+    });
   });
 
   // ── Access guard ───────────────────────────────────────────────────────────
@@ -613,17 +630,48 @@ describe('ProHub', () => {
       expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
     });
 
-    describe('in a dev build', () => {
+    describe('remaining assets and earnings', () => {
       beforeEach(() => {
-        setDevBuild(true);
+        setDevBuild(false);
       });
 
-      it('shows how much to add so the membership pays for itself', () => {
+      it('shows how much to add so the membership pays for itself using the subscription price', () => {
+        mockUseMembershipBannerModel.mockReturnValue({
+          model: ACTIVE_MEMBERSHIP_BANNER,
+          subscription: {
+            ...createPlusSubscription(SUBSCRIPTION_STATUSES.active),
+            products: [
+              {
+                name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+                currency: 'usd',
+                unitAmount: 6195,
+                unitDecimals: 2,
+              },
+            ],
+          },
+        });
+
         const { getByTestId } = renderProHub();
 
         // 4.1% APY: break-even is $1,511. Balance is $948.86.
         expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
           'Your membership could pay for itself if you add +$562.14 to your Money account',
+        );
+        expect(
+          getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toHaveTextContent(
+          strings('pro_hub.member_pricing.available_currency', {
+            amount: '$15,435.48',
+          }),
+        );
+      });
+
+      it('shows yearly earnings when the subscription price is unavailable', () => {
+        const { getByTestId } = renderProHub();
+
+        // 4.1% of $15,435.48 = $632.85/y.
+        expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+          'You could earn +$632.85/y if you add your idle assets',
         );
       });
 
@@ -637,16 +685,38 @@ describe('ProHub', () => {
         });
       });
 
-      it('shows the funds available outside the Money account', () => {
-        const { getByTestId } = renderProHub();
+      it('shows the add funds message without an available line when there are no deposit tokens and Money is empty', () => {
+        mockUseMoneyDepositTokens.mockReturnValue({
+          tokens: [],
+          isNoFeeToken: jest.fn(() => false),
+        });
+        mockUseMoneyAccountBalance.mockReturnValue({
+          totalFiatFormatted: '$0.00',
+          tokenTotal: new BigNumber('0'),
+        } as ReturnType<typeof useMoneyAccountBalance>);
 
-        expect(
-          getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-        ).toHaveTextContent(
-          strings('pro_hub.member_pricing.available_currency', {
-            amount: '$15,435.48',
-          }),
+        const { getByTestId, queryByTestId } = renderProHub();
+
+        expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+          strings('pro_hub.money_upsell.add_funds'),
         );
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
+      });
+
+      it('hides the message and available line when there are no deposit tokens and Money is funded', () => {
+        mockUseMoneyDepositTokens.mockReturnValue({
+          tokens: [],
+          isNoFeeToken: jest.fn(() => false),
+        });
+
+        const { queryByTestId } = renderProHub();
+
+        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
       });
     });
 
@@ -674,26 +744,6 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
-    });
-
-    describe('in a production build', () => {
-      beforeEach(() => {
-        setDevBuild(false);
-      });
-
-      it('hides the mock money message', () => {
-        const { queryByTestId } = renderProHub();
-
-        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
-      });
-
-      it('hides the mock funds available line', () => {
-        const { queryByTestId } = renderProHub();
-
-        expect(
-          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-        ).toBeNull();
-      });
     });
 
     it('hides the money message and available balance while the balance loads', () => {

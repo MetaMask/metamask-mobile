@@ -90,4 +90,10 @@ describe('getMoneyUpsell', () => {
       getMoneyUpsell({ ...baseParams, apyPercent: undefined }),
     ).toBeUndefined();
   });
+
+  it('shows yearly earnings when the membership price is unavailable', () => {
+    expect(
+      getMoneyUpsell({ ...baseParams, membershipAnnualPrice: undefined }),
+    ).toEqual({ kind: MoneyUpsellKind.EarnMore, amount: '+$350/y' });
+  });
 });
