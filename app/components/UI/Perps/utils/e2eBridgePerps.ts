@@ -6,10 +6,7 @@
  * configures itself when the hasTestOverrides flag is detected.
  */
 
-import {
-  TRADING_DEFAULTS,
-  type MarketInfo,
-} from '@metamask/perps-controller';
+import { TRADING_DEFAULTS, type MarketInfo } from '@metamask/perps-controller';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { hasTestOverrides } from '../../../../util/test/utils';
 import { Linking } from 'react-native';
