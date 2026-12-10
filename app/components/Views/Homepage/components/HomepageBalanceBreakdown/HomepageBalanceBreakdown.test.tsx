@@ -15,7 +15,6 @@ import HomepageBalanceBreakdown from './HomepageBalanceBreakdown';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
 import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
-import { musdAmount } from '../../../../UI/Rewards/components/Money/Tabs/earningsSummarySection';
 import type {
   BreakdownData,
   SliceData,
@@ -985,81 +984,24 @@ describe('HomepageBalanceBreakdown', () => {
     expect(mockAccountGroupBalance).not.toHaveBeenCalled();
   });
 
-  describe('Rewards row', () => {
-    it('is hidden when there is no earnings summary', () => {
-      const { queryByTestId } = render(<HomepageBalanceBreakdown />);
-
-      expect(
-        queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
-      ).not.toBeOnTheScreen();
+  // Visibility, order, value and navigation of the Rewards row are covered in
+  // HomepageBalanceBreakdown.view.test.tsx. The analytics builder is mocked
+  // here, so the tap report stays at this layer next to the other row taps.
+  it('reports a tap on the Rewards row', () => {
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+      showClaimIndicator: true,
+      lifetimeTotalBaseUnits: '2500000',
     });
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
 
-    it('is hidden when nothing has been earned', () => {
-      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
-        showClaimIndicator: false,
-        lifetimeTotalBaseUnits: '0',
-      });
+    fireEvent.press(getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW));
 
-      const { queryByTestId } = render(<HomepageBalanceBreakdown />);
-
-      expect(
-        queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('shows the lifetime total after the balance slices', () => {
-      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
-        showClaimIndicator: false,
-        lifetimeTotalBaseUnits: '500000',
-      });
-
-      const { getAllByTestId, getByTestId } = render(
-        <HomepageBalanceBreakdown />,
-      );
-
-      expect(
-        getAllByTestId(/^homepage-balance-breakdown-row-/).map(
-          (row) => row.props.testID,
-        ),
-      ).toEqual([
-        ...SLICE_ORDER.map((key) => HomepageBalanceBreakdownTestIds.ROW(key)),
-        HomepageBalanceBreakdownTestIds.REWARDS_ROW,
-      ]);
-      expect(
-        getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
-      ).toHaveTextContent(musdAmount('500000'));
-    });
-
-    it('shows a lifetime total that has all been claimed', () => {
-      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
-        showClaimIndicator: false,
-        lifetimeTotalBaseUnits: '3000000',
-      });
-
-      const { getByTestId } = render(<HomepageBalanceBreakdown />);
-
-      expect(
-        getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
-      ).toHaveTextContent(musdAmount('3000000'));
-    });
-
-    it('opens Rewards and reports the tap', () => {
-      jest.mocked(useRewardsEarningsStatus).mockReturnValue({
-        showClaimIndicator: true,
-        lifetimeTotalBaseUnits: '2500000',
-      });
-      const { getByTestId } = render(<HomepageBalanceBreakdown />);
-
-      fireEvent.press(getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW));
-
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.REWARDS_VIEW);
-      expect(mockAddProperties).toHaveBeenCalledWith(
-        expect.objectContaining({
-          interaction_type: 'balance_breakdown_row_tapped',
-          section_name: 'rewards',
-          position: SLICE_ORDER.length,
-        }),
-      );
-    });
+    expect(mockAddProperties).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interaction_type: 'balance_breakdown_row_tapped',
+        section_name: 'rewards',
+        position: SLICE_ORDER.length,
+      }),
+    );
   });
 });

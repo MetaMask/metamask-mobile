@@ -36,9 +36,10 @@ const HomepageBalanceBreakdown = ({
   const { openSlice, openRewards } = useHomepageBalanceBreakdownNavigation({
     transactionActiveAbTests,
   });
-  // Rewards earnings are not wallet funds, so they get a row but stay out of
-  // the hero total and the allocation percentages. The row is the lifetime
-  // total, the same figure the Rewards card falls back to.
+  // The Rewards row is a record of what Rewards has earned, not a wallet
+  // balance, so it stays out of the hero total and the allocation percentages.
+  // It shows the lifetime total on purpose, claimed earnings included, so it
+  // can sit beside the Money row that holds what was paid out.
   const { lifetimeTotalBaseUnits } = useRewardsEarningsStatus();
   const showRewardsRow = isPositiveBaseUnits(lifetimeTotalBaseUnits);
   const isWalletHomeOnboardingActive = useSelector(

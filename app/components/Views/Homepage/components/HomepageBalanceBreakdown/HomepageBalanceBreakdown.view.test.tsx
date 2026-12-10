@@ -1,16 +1,31 @@
 /**
- * Component view tests for HomepageBalanceBreakdown's Perps row.
+ * Component view tests for HomepageBalanceBreakdown's Perps and Rewards rows.
  * State-driven via Redux and Perps stream overrides; no hook mocks.
  */
 import '../../../../../../tests/component-view/mocks';
 
-import { screen, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { renderPerpsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   perpsTwoExchangeState,
   type PerpsTwoExchangeScenario,
 } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
+import {
+  CLAIMABLE_EARNINGS_SUMMARY,
+  CLAIMED_EARNINGS_SUMMARY,
+  earningsSummaryFixture,
+  rewardsMoneyViewState,
+} from '../../../../../../tests/component-view/presets/rewardsMoney';
+import { installRewardsMoneyEngine } from '../../../../../../tests/component-view/renderers/rewardsMoney';
 import { deepMerge } from '../../../../../../tests/component-view/stateFixture';
+import Routes from '../../../../../constants/navigation/Routes';
+import { musdAmount } from '../../../../UI/Rewards/components/Money/Tabs/earningsSummarySection';
+import type { EarningsSummaryDto } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 import HomepageBalanceBreakdown from './HomepageBalanceBreakdown';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
@@ -81,5 +96,115 @@ describe('HomepageBalanceBreakdown Perps row', () => {
         HomepageBalanceBreakdownTestIds.PERCENTAGE('perps'),
       ),
     ).toBeOnTheScreen();
+  });
+});
+
+// The Rewards row reads the earnings summary cached for the session profile,
+// behind the remote Rewards Money flag. Take only those pieces from the
+// Rewards Money preset: its other flags and slices would change the breakdown.
+const rewardsOverrides = (
+  summary: EarningsSummaryDto | null,
+): DeepPartial<RootState> => {
+  const { rewardsMoney, engine } = rewardsMoneyViewState({ summary });
+  const { AuthenticationController, KeyringController } =
+    engine.backgroundState;
+  return {
+    rewardsMoney: { earningsSummary: rewardsMoney.earningsSummary },
+    engine: {
+      backgroundState: {
+        AuthenticationController,
+        KeyringController,
+        RemoteFeatureFlagController: {
+          remoteFeatureFlags: {
+            rewardsMoneyControllerEnabled: {
+              enabled: true,
+              minimumVersion: '1.0.0',
+            },
+          },
+        },
+      },
+    },
+  };
+};
+
+const renderRewardsRow = (summary: EarningsSummaryDto | null) => {
+  // The row's hook reads the summary again on mount, so serve the same one.
+  installRewardsMoneyEngine({ summary });
+  const { overrides, streamOverrides } = perpsTwoExchangeState('bothFunded');
+  return renderPerpsView(HomepageBalanceBreakdown, ROUTE, {
+    overrides: deepMerge(
+      deepMerge(perpsEnabledOverrides, overrides),
+      rewardsOverrides(summary),
+    ),
+    streamOverrides,
+    extraRoutes: [{ name: Routes.REWARDS_VIEW }],
+  });
+};
+
+describe('HomepageBalanceBreakdown Rewards row', () => {
+  it('shows the lifetime total as the last row', async () => {
+    renderRewardsRow(CLAIMABLE_EARNINGS_SUMMARY);
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
+      ).toHaveTextContent(musdAmount('5000000')),
+    );
+    const rows = within(
+      screen.getByTestId(HomepageBalanceBreakdownTestIds.ROWS),
+    ).getAllByTestId(/^homepage-balance-breakdown-row-/);
+    expect(rows[rows.length - 1]).toBe(
+      screen.getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+    );
+  });
+
+  it('still shows a lifetime total that has all been claimed', async () => {
+    renderRewardsRow(CLAIMED_EARNINGS_SUMMARY);
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_VALUE),
+      ).toHaveTextContent(musdAmount('2500000')),
+    );
+  });
+
+  it('is hidden when nothing has been earned', async () => {
+    renderRewardsRow(earningsSummaryFixture({ lifetimeTotal: '0' }));
+
+    // The Perps row owns the same block, so once it shows the block has rendered.
+    await screen.findByTestId(HomepageBalanceBreakdownTestIds.ROW('perps'));
+
+    expect(
+      screen.queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('is hidden when there is no earnings summary', async () => {
+    renderRewardsRow(null);
+
+    await screen.findByTestId(HomepageBalanceBreakdownTestIds.ROW('perps'));
+
+    expect(
+      screen.queryByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('opens Rewards when the row is pressed', async () => {
+    renderRewardsRow(CLAIMABLE_EARNINGS_SUMMARY);
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+      ).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(
+      screen.getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(`route-${Routes.REWARDS_VIEW}`),
+      ).toBeOnTheScreen(),
+    );
   });
 });
