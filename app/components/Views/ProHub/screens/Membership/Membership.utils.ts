@@ -109,9 +109,7 @@ export interface MembershipDetails {
  */
 const formatRenewalDate = (subscription: Subscription, now: Date): string => {
   const isEndOfAccessRow =
-    isMembershipPeriodEnded(subscription, now) ||
-    isPeriodEndCancellationPending(subscription, now) ||
-    isNonRenewingPeriodAhead(subscription, now);
+    getRenewalRowLabelKey(subscription, now) !== 'pro_hub.membership.renews_on';
 
   return (
     formatSubscriptionPeriodEnd(subscription.currentPeriodEnd, {
