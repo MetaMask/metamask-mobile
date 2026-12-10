@@ -1,6 +1,7 @@
 import '../../../../../tests/component-view/mocks';
 import NetInfo from '@react-native-community/netinfo';
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { FeedItem } from '@metamask/social-controllers';
 import { initialStateSocialLeaderboard } from '../../../../../tests/component-view/presets/socialLeaderboard';
@@ -157,6 +158,38 @@ describe('SocialPostPage', () => {
       screen.getByText('This post is no longer available'),
     ).toBeOnTheScreen();
     expect(screen.queryByText(THESIS)).not.toBeOnTheScreen();
+  });
+
+  it('exposes the unavailable title as a heading', async () => {
+    renderPost(async () => {
+      throw Object.assign(new Error('Not found'), { httpStatus: 404 });
+    });
+
+    await screen.findByText('View profile');
+    expect(
+      screen.getByRole('header', { name: 'This post is no longer available' }),
+    ).toBeOnTheScreen();
+  });
+
+  it('announces a load error to screen readers', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const fetchPost = jest.fn().mockRejectedValue(new Error('Temporary error'));
+    renderPost(() => fetchPost());
+
+    await screen.findByText('We couldn’t load this post.');
+    expect(screen.getByRole('alert')).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledWith('We couldn’t load this post.');
+  });
+
+  it('announces the offline message to screen readers', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    netInfoMock.__resetMockNetInfo();
+    renderPost(async () => feedItem);
+
+    await screen.findByText('You’re offline. Reconnect to load this post.');
+    expect(announce).toHaveBeenCalledWith(
+      'You’re offline. Reconnect to load this post.',
+    );
   });
 
   it('hides the post and profile shortcut when the author is blocked', async () => {

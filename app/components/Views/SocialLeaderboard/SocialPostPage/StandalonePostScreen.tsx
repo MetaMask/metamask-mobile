@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import { AccessibilityInfo, ScrollView } from 'react-native';
 import {
   useIsFocused,
   useNavigation,
@@ -205,6 +205,22 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
     isActive: Boolean(visiblePost),
   });
 
+  const showLoadError =
+    !visiblePost &&
+    !unavailable &&
+    ((!isLoading && !isCheckingBlocks) || !isOnline);
+  const loadErrorMessage = strings(
+    isOnline
+      ? 'social_leaderboard.post_page.load_error'
+      : 'social_leaderboard.post_page.offline',
+  );
+  // Screen readers do not hear the error on their own; iOS ignores live regions.
+  useEffect(() => {
+    if (showLoadError) {
+      AccessibilityInfo.announceForAccessibility(loadErrorMessage);
+    }
+  }, [loadErrorMessage, showLoadError]);
+
   const goToFeed = (): void =>
     popToSocialTab(navigation, { initialTab: 'trending' });
   const goBack = (): void => {
@@ -241,7 +257,7 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
         />
       ) : unavailable ? (
         <Box className="flex-1 justify-center gap-4 p-4">
-          <Text variant={TextVariant.HeadingLg}>
+          <Text variant={TextVariant.HeadingLg} accessibilityRole="header">
             {strings('social_leaderboard.post_page.unavailable')}
           </Text>
           {unavailableAuthorId && (
@@ -263,14 +279,10 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
       ) : (
         <Box className="gap-4 p-4">
           {hardware !== 'LOW' ? <SocialFeedPostSkeleton index={0} /> : null}
-          {((!isLoading && !isCheckingBlocks) || !isOnline) && (
+          {showLoadError && (
             <>
-              <Text variant={TextVariant.BodyMd}>
-                {strings(
-                  isOnline
-                    ? 'social_leaderboard.post_page.load_error'
-                    : 'social_leaderboard.post_page.offline',
-                )}
+              <Text variant={TextVariant.BodyMd} accessibilityRole="alert">
+                {loadErrorMessage}
               </Text>
               <Button
                 variant={ButtonVariant.Secondary}
