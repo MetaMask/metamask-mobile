@@ -81,6 +81,9 @@ test-local `jest.mock`; the Mocking and Overlap rules below do not apply to them
   `jest/no-restricted-matchers`), flag `toMatchSnapshot()` calls left in a test file the PR modifies.
 - Flag tests that would still pass if the code under test broke, such as tests that
   only assert on their own mocks or assert nothing.
+- Do not test static presentation: flag assertions on static `style`, `className`,
+  `StyleSheet.flatten`, or fixed layout props (`numberOfLines`, `ellipsizeMode`) when
+  no JS logic chooses between styles, and `testID`s added only to read `style`.
 
 ### Mocking
 
