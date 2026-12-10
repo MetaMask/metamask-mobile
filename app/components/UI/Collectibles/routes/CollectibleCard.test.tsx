@@ -19,6 +19,7 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
+import { usdcSolana } from '#app/components/UI/PayWith/constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
 import { mockRevealedCard } from '../mocks/revealedCard';
@@ -29,6 +30,7 @@ import { CollectibleCard } from './CollectibleCard';
 const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
 const mockGetRevealedCard = jest.fn();
+const mockPayWithOptions = [{ ...usdcSolana, balance: '932.97' }];
 let mockParams: CardParams | undefined;
 let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
@@ -46,11 +48,15 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetworkTier,
 }));
 
+jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
+  usePayWithTokens: () => ({ options: mockPayWithOptions }),
+}));
+
 jest.mock('../../primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
 }));
 
-const { formatCurrency, formatToken } = getFormatters();
+const { formatCurrency, formatNumber } = getFormatters();
 
 function render(component: React.ReactElement) {
   const queryClient = createUIQueryClient(
@@ -314,10 +320,19 @@ describe('CollectibleCard', () => {
       screen.getByTestId(collectiblesTestIds.soldCardReceived),
     ).toHaveTextContent(
       strings('collectibles.sold_card.received', {
-        amount: formatToken(31.45, 'USDC', {
+        amount: formatNumber(31.45, {
+          signDisplay: 'exceptZero',
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         }),
+      }),
+    );
+    expect(
+      screen.getByTestId(collectiblesTestIds.soldCardBalance),
+    ).toHaveTextContent(
+      formatNumber(932.97, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
       }),
     );
     expect(mockDispatch).not.toHaveBeenCalled();

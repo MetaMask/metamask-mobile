@@ -14,6 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
+  FontFamily,
   FontWeight,
   Skeleton,
   Text,
@@ -147,12 +148,11 @@ function SoldRibbon() {
       className="absolute inset-0 overflow-hidden rounded-xl"
       testID={collectiblesTestIds.soldRibbon}
     >
-      <View className="absolute -left-16 top-8 w-56 -rotate-45 items-center bg-warning-default py-3">
+      <View className="absolute -left-16 top-8 h-12 w-56 -rotate-45 items-center justify-center bg-accent01-normal">
         <Text
-          variant={TextVariant.BodyLg}
-          fontWeight={FontWeight.Bold}
-          color={TextColor.WarningInverse}
-          className="uppercase"
+          variant={TextVariant.DisplayLg}
+          fontFamily={FontFamily.Hero}
+          className="uppercase text-accent01-dark"
         >
           {strings('collectibles.sold_card.sold')}
         </Text>

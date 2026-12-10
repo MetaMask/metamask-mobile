@@ -6005,7 +6005,7 @@
     },
     "sold_card": {
       "sold": "Sold",
-      "received": "You received {{amount}}",
+      "received": "You received {{amount}} USDC",
       "open_again": "Open again"
     },
     "packs": {
