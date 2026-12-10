@@ -300,6 +300,15 @@ const resetPerpsControllerMocks = () => {
       orderId: 'component-view-order',
     });
   jest
+    .mocked(Engine.context.PerpsController.calculateFees)
+    .mockReset()
+    .mockResolvedValue({
+      feeRate: 0.0005,
+      feeAmount: 0,
+      protocolFeeRate: 0.00045,
+      metamaskFeeRate: 0.00005,
+    });
+  jest
     .mocked(Engine.context.PerpsController.validateOrder)
     .mockReset()
     .mockResolvedValue({ isValid: true });
@@ -572,6 +581,22 @@ const renderProMarketWithScaleFlag = (
 };
 
 const findSizeInput = () => screen.findByTestId(ids.SIZE_INPUT);
+
+const waitForFeeQuoteToSettle = async (): Promise<void> => {
+  await waitFor(() =>
+    expect(Engine.context.PerpsController.calculateFees).toHaveBeenCalled(),
+  );
+  const feeQuotes: Promise<unknown>[] = [];
+  for (const result of jest.mocked(Engine.context.PerpsController.calculateFees)
+    .mock.results) {
+    if (result.type === 'return') {
+      feeQuotes.push(Promise.resolve(result.value));
+    }
+  }
+  await act(async () => {
+    await Promise.allSettled(feeQuotes);
+  });
+};
 
 const findPriceInput = (testID: string) =>
   screen.findByTestId(testID, { includeHiddenElements: true });
@@ -3654,6 +3679,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     async () => {
       renderFundedProMarket();
       await findSizeInput();
+      await waitForFeeQuoteToSettle();
       const initialValue = screen.getByTestId(ids.SIZE_INPUT).props.value;
 
       fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'valueChange', 50);
@@ -3842,6 +3868,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
         },
       });
       await findSizeInput();
+      await waitForFeeQuoteToSettle();
       const slider = screen.getByTestId(ids.SIZE_SLIDER);
 
       fireEvent(slider, 'valueChange', 2500);
@@ -5409,6 +5436,7 @@ describe('Pro order book size on click', () => {
     serveLadder(ladderLevel('2490', '2'));
     renderProBook();
     const sizeBefore = (await findSizeInput()).props.value;
+    await waitForFeeQuoteToSettle();
     await turnOnSizeOnClick();
 
     await tapBid();
