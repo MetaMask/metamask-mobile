@@ -9,7 +9,9 @@ import { registerNotificationSkipPredicate } from '../../../../../core/notificat
 import { store } from '../../../../../store';
 import { strings } from '../../../../../../locales/i18n';
 import { navigateToMoneyHomeRoute } from '../../../Money/navigation/navigateToMoneyHome';
-import useMoneyToasts from '../../../Money/hooks/useMoneyToasts';
+import useMoneyToasts, {
+  type MoneyToastOptionsConfig,
+} from '../../../Money/hooks/useMoneyToasts';
 import { shouldShowMoneyFirstTimeDepositAnimation } from '../../../Money/utils/firstTimeDeposit';
 import { useBridgeToastRegistrations } from './index';
 
@@ -115,9 +117,11 @@ const setTxHistory = (txHistory: Record<string, unknown>) => {
   Engine.context.BridgeStatusController.state.txHistory = txHistory as never;
 };
 
-const setTransactions = (transactions: Partial<TransactionMeta>[]) => {
+const setTransactions = (
+  transactions: { batchId?: string; status: TransactionStatus }[],
+) => {
   Engine.context.TransactionController.state.transactions =
-    transactions as TransactionMeta[];
+    transactions as unknown as TransactionMeta[];
 };
 
 describe('useBridgeToastRegistrations', () => {
@@ -157,7 +161,7 @@ describe('useBridgeToastRegistrations', () => {
           success: jest.fn(),
           failed: jest.fn(),
         },
-      },
+      } as MoneyToastOptionsConfig,
     });
   });
 
@@ -181,7 +185,7 @@ describe('useBridgeToastRegistrations', () => {
   ) => {
     setTxHistory(history);
     const { track, onHistory, unmount, registrations } = renderHandlers();
-    track({ transactionMeta: tx }, jest.fn());
+    track({ transactionMeta: tx });
     return { track, onHistory, unmount, registrations };
   };
 
@@ -223,7 +227,7 @@ describe('useBridgeToastRegistrations', () => {
     const { onHistory, unmount } = trackBridgeTx(buildTx(), history);
 
     unmount();
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -242,9 +246,9 @@ describe('useBridgeToastRegistrations', () => {
   it('ignores new txs without transaction meta', () => {
     const { track, onHistory } = renderHandlers();
 
-    track(undefined, jest.fn());
-    track({}, jest.fn());
-    onHistory({ txHistory: { 'bridge-1': buildHistoryItem() } }, jest.fn());
+    track(undefined);
+    track({});
+    onHistory({ txHistory: { 'bridge-1': buildHistoryItem() } });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -252,17 +256,14 @@ describe('useBridgeToastRegistrations', () => {
   it('ignores new txs that are not local bridge txs', () => {
     const { track, onHistory } = renderHandlers();
 
-    track({ transactionMeta: buildTx() }, jest.fn());
-    onHistory(
-      {
-        txHistory: {
-          'bridge-1': buildHistoryItem({
-            next: [{ operation: MoneyAccountAction.Deposit }],
-          }),
-        },
+    track({ transactionMeta: buildTx() });
+    onHistory({
+      txHistory: {
+        'bridge-1': buildHistoryItem({
+          next: [{ operation: MoneyAccountAction.Deposit }],
+        }),
       },
-      jest.fn(),
-    );
+    });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -276,7 +277,7 @@ describe('useBridgeToastRegistrations', () => {
       history,
     );
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -284,9 +285,9 @@ describe('useBridgeToastRegistrations', () => {
   it('ignores history payloads without txHistory', () => {
     const { onHistory } = renderHandlers();
 
-    onHistory(undefined, jest.fn());
-    onHistory('not-an-object', jest.fn());
-    onHistory({}, jest.fn());
+    onHistory(undefined);
+    onHistory('not-an-object');
+    onHistory({});
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -295,7 +296,7 @@ describe('useBridgeToastRegistrations', () => {
     const history = { 'bridge-1': buildHistoryItem() };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -314,7 +315,7 @@ describe('useBridgeToastRegistrations', () => {
       },
     };
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -331,7 +332,7 @@ describe('useBridgeToastRegistrations', () => {
       history,
     );
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(depositInProgress).toHaveBeenCalledWith();
     expect(mockShowToast).toHaveBeenCalledWith({
@@ -351,7 +352,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(depositInProgress).toHaveBeenCalledTimes(1);
   });
@@ -364,7 +365,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(withdrawInProgress).toHaveBeenCalledWith();
     expect(mockShowToast).toHaveBeenCalledWith({
@@ -381,54 +382,45 @@ describe('useBridgeToastRegistrations', () => {
       'bridge-1': buildHistoryItem({ actionId: ACTION_ID }),
     };
     setTxHistory(swapHistory);
-    track({ transactionMeta: buildTx({ actionId: ACTION_ID }) }, jest.fn());
+    track({ transactionMeta: buildTx({ actionId: ACTION_ID }) });
 
-    onHistory(
-      {
-        txHistory: {
-          byWithdrawId: buildHistoryItem({
-            withdrawTxMeta: { id: TX_ID },
-            status: {
-              status: StatusTypes.PENDING,
-              srcChain: { txHash: TX_HASH },
-            },
-          }),
-        },
+    onHistory({
+      txHistory: {
+        byWithdrawId: buildHistoryItem({
+          withdrawTxMeta: { id: TX_ID },
+          status: {
+            status: StatusTypes.PENDING,
+            srcChain: { txHash: TX_HASH },
+          },
+        }),
       },
-      jest.fn(),
-    );
-    onHistory(
-      {
-        txHistory: {
-          byActionId: buildHistoryItem({
-            batchId: undefined,
-            txMetaId: undefined,
-            actionId: ACTION_ID,
-            withdrawTxMeta: { batchId: WITHDRAW_BATCH_ID },
-            status: {
-              status: StatusTypes.PENDING,
-              srcChain: { txHash: TX_HASH },
-            },
-          }),
-        },
+    });
+    onHistory({
+      txHistory: {
+        byActionId: buildHistoryItem({
+          batchId: undefined,
+          txMetaId: undefined,
+          actionId: ACTION_ID,
+          withdrawTxMeta: { batchId: WITHDRAW_BATCH_ID },
+          status: {
+            status: StatusTypes.PENDING,
+            srcChain: { txHash: TX_HASH },
+          },
+        }),
       },
-      jest.fn(),
-    );
-    onHistory(
-      {
-        txHistory: {
-          byTxMetaId: buildHistoryItem({
-            batchId: undefined,
-            withdrawTxMeta: { batchId: '0xother-withdraw' },
-            status: {
-              status: StatusTypes.PENDING,
-              srcChain: { txHash: TX_HASH },
-            },
-          }),
-        },
+    });
+    onHistory({
+      txHistory: {
+        byTxMetaId: buildHistoryItem({
+          batchId: undefined,
+          withdrawTxMeta: { batchId: '0xother-withdraw' },
+          status: {
+            status: StatusTypes.PENDING,
+            srcChain: { txHash: TX_HASH },
+          },
+        }),
       },
-      jest.fn(),
-    );
+    });
 
     expect(withdrawInProgress).toHaveBeenCalled();
   });
@@ -441,17 +433,14 @@ describe('useBridgeToastRegistrations', () => {
       }),
     };
     setTxHistory(history);
-    track(
-      {
-        transactionMeta: buildTx({
-          id: 'deposit-1',
-          batchId: DEPOSIT_BATCH_ID,
-        }),
-      },
-      jest.fn(),
-    );
+    track({
+      transactionMeta: buildTx({
+        id: 'deposit-1',
+        batchId: DEPOSIT_BATCH_ID,
+      }),
+    });
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(depositInProgress).toHaveBeenCalledTimes(1);
   });
@@ -466,16 +455,13 @@ describe('useBridgeToastRegistrations', () => {
     setTxHistory(history);
     const { track, onHistory } = renderHandlers();
 
-    track(
-      {
-        transactionMeta: buildTx({
-          id: 'deposit-1',
-          batchId: DEPOSIT_BATCH_ID,
-        }),
-      },
-      jest.fn(),
-    );
-    onHistory({ txHistory: history }, jest.fn());
+    track({
+      transactionMeta: buildTx({
+        id: 'deposit-1',
+        batchId: DEPOSIT_BATCH_ID,
+      }),
+    });
+    onHistory({ txHistory: history });
 
     expect(depositInProgress).toHaveBeenCalledTimes(1);
   });
@@ -488,8 +474,8 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).toHaveBeenCalledTimes(1);
   });
@@ -503,7 +489,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(depositFailed).toHaveBeenCalledWith();
     expect(mockShowToast).toHaveBeenCalledWith({
@@ -523,7 +509,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(withdrawFailed).toHaveBeenCalledWith();
     expect(mockShowToast).toHaveBeenCalledWith({
@@ -543,7 +529,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -557,7 +543,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -574,7 +560,7 @@ describe('useBridgeToastRegistrations', () => {
       history,
     );
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -594,7 +580,7 @@ describe('useBridgeToastRegistrations', () => {
       history,
     );
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -616,7 +602,7 @@ describe('useBridgeToastRegistrations', () => {
       history,
     );
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(depositSuccess).toHaveBeenCalledWith({
       amountFiat: '$25.00',
@@ -653,7 +639,7 @@ describe('useBridgeToastRegistrations', () => {
       history,
     );
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(depositSuccess).toHaveBeenCalledWith({
       amountFiat: undefined,
@@ -678,8 +664,8 @@ describe('useBridgeToastRegistrations', () => {
       history,
     );
 
-    onHistory({ txHistory: history }, jest.fn());
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
+    onHistory({ txHistory: history });
 
     expect(shouldShowMoneyFirstTimeDepositAnimation).toHaveBeenCalledWith(
       store.getState(),
@@ -697,7 +683,7 @@ describe('useBridgeToastRegistrations', () => {
       }),
     };
     const { track, onHistory } = trackBridgeTx(buildTx(), pendingHistory);
-    onHistory({ txHistory: pendingHistory }, jest.fn());
+    onHistory({ txHistory: pendingHistory });
 
     const completeHistory = {
       'bridge-1': buildHistoryItem({
@@ -706,21 +692,18 @@ describe('useBridgeToastRegistrations', () => {
       }),
     };
     setTxHistory(completeHistory);
-    track(
-      {
-        transactionMeta: buildTx({
-          id: 'deposit-1',
-          batchId: DEPOSIT_BATCH_ID,
-        }),
-      },
-      jest.fn(),
-    );
+    track({
+      transactionMeta: buildTx({
+        id: 'deposit-1',
+        batchId: DEPOSIT_BATCH_ID,
+      }),
+    });
     setTransactions([
       { batchId: DEPOSIT_BATCH_ID, status: TransactionStatus.confirmed },
     ]);
 
-    onHistory({ txHistory: completeHistory }, jest.fn());
-    onHistory({ txHistory: completeHistory }, jest.fn());
+    onHistory({ txHistory: completeHistory });
+    onHistory({ txHistory: completeHistory });
 
     expect(mockCloseToast).toHaveBeenCalledTimes(1);
     expect(depositSuccess).not.toHaveBeenCalled();
@@ -745,7 +728,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockGetAccountByAddress).toHaveBeenCalledWith('0xdestwallet');
     expect(withdrawSuccess).toHaveBeenCalledWith({
@@ -772,7 +755,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(withdrawSuccess).toHaveBeenCalledWith({
       amountFiat: undefined,
@@ -796,16 +779,13 @@ describe('useBridgeToastRegistrations', () => {
     setTxHistory(history);
     const { track, onHistory } = renderHandlers();
 
-    track(
-      {
-        transactionMeta: {
-          batchId: BATCH_ID,
-          status: TransactionStatus.approved,
-        } as TransactionMeta,
-      },
-      jest.fn(),
-    );
-    onHistory({ txHistory: history }, jest.fn());
+    track({
+      transactionMeta: {
+        batchId: BATCH_ID,
+        status: TransactionStatus.approved,
+      } as unknown as TransactionMeta,
+    });
+    onHistory({ txHistory: history });
 
     expect(depositInProgress).toHaveBeenCalledTimes(1);
   });
@@ -823,7 +803,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(withdrawSuccess).toHaveBeenCalledWith({
       amountFiat: undefined,
@@ -854,7 +834,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(withdrawSuccess).toHaveBeenCalledWith({
       amountFiat: undefined,
@@ -878,8 +858,8 @@ describe('useBridgeToastRegistrations', () => {
     setTxHistory(history);
     const { track, onHistory } = renderHandlers();
 
-    track(buildTx(), jest.fn());
-    onHistory({ txHistory: history }, jest.fn());
+    track(buildTx());
+    onHistory({ txHistory: history });
 
     expect(depositInProgress).toHaveBeenCalledTimes(1);
   });
@@ -893,7 +873,7 @@ describe('useBridgeToastRegistrations', () => {
     };
     const { onHistory } = trackBridgeTx(buildTx(), history);
 
-    onHistory({ txHistory: history }, jest.fn());
+    onHistory({ txHistory: history });
 
     expect(mockShowToast).not.toHaveBeenCalled();
   });

@@ -650,7 +650,7 @@ describe('isBridgeActivity', () => {
     Engine.context.BridgeStatusController.state.txHistory = {
       'bridge-1': {
         depositTxMeta: { batchId },
-        status: { srcChain: { txHash: '0xabc' } },
+        status: { srcChain: { chainId: 1, txHash: '0xabc' } },
       },
     };
 

@@ -141,25 +141,28 @@ describe('money-operations', () => {
     });
 
     it('returns undefined when bridge history is missing from the engine', () => {
-      const saved = Engine.context;
+      const engine = Engine as {
+        context: typeof Engine.context | undefined;
+      };
+      const saved = engine.context;
 
-      Engine.context = undefined as never;
+      engine.context = undefined;
       expect(isBridgeDepositTx(buildTransaction())).toBe(false);
 
-      Engine.context = { BridgeStatusController: undefined } as never;
+      engine.context = { BridgeStatusController: undefined } as never;
       expect(isBridgeWithdrawTx(buildTransaction())).toBe(false);
 
-      Engine.context = {
+      engine.context = {
         BridgeStatusController: { state: undefined },
       } as never;
       expect(resolveLocalBridgeHistoryItem(buildTransaction())).toBeUndefined();
 
-      Engine.context = {
+      engine.context = {
         BridgeStatusController: { state: {} },
       } as never;
       expect(resolveLocalBridgeHistoryItem(buildTransaction())).toBeUndefined();
 
-      Engine.context = saved;
+      engine.context = saved;
     });
   });
 
