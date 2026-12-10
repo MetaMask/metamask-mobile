@@ -35,9 +35,10 @@ reason.
 
 ## Unit test rules
 
-Applies to `*.test.{ts,tsx,js,jsx}` files. Component view tests (`*.view.test.*`) have
-their own rules. Integration tests (`*.integration.test.*`) use the harnesses in
-`tests/integration/harnesses/` with no test-local `jest.mock`.
+Applies to `*.test.{ts,tsx,js,jsx}` files, except component view tests
+(`*.view.test.*`), which have their own rules. Integration tests
+(`*.integration.test.*`) use the harnesses in `tests/integration/harnesses/` with no
+test-local `jest.mock`; the Mocking and Overlap rules below do not apply to them.
 
 ### Naming
 
