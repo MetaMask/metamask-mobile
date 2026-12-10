@@ -5,6 +5,7 @@ import {
   CHASE_ORDER_CONFIG,
   PERFORMANCE_CONFIG,
   PERPS_CONSTANTS,
+  PERPS_DISPLAY_PRECISION,
   PERPS_ERROR_CODES,
   SCALE_ORDER_COUNT,
   calculateMarginRequired,
@@ -175,7 +176,6 @@ import {
   FAR_FROM_MARKET_WARNING_INTERACTION,
   FAR_FROM_MARKET_WARNING_TYPE,
   MAX_PERPS_INPUT_DIGITS,
-  PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS,
   PERPS_TWAP_UI_CONFIG,
   PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS,
   PROVIDER_CONFIG,
@@ -1884,7 +1884,7 @@ export const usePerpsProOrderForm = ({
       estimatedSlippagePct === null
         ? null
         : formatPercentageNumber(estimatedSlippagePct, {
-            decimals: PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS,
+            decimals: PERPS_DISPLAY_PRECISION.SlippageEstimatePercent,
           }),
     [estimatedSlippagePct],
   );
@@ -2852,10 +2852,10 @@ export const usePerpsProOrderForm = ({
         PerpsToastOptions.formValidation.orderForm.validationError(
           strings('perps.slippage.exceeds_max', {
             est: formatPercentageNumber(estPct, {
-              decimals: PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS,
+              decimals: PERPS_DISPLAY_PRECISION.SlippageEstimatePercent,
             }),
             max: formatPercentageNumber(maxPct, {
-              decimals: PERPS_SLIPPAGE_ESTIMATE_DISPLAY_DECIMALS,
+              decimals: PERPS_DISPLAY_PRECISION.SlippageEstimatePercent,
             }),
           }),
         ),

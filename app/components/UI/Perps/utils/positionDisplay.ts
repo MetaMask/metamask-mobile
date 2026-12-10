@@ -121,7 +121,11 @@ export const getPerpsPositionHeaderDisplay = (
     : strings('perps.market.short');
   const pnl = Number.parseFloat(position.unrealizedPnl);
   const roe = parsePositionRoePercentage(position.returnOnEquity);
-  const pnlColor = pnl >= 0 ? TextColor.SuccessDefault : TextColor.ErrorDefault;
+  const pnlColor = !Number.isFinite(pnl)
+    ? TextColor.TextDefault
+    : pnl >= 0
+      ? TextColor.SuccessDefault
+      : TextColor.ErrorDefault;
   const positionValue = formatPerpsFiat(position.positionValue, {
     ranges: PRICE_RANGES_MINIMAL_VIEW,
   });

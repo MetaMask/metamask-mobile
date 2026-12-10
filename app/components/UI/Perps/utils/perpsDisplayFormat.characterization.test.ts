@@ -12,6 +12,7 @@ import {
   formatPerpsFiat,
   formatPnl,
   formatPositionSize,
+  formatRoePercentage,
   PRICE_RANGES_MINIMAL_VIEW,
   PRICE_RANGES_UNIVERSAL,
 } from './formatUtils';
@@ -316,7 +317,8 @@ describe('perps display format characterization', () => {
     const formatted = {
       pnl: formatPnl(1234.5),
       percentage: formatPercentage(-1234.56),
-      roe: formatPercentage(10.25, 1),
+      roe: formatRoePercentage(10.25, false),
+      roeLossZero: formatRoePercentage(-0.04, true),
       funding: formatFundingRate(0.0005),
       size: formatPositionSize(1234.5),
       fiat: formatPerpsFiat(1234.56, { ranges: PRICE_RANGES_MINIMAL_VIEW }),
@@ -334,6 +336,7 @@ describe('perps display format characterization', () => {
         "pnl": "+1.234,50\u00a0$",
         "price": "75.231\u00a0$",
         "roe": "+10,3%",
+        "roeLossZero": "-0,0%",
         "size": "1234,5",
         "twap": "33,33%",
       }

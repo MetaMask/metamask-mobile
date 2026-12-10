@@ -531,6 +531,27 @@ describe('PerpsPositionCard', () => {
       expect(returnText?.props.color).toBe(TextColor.TextDefault);
     });
 
+    it('renders neutral placeholder when unrealized PnL is missing', () => {
+      const positionWithoutPnl = {
+        ...mockPosition,
+        unrealizedPnl: '',
+      };
+
+      render(<PerpsPositionCard position={positionWithoutPnl} />);
+
+      const pnlValue = screen.getByTestId(
+        PerpsPositionCardSelectorsIDs.PNL_VALUE,
+      );
+      expect(pnlValue).toHaveTextContent('$---');
+      const pnlText = screen
+        .UNSAFE_getAllByType(SensitiveText)
+        .find(
+          (element) =>
+            element.props.testID === PerpsPositionCardSelectorsIDs.PNL_VALUE,
+        );
+      expect(pnlText?.props.color).toBe(TextColor.TextDefault);
+    });
+
     it('handles missing liquidation price', () => {
       // Arrange
       const positionWithoutLiquidation = {

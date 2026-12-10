@@ -165,11 +165,20 @@ describe('getPerpsPositionHeaderDisplay', () => {
     expect(result.directionSeverity).toBe(TagSeverity.Danger);
   });
 
-  it('formats a nonnumeric return on equity as zero percent', () => {
+  it('formats a nonnumeric return on equity as the --% placeholder', () => {
     const position = createPosition({ returnOnEquity: 'not-a-number' });
 
     const result = getPerpsPositionHeaderDisplay(position);
 
     expect(result.roeText).toBe('--%');
+  });
+
+  it('uses neutral text color when unrealized PnL is missing or nonnumeric', () => {
+    const position = createPosition({ unrealizedPnl: '' });
+
+    const result = getPerpsPositionHeaderDisplay(position);
+
+    expect(result.pnlText).toBe('$---');
+    expect(result.pnlColor).toBe(TextColor.TextDefault);
   });
 });

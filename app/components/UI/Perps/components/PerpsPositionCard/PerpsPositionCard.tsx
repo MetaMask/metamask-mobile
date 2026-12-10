@@ -328,7 +328,7 @@ const PerpsPositionCard: React.FC<PerpsPositionCardProps> = ({
               <SensitiveText
                 variant={TextVariant.BodyMd}
                 color={
-                  privacyMode
+                  privacyMode || !Number.isFinite(pnlNum)
                     ? TextColor.TextDefault
                     : pnlNum >= 0
                       ? TextColor.SuccessDefault

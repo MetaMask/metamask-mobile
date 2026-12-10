@@ -29,7 +29,7 @@ describe('resolveCancelAllSuccessFeedback', () => {
     });
   });
 
-  it('returns partial feedback and closes overlay when some cancels fail', () => {
+  it('returns partial feedback and keeps overlay open when some cancels fail', () => {
     const result = {
       success: false,
       successCount: 1,
