@@ -1608,7 +1608,7 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isSocialV1Enabled && (
+      {isSocialExperienceEnabled && (
         <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
           <NativeStack.Screen
             name={Routes.SOCIAL.V1}
@@ -1690,7 +1690,7 @@ const MainNavigator = () => {
           />
         </NativeStack.Group>
       )}
-      {isSocialV1Enabled && (
+      {isSocialExperienceEnabled && (
         <>
           <NativeStack.Screen
             name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
