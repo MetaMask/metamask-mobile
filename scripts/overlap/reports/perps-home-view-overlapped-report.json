@@ -1,0 +1,515 @@
+{
+  "timestamp": "2026-12-11T09:01:56.869Z",
+  "totalTests": 72,
+  "overlappedTests": 0,
+  "uniqueTests": 72,
+  "errorTests": 0,
+  "fullyOverlappedFiles": [],
+  "partiallyOverlappedFiles": [],
+  "results": [
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "renders without crashing",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows header with navigation controls",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows search toggle button",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "gives the header the status-bar inset when no outreach banner is shown",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "hands the status-bar inset to the outreach banner above the header",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "does not render the outage banner when the flag is off",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "pins the outage banner above the header and hands it the status-bar inset",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "enables mode-toggle haptics for the Lite mode header",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "enables mode-toggle haptics for the Pro mode header",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "does not render the Lite/Pro toggle when the Pro mode flag is disabled",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "opens the mode selection sheet when the header toggle is pressed",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "does not open the mode selection sheet when the user has already completed it",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "opens the mode selection sheet for first-time users from the header toggle",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "navigates to market list view with search enabled when search button is pressed",
+      "status": "unique",
+      "uniqueStatements": 2,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "forwards scroll events to the latest section tracking callback",
+      "status": "unique",
+      "uniqueStatements": 5,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "carries route transactionActiveAbTests when search opens market list",
+      "status": "unique",
+      "uniqueStatements": 2,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows positions section when positions exist",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows orders section when orders exist",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "hides positions section when no positions",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "hides orders section when no orders",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "navigates to wallet home when back button is pressed",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "navigates to close all modal when close all is pressed",
+      "status": "unique",
+      "uniqueStatements": 2,
+      "uniqueBranches": 5
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "handles cancel all button press for orders section",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "renders more section",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "renders main sections",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "renders the Activity preview aggregated without an Aggregated toggle",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows watchlist section when watchlist markets exist",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 1
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "does not render watchlist when markets and suggestions are empty",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "does not render watchlist when only suggested markets exist and redesign flag is off",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "renders watchlist when only suggested markets exist and redesign flag is on",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 1
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "passes enabled: false to usePerpsTopMovers when top movers flag is off",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "does not show feedback button when feature flag is disabled",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows feedback button when feature flag is enabled",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "opens survey URL in in-app browser when feedback button is pressed",
+      "status": "unique",
+      "uniqueStatements": 3,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows the support consent sheet with the support URL when the support button is pressed",
+      "status": "unique",
+      "uniqueStatements": 3,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "navigates to the SimpleWebview when the provided opener is invoked",
+      "status": "unique",
+      "uniqueStatements": 4,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "hides fixed footer when balance is a loading sentinel",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "shows fixed footer when balance is funded",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "adds the system navigation bar inset to the fixed footer padding",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "reserves scroll space for the navigation bar inset below the fixed footer",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "adds the system navigation bar inset when no fixed footer is rendered",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "renders the header by default",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "renders WhatsHappeningSection when aiSocialWhatsHappeningEnabled flag is true",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 4
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "does not render WhatsHappeningSection when aiSocialWhatsHappeningEnabled flag is false",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "delegates source attribution to Perps event tracking",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 1
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes sections_displayed containing balance and explore sections when markets exist",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "records the explore section instead of the stacked sections in treatment",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 1
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "records whats_happening between explore and top_movers in treatment",
+      "status": "unique",
+      "uniqueStatements": 2,
+      "uniqueBranches": 5
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "records whats_happening directly after explore_crypto in the stacked view",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 4
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes watchlist_count and watchlist_markets from raw selector",
+      "status": "unique",
+      "uniqueStatements": 2,
+      "uniqueBranches": 10
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes positions section from sections_displayed when positions array is empty",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes positions section in sections_displayed when positions exist",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes orders while orders are loading even when the array is empty",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes orders in sections_displayed when orders failed and the array is empty",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes recent_activity while activity is loading even when the array is empty",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes products and top_movers when their feature flags are disabled",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes products when enabled and categories are available",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes products when enabled but no categories are available",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes products when enabled but there are no categories and no recently listed markets",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes top_movers when enabled and top movers feed has data",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 4
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes top_movers when enabled and top movers feed is loading",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 4
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes top_movers when enabled but top movers feed is empty and loaded",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes top_movers when enabled but top movers feed is empty",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes social_feed after top_movers when Perps social is on",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 4
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes social_feed when Perps social is off",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "excludes recently_added when the feature flag is off even though data is present",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 2
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "includes recently_added when the feature flag is on and data is present",
+      "status": "unique",
+      "uniqueStatements": 1,
+      "uniqueBranches": 4
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "navigates to the market list filtered to new markets when the header is pressed",
+      "status": "unique",
+      "uniqueStatements": 2,
+      "uniqueBranches": 5
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "navigates to market details with source_section=recently_added when a tile is pressed",
+      "status": "unique",
+      "uniqueStatements": 2,
+      "uniqueBranches": 4
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "draws the balance actions and banner on glass when the OS supports it",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "keeps the original balance actions and banner without glass",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    },
+    {
+      "file": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+      "name": "floats the header on the scroll edge fade only with the flag on",
+      "status": "unique",
+      "uniqueStatements": 0,
+      "uniqueBranches": 3
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+file,name,status,uniqueStatements,uniqueBranches
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"renders without crashing",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows header with navigation controls",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows search toggle button",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"gives the header the status-bar inset when no outreach banner is shown",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"hands the status-bar inset to the outreach banner above the header",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"does not render the outage banner when the flag is off",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"pins the outage banner above the header and hands it the status-bar inset",unique,0,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"enables mode-toggle haptics for the Lite mode header",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"enables mode-toggle haptics for the Pro mode header",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"does not render the Lite/Pro toggle when the Pro mode flag is disabled",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"opens the mode selection sheet when the header toggle is pressed",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"does not open the mode selection sheet when the user has already completed it",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"opens the mode selection sheet for first-time users from the header toggle",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"navigates to market list view with search enabled when search button is pressed",unique,2,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"forwards scroll events to the latest section tracking callback",unique,5,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"carries route transactionActiveAbTests when search opens market list",unique,2,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows positions section when positions exist",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows orders section when orders exist",unique,1,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"hides positions section when no positions",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"hides orders section when no orders",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"navigates to wallet home when back button is pressed",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"navigates to close all modal when close all is pressed",unique,2,5
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"handles cancel all button press for orders section",unique,1,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"renders more section",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"renders main sections",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"renders the Activity preview aggregated without an Aggregated toggle",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows watchlist section when watchlist markets exist",unique,0,1
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"does not render watchlist when markets and suggestions are empty",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"does not render watchlist when only suggested markets exist and redesign flag is off",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"renders watchlist when only suggested markets exist and redesign flag is on",unique,0,1
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"passes enabled: false to usePerpsTopMovers when top movers flag is off",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"does not show feedback button when feature flag is disabled",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows feedback button when feature flag is enabled",unique,1,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"opens survey URL in in-app browser when feedback button is pressed",unique,3,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows the support consent sheet with the support URL when the support button is pressed",unique,3,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"navigates to the SimpleWebview when the provided opener is invoked",unique,4,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"hides fixed footer when balance is a loading sentinel",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"shows fixed footer when balance is funded",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"adds the system navigation bar inset to the fixed footer padding",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"reserves scroll space for the navigation bar inset below the fixed footer",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"adds the system navigation bar inset when no fixed footer is rendered",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"renders the header by default",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"renders WhatsHappeningSection when aiSocialWhatsHappeningEnabled flag is true",unique,1,4
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"does not render WhatsHappeningSection when aiSocialWhatsHappeningEnabled flag is false",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"delegates source attribution to Perps event tracking",unique,0,1
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes sections_displayed containing balance and explore sections when markets exist",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"records the explore section instead of the stacked sections in treatment",unique,0,1
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"records whats_happening between explore and top_movers in treatment",unique,2,5
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"records whats_happening directly after explore_crypto in the stacked view",unique,1,4
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes watchlist_count and watchlist_markets from raw selector",unique,2,10
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes positions section from sections_displayed when positions array is empty",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes positions section in sections_displayed when positions exist",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes orders while orders are loading even when the array is empty",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes orders in sections_displayed when orders failed and the array is empty",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes recent_activity while activity is loading even when the array is empty",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes products and top_movers when their feature flags are disabled",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes products when enabled and categories are available",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes products when enabled but no categories are available",unique,0,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes products when enabled but there are no categories and no recently listed markets",unique,0,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes top_movers when enabled and top movers feed has data",unique,1,4
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes top_movers when enabled and top movers feed is loading",unique,1,4
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes top_movers when enabled but top movers feed is empty and loaded",unique,0,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes top_movers when enabled but top movers feed is empty",unique,0,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes social_feed after top_movers when Perps social is on",unique,1,4
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes social_feed when Perps social is off",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"excludes recently_added when the feature flag is off even though data is present",unique,0,2
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"includes recently_added when the feature flag is on and data is present",unique,1,4
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"navigates to the market list filtered to new markets when the header is pressed",unique,2,5
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"navigates to market details with source_section=recently_added when a tile is pressed",unique,2,4
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"draws the balance actions and banner on glass when the OS supports it",unique,0,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"keeps the original balance actions and banner without glass",unique,0,3
+app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx,"floats the header on the scroll edge fade only with the flag on",unique,0,3

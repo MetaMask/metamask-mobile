@@ -1,0 +1,26 @@
+{
+  "target": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.tsx",
+  "unitTestFile": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.test.tsx",
+  "baselineTestFile": "app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.view.test.tsx",
+  "oneLineSummary": "overlapped flagged 0 of 72 PerpsHomeView unit tests as 100% covered by the component-view baseline (52 had 0 unique statements but 1-3 unique branches; baseline 121s + analyze 1181s = 21m 42s total).",
+  "runtimeSeconds": {
+    "baselineCvCoverage": 121,
+    "overlappedAnalyze": 1181,
+    "total": 1302
+  },
+  "counts": {
+    "totalTestsAnalyzed": 72,
+    "flaggedOverlapped": 0,
+    "uniqueTests": 72,
+    "errorTests": 0,
+    "zeroUniqueStatementsButUniqueBranches": 52,
+    "noteOnTestCount": "overlapped static extractor found 72 of 73 Jest tests (1 dynamic/parameterized test skipped by extractor)."
+  },
+  "setupPatchesRequired": [
+    "Raised per-test Jest timeout in overlapped analyzer from 60s to 180s (RN Jest cold-start exceeded 60s under concurrency).",
+    "Removed leading ^ anchor in overlapped Jest --testNamePattern so describe-prefixed test names match.",
+    "Added --collectCoverageFrom=app/components/UI/Perps/Views/PerpsHomeView/** so coverage fingerprints are scoped to PerpsHomeView instead of 1000+ app-wide statements."
+  ],
+  "pruneDryRun": "Would remove 0 tests (0 files deleted, 0 files edited)",
+  "flaggedTests": []
+}
