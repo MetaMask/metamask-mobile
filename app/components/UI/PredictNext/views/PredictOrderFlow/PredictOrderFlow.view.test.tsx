@@ -2003,8 +2003,19 @@ describe('PredictOrderFlow', () => {
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
       ).toBeDisabled();
+    });
+
+    it('sets a dollar chip amount while the balance is unknown', async () => {
+      mockPredictNextMessenger(async (action: string) =>
+        action === 'PredictPortfolioService:getBalance'
+          ? new Promise(() => undefined)
+          : Promise.resolve(undefined),
+      );
+      stubEchoingPreview();
+      await openSheet();
 
       pressQuickAmount('25');
+
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
       ).toHaveTextContent('$25', { exact: true });
