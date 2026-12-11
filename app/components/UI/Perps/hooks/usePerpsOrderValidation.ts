@@ -633,7 +633,13 @@ export function usePerpsOrderValidation(
   // The request without its live price. A price tick must not supersede an
   // in-flight validation of the same request: when a provider validates
   // slower than prices tick, every result would be discarded as stale.
-  const inputsKey = JSON.stringify({ ...orderParams, currentPrice: undefined });
+  // Providers re-derive the size from a USD amount, so a size that moved only
+  // because the price ticked is not a real input change either.
+  const inputsKey = JSON.stringify({
+    ...orderParams,
+    currentPrice: undefined,
+    size: orderParams.usdAmount === undefined ? orderParams.size : undefined,
+  });
 
   const clearValidationTimer = useCallback(() => {
     if (validationTimerRef.current) {

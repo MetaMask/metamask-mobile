@@ -1111,6 +1111,34 @@ describe('usePerpsOrderValidation', () => {
       expect(mockValidateOrder).toHaveBeenCalledTimes(1);
     });
 
+    it('applies a slow validation when a price tick also moves the size derived from a USD amount', async () => {
+      const slowValidation = createDeferred<{
+        isValid: boolean;
+        error?: string;
+      }>();
+      mockValidateOrder.mockReturnValueOnce(slowValidation.promise);
+      const usdParams = { ...defaultParams, originalUsdAmount: '100' };
+      const { result, rerender } = renderHook(
+        (props) => usePerpsOrderValidation(props),
+        { initialProps: usdParams },
+      );
+
+      rerender({ ...usdParams, assetPrice: 50100, positionSize: '0.00199' });
+      act(() => {
+        jest.advanceTimersByTime(PERFORMANCE_CONFIG.ValidationDebounceMs);
+      });
+      await act(async () => {
+        slowValidation.resolve({ isValid: true });
+        await Promise.resolve();
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+      expect(result.current.isValid).toBe(true);
+      expect(mockValidateOrder).toHaveBeenCalledTimes(1);
+    });
+
     it('supersedes an in-flight validation when order inputs change', async () => {
       const staleValidation = createDeferred<{
         isValid: boolean;
