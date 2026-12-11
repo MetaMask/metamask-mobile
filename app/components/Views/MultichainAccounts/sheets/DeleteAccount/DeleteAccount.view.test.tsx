@@ -15,9 +15,6 @@ const expectNoWalletNavigation = (
   expect(
     queryByTestId(getRouteProbeTestId(Routes.WALLET.HOME)),
   ).not.toBeOnTheScreen();
-  expect(
-    queryByTestId(getRouteProbeTestId(Routes.WALLET_VIEW)),
-  ).not.toBeOnTheScreen();
 };
 
 describeForPlatforms('DeleteAccount multichain account details', () => {

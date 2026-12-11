@@ -17730,7 +17730,7 @@
   },
   "app/components/Views/Wallet/Wallet.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 2
