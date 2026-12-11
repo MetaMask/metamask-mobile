@@ -1642,8 +1642,22 @@
       "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
       "done": "Done"
     },
+    "post_page": {
+      "more_from": "More from {{author}}",
+      "view_profile": "View profile",
+      "view_author": "View {{author}}’s profile",
+      "copy_trade": "Copy trade · {{token}}",
+      "unavailable": "This post is no longer available",
+      "go_to_feed": "Go to Social feed",
+      "load_error": "We couldn’t load this post.",
+      "offline": "You’re offline. Reconnect to load this post.",
+      "retry": "Try again"
+    },
     "entry_options": {
       "title": "Options",
+      "share_post": "Share post",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied",
       "report": "Report",
       "hide_post": "Hide post",
       "block_user": "Block user",
@@ -1998,7 +2012,10 @@
       "profile_description": "See {{trader}}'s trades on MetaMask",
       "position_title": "{{trader}}'s {{asset}} trade",
       "position_description": "{{trader}} is trading {{asset}}",
-      "position_title_no_asset": "{{trader}}'s trade"
+      "position_title_no_asset": "{{trader}}'s trade",
+      "post_title_by_trader": "{{trader}}’s post on MetaMask",
+      "post_title": "Post on MetaMask",
+      "post_description": "View the post on MetaMask."
     },
     "popular_traders": "Popular traders",
     "profiles_to_follow": {

@@ -17411,7 +17411,7 @@
   },
   "app/components/Views/SocialLeaderboard/navigation/socialTraderDeeplink.ts": {
     "typescript/promise-function-async": {
-      "count": 4
+      "count": 3
     }
   },
   "app/components/Views/SocialLeaderboard/navigation/useSocialShareInProgress.test.ts": {
