@@ -47,7 +47,10 @@ export function useOpenMembershipAddFunds() {
       setIsCheckingBalance(true);
       try {
         let amount: string | undefined;
-        if (subscription?.paymentMethod.type === PAYMENT_TYPES.byCrypto) {
+        if (
+          subscription?.paymentMethod.type === PAYMENT_TYPES.byCrypto &&
+          subscription.paymentMethod.crypto
+        ) {
           try {
             const { hasSufficientBalance, balance, requiredBalance } =
               await Engine.context.SubscriptionDelegationService.checkMoneyAccountBalance(

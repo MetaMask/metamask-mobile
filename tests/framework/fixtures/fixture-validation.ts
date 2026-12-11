@@ -228,6 +228,7 @@ export function getMobileFixtureIgnoredKeys(): string[] {
     'engine.backgroundState.MoneyAccountController.defaultMoneyAccountId',
     'engine.backgroundState.MoneyAccountLifecycleController.moneyAccounts',
     'engine.backgroundState.MoneyAccountLifecycleController.addressRegistrations',
+    'engine.backgroundState.MoneyAccountLifecycleController.addressRetirements',
     'engine.backgroundState.TokenBalancesController.tokenBalances',
     'engine.backgroundState.MultichainNetworkController.networksWithTransactionActivity',
     'browser.activeTab',

@@ -13,8 +13,12 @@ export const readVaultAddress = (
     return undefined;
   }
 
-  const crypto: object = paymentMethod.crypto;
-  if (!('tokenAddress' in crypto) || typeof crypto.tokenAddress !== 'string') {
+  const crypto: object | undefined = paymentMethod.crypto;
+  if (
+    !crypto ||
+    !('tokenAddress' in crypto) ||
+    typeof crypto.tokenAddress !== 'string'
+  ) {
     return undefined;
   }
 

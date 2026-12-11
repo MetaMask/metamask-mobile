@@ -120,8 +120,12 @@ const formatPaymentMethod = (
 ): MembershipDetails['payingWith'] => {
   const { paymentMethod } = subscription;
   if (paymentMethod.type === PAYMENT_TYPES.byCard) {
-    const brand = paymentMethod.card.displayBrand || paymentMethod.card.brand;
-    return `${brand.toUpperCase()} •••• ${paymentMethod.card.last4}`;
+    const { card } = paymentMethod;
+    if (!card) {
+      return MEMBERSHIP_UNAVAILABLE_VALUE;
+    }
+    const brand = card.displayBrand || card.brand;
+    return `${brand.toUpperCase()} •••• ${card.last4}`;
   }
 
   // Crypto subscriptions are always funded from the Money account, so the
