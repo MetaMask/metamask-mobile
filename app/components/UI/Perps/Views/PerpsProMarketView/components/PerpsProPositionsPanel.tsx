@@ -28,6 +28,7 @@ import {
   type ChaseOrder,
   type Order,
   type PerpsMarketData,
+  type PerpsPercentageFormatOptions,
   type Position,
   type TwapOrder,
 } from '@metamask/perps-controller';
@@ -187,20 +188,28 @@ const CHASE_STATUS_I18N_KEYS: Record<ChaseOrder['status'], string> = {
   [CHASE_ORDER_STATUS.Failed]: 'perps.order.chase.status.failed',
 };
 
-const getChaseStatusLabel = (order: ChaseOrder) => {
+const CHASE_CANCELED_REASON_I18N_KEYS = {
+  [CHASE_ORDER_STATUS.Backgrounded]:
+    'perps.order.chase.status.canceled_backgrounded' as const,
+  [CHASE_ORDER_STATUS.DurationReached]:
+    'perps.order.chase.status.canceled_duration_reached' as const,
+  [CHASE_ORDER_STATUS.MaxDistanceReached]:
+    'perps.order.chase.status.canceled_max_distance_reached' as const,
+} as const satisfies Partial<Record<ChaseOrder['status'], string>>;
+
+const getChaseStatusLabel = (
+  order: Pick<
+    ChaseOrder,
+    'status' | 'stopReason' | 'restingOrderId' | 'restingPrice'
+  >,
+) => {
   if (order.status === CHASE_ORDER_STATUS.Canceled) {
-    switch (order.stopReason) {
-      case CHASE_ORDER_STATUS.Backgrounded:
-        return strings('perps.order.chase.status.canceled_backgrounded');
-      case CHASE_ORDER_STATUS.DurationReached:
-        return strings('perps.order.chase.status.canceled_duration_reached');
-      case CHASE_ORDER_STATUS.MaxDistanceReached:
-        return strings(
-          'perps.order.chase.status.canceled_max_distance_reached',
-        );
-      default:
-        return strings(CHASE_STATUS_I18N_KEYS[order.status]);
+    const labelKey =
+      CHASE_CANCELED_REASON_I18N_KEYS[order.stopReason as ChaseOrder['status']];
+    if (labelKey) {
+      return strings(labelKey);
     }
+    return strings(CHASE_STATUS_I18N_KEYS[order.status]);
   }
   if (
     order.status === CHASE_ORDER_STATUS.Active &&
@@ -596,9 +605,9 @@ const PerpsProPositionsPanel = ({
   const chaseDistanceFormatOptions = useMemo(
     () => ({
       formatters: createFormatters({ locale }),
-      sign: 'never' as const,
+      sign: 'never',
       stripTrailingZeros: true,
-    }),
+    }) satisfies PerpsPercentageFormatOptions,
     [locale],
   );
 

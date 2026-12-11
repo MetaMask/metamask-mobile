@@ -879,6 +879,21 @@ abstract class StreamChannel<T> {
     }
   }
 
+  /**
+   * Guards an onReset callback: checks that the subscription context is still
+   * current, clears cached data via `clear()`, and notifies subscribers.
+   * Channels that need extra cleanup (e.g. setting a field to null) pass it in
+   * the `clear` callback.
+   */
+  protected resetForNewContext(
+    context: { generation: number; address: string | null },
+    clear: () => void,
+  ): void {
+    if (!this.isSubscriptionContextCurrent(context)) return;
+    clear();
+    this.notifyClearedSubscribers();
+  }
+
   protected abstract getClearedData(): T;
 
   public abstract getSnapshot(): T | null;
@@ -1402,9 +1417,9 @@ class OrderStreamChannel extends StreamChannel<Order[] | null> {
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrders({
       onReset: () => {
-        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
-        this.cache.set('orders', this.getClearedData());
-        this.notifyClearedSubscribers();
+        this.resetForNewContext(subscriptionContext, () => {
+          this.cache.set('orders', this.getClearedData());
+        });
       },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
@@ -1654,9 +1669,9 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToPositions({
       onReset: () => {
-        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
-        this.cache.set('positions', this.getClearedData());
-        this.notifyClearedSubscribers();
+        this.resetForNewContext(subscriptionContext, () => {
+          this.cache.set('positions', this.getClearedData());
+        });
       },
       callback: (positions: Position[]) => {
         if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
@@ -1864,10 +1879,10 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrderFills({
       onReset: () => {
-        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
-        // A reset invalidates history; only a replacement update can confirm it is empty.
-        this.cache.delete('fills');
-        this.notifyClearedSubscribers();
+        this.resetForNewContext(subscriptionContext, () => {
+          // A reset invalidates history; only a replacement update can confirm it is empty.
+          this.cache.delete('fills');
+        });
       },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
@@ -2017,11 +2032,11 @@ class AccountStreamChannel extends StreamChannel<AccountState | null> {
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToAccount({
       onReset: () => {
-        if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
-        // Keep the subscription, but never replay the old venue or preload.
-        this.cache.set('account', null);
-        this.aggregateMetadata = null;
-        this.notifyClearedSubscribers();
+        this.resetForNewContext(subscriptionContext, () => {
+          // Keep the subscription, but never replay the old venue or preload.
+          this.cache.set('account', null);
+          this.aggregateMetadata = null;
+        });
       },
       callback: (
         account: AccountState | null,

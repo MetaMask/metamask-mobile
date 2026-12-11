@@ -2135,6 +2135,60 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     },
   );
 
+  itForPlatforms.each`
+    stopReason | expectedKey
+    ${'backgrounded'} | ${'perps.order.chase.status.canceled_backgrounded'}
+    ${'duration_reached'} | ${'perps.order.chase.status.canceled_duration_reached'}
+    ${'max_distance_reached'} | ${'perps.order.chase.status.canceled_max_distance_reached'}
+    ${'repricing_limit_reached'} | ${'perps.order.chase.status.canceled'}
+  `(
+    'shows label for canceled Chase with stopReason $stopReason',
+    async ({
+      stopReason,
+      expectedKey,
+    }: {
+      stopReason: string;
+      expectedKey: string;
+    }) => {
+      const canceledChase: ChaseOrder = {
+        ...activeChase,
+        status: 'canceled',
+        stopReason,
+        restingOrderId: null,
+        restingPrice: undefined,
+        distanceChasedBps: undefined,
+      };
+      const getChaseOrders = jest.mocked(
+        Engine.context.PerpsController.getChaseOrders,
+      );
+      getChaseOrders.mockResolvedValue([canceledChase]);
+      renderFundedProMarket();
+
+      await openChaseManagementTab();
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsProMarketViewSelectorsIDs.ACTIVITY_VIEW_TOGGLE,
+        ),
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          `${PerpsProMarketViewSelectorsIDs.ACTIVITY_FILTER_SHEET}-option-${getPerpsProActivityViewSelector('history')}`,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(
+          getPerpsProChaseStatusSelector(
+            'canceled',
+            'ETH',
+            canceledChase.handle,
+            true,
+          ),
+        ),
+      ).toHaveTextContent(strings(expectedKey));
+    },
+  );
+
   itForPlatforms(
     'shows backgrounded Chase in History without a terminate action',
     async () => {
