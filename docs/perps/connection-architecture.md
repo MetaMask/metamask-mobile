@@ -101,7 +101,7 @@ Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `AppState.ad
 
 After the first successful ping, `preloadSubscriptions()` runs once per session:
 
-1. `positions`, `orders`, `account`, `marketData`, `oiCaps` and `fills` call `prewarm()`. WebSocket prewarms use `throttleMs: 0`. `marketData.prewarm()` starts a REST or Terminal snapshot fetch and returns a no-op cleanup.
+1. `positions`, `orders`, `account`, `marketData`, `oiCaps` and `fills` call `prewarm()`. WebSocket prewarms use `throttleMs: 0`. `marketData.prewarm()` starts a Terminal snapshot fetch and returns a no-op cleanup.
 2. `await prices.prewarm()` subscribes to all market prices.
 3. Waits `InitialDataDelayMs` for first data.
 
@@ -119,7 +119,7 @@ Each channel's `connect()` calls `ensureReady()` before subscribing:
 
 Retries stop when no subscribers remain or after 150 attempts. Without the guard, the controller's `subscribeTo*` returns a no-op unsubscribe when no provider exists, the channel keeps it, and no callback ever fires, which leaves an endless skeleton.
 
-All channels except `candles` use `ensureReady()`. `marketData` skips it when the Terminal global snapshot is active. `CandleStreamChannel` runs its own reinitialization and `isInitialized` checks.
+All channels except `candles` and `marketData` use `ensureReady()`; `marketData` does not use it. `CandleStreamChannel` runs its own reinitialization and `isInitialized` checks.
 
 Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `StreamChannel.ensureReady`, `deferConnect`, `awaitConnectionThenConnect`, `MAX_CONNECT_RETRIES`; `app/components/UI/Perps/providers/channels/CandleStreamChannel.ts`.
 
