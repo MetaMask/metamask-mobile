@@ -62,14 +62,6 @@ let stopWatchingQuotes: (() => void) | undefined;
 // OkHttp's default keep-alive for the expo/fetch pool on Android.
 const CONNECTION_KEEP_ALIVE_MS = 5 * 60 * 1000;
 let lastStreamRequestTime: number | undefined;
-let deferredEnd:
-  | {
-      id: string;
-      result?: SwapQuoteFetchTraceResult;
-      reason?: QuoteStreamCompleteReason;
-      timestamp?: number;
-    }
-  | undefined;
 
 export function __resetLastStreamRequestForTests(): void {
   lastStreamRequestTime = undefined;
@@ -123,22 +115,15 @@ const finishTrace = (
   result: SwapQuoteFetchTraceResult,
   id: string | undefined = activeTraceId,
   reason?: QuoteStreamCompleteReason,
-  timestamp = Date.now(),
 ): void => {
   if (!id || activeTraceId !== id) {
-    return;
-  }
-  if (deferredEnd?.id === id) {
-    if (!deferredEnd.result) {
-      deferredEnd = { id, result, reason, timestamp };
-    }
     return;
   }
 
   endTrace({
     name: TraceName.SwapQuoteFetch,
     id,
-    timestamp,
+    timestamp: Date.now(),
     data: {
       result,
       ...(result === 'no_quotes' || result === 'error'
@@ -158,7 +143,6 @@ export const swapQuoteFetchTrace = {
     destTokenAddress,
     isRefresh,
   }: StartSwapQuoteFetchTraceParams): string {
-    swapQuoteFetchTrace.endDeferred();
     if (activeTraceId) {
       finishTrace('cancelled');
     }
@@ -264,30 +248,6 @@ export const swapQuoteFetchTrace = {
       );
     }
     return id;
-  },
-
-  // Holds the active span's next finish, keeping its time, until endDeferred,
-  // so marks taken after that finish still land on the span.
-  deferEnd(): void {
-    if (activeTraceId) {
-      deferredEnd = { id: activeTraceId };
-    }
-  },
-
-  endDeferred(markKey?: string): void {
-    const pending = deferredEnd;
-    deferredEnd = undefined;
-    if (markKey) {
-      swapQuoteFetchTrace.mark(markKey, pending?.id);
-    }
-    if (pending?.result) {
-      finishTrace(
-        pending.result,
-        pending.id,
-        pending.reason,
-        pending.timestamp,
-      );
-    }
   },
 
   markStreamRequest(): void {

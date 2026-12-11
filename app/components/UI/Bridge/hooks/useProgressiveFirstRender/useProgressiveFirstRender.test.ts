@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useProgressiveFirstRender } from '.';
-import { swapQuoteFetchTrace } from '../../utils/swapQuoteFetchTrace';
 
 let mockVariant = 'control';
 
@@ -14,14 +13,13 @@ jest.mock('../../utils/firstQuoteFlushAbTestConfig', () => ({
   selectFirstQuoteAbTestVariant: () => mockVariant,
 }));
 
-jest.mock('../../utils/swapQuoteFetchTrace', () => ({
-  swapQuoteFetchTrace: { deferEnd: jest.fn(), endDeferred: jest.fn() },
-}));
-
+let renderCount = 0;
 const renderWithQuote = (hasUsableQuote: boolean) =>
   renderHook(
-    ({ hasQuote }: { hasQuote: boolean }) =>
-      useProgressiveFirstRender(hasQuote),
+    ({ hasQuote }: { hasQuote: boolean }) => {
+      renderCount += 1;
+      return useProgressiveFirstRender(hasQuote);
+    },
     { initialProps: { hasQuote: hasUsableQuote } },
   );
 
@@ -33,45 +31,37 @@ const nextFrame = () =>
 describe('useProgressiveFirstRender', () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    jest.clearAllMocks();
     mockVariant = 'control';
+    renderCount = 0;
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it('renders details with the first quote in control and marks them rendered', () => {
+  it('renders details with the first quote in control', () => {
     const { result, rerender } = renderWithQuote(false);
 
     rerender({ hasQuote: true });
 
     expect(result.current).toBe(false);
-    expect(swapQuoteFetchTrace.deferEnd).not.toHaveBeenCalled();
-    expect(swapQuoteFetchTrace.endDeferred).toHaveBeenCalledWith(
-      'details_rendered_ms',
-    );
   });
 
-  it('renders only the headline for the first quote in treatment, then details one frame later', () => {
+  it('renders only the headline for the first quote in treatment until the next frame, across re-renders', () => {
     mockVariant = 'treatment';
     const { result, rerender } = renderWithQuote(false);
 
     rerender({ hasQuote: true });
-
     expect(result.current).toBe(true);
-    expect(swapQuoteFetchTrace.deferEnd).toHaveBeenCalledTimes(1);
-    expect(swapQuoteFetchTrace.endDeferred).not.toHaveBeenCalled();
+    rerender({ hasQuote: true });
+    expect(result.current).toBe(true);
 
     nextFrame();
 
     expect(result.current).toBe(false);
-    expect(swapQuoteFetchTrace.endDeferred).toHaveBeenCalledWith(
-      'details_rendered_ms',
-    );
   });
 
-  it('keeps details for later quotes and defers again after quotes clear in treatment', () => {
+  it('keeps details for later quotes and defers again after quotes clear in treatment, without re-rendering on clear', () => {
     mockVariant = 'treatment';
     const { result, rerender } = renderWithQuote(false);
     rerender({ hasQuote: true });
@@ -80,10 +70,12 @@ describe('useProgressiveFirstRender', () => {
     rerender({ hasQuote: true });
     expect(result.current).toBe(false);
 
+    const rendersBeforeClear = renderCount;
     rerender({ hasQuote: false });
+    expect(renderCount).toBe(rendersBeforeClear + 1);
+
     rerender({ hasQuote: true });
     expect(result.current).toBe(true);
-    expect(swapQuoteFetchTrace.deferEnd).toHaveBeenCalledTimes(2);
   });
 
   it('does not defer a quote already shown on mount in treatment', () => {
@@ -92,14 +84,5 @@ describe('useProgressiveFirstRender', () => {
     const { result } = renderWithQuote(true);
 
     expect(result.current).toBe(false);
-    expect(swapQuoteFetchTrace.deferEnd).not.toHaveBeenCalled();
-  });
-
-  it('releases a held trace end on unmount', () => {
-    const { unmount } = renderWithQuote(false);
-
-    unmount();
-
-    expect(swapQuoteFetchTrace.endDeferred).toHaveBeenCalledWith();
   });
 });
