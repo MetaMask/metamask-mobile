@@ -49,8 +49,8 @@ const PerpsClosePositionSheetHeader: React.FC<
   isOrderTypeToggleDisabled,
   onOrderTypeToggle,
 }) => (
-  <Box className="flex-row items-center gap-3 p-4">
-    <PerpsTokenLogo symbol={symbol} size={32} />
+  <Box className="flex-row items-center gap-3 px-4 pb-4 pt-1">
+    <PerpsTokenLogo symbol={symbol} size={40} />
 
     <Box className="min-w-0 flex-1">
       <Box

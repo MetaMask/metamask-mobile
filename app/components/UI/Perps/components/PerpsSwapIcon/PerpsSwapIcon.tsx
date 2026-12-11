@@ -25,12 +25,12 @@ const SWAP_HORIZONTAL_PATH =
   'M3.33333 10.6667L0 7.33333L3.33333 4L4.26667 4.95L2.55 6.66667H7.33333V8H2.55L4.26667 9.71667L3.33333 10.6667ZM10 6.66667L9.06667 5.71667L10.7833 4H6V2.66667H10.7833L9.06667 0.95L10 0L13.3333 3.33333L10 6.66667Z';
 const SWAP_HORIZONTAL_OFFSET = { x: 1.3333, y: 2.6667 };
 
-/** Native frame size of the exported glyphs; matches MMDS `IconSize.Sm`. */
-export const PERPS_SWAP_ICON_SIZE_SM = 16;
+/** Default rendered size in px for the Perps swap glyphs. */
+export const PERPS_SWAP_ICON_DEFAULT_SIZE = 14;
 
 export interface PerpsSwapIconProps {
   direction: 'vertical' | 'horizontal';
-  /** Rendered width/height in px. Defaults to the MMDS `Sm` icon size. */
+  /** Rendered width/height in px. Defaults to `PERPS_SWAP_ICON_DEFAULT_SIZE` (14). */
   size?: number;
   /** Fill colour. Defaults to the theme's default icon colour. */
   color?: string;
@@ -39,7 +39,7 @@ export interface PerpsSwapIconProps {
 
 const PerpsSwapIcon: React.FC<PerpsSwapIconProps> = ({
   direction,
-  size = PERPS_SWAP_ICON_SIZE_SM,
+  size = PERPS_SWAP_ICON_DEFAULT_SIZE,
   color,
   testID = 'perps-swap-icon',
 }) => {

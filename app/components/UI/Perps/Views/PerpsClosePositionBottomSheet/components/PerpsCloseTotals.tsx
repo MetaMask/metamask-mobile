@@ -83,6 +83,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
       {showMargin && marginMode ? (
         <KeyValueRow
           variant={KeyValueRowVariant.Summary}
+          className="h-8"
           keyLabel={strings('perps.close_position.margin')}
           keyEndAccessory={
             <PerpsMarginModeTag
@@ -99,6 +100,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
 
       <KeyValueRow
         variant={KeyValueRowVariant.Summary}
+        className="h-8"
         keyLabel={strings('perps.close_position.total_receive')}
         value={formatCloseSummaryFiat(receiveAmount)}
         valueTextProps={{
@@ -108,7 +110,7 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
 
       <KeyValueRow
         variant={KeyValueRowVariant.Summary}
-        className="mt-0.5"
+        className="h-8"
         // One native element carries the label with its value for automation.
         accessible
         testID={pnlRowTestID}
