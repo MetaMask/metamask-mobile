@@ -224,7 +224,7 @@ describe('GetStartedBanner', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, 'none', 'retry', 'pending'] as const)(
+  it.each([undefined, 'none', 'retry', 'pending', 'rejected'] as const)(
     'never offers a close button (status %s)',
     (status) => {
       const screen = render(status);
@@ -238,15 +238,43 @@ describe('GetStartedBanner', () => {
     },
   );
 
-  it('offers a close button on the can-not-verify card and hides it when closed', () => {
+  it('offers no close button on the can-not-verify card', () => {
     const screen = render('rejected');
 
-    fireEvent.press(
-      screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+    expect(
+      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+    ).toBeNull();
+    expect(screen.getAllByText(/./).map((node) => node.props.children))
+      .toMatchInlineSnapshot(`
+      [
+        "We can’t verify you",
+        "You can’t use this feature right now.",
+      ]
+    `);
+  });
+
+  it('shows the can-not-verify card despite a stored dismissal of it', () => {
+    const screen = renderWithProvider(
+      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+      {
+        state: {
+          banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors: { kalshi: { status: 'rejected', reasons: [] } },
+              },
+            },
+          },
+        },
+      },
     );
 
     expect(
-      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+      screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
     ).toBeNull();
   });
 
@@ -270,6 +298,44 @@ describe('GetStartedBanner', () => {
     expect(
       screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
     ).toBeNull();
+  });
+
+  it('keeps the closed verified card closed after the user leaves Home and comes back', () => {
+    const firstVisit = render('approved');
+    fireEvent.press(
+      firstVisit.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+    );
+    const persistedState = firstVisit.store.getState();
+    firstVisit.unmount();
+
+    const secondVisit = renderWithProvider(
+      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+      { state: persistedState },
+    );
+
+    expect(secondVisit.toJSON()).toBeNull();
+  });
+
+  it('shows a different state after an earlier one was closed', () => {
+    const screen = renderWithProvider(
+      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+      {
+        state: {
+          banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors: {
+                  kalshi: { status: 'approved', reasons: [] },
+                },
+              },
+            },
+          },
+        },
+      },
+    );
+
+    expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
   });
 
   it('logs, and still shows, when kyc-api cannot be reached', async () => {
@@ -456,11 +522,8 @@ describe('GetStartedBanner', () => {
       expect(setupEvent('started')).toBeUndefined();
     });
 
-    it.each([
-      ['rejected', 'cant_verify'],
-      ['approved', 'verified'],
-    ] as const)('reports the %s card closed', (status, bannerState) => {
-      const screen = renderWithStep('decision', status);
+    it('reports the verified card closed', () => {
+      const screen = renderWithStep('decision', 'approved');
 
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
@@ -468,7 +531,7 @@ describe('GetStartedBanner', () => {
 
       expect(setupEvent('dismissed')).toEqual({
         status: 'dismissed',
-        banner_state: bannerState,
+        banner_state: 'verified',
         trigger_action: 'get_started_banner',
         kyc_flow_id: expect.any(String),
       });
@@ -546,7 +609,7 @@ describe('GetStartedBanner', () => {
     });
 
     it('never sends KYC reasons or identity details', async () => {
-      const screen = renderWithStep('decision', 'rejected');
+      const screen = renderWithStep('decision', 'approved');
       await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),

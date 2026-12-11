@@ -1,5 +1,4 @@
-import { OrderStatusEnum } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderStatusEnum, OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { SDK } from '../sdk';
 import processCustomOrderId, {
   createCustomOrderIdData,

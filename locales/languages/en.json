@@ -129,6 +129,10 @@
     "pay_amount_too_low": {
       "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "No funds available. Use a different account.",
       "title": "Insufficient funds"
@@ -1398,7 +1402,8 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
       "use_kalshi_email": "Use a different email",
-      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again.",
+      "metamask_code_entered": "That’s your MetaMask code. Enter the code from Kalshi instead."
     },
     "kalshi_email_entry": {
       "title": "Already have a Kalshi account?",
@@ -1448,6 +1453,12 @@
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
       "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
       "vendor_mfa": "Kalshi couldn't send your code right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
+    },
+    "kalshi_session_start_failed": {
+      "title": "Couldn't start verification",
+      "description": "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
       "cancel": "Cancel",
       "try_again": "Try again"
     },
@@ -1636,8 +1647,22 @@
       "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
       "done": "Done"
     },
+    "post_page": {
+      "more_from": "More from {{author}}",
+      "view_profile": "View profile",
+      "view_author": "View {{author}}’s profile",
+      "copy_trade": "Copy trade · {{token}}",
+      "unavailable": "This post is no longer available",
+      "go_to_feed": "Go to Social feed",
+      "load_error": "We couldn’t load this post.",
+      "offline": "You’re offline. Reconnect to load this post.",
+      "retry": "Try again"
+    },
     "entry_options": {
       "title": "Options",
+      "share_post": "Share post",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied",
       "report": "Report",
       "hide_post": "Hide post",
       "block_user": "Block user",
@@ -1801,6 +1826,14 @@
       },
       "no_data": "No data",
       "add_reaction": "Add reaction",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "Copy trade",
         "leverage": "Leverage",
@@ -1992,7 +2025,10 @@
       "profile_description": "See {{trader}}'s trades on MetaMask",
       "position_title": "{{trader}}'s {{asset}} trade",
       "position_description": "{{trader}} is trading {{asset}}",
-      "position_title_no_asset": "{{trader}}'s trade"
+      "position_title_no_asset": "{{trader}}'s trade",
+      "post_title_by_trader": "{{trader}}’s post on MetaMask",
+      "post_title": "Post on MetaMask",
+      "post_description": "View the post on MetaMask."
     },
     "popular_traders": "Popular traders",
     "profiles_to_follow": {
@@ -2945,7 +2981,6 @@
       "margin": "Margin",
       "take_profit": "Take profit",
       "stop_loss": "Stop loss",
-      "tp_sl": "Auto close",
       "tp": "TP",
       "sl": "SL",
       "long_label": "Long",
@@ -3262,21 +3297,13 @@
     "adjust_margin": {
       "title": "Adjust Margin",
       "edit_title": "Edit margin",
-      "add_margin": "Add Margin",
       "add_margin_sheet": "Add margin",
       "add_toggle": "Add",
-      "add_margin_description": "Increase margin to reduce liquidation risk",
-      "reduce_margin": "Remove Margin",
       "remove_margin_sheet": "Remove margin",
       "remove_toggle": "Remove",
-      "reduce_margin_description": "Withdraw excess margin from position",
-      "add_title": "Add Margin",
-      "remove_title": "Remove Margin",
       "amount_accessibility_label": "Margin amount",
       "slider_accessibility_label": "Margin percentage",
       "margin_in_position": "Margin in position",
-      "margin_available_to_add": "Margin available to add",
-      "margin_available_to_remove": "Margin available to remove",
       "available_to_add": "Available to add",
       "available_to_remove": "Available to remove",
       "position_data_unavailable": "Position data is unavailable. Please try again.",
@@ -4004,8 +4031,6 @@
     },
     "exchange_filter": {
       "title": "Filter by exchange",
-      "tagline_lighter": "Lower fee, higher leverage",
-      "tagline_hyperliquid": "Higher volume, lower slippage",
       "trigger": "{{count}} exchange",
       "trigger_plural": "{{count}} exchanges"
     },
@@ -4200,8 +4225,6 @@
     },
     "points": "Points",
     "estimated_points": "Est. points",
-    "points_error": "We can't load points right now",
-    "points_error_content": "Don't worry, you're still earning points. They'll show up in your account soon, or you can check the Rewards tab later.",
     "tp_on_chart": "TP on Chart",
     "sl_on_chart": "SL on Chart",
     "pnl_hero_card": {
@@ -5586,6 +5609,7 @@
     "search_accessibility_label": "Search",
     "homepage_search_placeholder": "Search",
     "rewards_accessibility_label": "Rewards",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "Tokens",
     "view_all_nfts": "View all NFTs",
     "view_all_tokens": "View all tokens",
@@ -6123,7 +6147,7 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "accept_buyback": "Accept buyback · {{amount}}",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
@@ -8281,8 +8305,8 @@
     "tx_details_free": "Free",
     "tx_details_not_available": "Not available",
     "smart_contract_interaction": "Contract interaction",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Transfer from Money account",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "Swaps transaction",
     "bridge_transaction": "Bridge",
     "approve": "Approve",
@@ -10729,7 +10753,6 @@
     "your_balance": "Your balance",
     "apy_label": "{{percentage}}% APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Upgrading to Premium APY",
     "apy_downgrading_pill": "Moving to standard APY",
     "balance_unavailable": "Balance unavailable",
@@ -11232,6 +11255,9 @@
       "card": "Card",
       "purchase": "Purchase",
       "refund": "Refund",
+      "membership": "Membership",
+      "membership_refund": "Membership refund",
+      "metamask": "MetaMask",
       "musd_back": "mUSD back",
       "converted": "Converted",
       "depositing": "Adding funds",
@@ -11249,6 +11275,7 @@
       "card_title": "Card transaction",
       "cashback_title": "mUSD back",
       "you_spent": "You spent",
+      "you_paid": "You paid",
       "you_earned": "You earned",
       "you_were_refunded": "You were refunded",
       "completed": "Completed",
@@ -11637,7 +11664,7 @@
   "confirm": {
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "membership_top_up_info": "We’ll add {{amount}} to your Money account to cover this payment.",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "Pay with",
       "receive_title": "Receive",
@@ -11653,7 +11680,7 @@
       "other_assets": "Other assets",
       "other_assets_description": "Select from your tokens",
       "other_assets_receive_description": "Select the token you want to receive",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "No deposit fee"
     },
     "staking_footer": {
@@ -11884,7 +11911,7 @@
         "bullet_backed_title": "Backed by names you know",
         "bullet_backed_body": "BlackRock manages the reserves and JPMorgan Chase holds them. mUSD is issued by Bridge, a Stripe company.",
         "bullet_earns_title_prefix": "Earns up to ",
-        "bullet_earns_body": "It starts earning automatically in your MetaMask Money account.",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "No lockups",
         "bullet_no_lockups_body": "There are no notice periods or penalties to swap or send your funds."
       }
@@ -14450,8 +14477,8 @@
       "predict_claim": "Claimed winnings",
       "predict_deposit": "Funded Predict account",
       "predict_withdraw": "Withdrawal",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Transfer from Money account",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "Transaction details"
     },
     "label": {
@@ -14474,7 +14501,7 @@
       "you_sent": "You sent",
       "you_received": "You received",
       "token_received": "Token received",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "perps_account": "Account 1 Perps",
       "predictions_account": "Account 1 Predictions",
       "steps_completed": "Steps ({{count}} completed)",
@@ -14845,6 +14872,7 @@
       "related_assets": "Related Assets",
       "perpetuals": "Perpetuals",
       "predictions": "Predictions",
+      "rewards": "Rewards",
       "top_traders": "Top traders",
       "defi": "DeFi",
       "nfts": "NFTs",
@@ -14951,7 +14979,7 @@
       "active": "Active",
       "free_trial": "Free trial",
       "overdue": "Overdue",
-      "deactivated": "Deactivated",
+      "deactivated": "Inactive",
       "cancelled": "Cancelled",
       "unavailable": "Unavailable"
     },
@@ -15206,7 +15234,7 @@
     "join_error": "We couldn't start your Orange membership. Try again.",
     "join_error_geo_blocked": "MetaMask Orange isn't available in your location, so we couldn't start your membership.",
     "join_error_feature_disabled": "MetaMask Orange isn't available right now, so we couldn't start your membership.",
-    "join_orange": "Join Orange",
+    "join_orange": "Join MetaMask Orange",
     "start_free_trial": "Start free trial",
     "free_trial_description": "No commitment, cancel anytime",
     "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",

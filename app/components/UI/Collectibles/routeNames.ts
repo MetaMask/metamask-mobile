@@ -3,7 +3,6 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export const collectiblesRoutes = {
   root: 'Collectibles',
   home: 'CollectiblesHome',
-  buySheet: 'CollectiblesBuySheet',
   card: 'CollectiblesCard',
   packDetail: 'CollectiblesPackDetail',
 } as const;
@@ -25,19 +24,12 @@ export interface PackDetailParams {
   packType: string;
 }
 
-export interface BuySheetParams {
-  packType: string;
-}
-
-export type CardParams =
-  | { cardId: string }
-  | { mockPurchase: true; packType: string };
+export type CardParams = { cardId: string } | { mockPurchase: true };
 
 export type CollectiblesStackParamList = Record<
   typeof collectiblesRoutes.home,
   CollectiblesHomeParams | undefined
 > &
-  Record<typeof collectiblesRoutes.buySheet, BuySheetParams> &
   Record<typeof collectiblesRoutes.card, CardParams> &
   Record<typeof collectiblesRoutes.packDetail, PackDetailParams>;
 

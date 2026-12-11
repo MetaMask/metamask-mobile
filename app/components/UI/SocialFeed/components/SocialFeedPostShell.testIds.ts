@@ -10,6 +10,8 @@ export const SocialFeedPostShellSelectorsIDs = {
   VERIFIED_BADGE: 'social-v1-feed-post-verified',
   TRADER_STAT: 'social-v1-feed-post-trader-stat',
   MORE: 'social-v1-feed-post-more',
+  SHARE: 'social-v1-feed-post-share',
+  SHARE_SPINNER: 'social-v1-feed-post-share-spinner',
   TIMESTAMP: 'social-v1-feed-post-timestamp',
   MOCK_MARKER: 'social-v1-feed-post-mock-marker',
   IDENTITY_PRESS: 'social-v1-feed-post-trader',

@@ -17,6 +17,7 @@ import {
   formatGroupedNumber,
   hasPositiveEarnings,
   formatSubscriptionPeriodEnd,
+  getAnnualMembershipPrice,
   getMembershipManageAction,
   isCancelBlocked,
   isMembershipPeriodEnded,
@@ -515,5 +516,56 @@ describe('formatUsd', () => {
   it('groups thousands with two decimals', () => {
     expect(formatUsd(12000)).toBe('$12,000.00');
     expect(formatUsd(1234567.5)).toBe('$1,234,567.50');
+  });
+});
+
+describe('getAnnualMembershipPrice', () => {
+  const makeSubscription = (
+    overrides: Partial<Subscription> = {},
+  ): Subscription =>
+    ({
+      id: 'sub_1',
+      products: [
+        {
+          name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+          currency: 'usd',
+          unitAmount: 6195,
+          unitDecimals: 2,
+        },
+      ],
+      currentPeriodStart: '2026-01-01T00:00:00.000Z',
+      currentPeriodEnd: '2027-01-01T00:00:00.000Z',
+      status: SUBSCRIPTION_STATUSES.active,
+      interval: RECURRING_INTERVALS.year,
+      paymentMethod: { type: PAYMENT_TYPES.byCard },
+      isEligibleForSupport: true,
+      ...overrides,
+    }) as Subscription;
+
+  it('returns the annual price as-is', () => {
+    expect(getAnnualMembershipPrice(makeSubscription())).toBe(61.95);
+  });
+
+  it('multiplies a monthly price by 12', () => {
+    const subscription = makeSubscription({
+      interval: RECURRING_INTERVALS.month,
+      products: [
+        {
+          name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+          currency: 'usd',
+          unitAmount: 999,
+          unitDecimals: 2,
+        },
+      ],
+    });
+
+    expect(getAnnualMembershipPrice(subscription)).toBeCloseTo(119.88, 2);
+  });
+
+  it('returns undefined when subscription or Plus product is missing', () => {
+    expect(getAnnualMembershipPrice(undefined)).toBeUndefined();
+    expect(
+      getAnnualMembershipPrice(makeSubscription({ products: [] })),
+    ).toBeUndefined();
   });
 });

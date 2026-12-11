@@ -1,5 +1,5 @@
-import React from 'react';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import React, { useRef } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import {
   AvatarTokenSize,
   Button,
@@ -16,9 +16,10 @@ import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { receivedAmountMarker } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes } from '../routeNames';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from './Sheet';
 
 interface Props {
   card: Omit<ApiCard, 'external_id'>;
@@ -57,11 +58,11 @@ export function SoldCardFooter({ card }: Props) {
     { amount: receivedAmountMarker },
   ).split(receivedAmountMarker);
 
+  const buySheetRef = useRef<SheetRef>(null);
+
   function openAgain() {
     if (packType) {
-      navigation.dispatch(
-        StackActions.replace(collectiblesRoutes.buySheet, { packType }),
-      );
+      buySheetRef.current?.present();
       return;
     }
     navigation.goBack();
@@ -95,6 +96,8 @@ export function SoldCardFooter({ card }: Props) {
       >
         {strings('collectibles.sold_card.open_again')}
       </Button>
+
+      <BuySheet ref={buySheetRef} packType={packType ?? undefined} />
     </>
   );
 }

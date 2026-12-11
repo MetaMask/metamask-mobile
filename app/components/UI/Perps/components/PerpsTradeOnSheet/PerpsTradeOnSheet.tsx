@@ -24,7 +24,6 @@ import { strings } from '../../../../../../locales/i18n';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import PerpsProviderLogos from '../PerpsProviderLogos';
-import { VENUE_DISPLAY } from '../PerpsProviderLogos/venueDisplay';
 import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
 import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import { PerpsTradeOnSelectorsIDs } from '../../Perps.testIds';
@@ -52,8 +51,8 @@ const TRADE_ON_SHEET_LOGO_SIZE = 40;
 /**
  * "Trade on" sheet: pick which exchange this order goes to.
  * One row per venue listing the market — venue mark, name with a
- * max-leverage tag (and a Default tag on the saved default), its
- * tagline, and a radio — plus a Save button. Saving applies to this
+ * max-leverage tag (and a Default tag on the saved default), and a
+ * radio — plus a Save button. Saving applies to this
  * order only; the default provider is changed in settings, not here.
  */
 const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
@@ -121,12 +120,10 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
               providerId === defaultProviderId
                 ? strings('perps.trade_on.default_tag')
                 : undefined;
-            const tagline = strings(VENUE_DISPLAY[providerId].taglineKey);
             const accessibilityLabel = [
               PROVIDER_DISPLAY_INFO[providerId].name,
               leverageLabel,
               defaultLabel,
-              tagline,
             ]
               .filter(Boolean)
               .join(', ');
@@ -173,13 +170,6 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
                       </Tag>
                     ) : null}
                   </Box>
-                  <Text
-                    variant={TextVariant.BodySm}
-                    color={TextColor.TextAlternative}
-                    numberOfLines={1}
-                  >
-                    {tagline}
-                  </Text>
                 </Box>
                 <RadioButton
                   isChecked={isSelected}

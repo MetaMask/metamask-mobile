@@ -25,6 +25,13 @@ jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
   useHomePacks: () => mockQuery,
 }));
 
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => ({ data: undefined, isPending: true }),
+  }),
+);
+
 jest.mock('#app/hooks/useNetworkTier', () => ({
   useNetworkTier: () => 'WIFI',
 }));

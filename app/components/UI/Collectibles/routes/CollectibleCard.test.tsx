@@ -1,6 +1,5 @@
 import React from 'react';
 import { Share } from 'react-native';
-import { StackActions } from '@react-navigation/native';
 import {
   act,
   fireEvent,
@@ -52,6 +51,15 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: mockPayWithOptions }),
 }));
 
+const mockUsePackType = jest.fn();
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: (packType: string) => mockUsePackType(packType),
+  }),
+);
+
 jest.mock('../../primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
 }));
@@ -76,7 +84,7 @@ function render(component: React.ReactElement) {
 
 describe('CollectibleCard', () => {
   beforeEach(() => {
-    mockParams = { mockPurchase: true, packType: 'pokemon-elite' };
+    mockParams = { mockPurchase: true };
     mockNetworkTier = null;
     mockGetRevealedCard.mockReset();
     mockGoBack.mockClear();
@@ -99,7 +107,7 @@ describe('CollectibleCard', () => {
     );
 
     const { result } = renderHook(
-      () => useRevealedCard({ mockPurchase: true, packType: 'pokemon-elite' }),
+      () => useRevealedCard({ mockPurchase: true }),
       {
         wrapper: ({ children }) => (
           <QueryClientProvider client={queryClient}>
@@ -176,7 +184,7 @@ describe('CollectibleCard', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText(formatCurrency(37, 'USD'))).toBeOnTheScreen();
     expect(
-      screen.getByText(`Accept buyback · ${formatCurrency(31.45, 'USD')}`),
+      screen.getByText(`Confirm buyback · ${formatCurrency(31.45, 'USD')}`),
     ).toBeOnTheScreen();
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
   });
@@ -351,34 +359,36 @@ describe('CollectibleCard', () => {
     expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
   });
 
-  it('opens the buy sheet for the same pack from the sold state', () => {
-    render(<CollectibleCard />);
-
-    fireEvent(
-      screen.getByTestId(collectiblesTestIds.buybackSlider),
-      'accessibilityAction',
-      { nativeEvent: { actionName: 'activate' } },
-    );
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
-
-    expect(mockDispatch).toHaveBeenCalledWith(
-      StackActions.replace('CollectiblesBuySheet', {
-        packType: 'pokemon-elite',
-      }),
-    );
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-
-  it('goes back from the sold state when the pack is unknown', async () => {
+  it('opens the buy sheet for the same pack from the sold state', async () => {
+    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
     mockParams = { cardId: 'live-card' };
     mockGetRevealedCard.mockResolvedValue({
       ...mockRevealedCard,
       cardId: 'live-card',
+      imageUrl: 'https://example.com/slab.png',
+      sourcePackType: 'pokemon-elite',
     });
     render(<CollectibleCard />);
 
     fireEvent(
       await screen.findByTestId(collectiblesTestIds.buybackSlider),
+      'accessibilityAction',
+      { nativeEvent: { actionName: 'activate' } },
+    );
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
+
+    expect(
+      await screen.findByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).toBeOnTheScreen();
+    expect(mockUsePackType).toHaveBeenCalledWith('pokemon-elite');
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
+  it('goes back from the sold state when the pack is unknown', () => {
+    render(<CollectibleCard />);
+
+    fireEvent(
+      screen.getByTestId(collectiblesTestIds.buybackSlider),
       'accessibilityAction',
       { nativeEvent: { actionName: 'activate' } },
     );

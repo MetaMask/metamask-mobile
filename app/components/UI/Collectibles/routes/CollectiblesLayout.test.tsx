@@ -219,7 +219,7 @@ describe('CollectiblesLayout', () => {
         }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
       fireEvent.press(
         await screen.findByText(
           strings('collectibles.buy_sheet.pack_count', { count: 5 }),
@@ -233,11 +233,8 @@ describe('CollectiblesLayout', () => {
       fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
 
       expect(
-        await screen.findByRole('link', { name: buyLink }),
+        await screen.findByRole('button', { name: buyLink }),
       ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(collectiblesTestIds.buySheetClose),
-      ).toBeNull();
     } finally {
       mockHasPack = false;
       devGlobal.__DEV__ = originalDev;
@@ -261,7 +258,7 @@ describe('CollectiblesLayout', () => {
         }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
       fireEvent.press(
         await screen.findByText(
           strings('collectibles.buy_sheet.open_packs', { count: 1 }),
