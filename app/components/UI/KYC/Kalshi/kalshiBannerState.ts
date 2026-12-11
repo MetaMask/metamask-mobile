@@ -1,7 +1,11 @@
 import { useCallback } from 'react';
 import { shallowEqual, useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStep,
+  KycStepObject,
+  KycStepStatus,
+} from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import type { RootState } from '../../../../reducers';
@@ -84,12 +88,27 @@ const getRetryBanner = (reasons?: readonly string[] | null): KalshiBanner => {
 };
 
 /**
+ * Steps where the user hasn't started onboarding yet. kyc-api can return
+ * these with a session too: `mfa` after a capability authorization expires
+ * or is wiped, `terms` after a reinstall or a catalog change.
+ */
+const NOT_STARTED_STEPS: ReadonlySet<KycStep> = new Set<KycStep>([
+  'mfa',
+  'terms',
+]);
+
+/**
  * Maps the status (and retry reasons) kyc-api reports to the banner to show.
- * The step does not matter here: only the status and reasons decide.
+ * The step only matters for `none`.
  *
  * - No status yet (`null` or unset): no session has been started, so the
  * entry banner.
- * - `none`: a session has started and the user has not finished it, so resume.
+ * - `none` with no step, or at `mfa` or `terms`: the user hasn't started
+ * onboarding yet, so the entry banner.
+ * - `none` at `decision`: the user has submitted and is waiting for the
+ * review, so verifying.
+ * - `none` at any other step: the user started onboarding and has not
+ * finished it, so resume.
  * - `retry`: Kalshi asks for another identity check, mapped by `reasons`.
  * - `pending`: the review is under way.
  * - `approved`: verified.
@@ -97,15 +116,22 @@ const getRetryBanner = (reasons?: readonly string[] | null): KalshiBanner => {
  *
  * @param status - The status from the onboarding controller.
  * @param reasons - Retry or failure reasons from the onboarding controller.
+ * @param step - The step from the onboarding controller.
  * @returns The banner state and optional retry reason count.
  */
 export const getKalshiBannerState = (
   status: KycStepStatus | null | undefined,
   reasons?: readonly string[] | null,
+  step?: KycStepObject | null,
 ): KalshiBanner => {
   switch (status) {
     case 'none':
-      return { state: 'needMoreInfo' };
+      if (!step || NOT_STARTED_STEPS.has(step.id)) {
+        return { state: 'getStarted' };
+      }
+      return step.id === 'decision'
+        ? { state: 'verifying' }
+        : { state: 'needMoreInfo' };
     case 'retry':
       return getRetryBanner(reasons);
     case 'pending':
@@ -124,7 +150,7 @@ const selectKalshiBannerState = (state: RootState): KalshiBanner => {
     state.engine.backgroundState.VendorOnboardingController?.vendors?.[
       KALSHI_KYC_VENDOR.id
     ];
-  return getKalshiBannerState(vendor?.status, vendor?.reasons);
+  return getKalshiBannerState(vendor?.status, vendor?.reasons, vendor?.step);
 };
 
 /**
