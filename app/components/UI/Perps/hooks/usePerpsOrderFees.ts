@@ -450,6 +450,22 @@ export function usePerpsOrderFees({
     setMakerFeeRate(undefined);
   }, []);
 
+  // A quote for another order type, maker side, venue or market is not this
+  // one's: drop it before it renders, so the max size never reserves it.
+  // Amount changes keep the rate while the new quote loads.
+  const pricingContextKey = JSON.stringify([
+    orderType,
+    isMaker,
+    providerId,
+    symbol,
+  ]);
+  const [quotedPricingContextKey, setQuotedPricingContextKey] =
+    useState(pricingContextKey);
+  if (quotedPricingContextKey !== pricingContextKey) {
+    setQuotedPricingContextKey(pricingContextKey);
+    clearFeeState();
+  }
+
   // Main effect to orchestrate fee calculation
   useEffect(() => {
     let isComponentMounted = true;

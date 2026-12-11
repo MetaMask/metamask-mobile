@@ -748,6 +748,7 @@ export const usePerpsProOrderForm = ({
     maxPossibleAmount,
     setMaxPossibleAmountOverride,
     balanceForValidation: spendableBalance,
+    marketAvailableToTrade,
     isAvailableToTradeLoading,
     orderBookSizeFill,
     clearOrderBookSizeFill,
@@ -3859,17 +3860,19 @@ export const usePerpsProOrderForm = ({
     }
   }, [assetData.price, commitLimitPrice, szDecimals]);
 
+  // Only the venue's market figure is labelled; the account fallback that
+  // sizes the order after a stream failure is not market availability.
   const availableBalance = useMemo(() => {
-    if (!isInitialized || isAvailableToTradeLoading) {
+    if (!isInitialized || marketAvailableToTrade === undefined) {
       return strings('perps.pro_order_form.available_balance_unavailable');
     }
 
     return strings('perps.pro_order_form.available_balance', {
-      amount: formatPerpsFiat(spendableBalance, {
+      amount: formatPerpsFiat(marketAvailableToTrade, {
         ranges: PRICE_RANGES_MINIMAL_VIEW,
       }),
     });
-  }, [isAvailableToTradeLoading, isInitialized, spendableBalance]);
+  }, [isInitialized, marketAvailableToTrade]);
 
   const isTriggerOrderUnavailable =
     isTriggerOrderType(orderForm.type) &&

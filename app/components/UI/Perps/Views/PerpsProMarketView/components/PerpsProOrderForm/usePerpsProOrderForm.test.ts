@@ -170,6 +170,7 @@ const mockContextValue = {
   setMaxPossibleAmountOverride: mockSetMaxPossibleAmountOverride,
   setEstimatedFeeRate: jest.fn(),
   balanceForValidation: 500,
+  marketAvailableToTrade: 500 as number | undefined,
   isAvailableToTradeLoading: false,
 };
 
@@ -837,6 +838,7 @@ describe('usePerpsProOrderForm', () => {
     mockOrderValidationParams = undefined;
     mockValidateCalculatedMargin = false;
     mockContextValue.balanceForValidation = 500;
+    mockContextValue.marketAvailableToTrade = 500;
     mockContextValue.isAvailableToTradeLoading = false;
     mockIsInitialized = true;
     mockPositionStreamLoading = false;
@@ -891,8 +893,8 @@ describe('usePerpsProOrderForm', () => {
       );
     });
 
-    it('shows the unavailable placeholder while available to trade is loading', () => {
-      mockContextValue.isAvailableToTradeLoading = true;
+    it('shows the unavailable placeholder while the market value is unknown', () => {
+      mockContextValue.marketAvailableToTrade = undefined;
 
       const { result } = renderProForm();
 
@@ -902,7 +904,7 @@ describe('usePerpsProOrderForm', () => {
     });
 
     it('shows a genuine zero as a value, not the placeholder', () => {
-      mockContextValue.balanceForValidation = 0;
+      mockContextValue.marketAvailableToTrade = 0;
 
       const { result } = renderProForm();
 
