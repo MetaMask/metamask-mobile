@@ -643,36 +643,58 @@ describe('ProHub', () => {
         setDevBuild(false);
       });
 
-      it('shows how much to add so the membership pays for itself using the subscription price', () => {
-        mockUseMembershipBannerModel.mockReturnValue({
-          model: ACTIVE_MEMBERSHIP_BANNER,
-          subscription: {
-            ...createPlusSubscription(SUBSCRIPTION_STATUSES.active),
-            products: [
-              {
-                name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
-                currency: 'usd',
-                unitAmount: 6195,
-                unitDecimals: 2,
-              },
-            ],
-          },
-        });
+      it.each([
+        { positions: [], amount: '+$1,232' },
+        {
+          positions: [{ current_value_usd: '400', current_apy: '0.0203' }],
+          amount: '+$1,032',
+        },
+        { positions: undefined, amount: '+$626.68/y' },
+      ])(
+        'uses vault earnings and the unrounded APY: $amount',
+        ({ positions, amount }) => {
+          mockUseMoneyPremiumVaultRate.mockReturnValue({
+            rate: '0.0406',
+            ratePercent: 4.1,
+            ratePercentFormatted: '4.1%',
+            vaultRateQuery: { data: positions && { positions } },
+          } as ReturnType<typeof useMoneyPremiumVaultRate>);
+          mockUseMoneyAccountBalance.mockReturnValue({
+            totalFiatFormatted: '$500.00',
+            tokenTotal: new BigNumber(500),
+          } as ReturnType<typeof useMoneyAccountBalance>);
+          mockUseMembershipBannerModel.mockReturnValue({
+            model: ACTIVE_MEMBERSHIP_BANNER,
+            subscription: {
+              ...createPlusSubscription(SUBSCRIPTION_STATUSES.active),
+              products: [
+                {
+                  name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+                  currency: 'usd',
+                  unitAmount: 5000,
+                  unitDecimals: 2,
+                },
+              ],
+            },
+          });
 
-        const { getByTestId } = renderProHub();
+          const { getByTestId } = renderProHub();
 
-        // 4.1% APY: break-even is $1,511. Balance is $948.86.
-        expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-          'Your membership could pay for itself if you add +$562.14 to MetaMask Money',
-        );
-        expect(
-          getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-        ).toHaveTextContent(
-          strings('pro_hub.member_pricing.available_currency', {
-            amount: '$15,435.48',
-          }),
-        );
-      });
+          expect(
+            getByTestId(`${ProHubTestIds.MONEY_UPSELL}-amount`),
+          ).toHaveTextContent(amount);
+          expect(
+            getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+          ).toHaveTextContent('$500.00');
+          expect(
+            getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+          ).toHaveTextContent(
+            strings('pro_hub.member_pricing.available_currency', {
+              amount: '$15,435.48',
+            }),
+          );
+        },
+      );
 
       it('shows yearly earnings when the subscription price is unavailable', () => {
         const { getByTestId } = renderProHub();

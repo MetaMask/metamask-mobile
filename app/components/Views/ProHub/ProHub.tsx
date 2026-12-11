@@ -66,6 +66,7 @@ import { selectPrivacyMode } from '../../../selectors/preferencesController';
 import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
 import { useMoneyDepositTokens } from '../../UI/Money/hooks/useMoneyDepositTokens';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import { parseApy } from '../../UI/Money/utils/apy';
 import { useProjectedEarnings } from '../../UI/Money/hooks/useProjectedEarnings';
 import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
@@ -122,7 +123,11 @@ const ProHub = () => {
   const showUnlockMoreValue = isAnnual || __DEV__;
   const { amount: totalInterest, isLoading: isEarningsLoading } =
     useProHubTotalEarnings();
-  const { ratePercentFormatted, ratePercent } = useMoneyPremiumVaultRate();
+  const { ratePercentFormatted, rate, vaultRateQuery } =
+    useMoneyPremiumVaultRate();
+  const positions = vaultRateQuery.isError
+    ? undefined
+    : vaultRateQuery.data?.positions;
   const moneyBalanceApy = ratePercentFormatted ?? '—';
   // The balance is undefined while it loads and when the fetch fails. That is
   // not a zero balance, so show the last known balance, or a placeholder.
@@ -140,10 +145,11 @@ const ProHub = () => {
       getMoneyUpsell({
         moneyBalance: tokenTotal?.toNumber(),
         stablecoinsElsewhere: totalAssetsFiat,
-        apyPercent: ratePercent,
+        apyDecimal: parseApy(rate),
+        positions,
         membershipAnnualPrice,
       }),
-    [membershipAnnualPrice, ratePercent, tokenTotal, totalAssetsFiat],
+    [membershipAnnualPrice, positions, rate, tokenTotal, totalAssetsFiat],
   );
   const moneyAvailable =
     moneyUpsell && totalAssetsFiat > 0
