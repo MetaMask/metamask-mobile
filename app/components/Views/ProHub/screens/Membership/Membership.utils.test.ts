@@ -118,6 +118,20 @@ describe('getMembershipDetails', () => {
     expect(result.renewsOn).toBe('Aug 20, 2026');
   });
 
+  it('shows the unavailable value for a card payment without details', () => {
+    const subscription = createSubscription({
+      paymentMethod: { type: PAYMENT_TYPES.byCard },
+    });
+
+    const result = getMembershipDetails(
+      subscription,
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.payingWith).toBe(MEMBERSHIP_UNAVAILABLE_VALUE);
+  });
+
   it('adds a trial label while the subscription is trialing', () => {
     const subscription = createSubscription({
       status: SUBSCRIPTION_STATUSES.trialing,

@@ -14,6 +14,7 @@ export type MoneyMfaSetupFailedStep =
   | 'register_intents'
   | 'register_migration_intents'
   | 'start_migration'
+  | 'binding_migration_refused'
   | 'funds_transfer_status'
   | 'funds_transfer_timeout';
 
