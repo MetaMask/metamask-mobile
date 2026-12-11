@@ -15,13 +15,6 @@ import {
 
 export interface ExplorePillProps
   extends Pick<ButtonProps, 'accessibilityState' | 'className'> {
-  /**
-   * Additional Tailwind classes for the pill.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
   onPress: () => void;
   testID: string;
   /** Icon or logo on the left (e.g. token logo, with or without a network badge wrapper). */

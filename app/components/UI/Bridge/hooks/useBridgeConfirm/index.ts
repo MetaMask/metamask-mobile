@@ -163,8 +163,8 @@ export const useBridgeConfirm = ({
       dispatch(setIsSubmittingTx(true));
 
       const submittedTransaction = await withPostTradeNotificationSuppression(
-        () =>
-          submitBridgeTx({
+        async () =>
+          await submitBridgeTx({
             quoteResponse: activeQuote,
             location,
             transactionActiveAbTests,

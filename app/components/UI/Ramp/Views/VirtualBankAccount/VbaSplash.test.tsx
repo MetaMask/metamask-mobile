@@ -9,6 +9,7 @@ import { VbaSplashSelectorsIDs } from './VbaSplash.testIds';
 import { VBA_SPLASH_THEME } from './vbaSplashTheme';
 import { strings } from '../../../../../../locales/i18n';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
+import { expectButtonContentWrapperNotCollapsable } from '../../../../../util/test/expectButtonContentWrapperNotCollapsable';
 
 jest.mock('../../../Money/hooks/useReduceMotion');
 jest.mock('../../../Money/components/VbaModuleAnimation', () => {
@@ -147,5 +148,14 @@ describe('VbaSplash', () => {
     const { getByTestId } = renderSplash({});
 
     expect(getByTestId(VbaSplashSelectorsIDs.TITLE)).toBeOnTheScreen();
+  });
+
+  it('sets collapsable: false on Get started to prevent Android Fabric re-parenting crash', () => {
+    const { getByTestId } = renderSplash({});
+
+    expectButtonContentWrapperNotCollapsable(
+      getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON),
+      strings('virtual_bank_account.splash.cta'),
+    );
   });
 });

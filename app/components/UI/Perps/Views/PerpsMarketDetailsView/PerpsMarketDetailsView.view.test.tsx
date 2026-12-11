@@ -79,7 +79,6 @@ import {
   PerpsMarketHeaderSelectorsIDs,
   PerpsProMarketViewSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
-  PerpsAdjustMarginActionSheetSelectorsIDs,
   PerpsBottomSheetTooltipSelectorsIDs,
   PerpsPositionCardSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
@@ -99,6 +98,7 @@ import {
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
+import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
 
 const CANDLE_SELECTOR_BASE =
   `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector` as const;
@@ -546,6 +546,9 @@ describe('PerpsMarketDetailsView', () => {
     );
     expect(longButton).not.toBeDisabled();
     expect(shortButton).not.toBeDisabled();
+    // The approval prewarm on open calls depositWithOrder; only calls caused
+    // by the cap are of interest here.
+    depositWithOrder.mockClear();
 
     act(() => {
       stream.emitOICaps(['ETH']);
@@ -1405,27 +1408,16 @@ describe('PerpsMarketDetailsView', () => {
   });
 
   describe('Position card and navigation', () => {
-    const indexedEthLong = {
-      positionId: 'social-eth-long',
-      tokenSymbol: 'ETH',
-      tokenName: 'Ethereum',
-      tokenAddress: 'ETH',
-      chain: 'hyperliquid',
+    const indexedEthLong = mockSocialOpenPosition({
       positionAmount: 2.5,
-      isOpen: true,
       boughtUsd: 5000,
-      soldUsd: 0,
-      realizedPnl: 0,
       costBasis: 500,
-      trades: [],
-      lastTradeAt: 1_700_000_000,
       currentValueUSD: 5100,
       pnlValueUsd: 100,
       pnlPercent: 20,
-      perpPositionType: 'long' as const,
       perpLeverage: 10,
       positionAmountWithLeverage: 2.5,
-    };
+    });
 
     const canPostOverrides: DeepPartial<RootState> = {
       engine: {
@@ -1581,6 +1573,15 @@ describe('PerpsMarketDetailsView', () => {
           ).toBeOnTheScreen(),
         );
         expect(countOpenPositionFetches()).toBeGreaterThanOrEqual(2);
+        expect(
+          Engine.context.SocialService.invalidateQueries,
+        ).toHaveBeenCalledWith({
+          queryKey: [
+            'SocialService:fetchOpenPositions',
+            '0x0000000000000000000000000000000000000001',
+          ],
+          refetchType: 'none',
+        });
       });
 
       it('keeps Post to feed hidden and does not reload the social index while offline', async () => {
@@ -2750,12 +2751,6 @@ describe('Perps market details margin mode', () => {
 
     fireEvent.press(margin);
 
-    expect(
-      screen.queryByTestId(
-        PerpsAdjustMarginActionSheetSelectorsIDs.ADD_MARGIN_OPTION,
-      ),
-    ).not.toBeOnTheScreen();
-
     fireEvent.press(
       screen.getByLabelText(strings('perps.cross_position.liquidation_info')),
     );
@@ -2791,7 +2786,7 @@ describe('Perps market details margin mode', () => {
     );
   });
 
-  it('opens adjust margin from an isolated row and shows its mode', async () => {
+  it('shows the isolated mode tag on the margin row', async () => {
     renderPerpsMarketDetailsView({
       crossMarginEnabled: true,
       overrides: eligible,
@@ -2807,14 +2802,6 @@ describe('Perps market details margin mode', () => {
         getPerpsIsolatedMarginTagSelector('lite', 'ETH'),
       ),
     ).toHaveTextContent(strings('perps.margin_mode.isolated_title'));
-
-    fireEvent.press(margin);
-
-    expect(
-      await screen.findByTestId(
-        PerpsAdjustMarginActionSheetSelectorsIDs.ADD_MARGIN_OPTION,
-      ),
-    ).toBeOnTheScreen();
   });
 
   it('keeps a cross position margin read-only when the flag is off', async () => {
@@ -2832,11 +2819,6 @@ describe('Perps market details margin mode', () => {
     ).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId(getPerpsCrossMarginTagSelector('lite', 'ETH')),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(
-        PerpsAdjustMarginActionSheetSelectorsIDs.ADD_MARGIN_OPTION,
-      ),
     ).not.toBeOnTheScreen();
   });
 });

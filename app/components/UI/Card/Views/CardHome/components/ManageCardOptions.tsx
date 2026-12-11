@@ -77,6 +77,13 @@ interface ManageCardOptionsProps {
   onDigitalWalletInstructions: () => void;
   showHowToUseApplePay?: boolean;
   onHowToUseApplePay?: () => void;
+  /**
+   * Apple Pay is not available for this user's Card region. The "How to use
+   * Apple Pay" row is hidden, the digital-wallet row is hidden on iOS (no
+   * wallet to set up), and its description names Google Pay only. See
+   * `useApplePayUnavailable`.
+   */
+  applePayUnavailable?: boolean;
   showUnlinkMoneyAccount: boolean;
   onUnlinkMoneyAccount: () => void;
   showRevokeAllowance?: boolean;
@@ -227,6 +234,7 @@ const ManageCardOptions = ({
   onDigitalWalletInstructions,
   showHowToUseApplePay = false,
   onHowToUseApplePay,
+  applePayUnavailable = false,
   showUnlinkMoneyAccount,
   onUnlinkMoneyAccount,
   showRevokeAllowance = false,
@@ -353,24 +361,27 @@ const ManageCardOptions = ({
   return (
     <>
       <Box style={tw.style((hasSetupActions || hasAlertOnlyState) && 'hidden')}>
-        {isFullySetUp && showHowToUseApplePay && Platform.OS === 'ios' && (
-          <ManageCardListItem
-            title={strings('card.apple_pay_usage.row_title')}
-            avatar={
-              <Box className="w-8 items-center">
-                <Image
-                  source={applePayMark}
-                  resizeMode="contain"
-                  accessible={false}
-                  style={styles.applePayMark}
-                />
-              </Box>
-            }
-            rightIcon={IconName.ArrowRight}
-            onPress={onHowToUseApplePay}
-            testID={CardHomeSelectors.APPLE_PAY_USAGE_ITEM}
-          />
-        )}
+        {isFullySetUp &&
+          showHowToUseApplePay &&
+          Platform.OS === 'ios' &&
+          !applePayUnavailable && (
+            <ManageCardListItem
+              title={strings('card.apple_pay_usage.row_title')}
+              avatar={
+                <Box className="w-8 items-center">
+                  <Image
+                    source={applePayMark}
+                    resizeMode="contain"
+                    accessible={false}
+                    style={styles.applePayMark}
+                  />
+                </Box>
+              }
+              rightIcon={IconName.ArrowRight}
+              onPress={onHowToUseApplePay}
+              testID={CardHomeSelectors.APPLE_PAY_USAGE_ITEM}
+            />
+          )}
         {isEligibleForMetalCard && !hideManageOptions && (
           <ManageCardListItem
             title={strings(
@@ -492,13 +503,16 @@ const ManageCardOptions = ({
           )}
         {isFullySetUp &&
           !hideManageOptions &&
-          showDigitalWalletInstructions && (
+          showDigitalWalletInstructions &&
+          !(applePayUnavailable && Platform.OS === 'ios') && (
             <ManageCardListItem
               title={strings(
                 'card.card_home.manage_card_options.add_to_digital_wallet',
               )}
               description={strings(
-                'card.card_home.manage_card_options.add_to_digital_wallet_description',
+                applePayUnavailable
+                  ? 'card.card_home.manage_card_options.add_to_digital_wallet_description_google_pay'
+                  : 'card.card_home.manage_card_options.add_to_digital_wallet_description',
               )}
               rightIcon={IconName.ArrowRight}
               onPress={onDigitalWalletInstructions}

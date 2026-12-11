@@ -3,7 +3,7 @@ import { HttpError } from '@metamask/controller-utils';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', '10.0.2.2'];
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** Resolve the configured server before requesting a wallet access token. */
+/** Resolve the configured server before requesting a caller access token. */
 export function apiBaseUrl(value: string): string {
   let url: URL;
   try {

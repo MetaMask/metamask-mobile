@@ -23,6 +23,8 @@ import { navigateToBrowserView, waitForTestDappToLoad } from './browser.flow';
 import {
   dismissPushNotificationExistingUserSheet,
   ensureAccountListOpenPlaywright,
+  navigateBackFromTokensFullView,
+  navigateToTokensFullView,
   waitForWalletHomePlaywright,
 } from './wallet.flow';
 
@@ -299,11 +301,11 @@ export const confirmCloseAndAssertActivity = async (
 
 export const switchToLocalNetworkFromNetworkManager =
   async (): Promise<void> => {
-    await NetworkManager.navigateToTokensFullView();
+    await navigateToTokensFullView();
     await NetworkManager.openNetworkManager();
     await NetworkListModal.tapOnCustomTab();
     await NetworkListModal.changeNetworkTo(LOCAL_CHAIN_NAME);
-    await NetworkManager.navigateBackFromTokensFullView();
+    await navigateBackFromTokensFullView();
   };
 
 /**
@@ -313,10 +315,10 @@ export const changeNetworkFromNetworkManager = async (
   networkName: string,
 ): Promise<void> => {
   await TabBarComponent.tapWallet();
-  await NetworkManager.navigateToTokensFullView();
+  await navigateToTokensFullView();
   await NetworkManager.openNetworkManager();
   await NetworkListModal.changeNetworkTo(networkName);
-  await NetworkManager.navigateBackFromTokensFullView();
+  await navigateBackFromTokensFullView();
 };
 
 /**
@@ -326,11 +328,11 @@ export const selectCustomNetworkFromNetworkManager = async (
   networkName: string,
 ): Promise<void> => {
   await TabBarComponent.tapWallet();
-  await NetworkManager.navigateToTokensFullView();
+  await navigateToTokensFullView();
   await NetworkManager.openNetworkManager();
   await NetworkListModal.tapOnCustomTab();
   await NetworkListModal.selectNetworkInCustomTab(networkName);
-  await NetworkManager.navigateBackFromTokensFullView();
+  await navigateBackFromTokensFullView();
 };
 
 /**

@@ -621,4 +621,15 @@ describe('useMoneyAccountBalance', () => {
       expect(result.current.isBalanceDegraded).toBe(true);
     });
   });
+
+  it('keeps the balance query enabled when interval refetches are paused', () => {
+    renderHook(() => useMoneyAccountBalance({ refetchInterval: false }));
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        refetchInterval: false,
+      }),
+    );
+  });
 });

@@ -88,6 +88,7 @@ const EarnPageHeader: React.FC<EarnPageHeaderProps> = ({
         funnelRefreshing={funnelRefreshing}
         onRetry={retry}
         onRetryFunnel={onRetryFunnel}
+        showTrailingDivider={showHistoryTitle}
       />
       {showHistoryTitle ? (
         <SectionHeader

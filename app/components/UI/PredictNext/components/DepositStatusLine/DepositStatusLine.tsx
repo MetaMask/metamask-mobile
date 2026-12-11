@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, TouchableOpacity } from 'react-native';
-import Clipboard from '@react-native-clipboard/clipboard';
 import { useIsFocused } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
@@ -24,6 +23,10 @@ import type {
   PredictVenueId,
 } from '../../types';
 import {
+  copySupportReference,
+  getSupportReference,
+} from '../../utils/depositSupportReference';
+import {
   DepositInProgressSheet,
   useDepositEnvironment,
   useDepositFlow,
@@ -41,18 +44,6 @@ const styles = StyleSheet.create({
     writingDirection: 'ltr',
   },
 });
-
-const getSupportReference = (deposit: PredictDepositOperation): string =>
-  deposit.next?.kind === 'review'
-    ? deposit.next.supportReference
-    : deposit.operationId;
-
-const copySupportReference = (reference: string): void => {
-  Clipboard.setString(reference);
-  AccessibilityInfo.announceForAccessibility(
-    strings('predict_next.deposit.status.reference_copied'),
-  );
-};
 
 interface DepositStatusLineProps {
   venueId: PredictVenueId;

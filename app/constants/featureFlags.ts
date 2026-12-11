@@ -35,6 +35,17 @@ export function isCollectiblesBuildEnabled(): boolean {
 }
 
 /**
+ * Build-time gate for development-only watch-only accounts. Always false
+ * outside dev builds. Inlined from `.js.env`; restart Metro after changing.
+ */
+export function isWatchOnlyAccountsBuildEnabled(): boolean {
+  return (
+    process.env.METAMASK_ENVIRONMENT === 'dev' &&
+    process.env.MM_WATCH_ONLY_ACCOUNTS_ENABLED === 'true'
+  );
+}
+
+/**
  * Feature flag names that can be overridden in development tools.
  * These correspond to remote feature flags that have selector implementations
  * in app/selectors/featureFlagController/
@@ -52,7 +63,7 @@ export enum FeatureFlagNames {
   googleLoginIosUnsupportedBlockingEnabled = 'googleLoginIosUnsupportedBlockingEnabled',
   telegramLoginEnabled = 'telegram_login_enabled',
   tronClaimUnstakedTrxButtonEnabled = 'tronClaimUnstakedTrxButtonEnabled',
-  addDeviceSyncEnabled = 'addDeviceSyncEnabled',
+  qrSyncEnabled = 'mobileQRUi',
   hapticsKillSwitch = 'hapticsKillSwitch',
   ledgerDmk = 'ledgerDmk',
   tokenDetailsBrandRefresh = 'tokenDetailsBrandRefresh',
@@ -75,7 +86,7 @@ export enum FeatureFlagNames {
 }
 
 /** Minimum expected app version required for QR add-device account sync. Will update if extends */
-export const ADD_DEVICE_SYNC_MINIMUM_VERSION = '9.0.0';
+export const QR_SYNC_MINIMUM_VERSION = '9.0.0';
 
 /** Minimum expected app version required for Ledger DMK (Device Management Key). */
 export const LEDGER_DMK_MINIMUM_VERSION = '8.2.0';
@@ -90,9 +101,9 @@ export const DEFAULT_FEATURE_FLAG_VALUES: Partial<
   [FeatureFlagNames.tokenDetailsV2ButtonLayout]: false,
   [FeatureFlagNames.tronClaimUnstakedTrxButtonEnabled]: false,
   [FeatureFlagNames.googleLoginIosUnsupportedBlockingEnabled]: false,
-  [FeatureFlagNames.addDeviceSyncEnabled]: {
+  [FeatureFlagNames.qrSyncEnabled]: {
     enabled: false,
-    minimumVersion: ADD_DEVICE_SYNC_MINIMUM_VERSION,
+    minimumVersion: QR_SYNC_MINIMUM_VERSION,
   },
   [FeatureFlagNames.ledgerDmk]: {
     enabled: false,

@@ -23,9 +23,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'Select an exchange for this order. To set a default for all orders, go to settings.',
       'perps.trade_on.max_leverage': 'max',
       'perps.trade_on.default_tag': 'Default',
-      'perps.exchange_filter.tagline_lighter': 'Lower fee, higher leverage',
-      'perps.exchange_filter.tagline_hyperliquid':
-        'Higher volume, lower slippage',
       'perps.selection_sheet.save': 'Save',
     };
     if (params && key === 'perps.trade_on.accessibility_label') {
@@ -78,7 +75,7 @@ describe('PerpsTradeOnSheet', () => {
       />,
     );
 
-  it('renders one row per venue with its mark, tagline, and tags', () => {
+  it('renders one row per venue with its mark and tags', () => {
     renderSheet();
 
     // The venue marks are decorative (the row's radio announces the venue
@@ -97,8 +94,6 @@ describe('PerpsTradeOnSheet', () => {
     expect(screen.getByTestId(`${LIGHTER}-leverage-tag`)).toBeOnTheScreen();
     expect(screen.getByTestId(`${HYPERLIQUID}-default-tag`)).toBeOnTheScreen();
     expect(screen.queryByTestId(`${LIGHTER}-default-tag`)).toBeNull();
-    expect(screen.getByText('Higher volume, lower slippage')).toBeOnTheScreen();
-    expect(screen.getByText('Lower fee, higher leverage')).toBeOnTheScreen();
   });
 
   it('announces the group, venue details, and checked radio state', () => {
@@ -117,11 +112,11 @@ describe('PerpsTradeOnSheet', () => {
     });
     expect(screen.getByTestId(HYPERLIQUID)).toHaveProp(
       'accessibilityLabel',
-      'HyperLiquid, 50x max, Default, Higher volume, lower slippage',
+      'HyperLiquid, 50x max, Default',
     );
     expect(screen.getByTestId(LIGHTER)).toHaveProp(
       'accessibilityLabel',
-      'Lighter, 50x max, Lower fee, higher leverage',
+      'Lighter, 50x max',
     );
   });
 

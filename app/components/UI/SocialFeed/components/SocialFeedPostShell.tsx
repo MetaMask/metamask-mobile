@@ -14,7 +14,6 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, {
   useCallback,
   useContext,
@@ -23,7 +22,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import EmojiAddIcon from '../../../../images/emoji-add.svg';
 import AnimatedNumericText from '../../../../component-library/components-temp/AnimatedNumericText/AnimatedNumericText';
@@ -39,9 +38,12 @@ import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderbo
 import { hasPendingSocialEntry } from '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance';
 import { useSocialTermsGate } from '../../../Views/SocialLeaderboard/terms/useSocialTermsGate';
 import { useSocialEntryOptions } from './SocialEntryOptionsBottomSheet';
+import SocialCopyCountInfoSheet from './SocialCopyCountInfoSheet';
+import ShareButtonSpinner from '../../../Views/SocialLeaderboard/components/ShareButtonSpinner';
 import SocialTraderIdentityRow from './SocialTraderIdentityRow';
-import { useCopyTradeToPerps } from '../hooks/useCopyTradeToPerps';
 import { useFeedPostReaction } from '../hooks/useFeedPostReaction';
+import { useSocialPostCopyTrade } from '../hooks/useSocialPostCopyTrade';
+import { useSocialPostShare } from '../../../Views/SocialLeaderboard/hooks/useSocialPostShare';
 import { visibleReactions, type FeedReaction } from '../reactions';
 import {
   clearPendingReactionResume,
@@ -51,6 +53,7 @@ import {
   takePendingReactionResume,
 } from '../reactionResume';
 import type { SocialV1FeedPost } from '../types';
+import PressablePositionCard from './PressablePositionCard';
 import ReactionChip, {
   REACTION_PILL_TW_CLASS,
   type EmojiWindowFrame,
@@ -63,18 +66,16 @@ import ReactionPickerBalloon, {
 import { PositionCardBody } from './SocialFeedPositionCard';
 import SocialFeedGif from './SocialFeedGif';
 import { SocialFeedWindowOffsetContext } from './SocialFeedWindowOffsetContext';
-import { useSocialFeedTracking } from '../socialFeedTracking';
-import { useSocialFeedSurface } from '../SocialFeedSurface';
 import {
-  socialFeedPostAnalytics,
-  socialFeedPostSubject,
-} from '../utils/socialPositionAnalytics';
+  socialFeedScreenFor,
+  useSocialFeedTracking,
+} from '../socialFeedTracking';
+import { useSocialFeedSurface } from '../SocialFeedSurface';
+import { socialFeedPostAnalytics } from '../utils/socialPositionAnalytics';
 import {
   SocialEvent,
-  type SocialBlockedReason,
   type SocialCopyTradeAnalyticsProperties,
   type SocialGate,
-  type SocialPositionAnalyticsProperties,
 } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 
@@ -109,68 +110,12 @@ export interface SocialFeedPostShellProps {
    * Virtualized rows pass this from list viewability. Defaults to visible.
    */
   gifVisible?: boolean;
+  /**
+   * Set `false` to hide Share post and Copy link in the options sheet, e.g. on
+   * the single-post page. Defaults to showing them.
+   */
+  allowShare?: boolean;
 }
-
-interface ShellCopyTradeTracking {
-  postAnalytics: SocialPositionAnalyticsProperties;
-  notifyCopy?: (position: SocialCopyTradeAnalyticsProperties) => void;
-  notifyBlocked?: (
-    position: SocialPositionAnalyticsProperties,
-    reason: SocialBlockedReason,
-  ) => void;
-}
-
-const useShellCopyTrade = (
-  post: SocialV1FeedPost,
-  onSpotCopyTrade: SocialFeedPostShellProps['onCopyTrade'],
-  { postAnalytics, notifyCopy, notifyBlocked }: ShellCopyTradeTracking,
-  getCopyTradeBlockedReason: (
-    onAccepted?: () => void,
-  ) => SocialBlockedReason | null,
-) => {
-  const { onCopyTrade: onPerpsCopyTrade, geoBlockSheet } = useCopyTradeToPerps(
-    post.item,
-    post.commentId,
-  );
-  const allowCopyTrade = useCallback(
-    (onAccepted?: () => void) => {
-      const blockedReason = getCopyTradeBlockedReason(onAccepted);
-      if (blockedReason) {
-        notifyBlocked?.(postAnalytics, blockedReason);
-        return false;
-      }
-      notifyCopy?.({ ...postAnalytics, ...socialFeedPostSubject(post) });
-      return true;
-    },
-    [getCopyTradeBlockedReason, notifyBlocked, notifyCopy, post, postAnalytics],
-  );
-  // Perps opens the order sheet. Spot hands the item to the feed so QuickBuy
-  // can target that token. A closed position has nothing to copy.
-  const handleSpotCopyTrade = useCallback(
-    function copySpot(): void {
-      if (!allowCopyTrade(copySpot)) {
-        return;
-      }
-      onSpotCopyTrade?.(post.item, post.commentId);
-    },
-    [allowCopyTrade, onSpotCopyTrade, post.item, post.commentId],
-  );
-  const handlePerpsCopyTrade = useCallback(
-    function copyPerps(): void {
-      if (!allowCopyTrade(copyPerps)) {
-        return;
-      }
-      onPerpsCopyTrade?.();
-    },
-    [allowCopyTrade, onPerpsCopyTrade],
-  );
-  const copyTradeHandler =
-    post.item.variant === 'perpsOpen'
-      ? onPerpsCopyTrade && handlePerpsCopyTrade
-      : onSpotCopyTrade && handleSpotCopyTrade;
-
-  return { copyTradeHandler, geoBlockSheet };
-};
 
 interface SocialFeedPostFooterProps {
   postId: string;
@@ -185,9 +130,14 @@ interface SocialFeedPostFooterProps {
   /** The chip row. The picker opens from its leading edge. */
   reactionRowRef: React.RefObject<View | null>;
   emojiColor: string;
+  /** Set when the post can be shared here. Shows Share beside the copies count. */
+  onShare?: () => void;
+  isSharing?: boolean;
+  /** Opens the sheet that explains the copy count. */
+  onCopyCountPress: () => void;
 }
 
-/** Reactions and the copy count under a post. Renders nothing when both are absent. */
+/** Reactions, Share and the copy count under a post. Renders nothing when all are absent. */
 const SocialFeedPostFooter = ({
   postId,
   canReact,
@@ -200,8 +150,11 @@ const SocialFeedPostFooter = ({
   onOpenPicker,
   reactionRowRef,
   emojiColor,
+  onShare,
+  isSharing = false,
+  onCopyCountPress,
 }: SocialFeedPostFooterProps) => {
-  if (!canReact && copyCount === undefined) {
+  if (!canReact && copyCount === undefined && !onShare) {
     return null;
   }
 
@@ -255,32 +208,73 @@ const SocialFeedPostFooter = ({
         </Box>
       ) : null}
 
-      {/* Inert on purpose: the count is context, not a way into a list
-          of who copied. Absent on social-api builds that predate it, where
-          it would otherwise read as a false zero. */}
-      {copyCount !== undefined ? (
+      {onShare || copyCount !== undefined ? (
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          gap={1}
-          testID={`${SocialFeedPostShellSelectorsIDs.COPIES}-${postId}`}
+          gap={3}
         >
-          <Icon
-            name={IconName.SwapHorizontal}
-            size={IconSize.Sm}
-            color={IconColor.IconAlternative}
-          />
-          {/* Default face keeps the count's look; AnimatedNumericText defaults to Hero.
-              No container glide until Reanimated 4.6+ (TSA-1725): it could
-              leave the count drawn over the post's GIF. */}
-          <AnimatedNumericText
-            animated={getHardwareTier() !== 'LOW'}
-            animateContainerLayout={false}
-            color={TextColor.TextAlternative}
-            fontFamily={FontFamily.Default}
-            value={String(copyCount)}
-            variant={TextVariant.BodySm}
-          />
+          {/* While the share prepares (preview card, link) and the OS sheet
+          is requested, the spinner stands in for the Share button. */}
+          {onShare && isSharing ? (
+            <ShareButtonSpinner
+              testID={`${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-${postId}`}
+            />
+          ) : onShare ? (
+            <ButtonBase
+              size={ButtonBaseSize.Sm}
+              className="w-8 bg-transparent px-0"
+              accessibilityLabel={strings(
+                'social_leaderboard.entry_options.share_post',
+              )}
+              onPress={onShare}
+              testID={`${SocialFeedPostShellSelectorsIDs.SHARE}-${postId}`}
+            >
+              <Icon
+                name={IconName.Share}
+                size={IconSize.Sm}
+                color={IconColor.IconAlternative}
+              />
+            </ButtonBase>
+          ) : null}
+          {/* Tapping explains the count; it does not list who copied.
+          Absent on social-api builds that predate it, where it would
+          otherwise read as a false zero. */}
+          {copyCount !== undefined ? (
+            <ButtonBase
+              size={ButtonBaseSize.Sm}
+              className="bg-transparent px-0"
+              accessibilityLabel={strings(
+                'social_leaderboard.feed.copies_info.accessibility_label',
+                { count: copyCount },
+              )}
+              onPress={onCopyCountPress}
+              testID={`${SocialFeedPostShellSelectorsIDs.COPIES}-${postId}`}
+            >
+              <Box
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+                gap={1}
+              >
+                <Icon
+                  name={IconName.SwapHorizontal}
+                  size={IconSize.Sm}
+                  color={IconColor.IconAlternative}
+                />
+                {/* Default face keeps the count's look; AnimatedNumericText defaults to Hero.
+                No container glide until Reanimated 4.6+ (TSA-1725): it could
+                leave the count drawn over the post's GIF. */}
+                <AnimatedNumericText
+                  animated={getHardwareTier() !== 'LOW'}
+                  animateContainerLayout={false}
+                  color={TextColor.TextAlternative}
+                  fontFamily={FontFamily.Default}
+                  value={String(copyCount)}
+                  variant={TextVariant.BodySm}
+                />
+              </Box>
+            </ButtonBase>
+          ) : null}
         </Box>
       ) : null}
     </Box>
@@ -297,6 +291,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   onPositionPress,
   showCopyTrade = true,
   gifVisible = true,
+  allowShare = true,
 }) => {
   const tracked = useSocialFeedTracking();
   const { location } = useSocialFeedSurface();
@@ -304,12 +299,14 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   const notifyCopy = onCopyTradeInteraction ?? tracked.onCopyTradeInteraction;
   const notifyReaction = onReactionInteraction ?? tracked.onReactionInteraction;
   const notifyPicker = onReactionPickerOpened ?? tracked.onReactionPickerOpened;
-  const tw = useTailwind();
   const { colors } = useTheme();
   const reactionRowRef = useRef<View>(null);
   const postRef = useRef<View>(null);
   const windowOffsetY = useContext(SocialFeedWindowOffsetContext);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [copyCountInfoOpen, setCopyCountInfoOpen] = useState(false);
+  const openCopyCountInfo = useCallback(() => setCopyCountInfoOpen(true), []);
+  const closeCopyCountInfo = useCallback(() => setCopyCountInfoOpen(false), []);
   const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
     onBlocked: tracked.onActionBlocked,
   });
@@ -324,38 +321,16 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
     }),
     [post.authorHandle],
   );
-  const getCopyTradeBlockedReason = useCallback(
-    (onAccepted?: () => void): SocialBlockedReason | null => {
-      const gate: SocialGate = {
-        trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
-        targetUsername: post.authorHandle,
-        ...(postAnalytics.trade_type
-          ? { tradeType: postAnalytics.trade_type }
-          : {}),
-      };
-      if (!ensureSocialTermsAccepted(gate, onAccepted)) {
-        return SocialEvent.BlockedReason.TERMS;
-      }
-      if (!ensureSocialProfileOnboarding(gate, onAccepted)) {
-        return SocialEvent.BlockedReason.PROFILE_ONBOARDING;
-      }
-      return null;
-    },
-    [
-      ensureSocialProfileOnboarding,
-      ensureSocialTermsAccepted,
-      post.authorHandle,
-      postAnalytics.trade_type,
-    ],
-  );
   const optionsTarget = useMemo(
     () => ({
       postId: post.id,
       authorId: post.item.author.id,
       authorHandle: post.authorHandle,
       commentId: post.commentId,
+      post,
+      allowShare,
     }),
-    [post.authorHandle, post.commentId, post.id, post.item.author.id],
+    [allowShare, post],
   );
   const {
     open: openOptions,
@@ -404,16 +379,23 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
       post.reactions,
       post.userReaction ?? null,
     );
-  const { copyTradeHandler, geoBlockSheet } = useShellCopyTrade(
+  const { copyTradeHandler, geoBlockSheet } = useSocialPostCopyTrade({
     post,
     onSpotCopyTrade,
-    {
-      postAnalytics,
-      notifyCopy,
-      notifyBlocked: tracked.onCopyTradeBlocked,
-    },
-    getCopyTradeBlockedReason,
-  );
+    onCopyTradeInteraction: notifyCopy,
+    onCopyTradeBlocked: tracked.onCopyTradeBlocked,
+    onActionBlocked: tracked.onActionBlocked,
+  });
+  const { share, isSharing, canShare } = useSocialPostShare({
+    post,
+    source: SocialEvent.Source.FEED,
+    screenName: socialFeedScreenFor(location),
+  });
+  // Same rule as the options sheet: Share only when the post can be shared here.
+  const showInlineShare = canShare && allowShare;
+  const shareFromFooter = useCallback((): void => {
+    share();
+  }, [share]);
 
   const chips = visibleReactions(reactions);
   const canReact = Boolean(post.commentId);
@@ -577,8 +559,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
             its letters, so the space above the card reads near 12px. */}
         <Box className="mt-2 gap-3">
           {onPositionPress ? (
-            <Pressable
-              accessibilityRole="button"
+            <PressablePositionCard
+              postId={post.id}
               onPress={handlePositionPress}
               testID={`${SocialFeedPostShellSelectorsIDs.POSITION_PRESS}-${post.id}`}
             >
@@ -587,7 +569,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
                 onCopyTrade={copyTradeHandler}
                 showCopyTrade={showCopyTrade}
               />
-            </Pressable>
+            </PressablePositionCard>
           ) : (
             <PositionCardBody
               item={post.item}
@@ -619,6 +601,9 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
               onOpenPicker={openPicker}
               reactionRowRef={reactionRowRef}
               emojiColor={colors.icon.alternative}
+              onShare={showInlineShare ? shareFromFooter : undefined}
+              isSharing={isSharing}
+              onCopyCountPress={openCopyCountInfo}
             />
           ) : null}
         </Box>
@@ -633,6 +618,9 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
         />
       ) : null}
       {optionsSheet}
+      {copyCountInfoOpen ? (
+        <SocialCopyCountInfoSheet onClose={closeCopyCountInfo} />
+      ) : null}
       {geoBlockSheet}
       {burst?.x != null && burst.y != null ? (
         <ReactionEmojiBurst
