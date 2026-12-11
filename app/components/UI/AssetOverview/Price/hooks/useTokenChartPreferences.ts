@@ -6,7 +6,6 @@ import {
   setTokenOverviewChartType,
 } from '../../../../../actions/user';
 import { ChartType } from '../../../Charts/AdvancedChart/AdvancedChart.types';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import {
   selectTokenIndicators,
   selectTokenOverviewChartInterval,
@@ -16,9 +15,6 @@ import { isTokenOverviewChartInterval } from '../tokenOverviewChart.constants';
 
 export function useTokenChartPreferences() {
   const dispatch = useDispatch();
-  const isTechnicalIndicatorsEnabled = useSelector(
-    selectTokenDetailsTechnicalIndicatorsEnabled,
-  );
   const chartType = useSelector(selectTokenOverviewChartType);
   const chartInterval = useSelector(selectTokenOverviewChartInterval);
   const indicators = useSelector(selectTokenIndicators);
@@ -33,14 +29,11 @@ export function useTokenChartPreferences() {
   const setChartInterval = useCallback(
     (interval: string) => {
       const normalisedInterval = interval.toLowerCase();
-      if (
-        isTechnicalIndicatorsEnabled &&
-        isTokenOverviewChartInterval(normalisedInterval)
-      ) {
+      if (isTokenOverviewChartInterval(normalisedInterval)) {
         dispatch(setTokenOverviewChartInterval(normalisedInterval));
       }
     },
-    [dispatch, isTechnicalIndicatorsEnabled],
+    [dispatch],
   );
 
   const setIndicators = useCallback(

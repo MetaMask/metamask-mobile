@@ -1,7 +1,6 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { ChartType } from '../../../Charts/AdvancedChart/AdvancedChart.types';
 import { useTokenChartPreferences } from './useTokenChartPreferences';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import {
   selectTokenIndicators,
   selectTokenOverviewChartInterval,
@@ -15,13 +14,6 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock(
-  '../../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators',
-  () => ({
-    selectTokenDetailsTechnicalIndicatorsEnabled: jest.fn(),
-  }),
-);
-
 jest.mock('../../../../../reducers/user/selectors', () => ({
   selectTokenOverviewChartType: jest.fn(),
   selectTokenOverviewChartInterval: jest.fn(),
@@ -34,20 +26,15 @@ const setupSelectorMocks = ({
   chartType = ChartType.Candles,
   chartInterval = '15m',
   indicators = ['RSI'],
-  isTechnicalIndicatorsEnabled = false,
 }: {
   chartType?: ChartType;
   chartInterval?: string;
   indicators?: string[];
-  isTechnicalIndicatorsEnabled?: boolean;
 } = {}) => {
   useSelector.mockImplementation((selector: unknown) => {
     if (selector === selectTokenOverviewChartType) return chartType;
     if (selector === selectTokenOverviewChartInterval) return chartInterval;
     if (selector === selectTokenIndicators) return indicators;
-    if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-      return isTechnicalIndicatorsEnabled;
-    }
     return undefined;
   });
 };
@@ -92,18 +79,17 @@ describe('useTokenChartPreferences', () => {
     });
   });
 
-  it('does not persist interval when technical indicators flag is OFF', () => {
+  it('does not persist an unsupported interval', () => {
     const { result } = renderHook(() => useTokenChartPreferences());
 
     act(() => {
-      result.current.setChartInterval('1h');
+      result.current.setChartInterval('not-an-interval');
     });
 
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 
-  it('persists interval when technical indicators flag is ON', () => {
-    setupSelectorMocks({ isTechnicalIndicatorsEnabled: true });
+  it('persists a normalised interval', () => {
     const { result } = renderHook(() => useTokenChartPreferences());
 
     act(() => {

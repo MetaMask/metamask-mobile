@@ -12,11 +12,11 @@ import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings'
 import type { TokenI } from '../../Tokens/types';
 import { PriceChartProvider } from '../PriceChart/PriceChart.context';
 import {
+  selectTokenOverviewChartInterval,
   selectTokenOverviewChartType,
   selectTokenIndicators,
 } from '../../../../reducers/user/selectors';
 import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
@@ -172,9 +172,6 @@ describe('Price Component', () => {
       if (selector === selectTokenDetailsOhlcvWsEnabled) {
         return false;
       }
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return false;
-      }
       if (selector === selectBasicFunctionalityEnabled) {
         return true;
       }
@@ -182,16 +179,8 @@ describe('Price Component', () => {
     });
   });
 
-  it('shows loading state when isLoading prop is true', () => {
-    const { getByTestId } = renderWithProviders(
-      <Price {...unifiedProps} isLoading />,
-    );
-
-    expect(getByTestId('loading-price-diff')).toBeTruthy();
-  });
-
-  it('does not show header skeletons when only chart is loading', () => {
-    mockUseOHLCVChart.mockReturnValueOnce({
+  it('shows the change loading state while the chart is loading', () => {
+    mockUseOHLCVChart.mockReturnValue({
       ohlcvData: [],
       isLoading: true,
       error: undefined,
@@ -199,8 +188,15 @@ describe('Price Component', () => {
       nextCursor: null,
       hasEmptyData: false,
     });
+    const { getByTestId } = renderWithProviders(<Price {...unifiedProps} />);
+
+    expect(getByTestId('loading-price-diff')).toBeTruthy();
+    mockUseOHLCVChart.mockReturnValue(defaultOhlcvChartResult);
+  });
+
+  it('does not show the change loading state once the chart has loaded', () => {
     const { queryByTestId } = renderWithProviders(
-      <Price {...unifiedProps} isLoading={false} />,
+      <Price {...unifiedProps} isLoading />,
     );
 
     expect(queryByTestId('loading-price-diff')).toBeNull();
@@ -362,9 +358,6 @@ describe('Price Component', () => {
           if (selector === selectTokenDetailsOhlcvWsEnabled) {
             return false;
           }
-          if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-            return true;
-          }
           if (selector === selectBasicFunctionalityEnabled) {
             return true;
           }
@@ -421,6 +414,9 @@ describe('Price Component', () => {
           if (selector === selectTokenIndicators) {
             return [];
           }
+          if (selector === selectTokenOverviewChartInterval) {
+            return '15m';
+          }
           return false;
         });
       });
@@ -457,18 +453,20 @@ describe('Price Component', () => {
         if (selector === selectTokenIndicators) {
           return [];
         }
+        if (selector === selectTokenOverviewChartInterval) {
+          return '15m';
+        }
         return false;
       });
 
-      const { getByTestId, queryByTestId, getByText } = renderWithProviders(
+      const { getByTestId, queryByTestId } = renderWithProviders(
         <Price.Provider {...unifiedProps}>
           <Price.Chart />
         </Price.Provider>,
       );
 
       expect(getByTestId('mock-advanced-chart')).toBeOnTheScreen();
-      // Indicators flag off here, so the time-range row renders below the chart
-      expect(getByText('1W')).toBeOnTheScreen();
+      expect(getByTestId('interval-bar-scroll')).toBeOnTheScreen();
       expect(
         queryByTestId(PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID),
       ).not.toBeOnTheScreen();
