@@ -26,11 +26,20 @@ import { strings } from '../../../../../../locales/i18n';
 type FaqQuestionKey = `faq_q${number}`;
 type FaqAnswerKey = `faq_a${number}`;
 
+/**
+ * One rendered block of a multi-part FAQ answer. Plain answers stay strings;
+ * answers that need structure (intro, list) render as sections.
+ */
+type FaqAnswerSection =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'list'; items: string[] };
+
 interface FaqItemConfig {
   questionKey: FaqQuestionKey;
-  answerKey: FaqAnswerKey;
+  answerKey?: FaqAnswerKey;
   noApyAnswerKey?: `${FaqAnswerKey}_no_apy`;
   hasCardFeesLink?: boolean;
+  hasYieldBreakdownAnswer?: boolean;
 }
 
 const FAQ_ITEMS: readonly FaqItemConfig[] = [
@@ -53,7 +62,7 @@ const FAQ_ITEMS: readonly FaqItemConfig[] = [
     answerKey: 'faq_a5',
     noApyAnswerKey: 'faq_a5_no_apy',
   },
-  { questionKey: 'faq_q6', answerKey: 'faq_a6' },
+  { questionKey: 'faq_q6', hasYieldBreakdownAnswer: true },
   { questionKey: 'faq_q7', answerKey: 'faq_a7' },
   { questionKey: 'faq_q8', answerKey: 'faq_a8' },
   { questionKey: 'faq_q9', answerKey: 'faq_a9' },
@@ -62,16 +71,78 @@ const FAQ_ITEMS: readonly FaqItemConfig[] = [
 
 const ANIMATION_DURATION = 200;
 
+const HOW_IT_WORKS_PAGE_KEY = 'money.how_it_works_page';
+
+/** Sectioned answer for "Where does the yield come from?" (faq_q6). */
+const getYieldBreakdownAnswerSections = (): FaqAnswerSection[] => [
+  {
+    kind: 'paragraph',
+    text: strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_intro`),
+  },
+  {
+    kind: 'list',
+    items: [
+      strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_yield_item`),
+      strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_incentives_item`),
+    ],
+  },
+  {
+    kind: 'paragraph',
+    text: strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_incentives_change_body`),
+  },
+  {
+    kind: 'paragraph',
+    text: strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_providers_body`),
+  },
+];
+
 const FaqDivider = () => <Box className="h-px bg-border-muted" />;
+
+const FaqAnswerSections = ({
+  sections,
+}: {
+  sections: FaqAnswerSection[];
+}): React.JSX.Element => (
+  <Box className="gap-3">
+    {sections.map((section, index) => {
+      if (section.kind === 'list') {
+        return (
+          <Box key={`list-${index}`} className="gap-1">
+            {section.items.map((item) => (
+              <Text
+                key={item}
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {`• ${item}`}
+              </Text>
+            ))}
+          </Box>
+        );
+      }
+      return (
+        <Text
+          key={`paragraph-${index}`}
+          variant={TextVariant.BodyMd}
+          color={TextColor.TextAlternative}
+        >
+          {section.text}
+        </Text>
+      );
+    })}
+  </Box>
+);
 
 const FaqItem = ({
   question,
   answer,
+  answerSections,
   link,
   testID,
 }: {
   question: string;
-  answer: string;
+  answer?: string;
+  answerSections?: FaqAnswerSection[];
   link?: { label: string; testID: string; onPress: () => void };
   testID: string;
 }) => {
@@ -116,17 +187,21 @@ const FaqItem = ({
         </Box>
         {expanded && (
           <Box className="mt-3">
-            <Text
-              variant={TextVariant.BodyMd}
-              color={TextColor.TextAlternative}
-            >
-              {answer}
-              {link && (
-                <TextButton onPress={link.onPress} testID={link.testID}>
-                  {link.label}
-                </TextButton>
-              )}
-            </Text>
+            {answerSections ? (
+              <FaqAnswerSections sections={answerSections} />
+            ) : (
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {answer}
+                {link && (
+                  <TextButton onPress={link.onPress} testID={link.testID}>
+                    {link.label}
+                  </TextButton>
+                )}
+              </Text>
+            )}
           </Box>
         )}
       </Box>
@@ -156,6 +231,9 @@ export const MoneyFaqList = ({
         apyPercent === undefined && item.noApyAnswerKey
           ? item.noApyAnswerKey
           : item.answerKey;
+      const answerSections = item.hasYieldBreakdownAnswer
+        ? getYieldBreakdownAnswerSections()
+        : undefined;
       return (
         <React.Fragment key={item.questionKey}>
           {index > 0 && <FaqDivider />}
@@ -163,10 +241,15 @@ export const MoneyFaqList = ({
             question={strings(`money.how_it_works_page.${item.questionKey}`, {
               percentage: apyPercent,
             })}
-            answer={strings(`money.how_it_works_page.${answerKey}`, {
-              percentage: apyPercent,
-              tokenBullets,
-            })}
+            answer={
+              answerSections
+                ? undefined
+                : strings(`money.how_it_works_page.${answerKey}`, {
+                    percentage: apyPercent,
+                    tokenBullets,
+                  })
+            }
+            answerSections={answerSections}
             link={
               item.hasCardFeesLink
                 ? {
