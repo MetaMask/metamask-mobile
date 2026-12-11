@@ -10592,7 +10592,6 @@
     "your_balance": "您的余额",
     "apy_label": "{{percentage}}% 年化收益率",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "正在升级至 Premium 年化收益率",
     "apy_downgrading_pill": "正在切换至标准年化收益率",
     "balance_unavailable": "余额不可用",
