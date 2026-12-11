@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
@@ -14,6 +14,7 @@ import {
   CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from './CollectiblesCarousel';
+import { BuySheet } from '../routes/BuySheet';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
 import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
@@ -24,10 +25,12 @@ function EpicHuntPackTile({
   pack,
   onOpenInfo,
   onOpenDetail,
+  onOpenBuy,
 }: {
   pack: EpicHuntPack;
   onOpenInfo: () => void;
   onOpenDetail: () => void;
+  onOpenBuy: () => void;
 }) {
   const { formatNumber } = useFormatters();
   const pullsOverAverageText = formatNumber(pack.pullsOverAverage, {
@@ -62,7 +65,7 @@ function EpicHuntPackTile({
       }
       caption={pack.subtitle}
       onOpenDetail={onOpenDetail}
-      onOpenBuy={onOpenDetail}
+      onOpenBuy={onOpenBuy}
     />
   );
 }
@@ -75,6 +78,14 @@ export function EpicHuntSection() {
 
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
 
+  const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
+
+  function openBuy(packType: string) {
+    setBuyPackType(packType);
+    buySheetRef.current?.present();
+  }
+
   const renderItem = ({ item }: { item: EpicHuntPack }) => (
     <EpicHuntPackTile
       pack={item}
@@ -84,6 +95,7 @@ export function EpicHuntSection() {
           packType: item.code,
         })
       }
+      onOpenBuy={() => openBuy(item.code)}
     />
   );
 
@@ -101,6 +113,7 @@ export function EpicHuntSection() {
       )}
 
       <EpicHuntInfoSheet ref={infoSheetRef} />
+      <BuySheet ref={buySheetRef} packType={buyPackType} />
     </LandingSection>
   );
 }

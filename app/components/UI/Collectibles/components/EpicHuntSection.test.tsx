@@ -14,6 +14,15 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => mockResult,
 }));
 
+const mockUsePackType = jest.fn();
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: (packType: string) => mockUsePackType(packType),
+  }),
+);
+
 const mockNavigate = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
@@ -38,6 +47,7 @@ const gaugeButtonName = strings('collectibles.epic_hunt.gauge_label', {
 describe('EpicHuntSection', () => {
   beforeEach(() => {
     mockResult = { data: [pack], isLoading: false };
+    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
   });
 
   it('shows skeleton tiles while loading', () => {
@@ -65,7 +75,17 @@ describe('EpicHuntSection', () => {
     expect(screen.getByText('1% chance at an Epic')).toBeOnTheScreen();
   });
 
-  it('opens the pack details for the selected pack', () => {
+  it('opens the pack details from the pack artwork', () => {
+    render(<EpicHuntSection />);
+
+    fireEvent.press(screen.getByRole('button', { name: pack.name }));
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: pack.code,
+    });
+  });
+
+  it('opens the buy sheet for the selected pack', async () => {
     render(<EpicHuntSection />);
 
     fireEvent.press(
@@ -78,9 +98,10 @@ describe('EpicHuntSection', () => {
       }),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
-      packType: pack.code,
-    });
+    expect(
+      await screen.findByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).toBeOnTheScreen();
+    expect(mockUsePackType).toHaveBeenCalledWith(pack.code);
   });
 
   it('shows the gauge in place of the pack counter', () => {
