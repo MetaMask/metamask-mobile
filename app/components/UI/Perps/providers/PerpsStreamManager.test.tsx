@@ -7158,59 +7158,97 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
     });
   });
 
-  it('clears positions, orders and fills on reset without replaying throttled data', () => {
-    const subscribeToFills = jest.fn().mockReturnValue(jest.fn());
-    mockEngine.context.PerpsController.subscribeToOrderFills = subscribeToFills;
-    const onOrders = jest.fn();
-    const onPositions = jest.fn();
-    const onFills = jest.fn();
-    testStreamManager.orders.subscribe({
-      callback: onOrders,
-      throttleMs: 1000,
+  describe('provider reset for positions, orders and fills', () => {
+    const throttleMs = 1000;
+    const initialData = {
+      order: { orderId: 'old-order' },
+      position: { symbol: 'BTC', size: '1' },
+      fill: { orderId: 'old-fill', timestamp: 1 },
+    };
+    const nextData = {
+      order: { orderId: 'next-order' },
+      position: { symbol: 'BTC', size: '2' },
+      fill: { orderId: 'next-fill', timestamp: 2 },
+    };
+
+    function setupUserStreams(): {
+      onOrders: jest.Mock;
+      onPositions: jest.Mock;
+      onFills: jest.Mock;
+      publish: (data: typeof initialData) => void;
+      reset: () => void;
+    } {
+      const subscribeToFills = jest.fn().mockReturnValue(jest.fn());
+      mockEngine.context.PerpsController.subscribeToOrderFills =
+        subscribeToFills;
+      const onOrders = jest.fn();
+      const onPositions = jest.fn();
+      const onFills = jest.fn();
+      testStreamManager.orders.subscribe({ callback: onOrders, throttleMs });
+      testStreamManager.positions.subscribe({
+        callback: onPositions,
+        throttleMs,
+      });
+      testStreamManager.fills.subscribe({ callback: onFills, throttleMs });
+      const [orders] = mockSubscribeToOrders.mock.calls[0];
+      const [positions] = mockSubscribeToPositions.mock.calls[0];
+      const [fills] = subscribeToFills.mock.calls[0];
+
+      const publish = ({ order, position, fill }: typeof initialData): void => {
+        orders.callback([order]);
+        positions.callback([position]);
+        fills.callback([fill], true);
+      };
+      const reset = (): void => {
+        orders.onReset?.();
+        positions.onReset?.();
+        fills.onReset?.();
+      };
+      publish(initialData);
+
+      return { onOrders, onPositions, onFills, publish, reset };
+    }
+
+    it('clears cached data and notifies subscribers immediately on reset', () => {
+      const { onOrders, onPositions, onFills, reset } = setupUserStreams();
+
+      reset();
+
+      expect(onOrders).toHaveBeenLastCalledWith(null);
+      expect(onPositions).toHaveBeenLastCalledWith(null);
+      expect(onFills).toHaveBeenLastCalledWith([]);
+      expect(testStreamManager.orders.getSnapshot()).toBeNull();
+      expect(testStreamManager.positions.getSnapshot()).toBeNull();
+      expect(testStreamManager.fills.getSnapshot()).toBeNull();
     });
-    testStreamManager.positions.subscribe({
-      callback: onPositions,
-      throttleMs: 1000,
+
+    it('drops queued throttled deliveries after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      publish(nextData);
+      reset();
+      onOrders.mockClear();
+      onPositions.mockClear();
+      onFills.mockClear();
+
+      jest.advanceTimersByTime(throttleMs);
+
+      expect(onOrders).not.toHaveBeenCalled();
+      expect(onPositions).not.toHaveBeenCalled();
+      expect(onFills).not.toHaveBeenCalled();
     });
-    testStreamManager.fills.subscribe({ callback: onFills, throttleMs: 1000 });
-    const [orders] = mockSubscribeToOrders.mock.calls[0];
-    const [positions] = mockSubscribeToPositions.mock.calls[0];
-    const [fills] = subscribeToFills.mock.calls[0];
-    const order = { orderId: 'old-order' };
-    const position = { symbol: 'BTC', size: '1' };
-    const fill = { orderId: 'old-fill', timestamp: 1 };
 
-    orders.callback([order]);
-    positions.callback([position]);
-    fills.callback([fill], true);
-    expect(onOrders).toHaveBeenLastCalledWith([order]);
-    expect(onPositions).toHaveBeenLastCalledWith([position]);
-    expect(onFills).toHaveBeenLastCalledWith([fill]);
-    orders.callback([{ ...order, orderId: 'queued-order' }]);
-    positions.callback([{ ...position, size: '2' }]);
-    fills.callback([{ ...fill, timestamp: 2 }], true);
+    it('delivers replacement data to existing subscribers after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      reset();
 
-    orders.onReset?.();
-    positions.onReset?.();
-    fills.onReset?.();
+      publish(nextData);
 
-    expect(onOrders).toHaveBeenLastCalledWith(null);
-    expect(onPositions).toHaveBeenLastCalledWith(null);
-    expect(onFills).toHaveBeenLastCalledWith([]);
-    expect(testStreamManager.orders.getSnapshot()).toBeNull();
-    expect(testStreamManager.positions.getSnapshot()).toBeNull();
-    expect(testStreamManager.fills.getSnapshot()).toBeNull();
-    jest.advanceTimersByTime(1000);
-    expect(onOrders).toHaveBeenLastCalledWith(null);
-    expect(onPositions).toHaveBeenLastCalledWith(null);
-    expect(onFills).toHaveBeenLastCalledWith([]);
-
-    orders.callback([order]);
-    positions.callback([position]);
-    fills.callback([fill], true);
-    expect(onOrders).toHaveBeenLastCalledWith([order]);
-    expect(onPositions).toHaveBeenLastCalledWith([position]);
-    expect(onFills).toHaveBeenLastCalledWith([fill]);
+      expect(onOrders).toHaveBeenLastCalledWith([nextData.order]);
+      expect(onPositions).toHaveBeenLastCalledWith([nextData.position]);
+      expect(onFills).toHaveBeenLastCalledWith([nextData.fill]);
+    });
   });
 
   describe('AccountStreamChannel per-venue view', () => {
