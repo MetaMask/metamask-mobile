@@ -47,12 +47,6 @@ const MOCK_STORE_STATE = {
   },
 };
 
-const { InteractionManager } = jest.requireActual('react-native');
-
-InteractionManager.runAfterInteractions = jest.fn(async (callback) =>
-  callback(),
-);
-
 const mockTrackEvent = jest.fn();
 jest.mocked(useAnalytics).mockReturnValue(
   createMockUseAnalyticsHook({

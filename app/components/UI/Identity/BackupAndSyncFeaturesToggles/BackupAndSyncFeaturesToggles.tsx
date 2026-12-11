@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { View, Switch, InteractionManager } from 'react-native';
+import { View, Switch } from 'react-native';
 
 import {
   FontWeight,
@@ -24,6 +24,7 @@ import { strings } from '../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { BACKUP_AND_SYNC_FEATURES_TOGGLES_TEST_IDS } from './BackupAndSyncFeaturesToggles.testIds';
+import { peekNextBackupAndSyncValue } from '../../../../util/identity/hooks/useBackupAndSync/backupAndSyncWriteQueue';
 
 export const backupAndSyncFeaturesTogglesSections = [
   {
@@ -76,14 +77,16 @@ const FeatureToggle = ({
     [trackEvent, createEventBuilder, section.id],
   );
 
-  const handleToggleFeature = async () => {
-    trackBackupAndSyncToggleEvent(!isFeatureEnabled);
-    InteractionManager.runAfterInteractions(async () => {
-      await setIsBackupAndSyncFeatureEnabled(
-        section.backupAndSyncfeatureKey,
-        !isFeatureEnabled,
-      );
-    });
+  const handleToggleFeature = () => {
+    const nextValue = peekNextBackupAndSyncValue(
+      section.backupAndSyncfeatureKey,
+      Boolean(isFeatureEnabled),
+    );
+    trackBackupAndSyncToggleEvent(nextValue);
+    void setIsBackupAndSyncFeatureEnabled(
+      section.backupAndSyncfeatureKey,
+      nextValue,
+    );
   };
 
   const isDisabled = useMemo(

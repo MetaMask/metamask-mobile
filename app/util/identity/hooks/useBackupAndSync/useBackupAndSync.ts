@@ -1,32 +1,57 @@
-import { useState, useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { setIsBackupAndSyncFeatureEnabled as setIsBackupAndSyncFeatureEnabledAction } from '../../../../actions/identity';
-import { BACKUPANDSYNC_FEATURES } from '@metamask/profile-sync-controller/user-storage';
+import {
+  enqueueBackupAndSyncWrite,
+  getBackupAndSyncStorageError,
+  setBackupAndSyncStorageError,
+  subscribeBackupAndSyncStorageError,
+  type BackupAndSyncFeature,
+} from './backupAndSyncWriteQueue';
 
 /**
  * Custom hook to set the enablement status of a backup and sync feature.
+ * Writes are serialized so a newer toggle replaces one that has not started.
+ * Storage errors are shared, so the settings error modal shows the latest
+ * failure from the main, account, or contact write.
  *
- * @returns An object containing the `setIsBackupAndSyncFeatureEnabled` function, loading state, and error state.
+ * @returns The setter for a feature value and the latest storage error.
  */
 export function useBackupAndSync(): {
   setIsBackupAndSyncFeatureEnabled: (
-    feature: keyof typeof BACKUPANDSYNC_FEATURES,
+    feature: BackupAndSyncFeature,
     enabled: boolean,
   ) => Promise<void>;
   error: string | null;
 } {
-  const [error, setError] = useState<string | null>(null);
+  const error = useSyncExternalStore(
+    subscribeBackupAndSyncStorageError,
+    getBackupAndSyncStorageError,
+    getBackupAndSyncStorageError,
+  );
 
   const setIsBackupAndSyncFeatureEnabled = useCallback(
-    async (feature: keyof typeof BACKUPANDSYNC_FEATURES, enabled: boolean) => {
-      setError(null);
+    async (feature: BackupAndSyncFeature, enabled: boolean) => {
+      await enqueueBackupAndSyncWrite(
+        feature,
+        enabled,
+        async (queuedFeature, queuedEnabled) => {
+          setBackupAndSyncStorageError(null);
 
-      try {
-        await setIsBackupAndSyncFeatureEnabledAction(feature, enabled);
-      } catch (e) {
-        const errorMessage =
-          e instanceof Error ? e.message : JSON.stringify(e ?? '');
-        setError(errorMessage);
-      }
+          try {
+            const outcome = await setIsBackupAndSyncFeatureEnabledAction(
+              queuedFeature,
+              queuedEnabled,
+            );
+            if (typeof outcome === 'string' && outcome.length > 0) {
+              setBackupAndSyncStorageError(outcome);
+            }
+          } catch (e: unknown) {
+            const errorMessage =
+              e instanceof Error ? e.message : JSON.stringify(e ?? '');
+            setBackupAndSyncStorageError(errorMessage);
+          }
+        },
+      );
     },
     [],
   );

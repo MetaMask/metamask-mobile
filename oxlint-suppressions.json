@@ -118,11 +118,6 @@
       "count": 1
     }
   },
-  "app/component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListFooter/AccountListFooter.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/MultichainAccountSelectorList.tsx": {
     "typescript/no-floating-promises": {
       "count": 2
@@ -3948,7 +3943,7 @@
   },
   "app/components/UI/DeleteWalletModal/index.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/DeleteWalletModal/index.tsx": {
@@ -4783,19 +4778,11 @@
     }
   },
   "app/components/UI/Identity/BackupAndSyncToggle/BackupAndSyncToggle.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/UI/Identity/ConfirmTurnOnBackupAndSyncModal/ConfirmTurnOnBackupAndSyncModal.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/UI/KYC/Views/EmailAdapter.tsx": {
@@ -14418,11 +14405,6 @@
       "count": 1
     }
   },
-  "app/components/Views/AndroidBackHandler/index.tsx": {
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "app/components/Views/Asset/ActivityHeader.styles.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -14627,9 +14609,6 @@
     }
   },
   "app/components/Views/EditAccountName/EditAccountName.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -15853,11 +15832,6 @@
   },
   "app/components/Views/ProSubscription/utils/waitForMembershipTopUp.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProtectWalletMandatoryModal/ProtectWalletMandatoryModal.test.tsx": {
-    "typescript/promise-function-async": {
       "count": 1
     }
   },

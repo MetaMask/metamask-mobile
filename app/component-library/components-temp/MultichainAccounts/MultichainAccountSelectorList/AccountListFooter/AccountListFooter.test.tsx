@@ -61,10 +61,6 @@ jest.mock('../../../../../util/trace', () => ({
   trace: jest.fn(),
 }));
 
-// Mock InteractionManager
-const { InteractionManager } = jest.requireActual('react-native');
-InteractionManager.runAfterInteractions = jest.fn();
-
 const mockEngine = Engine as jest.Mocked<typeof Engine>;
 const mockUseAccountWalletOperationsLoadingStates =
   useAccountWalletOperationsLoadingStates as jest.MockedFunction<
@@ -117,12 +113,20 @@ describe('AccountListFooter', () => {
       loadingMessage: undefined,
     });
 
-    (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-      (callback: unknown) => {
-        if (typeof callback === 'function') callback();
-        return { done: Promise.resolve() };
-      },
-    );
+    jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback: FrameRequestCallback) => {
+        callback(0);
+        return 1;
+      });
+    jest
+      .spyOn(global, 'cancelAnimationFrame')
+      .mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.mocked(global.requestAnimationFrame).mockRestore();
+    jest.mocked(global.cancelAnimationFrame).mockRestore();
   });
 
   describe('Tracing', () => {
@@ -290,7 +294,12 @@ describe('AccountListFooter', () => {
       fireEvent.press(getByText('Add account'));
 
       await waitFor(() => {
-        expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+        expect(global.requestAnimationFrame).toHaveBeenCalled();
+        expect(
+          mockMultichainAccountService.createNextMultichainAccountGroup,
+        ).toHaveBeenCalledWith({
+          entropySource: mockKeyringId,
+        });
       });
     });
 
@@ -468,8 +477,20 @@ describe('AccountListFooter', () => {
     });
   });
 
-  describe('InteractionManager Integration', () => {
-    it('uses InteractionManager to defer async work', async () => {
+  describe('paint yield', () => {
+    const holdFrames = () => {
+      const frames: FrameRequestCallback[] = [];
+      jest
+        .mocked(global.requestAnimationFrame)
+        .mockImplementation((callback: FrameRequestCallback) => {
+          frames.push(callback);
+          return frames.length;
+        });
+      return frames;
+    };
+
+    it('creates the account once the paint frame runs', () => {
+      const frames = holdFrames();
       const { getByText } = render(
         <AccountListFooter
           walletId={mockWalletId}
@@ -479,10 +500,61 @@ describe('AccountListFooter', () => {
 
       fireEvent.press(getByText('Add account'));
 
-      await waitFor(() => {
-        expect(InteractionManager.runAfterInteractions).toHaveBeenCalledWith(
-          expect.any(Function),
-        );
+      expect(
+        mockMultichainAccountService.createNextMultichainAccountGroup,
+      ).not.toHaveBeenCalled();
+      expect(getByText('Adding account...')).toBeOnTheScreen();
+
+      frames[0]?.(0);
+
+      expect(
+        mockMultichainAccountService.createNextMultichainAccountGroup,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates one account when pressed twice before the frame', () => {
+      const frames = holdFrames();
+      const { getByText } = render(
+        <AccountListFooter
+          walletId={mockWalletId}
+          onAccountCreated={jest.fn()}
+        />,
+      );
+
+      const addButton = getByText('Add account');
+      fireEvent.press(addButton);
+      fireEvent.press(addButton);
+      frames[0]?.(0);
+
+      expect(
+        mockMultichainAccountService.createNextMultichainAccountGroup,
+      ).toHaveBeenCalledTimes(1);
+      expect(frames).toHaveLength(1);
+    });
+
+    it('drops a pending create when the footer unmounts before the frame', () => {
+      const frames = holdFrames();
+      const { getByText, unmount } = render(
+        <AccountListFooter
+          walletId={mockWalletId}
+          onAccountCreated={jest.fn()}
+        />,
+      );
+
+      fireEvent.press(getByText('Add account'));
+      const createTraceId = (
+        jest.mocked(trace).mock.calls[0]?.[0] as { id: string }
+      ).id;
+
+      unmount();
+      frames[0]?.(0);
+
+      expect(
+        mockMultichainAccountService.createNextMultichainAccountGroup,
+      ).not.toHaveBeenCalled();
+      expect(endTrace).toHaveBeenCalledWith({
+        name: TraceName.CreateMultichainAccount,
+        id: createTraceId,
       });
     });
   });

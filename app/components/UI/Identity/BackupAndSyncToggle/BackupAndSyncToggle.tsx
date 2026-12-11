@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 
-import { View, Switch, Linking, InteractionManager } from 'react-native';
+import { View, Switch, Linking } from 'react-native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import {
@@ -28,6 +28,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { useNavigation } from '@react-navigation/native';
 import { strings } from '../../../../../locales/i18n';
 import { BACKUP_AND_SYNC_TOGGLE_TEST_IDS } from './BackupAndSyncToggle.testIds';
+import { peekNextBackupAndSyncValue } from '../../../../util/identity/hooks/useBackupAndSync/backupAndSyncWriteQueue';
 
 interface Props {
   trackBackupAndSyncToggleEventOverride?: (newValue: boolean) => void;
@@ -61,17 +62,9 @@ const BackupAndSyncToggle = ({
   );
 
   useEffect(() => {
-    const reactToBasicFunctionalityBeingDisabled = async () => {
-      if (!isBasicFunctionalityEnabled && isBackupAndSyncEnabled) {
-        InteractionManager.runAfterInteractions(async () => {
-          await setIsBackupAndSyncFeatureEnabled(
-            BACKUPANDSYNC_FEATURES.main,
-            false,
-          );
-        });
-      }
-    };
-    reactToBasicFunctionalityBeingDisabled();
+    if (!isBasicFunctionalityEnabled && isBackupAndSyncEnabled) {
+      void setIsBackupAndSyncFeatureEnabled(BACKUPANDSYNC_FEATURES.main, false);
+    }
   }, [
     isBasicFunctionalityEnabled,
     setIsBackupAndSyncFeatureEnabled,
@@ -106,45 +99,39 @@ const BackupAndSyncToggle = ({
   );
 
   const handleLink = () => {
-    Linking.openURL(AppConstants.URLS.PROFILE_SYNC);
+    void Linking.openURL(AppConstants.URLS.PROFILE_SYNC);
   };
 
-  const handleBackupAndSyncToggleSetValue = async () => {
-    if (isBackupAndSyncEnabled) {
-      trackBackupAndSyncToggleEvent(false);
+  const handleBackupAndSyncToggleSetValue = () => {
+    const nextValue = peekNextBackupAndSyncValue(
+      BACKUPANDSYNC_FEATURES.main,
+      Boolean(isBackupAndSyncEnabled),
+    );
+    trackBackupAndSyncToggleEvent(nextValue);
 
-      InteractionManager.runAfterInteractions(async () => {
-        await setIsBackupAndSyncFeatureEnabled(
-          BACKUPANDSYNC_FEATURES.main,
-          false,
-        );
-      });
-    } else {
-      trackBackupAndSyncToggleEvent(true);
-
-      if (!isBasicFunctionalityEnabled) {
-        navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
-          screen: Routes.SHEET.CONFIRM_TURN_ON_BACKUP_AND_SYNC,
-          params: {
-            enableBackupAndSync: async () => {
-              await setIsBackupAndSyncFeatureEnabled(
-                BACKUPANDSYNC_FEATURES.main,
-                true,
-              );
-            },
-            trackEnableBackupAndSyncEvent: () =>
-              trackBackupAndSyncToggleEvent(true),
-          },
-        });
-      } else {
-        InteractionManager.runAfterInteractions(async () => {
-          await setIsBackupAndSyncFeatureEnabled(
-            BACKUPANDSYNC_FEATURES.main,
-            true,
-          );
-        });
-      }
+    if (!nextValue) {
+      void setIsBackupAndSyncFeatureEnabled(BACKUPANDSYNC_FEATURES.main, false);
+      return;
     }
+
+    if (!isBasicFunctionalityEnabled) {
+      navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+        screen: Routes.SHEET.CONFIRM_TURN_ON_BACKUP_AND_SYNC,
+        params: {
+          enableBackupAndSync: async () => {
+            await setIsBackupAndSyncFeatureEnabled(
+              BACKUPANDSYNC_FEATURES.main,
+              true,
+            );
+          },
+          trackEnableBackupAndSyncEvent: () =>
+            trackBackupAndSyncToggleEvent(true),
+        },
+      });
+      return;
+    }
+
+    void setIsBackupAndSyncFeatureEnabled(BACKUPANDSYNC_FEATURES.main, true);
   };
 
   return (
