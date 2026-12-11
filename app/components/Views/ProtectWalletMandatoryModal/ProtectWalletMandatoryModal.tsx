@@ -3,7 +3,7 @@ import { View, Text, InteractionManager } from 'react-native';
 import Modal from 'react-native-modal';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../../util/theme';
-import StyledButton from '../../UI/StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import createStyles from './ProtectWalletMandatoryModal.styles';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -151,9 +151,13 @@ const ProtectWalletMandatoryModal = () => {
             : strings('protect_your_wallet_modal.body_for_seedphrase')}
         </Text>
         <View style={styles.protectWalletButtonWrapper}>
-          <StyledButton type="confirm" onPress={onSecureWallet}>
+          <Button
+            variant={ButtonVariant.Primary}
+            isFullWidth
+            onPress={onSecureWallet}
+          >
             {strings('protect_your_wallet_modal.button')}
-          </StyledButton>
+          </Button>
         </View>
       </View>
     </Modal>

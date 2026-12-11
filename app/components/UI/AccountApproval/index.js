@@ -6,7 +6,11 @@ import { strings } from '../../../../locales/i18n';
 import Text from '../../../component-library/components/Texts/Text';
 import NotificationManager from '../../../core/NotificationManager';
 import AccountInfoCard from '../AccountInfoCard';
-import StyledButton from '../StyledButton';
+import {
+  Box,
+  Button,
+  ButtonVariant,
+} from '@metamask/design-system-react-native';
 import TransactionHeader from '../TransactionHeader';
 
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -383,33 +387,30 @@ class AccountApproval extends PureComponent {
             </Text>
           </View>
         )}
-        <View style={styles.actionContainer}>
-          <StyledButton
-            type={'cancel'}
+        <Box className="flex-row gap-4 p-4">
+          <Button
+            variant={ButtonVariant.Secondary}
+            className="flex-1"
             onPress={this.onCancel}
-            containerStyle={[styles.button, styles.cancel]}
             testID={CommonSelectorsIDs.CANCEL_BUTTON}
           >
             {currentPageInformation.reconnect
               ? strings('accountApproval.disconnect')
               : strings('accountApproval.cancel')}
-          </StyledButton>
-          <StyledButton
-            disabled={this.state.otp && this.state.confirmDisabled}
-            type={'confirm'}
+          </Button>
+          <Button
+            variant={ButtonVariant.Primary}
+            isDanger={isUrlFlaggedAsPhishing}
+            isDisabled={this.state.otp && this.state.confirmDisabled}
+            className="flex-1"
             onPress={this.onConfirm}
-            containerStyle={[
-              styles.button,
-              styles.confirm,
-              isUrlFlaggedAsPhishing && styles.warningButton,
-            ]}
             testID={CommonSelectorsIDs.CONNECT_BUTTON}
           >
             {currentPageInformation.reconnect
               ? strings('accountApproval.resume')
               : strings('accountApproval.connect')}
-          </StyledButton>
-        </View>
+          </Button>
+        </Box>
       </View>
     );
   };

@@ -144,7 +144,6 @@ describe('AccountApproval', () => {
 
     expect(styles.accountCardWrapper.paddingHorizontal).toBe(16);
     expect(styles.warning.paddingHorizontal).toBe(16);
-    expect(styles.actionContainer.paddingHorizontal).toBe(16);
     expect(styles.bottom.marginHorizontal).toBe(16);
     expect(styles.intro_reconnect.marginLeft).toBe(16);
     expect(styles.intro_reconnect.marginRight).toBe(16);
