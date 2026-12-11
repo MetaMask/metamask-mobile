@@ -1,5 +1,4 @@
 import { useCallback, useRef } from 'react';
-import { useSelector } from 'react-redux';
 import { BigNumber } from 'bignumber.js';
 import { toHex } from '@metamask/controller-utils';
 import {
@@ -10,7 +9,6 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import Engine from '../../../../../core/Engine';
-import { selectErc20MetadataLookup } from '../../../../../selectors/assets/assets-controller';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
 import { LIGHTER_WITHDRAW_FEE } from '../../constants/perps';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
@@ -19,6 +17,7 @@ import {
   memoizedGetTokenStandardAndDetails,
   parseTokenDetailDecimals,
 } from '../../utils/token';
+import { useTokenDecimals } from '../tokens/useTokenDecimals';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
@@ -29,11 +28,15 @@ export function useUpdateTransactionPayAmount() {
   const transactionMeta = useTransactionMetadataRequest();
   const { updateTokenAmount } = useUpdateTokenAmount();
   const requiredTokens = useTransactionPayRequiredTokens();
-  const getErc20Metadata = useSelector(selectErc20MetadataLookup);
+  const requiredAssetDecimals = useTokenDecimals(
+    transactionMeta?.requiredAssets?.[0]?.address,
+    transactionMeta?.chainId,
+  );
   const accountOverride = useTransactionAccountOverride();
   const { payToken } = useTransactionPayToken();
   const latestAmountRef = useRef<string | undefined>(undefined);
 
+  const knownDecimals = requiredTokens?.[0]?.decimals ?? requiredAssetDecimals;
   const isPaidFromLighterBalance =
     getPerpsBalanceProvider(payToken?.assetId) === 'lighter';
 
@@ -78,11 +81,8 @@ export function useUpdateTransactionPayAmount() {
         return false;
       }
 
-      const decimals = await resolveRequiredAssetDecimals({
-        getErc20Metadata,
-        requiredTokens,
-        transactionMeta,
-      });
+      const decimals =
+        knownDecimals ?? (await fetchRequiredAssetDecimals(transactionMeta));
 
       // A newer amount superseded this one while decimals were being resolved.
       if (latestAmountRef.current !== amountHuman) {
@@ -111,9 +111,8 @@ export function useUpdateTransactionPayAmount() {
     },
     [
       accountOverride,
-      getErc20Metadata,
       isPaidFromLighterBalance,
-      requiredTokens,
+      knownDecimals,
       transactionMeta,
       updateTokenAmount,
     ],
@@ -125,44 +124,18 @@ export function useUpdateTransactionPayAmount() {
 }
 
 /**
- * Resolves the primary required asset's decimals from Pay state, falling back
- * to `AssetsController` metadata and contract details while token registration
- * or fiat pricing is still pending.
+ * Fetches the primary required asset's decimals from contract details when
+ * controller state has not populated them yet (for example while token
+ * registration or fiat pricing is still pending).
  *
- * @param options - Lookup sources and transaction metadata.
- * @param options.getErc20Metadata - Selector lookup over `AssetsController.assetsInfo`.
- * @param options.requiredTokens - Required tokens currently resolved by Pay.
- * @param options.transactionMeta - Confirmation transaction metadata.
+ * @param transactionMeta - Confirmation transaction metadata.
  * @returns Token decimals if known, otherwise `undefined`.
  */
-async function resolveRequiredAssetDecimals({
-  getErc20Metadata,
-  requiredTokens,
-  transactionMeta,
-}: {
-  getErc20Metadata: ReturnType<typeof selectErc20MetadataLookup>;
-  requiredTokens: ReturnType<typeof useTransactionPayRequiredTokens>;
-  transactionMeta: TransactionMeta;
-}): Promise<number | undefined> {
-  const knownDecimals = requiredTokens?.[0]?.decimals;
-  if (knownDecimals !== undefined) {
-    return knownDecimals;
-  }
-
+async function fetchRequiredAssetDecimals(
+  transactionMeta: TransactionMeta,
+): Promise<number | undefined> {
   const requiredAssetAddress = transactionMeta.requiredAssets?.[0]?.address;
-  if (!requiredAssetAddress) {
-    return undefined;
-  }
-
-  const metadataDecimals = getErc20Metadata(
-    transactionMeta.chainId,
-    requiredAssetAddress,
-  )?.decimals;
-  if (metadataDecimals !== undefined) {
-    return metadataDecimals;
-  }
-
-  if (!transactionMeta.networkClientId) {
+  if (!requiredAssetAddress || !transactionMeta.networkClientId) {
     return undefined;
   }
 
