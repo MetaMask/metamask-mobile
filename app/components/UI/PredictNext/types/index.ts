@@ -807,18 +807,18 @@ export interface PredictPosition {
   /** Fee-exclusive average execution price of the held shares. Absent when
    * the backend's Order ledger cannot account for the holding. */
   averagePrice?: PredictDecimal;
-  /** USD paid for the held shares, entry fees included. Absent when the
-   * backend's Order ledger cannot account for the holding. */
+  /** Fee-exclusive cost of the held shares, `averagePrice` × `shares`: fees
+   * never enter PnL. Absent when the backend's Order ledger cannot account
+   * for the holding. */
   costBasis?: PredictAmount;
   /** USD at a fresh best Bid (`open`) or the determined payout (resolved).
    * Absent without an authoritative price. */
   currentValue?: PredictAmount;
-  /** `currentValue` − what the shares cost; present only with both. `open`:
-   * the fee-exclusive cost, `averagePrice` × `shares`, so an unmoved price
-   * shows no loss. Resolved: `costBasis`, net of fees. */
+  /** `currentValue` − `costBasis`; present only with both. Fees are
+   * excluded, so an unmoved price shows no loss. */
   unrealizedPnl?: PredictSignedAmount;
-  /** `unrealizedPnl` / the same cost × 100; absent with no PnL or a zero
-   * cost. */
+  /** `unrealizedPnl` / `costBasis` × 100; absent with no PnL or a zero cost
+   * basis. */
   unrealizedPnlPercent?: PredictSignedPercent;
   context?: PredictEntryContext;
 }
@@ -839,10 +839,9 @@ export interface PredictPortfolioSummary {
   claimableValue: PredictAmount;
   /** `availableBalance` + `positionsValue` + `claimableValue`, exactly. */
   totalValue: PredictAmount;
-  /** Over `open` Positions with a current value, against their fee-exclusive
-   * cost; "0" when there are none. */
+  /** Over `open` Positions with a current value; "0" when there are none. */
   unrealizedPnl: PredictSignedAmount;
-  /** Absent when the fee-exclusive cost of those Positions sums to zero. */
+  /** Absent when the cost basis of those Positions sums to zero. */
   unrealizedPnlPercent?: PredictSignedPercent;
   asOf: PredictTimestamp;
   /** True only when every holding was traversed and valued. */
@@ -877,8 +876,9 @@ export interface PredictTradeEntry extends PredictActivityEntryBase {
   actualDebit?: PredictAmount;
   /** Buy only: fee charged by the venue, when known. */
   chargedFee?: PredictAmount;
-  /** Sells only: `amount` minus the cost basis of the sold shares. Absent on
-   * buys, and when that cost basis cannot be established. */
+  /** Sells only: `amount`, net of the sell fee, minus the fee-exclusive cost
+   * basis of the sold shares. Absent on buys, and when that cost basis
+   * cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 
@@ -891,8 +891,8 @@ export interface PredictSettlementEntry extends PredictActivityEntryBase {
   result: PredictSettlementResult;
   /** USD credited by the Settlement; "0" for a losing Position. */
   proceeds: PredictAmount;
-  /** `proceeds` minus the cost basis of the settled shares. Absent only when
-   * that cost basis cannot be established. */
+  /** `proceeds` minus the fee-exclusive cost basis of the settled shares.
+   * Absent only when that cost basis cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 

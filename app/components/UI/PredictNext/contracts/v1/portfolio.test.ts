@@ -175,19 +175,10 @@ describe('Predict API canonical Positions parser', () => {
       missingQuote.positions,
     ).positions;
 
-    expect(unquoted.costBasis).toBe('2.17');
+    expect(unquoted.costBasis).toBe('2.10');
     expect(unquoted).not.toHaveProperty('currentValue');
     expect(unquoted).not.toHaveProperty('unrealizedPnl');
     expect(unquoted).not.toHaveProperty('unrealizedPnlPercent');
-  });
-
-  it('parses an open PnL measured against the fee-exclusive average price', () => {
-    const input = {
-      venueId: 'kalshi',
-      positions: [createPosition({ costBasis: undefined })],
-    };
-
-    expect(parsePredictPositionsPage(input)).toEqual(input);
   });
 
   it('parses a Position the Order ledger cannot account for', () => {
@@ -283,16 +274,8 @@ describe('Predict API canonical Positions parser', () => {
       { currentValue: undefined, unrealizedPnlPercent: undefined },
     ],
     [
-      'an open PnL without an average price',
-      { averagePrice: undefined, unrealizedPnlPercent: undefined },
-    ],
-    [
-      'a resolved PnL without a cost basis',
-      {
-        status: 'settled',
-        costBasis: undefined,
-        unrealizedPnlPercent: undefined,
-      },
+      'a PnL without a cost basis',
+      { costBasis: undefined, unrealizedPnlPercent: undefined },
     ],
     ['a PnL percent without a PnL', { unrealizedPnl: undefined }],
     [
@@ -399,7 +382,7 @@ describe('Predict API canonical Activity parser', () => {
       side: 'no',
       result: 'yes',
       proceeds: '0',
-      realizedPnl: '-3.36',
+      realizedPnl: '-3.20',
     });
     expect(settlement).not.toHaveProperty('context');
   });

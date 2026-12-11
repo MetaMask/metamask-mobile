@@ -14,7 +14,7 @@
         "status": "open",
         "shares": "40",
         "averagePrice": "0.55",
-        "costBasis": "22.62",
+        "costBasis": "22.00",
         "currentValue": "24.40",
         "unrealizedPnl": "2.40",
         "unrealizedPnlPercent": "10.91"
@@ -26,7 +26,7 @@
         "status": "open",
         "shares": "10",
         "averagePrice": "0.21",
-        "costBasis": "2.17"
+        "costBasis": "2.10"
       }
     ]
   },
