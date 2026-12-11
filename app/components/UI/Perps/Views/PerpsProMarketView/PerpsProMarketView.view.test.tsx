@@ -2173,9 +2173,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
 
       await openChaseManagementTab();
       fireEvent.press(
-        screen.getByTestId(
-          PerpsProMarketViewSelectorsIDs.ACTIVITY_VIEW_TOGGLE,
-        ),
+        screen.getByTestId(PerpsProMarketViewSelectorsIDs.ACTIVITY_VIEW_TOGGLE),
       );
       fireEvent.press(
         screen.getByTestId(

@@ -607,11 +607,12 @@ const PerpsProPositionsPanel = ({
   );
   const locale = I18n.locale;
   const chaseDistanceFormatOptions = useMemo(
-    () => ({
-      formatters: createFormatters({ locale }),
-      sign: 'never',
-      stripTrailingZeros: true,
-    }) satisfies PerpsPercentageFormatOptions,
+    () =>
+      ({
+        formatters: createFormatters({ locale }),
+        sign: 'never',
+        stripTrailingZeros: true,
+      }) satisfies PerpsPercentageFormatOptions,
     [locale],
   );
 
