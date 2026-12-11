@@ -375,6 +375,15 @@ describe('CampaignOptInSheet', () => {
     expect(await findByTestId('campaign-opt-in-error-banner')).toBeDefined();
     expect(mockShowToast).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+      MetaMetricsEvents.REWARDS_CAMPAIGN_OPT_IN_FAILED,
+    );
+    const builderInstance = mockCreateEventBuilder.mock.results[0].value;
+    expect(builderInstance.addProperties).toHaveBeenCalledWith({
+      campaign_id: 'campaign-1',
+      failure_reason: 'opt_in_rejected',
+    });
   });
 
   it('shows error banner when custom onOptIn throws', async () => {
@@ -392,6 +401,15 @@ describe('CampaignOptInSheet', () => {
 
     expect(await findByTestId('campaign-opt-in-error-banner')).toBeDefined();
     expect(onClose).not.toHaveBeenCalled();
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+      MetaMetricsEvents.REWARDS_CAMPAIGN_OPT_IN_FAILED,
+    );
+    const builderInstance = mockCreateEventBuilder.mock.results[0].value;
+    expect(builderInstance.addProperties).toHaveBeenCalledWith({
+      campaign_id: 'campaign-1',
+      failure_reason: 'Network down',
+    });
   });
 
   it('closes and toasts when custom onOptIn succeeds', async () => {
