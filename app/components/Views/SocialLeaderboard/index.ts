@@ -2,6 +2,7 @@ import { withPortfolioBalanceProviders } from '../../UI/PortfolioBalance/withPor
 import { withSocialAccountGate } from './shared/withSocialAccountGate';
 import SocialV1ViewScreen from './SocialV1View';
 import SocialPostComposerViewScreen from './SocialPostComposerView/SocialPostComposerView';
+import SocialPostPageScreen from './SocialPostPage';
 import MyProfileViewScreen from './MyProfileView';
 import FollowConnectionsViewScreen from './FollowConnectionsView';
 import ProfilesToFollowViewScreen from './ProfilesToFollowView';
@@ -21,6 +22,7 @@ export const SocialV1View = withSocialAccountGate(SocialV1ViewScreen);
 export const SocialPostComposerView = withSocialAccountGate(
   SocialPostComposerViewScreen,
 );
+export const SocialPostPage = withSocialAccountGate(SocialPostPageScreen);
 export const MyProfileView = withSocialAccountGate(MyProfileViewScreen);
 export const FollowConnectionsView = withSocialAccountGate(
   FollowConnectionsViewScreen,

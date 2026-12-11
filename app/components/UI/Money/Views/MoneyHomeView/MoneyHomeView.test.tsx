@@ -3473,7 +3473,7 @@ describe('MoneyHomeView', () => {
   });
 
   describe('vault status on Money home', () => {
-    it('shows neither the Premium tag nor a pending pill in the base state', () => {
+    it('shows neither the Member badge nor a pending pill in the base state', () => {
       mockUseMoneyVaultState.mockReturnValue({
         ...defaultMoneyVaultState,
         status: 'base',
@@ -3489,7 +3489,7 @@ describe('MoneyHomeView', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows the Premium tag when vault status is premium', () => {
+    it('shows the Member badge when vault status is premium', () => {
       mockUseMoneyVaultState.mockReturnValue({
         ...defaultMoneyVaultState,
         status: 'premium',

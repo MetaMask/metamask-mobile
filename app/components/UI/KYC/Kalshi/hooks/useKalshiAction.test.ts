@@ -93,7 +93,7 @@ describe('useKalshiAction', () => {
     );
 
     expect(result.current.error).toMatchInlineSnapshot(
-      `"That code isn’t correct. Check it and try again."`,
+      `"That code is wrong or has expired. Check it, or tap Resend code to get a new one."`,
     );
   });
 

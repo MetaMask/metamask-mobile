@@ -950,6 +950,7 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.V1,
         Routes.SOCIAL.POST_COMPOSER,
+        Routes.SOCIAL.POST_PAGE,
         Routes.SOCIAL.POST_DECISION,
         Routes.SOCIAL.POST_APPEAL,
         Routes.SOCIAL.MY_PROFILE,
@@ -2152,6 +2153,7 @@ describe('MainNavigator', () => {
 
     expect(screenNames).toContain(Routes.SOCIAL.V1);
     expect(screenNames).toContain(Routes.SOCIAL.POST_COMPOSER);
+    expect(screenNames).toContain(Routes.SOCIAL.POST_PAGE);
     expect(screenNames).toContain(Routes.SOCIAL.MY_PROFILE);
     expect(screenNames).toContain(Routes.SOCIAL.V1_PROFILE);
     expect(screenNames).toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
