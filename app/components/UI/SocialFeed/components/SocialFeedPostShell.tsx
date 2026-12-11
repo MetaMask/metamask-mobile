@@ -245,7 +245,8 @@ const SocialFeedPostFooter = ({
               size={ButtonBaseSize.Sm}
               className="bg-transparent px-0"
               accessibilityLabel={strings(
-                'social_leaderboard.feed.copies_info.title',
+                'social_leaderboard.feed.copies_info.accessibility_label',
+                { count: copyCount },
               )}
               onPress={onCopyCountPress}
               testID={`${SocialFeedPostShellSelectorsIDs.COPIES}-${postId}`}

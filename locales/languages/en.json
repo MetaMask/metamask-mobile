@@ -1824,6 +1824,10 @@
       "add_reaction": "Add reaction",
       "copies_info": {
         "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
         "description": "This number shows how many times the trade shown here was copied."
       },
       "position_card": {

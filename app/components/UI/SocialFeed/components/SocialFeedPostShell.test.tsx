@@ -961,6 +961,14 @@ describe('SocialFeedPostShell', () => {
       expect(screen.getByTestId(copiesTestId)).toHaveTextContent('3');
     });
 
+    it('announces the count to screen readers, not just the sheet title', () => {
+      renderShell(basePost({ copyCount: 3 }));
+
+      expect(screen.getByLabelText('3 times copied')).toBe(
+        screen.getByTestId(copiesTestId),
+      );
+    });
+
     it('shows a reported zero', () => {
       renderShell(basePost({ copyCount: 0 }));
 
