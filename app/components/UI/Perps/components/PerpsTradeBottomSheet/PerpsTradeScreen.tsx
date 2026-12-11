@@ -21,13 +21,14 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type {
   MarginMode,
   OrderType,
   PerpsProviderType,
 } from '@metamask/perps-controller';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
@@ -198,23 +199,6 @@ const FEE_SKELETON_HEIGHT = typography.sBodyXS.lineHeight;
 /** Lets the keypad mount and section layout settle before measuring. */
 const SCROLL_SETTLE_DELAY_MS = 50;
 
-const styles = StyleSheet.create({
-  // The scroll area yields its height to the keypad instead of pushing it
-  // below the sheet, and keeps its content height when nothing overflows.
-  scrollView: {
-    flexShrink: 1,
-  },
-  // Spacing the content wrapper previously provided around the sections
-  // (design-token spacing 3 = 12, 4 = 16).
-  scrollContent: {
-    paddingTop: 12,
-    gap: 16,
-  },
-  scrollContentPaddedBottom: {
-    paddingBottom: 12,
-  },
-});
-
 interface ActionRowProps {
   label: string;
   accessibilityLabel: string;
@@ -381,6 +365,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
   closesSheetOnSubmit = false,
 }) => {
   const { navigateTo, close, title, banner } = usePerpsTradeSheet();
+  const tw = useTailwind();
   const marginModeLabel = getPerpsMarginModeLabel(marginMode);
   const handleSubmitPress = () => {
     onSubmit();
@@ -591,11 +576,11 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
       <ScrollView
         testID={PerpsTradeSheetSelectorsIDs.CONTENT_SCROLL}
         ref={scrollViewRef}
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.scrollContent,
-          !isEditing && styles.scrollContentPaddedBottom,
-        ]}
+        // The scroll area yields its height to the keypad instead of pushing
+        // it below the sheet, and keeps its content height when nothing
+        // overflows.
+        style={tw.style('shrink')}
+        contentContainerStyle={tw.style('pt-3 gap-4', !isEditing && 'pb-3')}
         accessible={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
