@@ -2895,7 +2895,7 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountFiat).toBe('42');
     });
 
-    it('allows prefill after pay token address changes even if user previously edited', async () => {
+    it('keeps user-edited amount after pay token address changes', async () => {
       useTransactionPayTokenMock.mockReturnValue({
         payToken: buildPaymentTokenMock({
           address: ETHEREUM_USDT_ADDRESS,
@@ -2920,7 +2920,6 @@ describe('useTransactionCustomAmount', () => {
 
       expect(result.current.amountFiat).toBe('42');
 
-      // Switch to a genuinely different token — userHasEditedRef resets
       useTransactionPayTokenMock.mockReturnValue({
         payToken: buildPaymentTokenMock({
           address: ETHEREUM_USDC_ADDRESS,
@@ -2934,7 +2933,7 @@ describe('useTransactionCustomAmount', () => {
         jest.runAllTimers();
       });
 
-      expect(result.current.amountFiat).toBe('800');
+      expect(result.current.amountFiat).toBe('42');
     });
   });
 
@@ -3049,14 +3048,14 @@ describe('useTransactionCustomAmount', () => {
       });
 
       await act(async () => {
-        result.current.updatePendingAmount('42');
+        result.current.updatePendingAmountPercentage(25);
       });
 
-      expect(result.current.amountFiat).toBe('42');
+      expect(result.current.amountFiat).toBe('250');
 
       await replaceTransaction(rerender);
 
-      expect(result.current.amountFiat).toBe('42');
+      expect(result.current.amountFiat).toBe('250');
 
       // First token change after replacement is automatic (provider switch),
       // so the amount is preserved
@@ -3067,7 +3066,7 @@ describe('useTransactionCustomAmount', () => {
         jest.runAllTimers();
       });
 
-      expect(result.current.amountFiat).toBe('42');
+      expect(result.current.amountFiat).toBe('250');
 
       // Second token change is user-initiated, so keepAmountAfterReplacementRef
       // is cleared and prefill applies. Perps deposits prefill to 50%.
@@ -4133,17 +4132,17 @@ describe('useTransactionCustomAmount', () => {
       // Prefill to 50% = $500
       expect(result.current.amountFiat).toBe('500');
 
-      // User edits to $700
+      // User selects 75% = $750
       await act(async () => {
-        result.current.updatePendingAmount('700');
+        result.current.updatePendingAmountPercentage(75);
       });
 
-      expect(result.current.amountFiat).toBe('700');
+      expect(result.current.amountFiat).toBe('750');
 
       // Replace transaction
       await replaceTransaction(rerender);
 
-      expect(result.current.amountFiat).toBe('700');
+      expect(result.current.amountFiat).toBe('750');
 
       // Automatic token selection picks a different token (token B at $800)
       // This simulates Hyperliquid -> Lighter provider switch picking different chains
@@ -4154,8 +4153,8 @@ describe('useTransactionCustomAmount', () => {
         jest.runAllTimers();
       });
 
-      // Amount should still be 700, not changed to new prefill (400 = 50% of 800)
-      expect(result.current.amountFiat).toBe('700');
+      // Amount should still be 750, not changed to new prefill (400 = 50% of 800)
+      expect(result.current.amountFiat).toBe('750');
 
       // Now user manually changes to a third token (token C at $1200)
       mockPayToken(ETHEREUM_DAI_ADDRESS, '1200');
@@ -4167,6 +4166,299 @@ describe('useTransactionCustomAmount', () => {
 
       // This was a user-initiated change, so prefill applies: 50% of 1200 = 600
       expect(result.current.amountFiat).toBe('600');
+    });
+  });
+
+  describe('deposit prefill across token switches', () => {
+    const DEPOSIT_TRANSACTION_TYPES = [
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.predictDeposit,
+      TransactionType.predictDepositAndOrder,
+    ];
+
+    function setupDepositPrefill(
+      transactionType: TransactionType,
+      enabled = true,
+    ): void {
+      (selectMetaMaskPayFlags as unknown as jest.Mock).mockReturnValue({
+        prefilledAmount: {
+          default: { enabled: false },
+          overrides: {
+            [transactionType]: { enabled },
+          },
+        },
+      });
+    }
+
+    function setPayToken(address: Hex, balanceUsd: string): void {
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address,
+          balanceUsd,
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+    }
+
+    it.each(DEPOSIT_TRANSACTION_TYPES)(
+      'recomputes prefill amount when switching pay tokens without manual edits for %s',
+      async (transactionType) => {
+        setupDepositPrefill(transactionType);
+        setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+        const { result, rerender } = runHook({
+          transactionMeta: { type: transactionType },
+        });
+
+        await act(async () => {
+          jest.runAllTimers();
+        });
+
+        expect(result.current.amountFiat).toBe('500');
+
+        setPayToken(ETHEREUM_USDC_ADDRESS, '800');
+
+        await act(async () => {
+          rerender({});
+          jest.runAllTimers();
+        });
+
+        expect(result.current.amountFiat).toBe('400');
+      },
+    );
+
+    it.each(DEPOSIT_TRANSACTION_TYPES)(
+      'keeps manually entered amount when switching pay tokens for %s',
+      async (transactionType) => {
+        setupDepositPrefill(transactionType);
+        setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+        const { result, rerender } = runHook({
+          transactionMeta: { type: transactionType },
+        });
+
+        await act(async () => {
+          jest.runAllTimers();
+        });
+
+        expect(result.current.amountFiat).toBe('500');
+
+        await act(async () => {
+          result.current.updatePendingAmount('42');
+        });
+
+        expect(result.current.amountFiat).toBe('42');
+
+        setPayToken(ETHEREUM_USDC_ADDRESS, '800');
+
+        await act(async () => {
+          rerender({});
+          jest.runAllTimers();
+        });
+
+        expect(result.current.amountFiat).toBe('42');
+      },
+    );
+
+    it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+      'keeps manually entered amount without clamping when it exceeds the new token balance for %s',
+      async (transactionType) => {
+        setupDepositPrefill(transactionType);
+        setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+        const { result, rerender } = runHook({
+          transactionMeta: { type: transactionType },
+        });
+
+        await act(async () => {
+          jest.runAllTimers();
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('750');
+        });
+
+        setPayToken(ETHEREUM_USDC_ADDRESS, '200');
+
+        await act(async () => {
+          rerender({});
+          jest.runAllTimers();
+        });
+
+        expect(result.current.amountFiat).toBe('750');
+
+        setPayToken(ETHEREUM_DAI_ADDRESS, '0');
+
+        await act(async () => {
+          rerender({});
+          jest.runAllTimers();
+        });
+
+        expect(result.current.amountFiat).toBe('750');
+      },
+    );
+
+    it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
+      'allows prefill on token switch after clearing manually entered amount back to empty for %s',
+      async (transactionType) => {
+        setupDepositPrefill(transactionType);
+        setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+        const { result, rerender } = runHook({
+          transactionMeta: { type: transactionType },
+        });
+
+        await act(async () => {
+          jest.runAllTimers();
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('42');
+        });
+
+        expect(result.current.amountFiat).toBe('42');
+
+        await act(async () => {
+          result.current.updatePendingAmount('');
+        });
+
+        expect(result.current.amountFiat).toBe('0');
+
+        setPayToken(ETHEREUM_USDC_ADDRESS, '800');
+
+        await act(async () => {
+          rerender({});
+          jest.runAllTimers();
+        });
+
+        expect(result.current.amountFiat).toBe('400');
+      },
+    );
+
+    it('clears isMaxAmount while keeping manually entered amount when switching tokens after snapping to Max', async () => {
+      setupDepositPrefill(TransactionType.perpsDeposit);
+      setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+      const { result, rerender } = runHook({
+        transactionMeta: { type: TransactionType.perpsDeposit },
+      });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('1000');
+      });
+
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100, 'manual_snapped_max');
+      });
+
+      setTransactionConfigMock.mockClear();
+      setPayToken(ETHEREUM_USDC_ADDRESS, '500');
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountFiat).toBe('1000');
+      const config: Record<string, unknown> = { isMaxAmount: true };
+      setTransactionConfigMock.mock.calls.forEach((call) => call[1](config));
+      expect(config.isMaxAmount).toBe(false);
+    });
+
+    it('recomputes prefill on token switch when user selected a percentage button rather than typing', async () => {
+      setupDepositPrefill(TransactionType.perpsDeposit);
+      setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+      const { result, rerender } = runHook({
+        transactionMeta: { type: TransactionType.perpsDeposit },
+      });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(25);
+      });
+
+      expect(result.current.amountFiat).toBe('250');
+
+      setPayToken(ETHEREUM_USDC_ADDRESS, '800');
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountFiat).toBe('400');
+    });
+
+    it('recomputes prefill on token switch after typing if user subsequently selects a percentage button', async () => {
+      setupDepositPrefill(TransactionType.predictDeposit);
+      setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+      const { result, rerender } = runHook({
+        transactionMeta: { type: TransactionType.predictDeposit },
+      });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('42');
+      });
+
+      expect(result.current.amountFiat).toBe('42');
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(25);
+      });
+
+      expect(result.current.amountFiat).toBe('250');
+
+      setPayToken(ETHEREUM_USDC_ADDRESS, '800');
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountFiat).toBe('400');
+    });
+
+    it('keeps manually entered amount on token switch when prefill flag is disabled', async () => {
+      setupDepositPrefill(TransactionType.perpsDeposit, false);
+      setPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+
+      const { result, rerender } = runHook({
+        transactionMeta: { type: TransactionType.perpsDeposit },
+      });
+
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountFiat).toBe('0');
+
+      await act(async () => {
+        result.current.updatePendingAmount('42');
+      });
+
+      setPayToken(ETHEREUM_USDC_ADDRESS, '800');
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountFiat).toBe('42');
     });
   });
 
