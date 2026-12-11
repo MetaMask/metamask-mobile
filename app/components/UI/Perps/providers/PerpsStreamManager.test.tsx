@@ -5085,6 +5085,28 @@ describe('PerpsStreamManager', () => {
       expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
     });
 
+    it('delivers a stream error only to the focused market subscribers', () => {
+      // BTC stays mounted under the ETH screen (React Navigation keeps it).
+      const btcOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: btcOnError,
+      });
+      const ethOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: ethOnError,
+      });
+
+      const ethError = new Error('ETH dropped');
+      mockSubscribeToPrices.mock.calls[1][0].onError(ethError);
+
+      expect(ethOnError).toHaveBeenCalledWith(ethError);
+      expect(btcOnError).not.toHaveBeenCalled();
+    });
+
     it('does not replay a previous market error after the focus changes', () => {
       const ethOnError = jest.fn();
       testStreamManager.focusedPrice.subscribeToSymbol({

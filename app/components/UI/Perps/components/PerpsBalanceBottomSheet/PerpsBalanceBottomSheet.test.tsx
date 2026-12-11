@@ -15,6 +15,10 @@ import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
+import {
+  formatAccountLeverage,
+  formatCrossMarginRatio,
+} from '../../utils/formatUtils';
 
 const mockHandleAddFunds = jest.fn();
 const mockHandleWithdraw = jest.fn();
@@ -154,6 +158,43 @@ describe('PerpsBalanceBottomSheet', () => {
       enabled: true,
       providerId: 'lighter',
     });
+  });
+
+  it('shows the selected venue cross margin alongside the per-exchange rows', () => {
+    mockIsMultiProviderEnabled = true;
+    mockVenues = [
+      {
+        providerId: 'hyperliquid',
+        status: 'available',
+        state: { spendableBalance: '70', totalBalance: '70' },
+      },
+      {
+        providerId: 'lighter',
+        status: 'available',
+        state: { spendableBalance: '50', totalBalance: '50' },
+      },
+    ];
+    Object.assign(mockCrossMarginSummary, {
+      hasCrossExposure: true,
+      accountRatio: 12.5,
+      accountLeverage: 3,
+    });
+
+    const { getByTestId } = renderSheet({ providerId: 'lighter' });
+
+    expect(usePerpsCrossMarginSummary).toHaveBeenCalledWith({
+      enabled: true,
+      providerId: 'lighter',
+    });
+    expect(
+      getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_RATIO_VALUE),
+    ).toHaveTextContent(formatCrossMarginRatio(12.5));
+    expect(
+      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_LEVERAGE_VALUE),
+    ).toHaveTextContent(formatAccountLeverage(3));
   });
 
   it('renders nothing when not visible', () => {
