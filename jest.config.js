@@ -86,6 +86,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo-modules-core',
   'expo(nent)?',
   '@expo(nent)?/.*',
+  '@ethereumjs/util',
   '@noble/.*',
   // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
   '@ethereumjs/util',
