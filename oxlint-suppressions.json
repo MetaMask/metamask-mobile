@@ -8012,9 +8012,6 @@
   "app/components/UI/Predict/components/PredictCryptoUpDownPositions/PredictCryptoUpDownPosition.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
     }
   },
   "app/components/UI/Predict/components/PredictDetailsChart/PredictDetailsChart.test.tsx": {
@@ -19085,9 +19082,6 @@
       "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
