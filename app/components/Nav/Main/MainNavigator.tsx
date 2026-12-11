@@ -133,6 +133,7 @@ import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
+import AccountsDrawerHost from './HomeTabs/AccountsDrawerHost';
 import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
 import {
   TAB_BAR_VISIBLE_STYLE,
@@ -1035,6 +1036,12 @@ const HomeTabs = () => {
   );
 };
 
+const HomeTabsWithDrawer = () => (
+  <AccountsDrawerHost>
+    <HomeTabs />
+  </AccountsDrawerHost>
+);
+
 const Webview = () => (
   <NativeStack.Navigator screenOptions={{ headerShown: false }}>
     <NativeStack.Screen name="SimpleWebview" component={SimpleWebview} />
@@ -1153,7 +1160,7 @@ const MainNavigator = () => {
       screenOptions={defaultScreenOptions}
       initialRouteName={'Home'}
     >
-      <NativeStack.Screen name="Home" component={HomeTabs} />
+      <NativeStack.Screen name="Home" component={HomeTabsWithDrawer} />
       {/*
        * Fallback home for Rewards. Treatment gives the tab slot to Social, so
        * `navigate(REWARDS_VIEW)` from the header has no tab to land on and
@@ -1284,8 +1291,13 @@ const MainNavigator = () => {
       <NativeStack.Screen
         name={Routes.SETTINGS_VIEW}
         component={SettingsFlow}
-        // TMCU-1969 prototype: AccountsMenu slides in from the left.
-        options={slideFromLeftNativeOptions}
+        // TMCU-1969 prototype: AccountsMenu slides in from the left; Settings
+        // opened from the drawer pushes from the right.
+        options={({ route }) =>
+          (route.params as { screen?: string } | undefined)?.screen
+            ? slideFromRightNativeOptions
+            : slideFromLeftNativeOptions
+        }
       />
       <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
         <NativeStack.Screen

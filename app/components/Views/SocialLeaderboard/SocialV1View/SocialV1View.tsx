@@ -431,10 +431,6 @@ const SocialV1ViewContent: React.FC = () => {
     };
   });
 
-  const handleMenuPress = useCallback(() => {
-    navigation.navigate(Routes.SETTINGS_VIEW);
-  }, [navigation]);
-
   const handleOpenComposer = useCallback(() => {
     playSelection().catch(() => undefined);
     openComposer({
@@ -912,7 +908,6 @@ const SocialV1ViewContent: React.FC = () => {
           title={title}
           titleTestID={SocialV1ViewSelectorsIDs.HEADER_TITLE}
           leadingItem="avatar"
-          onLeadingPress={handleMenuPress}
           leadingAccessibilityLabel={strings('app_settings.menu_title')}
           leadingTestID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
           avatarTestID={SocialV1ViewSelectorsIDs.ANON_AVATAR}

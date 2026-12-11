@@ -283,10 +283,6 @@ export const ExploreFeed: React.FC = () => {
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
     useHeaderGlassInset(true, insets.top);
 
-  const handleHamburgerPress = useCallback(() => {
-    navigation.navigate(Routes.SETTINGS_VIEW);
-  }, [navigation]);
-
   const handleBrowserPress = useCallback(() => {
     if (browserTabsCount > 0) {
       navigation.navigate(Routes.BROWSER.HOME, {
@@ -329,7 +325,6 @@ export const ExploreFeed: React.FC = () => {
       <HeaderHubGlass
         testID={TrendingViewSelectorsIDs.EXPLORE_HEADER_ROOT}
         leadingItem="avatar"
-        onLeadingPress={handleHamburgerPress}
         hasUnreadDot={hasAccountsMenuAttention}
         topInset={insets.top}
         onLayout={handleFloatingHeaderLayout}

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, Alert, View, Image } from 'react-native';
 import {
   SafeAreaView,
@@ -20,6 +20,7 @@ import {
   Box,
   BoxFlexDirection,
   BoxAlignItems,
+  BoxJustifyContent,
   ActionListItem,
   SectionDivider,
   ButtonAnimated,
@@ -60,7 +61,6 @@ import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlas
 import BoxGlass from '../../../component-library/components-temp/BoxGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import metamaskOrangePiggy from '../../../images/metamask-orange-piggy.png';
-import AvatarSocialDefaultIcon from '../../../images/AvatarSocialDefault.svg';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { useMyProfile } from '../SocialLeaderboard/MyProfileView/hooks/useMyProfile';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -78,12 +78,20 @@ import {
   getReopenAccountSelector,
   setReopenAccountSelector,
 } from '../../../hooks/prototypeProfileState';
+import { closeAccountsDrawer } from '../../../hooks/prototypeAccountsDrawer';
+import SlidersHorizontalIcon from './SlidersHorizontalIcon';
+import AccountPopoverGlass, { type PopoverAnchor } from './AccountPopoverGlass';
 
-const AccountsMenu = () => {
+interface AccountsMenuProps {
+  /** TMCU-1969 prototype: rendered as the X-style drawer behind Home. */
+  isDrawer?: boolean;
+}
+
+const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { colors } = useTheme();
-  const { bottom: safeAreaBottom } = useSafeAreaInsets();
+  const { bottom: safeAreaBottom, top: safeAreaTop } = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { openSupportWithConsent } = useSupportConsent();
@@ -122,6 +130,17 @@ const AccountsMenu = () => {
   const accountName = useAccountName();
   const accountGroupName = useAccountGroupName();
   const currentAccountName = accountGroupName ?? accountName;
+
+  const accountPillRef = useRef<View>(null);
+  const [popoverAnchor, setPopoverAnchor] = useState<PopoverAnchor | null>(
+    null,
+  );
+  const openAccountPopover = useCallback(() => {
+    accountPillRef.current?.measureInWindow((x, y, _width, height) => {
+      setPopoverAnchor({ x, y, height });
+    });
+  }, []);
+  const closeAccountPopover = useCallback(() => setPopoverAnchor(null), []);
 
   const openAccountSelector = useCallback(() => {
     navigateWithDetails(
@@ -182,12 +201,33 @@ const AccountsMenu = () => {
   ]);
 
   const handleBack = useCallback(() => {
+    if (isDrawer) {
+      closeAccountsDrawer();
+      return;
+    }
     navigation.goBack();
-  }, [navigation]);
+  }, [isDrawer, navigation]);
 
   const onPressSettings = useCallback(() => {
     trackEvent(createEventBuilder(EVENT_NAME.SETTINGS_VIEWED).build());
+    if (isDrawer) {
+      // TMCU-1969 prototype: the drawer sits outside SettingsFlow, so enter it
+      // directly at Settings.
+      navigation.navigate(Routes.SETTINGS_VIEW, {
+        screen: Routes.SETTINGS.ROOT,
+        params: { variant: 'wallet' },
+      } as never);
+      return;
+    }
     navigation.navigate(Routes.SETTINGS.ROOT);
+  }, [isDrawer, navigation, trackEvent, createEventBuilder]);
+
+  const onPressAppSettings = useCallback(() => {
+    trackEvent(createEventBuilder(EVENT_NAME.SETTINGS_VIEWED).build());
+    navigation.navigate(Routes.SETTINGS_VIEW, {
+      screen: Routes.SETTINGS.ROOT,
+      params: { variant: 'app' },
+    } as never);
   }, [navigation, trackEvent, createEventBuilder]);
 
   const onPressManageWallet = useCallback(() => {
@@ -348,16 +388,18 @@ const AccountsMenu = () => {
       edges={{ bottom: 'off' }}
       style={tw.style('flex-1', { backgroundColor: colors.background.default })}
     >
-      <HeaderStandardGlass
-        isGlass={isGlassHeader}
-        isFloating={false}
-        startButtonIconProps={{
-          iconName: IconName.Close,
-          onPress: handleBack,
-          testID: AccountsMenuSelectorsIDs.BACK_BUTTON,
-        }}
-        includesTopInset
-      />
+      {isDrawer ? null : (
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
+          startButtonIconProps={{
+            iconName: IconName.Close,
+            onPress: handleBack,
+            testID: AccountsMenuSelectorsIDs.BACK_BUTTON,
+          }}
+          includesTopInset
+        />
+      )}
       <ScrollView
         style={tw.style('flex-1', {
           backgroundColor: colors.background.default,
@@ -365,87 +407,74 @@ const AccountsMenu = () => {
         contentContainerStyle={tw.style('flex-grow')}
         testID={AccountsMenuSelectorsIDs.ACCOUNTS_MENU_SCROLL_ID}
       >
-        {/* Identity Block: no-profile empty state vs profile (local prototype toggle) */}
-        <Box style={tw.style('items-start gap-4 px-4 pt-2')}>
-          {hasProfile ? (
-            <ButtonAnimated
-              onPress={openMyProfile}
-              testID="accounts-menu-profile-toggle"
-              accessibilityRole="button"
-              accessibilityLabel={`${MOCK_PROFILE.name} profile`}
-            >
-              <Box style={tw.style('items-start gap-3')}>
-                <ProfileAvatar
-                  imageUrl={socialProfile?.imageUrl}
-                  avatarPresetId={socialProfile?.avatarPresetId}
-                  avatarBackgroundId={socialProfile?.avatarBackgroundId}
-                  diameter={56}
-                  testID={WalletViewSelectorsIDs.ACCOUNT_PICKER_AVATAR}
-                  accessibilityLabel={`${MOCK_PROFILE.name} profile`}
-                />
-                <Box style={tw.style('items-start gap-1')}>
-                  <Text
-                    variant={TextVariant.HeadingMd}
-                    fontWeight={FontWeight.Bold}
-                    color={TextColor.TextDefault}
-                  >
-                    {socialProfile?.displayName ?? MOCK_PROFILE.name}
-                  </Text>
-                  <Text
-                    variant={TextVariant.BodySm}
-                    color={TextColor.TextAlternative}
-                  >
-                    {`@${(socialProfile?.handle ?? MOCK_PROFILE.handle).replace(/^@/, '')}`}
-                  </Text>
-                </Box>
-              </Box>
-            </ButtonAnimated>
-          ) : (
-            <ButtonAnimated
-              onPress={openCreateProfile}
-              testID="accounts-menu-profile-toggle"
-              accessibilityRole="button"
-              accessibilityLabel="Create profile"
-            >
-              <Box style={tw.style('items-start gap-3')}>
-                <AvatarSocialDefaultIcon
-                  name="AvatarSocialDefault"
-                  width={56}
-                  height={56}
-                  testID={WalletViewSelectorsIDs.ACCOUNT_PICKER_AVATAR}
-                />
-                <Box style={tw.style('items-start gap-1')}>
-                  <Text
-                    variant={TextVariant.HeadingMd}
-                    fontWeight={FontWeight.Bold}
-                    color={TextColor.TextDefault}
-                  >
-                    {'Create username'}
-                  </Text>
-                  <Text
-                    variant={TextVariant.BodySm}
-                    color={TextColor.TextAlternative}
-                  >
-                    {'Get social'}
-                  </Text>
-                </Box>
-              </Box>
-            </ButtonAnimated>
+        {/* TMCU-1969 prototype: X-style left-aligned identity block. */}
+        <Box
+          style={tw.style(
+            'items-start gap-4 px-4',
+            isDrawer ? { paddingTop: safeAreaTop + 8 } : 'pt-2',
           )}
-          {/* Account selector pill — glass capsule matching the header buttons */}
-          <Box className="mb-3 self-start">
+        >
+          <ButtonAnimated
+            onPress={hasProfile ? openMyProfile : openCreateProfile}
+            testID="accounts-menu-profile-toggle"
+            accessibilityRole="button"
+            accessibilityLabel={`${socialProfile?.displayName ?? MOCK_PROFILE.name} profile`}
+          >
+            <Box style={tw.style('items-start gap-3')}>
+              <ProfileAvatar
+                imageUrl={socialProfile?.imageUrl}
+                diameter={48}
+                testID={WalletViewSelectorsIDs.ACCOUNT_PICKER_AVATAR}
+                accessibilityLabel={`${socialProfile?.displayName ?? MOCK_PROFILE.name} profile`}
+              />
+              <Box style={tw.style('items-start gap-1')}>
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Center}
+                  gap={1}
+                >
+                  <Text
+                    variant={TextVariant.HeadingMd}
+                    fontWeight={FontWeight.Bold}
+                    color={TextColor.TextDefault}
+                  >
+                    {hasProfile
+                      ? (socialProfile?.displayName ?? MOCK_PROFILE.name)
+                      : 'Create username'}
+                  </Text>
+                  {hasProfile ? (
+                    <Icon
+                      name={IconName.VerifiedFilled}
+                      size={IconSize.Md}
+                      color={IconColor.InfoDefault}
+                    />
+                  ) : null}
+                </Box>
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={TextColor.TextAlternative}
+                >
+                  {hasProfile
+                    ? `@${(socialProfile?.handle ?? MOCK_PROFILE.handle).replace(/^@/, '')}`
+                    : 'Get social'}
+                </Text>
+              </Box>
+            </Box>
+          </ButtonAnimated>
+          <View ref={accountPillRef} style={tw.style('self-start')}>
             {isGlassHeader ? (
               <CapsuleGlass className="self-start">
                 <ButtonAnimated
-                  onPress={openAccountSelector}
+                  onPress={openAccountPopover}
                   testID="accounts-menu-account-selector"
                   accessibilityRole="button"
                   accessibilityLabel={currentAccountName}
                 >
                   <Box
-                    style={tw.style('flex-row items-center gap-1 px-4')}
+                    style={tw.style('px-4')}
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
+                    gap={1}
                   >
                     <Text
                       variant={TextVariant.BodyMd}
@@ -464,7 +493,7 @@ const AccountsMenu = () => {
               </CapsuleGlass>
             ) : (
               <ButtonAnimated
-                onPress={openAccountSelector}
+                onPress={openAccountPopover}
                 testID="accounts-menu-account-selector"
                 accessibilityRole="button"
                 accessibilityLabel={currentAccountName}
@@ -491,7 +520,11 @@ const AccountsMenu = () => {
                 </Box>
               </ButtonAnimated>
             )}
-          </Box>
+          </View>
+          <AccountPopoverGlass
+            anchor={popoverAnchor}
+            onClose={closeAccountPopover}
+          />
         </Box>
 
         {/* Full-width divider below the account selector: 20px padding above and below */}
@@ -550,6 +583,7 @@ const AccountsMenu = () => {
               <Icon name={IconName.Notification} size={IconSize.Lg} />
             }
             label={strings('accounts_menu.notifications')}
+            labelTextProps={{ variant: TextVariant.BodyLg }}
             endAccessory={renderNotificationsEndAccessory}
             onPress={onPressNotifications}
             testID={AccountsMenuSelectorsIDs.NOTIFICATIONS_BUTTON}
@@ -559,6 +593,7 @@ const AccountsMenu = () => {
         <ActionListItem
           startAccessory={<Icon name={IconName.Activity} size={IconSize.Lg} />}
           label={strings('activity_view.title')}
+          labelTextProps={{ variant: TextVariant.BodyLg }}
           onPress={onPressActivity}
           testID={AccountsMenuSelectorsIDs.ACTIVITY_BUTTON}
         />
@@ -566,6 +601,7 @@ const AccountsMenu = () => {
         <ActionListItem
           startAccessory={<Icon name={IconName.Gift} size={IconSize.Lg} />}
           label={'Rewards'}
+          labelTextProps={{ variant: TextVariant.BodyLg }}
           onPress={onPressRewards}
           testID="accounts-menu-rewards-button"
         />
@@ -573,10 +609,21 @@ const AccountsMenu = () => {
         <ActionListItem
           startAccessory={<Icon name={IconName.Card} size={IconSize.Lg} />}
           label={strings('accounts_menu.card_title')}
+          labelTextProps={{ variant: TextVariant.BodyLg }}
           onPress={onPressManageWallet}
           endAccessory={cardRowEndAccessory}
           testID={AccountsMenuSelectorsIDs.MANAGE_CARD}
         />
+
+        {isDrawer ? (
+          <ActionListItem
+            startAccessory={<SlidersHorizontalIcon />}
+            label="Wallet settings"
+            labelTextProps={{ variant: TextVariant.BodyLg }}
+            onPress={onPressSettings}
+            testID="accounts-menu-wallet-settings"
+          />
+        ) : null}
 
         {/* Membership row for subscribed members, with Active tag */}
         {isOrangeMember && (
@@ -605,15 +652,41 @@ const AccountsMenu = () => {
         <View style={tw.style('flex-1')} />
         <Box style={tw.style({ paddingBottom: safeAreaBottom + 8 })}>
           <ActionListItem
-            startAccessory={<Icon name={IconName.Setting} size={IconSize.Lg} />}
-            label={strings('accounts_menu.settings')}
+            startAccessory={
+              <Box
+                alignItems={BoxAlignItems.Center}
+                justifyContent={BoxJustifyContent.Center}
+                style={tw.style('h-6 w-6')}
+              >
+                <Icon
+                  name={IconName.Setting}
+                  size={IconSize.Md}
+                  color={IconColor.IconDefault}
+                />
+              </Box>
+            }
+            label={
+              isDrawer ? 'App settings' : strings('accounts_menu.settings')
+            }
             labelTextProps={{ color: TextColor.TextAlternative }}
-            onPress={onPressSettings}
+            onPress={isDrawer ? onPressAppSettings : onPressSettings}
             testID={AccountsMenuSelectorsIDs.SETTINGS}
           />
 
           <ActionListItem
-            startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
+            startAccessory={
+              <Box
+                alignItems={BoxAlignItems.Center}
+                justifyContent={BoxJustifyContent.Center}
+                style={tw.style('h-6 w-6')}
+              >
+                <Icon
+                  name={IconName.MessageQuestion}
+                  size={IconSize.Md}
+                  color={IconColor.IconDefault}
+                />
+              </Box>
+            }
             label={'Support'}
             labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressSupport}
@@ -621,7 +694,19 @@ const AccountsMenu = () => {
           />
 
           <ActionListItem
-            startAccessory={<Icon name={IconName.Lock} size={IconSize.Lg} />}
+            startAccessory={
+              <Box
+                alignItems={BoxAlignItems.Center}
+                justifyContent={BoxJustifyContent.Center}
+                style={tw.style('h-6 w-6')}
+              >
+                <Icon
+                  name={IconName.Lock}
+                  size={IconSize.Md}
+                  color={IconColor.IconDefault}
+                />
+              </Box>
+            }
             label={strings('accounts_menu.log_out')}
             labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressLogOut}

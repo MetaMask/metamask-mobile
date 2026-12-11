@@ -60,8 +60,10 @@ interface ProfileAvatarProps {
   accessibilityLabel?: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires, import-x/no-commonjs
+const PROTOTYPE_PFP = require('../../../../../images/prototype-pfp.jpg');
+
 const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
-  imageUrl,
   avatarPresetId,
   avatarBackgroundId,
   size = 'lg',
@@ -76,16 +78,15 @@ const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
     ? { width: diameter, height: diameter }
     : undefined;
 
-  if (imageUrl) {
-    return (
-      <Image
-        source={{ uri: imageUrl }}
-        accessibilityLabel={accessibilityLabel}
-        style={tw.style(sizeClassName, 'rounded-full', sizeStyle)}
-        testID={testID}
-      />
-    );
-  }
+  // TMCU-1969 prototype: always show the prototype profile photo.
+  return (
+    <Image
+      source={PROTOTYPE_PFP}
+      accessibilityLabel={accessibilityLabel}
+      style={tw.style(sizeClassName, 'rounded-full', sizeStyle)}
+      testID={testID}
+    />
+  );
 
   const preset = getProfileAvatarPreset(avatarPresetId);
   const presetId = preset?.id ?? FALLBACK_PROFILE_AVATAR.avatarPresetId;
@@ -93,6 +94,8 @@ const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
     ? (getProfileAvatarBackground(avatarBackgroundId) ??
       getProfileAvatarBackground(DEFAULT_PROFILE_AVATAR_BACKGROUND_ID))
     : getProfileAvatarBackground(FALLBACK_PROFILE_AVATAR.avatarBackgroundId);
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- fallback above always resolves
+  const safeBackground = background!;
   const artTestID = testID ? `${testID}-art` : undefined;
   const avatarBaseSize = AVATAR_BASE_SIZE_BY_PX.get(diameterPx);
 
@@ -100,7 +103,7 @@ const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
     return (
       <AvatarSocial
         variant={presetId}
-        backgroundColor={background.id}
+        backgroundColor={safeBackground.id}
         size={avatarBaseSize}
         testID={testID}
         accessibilityLabel={accessibilityLabel}
@@ -113,7 +116,7 @@ const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
       className={`${sizeClassName} overflow-hidden rounded-full`}
-      style={tw.style(sizeStyle, { backgroundColor: background?.color })}
+      style={tw.style(sizeStyle, { backgroundColor: safeBackground.color })}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
     >
