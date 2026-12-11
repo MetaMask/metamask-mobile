@@ -26,7 +26,9 @@ interface Props {
 
 export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
-  const price = formatCurrency(pack.priceUsd, 'USD');
+  const price = formatCurrency(pack.priceUsd, 'USD', {
+    maximumFractionDigits: 0,
+  });
 
   return (
     <View className="gap-2" testID={collectiblesTestIds.packsTile(pack.code)}>

@@ -1003,7 +1003,7 @@ const TraderPositionView = () => {
                     selectedPeriod={selectedCandlePeriod}
                     onPeriodChange={setSelectedCandlePeriod}
                     onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
-                    twClassName="px-4 pt-3 pb-3"
+                    className="px-4 py-3"
                   />
                 ) : (
                   <TraderTimePeriodSelector

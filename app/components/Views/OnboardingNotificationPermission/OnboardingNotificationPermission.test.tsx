@@ -2,6 +2,7 @@ import React from 'react';
 import { BackHandler } from 'react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { toast } from '@metamask/design-system-react-native';
 import OnboardingNotificationPermission from './OnboardingNotificationPermission';
 import { OnboardingNotificationPermissionTestIds } from './OnboardingNotificationPermission.testIds';
 
@@ -13,8 +14,13 @@ import Logger from '../../../util/Logger';
 import { selectIsUpdatingMetamaskNotifications as mockSelectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
 
 jest.mock('../../../util/Logger', () => ({ error: jest.fn() }));
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: jest.fn(),
+}));
 let mockFeatureEnabled = true;
 let mockShowQuestionnaire = true;
+let mockNetworkTier = 'WIFI';
 
 let mockThemeAppearance = 'light';
 jest.mock('../../../util/theme', () => ({
@@ -25,8 +31,8 @@ jest.mock('../../../util/theme', () => ({
   }),
 }));
 
-const mockEnableMarketingConsent = jest.fn().mockResolvedValue(undefined);
 const mockTrackDismissed = jest.fn();
+const mockTrackPrePromptButtonClicked = jest.fn();
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockOnComplete = jest.fn();
@@ -59,7 +65,7 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: () => 'WIFI',
+  useNetworkTier: () => mockNetworkTier,
 }));
 
 jest.mock('../../../util/deviceCapability', () => ({
@@ -95,22 +101,13 @@ jest.mock(
 );
 
 jest.mock(
-  '../../../util/notifications/hooks/useEnableMarketingConsent',
-  () => ({
-    useEnableMarketingConsent: () => ({
-      enableMarketingConsent: mockEnableMarketingConsent,
-    }),
-  }),
-);
-
-jest.mock(
   '../../../util/notifications/hooks/usePushPrePromptAnalytics',
   () => ({
     usePushPrePromptAnalytics: () => ({
       identifyPushNotificationsEnabled: jest.fn().mockResolvedValue(undefined),
       trackOsPromptResponse: jest.fn(),
       trackOsPromptShown: jest.fn(),
-      trackPrePromptButtonClicked: jest.fn(),
+      trackPrePromptButtonClicked: mockTrackPrePromptButtonClicked,
       trackPrePromptViewed: jest.fn(),
       trackPrePromptDismissed: mockTrackDismissed,
     }),
@@ -138,13 +135,15 @@ describe('OnboardingNotificationPermission', () => {
     mockThemeAppearance = 'light';
     mockFeatureEnabled = true;
     mockShowQuestionnaire = true;
+    mockNetworkTier = 'WIFI';
     jest.mocked(resolveNativePushPermissionStatus).mockResolvedValue({
       nativeOsPermissionEnabled: false,
       nativeOsPermissionPromptable: true,
     });
   });
 
-  it('does not offer navigation back to completed onboarding steps', async () => {
+  it('omits back navigation and disables header glass without a network', async () => {
+    mockNetworkTier = 'NONE';
     const { findByTestId, UNSAFE_getByType } = render(
       <OnboardingNotificationPermission />,
     );
@@ -152,6 +151,7 @@ describe('OnboardingNotificationPermission', () => {
     await findByTestId(OnboardingNotificationPermissionTestIds.SCREEN);
 
     expect(UNSAFE_getByType(HeaderStandardGlass).props.onBack).toBeUndefined();
+    expect(UNSAFE_getByType(HeaderStandardGlass).props.isGlass).toBe(false);
     expect(mockGoBack).not.toHaveBeenCalled();
   });
 
@@ -234,18 +234,18 @@ describe('OnboardingNotificationPermission', () => {
     const error = new Error('storage failed');
     mockMarkAnswered.mockRejectedValueOnce(error);
 
-    const { queryByTestId } = await renderAndPress(
-      OnboardingNotificationPermissionTestIds.SKIP_BUTTON,
-    );
+    await renderAndPress(OnboardingNotificationPermissionTestIds.SKIP_BUTTON);
 
     expect(Logger.error).toHaveBeenCalledWith(
       error,
       'Failed to record onboarding notification answer',
     );
+    expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
+      'push_permission',
+      'not_now',
+    );
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(
-      queryByTestId(OnboardingNotificationPermissionTestIds.ERROR),
-    ).toBeNull();
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('records no answer merely from displaying the screen', async () => {
@@ -263,6 +263,44 @@ describe('OnboardingNotificationPermission', () => {
     );
 
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the label in a native wrapper throughout the loading transition', async () => {
+    let resolvePermission!: (granted: boolean) => void;
+    mockRequestPushPermission.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        resolvePermission = resolve;
+      }),
+    );
+    const { findByTestId, getByText } = render(
+      <OnboardingNotificationPermission />,
+    );
+    const enable = await findByTestId(
+      OnboardingNotificationPermissionTestIds.ENABLE_BUTTON,
+    );
+    const nativeLabelWrapper = () => {
+      let parent = getByText(enable.props.accessibilityLabel).parent;
+      while (parent && typeof parent.type !== 'string') {
+        parent = parent.parent;
+      }
+      return parent;
+    };
+    const wrapper = nativeLabelWrapper();
+    expect(wrapper?.props.collapsable).toBe(false);
+
+    fireEvent.press(enable);
+
+    await waitFor(() =>
+      expect(enable.props.accessibilityState.busy).toBe(true),
+    );
+    expect(nativeLabelWrapper()).toBe(wrapper);
+    expect(wrapper?.props.collapsable).toBe(false);
+
+    await act(async () => resolvePermission(false));
+
+    expect(nativeLabelWrapper()).toBe(wrapper);
+    expect(wrapper?.props.collapsable).toBe(false);
+    expect(enable.props.accessibilityState.busy).toBeUndefined();
   });
 });

@@ -507,6 +507,55 @@ describe('usePerpsLivePositions', () => {
       });
     });
 
+    it('unsubscribes on pause and does not reuse the old mark price on resume', () => {
+      const unsubscribePrices = jest.fn();
+      let positionTick: (positions: Position[]) => void = jest.fn();
+      let priceTick: (prices: Record<string, PriceUpdate>) => void = jest.fn();
+      mockPositionsSubscribe.mockImplementation(({ callback }) => {
+        positionTick = callback;
+        return jest.fn();
+      });
+      mockPricesSubscribeToSymbols.mockImplementation(({ callback }) => {
+        priceTick = callback;
+        return unsubscribePrices;
+      });
+      const { result, rerender } = renderHook(
+        ({ useLivePnl }) => usePerpsLivePositions({ useLivePnl }),
+        { initialProps: { useLivePnl: true } },
+      );
+      act(() => {
+        positionTick([
+          {
+            ...mockPosition,
+            entryPrice: '50000',
+            size: '1',
+            marginUsed: '5000',
+          },
+        ]);
+      });
+      act(() => {
+        priceTick({
+          'BTC-PERP': {
+            symbol: 'BTC-PERP',
+            price: '52000',
+            markPrice: '52000',
+            timestamp: Date.now(),
+            isTradable: true,
+          },
+        });
+      });
+      expect(result.current.positions[0].unrealizedPnl).toBe('2000');
+
+      unsubscribePrices.mockClear();
+      rerender({ useLivePnl: false });
+      expect(unsubscribePrices).toHaveBeenCalledTimes(1);
+      rerender({ useLivePnl: true });
+
+      expect(result.current.positions[0].unrealizedPnl).toBe(
+        mockPosition.unrealizedPnl,
+      );
+    });
+
     it('uses the venue mark price over the mid for unrealized PnL', async () => {
       let positionsCallback: (positions: Position[]) => void = jest.fn();
       let pricesCallback: (prices: Record<string, PriceUpdate>) => void =

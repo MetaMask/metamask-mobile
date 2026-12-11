@@ -1,7 +1,7 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
-import { strings } from '../../../../../../../locales/i18n';
+import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+import I18n, { strings } from '../../../../../../../locales/i18n';
 import { useStyles } from '../../../../../../component-library/hooks';
 import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
 import { useLighterWithdrawableBalance } from '../../../temp-lighter/useLighterWithdrawableBalance';
@@ -24,8 +24,10 @@ const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
 
+const ORIGINAL_LOCALE = I18n.locale;
+
 function renderComponent() {
-  return render(<PerpsWithdrawBalance />);
+  return renderWithProvider(<PerpsWithdrawBalance />);
 }
 
 describe('PerpsWithdrawBalance', () => {
@@ -51,6 +53,7 @@ describe('PerpsWithdrawBalance', () => {
   });
 
   afterEach(() => {
+    I18n.locale = ORIGINAL_LOCALE;
     jest.resetAllMocks();
   });
 
@@ -88,6 +91,20 @@ describe('PerpsWithdrawBalance', () => {
 
     expect(
       getByText(`${strings('confirm.available_balance')}$0`),
+    ).toBeOnTheScreen();
+  });
+
+  it('puts the "$" before the amount with the locale decimal separator in a non-English locale', () => {
+    I18n.locale = 'de-DE';
+    mockUsePerpsLiveAccount.mockReturnValue({
+      account: { withdrawableBalance: '50.389' },
+      isInitialLoading: false,
+    } as never);
+
+    const { getByText } = renderComponent();
+
+    expect(
+      getByText(`${strings('confirm.available_balance')}$50,38`),
     ).toBeOnTheScreen();
   });
 

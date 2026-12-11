@@ -99,6 +99,7 @@ import {
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
+import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
 
 const CANDLE_SELECTOR_BASE =
   `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector` as const;
@@ -1405,27 +1406,16 @@ describe('PerpsMarketDetailsView', () => {
   });
 
   describe('Position card and navigation', () => {
-    const indexedEthLong = {
-      positionId: 'social-eth-long',
-      tokenSymbol: 'ETH',
-      tokenName: 'Ethereum',
-      tokenAddress: 'ETH',
-      chain: 'hyperliquid',
+    const indexedEthLong = mockSocialOpenPosition({
       positionAmount: 2.5,
-      isOpen: true,
       boughtUsd: 5000,
-      soldUsd: 0,
-      realizedPnl: 0,
       costBasis: 500,
-      trades: [],
-      lastTradeAt: 1_700_000_000,
       currentValueUSD: 5100,
       pnlValueUsd: 100,
       pnlPercent: 20,
-      perpPositionType: 'long' as const,
       perpLeverage: 10,
       positionAmountWithLeverage: 2.5,
-    };
+    });
 
     const canPostOverrides: DeepPartial<RootState> = {
       engine: {
@@ -1581,6 +1571,15 @@ describe('PerpsMarketDetailsView', () => {
           ).toBeOnTheScreen(),
         );
         expect(countOpenPositionFetches()).toBeGreaterThanOrEqual(2);
+        expect(
+          Engine.context.SocialService.invalidateQueries,
+        ).toHaveBeenCalledWith({
+          queryKey: [
+            'SocialService:fetchOpenPositions',
+            '0x0000000000000000000000000000000000000001',
+          ],
+          refetchType: 'none',
+        });
       });
 
       it('keeps Post to feed hidden and does not reload the social index while offline', async () => {

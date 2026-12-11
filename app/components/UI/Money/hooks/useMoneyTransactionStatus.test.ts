@@ -2465,4 +2465,75 @@ describe('useMoneyTransactionStatus', () => {
       expect(mockFlushState).not.toHaveBeenCalled();
     });
   });
+
+  describe('bridge-linked Money txs', () => {
+    const BATCH_ID = '0xbatch';
+
+    beforeEach(() => {
+      Object.defineProperty(Engine, 'context', {
+        configurable: true,
+        writable: true,
+        value: {
+          BridgeStatusController: {
+            state: {
+              txHistory: {
+                'bridge-1': {
+                  depositTxMeta: { batchId: BATCH_ID },
+                  withdrawTxMeta: { batchId: BATCH_ID },
+                  status: { srcChain: { txHash: '0xabc' } },
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    it('does not show in-progress for a bridge-linked deposit', () => {
+      const { statusUpdatedHandler } = renderAndGetHandlers();
+
+      statusUpdatedHandler({
+        transactionMeta: buildTxMeta({
+          type: TransactionType.moneyAccountDeposit,
+          status: TransactionStatus.approved,
+          batchId: BATCH_ID,
+        }),
+      });
+      jest.advanceTimersByTime(IN_PROGRESS_DELAY_MS);
+
+      expect(depositInProgressFn).not.toHaveBeenCalled();
+      expect(mockShowToast).not.toHaveBeenCalled();
+    });
+
+    it('does not show success for a bridge-linked withdraw', () => {
+      const { confirmedHandler } = renderAndGetHandlers();
+
+      confirmedHandler(
+        buildTxMeta({
+          type: TransactionType.moneyAccountWithdraw,
+          status: TransactionStatus.confirmed,
+          batchId: BATCH_ID,
+        }),
+      );
+
+      expect(withdrawSuccessFn).not.toHaveBeenCalled();
+      expect(mockShowToast).not.toHaveBeenCalled();
+    });
+
+    it('does not show failed for a bridge-linked deposit', () => {
+      const { statusUpdatedHandler } = renderAndGetHandlers();
+
+      statusUpdatedHandler({
+        transactionMeta: buildTxMeta({
+          type: TransactionType.moneyAccountDeposit,
+          status: TransactionStatus.failed,
+          batchId: BATCH_ID,
+        }),
+      });
+
+      expect(depositFailedFn).not.toHaveBeenCalled();
+      expect(withdrawFailedFn).not.toHaveBeenCalled();
+      expect(mockShowToast).not.toHaveBeenCalled();
+    });
+  });
 });

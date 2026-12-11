@@ -75,6 +75,7 @@ export const bridgeTestState = {
   engine: {
     backgroundState: {
       RemoteFeatureFlagController: {
+        cacheTimestamp: 1,
         remoteFeatureFlags: {
           bridgeConfig: {
             minimumVersion: '0.0.0',

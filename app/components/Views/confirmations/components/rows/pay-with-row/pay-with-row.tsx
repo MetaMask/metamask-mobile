@@ -16,7 +16,6 @@ import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/u
 import { Image, TouchableOpacity } from 'react-native';
 import MoneyIcon from '../../../../../../images/money.png';
 import {
-  AvatarTokenSize,
   Box,
   FontWeight,
   Icon,
@@ -62,7 +61,7 @@ import {
 } from '../../../hooks/pay/usePerpsTransferTarget';
 import { getPerpsBalanceProvider } from '../../../utils/perps-balance-asset';
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
-import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
+import { PerpsProviderAvatar } from '../perps-select-row';
 import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
 
 interface PayWithRouteParams {
@@ -457,7 +456,7 @@ function PayWithRowPerpsAccount({
       showArrow
       onPress={handleClick}
     >
-      <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
+      <PerpsProviderAvatar provider={provider} />
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}

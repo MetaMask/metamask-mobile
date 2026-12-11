@@ -1,15 +1,6 @@
 import { MoneyAccountBalanceService } from '@metamask/money-account-balance-service';
 import { MoneyAccountApiDataService } from '@metamask/money-account-api-data-service';
 
-// TODO: Move temporary keys into MoneyAccountApiDataServiceQueryKeys when core is updated.
-export const MoneyQueryKeys = {
-  /**
-   * Temporary key for vault composition fetched directly until
-   * MoneyAccountApiDataService supports this query.
-   */
-  FETCH_VAULT_COMPOSITION: 'money:fetchVaultComposition',
-} as const;
-
 export const MoneyAccountBalanceServiceQueryKeys = {
   GET_MUSD_BALANCE: `${MoneyAccountBalanceService.name}:getMusdBalance`,
   GET_VMUSD_BALANCE: `${MoneyAccountBalanceService.name}:getVmusdBalance`,
@@ -47,6 +38,7 @@ export const MoneyAccountApiDataServiceQueryKeys = {
   FETCH_VAULT_RATE: `${MoneyAccountApiDataService.name}:fetchVaultRate`,
   FETCH_VAULTS: `${MoneyAccountApiDataService.name}:fetchVaults`,
   FETCH_APY_HISTORY: `${MoneyAccountApiDataService.name}:fetchApyHistory`,
+  FETCH_VAULT_COMPOSITION: `${MoneyAccountApiDataService.name}:fetchVaultComposition`,
   FETCH_RATE_HISTORY: `${MoneyAccountApiDataService.name}:fetchRateHistory`,
   FETCH_VAULT_SHARE_VALUATIONS: `${MoneyAccountApiDataService.name}:fetchVaultShareValuations`,
   /** Current VBA transfers for the SIWE-authenticated Money Account wallet. */

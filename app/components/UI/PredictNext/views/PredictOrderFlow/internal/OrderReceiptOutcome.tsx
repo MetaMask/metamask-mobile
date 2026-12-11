@@ -40,70 +40,79 @@ const StatusIcon = ({ iconName, color, background }: StatusIconProps) => (
 /** The execution values the Venue reported, rendered only when reported.
  * Fill fields are projected as fixed-point decimal strings, identical
  * across actions; only the spend and proceeds rows are action-specific. */
-const FillRows = ({ receipt }: { receipt: PredictOrderReceipt }) => (
-  <>
-    {receipt.filledContracts !== null && (
-      <OrderDataRow
-        label={strings('predict_next.order_receipt.filled_contracts')}
-        value={formatContractCount(receipt.filledContracts)}
-        testID={PredictOrderFlowTestIds.FILLED_CONTRACTS}
-      />
-    )}
-    {receipt.averageFillPrice !== null && (
-      <OrderDataRow
-        label={strings('predict_next.order_receipt.average_fill_price')}
-        value={formatCents(receipt.averageFillPrice)}
-        testID={PredictOrderFlowTestIds.AVERAGE_FILL_PRICE}
-      />
-    )}
-    {receipt.fee !== null && (
-      <OrderDataRow
-        label={strings('predict_next.order_preview.fee')}
-        value={formatFeeUsd(receipt.fee)}
-        testID={PredictOrderFlowTestIds.FEE}
-      />
-    )}
-    {receipt.action === 'buy' ? (
-      <>
-        {receipt.actualSpend !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_receipt.actual_spend')}
-            value={formatUsd(receipt.actualSpend)}
-            testID={PredictOrderFlowTestIds.ACTUAL_SPEND}
-            bold
-          />
-        )}
-        {receipt.payoutExposure !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_receipt.payout_exposure')}
-            value={formatUsd(receipt.payoutExposure)}
-            valueColor={TextColor.SuccessDefault}
-            testID={PredictOrderFlowTestIds.PAYOUT_EXPOSURE}
-          />
-        )}
-      </>
-    ) : (
-      // What was sold and what it credited, never a profit figure.
-      <>
-        {receipt.actualProceeds !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_preview.proceeds')}
-            value={formatUsd(receipt.actualProceeds)}
-            testID={PredictOrderFlowTestIds.PROCEEDS}
-          />
-        )}
-        {receipt.netProceeds !== null && (
-          <OrderDataRow
-            label={strings('predict_next.order_preview.net_proceeds')}
-            value={formatUsd(receipt.netProceeds)}
-            testID={PredictOrderFlowTestIds.NET_PROCEEDS}
-            bold
-          />
-        )}
-      </>
-    )}
-  </>
-);
+const FillRows = ({
+  receipt,
+}: {
+  receipt: PredictOrderReceipt;
+}): React.JSX.Element => {
+  const fee =
+    receipt.action === 'buy' ? receipt.chargedFee : (receipt.fee ?? undefined);
+
+  return (
+    <>
+      {receipt.filledContracts !== null && (
+        <OrderDataRow
+          label={strings('predict_next.order_receipt.filled_contracts')}
+          value={formatContractCount(receipt.filledContracts)}
+          testID={PredictOrderFlowTestIds.FILLED_CONTRACTS}
+        />
+      )}
+      {receipt.averageFillPrice !== null && (
+        <OrderDataRow
+          label={strings('predict_next.order_receipt.average_fill_price')}
+          value={formatCents(receipt.averageFillPrice)}
+          testID={PredictOrderFlowTestIds.AVERAGE_FILL_PRICE}
+        />
+      )}
+      {fee !== undefined && (
+        <OrderDataRow
+          label={strings('predict_next.order_preview.fee')}
+          value={formatFeeUsd(fee)}
+          testID={PredictOrderFlowTestIds.FEE}
+        />
+      )}
+      {receipt.action === 'buy' ? (
+        <>
+          {receipt.actualDebit !== undefined && (
+            <OrderDataRow
+              label={strings('predict_next.order_receipt.actual_spend')}
+              value={formatUsd(receipt.actualDebit)}
+              testID={PredictOrderFlowTestIds.ACTUAL_SPEND}
+              bold
+            />
+          )}
+          {receipt.payoutExposure !== null && (
+            <OrderDataRow
+              label={strings('predict_next.order_receipt.payout_exposure')}
+              value={formatUsd(receipt.payoutExposure)}
+              valueColor={TextColor.SuccessDefault}
+              testID={PredictOrderFlowTestIds.PAYOUT_EXPOSURE}
+            />
+          )}
+        </>
+      ) : (
+        // What was sold and what it credited, never a profit figure.
+        <>
+          {receipt.actualProceeds !== null && (
+            <OrderDataRow
+              label={strings('predict_next.order_preview.proceeds')}
+              value={formatUsd(receipt.actualProceeds)}
+              testID={PredictOrderFlowTestIds.PROCEEDS}
+            />
+          )}
+          {receipt.netProceeds !== null && (
+            <OrderDataRow
+              label={strings('predict_next.order_preview.net_proceeds')}
+              value={formatUsd(receipt.netProceeds)}
+              testID={PredictOrderFlowTestIds.NET_PROCEEDS}
+              bold
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+};
 
 interface OrderReconcilingOutcomeProps {
   isRechecking: boolean;

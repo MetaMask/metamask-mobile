@@ -140,6 +140,7 @@ describe('useAutomaticMoneyAccountPayToken', () => {
     selectMetaMaskPayTokensFlagsMock.mockReturnValue({
       preferredTokens: { default: [], overrides: {} },
       minimumRequiredTokenBalance: 10,
+      minimumUsableTokenBalance: 0,
       blockedTokens: { default: { chainIds: [], tokens: [] }, overrides: {} },
     });
     selectPrimaryMoneyAccountMock.mockReturnValue(undefined);
@@ -210,6 +211,7 @@ describe('useAutomaticMoneyAccountPayToken', () => {
         overrides: {},
       },
       minimumRequiredTokenBalance: 10,
+      minimumUsableTokenBalance: 0,
       blockedTokens: { default: { chainIds: [], tokens: [] }, overrides: {} },
     });
     const { result } = runHook({

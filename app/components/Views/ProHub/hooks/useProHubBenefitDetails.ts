@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { strings } from '../../../../../locales/i18n';
 import {
   MOCK_TRADE_ALLOWANCES,
   type TradeAllowanceId,
@@ -17,8 +16,8 @@ export interface AllowanceDetails {
 }
 
 export interface ProHubBenefitDetails {
-  /** Day the allowance resets, such as `Jul 20, 2027`. */
-  resetDate: string;
+  /** Day the allowance resets, such as `Jul 20, 2027`, or undefined when hidden. */
+  resetDate: string | undefined;
   getAllowance: (id: TradeAllowanceId) => AllowanceDetails;
 }
 
@@ -37,7 +36,7 @@ export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
 
   return useMemo(
     () => ({
-      resetDate: resetsOn ?? strings('pro_hub.details.reset_next_period'),
+      resetDate: resetsOn,
       getAllowance: (id) => {
         if (benefitsPaused) {
           return { used: 0, allowance: 0, left: 0 };

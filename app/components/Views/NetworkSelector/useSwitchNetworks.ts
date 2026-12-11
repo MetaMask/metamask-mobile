@@ -7,15 +7,12 @@ import {
   InfuraNetworkType,
   BUILT_IN_NETWORKS,
 } from '@metamask/controller-utils';
-import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
-import { FUNGIBLE_ASSET_TYPES } from '../../../core/Assets/accountGroupAssetLoader';
 import { CaipChainId, Hex } from '@metamask/utils';
 import { POPULAR_NETWORK_CHAIN_IDS } from '../../../constants/popular-networks';
 import {
   selectEvmNetworkConfigurationsByChainId,
   selectIsAllNetworks,
 } from '../../../selectors/networkController';
-import { selectSelectedAccountGroupInternalAccounts } from '../../../selectors/multichainAccounts/accountTreeController';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import {
@@ -61,9 +58,6 @@ export function useSwitchNetworks({
   const isAllNetwork = useSelector(selectIsAllNetworks);
   const networkConfigurations = useSelector(
     selectEvmNetworkConfigurationsByChainId,
-  );
-  const selectedAccountGroupAccounts = useSelector(
-    selectSelectedAccountGroupInternalAccounts,
   );
   const { trackEvent, createEventBuilder } = useAnalytics();
 
@@ -154,11 +148,8 @@ export function useSwitchNetworks({
         op: TraceOperation.SwitchBuiltInNetwork,
       });
 
-      const {
-        MultichainNetworkController,
-        AssetsController,
-        SelectedNetworkController,
-      } = Engine.context;
+      const { MultichainNetworkController, SelectedNetworkController } =
+        Engine.context;
 
       if (domainIsConnectedDapp) {
         SelectedNetworkController.setNetworkClientIdForDomain(origin, type);
@@ -176,17 +167,6 @@ export function useSwitchNetworks({
         await MultichainNetworkController.setActiveNetwork(clientId);
 
         closeRpcModal?.();
-        AssetsController.getAssets([...selectedAccountGroupAccounts], {
-          forceUpdate: true,
-          chainIds: [toEvmCaipChainId(networkConfiguration.chainId)],
-          assetTypes: FUNGIBLE_ASSET_TYPES,
-        }).catch((error) => {
-          Logger.error(
-            error as Error,
-            'Failed to refresh assets after network switch',
-          );
-        });
-
         dismissModal?.();
       }
       endTrace({ name: TraceName.SwitchBuiltInNetwork });
@@ -215,7 +195,6 @@ export function useSwitchNetworks({
       parentSpan,
       dismissModal,
       closeRpcModal,
-      selectedAccountGroupAccounts,
     ],
   );
 

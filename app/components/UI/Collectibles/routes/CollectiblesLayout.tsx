@@ -10,7 +10,7 @@ import {
 } from '../routeNames';
 import { CollectiblesHomeScreen } from './CollectiblesHomeScreen';
 import { BuySheet } from './BuySheet';
-import { RevealedCard } from './RevealedCard';
+import { CollectibleCard } from './CollectibleCard';
 import { PackDetail } from './PackDetail';
 
 const Stack = createNativeStackNavigator<CollectiblesStackParamList>();
@@ -28,8 +28,8 @@ export function CollectiblesLayout() {
         options={transparentModalStackOptions}
       />
       <Stack.Screen
-        name={collectiblesRoutes.revealedCard}
-        component={RevealedCard}
+        name={collectiblesRoutes.card}
+        component={CollectibleCard}
         options={slideFromRightNativeOptions}
       />
       <Stack.Screen

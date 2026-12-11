@@ -1,8 +1,15 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
-import { usePerpsCancelAllOrders } from './usePerpsCancelAllOrders';
+import {
+  buildCancelOrdersParams,
+  usePerpsCancelAllOrders,
+} from './usePerpsCancelAllOrders';
 import Engine from '../../../../core/Engine';
 import { type Order } from '@metamask/perps-controller';
+
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: () => false }),
+}));
 
 // Mock dependencies
 jest.mock('@react-navigation/native', () => ({
@@ -546,5 +553,97 @@ describe('usePerpsCancelAllOrders', () => {
     await waitFor(() => {
       expect(result.current.error?.message).toBe('Failed to cancel 2 orders');
     });
+  });
+
+  it('cancels orders spanning venues one by one with their own venue', async () => {
+    // Arrange
+    const orders = [
+      createMockOrder({ orderId: 'hl-1', providerId: 'hyperliquid' }),
+      createMockOrder({ orderId: 'lt-1', providerId: 'lighter' }),
+    ];
+    (
+      Engine.context.PerpsController.cancelOrders as jest.Mock
+    ).mockResolvedValue({
+      success: true,
+      successCount: 2,
+      failureCount: 0,
+      results: [],
+    });
+    const { result } = renderHook(() => usePerpsCancelAllOrders(orders));
+
+    // Act
+    await act(async () => {
+      await result.current.handleCancelAll();
+    });
+
+    // Assert
+    expect(Engine.context.PerpsController.cancelOrders).toHaveBeenCalledWith({
+      orders: [
+        { orderId: 'hl-1', providerId: 'hyperliquid' },
+        { orderId: 'lt-1', providerId: 'lighter' },
+      ],
+    });
+  });
+});
+
+describe('buildCancelOrdersParams', () => {
+  it('keeps the unrouted request when an order carries no venue', () => {
+    // Arrange
+    const orders = [
+      createMockOrder({ orderId: 'a', providerId: 'hyperliquid' }),
+      createMockOrder({ orderId: 'b' }),
+    ];
+
+    // Act
+    const filtered = buildCancelOrdersParams(orders, true);
+    const unfiltered = buildCancelOrdersParams(orders, false);
+
+    // Assert
+    expect(filtered).toStrictEqual({ orderIds: ['a', 'b'] });
+    expect(unfiltered).toStrictEqual({ cancelAll: true });
+  });
+
+  it('names the venue when every order is on the same one', () => {
+    // Arrange
+    const orders = [
+      createMockOrder({ orderId: 'a', providerId: 'lighter' }),
+      createMockOrder({ orderId: 'b', providerId: 'lighter' }),
+    ];
+
+    // Act
+    const filtered = buildCancelOrdersParams(orders, true);
+    const unfiltered = buildCancelOrdersParams(orders, false);
+
+    // Assert
+    expect(filtered).toStrictEqual({
+      providerId: 'lighter',
+      orderIds: ['a', 'b'],
+    });
+    expect(unfiltered).toStrictEqual({
+      providerId: 'lighter',
+      cancelAll: true,
+    });
+  });
+
+  it('lists each order with its venue when orders span venues', () => {
+    // Arrange
+    const orders = [
+      createMockOrder({ orderId: 'a', providerId: 'hyperliquid' }),
+      createMockOrder({ orderId: 'b', providerId: 'lighter' }),
+    ];
+
+    // Act
+    const filtered = buildCancelOrdersParams(orders, true);
+    const unfiltered = buildCancelOrdersParams(orders, false);
+
+    // Assert
+    const expected = {
+      orders: [
+        { orderId: 'a', providerId: 'hyperliquid' },
+        { orderId: 'b', providerId: 'lighter' },
+      ],
+    };
+    expect(filtered).toStrictEqual(expected);
+    expect(unfiltered).toStrictEqual(expected);
   });
 });

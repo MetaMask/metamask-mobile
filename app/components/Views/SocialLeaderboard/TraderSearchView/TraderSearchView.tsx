@@ -143,15 +143,18 @@ const TraderSearchView: React.FC = () => {
 
   const handleFollowPress = useCallback(
     async (item: TraderSearchItem) => {
-      await followWithSetup(item.isFollowing, async () =>
-        toggleFollow(item.profileId, {
-          source: 'trader_search',
-          // The follow analytics context requires an address, which search
-          // results do not carry.
-          traderAddress: '',
-          traderUsername: item.username,
-          traderAvatarUri: item.avatarUrl,
-        }),
+      await followWithSetup(
+        item.isFollowing,
+        async () =>
+          toggleFollow(item.profileId, {
+            source: 'trader_search',
+            // The follow analytics context requires an address, which search
+            // results do not carry.
+            traderAddress: '',
+            traderUsername: item.username,
+            traderAvatarUri: item.avatarUrl,
+          }),
+        item.username,
       );
     },
     [followWithSetup, toggleFollow],

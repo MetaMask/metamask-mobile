@@ -126,7 +126,9 @@ describe('MembershipBanner', () => {
       getByTestId(
         ProHubTestIds.MEMBERSHIP_ALERT_ACTION(MembershipStatusKind.Active),
       ),
-    ).toHaveTextContent(strings('pro_hub.membership.resume_membership'));
+    ).toHaveTextContent(
+      strings('pro_hub.membership_alert.pending_cancel.action'),
+    );
 
     fireEvent.press(
       getByTestId(

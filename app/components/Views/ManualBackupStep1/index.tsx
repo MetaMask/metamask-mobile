@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { KeyboardAvoidingView, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch } from 'react-redux';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -38,6 +42,7 @@ import {
   WRONG_PASSWORD_ERROR,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
+import Routes from '../../../constants/navigation/Routes';
 import { useTheme } from '../../../util/theme';
 import { uint8ArrayToMnemonic } from '../../../util/mnemonic';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -87,8 +92,10 @@ const ManualBackupStep1 = () => {
   const { themeAppearance } = useTheme();
   const { isEnabled: isMetricsEnabled } = useAnalytics();
 
-  const backupFlow = route?.params?.backupFlow || false;
-  const settingsBackup = route?.params?.settingsBackup || false;
+  const backupFlow = route?.params?.backupFlow ?? false;
+  const settingsBackup = route?.params?.settingsBackup ?? false;
+  const isNewWallet = route?.params?.isNewWallet ?? false;
+  const keyringId = route?.params?.keyringId;
 
   useScreenPerformance({
     screenId: OnboardingScreenIds.MANUAL_BACKUP_STEP1,
@@ -108,13 +115,20 @@ const ManualBackupStep1 = () => {
 
   const tryExportSeedPhrase = useCallback(
     async (pwd: string): Promise<string[]> => {
+      if (isNewWallet && !keyringId) {
+        throw new Error(
+          'ManualBackupStep1: missing keyringId for new-wallet SRP export',
+        );
+      }
       const { KeyringController } = Engine.context;
-      const uint8ArrayMnemonic = await KeyringController.exportSeedPhrase({
-        password: pwd,
-      });
+      // Pass keyringId only when backing up a specific (non-primary) SRP so the
+      // default primary-keyring export path is preserved.
+      const uint8ArrayMnemonic = keyringId
+        ? await KeyringController.exportSeedPhrase({ password: pwd }, keyringId)
+        : await KeyringController.exportSeedPhrase({ password: pwd });
       return uint8ArrayToMnemonic(uint8ArrayMnemonic, wordlist).split(' ');
     },
-    [],
+    [isNewWallet, keyringId],
   );
 
   const showWhatIsSeedphrase = useCallback(() => {
@@ -207,10 +221,23 @@ const ManualBackupStep1 = () => {
       steps,
       backupFlow,
       settingsBackup,
+      isNewWallet,
+      keyringId,
     });
   };
 
   const skip = useCallback(async () => {
+    // Post-onboarding create flow: the keyring already exists and is tracked as
+    // not-backed-up, so just return to the wallet instead of running the
+    // onboarding success reset.
+    if (isNewWallet) {
+      track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
+        wallet_setup_type: 'new',
+      });
+      navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
+      return;
+    }
+
     await handleSkipBackup({
       navigation,
       routeParams: route.params,
@@ -218,16 +245,16 @@ const ManualBackupStep1 = () => {
       track,
       successFlow: ONBOARDING_SUCCESS_FLOW.NO_BACKED_UP_SRP,
     });
-  }, [navigation, route.params, isMetricsEnabled, track]);
+  }, [isNewWallet, navigation, route.params, isMetricsEnabled, track]);
 
   const showRemindLater = useCallback(async () => {
-    if (hasFunds) return;
+    if (hasFunds && !isNewWallet) return;
 
     // Track skip initiation
     track(MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED);
 
     await skip();
-  }, [hasFunds, skip, track]);
+  }, [hasFunds, isNewWallet, skip, track]);
 
   const revealSeedPhrase = () => {
     setSeedPhraseHidden(false);
@@ -337,7 +364,8 @@ const ManualBackupStep1 = () => {
     </KeyboardAvoidingView>
   );
 
-  const showRemindLaterButton = !hasFunds && !backupFlow && !settingsBackup;
+  const showRemindLaterButton =
+    (isNewWallet || !hasFunds) && !backupFlow && !settingsBackup;
 
   const renderSeedphraseView = () => (
     <Box className="flex-1 justify-between">
