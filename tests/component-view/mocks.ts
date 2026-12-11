@@ -22,7 +22,7 @@ if (isStressEnabled()) {
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn().mockResolvedValue({
     type: 'success',
-    url: 'https://link.metamask.io/x-oauth-redirect?code=mock-code&state=mock-oauth-state',
+    url: 'metamask://x-oauth-redirect?code=mock-code&state=mock-oauth-state',
   }),
   dismissAuthSession: jest.fn(),
 }));
