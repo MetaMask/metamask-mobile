@@ -72,6 +72,12 @@ export const PERPS_MODE_SELECTION_COMPLETED = `${prefix}perpsModeSelectionComple
 export const perpsCompetitionBannerDismissedKey = (campaignId: string) =>
   `${prefix}perpsCompetitionBannerDismissed:${campaignId}`;
 
+export const perpsOtherExchangePositionBannerDismissedKey = (
+  providerId: string,
+  marketKey: string,
+) =>
+  `${prefix}perpsOtherExchangePositionBannerDismissed:${providerId}:${marketKey}`;
+
 export const PERPS_LAST_ACTION_AT = `${prefix}perpsLastActionAt`;
 
 export const SOCIAL_LAST_TRADE_AT = `${prefix}socialLastTradeAt`;
