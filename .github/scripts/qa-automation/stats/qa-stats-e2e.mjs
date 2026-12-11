@@ -299,8 +299,114 @@ function summarizeTimingSamples(samples, p = SHARD_TIMING_PERCENTILE) {
   return timings;
 }
 
+/**
+ * Parses an Appium phase-timings artifact name into E2E dimensions.
+ *
+ * @param {string} artifactName
+ * @returns {{
+ *   platform: 'android'|'ios',
+ *   suiteTag: string,
+ * } | null}
+ */
+function getAppiumTimingsArtifactDimensions(artifactName) {
+  const match = artifactName.match(
+    /^appium-timings-appium-(.+)-(android|ios)-smoke-\d+$/,
+  );
+  if (!match) return null;
+
+  return {
+    platform: match[2],
+    suiteTag: match[1].replace(/-/g, '_'),
+  };
+}
+
+/**
+ * Normalizes a PhaseTimer phase name into a flat metric key segment.
+ *
+ * @param {string} phase
+ * @returns {string}
+ */
+function normalizePhaseKey(phase) {
+  return String(phase)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Aggregates Appium phase-timing suite payloads into flat numeric metrics
+ * suitable for `qa-stats.json` (Grafana time series).
+ *
+ * Emits per-platform `<platform>_<phase>_avg_ms`, `<platform>_<phase>_p95_ms`,
+ * `<platform>_tests_timed`, and `<platform>_session_reuse_pct`.
+ *
+ * @param {Array<{ platform: 'android'|'ios', payload: { tests?: Array<{ phases?: Record<string, number>, meta?: Record<string, unknown> }> } }>} suitePayloads
+ * @returns {Record<string, number>}
+ */
+function aggregatePhaseTimingsForQaStats(suitePayloads) {
+  const phaseBuckets = new Map();
+  const testCounts = new Map();
+  const sessionReuse = new Map();
+
+  for (const { platform, payload } of suitePayloads ?? []) {
+    if (!platform || !Array.isArray(payload?.tests)) continue;
+    for (const test of payload.tests) {
+      testCounts.set(platform, (testCounts.get(platform) ?? 0) + 1);
+
+      if (typeof test?.meta?.sessionReused === 'boolean') {
+        const stats = sessionReuse.get(platform) ?? { known: 0, reused: 0 };
+        stats.known += 1;
+        if (test.meta.sessionReused) stats.reused += 1;
+        sessionReuse.set(platform, stats);
+      }
+
+      for (const [phase, ms] of Object.entries(test?.phases ?? {})) {
+        if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) continue;
+        const normalized = normalizePhaseKey(phase);
+        if (!normalized) continue;
+        const key = `${platform}::${normalized}`;
+        const bucket = phaseBuckets.get(key) ?? [];
+        bucket.push(ms);
+        phaseBuckets.set(key, bucket);
+      }
+    }
+  }
+
+  const result = {};
+
+  for (const platform of [...testCounts.keys()].sort()) {
+    result[`${platform}_tests_timed`] = testCounts.get(platform);
+    const reuse = sessionReuse.get(platform);
+    if (reuse && reuse.known > 0) {
+      result[`${platform}_session_reuse_pct`] =
+        Math.round((reuse.reused / reuse.known) * 1000) / 10;
+    }
+  }
+
+  for (const key of [...phaseBuckets.keys()].sort()) {
+    const values = phaseBuckets.get(key);
+    const [platform, phase] = key.split('::');
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    const avg = sum / values.length;
+    const sorted = [...values].sort((a, b) => a - b);
+    const p95Index = Math.min(
+      sorted.length - 1,
+      Math.max(0, Math.ceil(0.95 * sorted.length) - 1),
+    );
+    const p95 = sorted[p95Index];
+
+    result[`${platform}_${phase}_avg_ms`] = Math.round(avg);
+    result[`${platform}_${phase}_p95_ms`] = Math.round(p95);
+  }
+
+  return result;
+}
+
 export {
   getE2EArtifactDimensions,
+  getAppiumTimingsArtifactDimensions,
+  normalizePhaseKey,
+  aggregatePhaseTimingsForQaStats,
   countExecutedTestsFromPlaywrightJson,
   normalizeSpecPath,
   aggregateTimingsFromPlaywrightJson,
