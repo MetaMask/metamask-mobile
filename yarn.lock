@@ -9677,7 +9677,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/client-utils@npm:^3.5.0":
+"@metamask/client-utils@npm:3.5.0":
   version: 3.5.0
   resolution: "@metamask/client-utils@npm:3.5.0"
   dependencies:
@@ -9690,6 +9690,22 @@ __metadata:
     "@metamask/utils": "npm:^12.1.0"
     eth-chainlist: "npm:^0.0.888"
   checksum: 10/be44a9c4cb3873ed2ae3c1d834e880ad202dd054f5245945d094a4cc93d39e3d8dce7ebd25e340a9bb895d1102b547271a87ec5fb3d48a958db20915806b415d
+  languageName: node
+  linkType: hard
+
+"@metamask/client-utils@patch:@metamask/client-utils@npm%3A3.5.0#~/.yarn/patches/@metamask-client-utils-npm-3.5.0-021423ad46.patch":
+  version: 3.5.0
+  resolution: "@metamask/client-utils@patch:@metamask/client-utils@npm%3A3.5.0#~/.yarn/patches/@metamask-client-utils-npm-3.5.0-021423ad46.patch::version=3.5.0&hash=b7861b"
+  dependencies:
+    "@metamask/contract-metadata": "npm:^2.5.0"
+    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/core-backend": "npm:^15.0.0"
+    "@metamask/keyring-api": "npm:^24.3.0"
+    "@metamask/slip44": "npm:^4.5.0"
+    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/utils": "npm:^12.1.0"
+    eth-chainlist: "npm:^0.0.888"
+  checksum: 10/12965a3fa3df264732bb8bd73f4c83c8b05f8960cb20a650d49c215afd51d19bc02b7f42f34e18ab143bd94ad0dffa92e3d37f99d950f62d4d61b70e4982a737
   languageName: node
   linkType: hard
 
@@ -31041,6 +31057,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-localization@npm:~57.0.0":
+  version: 57.0.2
+  resolution: "expo-localization@npm:57.0.2"
+  dependencies:
+    rtl-detect: "npm:^1.0.2"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+  checksum: 10/a444f64b16b1e4834c37e9750ac84679d5715a298492dee32b93f2a355babf58136074ec075ff457a71d3c7cf90a1564814842c4216b954bcd092a20128853fe
+  languageName: node
+  linkType: hard
+
 "expo-manifests@npm:~57.0.2":
   version: 57.0.2
   resolution: "expo-manifests@npm:57.0.2"
@@ -37716,7 +37744,7 @@ __metadata:
     "@metamask/claims-controller": "npm:^1.1.0"
     "@metamask/client-controller": "npm:^2.0.0"
     "@metamask/client-mcp-core": "npm:^0.17.0"
-    "@metamask/client-utils": "npm:^3.5.0"
+    "@metamask/client-utils": "patch:@metamask/client-utils@npm%3A3.5.0#~/.yarn/patches/@metamask-client-utils-npm-3.5.0-021423ad46.patch"
     "@metamask/compliance-controller": "npm:3.0.0"
     "@metamask/config-registry-controller": "npm:^6.0.0"
     "@metamask/connectivity-controller": "npm:^1.0.0"
@@ -38021,6 +38049,7 @@ __metadata:
     expo-haptics: "npm:~57.0.3"
     expo-image: "npm:~57.0.5"
     expo-local-authentication: "npm:~57.0.3"
+    expo-localization: "npm:~57.0.0"
     expo-modules-core: "npm:~57.0.18"
     expo-screen-capture: "patch:expo-screen-capture@npm%3A57.0.3#~/.yarn/patches/expo-screen-capture-npm-57.0.3-d0c787506f.patch"
     expo-screen-orientation: "npm:~57.0.2"
@@ -46261,6 +46290,13 @@ __metadata:
   dependencies:
     sdp: "npm:^2.6.0"
   checksum: 10/cfd57301dc67dfe22a191c3809bfa0d6e5cf7fdab4632a9787743f2ab83c3a8f6870cfc7785fe132aca5df912a6193edb807217dc978fab2cf4919ba408e725b
+  languageName: node
+  linkType: hard
+
+"rtl-detect@npm:^1.0.2":
+  version: 1.1.2
+  resolution: "rtl-detect@npm:1.1.2"
+  checksum: 10/d19089c3b5f7a6fbabfa2c4724fcdf8694f313d196d44c8eee3625ba2e46418afe65b4da38e3e92822985291efd0656d85daa4b2ef296a46a65a702d0b156876
   languageName: node
   linkType: hard
 
