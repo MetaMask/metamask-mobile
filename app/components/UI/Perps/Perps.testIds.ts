@@ -258,8 +258,6 @@ export const PerpsRecentlyViewedRailSelectorsIDs = {
 };
 
 // ========================================
-// PERPS ORDER HEADER SELECTORS
-// ========================================
 // PERPS TOKEN SELECTOR SELECTORS
 // ========================================
 

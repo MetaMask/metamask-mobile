@@ -246,15 +246,13 @@ const SectionHelpText: React.FC<{
 
 export interface PerpsTPSLViewProps {
   /**
-   * `sheet` is the only variant the router renders. `screen` is the former
-   * full-screen presentation and no longer has a route-level caller.
+   * Defaults to `sheet`, the only variant the router renders. `screen` is the
+   * former full-screen presentation and no longer has a route-level caller.
    */
   variant?: 'screen' | 'sheet';
 }
 
-const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({
-  variant = 'screen',
-}) => {
+const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<RouteProp<PerpsNavigationParamList, 'PerpsTPSL'>>();
