@@ -8,6 +8,8 @@ import { TabBarIconKey } from '../../../../../component-library/components/Navig
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { useSelector } from 'react-redux';
 import { selectMoneyEntryContext } from '../../selectors/entry';
+import NavigationService from '../../../../../core/NavigationService/NavigationService';
+import Routes from '../../../../../constants/navigation/Routes';
 import { getMoneyEntryDecision } from '../../navigation/moneyEntryDecision';
 import { startMoneyHomeNavigationTrace } from '../../navigation/moneyHomeNavigationTrace';
 
@@ -36,7 +38,13 @@ const MoneyTabPressTracker = ({ onRegister }: MoneyTabPressTrackerProps) => {
       const { redirect_target: redirectTarget, button_intent: buttonIntent } =
         decision;
 
-      if (decision.destination === 'home') {
+      // A re-tap on the active screen has no layout or focus change to close
+      // the span.
+      if (
+        decision.destination === 'home' &&
+        NavigationService.navigation.getCurrentRoute()?.name !==
+          Routes.MONEY.HOME
+      ) {
         startMoneyHomeNavigationTrace('tab');
       }
 
