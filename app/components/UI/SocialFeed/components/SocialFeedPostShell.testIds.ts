@@ -5,6 +5,7 @@ export const SocialFeedPostShellSelectorsIDs = {
   REACTIONS: 'social-v1-feed-post-reactions',
   REACTION_ROW: 'social-v1-feed-post-reaction-row',
   COPIES: 'social-v1-feed-post-copies',
+  TRAILING_GROUP: 'social-v1-feed-post-trailing-group',
   TOTAL: 'social-v1-feed-post-reaction-total',
   CHIP: 'social-v1-feed-post-reaction-chip',
   VERIFIED_BADGE: 'social-v1-feed-post-verified',

@@ -1128,6 +1128,32 @@ describe('SocialFeedPostShell', () => {
       expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
     });
 
+    it('omits the trailing group when Share is in the reactions row and there is no copy count', () => {
+      renderShell(basePost());
+
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+        ),
+      ).toBeNull();
+    });
+
+    it('keeps the trailing group on a trade-only card that has Share', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      expect(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
     it('hides Share on a pending post', () => {
       renderShell(basePost({ isPending: true }));
 
