@@ -155,14 +155,6 @@ jest.mock('../../UI/Perps/hooks', () => ({
   })),
 }));
 
-const mockUseSocialTopTradersEligible = jest.fn(
-  (_enabled: boolean, _hydrateProfile: boolean) => false,
-);
-jest.mock('./hooks/useIsSocialTopTradersEligible', () => ({
-  useIsSocialTopTradersEligible: (enabled: boolean, hydrateProfile: boolean) =>
-    mockUseSocialTopTradersEligible(enabled, hydrateProfile),
-}));
-
 let mockHardwareTier: 'LOW' | 'MID' | 'HIGH' | null = 'MID';
 let mockNetworkTier:
   | 'NONE'
@@ -293,18 +285,6 @@ jest.mock('../../../selectors/deFiPositionsV2SectionEnabled', () => ({
   selectDeFiPositionsV2SectionEnabled: jest.fn(() => false),
 }));
 
-const mockHasSocialV1Access = jest.fn(() => false);
-jest.mock('../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual('../../../selectors/featureFlagController/socialV1'),
-  selectHasSocialV1Access: () => mockHasSocialV1Access(),
-}));
-
-jest.mock('../../../selectors/featureFlagController/socialLeaderboard', () => ({
-  selectSocialLeaderboardEnabled: jest.fn(() => false),
-  selectSocialLeaderboardPerpsEnabled: jest.fn(() => true),
-  selectAiSocialAusCacheRefreshEnabled: jest.fn(() => false),
-}));
-
 jest.mock('../../UI/Assets/selectors/featureFlags', () => ({
   selectIsUnifiedWatchlistActive: jest.fn(() => false),
   selectTokenWatchlistEnabled: jest.fn(() => false),
@@ -365,17 +345,6 @@ jest.mock('./Sections/BalanceBreakdown', () => {
   };
 });
 
-jest.mock('./Sections/TopTraders/hooks', () => ({
-  useTopTraders: jest.fn(() => ({
-    traders: [],
-    isLoading: false,
-    error: null,
-    refresh: jest.fn().mockResolvedValue(undefined),
-    toggleFollow: jest.fn(),
-  })),
-  usePrefetchTraderProfiles: jest.fn(),
-}));
-
 /** Shape of first argument to useHomeViewedEvent (for asserting in tests). */
 interface UseHomeViewedEventParamsSnapshot {
   sectionName?: string;
@@ -406,7 +375,6 @@ jest.mock('./hooks/useHomeViewedEvent', () => ({
   HomeSectionNames: {
     TOKENS: 'tokens',
     WATCHLIST: 'watchlist',
-    TOP_TRADERS: 'top_traders',
     WHATS_HAPPENING: 'whats_happening',
     PERPS: 'perps',
     DEFI: 'defi',
@@ -502,9 +470,6 @@ describe('Homepage', () => {
       .requireMock('../../../selectors/deFiPositionsV2SectionEnabled')
       .selectDeFiPositionsV2SectionEnabled.mockReturnValue(false);
     jest
-      .requireMock('../../../selectors/featureFlagController/socialLeaderboard')
-      .selectSocialLeaderboardEnabled.mockReturnValue(false);
-    jest
       .requireMock('../../UI/Assets/selectors/featureFlags')
       .selectTokenWatchlistEnabled.mockReturnValue(false);
     jest
@@ -512,8 +477,6 @@ describe('Homepage', () => {
       .selectIsMusdConversionFlowEnabledFlag.mockReturnValue(false);
     mockUseMusdConversionEligibility.mockReturnValue({ isEligible: false });
     mockUseABTest.mockImplementation(defaultUseABTestImplementation);
-    mockHasSocialV1Access.mockReturnValue(false);
-    mockUseSocialTopTradersEligible.mockReturnValue(false);
     mockHardwareTier = 'MID';
     mockNetworkTier = 'WIFI';
     mockUseOwnedNfts.mockReturnValue([]);
@@ -762,151 +725,6 @@ describe('Homepage', () => {
     });
   });
 
-  describe('section indices — Social Leaderboard enabled', () => {
-    beforeEach(() => {
-      jest
-        .requireMock(
-          '../../../selectors/featureFlagController/socialLeaderboard',
-        )
-        .selectSocialLeaderboardEnabled.mockReturnValue(true);
-    });
-
-    it('passes correct sectionIndex including top_traders and shifts following sections', () => {
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
-      expect(callBySectionName('perps')?.sectionIndex).toBe(1);
-      expect(callBySectionName('predict')?.sectionIndex).toBe(2);
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(3);
-      expect(callBySectionName('defi')?.sectionIndex).toBe(4);
-      expect(callBySectionName('nfts')?.sectionIndex).toBe(5);
-    });
-
-    it('passes totalSectionsLoaded=6 when Social Leaderboard flag is on', () => {
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      const calls = getUseHomeViewedEventCalls();
-      calls.forEach((call) => {
-        expect(call[0]?.totalSectionsLoaded).toBe(6);
-      });
-    });
-
-    it('moves Top Traders before the Tokens and Perps sections for eligible users', () => {
-      mockUseSocialTopTradersEligible.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(0);
-      expect(callBySectionName('tokens')?.sectionIndex).toBe(1);
-      expect(callBySectionName('perps')?.sectionIndex).toBe(2);
-      expect(callBySectionName('predict')?.sectionIndex).toBe(3);
-      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, true);
-    });
-
-    it('keeps Top Traders below allocation when network capability resolves after the first render', () => {
-      mockHardwareTier = 'MID';
-      mockNetworkTier = null;
-      mockUseSocialTopTradersEligible.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
-
-      const rendered = renderWithProvider(<Homepage />, {
-        state: stateWithPreferences,
-      });
-
-      mockNetworkTier = 'WIFI';
-      rendered.rerender(<Homepage />);
-
-      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(3);
-    });
-
-    it('uses cached eligibility without profile hydration on low-end devices', () => {
-      mockHardwareTier = 'LOW';
-      mockUseSocialTopTradersEligible.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, false);
-    });
-
-    it('skips profile hydration on low-end devices while network capability is unknown', () => {
-      mockHardwareTier = 'LOW';
-      mockNetworkTier = null;
-      mockHasSocialV1Access.mockReturnValue(true);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, false);
-    });
-
-    it('skips profile hydration on mid-tier devices while network capability is unresolved', () => {
-      mockHardwareTier = 'MID';
-      mockNetworkTier = null;
-      mockHasSocialV1Access.mockReturnValue(true);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, false);
-    });
-
-    it('keeps Top Traders below Tokens for ineligible Social V1 treatment users', () => {
-      mockHasSocialV1Access.mockReturnValue(true);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(3);
-    });
-
-    it('keeps Perps before Tokens below Top Traders when Perps priority also applies', () => {
-      mockUseSocialTopTradersEligible.mockReturnValue(true);
-      const perpsHooksMock = jest.mocked(
-        jest.requireMock<typeof import('../../UI/Perps/hooks')>(
-          '../../UI/Perps/hooks',
-        ),
-      );
-      perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(true);
-      mockHasSocialV1Access.mockReturnValue(true);
-      mockUseABTest.mockImplementation((key: string) => {
-        if (key === PERPS_SECTION_PRIORITY_AB_KEY) {
-          return {
-            variant:
-              PERPS_SECTION_PRIORITY_VARIANTS[
-                PerpsSectionPriorityVariant.Treatment
-              ],
-            variantName: PerpsSectionPriorityVariant.Treatment,
-            isActive: true,
-          };
-        }
-        return defaultUseABTestImplementation(key);
-      });
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(0);
-      expect(callBySectionName('perps')?.sectionIndex).toBe(1);
-      expect(callBySectionName('tokens')?.sectionIndex).toBe(2);
-
-      perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(false);
-    });
-
-    it('keeps Top Traders in its default position for eligible control users', () => {
-      mockUseSocialTopTradersEligible.mockReturnValue(true);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
-      expect(callBySectionName('perps')?.sectionIndex).toBe(1);
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(3);
-      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(
-        false,
-        false,
-      );
-    });
-  });
-
   describe('section indices — Watchlist enabled', () => {
     beforeEach(() => {
       jest
@@ -931,28 +749,6 @@ describe('Homepage', () => {
       const calls = getUseHomeViewedEventCalls();
       calls.forEach((call) => {
         expect(call[0]?.totalSectionsLoaded).toBe(6);
-      });
-    });
-
-    it('places watchlist after Predictions when Social Leaderboard is also enabled', () => {
-      jest
-        .requireMock(
-          '../../../selectors/featureFlagController/socialLeaderboard',
-        )
-        .selectSocialLeaderboardEnabled.mockReturnValue(true);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
-      expect(callBySectionName('perps')?.sectionIndex).toBe(1);
-      expect(callBySectionName('predict')?.sectionIndex).toBe(2);
-      expect(callBySectionName('watchlist')?.sectionIndex).toBe(3);
-      expect(callBySectionName('top_traders')?.sectionIndex).toBe(4);
-      expect(callBySectionName('defi')?.sectionIndex).toBe(5);
-      expect(callBySectionName('nfts')?.sectionIndex).toBe(6);
-
-      getUseHomeViewedEventCalls().forEach((call) => {
-        expect(call[0]?.totalSectionsLoaded).toBe(7);
       });
     });
   });
