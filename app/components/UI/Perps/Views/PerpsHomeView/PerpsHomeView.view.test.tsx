@@ -38,6 +38,7 @@ import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import { renderPerpsHomeView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
+import { buildActivityCvPerpsOverviewOrderFill } from '../../../../../../tests/component-view/presets/activity';
 import {
   getPerpsCrossMarginSummaryLabelSelector,
   getPerpsBalanceVenueSelector,
@@ -48,6 +49,7 @@ import {
   PerpsHomeViewSelectorsIDs,
   PerpsMarketBalanceActionsSelectorsIDs,
   PerpsProviderLogosSelectorsIDs,
+  PerpsRecentActivityListSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
   PerpsWatchlistSelectorsIDs,
 } from '../../Perps.testIds';
@@ -305,6 +307,42 @@ describe('PerpsHomeView', () => {
       ).not.toBeOnTheScreen();
     });
   });
+
+  it.each([
+    { kind: 'empty', fills: [], hasActivity: false },
+    {
+      kind: 'nonempty',
+      fills: [buildActivityCvPerpsOverviewOrderFill('closeLong')],
+      hasActivity: true,
+    },
+  ])(
+    'keeps Recent activity loading after a reset until an $kind snapshot arrives',
+    async ({ fills, hasActivity }) => {
+      const title = strings('perps.home.recent_activity');
+      const rowId = PerpsRecentActivityListSelectorsIDs.ROW(0);
+      const { stream } = renderPerpsHomeView({ overrides: eligibleOverrides });
+      act(() => {
+        stream.emitFills([buildActivityCvPerpsOverviewOrderFill('openLong')]);
+      });
+      await waitFor(() => expect(screen.getByTestId(rowId)).toBeOnTheScreen());
+
+      act(() => {
+        stream.emitFills(null);
+      });
+
+      expect(screen.getByText(title)).toBeOnTheScreen();
+      expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
+
+      act(() => {
+        stream.emitFills(fills);
+      });
+
+      await waitFor(() => {
+        expect(Boolean(screen.queryByText(title))).toBe(hasActivity);
+        expect(Boolean(screen.queryByTestId(rowId))).toBe(hasActivity);
+      });
+    },
+  );
 
   it('deposits from Add funds and reflects the updated Perps balance from the account stream', async () => {
     const depositWithConfirmation = Engine.context.PerpsController

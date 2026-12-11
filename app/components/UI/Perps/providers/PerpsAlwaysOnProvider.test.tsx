@@ -7,6 +7,7 @@ import {
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { useSelector } from 'react-redux';
+import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
 import { PerpsAlwaysOnProvider } from './PerpsAlwaysOnProvider';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
@@ -451,7 +452,9 @@ describe('PerpsAlwaysOnProvider', () => {
 
     expect(mockDisplayNotification).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: 'Your ETH Chase order reached its max distance. No limit order is open.',
+        body: strings('perps.order.chase.max_distance_canceled_notification', {
+          symbol: 'ETH',
+        }),
       }),
     );
   });

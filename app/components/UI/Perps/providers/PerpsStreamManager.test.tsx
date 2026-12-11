@@ -7199,7 +7199,7 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
     expect(onFills).toHaveBeenLastCalledWith([]);
     expect(testStreamManager.orders.getSnapshot()).toBeNull();
     expect(testStreamManager.positions.getSnapshot()).toBeNull();
-    expect(testStreamManager.fills.getSnapshot()).toEqual([]);
+    expect(testStreamManager.fills.getSnapshot()).toBeNull();
     jest.advanceTimersByTime(1000);
     expect(onOrders).toHaveBeenLastCalledWith(null);
     expect(onPositions).toHaveBeenLastCalledWith(null);

@@ -1878,6 +1878,55 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
   );
 
   itForPlatforms(
+    'distinguishes a measured zero from an unavailable Chase distance',
+    async () => {
+      const zeroDistanceChase: ChaseOrder = {
+        ...activeChase,
+        distanceChasedBps: 0,
+      };
+      const unmeasuredChase: ChaseOrder = {
+        ...activeChase,
+        handle: 'chase-view-unmeasured',
+        restingOrderId: '56',
+        distanceChasedBps: undefined,
+      };
+      jest
+        .mocked(Engine.context.PerpsController.getChaseOrders)
+        .mockResolvedValue([zeroDistanceChase, unmeasuredChase]);
+      renderFundedProMarket();
+
+      await openChaseManagementTab();
+
+      await waitFor(() => {
+        expect(
+          within(
+            screen.getByTestId(
+              getPerpsProChaseHandleSelector('ETH', zeroDistanceChase.handle),
+            ),
+          ).getByText(
+            strings('perps.order.chase.card.distance_chased_with_max', {
+              distance: '0%',
+              max: '0.05%',
+            }),
+          ),
+        ).toBeOnTheScreen();
+        expect(
+          within(
+            screen.getByTestId(
+              getPerpsProChaseHandleSelector('ETH', unmeasuredChase.handle),
+            ),
+          ).getByText(
+            strings('perps.order.chase.card.distance_chased_with_max', {
+              distance: '--%',
+              max: '0.05%',
+            }),
+          ),
+        ).toBeOnTheScreen();
+      });
+    },
+  );
+
+  itForPlatforms(
     'exposes the repriced limit value on the Chase key-value item',
     async () => {
       const repricedChase: ChaseOrder = {

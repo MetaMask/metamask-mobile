@@ -1,3 +1,4 @@
+import { createFormatters } from '@metamask/client-utils';
 import {
   Box,
   BoxAlignItems,
@@ -20,6 +21,7 @@ import {
 } from '@metamask/design-system-react-native';
 import {
   CHASE_ORDER_STATUS,
+  formatPercentage,
   getPerpsDisplaySymbol,
   PERPS_CONSTANTS,
   PERPS_EVENT_PROPERTY,
@@ -42,7 +44,6 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
-import { getIntlNumberFormatter } from '../../../../../../util/intl';
 import Logger from '../../../../../../util/Logger';
 import { ensureError } from '../../../../../../util/errorUtils';
 import TabsBar from '../../../../../../component-library/components-temp/Tabs/TabsBar';
@@ -592,11 +593,12 @@ const PerpsProPositionsPanel = ({
     [markets],
   );
   const locale = I18n.locale;
-  const chaseDistanceFormatter = useMemo(
-    () =>
-      getIntlNumberFormatter(locale, {
-        maximumFractionDigits: 2,
-      }),
+  const chaseDistanceFormatOptions = useMemo(
+    () => ({
+      formatters: createFormatters({ locale }),
+      sign: 'never' as const,
+      stripTrailingZeros: true,
+    }),
     [locale],
   );
 
@@ -1111,11 +1113,17 @@ const PerpsProPositionsPanel = ({
     const maxDistance =
       order.maxDistanceBps === undefined
         ? PERPS_CONSTANTS.FallbackPercentageDisplay
-        : `${chaseDistanceFormatter.format(order.maxDistanceBps / 100)}%`;
+        : formatPercentage(
+            order.maxDistanceBps / 100,
+            chaseDistanceFormatOptions,
+          );
     const distanceChased =
       order.distanceChasedBps === undefined
         ? PERPS_CONSTANTS.FallbackPercentageDisplay
-        : `${chaseDistanceFormatter.format(order.distanceChasedBps / 100)}%`;
+        : formatPercentage(
+            order.distanceChasedBps / 100,
+            chaseDistanceFormatOptions,
+          );
     const displayedDistanceLabel = isHistoryOrder
       ? strings('perps.order.chase.card.max_distance')
       : strings('perps.order.chase.card.distance_chased');

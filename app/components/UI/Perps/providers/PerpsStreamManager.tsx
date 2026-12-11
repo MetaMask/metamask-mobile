@@ -1865,7 +1865,8 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrderFills({
       onReset: () => {
         if (!this.isSubscriptionContextCurrent(subscriptionContext)) return;
-        this.cache.set('fills', this.getClearedData());
+        // A reset invalidates history; only a replacement update can confirm it is empty.
+        this.cache.delete('fills');
         this.notifyClearedSubscribers();
       },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
