@@ -33,6 +33,7 @@ import type { VenueActionGuard } from '../venueRestrictions';
 import { createKalshiActivationClient } from './createKalshiActivationClient';
 import type { KalshiPayoutDestinationMode } from './kalshiPayoutDestination';
 import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
+import { selectKalshiKycStatus } from './selectKalshiKycStatus';
 import { useKalshiActivationStatus } from './useKalshiActivationStatus';
 import { useKalshiWalletActivation } from './useKalshiWalletActivation';
 import { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
@@ -171,21 +172,31 @@ const KalshiCard = ({
     () => (enabled ? createKalshiActivationClient() : undefined),
     [enabled],
   );
-  const status = useKalshiActivationStatus({ client, enabled });
-  // Prompt once per Home mount. After "Not now" the card remains as the
-  // entry point, so returning to Home does not reopen the sheet.
+  const kycStatus = useSelector(selectKalshiKycStatus);
+  // Once KYC is approved, Kalshi can take a moment to approve onboarding too,
+  // so keep reading while Home is on screen instead of waiting for a focus.
+  const status = useKalshiActivationStatus({
+    client,
+    enabled,
+    pollEnabled: kycStatus === 'approved',
+    networkTier,
+  });
+  // Prompt once per Home mount, and only for an approval Home found when it
+  // gained focus. An approval the poll finds mid-visit shows the card as the
+  // entry point without opening setup over what the user is doing. After
+  // "Not now" the card remains as the entry point, so returning to Home does
+  // not reopen the sheet.
   const { isBlocked, isSettled, guard } = setupGuard;
   useEffect(() => {
-    if (
-      status.status !== 'approved' ||
-      prompted.current ||
-      !isSettled ||
-      isBlocked
-    )
+    if (status.status !== 'approved' || prompted.current) return;
+    if (status.source === 'poll') {
+      prompted.current = true;
       return;
+    }
+    if (status.source !== 'focus' || !isSettled || isBlocked) return;
     prompted.current = true;
     setOpen(true);
-  }, [isBlocked, isSettled, status.status]);
+  }, [isBlocked, isSettled, status.status, status.source]);
   if (!client || !walletAddress || !mode || status.status !== 'approved')
     return null;
   return (
@@ -201,7 +212,9 @@ const KalshiCard = ({
       onOpenPress={() => guard('setup', () => setOpen(true))}
       networkTier={networkTier}
       hardwareTier={hardwareTier}
-      refresh={status.refresh}
+      refresh={() => {
+        status.refresh().catch(() => undefined);
+      }}
     />
   );
 };
