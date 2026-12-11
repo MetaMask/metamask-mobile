@@ -9,7 +9,10 @@ import { extractOrderCode } from '../utils/extractOrderCode';
 const mockNavigate = jest.fn();
 const mockReset = jest.fn();
 const mockParentPop = jest.fn();
-const mockGetParent = jest.fn(() => ({ pop: mockParentPop }));
+const mockGetParent = jest.fn<
+  { pop: jest.Mock; getParent?: () => { goBack?: jest.Mock; pop?: jest.Mock } },
+  []
+>(() => ({ pop: mockParentPop }));
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -2654,6 +2657,131 @@ describe('useTransakRouting', () => {
       expect(extractOrderCode(writtenOrderId)).toBe(
         extractOrderCode(refreshedOrder.providerOrderId),
       );
+    });
+
+    it('rethrows HTTP 401 from getUserLimits inside APPROVED to trigger re-auth instead of failing the order', async () => {
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        lastName: 'Doe',
+        mobileNumber: '+1',
+        dob: '1990-01-01',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'APPROVED',
+        kycType: 'SIMPLE',
+      });
+      mockGetUserLimits.mockRejectedValueOnce(
+        Object.assign(new Error('Unauthorized'), { httpStatus: 401 }),
+      );
+      mockGetSession.mockReturnValue({
+        id: 'hs-1',
+        params: {
+          assetId: 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+          amount: 100,
+          currency: 'USD',
+        },
+      });
+
+      const { result } = renderHook(() => useTransakRouting(HEADLESS_CONFIG));
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(
+          mockQuote as never,
+          mockQuote.fiatAmount,
+        );
+      });
+
+      expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'RampEnterEmail',
+        expect.objectContaining({
+          headlessSessionId: 'hs-1',
+        }),
+      );
+      expect(mockFailSession).not.toHaveBeenCalled();
+    });
+
+    it('rethrows HTTP 401 from requestOtt inside APPROVED to trigger re-auth', async () => {
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        lastName: 'Doe',
+        mobileNumber: '+1',
+        dob: '1990-01-01',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'APPROVED',
+        kycType: 'SIMPLE',
+      });
+      mockGetUserLimits.mockResolvedValue({
+        remaining: { '1': 10000, '30': 50000, '365': 200000 },
+      });
+      mockRequestOtt.mockRejectedValueOnce(
+        Object.assign(new Error('Token expired'), { httpStatus: 401 }),
+      );
+      mockGetSession.mockReturnValue({
+        id: 'hs-1',
+        params: {
+          assetId: 'eip155:1/slip44:60',
+          amount: 100,
+          currency: 'USD',
+        },
+      });
+
+      const { result } = renderHook(() => useTransakRouting(HEADLESS_CONFIG));
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(
+          mockQuote as never,
+          mockQuote.fiatAmount,
+        );
+      });
+
+      expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'RampEnterEmail',
+        expect.objectContaining({
+          headlessSessionId: 'hs-1',
+        }),
+      );
+      expect(mockFailSession).not.toHaveBeenCalled();
+    });
+
+    it('dismisses headless checkout via outer navigator goBack when available (dismissHeadlessFlow)', async () => {
+      const mockOuterGoBack = jest.fn();
+      mockGetSession.mockReturnValue({
+        id: 'hs-1',
+        status: 'continued',
+        callbacks: {
+          onOrderCreated: jest.fn(),
+          onError: jest.fn(),
+          onClose: jest.fn(),
+        },
+      });
+
+      const handler = await runApprovedFlowHeadless();
+      expect(handler).not.toBeNull();
+      if (!handler) return;
+
+      mockGetParent.mockReturnValueOnce({
+        pop: mockParentPop,
+        getParent: () => ({ goBack: mockOuterGoBack }),
+      });
+
+      await act(async () => {
+        await Promise.resolve(
+          handler({
+            url: 'https://redirect.example.com?orderId=order-hs',
+          }),
+        );
+      });
+
+      expect(mockCloseSession).toHaveBeenCalledWith('hs-1', {
+        reason: 'completed',
+      });
+      expect(mockOuterGoBack).toHaveBeenCalledTimes(1);
+      expect(mockParentPop).not.toHaveBeenCalled();
     });
   });
 });
