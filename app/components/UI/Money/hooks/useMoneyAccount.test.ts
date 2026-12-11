@@ -185,6 +185,27 @@ const { trace: mockTrace, endTrace: mockEndTrace } = jest.requireMock(
   '../../../../util/trace',
 );
 
+const transactionControllerState = Engine.context.TransactionController
+  .state as unknown as { transactions: { id?: string; batchId?: Hex }[] };
+const mockApprovalHasRequest = Engine.context.ApprovalController
+  .hasRequest as jest.Mock;
+const mockControllerSubscribe = Engine.controllerMessenger
+  .subscribe as jest.Mock;
+
+function publishApprovalStateChange(): void {
+  for (const [event, handler] of mockControllerSubscribe.mock.calls) {
+    if (event === 'ApprovalController:stateChange') {
+      handler();
+    }
+  }
+}
+
+function markBatchReady(batchId: Hex): void {
+  transactionControllerState.transactions = [{ id: 'batch-tx', batchId }];
+  mockApprovalHasRequest.mockReturnValue(true);
+  publishApprovalStateChange();
+}
+
 const mockUseMoneyAccountDepositPrefillEnabled = jest.mocked(
   useMoneyAccountDepositPrefillEnabled,
 );
@@ -341,7 +362,11 @@ describe('useMoneyAccountDeposit', () => {
         type: 'moneyAccountDeposit' as never,
       },
     });
-    mockAddTransactionBatch.mockResolvedValue({} as never);
+    transactionControllerState.transactions = [];
+    mockAddTransactionBatch.mockImplementation(async (args) => {
+      markBatchReady(args.batchId as Hex);
+      return {} as never;
+    });
   });
 
   it('throws when vault config is missing', async () => {
@@ -894,10 +919,11 @@ describe('useMoneyAccountDeposit', () => {
     };
 
     const publishApprovalStateChange = (): void => {
-      const [, handler] = mockSubscribe.mock.calls.find(
-        ([event]) => event === 'ApprovalController:stateChange',
-      );
-      handler();
+      for (const [event, handler] of mockSubscribe.mock.calls) {
+        if (event === 'ApprovalController:stateChange') {
+          handler();
+        }
+      }
     };
 
     beforeEach(() => {
@@ -952,7 +978,6 @@ describe('useMoneyAccountDeposit', () => {
         expect.objectContaining({ code: 4001 }),
         { ignoreMissing: true, logErrors: false },
       );
-      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     });
 
     it('waits for the approval request before rejecting a late batch', async () => {
@@ -966,7 +991,6 @@ describe('useMoneyAccountDeposit', () => {
       publishApprovalStateChange();
 
       expect(mockRejectPendingApproval).not.toHaveBeenCalled();
-      expect(mockUnsubscribe).not.toHaveBeenCalled();
     });
 
     it('stops watching for a late batch once the batch settles', async () => {
@@ -1310,7 +1334,11 @@ describe('useMoneyAccountWithdrawal', () => {
         type: 'tokenMethodTransfer' as never,
       },
     });
-    mockAddTransactionBatch.mockResolvedValue({} as never);
+    transactionControllerState.transactions = [];
+    mockAddTransactionBatch.mockImplementation(async (args) => {
+      markBatchReady(args.batchId as Hex);
+      return {} as never;
+    });
   });
 
   it('throws when vault config is missing', async () => {
