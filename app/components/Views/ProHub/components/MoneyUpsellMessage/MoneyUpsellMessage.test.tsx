@@ -27,6 +27,19 @@ describe('MoneyUpsellMessage', () => {
     expect(getByTestId(`${TEST_ID}-amount`)).toHaveTextContent('+$885');
   });
 
+  it('masks the amount in privacy mode', () => {
+    const { getByTestId } = render(
+      <MoneyUpsellMessage
+        model={{ kind: MoneyUpsellKind.PayForItself, amount: '+$885' }}
+        privacyMode
+        onPress={jest.fn()}
+        testID={TEST_ID}
+      />,
+    );
+
+    expect(getByTestId(`${TEST_ID}-amount`)).not.toHaveTextContent('+$885');
+  });
+
   it('shows the yearly earnings message', () => {
     const { getByTestId } = render(
       <MoneyUpsellMessage

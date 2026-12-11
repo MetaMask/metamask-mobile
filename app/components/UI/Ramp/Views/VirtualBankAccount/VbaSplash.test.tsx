@@ -9,6 +9,7 @@ import { VbaSplashSelectorsIDs } from './VbaSplash.testIds';
 import { VBA_SPLASH_THEME } from './vbaSplashTheme';
 import { strings } from '../../../../../../locales/i18n';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
+import { expectButtonContentWrapperNotCollapsable } from '../../../../../util/test/expectButtonContentWrapperNotCollapsable';
 
 jest.mock('../../../Money/hooks/useReduceMotion');
 jest.mock('../../../Money/components/VbaModuleAnimation', () => {
@@ -152,11 +153,9 @@ describe('VbaSplash', () => {
   it('sets collapsable: false on Get started to prevent Android Fabric re-parenting crash', () => {
     const { getByTestId } = renderSplash({});
 
-    // The ButtonBase from MMDS wraps its children in a Box with contentWrapperProps.
-    // Find the wrapper by walking up from the button and checking its props.
-    const button = getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON);
-    const contentWrapper = button.findAllByProps({ collapsable: false });
-
-    expect(contentWrapper.length).toBeGreaterThan(0);
+    expectButtonContentWrapperNotCollapsable(
+      getByTestId(VbaSplashSelectorsIDs.CTA_BUTTON),
+      strings('virtual_bank_account.splash.cta'),
+    );
   });
 });

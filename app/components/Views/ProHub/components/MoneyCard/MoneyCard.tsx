@@ -10,7 +10,8 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  Text,
+  SensitiveText,
+  SensitiveTextLength,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -37,6 +38,11 @@ export interface MoneyCardProps {
   onStatusPress?: () => void;
   /** Line under the divider, such as `$16,384.34 available`. */
   availableLabel?: string;
+  /**
+   * When true, masks the balance, the available amount, and a `success`
+   * status label such as `+$2.81 earned`.
+   */
+  privacyMode?: boolean;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
   /** Opens the detail screen. The title row is the tap target. */
@@ -338,6 +344,7 @@ const MoneyCard = ({
   statusTone = 'success',
   onStatusPress,
   availableLabel,
+  privacyMode = false,
   message,
   onPress,
   testID,
@@ -354,6 +361,8 @@ const MoneyCard = ({
     );
   }, []);
 
+  // A success label is an earned amount. A primary label is a call to action.
+  const isStatusHidden = privacyMode && statusTone === 'success';
   let statusNode: React.ReactNode = null;
   if (statusLabel) {
     statusNode = onStatusPress ? (
@@ -363,21 +372,25 @@ const MoneyCard = ({
         hitSlop={8}
         testID={`${testID}-trailing`}
       >
-        <Text
+        <SensitiveText
           variant={TextVariant.BodyMd}
           color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+          isHidden={isStatusHidden}
+          length={SensitiveTextLength.Short}
         >
           {statusLabel}
-        </Text>
+        </SensitiveText>
       </TouchableOpacity>
     ) : (
-      <Text
+      <SensitiveText
         variant={TextVariant.BodyMd}
         color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+        isHidden={isStatusHidden}
+        length={SensitiveTextLength.Short}
         testID={`${testID}-trailing`}
       >
         {statusLabel}
-      </Text>
+      </SensitiveText>
     );
   }
 
@@ -407,15 +420,17 @@ const MoneyCard = ({
         justifyContent={BoxJustifyContent.Between}
         className="mt-2"
       >
-        <Text
+        <SensitiveText
           variant={TextVariant.BodyMd}
           color={
             isBalanceEmpty ? TextColor.TextAlternative : TextColor.TextDefault
           }
+          isHidden={privacyMode}
+          length={SensitiveTextLength.Medium}
           testID={`${testID}-used`}
         >
           {balance}
-        </Text>
+        </SensitiveText>
         {statusNode}
       </Box>
 
@@ -426,14 +441,16 @@ const MoneyCard = ({
           </Box>
 
           {availableLabel ? (
-            <Text
+            <SensitiveText
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               className="mt-5"
+              isHidden={privacyMode}
+              length={SensitiveTextLength.Medium}
               testID={`${testID}-available`}
             >
               {availableLabel}
-            </Text>
+            </SensitiveText>
           ) : null}
 
           <Box className="mt-2">{message}</Box>

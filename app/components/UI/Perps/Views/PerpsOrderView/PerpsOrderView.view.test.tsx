@@ -58,13 +58,7 @@ import {
   type PerpsStreamOverrides,
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
-  PerpsBottomSheetTooltipSelectorsIDs,
-  PerpsLimitPriceBottomSheetSelectorsIDs,
   PerpsAmountDisplaySelectorsIDs,
-  PerpsFeeDiscountLabelSelectorsIDs,
-  PerpsOrderHeaderSelectorsIDs,
-  PerpsOrderTypeBottomSheetSelectorsIDs,
-  PerpsOrderViewSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
 } from '../../Perps.testIds';
@@ -83,7 +77,6 @@ import {
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import { resetPerpsCufTraceForTests } from '../../utils/perpsCufTrace';
-import { MembershipVipBadgeSelectorsIDs } from '../../../shared/MembershipVipBadge/MembershipVipBadge';
 import { PERPS_ANALYTICS_SIZE_UNIT } from '../../constants/perpsAnalytics';
 import { KeypadTestIds } from '../../../../Base/Keypad/Keypad.testIds';
 
@@ -120,10 +113,6 @@ const marketDetailsRoute: PerpsExtraRoute = {
   mount: 'perps-root',
 };
 
-const crossMarginWarningRoute: PerpsExtraRoute = {
-  name: Routes.PERPS.MODALS.ROOT,
-};
-
 const emitEthPrice = (
   stream: { emitPrices: (prices: Record<string, PriceUpdate>) => void },
   percentChange24h = '2',
@@ -153,7 +142,7 @@ const waitForDeferredOrderData = async (): Promise<void> => {
 // for the real ValidationDebounceMs (300ms) plus protocol validation, which a
 // loaded CV shard can stretch past waitFor's 1s default.
 const waitForEnabledPlaceOrderButton = async (
-  testId: string = PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
+  testId: string = PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
 ): Promise<ReturnType<typeof screen.getByTestId>> => {
   await waitFor(() => {
     expect(screen.getByTestId(testId)).not.toBeDisabled();
@@ -221,261 +210,6 @@ describe('PerpsOrderView', () => {
     await act(async () => {
       cleanup();
     });
-  });
-
-  it('submits a market long after the trader reviews the calculated order fees and details', async () => {
-    const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-    const calculateFees = Engine.context.PerpsController
-      .calculateFees as jest.Mock;
-    calculateFees.mockResolvedValue({
-      feeRate: 0.0005,
-      feeAmount: 0.06,
-      protocolFeeRate: 0.00045,
-      metamaskFeeRate: 0.00005,
-    });
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '120',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-      extraRoutes: [marketDetailsRoute],
-    });
-    // The view clears the pending trade config only after the CUF confirm race
-    // settles. Deliver the fill on the next macrotask so the race resolves from
-    // the positions stream instead of its 1s wall-clock timeout.
-    const filledLong = createLongPositionForViews({
-      size: '0.048',
-      marginUsed: '30',
-      positionValue: '120',
-      leverage: { value: 4, type: 'isolated' },
-    });
-    placeOrder.mockImplementation(async () => {
-      setTimeout(() => {
-        stream.emitPositions([filledLong]);
-      }, 0);
-      return { success: true, orderId: 'component-view-order' };
-    });
-
-    expect(
-      await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.HEADER),
-    ).toBeOnTheScreen();
-
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    expect(
-      await screen.findByTestId(PerpsOrderViewSelectorsIDs.LEVERAGE_ROW),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(PerpsOrderViewSelectorsIDs.MARGIN_VALUE),
-    ).toBeOnTheScreen();
-    await waitFor(() => {
-      expect(calculateFees).toHaveBeenCalledWith({
-        orderType: 'market',
-        isMaker: false,
-        amount: '120',
-        symbol: 'ETH',
-        providerId: 'hyperliquid',
-      });
-      expect(
-        screen.getByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE),
-      ).toHaveTextContent('$0.06');
-    });
-
-    const placeOrderButton = await waitForEnabledPlaceOrderButton();
-    await act(async () => {
-      fireEvent.press(placeOrderButton);
-    });
-
-    await waitFor(() => {
-      expect(placeOrder).toHaveBeenCalledWith(
-        expect.objectContaining({
-          symbol: 'ETH',
-          isBuy: true,
-          orderType: 'market',
-          leverage: 4,
-          usdAmount: '120',
-        }),
-      );
-    });
-    await waitFor(() => {
-      expect(
-        Engine.context.PerpsController.clearPendingTradeConfiguration,
-      ).toHaveBeenCalledWith('ETH');
-    });
-    await waitForDeferredOrderData();
-  });
-
-  describe('Fee Display Format A/B test', () => {
-    const withFeeDisplayVariant = (
-      variant: 'control' | 'treatment',
-    ): NonNullable<
-      Parameters<typeof renderPerpsOrderView>[0]
-    >['overrides'] => ({
-      engine: {
-        backgroundState: {
-          ...eligibleOverrides.engine.backgroundState,
-          RemoteFeatureFlagController: {
-            remoteFeatureFlags: {
-              perpsTAT4046AbtestFeeDisplayFormat: variant,
-            },
-          },
-        },
-      },
-    });
-
-    it('keeps the $ fee row and requests a single quote for control', async () => {
-      const calculateFees = Engine.context.PerpsController
-        .calculateFees as jest.Mock;
-      calculateFees.mockResolvedValue({
-        protocolFeeRate: 0.00045,
-        metamaskFeeRate: 0.00005,
-      });
-      const { stream } = renderPerpsOrderView({
-        overrides: withFeeDisplayVariant('control'),
-        initialParams: {
-          asset: 'ETH',
-          direction: 'long',
-          amount: '120',
-          leverage: 4,
-        },
-        streamOverrides: {
-          account,
-          positions: [],
-          orders: [],
-          marketData: [ethMarket],
-        },
-        extraRoutes: [marketDetailsRoute],
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      await waitFor(() => {
-        expect(
-          screen.getByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE),
-        ).toHaveTextContent('$0.06');
-      });
-      expect(calculateFees).toHaveBeenCalledTimes(1);
-      expect(
-        screen.queryByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE_TAKER),
-      ).not.toBeOnTheScreen();
-    });
-
-    it("requests the opposite side as a limit execution (not this market order's own type) and renders both rates for treatment", async () => {
-      const calculateFees = Engine.context.PerpsController
-        .calculateFees as jest.Mock;
-      // Distinct taker/maker quotes, keyed on `isMaker`. A real HyperLiquid
-      // market order is always charged taker regardless of the `isMaker`
-      // flag it is sent — so if the opposite-side request kept `orderType:
-      // 'market'`, it would get this same taker quote back a second time,
-      // and the maker rate below would never be reachable from a market
-      // order. Keying the mock on `isMaker` (not `orderType`) reproduces
-      // that real provider behavior and proves the fix actually asks for
-      // `orderType: 'limit'` to reach the maker quote.
-      calculateFees.mockImplementation(
-        ({ isMaker }: { isMaker: boolean }) =>
-          Promise.resolve(
-            isMaker
-              ? { protocolFeeRate: 0.0009, metamaskFeeRate: 0.00024 } // maker: 0.114%
-              : { protocolFeeRate: 0.00118, metamaskFeeRate: 0.00025 }, // taker: 0.143%
-          ) as Promise<Record<string, unknown>>,
-      );
-      const { stream } = renderPerpsOrderView({
-        overrides: withFeeDisplayVariant('treatment'),
-        initialParams: {
-          asset: 'ETH',
-          direction: 'long',
-          amount: '120',
-          leverage: 4,
-        },
-        streamOverrides: {
-          account,
-          positions: [],
-          orders: [],
-          marketData: [ethMarket],
-        },
-        extraRoutes: [marketDetailsRoute],
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      await waitFor(() => {
-        expect(
-          screen.getByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE_TAKER),
-        ).toHaveTextContent('Taker 0.143% /');
-        expect(
-          screen.getByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE_MAKER),
-        ).toHaveTextContent('Maker 0.114%');
-      });
-      expect(calculateFees).toHaveBeenNthCalledWith(1, {
-        orderType: 'market',
-        isMaker: false,
-        amount: '120',
-        symbol: 'ETH',
-        providerId: 'hyperliquid',
-      });
-      expect(calculateFees).toHaveBeenNthCalledWith(2, {
-        orderType: 'limit',
-        isMaker: true,
-        amount: '120',
-        symbol: 'ETH',
-        providerId: 'hyperliquid',
-      });
-      // The base FEES_VALUE id stays mounted (on the row container) so an
-      // E2E readiness wait keyed on it still resolves under treatment.
-      expect(
-        screen.getByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE),
-      ).toBeOnTheScreen();
-    });
-  });
-
-  it('shows promotional pricing when Core returns a grant fee quote', async () => {
-    const calculateFees = Engine.context.PerpsController
-      .calculateFees as jest.Mock;
-    calculateFees.mockResolvedValue(GRANT_FEE_QUOTE);
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '1000',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-    });
-
-    await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.HEADER);
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    expect(
-      await screen.findByTestId(PerpsFeeDiscountLabelSelectorsIDs.LABEL),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByText(strings('perps.tooltips.fees.promotional_discount')),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.getByTestId(PerpsOrderViewSelectorsIDs.ORIGINAL_FEES_VALUE),
-    ).toHaveTextContent('$1.45');
-    expect(
-      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
-    ).not.toBeOnTheScreen();
   });
 
   it.each([
@@ -553,7 +287,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '120',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account,
@@ -642,7 +375,6 @@ describe('PerpsOrderView', () => {
         direction: 'long',
         amount: '120',
         leverage: 4,
-        useBottomSheet: true,
       },
       streamOverrides: {
         account,
@@ -692,101 +424,6 @@ describe('PerpsOrderView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('keeps a long order disabled when take profit is below the current price', async () => {
-    const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
-    const { stream } = renderPerpsOrderView({
-      overrides: {
-        engine: {
-          backgroundState: {
-            PerpsController: {
-              ...eligibleOverrides.engine.backgroundState.PerpsController,
-              tradeConfigurations: {
-                mainnet: {
-                  hyperliquid: {
-                    ETH: {
-                      pendingConfig: {
-                        takeProfitPrice: '2000',
-                        timestamp: Date.now(),
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '120',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-    });
-
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    expect(
-      await screen.findByText(
-        strings('perps.tpsl.take_profit_wrong_side_warning', {
-          direction: strings('perps.tpsl.above'),
-          priceType: 'current',
-        }),
-      ),
-    ).toBeOnTheScreen();
-    const placeOrderButton = await screen.findByTestId(
-      PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
-    );
-    expect(placeOrderButton).toBeDisabled();
-
-    fireEvent.press(placeOrderButton);
-
-    expect(placeOrder).not.toHaveBeenCalled();
-  });
-
-  it('shows an unavailable liquidation estimate instead of a zero price when Core rejects it', async () => {
-    const calculateLiquidationPrice = jest
-      .mocked(Engine.context.PerpsController.calculateLiquidationPrice)
-      .mockRejectedValue(
-        new Error(PERPS_ERROR_CODES.LIQUIDATION_PRICE_UNAVAILABLE),
-      );
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '120',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-    });
-
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    await waitFor(() => {
-      expect(calculateLiquidationPrice).toHaveBeenCalled();
-      expect(
-        screen.getByTestId(PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE),
-      ).toHaveTextContent(PERPS_CONSTANTS.FallbackDataDisplay);
-    });
-    expect(
-      screen.getByTestId(PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE),
-    ).not.toHaveTextContent('$0');
-  });
-
   it('returns to the Perps tab when Go back is pressed on the asset not tradable toast', async () => {
     renderPerpsOrderView({
       includeToasts: true,
@@ -818,287 +455,6 @@ describe('PerpsOrderView', () => {
         screen.getByTestId(`route-${Routes.PERPS.ROOT}`),
       ).toBeOnTheScreen();
     });
-  });
-
-  it('explains the post-only network-upgrade window when a market order is rejected', async () => {
-    const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-    placeOrder.mockResolvedValue({
-      success: false,
-      error: PERPS_ERROR_CODES.ORDER_POST_ONLY_WINDOW,
-    });
-    const { stream } = renderPerpsOrderView({
-      includeToasts: true,
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '120',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-      extraRoutes: [marketDetailsRoute],
-    });
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    const placeOrderButton = await waitForEnabledPlaceOrderButton();
-    await act(async () => {
-      fireEvent.press(placeOrderButton);
-    });
-
-    expect(
-      await screen.findByText(strings('perps.errors.postOnlyWindow')),
-    ).toBeOnTheScreen();
-    expect(placeOrder).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByText(strings('perps.order.order_failed')),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByText(
-        strings('perps.order.your_funds_have_been_returned_to_you'),
-      ),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryAllByText(/only post-only orders allowed/i),
-    ).toHaveLength(0);
-    expect(screen.queryAllByText(/\[missing/iu)).toHaveLength(0);
-  });
-
-  it('keeps the minimum-order error visible during protocol validation', async () => {
-    const validateOrder = Engine.context.PerpsController
-      .validateOrder as jest.Mock;
-    let resolvePendingValidation:
-      | ((result: { isValid: boolean }) => void)
-      | undefined;
-    const pendingValidation = new Promise<{ isValid: boolean }>((resolve) => {
-      resolvePendingValidation = resolve;
-    });
-    validateOrder.mockReturnValue(pendingValidation);
-
-    renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '1',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-        prices: {
-          ETH: {
-            symbol: 'ETH',
-            price: '2500',
-            markPrice: '2500',
-            percentChange24h: '2',
-            timestamp: 1,
-            isTradable: true,
-          },
-        },
-      },
-    });
-
-    const placeOrderButton = await screen.findByTestId(
-      PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
-    );
-    const minimumOrderError = await screen.findByText(
-      strings('perps.order.validation.minimum_amount', { amount: '10' }),
-    );
-    expect(placeOrderButton).toBeDisabled();
-    fireEvent.press(placeOrderButton);
-    expect(Engine.context.PerpsController.placeOrder).not.toHaveBeenCalled();
-    await waitFor(() => {
-      expect(validateOrder).toHaveBeenCalled();
-    });
-
-    expect(placeOrderButton).toBeOnTheScreen();
-    expect(placeOrderButton).toBeDisabled();
-    expect(placeOrderButton.props.accessibilityState?.busy).not.toBe(true);
-    expect(minimumOrderError).toBeOnTheScreen();
-    expect(Engine.context.PerpsController.placeOrder).not.toHaveBeenCalled();
-
-    await act(async () => {
-      resolvePendingValidation?.({ isValid: true });
-      await pendingValidation;
-    });
-    validateOrder.mockResolvedValue({ isValid: true });
-
-    await waitFor(() => {
-      expect(placeOrderButton).toBeDisabled();
-      expect(minimumOrderError).toBeOnTheScreen();
-    });
-  });
-
-  it('reopens a below-minimum order while market sizing is unavailable', async () => {
-    const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-    const renderOptions = {
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long' as const,
-        amount: '1',
-        leverage: 4,
-        defaultSzDecimals: undefined,
-        defaultMaxLeverage: undefined,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [],
-        prices: {},
-      },
-    };
-    const firstRender = renderPerpsOrderView(renderOptions);
-    await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.HEADER);
-    firstRender.unmount();
-
-    renderPerpsOrderView(renderOptions);
-
-    const placeOrderButton = await screen.findByTestId(
-      PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
-    );
-    expect(placeOrderButton).toBeDisabled();
-    fireEvent.press(placeOrderButton);
-    expect(placeOrder).not.toHaveBeenCalled();
-  });
-
-  it('switches to limit order, accepts the Mid preset, and routes to TP/SL setup', async () => {
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'short',
-        amount: '200',
-        leverage: 3,
-      },
-      streamOverrides: {
-        account,
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-      extraRoutes: [{ name: Routes.PERPS.TPSL }],
-    });
-
-    await waitForDeferredOrderData();
-    emitEthPrice(stream, '-1');
-
-    fireEvent.press(
-      await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON),
-    );
-    await act(async () => {
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
-        ),
-      );
-    });
-
-    expect(
-      await screen.findByText(strings('perps.order.limit_price_modal.title')),
-    ).toBeOnTheScreen();
-    fireEvent.press(
-      screen.getByTestId(PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_MID),
-    );
-    fireEvent.press(
-      screen.getByTestId(PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON),
-    );
-
-    expect(
-      await screen.findByTestId(PerpsOrderViewSelectorsIDs.LIMIT_PRICE_ROW),
-    ).toBeOnTheScreen();
-    fireEvent.press(
-      screen.getByTestId(PerpsOrderViewSelectorsIDs.STOP_LOSS_BUTTON),
-    );
-
-    expect(
-      await screen.findByTestId(`route-${Routes.PERPS.TPSL}`),
-    ).toBeOnTheScreen();
-  });
-
-  it('blocks order submission when the account cannot satisfy the minimum order amount', async () => {
-    const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '5',
-        leverage: 1,
-      },
-      streamOverrides: {
-        account: accountWithBalance('1'),
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-    });
-
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    // The balance cannot cover the margin either, so the shared
-    // insufficient-funds banner owns that message and the CTA keeps its label.
-    expect(
-      await screen.findByText(
-        strings('perps.order.validation.insufficient_funds_to_cover_trade'),
-      ),
-    ).toBeOnTheScreen();
-    const placeOrderButton = await screen.findByTestId(
-      PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
-    );
-    expect(placeOrderButton).toBeDisabled();
-
-    fireEvent.press(placeOrderButton);
-
-    expect(placeOrder).not.toHaveBeenCalled();
-  });
-
-  it('shows a single insufficient-funds treatment when the balance cannot cover the margin', async () => {
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '120',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account: accountWithBalance('0.00004'),
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-    });
-
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    await waitFor(() => {
-      expect(
-        screen.queryAllByText(
-          strings('perps.order.validation.insufficient_funds_to_cover_trade'),
-        ),
-      ).toHaveLength(1);
-    });
-    // The footer validation line renders the interpolated balance error; match
-    // the invariant prefix so the assertion cannot pass on a formatting change.
-    expect(screen.queryByText(/^Insufficient balance\./)).toBeNull();
-    expect(
-      screen.queryByText(strings('perps.order.validation.insufficient_funds')),
-    ).toBeNull();
-    expect(
-      screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
-    ).toBeDisabled();
   });
 
   it('keeps a blocking minimum-amount error visible next to the insufficient-funds banner', async () => {
@@ -1134,38 +490,12 @@ describe('PerpsOrderView', () => {
     expect(screen.getByText(/^Minimum order size/)).toBeOnTheScreen();
   });
 
-  it('explains a zero balance on the full-screen form', async () => {
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '0',
-        leverage: 4,
-      },
-      streamOverrides: {
-        account: accountWithBalance('0'),
-        positions: [],
-        orders: [],
-        marketData: [ethMarket],
-      },
-      extraRoutes: [marketDetailsRoute],
-    });
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    expect(
-      await screen.findByText(strings('perps.deposit.no_funds_available')),
-    ).toBeOnTheScreen();
-  });
-
   describe('Trade sheet (bottom-sheet treatment)', () => {
     const tradeSheetParams = {
       asset: 'ETH',
       direction: 'long',
       amount: '120',
       leverage: 4,
-      useBottomSheet: true,
     };
     const cachedEthPrice: PriceUpdate = {
       symbol: 'ETH',
@@ -1747,7 +1077,6 @@ describe('PerpsOrderView', () => {
           direction: 'short',
           amount,
           leverage: 10,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account: accountWithBalance(SHORT_BALANCE),
@@ -1885,194 +1214,6 @@ describe('PerpsOrderView', () => {
     });
   });
 
-  describe('fee-adjusted max size', () => {
-    const LEVERAGE = 4;
-    const BALANCE = 1000;
-    // Far above the ceiling, so the form settles on the max (the 100% slider).
-    const ABOVE_MAX_AMOUNT = '100000';
-    // Reserving 0.5% of notional at 4x leaves this ceiling; unreserved is ~3980.
-    const LOW_FEE_QUOTE = { protocolFeeRate: 0.0045, metamaskFeeRate: 0.0005 };
-    const HIGH_FEE_QUOTE = { protocolFeeRate: 0.0095, metamaskFeeRate: 0.0005 };
-    const budgetCeiling = (feeRate: number): number =>
-      BALANCE / (1 / LEVERAGE + feeRate);
-
-    const mockQuote = (quote: object): jest.Mock =>
-      (
-        Engine.context.PerpsController.calculateFees as jest.Mock
-      ).mockResolvedValue(quote);
-
-    const renderWithAmount = async (amount: string): Promise<void> => {
-      const { stream } = renderPerpsOrderView({
-        overrides: eligibleOverrides,
-        initialParams: {
-          asset: 'ETH',
-          direction: 'long',
-          amount,
-          leverage: LEVERAGE,
-        },
-        streamOverrides: {
-          account,
-          positions: [],
-          orders: [],
-          marketData: [ethMarket],
-        },
-        extraRoutes: [marketDetailsRoute],
-      });
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-    };
-
-    const renderAtMax = (): Promise<void> => renderWithAmount(ABOVE_MAX_AMOUNT);
-
-    // The amount renders as one animated Text per glyph, so join their text.
-    const readDisplayedAmount = (): number =>
-      Number(
-        screen
-          .getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL)
-          .findAllByType(Text)
-          .map((glyph) => glyph.props.children)
-          .join('')
-          .replace(/[^0-9.]/g, ''),
-      );
-
-    // Runs while the order form is still mounted, before the order is placed.
-    const expectNoBalanceError = (): void => {
-      const fundsMessage = strings(
-        'perps.order.validation.insufficient_funds_to_cover_trade',
-      );
-      expect(fundsMessage).not.toMatch(/^\[missing/);
-      expect(
-        screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
-      ).toBeOnTheScreen();
-      expect(screen.queryByText(/^Insufficient balance\./)).toBeNull();
-      expect(screen.queryByText(fundsMessage)).toBeNull();
-    };
-
-    const waitForDisplayedAmount = (
-      matches: (amount: number) => boolean,
-    ): Promise<void> =>
-      waitFor(() => expect(matches(readDisplayedAmount())).toBe(true));
-
-    const placeOrderAndReadAmount = async (): Promise<number> => {
-      const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-      const button = await waitForEnabledPlaceOrderButton();
-      expectNoBalanceError();
-      await act(async () => {
-        fireEvent.press(button);
-      });
-      await waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(1));
-      return Number(placeOrder.mock.calls[0][0].usdAmount);
-    };
-
-    it('sizes the max so margin plus fee fits the balance and keeps the CTA enabled', async () => {
-      mockQuote(LOW_FEE_QUOTE);
-
-      await renderAtMax();
-      await waitForDisplayedAmount(
-        (amount) => amount <= budgetCeiling(0.005) && amount > 3800,
-      );
-      const displayedAmount = readDisplayedAmount();
-      const usdAmount = await placeOrderAndReadAmount();
-
-      expect(usdAmount).toBe(displayedAmount);
-      expect(usdAmount / LEVERAGE + usdAmount * 0.005).toBeLessThanOrEqual(
-        BALANCE,
-      );
-    });
-
-    it('keeps a partial size untouched by the fee reservation', async () => {
-      mockQuote(LOW_FEE_QUOTE);
-
-      await renderWithAmount('2000');
-      await waitForEnabledPlaceOrderButton();
-
-      expect(readDisplayedAmount()).toBe(2000);
-      expect(await placeOrderAndReadAmount()).toBe(2000);
-    });
-
-    it('shrinks the max again when a refreshed quote raises the fee while at max', async () => {
-      mockQuote(LOW_FEE_QUOTE);
-      await renderAtMax();
-      await waitForDisplayedAmount(
-        (amount) =>
-          amount <= budgetCeiling(0.005) && amount > budgetCeiling(0.01),
-      );
-      const lowFeeMax = readDisplayedAmount();
-
-      // A new quote arrives with the next amount edit (the quote is keyed on it).
-      mockQuote(HIGH_FEE_QUOTE);
-      await act(async () => {
-        fireEvent.press(
-          screen.getByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
-        );
-      });
-      await act(async () => {
-        fireEvent.press(
-          await screen.findByTestId(PerpsOrderViewSelectorsIDs.KEYPAD_50_PCT),
-        );
-      });
-      await act(async () => {
-        fireEvent.press(
-          screen.getByTestId(PerpsOrderViewSelectorsIDs.KEYPAD_MAX),
-        );
-      });
-      await act(async () => {
-        fireEvent.press(
-          screen.getByTestId(PerpsOrderViewSelectorsIDs.KEYPAD_DONE),
-        );
-      });
-
-      await waitForDisplayedAmount(
-        (amount) => amount < lowFeeMax && amount <= budgetCeiling(0.01),
-      );
-      const usdAmount = await placeOrderAndReadAmount();
-      expect(usdAmount / LEVERAGE + usdAmount * 0.01).toBeLessThanOrEqual(
-        BALANCE,
-      );
-    });
-
-    it('holds the unreserved max while the quote is pending and shrinks it once it resolves', async () => {
-      let resolveQuote: (quote: object) => void = () => undefined;
-      (
-        Engine.context.PerpsController.calculateFees as jest.Mock
-      ).mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            resolveQuote = resolve;
-          }),
-      );
-
-      await renderAtMax();
-      await waitForDisplayedAmount((amount) => amount > 3900);
-      expect(await waitForEnabledPlaceOrderButton()).toBeOnTheScreen();
-      expectNoBalanceError();
-
-      await act(async () => {
-        resolveQuote(HIGH_FEE_QUOTE);
-      });
-      await waitForDisplayedAmount(
-        (amount) => amount <= budgetCeiling(0.01) && amount > 3700,
-      );
-      const usdAmount = await placeOrderAndReadAmount();
-
-      expect(usdAmount / LEVERAGE + usdAmount * 0.01).toBeLessThanOrEqual(
-        BALANCE,
-      );
-    });
-
-    it('falls back to the unreserved max when the quote is rejected', async () => {
-      (
-        Engine.context.PerpsController.calculateFees as jest.Mock
-      ).mockRejectedValue(new Error('fee quote unavailable'));
-
-      await renderAtMax();
-      await waitForDisplayedAmount((amount) => amount > 3900);
-      const usdAmount = await placeOrderAndReadAmount();
-
-      expect(usdAmount).toBeGreaterThan(3900);
-    });
-  });
-
   const crossAccount = createCrossMarginAccountForViews({
     balance: '1000',
     maintenanceMargin: '200',
@@ -2118,41 +1259,6 @@ describe('PerpsOrderView', () => {
     leverage: 10,
   };
 
-  it('routes cross-margin positions to the warning modal instead of placing an order', async () => {
-    const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-    const { stream } = renderPerpsOrderView({
-      overrides: eligibleOverrides,
-      initialParams: {
-        asset: 'ETH',
-        direction: 'long',
-        amount: '120',
-        leverage: 10,
-      },
-      streamOverrides: {
-        account,
-        positions: [
-          {
-            ...defaultPositionForViews,
-            leverage: { value: 10, type: 'cross' },
-          },
-        ],
-        orders: [],
-        marketData: [ethMarket],
-      },
-      extraRoutes: [crossMarginWarningRoute],
-    });
-
-    await waitForDeferredOrderData();
-    emitEthPrice(stream);
-
-    fireEvent.press(await waitForEnabledPlaceOrderButton());
-
-    expect(
-      await screen.findByTestId(`route-${Routes.PERPS.MODALS.ROOT}`),
-    ).toBeOnTheScreen();
-    expect(placeOrder).not.toHaveBeenCalled();
-  });
-
   describe('cross liquidation estimate', () => {
     let restoreMarkets: () => void = () => undefined;
 
@@ -2165,78 +1271,11 @@ describe('PerpsOrderView', () => {
       restoreMarkets();
     });
 
-    it('places an order on an existing cross position when cross margin is enabled', async () => {
-      const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-      const estimateCrossLiquidation = jest.mocked(
-        Engine.context.PerpsController.estimateCrossLiquidation,
-      );
-      const { stream } = renderPerpsOrderView({
-        overrides: eligibleOverrides,
-        crossMarginEnabled: true,
-        initialParams: existingCrossOrderParams,
-        streamOverrides: existingCrossPositionStream,
-        extraRoutes: [crossMarginWarningRoute, marketDetailsRoute],
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      await waitFor(() => {
-        expect(
-          screen.getByTestId(
-            PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
-          ),
-        ).toHaveTextContent(expectedCrossLiquidationPrice);
-      });
-      expect(estimateCrossLiquidation).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          symbol: 'ETH',
-          direction: 'long',
-          leverage: 10,
-          providerId: 'hyperliquid',
-        }),
-      );
-
-      fireEvent.press(
-        screen.getByTestId(
-          PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_INFO_ICON,
-        ),
-      );
-      expect(
-        await screen.findByTestId(PerpsBottomSheetTooltipSelectorsIDs.CONTENT),
-      ).toHaveTextContent(
-        strings('perps.tooltips.cross_liquidation_price.content'),
-      );
-      expect(
-        screen.queryByText(
-          strings('perps.tooltips.cross_no_liquidation_price.content'),
-        ),
-      ).not.toBeOnTheScreen();
-      fireEvent.press(
-        screen.getByTestId(PerpsBottomSheetTooltipSelectorsIDs.GOT_IT_BUTTON),
-      );
-
-      const placeOrderButton = await waitForEnabledPlaceOrderButton();
-      await act(async () => {
-        fireEvent.press(placeOrderButton);
-      });
-
-      await waitFor(() => {
-        expect(placeOrder).toHaveBeenCalledWith(
-          expect.objectContaining({ symbol: 'ETH', isBuy: true }),
-        );
-      });
-      expect(
-        screen.queryByTestId(`route-${Routes.PERPS.MODALS.ROOT}`),
-      ).not.toBeOnTheScreen();
-      await waitForDeferredOrderData();
-    });
-
     it('shows the cross liquidation estimate on a lite cross order', async () => {
       const { stream } = renderPerpsOrderView({
         overrides: eligibleOverrides,
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
         streamOverrides: existingCrossPositionStream,
       });
 
@@ -2289,7 +1328,6 @@ describe('PerpsOrderView', () => {
         initialParams: {
           ...existingCrossOrderParams,
           direction: 'short',
-          useBottomSheet: true,
         },
         streamOverrides: existingCrossPositionStream,
       });
@@ -2315,133 +1353,12 @@ describe('PerpsOrderView', () => {
         ),
       ).toHaveTextContent('--');
     });
-
-    it('shows no liquidation price when a cross order cannot be liquidated', async () => {
-      mockCrossLiquidationEstimate({
-        status: 'none',
-        reason: 'covered_by_account',
-      });
-      const { stream } = renderPerpsOrderView({
-        overrides: eligibleOverrides,
-        crossMarginEnabled: true,
-        initialParams: existingCrossOrderParams,
-        streamOverrides: existingCrossPositionStream,
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      await waitFor(() => {
-        expect(
-          screen.getByTestId(
-            PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
-          ),
-        ).toHaveTextContent(
-          strings('perps.cross_position.no_liquidation_price'),
-        );
-      });
-
-      fireEvent.press(
-        screen.getByTestId(
-          PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_INFO_ICON,
-        ),
-      );
-      expect(
-        await screen.findByTestId(PerpsBottomSheetTooltipSelectorsIDs.CONTENT),
-      ).toHaveTextContent(
-        strings('perps.tooltips.cross_no_liquidation_price.content'),
-      );
-    });
-
-    it('shows the unavailable explainer when the cross estimate cannot be priced', async () => {
-      const estimateCrossLiquidation = mockCrossLiquidationEstimate({
-        status: 'unavailable',
-        reason: 'provider',
-      });
-      const { stream } = renderPerpsOrderView({
-        overrides: eligibleOverrides,
-        crossMarginEnabled: true,
-        initialParams: existingCrossOrderParams,
-        streamOverrides: existingCrossPositionStream,
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      await waitFor(() => {
-        expect(estimateCrossLiquidation).toHaveBeenCalled();
-        expect(
-          screen.getByTestId(
-            PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
-          ),
-        ).toHaveTextContent(PERPS_CONSTANTS.FallbackDataDisplay);
-      });
-
-      fireEvent.press(
-        screen.getByTestId(
-          PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_INFO_ICON,
-        ),
-      );
-      expect(
-        await screen.findByTestId(PerpsBottomSheetTooltipSelectorsIDs.CONTENT),
-      ).toHaveTextContent(
-        strings(
-          'perps.tooltips.cross_liquidation_estimate_unavailable.content',
-        ),
-      );
-      expect(
-        screen.queryByText(
-          strings('perps.tooltips.cross_no_liquidation_price.content'),
-        ),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('shows the cross estimate when the market is locked to cross without a position', async () => {
-      const estimateCrossLiquidation = jest.mocked(
-        Engine.context.PerpsController.estimateCrossLiquidation,
-      );
-      jest
-        .mocked(Engine.context.PerpsController.getMarginModeLock)
-        .mockResolvedValue({
-          status: 'locked',
-          providerId: 'hyperliquid',
-          marginMode: 'cross',
-          reason: 'open_order',
-        });
-      const { stream } = renderPerpsOrderView({
-        overrides: eligibleOverrides,
-        crossMarginEnabled: true,
-        initialParams: existingCrossOrderParams,
-        streamOverrides: {
-          ...existingCrossPositionStream,
-          positions: [],
-        },
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      await waitFor(() => {
-        expect(
-          screen.getByTestId(
-            PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
-          ),
-        ).toHaveTextContent(expectedCrossLiquidationPrice);
-      });
-      expect(estimateCrossLiquidation).toHaveBeenCalledWith(
-        expect.objectContaining({
-          symbol: 'ETH',
-          direction: 'long',
-          providerId: 'hyperliquid',
-        }),
-      );
-    });
   });
 
   it('labels the lite trade sheet Isolated for an isolated position', async () => {
     const { stream } = renderPerpsOrderView({
       overrides: eligibleOverrides,
-      initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+      initialParams: { ...existingCrossOrderParams },
       streamOverrides: {
         ...existingCrossPositionStream,
         positions: [
@@ -2464,7 +1381,7 @@ describe('PerpsOrderView', () => {
   it('labels the lite trade sheet Isolated when no position is open', async () => {
     const { stream } = renderPerpsOrderView({
       overrides: eligibleOverrides,
-      initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+      initialParams: { ...existingCrossOrderParams },
       streamOverrides: {
         ...existingCrossPositionStream,
         positions: [],
@@ -2483,7 +1400,7 @@ describe('PerpsOrderView', () => {
     const { stream } = renderPerpsOrderView({
       overrides: eligibleOverrides,
       crossMarginEnabled: true,
-      initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+      initialParams: { ...existingCrossOrderParams },
       streamOverrides: {
         ...existingCrossPositionStream,
         positions: null,
@@ -2583,7 +1500,6 @@ describe('PerpsOrderView', () => {
         crossMarginEnabled: true,
         initialParams: {
           ...existingCrossOrderParams,
-          useBottomSheet: true,
           providerId: 'lighter',
         },
       });
@@ -2605,7 +1521,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'isolated' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -2627,7 +1543,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'isolated' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -2653,7 +1569,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'isolated' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -2673,7 +1589,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'cross' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -2692,7 +1608,7 @@ describe('PerpsOrderView', () => {
           lighter: { value: 10, type: 'cross' },
           hyperliquid: { value: 10, type: 'isolated' },
         }),
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -2701,35 +1617,6 @@ describe('PerpsOrderView', () => {
       expect(
         await screen.findByTestId(PerpsTradeSheetSelectorsIDs.MARGIN_MODE_TAG),
       ).toHaveTextContent(strings('perps.margin_mode.isolated_title'));
-    });
-
-    it('places the order when only the other venue is cross', async () => {
-      const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
-      placeOrder.mockClear();
-      const { stream } = renderPerpsOrderView({
-        ...bothVenues({
-          activeProvider: 'aggregated',
-          effectiveProvider: 'lighter',
-          lighter: { value: 10, type: 'isolated' },
-          hyperliquid: { value: 10, type: 'cross' },
-        }),
-        initialParams: existingCrossOrderParams,
-        extraRoutes: [crossMarginWarningRoute, marketDetailsRoute],
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      fireEvent.press(await waitForEnabledPlaceOrderButton());
-
-      expect(
-        screen.queryByTestId(`route-${Routes.PERPS.MODALS.ROOT}`),
-      ).not.toBeOnTheScreen();
-      await waitFor(() => {
-        expect(placeOrder).toHaveBeenCalledWith(
-          expect.objectContaining({ symbol: 'ETH', isBuy: true }),
-        );
-      });
     });
   });
 
@@ -2755,19 +1642,14 @@ describe('PerpsOrderView', () => {
     });
 
     it.each([
-      { useBottomSheet: false, direction: 'long' as const, shallow: null },
-      { useBottomSheet: true, direction: 'long' as const, shallow: null },
-      { useBottomSheet: false, direction: 'long' as const, shallow: true },
-      { useBottomSheet: false, direction: 'short' as const, shallow: true },
-      { useBottomSheet: true, direction: 'long' as const, shallow: true },
-      { useBottomSheet: true, direction: 'short' as const, shallow: true },
-      { useBottomSheet: false, direction: 'long' as const, shallow: false },
-      { useBottomSheet: false, direction: 'short' as const, shallow: false },
-      { useBottomSheet: true, direction: 'long' as const, shallow: false },
-      { useBottomSheet: true, direction: 'short' as const, shallow: false },
+      { direction: 'long' as const, shallow: null },
+      { direction: 'long' as const, shallow: true },
+      { direction: 'short' as const, shallow: true },
+      { direction: 'long' as const, shallow: false },
+      { direction: 'short' as const, shallow: false },
     ])(
-      'blocks the $direction order with shallow=$shallow, sheet=$useBottomSheet, then submits after depth recovers',
-      async ({ useBottomSheet, direction, shallow }) => {
+      'blocks the $direction order with shallow=$shallow, then submits after depth recovers',
+      async ({ direction, shallow }) => {
         const placeOrder = jest.mocked(
           Engine.context.PerpsController.placeOrder,
         );
@@ -2813,7 +1695,6 @@ describe('PerpsOrderView', () => {
             direction,
             amount: '120',
             leverage: 4,
-            useBottomSheet,
           },
           streamOverrides: {
             account,
@@ -2829,14 +1710,10 @@ describe('PerpsOrderView', () => {
         const message = strings(
           shallow !== false
             ? 'perps.slippage.insufficient_depth'
-            : useBottomSheet
-              ? 'perps.slippage.cannot_fill_reduce_size'
-              : 'perps.slippage.cannot_fill',
+            : 'perps.slippage.cannot_fill_reduce_size',
         );
         expect(await screen.findByText(message)).toBeOnTheScreen();
-        const submitId = useBottomSheet
-          ? PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON
-          : PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON;
+        const submitId = PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON;
         const submit = await screen.findByTestId(submitId);
         expect(submit).toBeDisabled();
         fireEvent.press(submit);
@@ -2860,243 +1737,6 @@ describe('PerpsOrderView', () => {
             }),
           ),
         );
-      },
-    );
-
-    it('keeps a limit order unblocked when the order book is unavailable', async () => {
-      const placeOrder = jest.mocked(Engine.context.PerpsController.placeOrder);
-      jest
-        .mocked(Engine.context.PerpsController.subscribeToOrderBook)
-        .mockImplementation(({ onError }) => {
-          onError?.(new Error('order book unavailable'));
-          return (): void => undefined;
-        });
-      const { stream } = renderPerpsOrderView({
-        overrides: eligibleOverrides,
-        initialParams: {
-          asset: 'ETH',
-          direction: 'long',
-          amount: '120',
-          leverage: 4,
-        },
-        streamOverrides: {
-          account,
-          positions: [],
-          orders: [],
-          marketData: [ethMarket],
-        },
-        extraRoutes: [marketDetailsRoute],
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-      const message = strings('perps.slippage.insufficient_depth');
-      expect(await screen.findByText(message)).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON),
-      );
-      await act(async () => {
-        fireEvent.press(
-          await screen.findByTestId(
-            PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
-          ),
-        );
-      });
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_MID,
-        ),
-      );
-      fireEvent.press(
-        screen.getByTestId(
-          PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
-        ),
-      );
-      expect(
-        await screen.findByTestId(PerpsOrderViewSelectorsIDs.LIMIT_PRICE_ROW),
-      ).toBeOnTheScreen();
-
-      await waitForEnabledPlaceOrderButton();
-      expect(screen.queryByText(message)).not.toBeOnTheScreen();
-      await act(async () => {
-        fireEvent.press(
-          screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
-        );
-      });
-      await waitFor(() =>
-        expect(placeOrder).toHaveBeenCalledWith(
-          expect.objectContaining({ symbol: 'ETH', orderType: 'limit' }),
-        ),
-      );
-    });
-
-    it('keeps a market order enabled while the order book subscription is pending', async () => {
-      const { stream } = renderPerpsOrderView({
-        overrides: eligibleOverrides,
-        initialParams: {
-          asset: 'ETH',
-          direction: 'long',
-          amount: '120',
-          leverage: 4,
-        },
-        streamOverrides: {
-          account,
-          positions: [],
-          orders: [],
-          marketData: [ethMarket],
-        },
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      // The price re-runs order validation behind its real 300ms debounce, so
-      // the CTA needs the file's async budget rather than waitFor's 1s default.
-      await waitForEnabledPlaceOrderButton();
-      expect(
-        Engine.context.PerpsController.subscribeToOrderBook,
-      ).toHaveBeenCalled();
-      expect(
-        screen.queryByText(strings('perps.slippage.insufficient_depth')),
-      ).not.toBeOnTheScreen();
-      expect(
-        screen.queryByText(strings('perps.slippage.cannot_fill')),
-      ).not.toBeOnTheScreen();
-    });
-  });
-
-  describe('sub-$1 limit orders', () => {
-    // ENA trades near $0.10 with szDecimals 0. The screen once derived price
-    // precision from a size-decimals fallback of 6, which rounded the limit
-    // price to 0 and left the CTA disabled with no error text.
-    it.each([
-      { direction: 'long', limitPrice: '0.0985' },
-      { direction: 'short', limitPrice: '0.0992' },
-    ] as const)(
-      'enables the $direction button for a sub-$1 ENA limit order and submits $limitPrice',
-      async ({ direction, limitPrice }) => {
-        const enaMid = '0.0988';
-        const keypadKeys: Record<string, string> = {
-          '0': KeypadTestIds.KEY_0,
-          '2': KeypadTestIds.KEY_2,
-          '5': KeypadTestIds.KEY_5,
-          '8': KeypadTestIds.KEY_8,
-          '9': KeypadTestIds.KEY_9,
-          '.': KeypadTestIds.KEY_DOT,
-        };
-        const placeOrder = jest.mocked(
-          Engine.context.PerpsController.placeOrder,
-        );
-        const validateOrder = jest.mocked(
-          Engine.context.PerpsController.validateOrder,
-        );
-        const getMarkets = jest.mocked(
-          Engine.context.PerpsController.getMarkets,
-        );
-        const previousGetMarkets = getMarkets.getMockImplementation();
-        getMarkets.mockResolvedValue([
-          {
-            ...crossMarginMarketInfo,
-            name: 'ENA',
-            maxLeverage: 10,
-            szDecimals: 0,
-          },
-        ]);
-        validateOrder.mockClear();
-        const { stream } = renderPerpsOrderView({
-          overrides: eligibleOverrides,
-          initialParams: {
-            asset: 'ENA',
-            direction,
-            amount: '100',
-            leverage: 5,
-            defaultSzDecimals: 0,
-            defaultMaxLeverage: 10,
-          },
-          streamOverrides: {
-            account,
-            positions: [],
-            orders: [],
-            marketData: [
-              createEthMarketForViews({
-                symbol: 'ENA',
-                name: 'Ethena',
-                maxLeverage: '10x',
-                price: '$0.0988',
-              }),
-            ],
-          },
-        });
-
-        try {
-          await waitForDeferredOrderData();
-          act(() => {
-            stream.emitPrices({
-              ENA: {
-                symbol: 'ENA',
-                price: enaMid,
-                markPrice: enaMid,
-                percentChange24h: '1',
-                timestamp: Date.now(),
-                isTradable: true,
-              },
-            });
-          });
-
-          fireEvent.press(
-            screen.getByTestId(PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON),
-          );
-          await act(async () => {
-            fireEvent.press(
-              await screen.findByTestId(
-                PerpsOrderTypeBottomSheetSelectorsIDs.LIMIT_OPTION,
-              ),
-            );
-          });
-          for (const key of limitPrice) {
-            fireEvent.press(await screen.findByTestId(keypadKeys[key]));
-          }
-          fireEvent.press(
-            screen.getByTestId(
-              PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
-            ),
-          );
-          expect(
-            await screen.findByTestId(
-              PerpsOrderViewSelectorsIDs.LIMIT_PRICE_ROW,
-            ),
-          ).toBeOnTheScreen();
-
-          await waitForEnabledPlaceOrderButton();
-          await act(async () => {
-            fireEvent.press(
-              screen.getByTestId(PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON),
-            );
-          });
-
-          await waitFor(() =>
-            expect(placeOrder).toHaveBeenCalledWith(
-              expect.objectContaining({
-                symbol: 'ENA',
-                isBuy: direction === 'long',
-                orderType: 'limit',
-                price: limitPrice,
-              }),
-            ),
-          );
-          expect(validateOrder).toHaveBeenCalledWith(
-            expect.objectContaining({
-              symbol: 'ENA',
-              orderType: 'limit',
-              price: limitPrice,
-            }),
-          );
-        } finally {
-          if (previousGetMarkets) {
-            getMarkets.mockImplementation(previousGetMarkets);
-          }
-        }
       },
     );
   });
@@ -3158,7 +1798,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '120',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account,
@@ -3240,7 +1879,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '0',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account,
@@ -3296,7 +1934,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount,
           leverage: 4,
-          useBottomSheet: true,
           defaultSzDecimals: szDecimals,
         },
         streamOverrides: {
@@ -3362,63 +1999,6 @@ describe('PerpsOrderView', () => {
       } finally {
         unwire();
       }
-    });
-
-    it('reports usd on the full-screen form when coin is saved', async () => {
-      const events: { name: string; properties: Record<string, unknown> }[] =
-        [];
-      const trackEventSpy = jest
-        .spyOn(analytics, 'trackEvent')
-        .mockImplementation((event) => {
-          events.push({
-            name: event.name,
-            properties: event.properties as Record<string, unknown>,
-          });
-        });
-
-      const { stream } = renderPerpsOrderView({
-        overrides: {
-          ...eligibleOverrides,
-          ...savedCoinSettings,
-        },
-        initialParams: {
-          asset: 'ETH',
-          direction: 'long',
-          amount: '120',
-          leverage: 4,
-        },
-        streamOverrides: {
-          account,
-          positions: [],
-          orders: [],
-          marketData: [ethMarket],
-        },
-      });
-
-      await waitForDeferredOrderData();
-      emitEthPrice(stream);
-
-      fireEvent.press(await waitForEnabledPlaceOrderButton());
-
-      await waitFor(() => {
-        const placeOrders = sizeUnitEvents(
-          events,
-          MetaMetricsEvents.PERPS_UI_INTERACTION.category,
-        ).filter(
-          (event) =>
-            event.properties[PERPS_EVENT_PROPERTY.BUTTON_CLICKED] ===
-            PERPS_EVENT_VALUE.BUTTON_CLICKED.PLACE_ORDER,
-        );
-        expect(placeOrders).toEqual([
-          expect.objectContaining({
-            properties: expect.objectContaining({
-              [PERPS_ANALYTICS_SIZE_UNIT]: 'usd',
-            }),
-          }),
-        ]);
-      });
-
-      trackEventSpy.mockRestore();
     });
   });
 
@@ -3661,7 +2241,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '120',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           positions: [],

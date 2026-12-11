@@ -22,6 +22,8 @@ export const HomepageBalanceBreakdownTestIds = {
     `homepage-balance-breakdown-error-sheet-gesture-root-${key}`,
   ERROR_SHEET_DESCRIPTION: (key: SliceKey) =>
     `homepage-balance-breakdown-error-sheet-description-${key}`,
+  REWARDS_ROW: 'homepage-balance-breakdown-row-rewards',
+  REWARDS_VALUE: 'homepage-balance-breakdown-value-rewards',
   MONEY_BUY: 'homepage-balance-breakdown-money-buy',
   SKELETON: (key: SliceKey) => `homepage-balance-breakdown-skeleton-${key}`,
   APY: 'homepage-balance-breakdown-money-apy',

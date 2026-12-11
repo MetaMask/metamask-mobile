@@ -1,6 +1,11 @@
 import '../../../../../../tests/component-view/mocks';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  Messenger,
+  MOCK_ANY_NAMESPACE,
+  type MockAnyNamespace,
+} from '@metamask/messenger';
 import { providerErrors } from '@metamask/rpc-errors';
 import {
   TransactionStatus,
@@ -21,6 +26,7 @@ import {
   messengerCall,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
+  routeControllerMessengerEventsTo,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
@@ -1431,6 +1437,163 @@ describe('PredictDepositScreen', () => {
     expect(
       view.getByText(strings('predict_next.deposit.processing_title')),
     ).toHaveProp('accessibilityRole', 'header');
+  });
+
+  describe('processing follows the submitted deposit', () => {
+    let rootMessenger: Messenger<MockAnyNamespace, never, never>;
+    let restoreControllerEvents: (() => void) | undefined;
+
+    /** A deposit in a final status, which needs nothing more from the app. */
+    const resolved = (
+      status: PredictDepositOperation['status'],
+      overrides: Partial<PredictDepositOperation> = {},
+    ): PredictDepositOperation => ({
+      ...makeDeposit({ status }),
+      next: null,
+      ...overrides,
+    });
+
+    const publishReported = (
+      deposit: PredictDepositOperation,
+      venueId: string = KALSHI_VENUE_ID,
+    ): void => {
+      act(() => {
+        (
+          rootMessenger as unknown as {
+            publish: (name: string, data: unknown) => void;
+          }
+        ).publish('PredictFundingService:depositStatusReported', {
+          venueId,
+          deposit,
+        });
+      });
+    };
+
+    /** Submits $25.00 through the production wallet path and waits for processing. */
+    const submitDeposit = async (): Promise<
+      ReturnType<typeof renderPredictDepositScreen>
+    > => {
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+        'PredictFundingService:reportDepositTransfer': async () =>
+          makeDeposit({ status: 'processing' }),
+      });
+      mockWallet(async () => TX_HASH);
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.PROCESSING)).toBeOnTheScreen(),
+      );
+      return view;
+    };
+
+    beforeEach(() => {
+      rootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
+      restoreControllerEvents = routeControllerMessengerEventsTo(rootMessenger);
+    });
+
+    afterEach(() => {
+      restoreControllerEvents?.();
+      restoreControllerEvents = undefined;
+    });
+
+    it('shows ready to trade with the amount when the deposit completes', async () => {
+      const view = await submitDeposit();
+
+      publishReported(resolved('completed'));
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.COMPLETED)).toBeOnTheScreen(),
+      );
+      expect(
+        view.getByText(strings('predict.deposit.ready_to_trade')),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByText(
+          strings('predict.deposit.account_ready_description', {
+            amount: '$25.00',
+          }),
+        ),
+      ).toBeOnTheScreen();
+      expect(view.queryByTestId(TestIds.PROCESSING)).not.toBeOnTheScreen();
+    });
+
+    it('shows the support reference under review, copies it and announces it', async () => {
+      const view = await submitDeposit();
+
+      publishReported({
+        ...makeDeposit({ status: 'under_review' }),
+        next: { kind: 'review', supportReference: 'REF-12345' },
+      });
+
+      const review = await view.findByTestId(TestIds.UNDER_REVIEW);
+      expect(review).toHaveTextContent(/REF-12345/u);
+      expect(announceForAccessibility).toHaveBeenCalledWith(
+        strings('predict_next.deposit.status.under_review', {
+          reference: 'REF-12345',
+        }),
+      );
+      fireEvent.press(view.getByTestId(TestIds.UNDER_REVIEW_COPY));
+      expect(Clipboard.setString).toHaveBeenCalledWith('REF-12345');
+      expect(announceForAccessibility).toHaveBeenCalledWith(
+        strings('predict_next.deposit.status.reference_copied'),
+      );
+    });
+
+    it('shows the failure when the deposit fails and announces it', async () => {
+      const view = await submitDeposit();
+
+      publishReported(resolved('failed'));
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.FAILED)).toBeOnTheScreen(),
+      );
+      expect(
+        view.getByText(strings('predict_next.deposit.failed')),
+      ).toBeOnTheScreen();
+      expect(announceForAccessibility).toHaveBeenCalledWith(
+        strings('predict_next.deposit.failed'),
+      );
+    });
+
+    it('shows the cancellation when the deposit is cancelled', async () => {
+      const view = await submitDeposit();
+
+      publishReported(resolved('cancelled'));
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.CANCELLED)).toBeOnTheScreen(),
+      );
+      expect(
+        view.getByText(strings('predict_next.deposit.status.cancelled')),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the waiting view when another operation reports a status', async () => {
+      const view = await submitDeposit();
+
+      publishReported({
+        ...resolved('completed'),
+        operationId: 'op-2' as PredictEntityId,
+      });
+
+      expect(view.getByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
+      expect(view.queryByTestId(TestIds.COMPLETED)).not.toBeOnTheScreen();
+    });
+
+    it('still closes the screen with Done from a final status', async () => {
+      const view = await submitDeposit();
+      publishReported(resolved('completed'));
+
+      fireEvent.press(await view.findByTestId(TestIds.DONE));
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(getRouteProbeTestId(PredictNextRoutes.HOME)),
+        ).toBeOnTheScreen(),
+      );
+    });
   });
 
   it('reconciles a lost transfer report on re-entry and Continue without sending a second wallet transfer', async () => {

@@ -35,8 +35,19 @@ import {
   REACTION_EMOJI_BURST_PARTICLE_TEST_ID,
   REACTION_EMOJI_BURST_TEST_ID,
 } from './ReactionEmojiBurst';
+import { shareSocialPost } from '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink';
 
 jest.mock('../../../../util/haptics');
+
+jest.mock(
+  '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink',
+  () => ({
+    ...jest.requireActual(
+      '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink',
+    ),
+    shareSocialPost: jest.fn().mockResolvedValue(true),
+  }),
+);
 
 jest.mock('../../../../util/deviceCapability', () => ({
   ...jest.requireActual('../../../../util/deviceCapability'),
@@ -227,6 +238,7 @@ const renderShell = (
     onCopyTrade?: (item: SocialV1FeedPost['item'], commentId?: string) => void;
     onPositionPress?: (post: SocialV1FeedPost) => void;
     showCopyTrade?: boolean;
+    allowShare?: boolean;
     gifVisible?: boolean;
     /** `null` renders with no surface provider, so invented values stay hidden. */
     showMockedFields?: boolean | null;
@@ -255,6 +267,7 @@ const renderShell = (
         onPositionPress={options?.onPositionPress}
         onCopyTrade={options?.onCopyTrade}
         showCopyTrade={options?.showCopyTrade}
+        allowShare={options?.allowShare}
         gifVisible={options?.gifVisible}
       />
     );
@@ -1052,6 +1065,56 @@ describe('SocialFeedPostShell', () => {
     ).toBe('https://cdn.test/alice.png');
   });
 
+  describe('inline share', () => {
+    const shareTestId = `${SocialFeedPostShellSelectorsIDs.SHARE}-post-1`;
+    const copiesTestId = `${SocialFeedPostShellSelectorsIDs.COPIES}-post-1`;
+
+    beforeEach(() => {
+      jest.mocked(shareSocialPost).mockClear();
+    });
+
+    it('shows Share beside the copies count on a published post', () => {
+      renderShell(basePost({ copyCount: 3 }));
+
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+      expect(screen.getByTestId(copiesTestId)).toHaveTextContent('3');
+    });
+
+    it('shows Share when the API sent no copy count', () => {
+      renderShell(basePost());
+
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
+    it('hides Share on a pending post', () => {
+      renderShell(basePost({ isPending: true }));
+
+      expect(screen.queryByTestId(shareTestId)).toBeNull();
+    });
+
+    it('hides Share when the feed does not allow sharing', () => {
+      renderShell(basePost(), { allowShare: false });
+
+      expect(screen.queryByTestId(shareTestId)).toBeNull();
+    });
+
+    it('shares the post when Share is pressed', async () => {
+      renderShell(basePost());
+
+      fireEvent.press(screen.getByTestId(shareTestId));
+
+      await waitFor(() => {
+        expect(shareSocialPost).toHaveBeenCalledWith(
+          'comment-1',
+          expect.any(String),
+          expect.any(Function),
+          expect.anything(),
+          expect.any(Function),
+        );
+      });
+    });
+  });
+
   describe('author identity press', () => {
     it('calls onAuthorPress when the identity is pressed', () => {
       const onAuthorPress = jest.fn();
@@ -1259,7 +1322,6 @@ describe('SocialFeedPostShell', () => {
             screen: Routes.PERPS.ORDER_REDIRECT,
             params: expect.objectContaining({
               source: 'trader_feed',
-              useBottomSheet: true,
               stayOnCurrentScreen: true,
               copyTradeOrigin: {
                 commentId: 'comment-1',
@@ -1288,7 +1350,6 @@ describe('SocialFeedPostShell', () => {
             asset: 'BTC',
             leverage: 40,
             source: 'trader_feed',
-            useBottomSheet: true,
             stayOnCurrentScreen: true,
             isCopyTrade: true,
             copyTradeOrigin: {
