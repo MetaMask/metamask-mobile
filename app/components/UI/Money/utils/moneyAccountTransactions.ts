@@ -757,6 +757,36 @@ async function readVaultRedemptionHoldings({
   return { config, shares, rate, capacity };
 }
 
+function selectWithdrawalLegs(
+  amount: bigint,
+  baseHoldings: VaultRedemptionHoldings | undefined,
+  premiumHoldings: VaultRedemptionHoldings | undefined,
+): { holdings: VaultRedemptionHoldings; amount: bigint }[] | undefined {
+  if (baseHoldings && baseHoldings.capacity >= amount) {
+    return [{ holdings: baseHoldings, amount }];
+  }
+  if (premiumHoldings && premiumHoldings.capacity >= amount) {
+    return [{ holdings: premiumHoldings, amount }];
+  }
+  if (
+    baseHoldings &&
+    premiumHoldings &&
+    baseHoldings.capacity + premiumHoldings.capacity >= amount
+  ) {
+    const baseAmount = baseHoldings.capacity;
+    const premiumAmount = amount - baseAmount;
+    return [
+      ...(baseAmount > 0n
+        ? [{ holdings: baseHoldings, amount: baseAmount }]
+        : []),
+      ...(premiumAmount > 0n
+        ? [{ holdings: premiumHoldings, amount: premiumAmount }]
+        : []),
+    ];
+  }
+  return undefined;
+}
+
 /**
  * Builds a Money Account withdrawal batch across configured base and premium
  * vaults based on actual on-chain share holdings at a consistent block.
@@ -850,26 +880,8 @@ export async function buildMoneyAccountMultiVaultWithdrawBatch({
     read.status === 'fulfilled' ? read.value : undefined,
   );
 
-  const legs: { holdings: VaultRedemptionHoldings; amount: bigint }[] = [];
-
-  if (baseHoldings && baseHoldings.capacity >= amount) {
-    legs.push({ holdings: baseHoldings, amount });
-  } else if (premiumHoldings && premiumHoldings.capacity >= amount) {
-    legs.push({ holdings: premiumHoldings, amount });
-  } else if (
-    baseHoldings &&
-    premiumHoldings &&
-    baseHoldings.capacity + premiumHoldings.capacity >= amount
-  ) {
-    const baseAmount = baseHoldings.capacity;
-    const premiumAmount = amount - baseAmount;
-    if (baseAmount > 0n) {
-      legs.push({ holdings: baseHoldings, amount: baseAmount });
-    }
-    if (premiumAmount > 0n) {
-      legs.push({ holdings: premiumHoldings, amount: premiumAmount });
-    }
-  } else {
+  const legs = selectWithdrawalLegs(amount, baseHoldings, premiumHoldings);
+  if (!legs) {
     const failedRead = reads.find((read) => read.status === 'rejected');
     if (failedRead) throw failedRead.reason;
     throw new Error('Insufficient Money Account vault balance for withdrawal');
