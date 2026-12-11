@@ -56,11 +56,14 @@ jest.mock('../Engine', () => ({
         disconnectX: jest.fn(),
         state: { profile: { profileId: 'profile-1' } },
       },
+      AuthenticationController: {
+        getSessionProfile: jest.fn(),
+      },
     },
   },
 }));
 
-const { ProfileController } = Engine.context;
+const { ProfileController, AuthenticationController } = Engine.context;
 
 const AUTHORIZATION_URL = 'https://backend.example.com/x/authorize?state=xyz';
 const SESSION_STATE = 'session-state-1';
@@ -98,6 +101,9 @@ describe('XAuthService (app-relay flow)', () => {
     jest.clearAllMocks();
     Platform.OS = 'ios';
     ProfileController.state.profile.profileId = 'profile-1';
+    jest.mocked(AuthenticationController.getSessionProfile).mockResolvedValue({
+      canonicalProfileId: 'profile-1',
+    } as never);
     jest.mocked(ProfileController.getXAuthorizationUrl).mockResolvedValue({
       authorizationUrl: AUTHORIZATION_URL,
       state: SESSION_STATE,
@@ -843,7 +849,9 @@ describe('XAuthService (app-relay flow)', () => {
     });
 
     it('throws NotSignedIn when no profile id exists', async () => {
-      ProfileController.state.profile.profileId = '';
+      jest
+        .mocked(AuthenticationController.getSessionProfile)
+        .mockResolvedValue(null as never);
       await expect(disconnectXAccount()).rejects.toMatchObject({
         type: XAuthErrorType.NotSignedIn,
       });

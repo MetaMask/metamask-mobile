@@ -12,7 +12,7 @@
 import '../mocks';
 import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
@@ -535,6 +535,15 @@ export function renderSocialProfileOnboarding(
     trackSocialAnalytics?: boolean;
     /** Whether PNA25 is acknowledged. Defaults to `true`; `false` shows the sentence. */
     pna25Acknowledged?: boolean;
+    /**
+     * When true, renders an entry screen below the onboarding screen on the
+     * navigation stack, so `navigation.canGoBack()` returns true inside the
+     * onboarding. Required to test the `beforeRemove` path (swipe-to-dismiss
+     * and hardware-back dismissal) where React Navigation fires a GO_BACK
+     * action without a source, which `getOnboardingExitMethod` maps to
+     * SYSTEM_BACK and triggers the X-link cleanup.
+     */
+    withEntryRoute?: boolean;
   } = {},
 ) {
   let builder = createStateFixture()
@@ -642,6 +651,39 @@ export function renderSocialProfileOnboarding(
       },
     })
     .build();
+
+  if (options.withEntryRoute) {
+    // Render an entry screen first so the onboarding sits on top of the stack
+    // and navigation.canGoBack() returns true. Required for beforeRemove tests.
+    const ONBOARDING_ENTRY = `${Routes.SOCIAL.PROFILE_ONBOARDING}-entry-probe`;
+    const OnboardingEntry = () => {
+      const nav = useNavigation<AppNavigationProp>();
+      useEffect(() => {
+        nav.dispatch(
+          // oxlint-disable-next-line typescript/no-deprecated -- CommonActions.navigate overload is deprecated in newer RN types but no non-deprecated alternative exists for action creators
+          CommonActions.navigate({
+            name: Routes.SOCIAL.PROFILE_ONBOARDING,
+            params: options.initialParams ?? {},
+          }),
+        );
+      }, [nav]);
+      return <Text testID={getRouteProbeTestId(ONBOARDING_ENTRY)} />;
+    };
+    return renderScreenWithRoutes(
+      OnboardingEntry,
+      { name: ONBOARDING_ENTRY },
+      [
+        {
+          name: Routes.SOCIAL.PROFILE_ONBOARDING,
+          Component:
+            // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- required on Linux where TS infers a narrower type
+            SocialProfileOnboardingView as unknown as React.ComponentType<object>,
+        },
+        ...extraRoutes,
+      ],
+      { state },
+    );
+  }
 
   return renderScreenWithRoutes(
     SocialProfileOnboardingView,

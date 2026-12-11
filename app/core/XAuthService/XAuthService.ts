@@ -11,6 +11,7 @@ import {
   openWebviewAuthSession,
   WebviewAuthMountTimeoutError,
 } from '../../util/webviewAuthSession';
+import { getSocialProfileId } from '../../util/social/getSocialProfileId';
 import { XAuthError, XAuthErrorType } from './XAuthError';
 import { X_REDIRECT_URI } from './XAuthConfig';
 
@@ -501,7 +502,15 @@ export async function fetchAndUpdateXAccount(): Promise<XProfile> {
 
 /** Disconnects the X account linked to the current profile. */
 export async function disconnectXAccount(): Promise<void> {
-  const profileId = requireProfileId();
+  // getSocialProfileId reads the canonicalProfileId from the auth session, so
+  // it works even before a social profile has been created (the orphan case).
+  const profileId = await getSocialProfileId();
+  if (!profileId) {
+    throw new XAuthError(
+      XAuthErrorType.NotSignedIn,
+      'No MetaMask profile exists yet',
+    );
+  }
   try {
     await Engine.context.ProfileController.disconnectX(profileId);
   } catch (error) {

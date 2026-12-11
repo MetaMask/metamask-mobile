@@ -20,7 +20,13 @@ import {
   within,
 } from '@testing-library/react-native';
 import React from 'react';
-import { AccessibilityInfo, Linking, StyleSheet, Text } from 'react-native';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Linking,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import { AccountCellIds } from '../../../../component-library/components-temp/MultichainAccounts/AccountCell/AccountCell.testIds';
 import Routes from '../../../../constants/navigation/Routes';
@@ -605,6 +611,7 @@ describe('SocialProfileOnboardingView', () => {
       .mocked(Engine.context.ProfileController.getXAuthorizationUrl)
       .mockClear();
     jest.mocked(Engine.context.ProfileController.connectX).mockClear();
+    jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
     restoreProfileControllerMocks();
   });
 
@@ -4659,6 +4666,244 @@ describe('SocialProfileOnboardingView', () => {
       );
 
       expect(Engine.context.ProfileController.connectX).not.toHaveBeenCalled();
+    });
+
+    describe('disconnect X on onboarding exit', () => {
+      it('calls disconnectX when X is connected and the user closes without creating a profile', async () => {
+        signIn();
+        await renderFromSheet('x');
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('does not call disconnectX when the profile was created before closing', async () => {
+        // The contextual-sheet beforeEach resets social terms; accept them so
+        // the regular onboarding flow can reach X_IDENTITY_STEP.
+        await acceptSocialTerms();
+        signIn();
+        await renderOnboarding();
+
+        // X_IDENTITY → (CONTINUE) → account → (CONTINUE) → ready step
+        // where runSync calls createProfile and sets profileCreatedRef.current.
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONNECT_X_BUTTON,
+          ),
+        );
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+          ),
+        );
+        // Account step — press Continue to reach the ready step.
+        await screen.findByText('Account 1');
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+          ),
+        );
+        // letsGoDisabled() becomes false once publishCreatedProfile sets
+        // profileCreated state, meaning profileCreatedRef.current is true.
+        await waitFor(() => expect(letsGoDisabled()).toBe(false));
+
+        jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        // disconnectXAccount awaits getSocialProfileId before calling
+        // disconnectX, so flush pending promises to let any queued microtask
+        // run before asserting the absence.
+        await act(async () => {
+          await new Promise(setImmediate);
+        });
+        expect(
+          Engine.context.ProfileController.disconnectX,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('does not call disconnectX when the user closes without connecting X', async () => {
+        signIn();
+        await renderFromSheet('manual');
+        await waitFor(() => expect(continueDisabled()).toBe(false));
+
+        jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        // disconnectXAccount awaits getSocialProfileId before calling
+        // disconnectX, so flush pending promises to let any queued microtask
+        // run before asserting the absence.
+        await act(async () => {
+          await new Promise(setImmediate);
+        });
+        expect(
+          Engine.context.ProfileController.disconnectX,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('calls disconnectX when X is connected and the user goes back to the gate sheet', async () => {
+        signIn();
+        await renderFromSheet('x');
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        // pressBack in the contextual-sheet flow with step=x-identity calls
+        // handleBack → reopenGateSheet, which cleans up the X link.
+        pressBack();
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('calls disconnectX when X is connected and the user goes back to the manual form', async () => {
+        // skip-intro (Treatment) variant without gate-sheet entry: handleBack
+        // from x-identity calls startManualOnboarding and cleans up X first.
+        await acceptSocialTerms();
+        signIn();
+        renderSocialProfileOnboarding([], {
+          variant: SocialOnboardingVariant.Treatment,
+        });
+        // Wait for the username step to be fully interactive (username check
+        // resolved, continue button enabled) before pressing USE_X_PROFILE_BUTTON.
+        // Mirrors renderNoIntro() which uses the same waitFor gate.
+        await waitFor(() => expect(continueDisabled()).toBe(false));
+
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        pressBack();
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('calls disconnectX when X is connected and the user dismisses via system back', async () => {
+        // Covers the beforeRemove listener path: swipe-to-dismiss (iOS) and
+        // hardware back (Android) fire GO_BACK without a source, which
+        // getOnboardingExitMethod maps to SYSTEM_BACK and triggers cleanup.
+        // withEntryRoute puts the onboarding on top of an entry screen so
+        // canGoBack() returns true and the BackHandler listener calls goBack().
+        const hardwareBack = jest.spyOn(BackHandler, 'addEventListener');
+
+        await acceptSocialTerms();
+        signIn();
+        renderSocialProfileOnboarding([], {
+          variant: SocialOnboardingVariant.Treatment,
+          withEntryRoute: true,
+        });
+        await waitFor(() => expect(continueDisabled()).toBe(false));
+
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        // Call the BackHandler listener React Navigation registered via
+        // useBackButton. It calls navigation.goBack() on the container ref
+        // (no source injected), which fires beforeRemove with GO_BACK and
+        // source=undefined — the path getOnboardingExitMethod recognises.
+        const backListener = hardwareBack.mock.calls
+          .filter(([event]) => event === 'hardwareBackPress')
+          .at(-1)?.[1] as (() => boolean | null | undefined) | undefined;
+        act(() => {
+          backListener?.();
+        });
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('calls disconnectX when connectX resolves after the sheet is closed', async () => {
+        // Covers the race: user closes while ProfileController.connectX is
+        // in-flight, the abort signal fires, but the backend request completes
+        // anyway — leaving an orphaned x_profiles row. The post-abort branch
+        // must fire disconnectXAccount to clean it up.
+        signIn();
+
+        type ConnectXResult = Awaited<
+          ReturnType<typeof Engine.context.ProfileController.connectX>
+        >;
+        let resolveConnectX!: (value: ConnectXResult) => void;
+        jest
+          .mocked(Engine.context.ProfileController.connectX)
+          .mockReturnValueOnce(
+            new Promise<ConnectXResult>((resolve) => {
+              resolveConnectX = resolve;
+            }),
+          );
+
+        await renderFromSheet('x');
+        // Wait for the existing-profile check to settle and beginConnectX to
+        // fire, without waiting for connectX itself (which is deferred).
+        await waitFor(() =>
+          expect(
+            Engine.context.ProfileController.connectX,
+          ).toHaveBeenCalledTimes(1),
+        );
+
+        // Close the sheet while connectX is still in-flight — aborts the signal.
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        // Resolve connectX post-abort (backend link completed after cancellation).
+        await act(async () => {
+          resolveConnectX({
+            xUserId: 'x-user-1',
+            xProfileUrl: 'https://x.com/degangirl',
+            username: 'degangirl',
+            displayName: 'Degan Giri',
+            avatarUrl:
+              'https://pbs.twimg.com/profile_images/2079082606717779969/DcvmQxfE_400x400.jpg',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          });
+        });
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
     });
   });
 });

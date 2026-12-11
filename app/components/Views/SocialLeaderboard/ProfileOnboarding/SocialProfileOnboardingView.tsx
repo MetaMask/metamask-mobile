@@ -64,6 +64,7 @@ import { useABTest } from '../../../../hooks/useABTest';
 import socialTermsOfUseContent from '../../../../util/termsOfUse/socialTermsOfUseContent';
 import {
   connectX,
+  disconnectXAccount,
   XAuthError,
   XAuthErrorType,
 } from '../../../../core/XAuthService';
@@ -756,6 +757,8 @@ const SocialProfileOnboardingView: React.FC = () => {
   const usernameCheckId = useRef(0);
   const usernameCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const profileCreatedRef = useRef(false);
+  /** True once connectX resolves; cleared on disconnect or profile creation. */
+  const xLinkedRef = useRef(false);
   /** Fingerprint of the profile already stored on the server. */
   const serverProfileFingerprintRef = useRef<string | null>(null);
   /** Last ineligible draft fingerprint that already emitted a failed claim. */
@@ -763,6 +766,7 @@ const SocialProfileOnboardingView: React.FC = () => {
   /** The account step already reported its selected account to analytics. */
   const linkedAccountSelectionTrackedRef = useRef(false);
   const syncPromiseRef = useRef<Promise<void> | null>(null);
+  const pendingDisconnectRef = useRef<Promise<void> | null>(null);
   const startSyncRef = useRef<() => Promise<void>>(async () => undefined);
   const connectAbortRef = useRef<AbortController | null>(null);
   const draftRef = useRef(draft);
@@ -926,6 +930,12 @@ const SocialProfileOnboardingView: React.FC = () => {
       outcome: Outcome.DISMISSED,
       dismiss_method: DismissMethod.CLOSE_BUTTON,
     });
+    // If X was connected but the profile was never submitted, clean up the
+    // orphaned x_profiles row so the user can re-link on a future onboarding.
+    if (xLinkedRef.current && !profileCreatedRef.current) {
+      xLinkedRef.current = false;
+      disconnectXAccount().catch(() => undefined);
+    }
     navigation.goBack();
   }, [cancelConnectX, navigation, trackInteraction]);
 
@@ -949,6 +959,12 @@ const SocialProfileOnboardingView: React.FC = () => {
           outcome: Outcome.DISMISSED,
           dismiss_method: dismissMethod,
         });
+        // If X was connected but the profile was never submitted, clean up the
+        // orphaned x_profiles row so the user can re-link on a future onboarding.
+        if (xLinkedRef.current && !profileCreatedRef.current) {
+          xLinkedRef.current = false;
+          disconnectXAccount().catch(() => undefined);
+        }
       }),
     [navigation],
   );
@@ -960,6 +976,12 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     cancelConnectX();
     setIsConnectingX(false);
+    // If X was connected but the profile was never submitted, clean up before
+    // returning to the sheet so the user can re-link on a future attempt.
+    if (xLinkedRef.current && !profileCreatedRef.current) {
+      xLinkedRef.current = false;
+      disconnectXAccount().catch(() => undefined);
+    }
     // Not a dismissal, and the tapped action stays held for the sheet.
     exitTrackedRef.current = true;
     resumedTappedActionRef.current = true;
@@ -983,6 +1005,14 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     if (skipIntro && stepRef.current === 'x-identity') {
       // Back from the X identity returns to the manual form, not an intro.
+      // Clean up the X link before switching paths: startManualOnboarding
+      // clears draft.path so the later close/swipe-back check would miss it.
+      if (xLinkedRef.current && !profileCreatedRef.current) {
+        xLinkedRef.current = false;
+        pendingDisconnectRef.current = disconnectXAccount().catch(
+          () => undefined,
+        );
+      }
       setUsernameClaimError(null);
       setDraft((current) => startManualOnboarding(current));
     }
@@ -1184,6 +1214,13 @@ const SocialProfileOnboardingView: React.FC = () => {
     setConnectXError(null);
     setIsConnectingX(true);
     const connect = async () => {
+      if (pendingDisconnectRef.current) {
+        await pendingDisconnectRef.current;
+        pendingDisconnectRef.current = null;
+      }
+      if (controller.signal.aborted) {
+        return;
+      }
       try {
         const xProfile = await connectX({ signal: controller.signal });
         if (controller.signal.aborted) {
@@ -1201,15 +1238,23 @@ const SocialProfileOnboardingView: React.FC = () => {
             avatarUrl: xProfile.avatarUrl || null,
           }),
         );
+        xLinkedRef.current = true;
         setStep('x-identity');
       } catch (error) {
         if (controller.signal.aborted) {
+          // If the backend linked before the abort was detected, an x_profiles
+          // row exists but xLinkedRef is still false so the close-path cleanup
+          // won't run. A spurious disconnect when nothing was linked is safe —
+          // the 404 is swallowed by .catch.
+          pendingDisconnectRef.current = disconnectXAccount().catch(
+            () => undefined,
+          );
           return;
         }
-        if (
+        const isUserCancelled =
           error instanceof XAuthError &&
-          error.type === XAuthErrorType.UserCancelled
-        ) {
+          error.type === XAuthErrorType.UserCancelled;
+        if (isUserCancelled) {
           trackInteraction(Interaction.X_SIGN_IN, {
             path: Path.X,
             outcome: Outcome.CANCELLED,
@@ -1692,6 +1737,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     const isFirstPublish = !profileCreatedRef.current;
     saveLocalSocialProfile(buildOnboardedSocialProfile(current));
     profileCreatedRef.current = true;
+    xLinkedRef.current = false;
     setProfileCreated(true);
     setIsSubmitting(false);
     if (isFirstPublish) {
