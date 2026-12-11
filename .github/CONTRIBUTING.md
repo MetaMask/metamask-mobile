@@ -53,7 +53,7 @@ The production build chain (`build.yml`, `setup-node-modules.yml`, `upload-to-te
 
 The scheduled arm64 E2E APK build (`build-android-arm64-scheduled.yml`) previously stayed on Cirrus for artifact-store parity, but now uses `inherit`. When resolved to Namespace, it dual-uploads the release APK to both GitHub Actions and Namespace artifact stores; on a `current` rollback it uploads to GitHub only. That keeps the local-repro `gh run download` path working while the build itself runs on Namespace. Appium jobs and fixture validation already follow the same resolution chain as the PR build jobs (converted in #35002).
 
-A few short GitHub-hosted jobs stay on `ubuntu-latest` on purpose and do not follow `NAMESPACE_RUNNER_LINUX`: `get-requirements.yml`, `native-build-fingerprint`, `prepare-e2e-timings`, and `cleanup-ci-js-deps`.
+Short jobs that read no Namespace cache or artifact stay on `ubuntu-latest` on purpose and do not follow `NAMESPACE_RUNNER_LINUX`. GitHub-hosted runners are free for this public repository. In `ci.yml` these are `native-build-fingerprint`, `check-diff`, `dedupe`, `git-safe-dependencies`, `lint-shards`, the `scripts` entries other than `lint:tsc`, `smart-e2e-contract-tests`, `dependency-audit`, `check-workflows`, `related-tests-shadow`, `smart-e2e-selection`, `prepare-e2e-timings`, `sonar-cloud-quality-gate-status`, `cleanup-ci-js-deps`, `check-all-jobs-pass`, and `log-merge-group-failure`; `get-requirements.yml` too. Jobs that share the Namespace cache volume or artifact store (`prepare-ci-js-deps` and the Jest shards, the bundle-size jobs, `merge-unit-and-component-view-tests`, `sonar-cloud`) must move together.
 
 #### Rolling back
 
