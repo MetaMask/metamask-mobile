@@ -563,6 +563,13 @@ describe('useResumePendingMasSeriesOptIn', () => {
     await runIdleFallback();
     expect(mockCall).toHaveBeenCalledTimes(1);
 
+    mockUseNetworkTier.mockReturnValue('NONE');
+    rerender();
+    mockUseNetworkTier.mockReturnValue('WIFI');
+    rerender();
+    await runIdleFallback();
+    expect(mockCall).toHaveBeenCalledTimes(1);
+
     mockPending = { ...mockPending, needsRetry: false };
     rerender();
     mockPending = { ...mockPending, needsRetry: true };
@@ -584,7 +591,7 @@ describe('useResumePendingMasSeriesOptIn', () => {
     ['SLOW_CELLULAR', 'OK'],
     ['WIFI', 'SLOW'],
   ] as const)(
-    'skips a queued retry when the connection changes to %s with %s latency',
+    'cancels the queued retry on %s with %s latency and retries after recovery',
     async (networkTier, latency) => {
       const mockRequestIdleCallback = jest.fn((_callback: () => void) => 3);
       idleHost.requestIdleCallback = mockRequestIdleCallback;
@@ -601,16 +608,37 @@ describe('useResumePendingMasSeriesOptIn', () => {
       expect(mockRequestIdleCallback).toHaveBeenCalledTimes(1);
       expect(idleHost.cancelIdleCallback).toHaveBeenCalledTimes(1);
       expect(mockEnsureBound).not.toHaveBeenCalled();
+
+      mockUseNetworkTier.mockReturnValue('WIFI');
+      mockUseNetworkLatency.mockReturnValue('OK');
+      rerender();
+      expect(mockRequestIdleCallback).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        mockRequestIdleCallback.mock.calls[0][0]();
+      });
+      expect(mockEnsureBound).not.toHaveBeenCalled();
+
+      await act(async () => {
+        mockRequestIdleCallback.mock.calls[1][0]();
+      });
+      expect(mockEnsureBound).toHaveBeenCalledTimes(1);
     },
   );
 
-  it('does not resume while the transport is offline', () => {
+  it('resumes when a visit that starts offline regains connectivity', async () => {
     mockUseNetworkTier.mockReturnValue('NONE');
     mockPending = { needsRetry: true, subscriptionId: 'sub-1' };
 
-    renderHook(() => useResumePendingMasSeriesOptIn());
+    const { rerender } = renderHook(() => useResumePendingMasSeriesOptIn());
 
     expect(mockEnsureBound).not.toHaveBeenCalled();
+
+    await act(async () => {
+      mockUseNetworkTier.mockReturnValue('WIFI');
+      rerender();
+    });
+
+    expect(mockEnsureBound).toHaveBeenCalledTimes(1);
   });
 
   it('does not resume on slow cellular', () => {

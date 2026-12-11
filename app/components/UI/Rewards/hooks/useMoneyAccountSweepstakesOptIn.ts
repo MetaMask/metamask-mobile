@@ -295,10 +295,9 @@ export function useResumePendingMasSeriesOptIn(): void {
   const { ensureOptedIn } = useMoneyAccountSweepstakesOptIn();
   const ensureOptedInRef = useRef(ensureOptedIn);
   ensureOptedInRef.current = ensureOptedIn;
-  const networkTierRef = useRef(networkTier);
-  networkTierRef.current = networkTier;
-  const latencyRef = useRef(latency);
-  latencyRef.current = latency;
+  const retryAllowed = isOptionalRewardsRetryAllowed(networkTier, latency);
+  const retryAllowedRef = useRef(retryAllowed);
+  retryAllowedRef.current = retryAllowed;
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
   const attemptedThisFocus = useRef(false);
@@ -322,10 +321,7 @@ export function useResumePendingMasSeriesOptIn(): void {
       if (
         attemptedThisFocus.current ||
         !pendingRetrySubscriptionId ||
-        !isOptionalRewardsRetryAllowed(
-          networkTierRef.current,
-          latencyRef.current,
-        )
+        !retryAllowed
       ) {
         return undefined;
       }
@@ -335,10 +331,7 @@ export function useResumePendingMasSeriesOptIn(): void {
           attemptedThisFocus.current ||
           pendingRetrySubscriptionIdRef.current !==
             pendingRetrySubscriptionId ||
-          !isOptionalRewardsRetryAllowed(
-            networkTierRef.current,
-            latencyRef.current,
-          ) ||
+          !retryAllowedRef.current ||
           !navigationRef.current.isFocused()
         ) {
           return;
@@ -352,7 +345,7 @@ export function useResumePendingMasSeriesOptIn(): void {
       return () => {
         cancelIdle();
       };
-    }, [pendingRetrySubscriptionId]),
+    }, [pendingRetrySubscriptionId, retryAllowed]),
   );
 }
 
