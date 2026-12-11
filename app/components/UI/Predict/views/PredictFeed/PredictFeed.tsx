@@ -439,7 +439,7 @@ const PredictTabContent: React.FC<PredictTabContentProps> = ({
       onEndReached={handleEndReached}
       onEndReachedThreshold={0.7}
       ListFooterComponent={renderFooter}
-      scrollEventThrottle={50}
+      scrollEventThrottle={16}
       contentContainerStyle={contentContainerStyle}
       showsVerticalScrollIndicator={false}
       removeClippedSubviews

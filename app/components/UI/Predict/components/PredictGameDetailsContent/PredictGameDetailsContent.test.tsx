@@ -537,11 +537,14 @@ describe('PredictGameDetailsContent', () => {
           .refreshControl;
       await waitFor(() => expect(getControl()?.props.enabled).toBe(true));
 
-      await act(async () => {
+      act(() => {
         getControl().props.onRefresh();
       });
 
-      expect(mockOnRefresh).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(mockOnRefresh).toHaveBeenCalledTimes(1);
+        expect(getControl().props.refreshing).toBe(false);
+      });
     });
   });
 

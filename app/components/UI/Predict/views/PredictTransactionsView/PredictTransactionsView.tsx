@@ -509,18 +509,25 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   const hasFooterError =
     Boolean(error) && hasContentSections && (!hasActivityItems || hasNextPage);
 
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
+  const refreshAll = useCallback(async () => {
     await Promise.allSettled([
       (async () => refetchActivity())(),
       (async () => onClaimPendingPositionsRefresh?.())(),
     ]);
-    setIsRefreshing(false);
   }, [onClaimPendingPositionsRefresh, refetchActivity]);
 
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshAll();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refreshAll]);
+
   const handleRetry = useCallback(() => {
-    void handleRefresh();
-  }, [handleRefresh]);
+    void refreshAll();
+  }, [refreshAll]);
 
   const renderFooter = useCallback(() => {
     if (
@@ -597,7 +604,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
     ))
   ) : (
     <PullToRefresh
-      refreshing={isRefreshing || isRefetching}
+      refreshing={isRefreshing}
       onRefresh={handleRefresh}
       isActive={isVisible ?? true}
     >

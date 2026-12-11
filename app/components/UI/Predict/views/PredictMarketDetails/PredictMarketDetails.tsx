@@ -1,9 +1,4 @@
-import {
-  RouteProp,
-  useIsFocused,
-  useNavigation,
-  useRoute,
-} from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { InteractionManager } from 'react-native';
 import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
@@ -88,7 +83,6 @@ const getTabContentState = ({
 const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { openBuySheet, isBuySheetOpen } = usePredictPreviewSheet();
-  const isFocused = useIsFocused();
   const { claim, isClaimPending } = usePredictClaim();
   const route =
     useRoute<RouteProp<PredictNavigationParamList, 'PredictMarketDetails'>>();
@@ -562,7 +556,6 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
       <PullToRefreshScrollView
         refreshing={isRefreshing}
         onRefresh={handleRefresh}
-        isActive={isFocused}
         scrollViewProps={{
           testID: PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
           stickyHeaderIndices,

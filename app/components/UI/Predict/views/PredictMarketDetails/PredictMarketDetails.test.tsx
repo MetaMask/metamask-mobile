@@ -1167,12 +1167,14 @@ describe('PredictMarketDetails', () => {
       const getRefreshControl = () => getScrollView().props.refreshControl;
       expect(getRefreshControl().props.enabled).toBe(true);
 
-      await act(async () => {
+      act(() => {
         getRefreshControl().props.onRefresh();
       });
 
-      expect(refetchMarket).toHaveBeenCalledTimes(1);
-      expect(getRefreshControl().props.refreshing).toBe(false);
+      await waitFor(() => {
+        expect(refetchMarket).toHaveBeenCalledTimes(1);
+        expect(getRefreshControl().props.refreshing).toBe(false);
+      });
     });
   });
 

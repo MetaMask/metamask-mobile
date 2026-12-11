@@ -1024,11 +1024,14 @@ describe('PredictCryptoUpDownDetails', () => {
         onRefresh={onRefresh}
       />,
     );
-    await act(async () => {
+    act(() => {
       getControl().props.onRefresh();
     });
 
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+      expect(getControl().props.refreshing).toBe(false);
+    });
   });
 
   it('renders the target price summary above the chart', () => {
