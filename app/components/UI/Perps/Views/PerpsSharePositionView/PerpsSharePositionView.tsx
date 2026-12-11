@@ -43,7 +43,7 @@ const PerpsSharePositionView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { params } =
     useRoute<RouteProp<PerpsModalsNavigationParamList, 'PerpsSharePosition'>>();
-  const { position, marketPrice, socialPosition } = params;
+  const { position, marketPrice, socialPosition, source } = params;
   const sheetRef = useRef<BottomSheetRef>(null);
   const hasSelectedOptionRef = useRef(false);
   const { openComposer } = useOpenSocialPostComposer();
@@ -68,8 +68,9 @@ const PerpsSharePositionView = () => {
         direction === 'long'
           ? PERPS_EVENT_VALUE.DIRECTION.LONG
           : PERPS_EVENT_VALUE.DIRECTION.SHORT,
+      ...(source ? { [PERPS_EVENT_PROPERTY.SOURCE]: source } : {}),
     }),
-    [direction, position.symbol],
+    [direction, position.symbol, source],
   );
   const { track } = usePerpsEventTracking({
     eventName: MetaMetricsEvents.PERPS_UI_INTERACTION,
@@ -93,6 +94,7 @@ const PerpsSharePositionView = () => {
       socialPosition,
       symbol: position.symbol,
       direction,
+      source,
       track,
       openComposer,
     });
@@ -103,6 +105,7 @@ const PerpsSharePositionView = () => {
     openComposer,
     position.symbol,
     socialPosition,
+    source,
     track,
   ]);
 

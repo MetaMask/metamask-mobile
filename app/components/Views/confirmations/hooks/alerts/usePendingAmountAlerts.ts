@@ -4,6 +4,11 @@ import { useInsufficientPayTokenBalanceAlert } from './useInsufficientPayTokenBa
 import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
 import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
+import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
+import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
+import { usePredictDepositMinimumUsd } from '../../../../UI/PredictNext';
+import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { usePredictDepositMinimumAlert } from './usePredictDepositMinimumAlert';
 
 export function usePendingAmountAlerts({
   pendingFiatAmount,
@@ -22,19 +27,39 @@ export function usePendingAmountAlerts({
     pendingAmount: pendingFiatAmount,
   });
 
+  const lighterDepositMinimumAlert = useLighterDepositMinimumAlert({
+    pendingAmount: pendingFiatAmount,
+  });
+
+  const lighterWithdrawMinimumAlert = useLighterWithdrawMinimumAlert({
+    pendingAmount: pendingFiatAmount,
+  });
+
   const accountNoFundsAlert = useAccountNoFundsAlert();
+  const transactionMeta = useTransactionMetadataRequest();
+  const minimum = usePredictDepositMinimumUsd(transactionMeta);
+  const predictMinimumAlert = usePredictDepositMinimumAlert(
+    minimum,
+    pendingFiatAmount,
+  );
 
   return useMemo(
     () => [
       ...insufficientTokenFundsAlert,
       ...fiatBuyLimitAlert,
       ...depositLimitAlert,
+      ...lighterDepositMinimumAlert,
+      ...predictMinimumAlert,
+      ...lighterWithdrawMinimumAlert,
       ...accountNoFundsAlert,
     ],
     [
       insufficientTokenFundsAlert,
       fiatBuyLimitAlert,
       depositLimitAlert,
+      lighterDepositMinimumAlert,
+      predictMinimumAlert,
+      lighterWithdrawMinimumAlert,
       accountNoFundsAlert,
     ],
   );

@@ -1,30 +1,61 @@
 import { useCallback, useRef } from 'react';
 import { BigNumber } from 'bignumber.js';
 import { toHex } from '@metamask/controller-utils';
-import { updateEIP7702BatchData } from '@metamask/transaction-controller';
+import {
+  TransactionType,
+  hasTransactionType,
+  updateEIP7702BatchData,
+} from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import Engine from '../../../../../core/Engine';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
+import { LIGHTER_WITHDRAW_FEE } from '../../constants/perps';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
+import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
+import { useTokenDecimals } from '../tokens/useTokenDecimals';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
 import { useTransactionPayRequiredTokens } from './useTransactionPayData';
+import { useTransactionPayToken } from './useTransactionPayToken';
 
 export function useUpdateTransactionPayAmount() {
   const transactionMeta = useTransactionMetadataRequest();
   const { updateTokenAmount } = useUpdateTokenAmount();
   const requiredTokens = useTransactionPayRequiredTokens();
+  const requiredAssetDecimals = useTokenDecimals(
+    transactionMeta?.requiredAssets?.[0]?.address,
+    transactionMeta?.chainId,
+  );
   const accountOverride = useTransactionAccountOverride();
+  const { payToken } = useTransactionPayToken();
   const latestAmountRef = useRef<string | undefined>(undefined);
 
-  const decimals = requiredTokens?.[0]?.decimals;
+  const decimals = requiredTokens?.[0]?.decimals ?? requiredAssetDecimals;
+  const isPaidFromLighterBalance =
+    getPerpsBalanceProvider(payToken?.assetId) === 'lighter';
 
   const updateTransactionPayAmount = useCallback(
-    async (amountHuman: string): Promise<boolean> => {
+    async (enteredAmountHuman: string): Promise<boolean> => {
       if (!transactionMeta) {
         return false;
       }
+
+      // Lighter charges a flat fee when funds leave it, on a withdraw or a
+      // Perps deposit paid from the Lighter balance, which Pay adds on top of
+      // the transaction amount. Commit the amount net of that fee so the total
+      // matches what the user entered. Only the committed amount is reduced,
+      // the amount shown to the user is not.
+      const isLighterOutflow =
+        hasTransactionType(transactionMeta, [
+          TransactionType.perpsLighterWithdraw,
+        ]) ||
+        (isPaidFromLighterBalance &&
+          hasTransactionType(transactionMeta, [TransactionType.perpsDeposit]));
+
+      const amountHuman = isLighterOutflow
+        ? subtractLighterWithdrawFee(enteredAmountHuman)
+        : enteredAmountHuman;
 
       latestAmountRef.current = amountHuman;
 
@@ -65,7 +96,13 @@ export function useUpdateTransactionPayAmount() {
 
       return true;
     },
-    [accountOverride, decimals, transactionMeta, updateTokenAmount],
+    [
+      accountOverride,
+      decimals,
+      isPaidFromLighterBalance,
+      transactionMeta,
+      updateTokenAmount,
+    ],
   );
 
   return {
@@ -154,6 +191,14 @@ function commitPayAmountUpdate({
       }
     },
   });
+}
+
+function subtractLighterWithdrawFee(amountHuman: string): string {
+  const amount = new BigNumber(amountHuman || '0').minus(LIGHTER_WITHDRAW_FEE);
+
+  return amount.isFinite() && amount.isGreaterThan(0)
+    ? amount.toString(10)
+    : '0';
 }
 
 function getRequiredAssetAmount(

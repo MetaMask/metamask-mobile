@@ -11,7 +11,10 @@ import {
   clearAllSessionDepositTransfers,
   recordSessionDepositTransfer,
 } from '../../../funding';
-import { makeDepositTransferTx } from '../../../funding/deposit/testUtils';
+import {
+  makeDepositTransferTx,
+  makePayRouteTxs,
+} from '../../../funding/deposit/testUtils';
 import { encodeUsdcTransfer } from '../../../funding/deposit/usdcTransfer';
 import type {
   PredictAmount,
@@ -101,6 +104,11 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
+const makeDispatchedPayRoute = () =>
+  makePayRouteTxs(makeDeposit(), {
+    parent: { txParams: makeTx().txParams },
+  });
+
 const TEST_STATE = {
   engine: {
     backgroundState,
@@ -119,8 +127,47 @@ describe('useDepositFlow', () => {
     Engine.context.TransactionController.state.transactions = [];
   });
 
+  describe('cancelOpenDeposit', () => {
+    it('cancels on the backend even without a Funding Wallet', async () => {
+      const deposit = makeDeposit();
+      jest.mocked(Engine.controllerMessenger.call).mockImplementation((async (
+        action: string,
+      ) => {
+        if (action === 'PredictFundingService:getDeposit') {
+          return deposit;
+        }
+        if (action === 'PredictFundingService:cancelDeposit') {
+          return { ...deposit, status: 'cancelled', next: null };
+        }
+        return undefined;
+      }) as unknown as typeof Engine.controllerMessenger.call);
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: undefined,
+            fundingWallet: undefined,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let cancelled: boolean | undefined;
+      await act(async () => {
+        cancelled = await result.current.cancelOpenDeposit(deposit);
+      });
+
+      expect(cancelled).toBe(true);
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'PredictFundingService:cancelDeposit',
+        VENUE_ID,
+        deposit.operationId,
+      );
+    });
+  });
+
   describe('hasSubmittedTransfer', () => {
-    it('returns true for submitted, confirmed, committed pending, and session transfers, and false for unapproved or failed ones', () => {
+    it('treats an uncertain direct failure as dispatched but not a proven direct revert', () => {
       const deposit = makeDeposit();
       const { result } = renderHookWithProvider(
         () =>
@@ -153,7 +200,23 @@ describe('useDepositFlow', () => {
       Engine.context.TransactionController.state.transactions = [
         makeTx({ status: TransactionStatus.failed, hash: TX_HASH }),
       ];
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
+
+      Engine.context.TransactionController.state.transactions = [
+        makeTx({
+          status: TransactionStatus.failed,
+          hash: TX_HASH,
+          error: {
+            name: 'OnChainFailureError',
+            message: 'Transaction failed on-chain',
+          },
+        }),
+      ];
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(false);
+
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
 
       Engine.context.TransactionController.state.transactions = [];
       recordSessionDepositTransfer(
@@ -265,6 +328,124 @@ describe('useDepositFlow', () => {
       expect(
         Engine.context.TransactionController.addTransaction,
       ).not.toHaveBeenCalled();
+    });
+
+    it('answers in_progress on payOpenDeposit for a deposit whose MetaMask Pay route went out, and sends or cancels nothing', async () => {
+      const deposit = makeDeposit();
+      Engine.context.TransactionController.state.transactions =
+        makeDispatchedPayRoute();
+      jest
+        .mocked(Engine.controllerMessenger.call)
+        .mockImplementation((async (action: string) =>
+          action === 'PredictFundingService:getDeposit'
+            ? deposit
+            : undefined) as never);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: undefined,
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await result.current.payOpenDeposit(deposit);
+      });
+
+      expect(outcome).toStrictEqual({ kind: 'in_progress', deposit });
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('double tap on confirm', () => {
+    it('sends one transfer and one report when start is called twice while in flight', async () => {
+      const deposit = makeDeposit();
+      const reportedDeposit = makeDeposit({ status: 'processing' });
+      let resolvePrepare!: (value: PredictDepositOperation) => void;
+      const prepareGate = new Promise<PredictDepositOperation>((resolve) => {
+        resolvePrepare = resolve;
+      });
+      jest.mocked(Engine.controllerMessenger.call).mockImplementation((async (
+        action: string,
+      ) => {
+        if (action === 'PredictFundingService:prepareDeposit') {
+          return await prepareGate;
+        }
+        if (action === 'PredictFundingService:reportDepositTransfer') {
+          return reportedDeposit;
+        }
+        return undefined;
+      }) as never);
+      jest
+        .mocked(Engine.context.TransactionController.addTransaction)
+        .mockImplementation(async (txParams, options) => {
+          const meta = makeTx({
+            id: 'tx-double-tap',
+            status: TransactionStatus.submitted,
+            hash: TX_HASH,
+            requestId: options?.requestId,
+            txParams,
+          });
+          Engine.context.TransactionController.state.transactions = [meta];
+          return {
+            result: Promise.resolve(TX_HASH),
+            transactionMeta: meta,
+          };
+        });
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: {
+              network: BASE_DEPOSIT_NETWORK,
+              transferMode: 'wallet',
+            },
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let firstOutcome: unknown;
+      let secondOutcome: unknown;
+      await act(async () => {
+        const first = result.current.start(AMOUNT);
+        const second = result.current.start(AMOUNT);
+        resolvePrepare(deposit);
+        [firstOutcome, secondOutcome] = await Promise.all([first, second]);
+      });
+
+      expect(secondOutcome).toBeUndefined();
+      expect(firstOutcome).toStrictEqual({
+        kind: 'submitted',
+        deposit: reportedDeposit,
+        reported: true,
+      });
+      const messengerCalls = jest.mocked(Engine.controllerMessenger.call).mock
+        .calls;
+      expect(
+        messengerCalls.filter(
+          ([action]) => action === 'PredictFundingService:prepareDeposit',
+        ),
+      ).toHaveLength(1);
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        messengerCalls.filter(
+          ([action]) =>
+            action === 'PredictFundingService:reportDepositTransfer',
+        ),
+      ).toHaveLength(1);
     });
   });
 });

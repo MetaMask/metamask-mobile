@@ -11,6 +11,7 @@ import {
 import { USDC_MAINNET } from '../../../constants/musd-mainnet';
 import { DEFAULT_FIXTURE_ACCOUNT } from '../../../framework/fixtures/FixtureBuilder';
 import { mockAccountsApiTransactionRoutes } from './accounts-api-transactions-mock';
+import { mockMoneyVbaTransfers } from './money-account-deposit-mocks';
 
 const MUSD_MONAD = '0xacA92E438df0B2401fF60dA7E4337B687a2435DA';
 const MUSD_MONAD_HEX = 'aca92e438df0b2401ff60da7e4337b687a2435da';
@@ -99,6 +100,7 @@ export async function MONEY_ACCOUNT_WITHDRAW_MOCKS(
   await mockAccountsApiTransactions(mockServer, amountBaseUnits);
   await mockAccountsApiActiveNetworks(mockServer);
   await mockMoneyAccountApis(mockServer, fundedBaseUnits);
+  await mockMoneyVbaTransfers(mockServer);
 
   const quote = buildRelayQuoteMock({
     srcChainId: 143,

@@ -12,6 +12,12 @@ import { usePredictMarketData } from './usePredictMarketData';
 import { PredictMarket, PredictOutcome, Recurrence } from '../types';
 
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  PolymarketEdgeBlockedError,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 // Mock dependencies
 jest.mock('../../../../core/SDKConnect/utils/DevLogger');
 jest.mock('../../../../util/Logger', () => ({
@@ -167,6 +173,7 @@ describe('usePredictMarketData', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
 
     // Setup Engine mocks
     (Engine.context.PredictController.getMarkets as jest.Mock) = mockGetMarkets;
@@ -574,6 +581,45 @@ describe('usePredictMarketData', () => {
         }),
       );
       expect(addBreadcrumb).not.toHaveBeenCalled();
+    });
+
+    it('does not retry PolymarketEdgeBlockedError', async () => {
+      jest.useFakeTimers();
+      const edgeError = new PolymarketEdgeBlockedError(451);
+      mockGetMarkets.mockRejectedValue(edgeError);
+
+      const { result } = renderHook(() => usePredictMarketData());
+      await act(async () => {
+        await jest.runAllTimersAsync();
+      });
+
+      expect(mockGetMarkets).toHaveBeenCalledTimes(1);
+      expect(Logger.error).not.toHaveBeenCalled();
+      expect(addBreadcrumb).toHaveBeenCalledTimes(1);
+      expect(result.current.error).toBe(edgeError.message);
+    });
+
+    it('skips fetching when already edge-blocked and recovers when cleared', async () => {
+      markPolymarketEdgeBlocked();
+      mockGetMarkets.mockResolvedValue({
+        markets: mockMarketData,
+        nextCursor: null,
+      });
+
+      const { result } = renderHook(() => usePredictMarketData());
+
+      await waitFor(() => expect(result.current.isFetching).toBe(false));
+      expect(mockGetMarkets).not.toHaveBeenCalled();
+      expect(result.current.error).toContain('451');
+
+      await act(async () => {
+        clearPolymarketEdgeBlocked();
+      });
+
+      await waitFor(() =>
+        expect(result.current.marketData).toEqual(mockMarketData),
+      );
+      expect(mockGetMarkets).toHaveBeenCalledTimes(1);
     });
   });
 });

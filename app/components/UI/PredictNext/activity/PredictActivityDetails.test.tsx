@@ -10,6 +10,11 @@ jest.mock('../implementation/activeVenue', () => ({
   useActiveVenue: jest.fn(),
 }));
 
+// Analytics are covered in PredictActivityDetails.analytics.view.test.tsx.
+jest.mock('../analytics', () => ({
+  usePredictAnalytics: () => ({ trackEvent: jest.fn(), capture: jest.fn() }),
+}));
+
 jest.mock('./internal/legacy/details/PredictDetails', () => {
   const { Text: MockText } = jest.requireActual('react-native');
   return {

@@ -17,6 +17,9 @@ import {
   type RenderAPI,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, InteractionManager, Platform } from 'react-native';
+import { Button as DesignSystemButton } from '@metamask/design-system-react-native';
+import type { DeepPartial } from '../../../util/test/renderWithProvider';
+import type { RootState } from '../../../reducers';
 import {
   describeForPlatforms,
   itEach,
@@ -458,7 +461,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
     }
   });
 
-  it('navigates to interest questionnaire after social login wallet creation', async () => {
+  it('navigates to notification permission after social login wallet creation', async () => {
     setupSeedlessAuthServerMocks({ marketingOptIn: true });
     mockAuthenticationForSocialWalletCreation();
 
@@ -473,7 +476,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
     await submitChoosePassword(screen);
 
     await screen.findByTestId(
-      `route-${Routes.ONBOARDING.INTEREST_QUESTIONNAIRE}`,
+      `route-${Routes.ONBOARDING.NOTIFICATION_PERMISSION}`,
     );
   });
 
@@ -532,7 +535,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
 
       // The failed consent sync must not block wallet creation.
       await screen.findByTestId(
-        `route-${Routes.ONBOARDING.INTEREST_QUESTIONNAIRE}`,
+        `route-${Routes.ONBOARDING.NOTIFICATION_PERMISSION}`,
       );
 
       // The opt-out lands in the local security preference despite the 500.
@@ -549,7 +552,9 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
         ]);
       });
 
-      expect(loggerErrorSpy.mock.calls.some(isMarketingSyncError)).toBe(true);
+      await waitFor(() => {
+        expect(loggerErrorSpy.mock.calls.some(isMarketingSyncError)).toBe(true);
+      });
 
       expect(identifySpy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -573,5 +578,36 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
       trackEventSpy.mockRestore();
       loggerErrorSpy.mockRestore();
     }
+  });
+
+  it('resolves geolocation before enabling create password for social login', async () => {
+    let resolveGeolocation!: (location: string) => void;
+    const geolocationMock = jest.fn(
+      async () =>
+        new Promise<string>((resolve) => {
+          resolveGeolocation = resolve;
+        }),
+    );
+
+    const { findByTestId, UNSAFE_getByType } =
+      renderChoosePasswordForSocialLogin({
+        geolocationMock,
+        overrides: {
+          engine: {
+            backgroundState: {
+              GeolocationController: { location: 'UNKNOWN' },
+            },
+          },
+        },
+      });
+
+    await findByTestId(ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID);
+    expect(geolocationMock).toHaveBeenCalledTimes(1);
+    expect(UNSAFE_getByType(DesignSystemButton).props.isLoading).toBe(true);
+
+    resolveGeolocation('US');
+    await waitFor(() => {
+      expect(UNSAFE_getByType(DesignSystemButton).props.isLoading).toBe(false);
+    });
   });
 });

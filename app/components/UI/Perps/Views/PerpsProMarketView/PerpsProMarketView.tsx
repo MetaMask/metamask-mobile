@@ -52,6 +52,9 @@ import { useMinimumOrderAmount, usePerpsMarketData } from '../../hooks';
 import { usePerpsLiveAccount } from '../../hooks/stream';
 import { usePerpsChartInteractions } from '../../hooks/usePerpsChartInteractions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
+import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
+import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
+import { getCrossMarginSummaryProperties } from '../../utils/crossMarginAnalytics';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import {
   type PerpsMarketDetailSectionState,
@@ -288,11 +291,15 @@ const PerpsProMarketView = ({
     useRoute<RouteProp<PerpsStackParamList, 'PerpsMarketDetails'>>();
   const routeMarket = route.params?.market;
   const activeProvider = useSelector(selectPerpsProvider);
-  const routeProviderId =
-    routeMarket?.providerId ??
-    (activeProvider === 'aggregated'
+  const defaultRouteProviderId =
+    activeProvider === 'aggregated'
       ? PROVIDER_CONFIG.DefaultProvider
-      : activeProvider);
+      : activeProvider;
+  const routeMarketProviderId =
+    routeMarket?.providerId ?? defaultRouteProviderId;
+  // An entry point that holds a specific exchange (e.g. a position card)
+  // passes it explicitly; it wins over the row's own exchange.
+  const routeProviderId = route.params?.providerId ?? routeMarketProviderId;
   const source = route.params?.source;
   const sourceSection = route.params?.source_section;
   const buttonLocation = route.params?.button_location;
@@ -304,9 +311,12 @@ const PerpsProMarketView = ({
   // market data without `maxLeverage` — fetch the full markets list to
   // enrich it, same as PerpsMarketDetailsView (Lite). Skipped entirely once
   // the route already has a properly formatted value (e.g. "40x").
+  // When the entry point asks for another exchange than the routed row, the
+  // row is not the one to show, so the markets list is needed to find it.
   const hasFormattedMaxLeverage =
     typeof routeMarket?.maxLeverage === 'string' &&
-    routeMarket.maxLeverage.endsWith('x');
+    routeMarket.maxLeverage.endsWith('x') &&
+    routeProviderId === routeMarketProviderId;
   const {
     markets,
     isLoading: areMarketsLoading,
@@ -378,6 +388,9 @@ const PerpsProMarketView = ({
         source: PERPS_EVENT_VALUE.SOURCE.POSITION_TAB,
         source_section: panelSourceSection,
         direction: undefined,
+        // Same reason as `direction`: an entry-point exchange must not pin
+        // the next row to the wrong exchange.
+        providerId: nextMarket.providerId,
       });
     },
     [
@@ -479,20 +492,50 @@ const PerpsProMarketView = ({
     isAdvancedChartEnabled,
     marketContextKey,
     isMarketContextReady,
+    providerId: market?.providerId,
   });
   const {
     account,
     isInitialLoading: isLoadingAccount,
     deliveryRevision: accountDeliveryRevision = 0,
   } = usePerpsLiveAccount();
-  const { tone: crossMarginTone } = usePerpsCrossMarginSummary();
-
-  const handleWalletPress = useCallback(() => {
-    setIsBalanceSheetVisible(true);
-  }, []);
+  const {
+    tone: crossMarginTone,
+    accountRatio: crossMarginRatio,
+    accountLeverage: crossAccountLeverage,
+  } = usePerpsCrossMarginSummary();
+  // The header badges the wallet button only for an alert tier.
+  const healthChipTier = getCrossMarginRatioAlert(crossMarginTone);
+  const healthChipProperties = useMemo(
+    () => ({
+      [PERPS_EVENT_PROPERTY.RATIO_TIER]: healthChipTier,
+      ...getCrossMarginSummaryProperties({
+        accountRatio: crossMarginRatio,
+        accountLeverage: crossAccountLeverage,
+      }),
+    }),
+    [crossAccountLeverage, crossMarginRatio, healthChipTier],
+  );
+  usePerpsCrossMarginTierTracking({
+    interactionType:
+      PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_HEALTH_CHIP_SHOWN,
+    tier: healthChipTier,
+    properties: healthChipProperties,
+  });
 
   const appNavigation = useNavigation<AppNavigationProp>();
   const { track } = usePerpsEventTracking();
+
+  const handleWalletPress = useCallback(() => {
+    setIsBalanceSheetVisible(true);
+    if (healthChipTier) {
+      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_HEALTH_CHIP_TAPPED,
+        ...healthChipProperties,
+      });
+    }
+  }, [healthChipProperties, healthChipTier, track]);
 
   const handleHistoryPress = useCallback(() => {
     appNavigation.navigate(Routes.PERPS.ACTIVITY, {
@@ -648,15 +691,22 @@ const PerpsProMarketView = ({
     handleMarketListPress,
     handleFavoritePress,
     handlePerpsModeChange,
-  } = usePerpsMarketHeaderActions({ symbol: market?.symbol });
+  } = usePerpsMarketHeaderActions({
+    symbol: market?.symbol,
+    marketKey: market?.marketKey,
+    venues:
+      market && 'venues' in market
+        ? (market.venues as readonly PerpsMarketData[] | undefined)
+        : undefined,
+  });
 
-  usePerpsRecordMarketViewed(market?.symbol);
+  usePerpsRecordMarketViewed(market);
 
   if (!market?.symbol) {
     return (
       <View style={styles.container}>
         <Box
-          twClassName="flex-1 items-center justify-center px-4"
+          className="flex-1 items-center justify-center px-4"
           testID={PerpsProMarketViewSelectorsIDs.ERROR}
         >
           <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
@@ -685,14 +735,14 @@ const PerpsProMarketView = ({
           its title row once the content is scrolled. Outer flag guard avoids
           mounting the padded wrapper (and banner hooks) when disabled. */}
       {isServiceInterruptionBannerEnabled && (
-        <Box twClassName="px-4 pb-2" style={{ paddingTop: edgeInsets?.top }}>
+        <Box className="px-4 pb-2" style={{ paddingTop: edgeInsets?.top }}>
           <PerpsServiceInterruptionBanner
             scrollY={scrollY}
             testID={PerpsProMarketViewSelectorsIDs.SERVICE_INTERRUPTION_BANNER}
           />
         </Box>
       )}
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <PerpsMarketHeader
           market={{ ...market, symbol: market.symbol }}
           testIDs={createProMarketHeaderTestIDs()}
@@ -729,11 +779,13 @@ const PerpsProMarketView = ({
           )}
           <PerpsProChartPanel
             symbol={market.symbol}
+            providerId={market.providerId}
             selectedCandlePeriod={selectedCandlePeriod}
             isAdvancedChartEnabled={isAdvancedChartEnabled}
             configuredChartLibrary={configuredChartLibrary}
             effectiveChartLibrary={effectiveChartLibrary}
             marketContextKey={marketContextKey}
+            chartContextKey={chartContextKey}
             isMarketContextReady={isMarketContextReady}
             onCandlePeriodChange={handleProCandlePeriodChange}
             onMorePress={() => setIsMoreCandlePeriodsVisible(true)}

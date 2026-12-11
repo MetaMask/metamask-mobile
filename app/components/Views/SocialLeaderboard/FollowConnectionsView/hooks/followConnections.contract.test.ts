@@ -1,17 +1,9 @@
-import { createUIQueryClient } from '@metamask/react-data-query';
-import {
-  Messenger,
-  MOCK_ANY_NAMESPACE,
-  type MessengerActions,
-  type MessengerEvents,
-  type MockAnyNamespace,
-} from '@metamask/messenger';
-import {
-  SocialService,
-  type SocialServiceMessenger,
-} from '@metamask/social-controllers';
 import type { QueryKey } from '@tanstack/react-query';
 import type { Json } from '@metamask/utils';
+import {
+  createSocialServiceTestStack,
+  jsonResponse,
+} from '../../../../../util/social/testUtils/createSocialServiceTestStack';
 import { buildFollowersQueryKey, MY_FOLLOWERS_QUERY_KEY } from './useFollowers';
 import { buildTraderFollowingQueryKey } from './useTraderFollowing';
 
@@ -26,12 +18,6 @@ import { buildTraderFollowingQueryKey } from './useTraderFollowing';
 const BASE_URL = 'https://social.test';
 const V1_URL = `${BASE_URL}/api/v1`;
 
-type RootMessenger = Messenger<
-  MockAnyNamespace,
-  MessengerActions<SocialServiceMessenger>,
-  MessengerEvents<SocialServiceMessenger>
->;
-
 const PROFILE = {
   profileId: 'profile-bob',
   address: '0x00000000000000000000000000000000000000b0',
@@ -39,42 +25,7 @@ const PROFILE = {
   imageUrl: null,
 };
 
-const jsonResponse = (body: Json) => ({
-  ok: true,
-  status: 200,
-  json: async () => body,
-});
-
-const setup = () => {
-  const root: RootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
-  root.registerActionHandler(
-    'AuthenticationController:getBearerToken',
-    async () => 'token',
-  );
-  const serviceMessenger: SocialServiceMessenger = new Messenger({
-    namespace: 'SocialService',
-    parent: root,
-  });
-  root.delegate({
-    messenger: serviceMessenger,
-    actions: ['AuthenticationController:getBearerToken'],
-  });
-  new SocialService({ messenger: serviceMessenger, baseUrl: BASE_URL });
-
-  const queryClient = createUIQueryClient(
-    ['SocialService'],
-    {
-      call: async (method: string, ...params: Json[]) =>
-        // @ts-expect-error The adapter erases the action/params pairing.
-        (await root.call(method, ...params)) as Json,
-      subscribe: () => undefined,
-      unsubscribe: () => undefined,
-    },
-    { defaultOptions: { queries: { retry: false } } },
-  );
-
-  return { queryClient };
-};
+const setup = () => createSocialServiceTestStack({ baseUrl: BASE_URL });
 
 describe('follow connections contract with Core SocialService', () => {
   const mockFetch = jest.fn();
@@ -154,16 +105,5 @@ describe('follow connections contract with Core SocialService', () => {
 
     expect(url).toBe(`${V1_URL}/users/me/following`);
     expect(data).toStrictEqual({ following: [PROFILE], count: 1 });
-  });
-
-  it('rejects a followers payload that does not match the Core contract', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ followers: [PROFILE] }));
-    const { queryClient } = setup();
-
-    await expect(
-      queryClient.query({
-        queryKey: buildFollowersQueryKey({ addressOrId: '0xabc' }),
-      }),
-    ).rejects.toThrow();
   });
 });

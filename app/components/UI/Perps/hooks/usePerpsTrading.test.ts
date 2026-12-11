@@ -77,6 +77,7 @@ jest.mock('../../../../core/Engine', () => ({
       subscribeToPositions: jest.fn(),
       subscribeToOrderFills: jest.fn(),
       depositWithConfirmation: jest.fn(),
+      depositWithOrder: jest.fn(),
       clearDepositResult: jest.fn(),
       withdraw: jest.fn(),
       calculateLiquidationPrice: jest.fn(),
@@ -734,6 +735,70 @@ describe('usePerpsTrading', () => {
       expect(
         Engine.context.PerpsController.depositWithConfirmation,
       ).toHaveBeenCalled();
+      expect(response).toEqual(mockResult);
+    });
+
+    it('passes the chosen venue to depositWithConfirmation', async () => {
+      const { result } = renderHook(() => usePerpsTrading());
+
+      await result.current.depositWithConfirmation('100', {
+        providerId: 'lighter',
+      });
+
+      expect(
+        Engine.context.PerpsController.depositWithConfirmation,
+      ).toHaveBeenCalledWith({
+        amount: '100',
+        placeOrder: false,
+        providerId: 'lighter',
+      });
+    });
+
+    it('omits providerId from depositWithConfirmation when no venue is chosen', async () => {
+      const { result } = renderHook(() => usePerpsTrading());
+
+      await result.current.depositWithConfirmation('100');
+
+      const [args] = (
+        Engine.context.PerpsController.depositWithConfirmation as jest.Mock
+      ).mock.calls[0];
+      expect(args).not.toHaveProperty('providerId');
+    });
+
+    it('calls depositWithOrder when no provider is given', async () => {
+      const mockResult = { result: Promise.resolve('0xdef456') };
+      (
+        Engine.context.PerpsController.depositWithOrder as jest.Mock
+      ).mockResolvedValue(mockResult);
+
+      const { result } = renderHook(() => usePerpsTrading());
+
+      const response = await result.current.depositWithOrder();
+
+      expect(
+        Engine.context.PerpsController.depositWithOrder,
+      ).toHaveBeenCalled();
+      expect(
+        Engine.context.PerpsController.depositWithConfirmation,
+      ).not.toHaveBeenCalled();
+      expect(response).toEqual(mockResult);
+    });
+
+    it('routes the deposit and order to an explicit provider', async () => {
+      const mockResult = { result: Promise.resolve('0x789abc') };
+      (
+        Engine.context.PerpsController.depositWithConfirmation as jest.Mock
+      ).mockResolvedValue(mockResult);
+
+      const { result } = renderHook(() => usePerpsTrading());
+
+      const response = await result.current.depositWithOrder({
+        providerId: 'lighter',
+      });
+
+      expect(
+        Engine.context.PerpsController.depositWithConfirmation,
+      ).toHaveBeenCalledWith({ placeOrder: true, providerId: 'lighter' });
       expect(response).toEqual(mockResult);
     });
 

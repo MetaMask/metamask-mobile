@@ -1,14 +1,6 @@
 import { MoneyAccountBalanceService } from '@metamask/money-account-balance-service';
 import { MoneyAccountApiDataService } from '@metamask/money-account-api-data-service';
 
-export const MoneyQueryKeys = {
-  /**
-   * Temporary key for historical earnings fetched directly until
-   * MoneyAccountApiDataService supports this query.
-   */
-  FETCH_INTEREST_HISTORY: 'money:fetchInterestHistory',
-} as const;
-
 export const MoneyAccountBalanceServiceQueryKeys = {
   GET_MUSD_BALANCE: `${MoneyAccountBalanceService.name}:getMusdBalance`,
   GET_VMUSD_BALANCE: `${MoneyAccountBalanceService.name}:getVmusdBalance`,
@@ -39,11 +31,14 @@ export const MoneyAccountApiDataServiceQueryKeys = {
    * Interest earned by a Money Account position for a requested time window.
    */
   FETCH_INTEREST: `${MoneyAccountApiDataService.name}:fetchInterest`,
+  FETCH_INTEREST_HISTORY: `${MoneyAccountApiDataService.name}:fetchInterestHistory`,
   /**
    * Current Accountant exchange rate for a vault (assets per share).
    */
   FETCH_VAULT_RATE: `${MoneyAccountApiDataService.name}:fetchVaultRate`,
   FETCH_VAULTS: `${MoneyAccountApiDataService.name}:fetchVaults`,
+  FETCH_APY_HISTORY: `${MoneyAccountApiDataService.name}:fetchApyHistory`,
+  FETCH_VAULT_COMPOSITION: `${MoneyAccountApiDataService.name}:fetchVaultComposition`,
   FETCH_RATE_HISTORY: `${MoneyAccountApiDataService.name}:fetchRateHistory`,
   FETCH_VAULT_SHARE_VALUATIONS: `${MoneyAccountApiDataService.name}:fetchVaultShareValuations`,
   /** Current VBA transfers for the SIWE-authenticated Money Account wallet. */

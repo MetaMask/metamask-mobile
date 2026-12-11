@@ -227,20 +227,20 @@ export const PerpsTradeSheetPlaceholder: React.FC<{
       alignItems={BoxAlignItems.Center}
       gap={3}
     >
-      <Box twClassName="h-10 w-10 rounded-full bg-muted" />
+      <Box className="size-10 rounded-full bg-muted" />
       <Box gap={2}>
-        <Box twClassName="h-4 w-24 rounded bg-muted" />
-        <Box twClassName="h-3 w-32 rounded bg-muted" />
+        <Box className="h-4 w-24 rounded bg-muted" />
+        <Box className="h-3 w-32 rounded bg-muted" />
       </Box>
     </Box>
     <Box alignItems={BoxAlignItems.Center}>
-      <Box twClassName="h-10 w-28 rounded-lg bg-muted" />
+      <Box className="h-10 w-28 rounded-lg bg-muted" />
     </Box>
-    <Box twClassName="h-2 w-full rounded-full bg-muted" />
+    <Box className="h-2 w-full rounded-full bg-muted" />
     <Box gap={4}>
-      <Box twClassName="h-4 w-full rounded bg-muted" />
-      <Box twClassName="h-4 w-full rounded bg-muted" />
-      <Box twClassName="h-4 w-full rounded bg-muted" />
+      <Box className="h-4 w-full rounded bg-muted" />
+      <Box className="h-4 w-full rounded bg-muted" />
+      <Box className="h-4 w-full rounded bg-muted" />
     </Box>
   </Box>
 );
@@ -351,6 +351,16 @@ const PerpsTradeBottomSheet = <Screen extends string>({
     activeScreen !== rootScreen &&
     rootHeight !== null &&
     !contentSizedScreens?.includes(activeScreen);
+  /**
+   * The dialog caps the sheet at the screen height and clips overflow, so a
+   * root screen taller than that cap would lose whatever sits at its bottom
+   * (e.g. the keypad's last row). Letting the root screen shrink hands the
+   * constraint down to the screen's own scroll area instead. Nested screens
+   * keep their previous behaviour: they are either height-locked or sized to
+   * their own content.
+   */
+  const isRootScreen = activeScreen === rootScreen;
+  const rootScreenShrinkStyle = isRootScreen ? tw.style('shrink') : undefined;
 
   const reportCancelBeforeInteractive = useCallback(() => {
     if (!hasReportedInteractiveRef.current) {
@@ -410,14 +420,17 @@ const PerpsTradeBottomSheet = <Screen extends string>({
         accessible={false}
         testID={PerpsTradeSheetSelectorsIDs.CONTENT}
         onLayout={handleContentLayout}
-        twClassName="overflow-hidden"
-        style={isHeightLocked ? { height: rootHeight } : undefined}
+        className="overflow-hidden"
+        style={isHeightLocked ? { height: rootHeight } : rootScreenShrinkStyle}
       >
         <Animated.View
           key={activeScreen}
           entering={hasNavigated ? entering : undefined}
           exiting={isClosing ? undefined : exiting}
-          style={tw.style('w-full', isHeightLocked && 'flex-1')}
+          style={tw.style(
+            'w-full',
+            isHeightLocked ? 'flex-1' : isRootScreen && 'shrink',
+          )}
         >
           {screens[activeScreen]}
         </Animated.View>

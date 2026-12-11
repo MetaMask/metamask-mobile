@@ -570,6 +570,37 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveStyle({ opacity: 0.5 });
   });
 
+  it('asks a cardholder to verify again and continues on press', () => {
+    const onSetupContinuePress = jest.fn();
+    render(
+      <MoneyMetaMaskCard
+        mode="setup"
+        setupView={{ kind: 'kyc_reverify' }}
+        onGetNowPress={jest.fn()}
+        onManagePress={jest.fn()}
+        onSetupContinuePress={onSetupContinuePress}
+        {...analyticsProps}
+      />,
+    );
+
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_TITLE),
+    ).toHaveTextContent(
+      strings('money.metamask_card.setup.reverify_kyc_title'),
+    );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_DESCRIPTION),
+    ).toHaveTextContent(
+      strings('money.metamask_card.setup.reverify_kyc_description'),
+    );
+
+    fireEvent.press(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    );
+
+    expect(onSetupContinuePress).toHaveBeenCalledTimes(1);
+  });
+
   it('continues the unfinished identity step and tracks the press', () => {
     const onSetupContinuePress = jest.fn();
     const onManagePress = jest.fn();
@@ -633,6 +664,35 @@ describe('MoneyMetaMaskCard', () => {
     expect(onSetupContinuePress).not.toHaveBeenCalled();
   });
 
+  it('does not offer to finish setup after a final rejection', () => {
+    render(
+      <MoneyMetaMaskCard
+        mode="setup"
+        setupView={{ kind: 'action_required', step: 'rejected' }}
+        onGetNowPress={jest.fn()}
+        onSetupContinuePress={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_TITLE),
+    ).toHaveTextContent(
+      strings('card.card_home.messages.setup_incomplete.rejected_title'),
+    );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_DESCRIPTION),
+    ).toHaveTextContent(
+      strings('card.card_home.messages.setup_incomplete.descriptions.rejected'),
+    );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    ).toHaveTextContent(
+      strings(
+        'card.card_home.messages.setup_incomplete.rejected_confirm_button_label',
+      ),
+    );
+  });
+
   it('uses the generic setup copy for other unfinished steps', () => {
     const onSetupContinuePress = jest.fn();
     render(
@@ -654,6 +714,9 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveTextContent(
       strings('card.card_home.messages.setup_incomplete.descriptions.funding'),
     );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    ).toHaveTextContent(strings('money.metamask_card.setup.continue'));
 
     fireEvent.press(
       screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),

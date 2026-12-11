@@ -1,6 +1,8 @@
 import Logger from '../../../../../util/Logger';
 import type { PredictLiveDataTopic } from '../../contracts/v1/liveData';
-import { getEventCardLiveMarketIds } from '../../events/cards';
+// Not the cards index: the Up/Down card imports the live-data hooks, which
+// import this service, so the index would load back into this module.
+import { getEventCardLiveMarketIds } from '../../events/cards/getEventCardLiveMarketIds';
 import { isRetryablePredictError } from '../servicePolicy';
 import type {
   PredictEntityId,

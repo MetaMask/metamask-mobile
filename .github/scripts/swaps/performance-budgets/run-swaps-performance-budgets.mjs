@@ -7,13 +7,14 @@
 import { SLACK_CHANNEL_ID } from './swaps-performance-budgets.config.mjs';
 import {
   buildFailureNotice,
+  buildSlackBlocks,
   buildSlackMessage,
   runBudgetCheck,
   STATUS,
 } from './swaps-performance-budgets.mjs';
 
 /** chat.postMessage reports errors as HTTP 200 with `ok: false`. */
-async function postToSlack(token, text) {
+async function postToSlack(token, text, blocks) {
   const response = await fetch('https://slack.com/api/chat.postMessage', {
     method: 'POST',
     headers: {
@@ -23,6 +24,7 @@ async function postToSlack(token, text) {
     body: JSON.stringify({
       channel: SLACK_CHANNEL_ID,
       text,
+      ...(blocks && { blocks }),
       unfurl_links: false,
       unfurl_media: false,
     }),
@@ -76,7 +78,11 @@ async function main() {
   } else if (dryRun) {
     console.log('Dry run; not posted.');
   } else {
-    await postToSlack(slackToken, message);
+    await postToSlack(
+      slackToken,
+      message.split('\n')[0],
+      buildSlackBlocks(message),
+    );
     console.log('Posted to Slack.');
   }
 

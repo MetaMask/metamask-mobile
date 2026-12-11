@@ -18,8 +18,11 @@ import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPay
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
 import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds';
 import { TransactionType } from '@metamask/transaction-controller';
+import { Button } from '@metamask/design-system-react-native';
 import { Alert } from '../../../types/alerts';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { useConfirmReject } from '../../../hooks/useConfirmReject';
+import useClearConfirmationOnBackSwipe from '../../../hooks/ui/useClearConfirmationOnBackSwipe';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
@@ -27,6 +30,9 @@ import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyA
 jest.mock('../../../context/alert-system-context');
 jest.mock('../../../context/confirmation-context');
 jest.mock('../../../hooks/useConfirmActions');
+jest.mock('../../../hooks/useConfirmReject', () => ({
+  useConfirmReject: jest.fn(),
+}));
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 jest.mock('../../../hooks/pay/useTransactionPayData');
 jest.mock('../../../hooks/gas/usePredictWithdrawGasFeeToken');
@@ -41,12 +47,14 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 function render(props: {
+  beforeConfirm?: () => Promise<boolean>;
   isDisabled?: boolean;
   onContinue?: () => void;
   stage?: CustomAmountStage;
 }) {
   return renderWithProvider(
     <CustomAmountConfirmButton
+      beforeConfirm={props.beforeConfirm}
       isDisabled={props.isDisabled ?? false}
       onContinue={props.onContinue}
       stage={props.stage ?? CustomAmountStage.ShowTotals}
@@ -73,6 +81,8 @@ describe('CustomAmountConfirmButton', () => {
     useIsTransactionPayLoading,
   );
   const useRouteMock = jest.mocked(useRoute);
+  const useNavigationMock = jest.mocked(useNavigation);
+  const useConfirmRejectMock = jest.mocked(useConfirmReject);
   const usePredictWithdrawGasFeeTokenMock = jest.mocked(
     usePredictWithdrawGasFeeToken,
   );
@@ -189,7 +199,7 @@ describe('CustomAmountConfirmButton', () => {
     TransactionType.perpsLighterDeposit,
     TransactionType.predictDeposit,
   ])(
-    'shows Send for %s when payWithOption is MoneyAccount even if payToken is set',
+    'shows Move for %s when payWithOption is MoneyAccount even if payToken is set',
     (type) => {
       useRouteMock.mockReturnValue({
         key: 'mock-route',
@@ -204,9 +214,19 @@ describe('CustomAmountConfirmButton', () => {
       } as never);
 
       const { getByText } = render({ stage: CustomAmountStage.ShowTotals });
-      expect(getByText('Send')).toBeOnTheScreen();
+      expect(getByText('Move')).toBeOnTheScreen();
     },
   );
+
+  it('shows Move for a Money Account withdrawal', () => {
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.moneyAccountWithdraw,
+    } as never);
+
+    const { getByText } = render({ stage: CustomAmountStage.ShowTotals });
+
+    expect(getByText('Move')).toBeOnTheScreen();
+  });
 
   it('falls back to Add funds when fiat payment is selected on a deposit', () => {
     useTransactionMetadataRequestMock.mockReturnValue({
@@ -273,6 +293,29 @@ describe('CustomAmountConfirmButton', () => {
     expect(onContinueMock).toHaveBeenCalledTimes(1);
     expect(onConfirmMock).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    TransactionType.perpsDeposit,
+    TransactionType.predictDeposit,
+  ])(
+    'sets submitting synchronously for %s with no beforeConfirm',
+    async (type) => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type,
+        txParams: { from: '0x123' },
+      } as never);
+      const { getByTestId } = render({});
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+        );
+      });
+
+      expect(setIsConfirmationSubmittingMock).toHaveBeenCalledWith(true);
+    },
+  );
 
   it('button is disabled when isDisabled is true', () => {
     const { getByTestId } = render({
@@ -384,5 +427,327 @@ describe('CustomAmountConfirmButton', () => {
     expect(onContinueMock).not.toHaveBeenCalled();
     expect(setIsConfirmationSubmittingMock).toHaveBeenNthCalledWith(1, true);
     expect(setIsConfirmationSubmittingMock).toHaveBeenNthCalledWith(2, false);
+  });
+
+  it('marks a Predict withdraw as submitting before the gas fee token check runs', async () => {
+    const calls: string[] = [];
+    useTransactionMetadataRequestMock.mockReturnValue({
+      type: TransactionType.predictWithdraw,
+      txParams: { from: '0x123' },
+    } as never);
+    setIsConfirmationSubmittingMock.mockImplementation((isSubmitting) => {
+      calls.push(`submitting ${isSubmitting}`);
+    });
+    recheckMock.mockImplementation(async () => {
+      calls.push('recheck');
+      return true;
+    });
+    useConfirmActionsMock.mockReturnValue({
+      onConfirm: jest.fn(async () => {
+        calls.push('confirm');
+      }),
+      onReject: jest.fn(),
+    });
+
+    const { getByTestId } = render({
+      onContinue: () => calls.push('continue'),
+    });
+
+    await act(async () => {
+      fireEvent.press(
+        getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+      );
+    });
+
+    expect(calls).toStrictEqual([
+      'submitting true',
+      'recheck',
+      'continue',
+      'confirm',
+    ]);
+  });
+
+  it.each([
+    TransactionType.predictWithdraw,
+    TransactionType.contractInteraction,
+  ])(
+    'confirms again on a second tap and stays enabled while a %s confirms',
+    async (type) => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type,
+        txParams: { from: '0x123' },
+      } as never);
+      const finishConfirms: (() => void)[] = [];
+      const onConfirmMock = jest.fn(
+        async () =>
+          new Promise<void>((resolve) => {
+            finishConfirms.push(resolve);
+          }),
+      );
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+
+      const { getByTestId } = render({});
+      const button = () =>
+        getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(button());
+      });
+      expect(button()).toBeEnabled();
+
+      await act(async () => {
+        fireEvent.press(button());
+      });
+      expect(onConfirmMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        finishConfirms.forEach((finish) => finish());
+      });
+    },
+  );
+
+  describe('with beforeConfirm', () => {
+    const beforeConfirmMock = jest.fn<Promise<boolean>, []>();
+
+    const renderWithCheck = (props: { onContinue?: () => void } = {}) =>
+      render({ ...props, beforeConfirm: beforeConfirmMock });
+
+    const deferCheck = (): ((passed: boolean) => void) => {
+      let passCheck: (passed: boolean) => void = noop;
+      beforeConfirmMock.mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          passCheck = resolve;
+        }),
+      );
+      return (passed) => passCheck(passed);
+    };
+
+    beforeEach(() => {
+      beforeConfirmMock.mockResolvedValue(true);
+    });
+
+    it('runs beforeConfirm before confirming', async () => {
+      const onConfirmMock = jest.fn();
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+
+      const { getByTestId } = renderWithCheck();
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+        );
+      });
+
+      expect(beforeConfirmMock).toHaveBeenCalledTimes(1);
+      expect(onConfirmMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('confirms only the taps that beforeConfirm allows', async () => {
+      const onConfirmMock = jest.fn();
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+      const passFirstCheck = deferCheck();
+      beforeConfirmMock.mockResolvedValueOnce(false);
+
+      const { getByTestId } = renderWithCheck();
+      const button = () =>
+        getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(button());
+        fireEvent.press(button());
+      });
+      await act(async () => {
+        passFirstCheck(true);
+      });
+
+      expect(beforeConfirmMock).toHaveBeenCalledTimes(2);
+      expect(onConfirmMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('accepts a new tap once a failed beforeConfirm settles', async () => {
+      const onConfirmMock = jest.fn();
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+      beforeConfirmMock.mockResolvedValueOnce(false);
+
+      const { getByTestId } = renderWithCheck();
+      const button = () =>
+        getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+      await act(async () => {
+        fireEvent.press(button());
+      });
+      expect(button()).toBeEnabled();
+      await act(async () => {
+        fireEvent.press(button());
+      });
+
+      expect(beforeConfirmMock).toHaveBeenCalledTimes(2);
+      expect(onConfirmMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not confirm when beforeConfirm resolves false', async () => {
+      const onConfirmMock = jest.fn();
+      const onContinueMock = jest.fn();
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+      beforeConfirmMock.mockResolvedValue(false);
+
+      const { getByTestId } = renderWithCheck({ onContinue: onContinueMock });
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+        );
+      });
+
+      expect(onConfirmMock).not.toHaveBeenCalled();
+      expect(onContinueMock).not.toHaveBeenCalled();
+      expect(recheckMock).not.toHaveBeenCalled();
+      expect(setIsConfirmationSubmittingMock).not.toHaveBeenCalled();
+    });
+
+    it('marks the confirmation as submitting only after beforeConfirm passes', async () => {
+      const onConfirmMock = jest.fn();
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+      const passCheck = deferCheck();
+
+      const { getByTestId } = renderWithCheck();
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+        );
+      });
+      expect(setIsConfirmationSubmittingMock).not.toHaveBeenCalled();
+
+      await act(async () => {
+        passCheck(true);
+      });
+
+      expect(setIsConfirmationSubmittingMock).toHaveBeenCalledWith(true);
+      expect(onConfirmMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects on a dismiss while beforeConfirm runs', async () => {
+      const onConfirmMock = jest.fn();
+      const onRejectMock = jest.fn().mockResolvedValue(undefined);
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: onRejectMock,
+      });
+      useConfirmRejectMock.mockReturnValue({ onReject: onRejectMock });
+      useNavigationMock.mockReturnValue({
+        addListener: jest.fn(() => noop),
+        isFocused: () => true,
+      });
+      const isConfirmationSubmittingRef = { current: false };
+      useConfirmationContextMock.mockReturnValue({
+        ...useConfirmationContextMock(),
+        isConfirmationSubmittingRef,
+        setIsConfirmationSubmitting: (isSubmitting: boolean) => {
+          isConfirmationSubmittingRef.current = isSubmitting;
+        },
+      });
+      const passCheck = deferCheck();
+      let dismiss: () => void = noop;
+      function Screen() {
+        dismiss = useClearConfirmationOnBackSwipe();
+        return (
+          <CustomAmountConfirmButton
+            beforeConfirm={beforeConfirmMock}
+            isDisabled={false}
+            stage={CustomAmountStage.ShowTotals}
+          />
+        );
+      }
+
+      const { getByTestId, unmount } = renderWithProvider(<Screen />, {
+        state: merge(
+          {},
+          simpleSendTransactionControllerMock,
+          transactionApprovalControllerMock,
+          otherControllersMock,
+        ),
+      });
+
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+        );
+      });
+      dismiss();
+      unmount();
+      // usePredictDepositSubmitCheck answers false once its screen unmounted.
+      await act(async () => {
+        passCheck(false);
+      });
+
+      expect(onRejectMock).toHaveBeenCalledTimes(1);
+      expect(onConfirmMock).not.toHaveBeenCalled();
+    });
+
+    it('leaves nothing set and accepts a new tap when beforeConfirm throws', async () => {
+      const error = new Error('Failed');
+      const onConfirmMock = jest.fn();
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: onConfirmMock,
+        onReject: jest.fn(),
+      });
+      beforeConfirmMock.mockRejectedValueOnce(error);
+
+      const view = renderWithCheck();
+
+      await act(async () => {
+        await expect(
+          view.UNSAFE_getByType(Button).props.onPress(),
+        ).rejects.toBe(error);
+      });
+
+      expect(setIsConfirmationSubmittingMock).not.toHaveBeenCalled();
+      expect(recheckMock).not.toHaveBeenCalled();
+      expect(onConfirmMock).not.toHaveBeenCalled();
+      expect(
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+      ).toBeEnabled();
+    });
+
+    it('resets the submitting flag and accepts a new tap when onConfirm throws', async () => {
+      const error = new Error('Failed');
+      useConfirmActionsMock.mockReturnValue({
+        onConfirm: jest.fn().mockRejectedValueOnce(error),
+        onReject: jest.fn(),
+      });
+
+      const view = renderWithCheck();
+
+      await act(async () => {
+        await expect(
+          view.UNSAFE_getByType(Button).props.onPress(),
+        ).rejects.toBe(error);
+      });
+
+      expect(setIsConfirmationSubmittingMock).toHaveBeenNthCalledWith(1, true);
+      expect(setIsConfirmationSubmittingMock).toHaveBeenLastCalledWith(false);
+      expect(
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+      ).toBeEnabled();
+    });
   });
 });

@@ -13,6 +13,7 @@ import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { strings } from '../../../../locales/i18n';
 import Device from '../../../util/device';
+import { showImportPrivateKeyErrorAlert } from '../../../util/importPrivateKeyError';
 import { useAppTheme } from '../../../util/theme';
 import { createStyles } from './styles';
 import { ImportAccountFromPrivateKeyIDs } from './ImportAccountFromPrivateKey.testIds';
@@ -119,10 +120,7 @@ const ImportPrivateKey = () => {
         fetchAccountsWithActivity();
       }
     } catch (e) {
-      Alert.alert(
-        strings('import_private_key.error_title'),
-        strings('import_private_key.error_message'),
-      );
+      showImportPrivateKeyErrorAlert(e);
     } finally {
       setLoading(false);
     }
@@ -219,7 +217,7 @@ const ImportPrivateKey = () => {
                 )}
               </View>
             }
-            twClassName="px-4 pt-3 pb-6"
+            className="px-4 pb-6 pt-3"
           />
           <View style={styles.bottom}>
             <TextInput

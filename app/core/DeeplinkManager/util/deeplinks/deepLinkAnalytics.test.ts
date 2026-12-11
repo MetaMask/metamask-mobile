@@ -589,6 +589,14 @@ describe('deepLinkAnalytics', () => {
         DeepLinkRoute.SOCIAL_TRADER,
       ],
       [
+        'https://link.metamask.io/social/post/81fe2047-87cc-460e-ad3e-d1768d34e165?traderId=trader-1',
+        DeepLinkRoute.SOCIAL_POST_PAGE,
+      ],
+      [
+        'https://link.metamask.io/social/post/decision/extra',
+        DeepLinkRoute.TOP_TRADERS,
+      ],
+      [
         'https://link.metamask.io/social/profile/position?positionId=position-1',
         DeepLinkRoute.SOCIAL_TRADER_POSITION,
       ],
@@ -767,6 +775,23 @@ describe('deepLinkAnalytics', () => {
 
       expect(result.properties.referral_code).toBe('KOL123');
       expect(result.properties).not.toHaveProperty('referral');
+    });
+
+    it('reports a hyphenated money referral code without its hyphens', async () => {
+      mockDetectAppInstallation.mockResolvedValue(true);
+
+      const context: DeepLinkAnalyticsContext = {
+        url: 'https://link.metamask.io/home?ref=data-nerd',
+        route: DeepLinkRoute.HOME,
+        urlParams: { ref: 'data-nerd' },
+        signatureStatus: SignatureStatus.MISSING,
+        interstitialShown: false,
+        interstitialDisabled: false,
+      };
+
+      const result = (await createDeepLinkUsedEventBuilder(context)).build();
+
+      expect(result.properties.referral_code).toBe('DATANERD');
     });
 
     it('omits the money referral code when ref is malformed', async () => {

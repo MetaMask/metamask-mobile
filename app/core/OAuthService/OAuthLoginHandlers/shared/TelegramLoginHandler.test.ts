@@ -199,6 +199,94 @@ describe('TelegramLoginHandler', () => {
   });
 
   describe('login', () => {
+    it('sends the provided nonce as the OIDC nonce and keeps state random', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?ok=1',
+      });
+
+      await handler.login('caller-nonce');
+
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const parsedAuthorizationUrl = new URL(authorizationUrl);
+      expect(parsedAuthorizationUrl.searchParams.get('nonce')).toBe(
+        'caller-nonce',
+      );
+      expect(parsedAuthorizationUrl.searchParams.get('state')).toBe(
+        'fixed-telegram-nonce',
+      );
+    });
+
+    it('omits the nonce query param when none is provided', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?ok=1',
+      });
+
+      await handler.login();
+
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      expect(new URL(authorizationUrl).searchParams.has('nonce')).toBe(false);
+    });
+
+    it('returns the one-time code from the redirect url', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?state=fixed-telegram-nonce&code=server-login-code',
+      });
+
+      const result = await handler.login();
+
+      expect(result).toMatchObject({ code: 'server-login-code' });
+    });
+
+    it('falls back to the PKCE challenge when the redirect url has no code', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?state=fixed-telegram-nonce',
+      });
+
+      const result = await handler.login();
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const expectedChallenge = new URL(authorizationUrl).searchParams.get(
+        'code_challenge',
+      );
+
+      expect(result.code).toBe(expectedChallenge);
+      expect(expectedChallenge).toEqual(expect.any(String));
+    });
+
+    it('falls back to the PKCE challenge when the redirect url code is whitespace', async () => {
+      (openAuthSessionAsync as jest.Mock).mockResolvedValue({
+        type: 'success',
+        url: 'metamask://oauth-tg?state=fixed-telegram-nonce&code=%20%20%20',
+      });
+
+      const result = await handler.login();
+      const [authorizationUrl] = (openAuthSessionAsync as jest.Mock).mock
+        .calls[0];
+      const expectedChallenge = new URL(authorizationUrl).searchParams.get(
+        'code_challenge',
+      );
+
+      expect(result.code).toBe(expectedChallenge);
+      expect(expectedChallenge).toEqual(expect.any(String));
+    });
+
+    it('falls back to the PKCE challenge when the redirect url has no params', async () => {
+      jest
+        .spyOn(handler, 'loginWithAuthSession')
+        .mockResolvedValue('metamask://oauth-tg');
+
+      const result = await handler.login();
+
+      expect(result.code).toEqual(expect.any(String));
+      expect(result.code.length).toBeGreaterThan(0);
+    });
+
     it('returns code challenge and metadata after auth session', async () => {
       (openAuthSessionAsync as jest.Mock).mockResolvedValue({
         type: 'success',
@@ -256,6 +344,62 @@ describe('TelegramLoginHandler', () => {
       });
     });
 
+    describe('verify request body', () => {
+      const mockVerifyAndHydra = () => {
+        const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              token: makeJwt({ idp_sub: 'myhandle' }),
+              expires_in: 3600,
+              profile: {},
+            }),
+            { status: 200 },
+          ),
+        );
+        fetchSpy.mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              access_token: 'hydra-access',
+              expires_in: 3600,
+              scope: 'openid',
+              token_type: 'Bearer',
+            }),
+            { status: 200 },
+          ),
+        );
+        return fetchSpy;
+      };
+
+      it('sends code together with code_verifier when present', async () => {
+        const fetchSpy = mockVerifyAndHydra();
+
+        await handler.getAuthTokens(
+          { ...codeVerifierOnly, code: 'server-login-code' },
+          baseOptions.authServerUrl,
+        );
+
+        const [, verifyOptions] = fetchSpy.mock.calls[0];
+        expect(JSON.parse(verifyOptions?.body as string)).toStrictEqual({
+          code_verifier: 'verifier',
+          code: 'server-login-code',
+        });
+      });
+
+      it('omits code when none was captured', async () => {
+        const fetchSpy = mockVerifyAndHydra();
+
+        await handler.getAuthTokens(
+          { ...codeVerifierOnly, code: '' },
+          baseOptions.authServerUrl,
+        );
+
+        const [, verifyOptions] = fetchSpy.mock.calls[0];
+        expect(JSON.parse(verifyOptions?.body as string)).toStrictEqual({
+          code_verifier: 'verifier',
+        });
+      });
+    });
+
     it('throws when verify response is not ok', async () => {
       jest
         .spyOn(global, 'fetch')
@@ -303,6 +447,44 @@ describe('TelegramLoginHandler', () => {
       ).rejects.toMatchObject({
         code: OAuthErrorType.AuthServerError,
       });
+    });
+
+    it('exposes the trimmed Telegram id_token as provider_id_token', async () => {
+      const verifyJwt = makeJwt({ idp_sub: 'tg-handle' });
+      const hydraAccess = 'hydra-access-trim';
+
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            token: verifyJwt,
+            id_token: '  telegram-id-token \n',
+            expires_in: 3600,
+            profile: {},
+          }),
+          { status: 200 },
+        ),
+      );
+      fetchSpy.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            access_token: hydraAccess,
+            expires_in: 3600,
+            scope: 'openid',
+            token_type: 'Bearer',
+          }),
+          { status: 200 },
+        ),
+      );
+      getAuthTokensSpy.mockResolvedValueOnce(
+        createMockAuthResponse({ id_token: 'final-id', access_token: 'a' }),
+      );
+
+      const out = await handler.getAuthTokens(
+        codeVerifierOnly,
+        baseOptions.authServerUrl,
+      );
+
+      expect(out.provider_id_token).toBe('telegram-id-token');
     });
 
     it('throws when Hydra JSON has no access_token', async () => {

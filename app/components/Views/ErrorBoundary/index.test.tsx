@@ -367,9 +367,9 @@ describe('ErrorBoundary', () => {
 
       const [, open] = jest.mocked(navigateToSupportConsent).mock.calls[0];
       const spyOpenURL = jest.spyOn(Linking, 'openURL');
-      open('https://support.metamask.io/?customer_service_token=jwt-token');
+      open('https://support.metamask.com/?customer_service_token=jwt-token');
       expect(spyOpenURL).toHaveBeenCalledWith(
-        'https://support.metamask.io/?customer_service_token=jwt-token',
+        'https://support.metamask.com/?customer_service_token=jwt-token',
       );
     });
 

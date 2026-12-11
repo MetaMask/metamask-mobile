@@ -545,8 +545,7 @@ describeForPlatforms('ActivityDetails — Predict', () => {
     });
   });
 
-  // Rendered through TemplateLoader with a fixture item: the Next details
-  // lookup that resolves a Kalshi row from route params arrives with PRED-1410.
+  // Rendered through TemplateLoader with a fixture item.
   describe('Settled', () => {
     it('shows a winning Settlement with proceeds, outcome, result, shares, and net P&L', () => {
       const { getByTestId, getByText, UNSAFE_getAllByType } =

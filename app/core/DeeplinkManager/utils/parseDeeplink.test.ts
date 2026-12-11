@@ -246,6 +246,25 @@ describe('parseDeeplink', () => {
     });
   });
 
+  it('passes a cold-start Social post URI and its author to the universal-link handler', async () => {
+    const path =
+      'social/post/c0dd845a-d225-4c72-80a3-453c7fce9cbe?traderId=trader-1';
+
+    await parseDeeplink({
+      deeplinkManager: instance,
+      url: `metamask://${path}`,
+      origin: 'testOrigin',
+      isColdStart: true,
+    });
+
+    expect(mockHandleUniversalLinks).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: `https://link.metamask.io/${path}`,
+        isColdStart: true,
+      }),
+    );
+  });
+
   it('maps the custom Money deposit scheme to the universal-link handler', async () => {
     const url = 'metamask://money-account-deposit';
     const expectedMappedUrl = 'https://link.metamask.io/money-account-deposit';
@@ -274,7 +293,7 @@ describe('parseDeeplink', () => {
     const url = 'dapp://example.com';
     const intent: DeeplinkIntent = {
       target: {
-        type: 'home-tab',
+        type: 'main-stack',
         routeName: 'BrowserTabHome',
       },
     };

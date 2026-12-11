@@ -870,7 +870,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
         if (this.prewarmRequests.get(requestKey) === pendingRequest) {
           this.prewarmRequests.delete(requestKey);
         }
-        await this.prewarmCandles(symbol, interval, duration, true);
+        await this.prewarmCandles(symbol, interval, duration, true, providerId);
       }
       return;
     }

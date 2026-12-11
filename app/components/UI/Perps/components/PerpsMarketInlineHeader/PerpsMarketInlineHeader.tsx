@@ -91,7 +91,7 @@ export const PerpsMarketInlineHeader = ({
       isGlass={isBrandRefresh}
       isFloating={false}
       includesTopInset
-      twClassName="min-h-14 h-auto bg-default justify-center"
+      className="h-auto min-h-14 justify-center bg-default"
       testID={testID}
       onBack={onBackPress}
       backButtonProps={

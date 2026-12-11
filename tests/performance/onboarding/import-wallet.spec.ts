@@ -14,7 +14,7 @@ import CreatePasswordView from '../../page-objects/Onboarding/CreatePasswordView
 import MetaMetricsOptInView from '../../page-objects/Onboarding/MetaMetricsOptInView';
 import {
   closePredictModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
 } from '../../flows/wallet.flow';
 import WalletView from '../../page-objects/wallet/WalletView.js';
@@ -102,7 +102,7 @@ test.describe(`${Performance} ${PerformanceOnboarding}`, () => {
       });
 
       await MetaMetricsOptInView.tapIAgreeButton();
-      await dismissOnboardingInterestQuestionnaire();
+      await dismissPostMetricsOnboardingSteps();
       await dismissPushNotificationExistingUserSheet();
       await closePredictModal();
       await timer7.measure(async () => {

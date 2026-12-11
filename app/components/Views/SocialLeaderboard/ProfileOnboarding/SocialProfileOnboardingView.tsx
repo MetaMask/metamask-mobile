@@ -34,6 +34,7 @@ import React, {
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   type LayoutChangeEvent,
@@ -52,11 +53,14 @@ import {
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
+import { CONSENSYS_PRIVACY_POLICY } from '../../../../constants/urls';
 import type {
   AppStackNavigationProp,
   RootStackParamList,
 } from '../../../../core/NavigationService/types';
+import { clearPendingReactionResume } from '../../../UI/SocialFeed/reactionResume';
 import { useHaptics } from '../../../../util/haptics';
+import { useABTest } from '../../../../hooks/useABTest';
 import socialTermsOfUseContent from '../../../../util/termsOfUse/socialTermsOfUseContent';
 import {
   connectX,
@@ -78,6 +82,12 @@ import { getXConnectError } from '../ManageProfileView/screens/xAuthError';
 import ProfileVerifiedBadge from '../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import ProfileAvatar from '../MyProfileView/components/ProfileAvatar';
 import { saveLocalSocialProfile } from '../MyProfileView/hooks/localSocialProfileStore';
+import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
+import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
+import {
+  getSocialProfileCreatedAt,
+  recordSocialProfileCreatedAt,
+} from '../../../../util/social/socialProfileAnalytics';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import {
   applyXOnboardingProfile,
@@ -107,9 +117,12 @@ import ProfileOnboardingIntroAnimation from './ProfileOnboardingIntroAnimation';
 import ProfileReadyAnimation from './ProfileReadyAnimation';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
 import {
-  useLinkableSocialAccounts,
-  type LinkableSocialAccount,
-} from '../hooks/useLinkableSocialAccounts';
+  SOCIAL_ONBOARDING_AB_KEY,
+  SOCIAL_ONBOARDING_EXPOSURE_METADATA,
+  SOCIAL_ONBOARDING_VARIANTS,
+} from './abTestConfig';
+import { type LinkableSocialAccount } from '../hooks/useLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from '../hooks/useVerifiedLinkableSocialAccounts';
 import { lookUpExistingSocialProfile } from '../hooks/lookUpExistingSocialProfile';
 import ProfileAvatarPicker from './ProfileAvatarPicker';
 import {
@@ -118,22 +131,41 @@ import {
   MAX_USERNAME_LENGTH,
 } from './generateUsername';
 import LinkedAccountPicker from './LinkedAccountPicker';
+import AccountVerificationStatus from './AccountVerificationStatus';
+import { useAccountVerification } from './useAccountVerification';
 import UsernameShuffleDie from './UsernameShuffleDie';
 import XProfileIdentityStep from './XProfileIdentityStep';
-import { SocialEvent, useSocialScreenAnalytics } from '../analytics';
+import {
+  SocialEvent,
+  getXSignInFailureReason,
+  isSocialOnboardingTrigger,
+  useSocialScreenAnalytics,
+} from '../analytics';
+import SocialTermsFootnote from '../terms/SocialTermsFootnote';
 import SocialTermsSheet from '../terms/SocialTermsSheet';
 import {
   acceptSocialTerms,
   hasAcceptedSocialTerms,
+  hasPendingSocialEntry,
   takePendingSocialEntry,
 } from '../terms/socialTermsAcceptance';
 import { useOpenPendingSocialPreviewTarget } from '../TraderPreviewSheet/useOpenPendingSocialPreviewTarget';
-import { takePendingSocialPreviewTarget } from '../TraderPreviewSheet/pendingSocialPreviewTarget';
-import { useSelector } from 'react-redux';
+import {
+  getPendingSocialPreviewTarget,
+  takePendingSocialPreviewTarget,
+} from '../TraderPreviewSheet/pendingSocialPreviewTarget';
+import { getOnboardingExitMethod } from './utils/getOnboardingExitMethod';
+import { isPendingActionResumable } from './utils/isPendingActionResumable';
+import { useDispatch, useSelector } from 'react-redux';
+import { storePna25Acknowledged } from '../../../../actions/legalNotices';
+import {
+  selectIsProfileMetricsSyncing,
+  selectProfileMetricsOptInBlockReason,
+} from '../../../../selectors/profileMetrics';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
-const { Interaction, Outcome, Path, Screen, Step } = SocialEvent;
+const { DismissMethod, Interaction, Outcome, Path, Screen, Step } = SocialEvent;
 
 const onboardingPathFor = (
   path: ProfileOnboardingPath,
@@ -235,12 +267,12 @@ const LIVE_ACTIVITY = [
  */
 const OnboardingTitle: React.FC<{
   children: React.ReactNode;
-  twClassName?: string;
-}> = ({ children, twClassName }) => (
-  <Box twClassName={twClassName}>
+  className?: string;
+}> = ({ children, className }) => (
+  <Box className={className}>
     <MarketingMomentTitle
       variant={TextVariant.DisplayLg}
-      twClassName="w-full text-center"
+      className="w-full text-center"
     >
       {children}
     </MarketingMomentTitle>
@@ -266,7 +298,7 @@ const IntroTitleText: React.FC<{
 }> = ({ step, testID }) => (
   <MarketingMomentTitle
     variant={TextVariant.DisplayLg}
-    twClassName="w-full text-center"
+    className="w-full text-center"
     testID={testID}
   >
     {strings(INTRO_TITLE_KEYS[step])}
@@ -360,14 +392,14 @@ const IntroStepTitle: React.FC<{ step: 1 | 2 | 3 }> = ({ step }) => {
 
   return (
     <Box
-      twClassName="relative w-full"
+      className="relative w-full"
       style={slotHeight > 0 ? { minHeight: slotHeight } : undefined}
       testID={SocialProfileOnboardingSelectorsIDs.INTRO_TITLE_SLOT}
     >
       {INTRO_TITLE_STEPS.map((sizerStep) => (
         <Box
           key={sizerStep}
-          twClassName="absolute left-0 right-0 top-0 w-full opacity-0"
+          className="absolute inset-x-0 top-0 w-full opacity-0"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           pointerEvents="none"
@@ -451,7 +483,7 @@ const ConnectXLabel: React.FC = () => (
 
 const LiveActivityFallback: React.FC = () => (
   <Box
-    twClassName="flex-1 justify-center px-8"
+    className="flex-1 justify-center px-8"
     gap={3}
     testID={SocialProfileOnboardingSelectorsIDs.INTRO_FALLBACK}
   >
@@ -459,9 +491,9 @@ const LiveActivityFallback: React.FC = () => (
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
-      twClassName="px-2"
+      className="px-2"
     >
-      <Box twClassName="w-2 h-2 rounded-full bg-error-default" />
+      <Box className="size-2 rounded-full bg-error-default" />
       <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
         {strings('social_leaderboard.profile_onboarding.live_activity')}
       </Text>
@@ -472,7 +504,7 @@ const LiveActivityFallback: React.FC = () => (
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="bg-muted rounded-full px-3 py-2"
+        className="rounded-full bg-muted px-3 py-2"
       >
         <Text variant={TextVariant.BodyLg}>{trade.emoji}</Text>
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
@@ -491,7 +523,7 @@ const LiveActivityFallback: React.FC = () => (
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {trade.asset}
         </Text>
-        <Box twClassName="flex-1" />
+        <Box className="flex-1" />
         <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {trade.seconds == null
             ? strings('social_leaderboard.profile_onboarding.just_now')
@@ -512,29 +544,29 @@ const ReadyCardFallback: React.FC<{
   isVerified: boolean;
 }> = ({ avatarPresetId, avatarBackgroundId, imageUrl, handle, isVerified }) => (
   <>
-    <Text twClassName="absolute left-6 top-6" variant={TextVariant.HeadingLg}>
+    <Text className="absolute left-6 top-6" variant={TextVariant.HeadingLg}>
       🦊
     </Text>
-    <Text twClassName="absolute right-8 top-10" variant={TextVariant.HeadingMd}>
+    <Text className="absolute right-8 top-10" variant={TextVariant.HeadingMd}>
       ✨
     </Text>
     <Text
-      twClassName="absolute left-10 bottom-16"
+      className="absolute bottom-16 left-10"
       variant={TextVariant.HeadingMd}
     >
       🐱
     </Text>
     <Box
       alignItems={BoxAlignItems.Center}
-      twClassName="pt-10"
+      className="pt-10"
       testID={SocialProfileOnboardingSelectorsIDs.READY_FALLBACK}
     >
-      <Box twClassName="bg-success-muted rounded-full px-4 py-2 mb-2">
+      <Box className="mb-2 rounded-full bg-success-muted px-4 py-2">
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {strings('social_leaderboard.profile_onboarding.hi')}
         </Text>
       </Box>
-      <Box twClassName="rounded-full border-4 border-success-default p-1">
+      <Box className="rounded-full border-4 border-success-default p-1">
         <ProfileAvatar
           imageUrl={imageUrl}
           avatarPresetId={avatarPresetId}
@@ -546,7 +578,7 @@ const ReadyCardFallback: React.FC<{
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="pt-3"
+        className="pt-3"
       >
         <Text
           variant={TextVariant.BodyMd}
@@ -578,7 +610,11 @@ const SocialProfileOnboardingView: React.FC = () => {
     () => ({ top: 0, bottom: 0, left: insets.left, right: insets.right }),
     [insets.left, insets.right],
   );
-  const accounts = useLinkableSocialAccounts();
+  const {
+    accounts,
+    unsupportedAccounts,
+    isLoading: isVerifiedAccountsLoading,
+  } = useVerifiedLinkableSocialAccounts();
   const { playSelection } = useHaptics();
   const {
     profile: controllerProfile,
@@ -590,11 +626,18 @@ const SocialProfileOnboardingView: React.FC = () => {
   } = useProfileController();
   const isTermsOnlyRoute = route.params?.termsOnly === true;
   const openPendingSocialPreviewTarget = useOpenPendingSocialPreviewTarget();
-  // A trader preview link is only opened by this onboarding run. Leaving
-  // without finishing drops it, so a later onboarding is not redirected.
+  // Set once this run hands the tapped action back to its caller.
+  const resumedTappedActionRef = useRef(false);
+  // A trader preview link and a tapped reaction are only opened by this
+  // onboarding run. Leaving without finishing drops them, so a later onboarding
+  // is not redirected and the reaction menu does not open out of the blue. A
+  // resumed reaction is opened by its feed row, so it is kept.
   useEffect(
     () => () => {
       takePendingSocialPreviewTarget('onboarding');
+      if (!resumedTappedActionRef.current) {
+        clearPendingReactionResume();
+      }
     },
     [],
   );
@@ -617,7 +660,31 @@ const SocialProfileOnboardingView: React.FC = () => {
   const isCheckingExistingProfile =
     !isTermsOnlyRoute && existingProfileLookup.isPending;
   const existingProfileLookupResult = existingProfileLookup.data;
-  const [step, setStep] = useState<ProfileOnboardingStep>('intro');
+  // TSA-1925: the treatment skips the intro and opens on the username step.
+  // The terms-only route keeps the intro behind its sheet, and an existing
+  // profile or a terms-only visit is not an exposure to the experiment.
+  const { variant: onboardingVariant } = useABTest(
+    SOCIAL_ONBOARDING_AB_KEY,
+    SOCIAL_ONBOARDING_VARIANTS,
+    {
+      ...SOCIAL_ONBOARDING_EXPOSURE_METADATA,
+      trackExposure:
+        !isTermsOnlyRoute &&
+        !isCheckingExistingProfile &&
+        existingProfileLookupResult !== 'found',
+    },
+  );
+  const skipIntro = onboardingVariant.skipIntro && !isTermsOnlyRoute;
+  // Variant B: the contextual gate sheet already named the action and took the
+  // choice between X and creating a profile by hand. Onboarding starts there.
+  const fromGateSheet = route.params?.entry === 'gate_sheet' && skipIntro;
+  const gateSheetPath = fromGateSheet ? route.params?.path : undefined;
+  // Set while this screen hands the tapped action back to the gate sheet, so
+  // the unmount cleanups keep it for the sheet.
+  const reopenedGateSheetRef = useRef(false);
+  const entryStep: ProfileOnboardingStep = skipIntro ? 'username' : 'intro';
+  const entryAnalyticsStep = skipIntro ? Step.USERNAME : Step.INTRO;
+  const [step, setStep] = useState<ProfileOnboardingStep>(entryStep);
   const [introSceneStep, setIntroSceneStep] = useState<1 | 2 | 3>(1);
   const handleIntroSceneStep = useCallback((nextStep: number) => {
     if (nextStep === 1 || nextStep === 2 || nextStep === 3) {
@@ -652,16 +719,39 @@ const SocialProfileOnboardingView: React.FC = () => {
   const [pendingTermsPath, setPendingTermsPath] =
     useState<ProfileOnboardingPath | null>(null);
   const [pendingTermsOnly, setPendingTermsOnly] = useState(isTermsOnlyRoute);
+  // Treatment only: the footnote link opens the terms for reading.
+  const [isTermsLinkOpen, setIsTermsLinkOpen] = useState(false);
   const rivePaused =
-    !isFocused || Boolean(pendingTermsPath || pendingTermsOnly);
+    !isFocused ||
+    Boolean(pendingTermsPath || pendingTermsOnly || isTermsLinkOpen);
   const [connectXError, setConnectXError] = useState<string | null>(null);
+  // Same as the display name error: VoiceOver ignores the live region, so
+  // announce a failed X connection explicitly.
+  useEffect(() => {
+    if (!connectXError) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(connectXError);
+  }, [connectXError]);
   const [isConnectingX, setIsConnectingX] = useState(false);
   const [profileCreated, setProfileCreated] = useState(false);
   const isProfileCreatedAndVerified =
     profileCreated && controllerProfile?.verified === true;
   const analyticsStep = step === 'x-identity' ? Step.X_IDENTITY : step;
+  // The gated action that sent the user here. Rides on the screen view, every
+  // interaction in onboarding and onboarding_completed.
+  const routeTrigger = route.params?.trigger;
+  const onboardingTrigger = isSocialOnboardingTrigger(routeTrigger)
+    ? routeTrigger
+    : undefined;
+  const triggerProperties = useMemo(
+    () =>
+      onboardingTrigger ? { onboarding_trigger: onboardingTrigger } : undefined,
+    [onboardingTrigger],
+  );
   const trackInteraction = useSocialScreenAnalytics(Screen.PROFILE_ONBOARDING, {
     step: analyticsStep,
+    properties: triggerProperties,
   });
   const usernameCheckId = useRef(0);
   const usernameCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -684,6 +774,40 @@ const SocialProfileOnboardingView: React.FC = () => {
   const fetchAndUpdateProfileRef = useRef(fetchAndUpdateProfile);
   const existingProfileLookupResultRef = useRef(existingProfileLookupResult);
   const trackInteractionRef = useRef(trackInteraction);
+  const analytics = useAnalytics();
+  const analyticsRef = useRef(analytics);
+  analyticsRef.current = analytics;
+  const dispatch = useDispatch();
+  // Wallets without the PNA25 flag can't sync. Fixed per visit so the sentence
+  // stays after accepting. The terms-only route has no account step.
+  const optInBlockReason = useSelector(selectProfileMetricsOptInBlockReason);
+  const [showsPrivacyNotice] = useState(
+    optInBlockReason === 'pna25_not_acknowledged' && !isTermsOnlyRoute,
+  );
+  const hasAcknowledgedPrivacyNoticeRef = useRef(false);
+  const isProfileMetricsSyncing = useSelector(selectIsProfileMetricsSyncing);
+  const verification = useAccountVerification({
+    isBackgroundSyncing: isProfileMetricsSyncing,
+    onStarted: ({ isRetry }) =>
+      trackInteractionRef.current(Interaction.ACCOUNT_VERIFICATION_STARTED, {
+        is_retry: isRetry,
+      }),
+    onSettled: (settled) =>
+      trackInteractionRef.current(Interaction.ACCOUNT_VERIFICATION_COMPLETED, {
+        outcome:
+          settled.status === 'succeeded' ? Outcome.SUCCESS : Outcome.FAILED,
+        verification_status: settled.status,
+        ...(settled.failureReason && {
+          verification_failure_reason: settled.failureReason,
+        }),
+        verification_duration_ms: settled.durationMs,
+        verification_attempted_account_count: settled.attemptedAccountCount,
+        verification_submitted_account_count: settled.submittedAccountCount,
+      }),
+  });
+  const { start: startAccountVerification } = verification;
+  /** The exit was already reported, so a second signal must not repeat it. */
+  const exitTrackedRef = useRef(false);
   draftRef.current = draft;
   accountsRef.current = accounts;
   stepRef.current = step;
@@ -703,7 +827,14 @@ const SocialProfileOnboardingView: React.FC = () => {
   useEffect(() => clearUsernameCheckTimer, [clearUsernameCheckTimer]);
 
   useEffect(() => {
-    trackInteraction(Interaction.STEP_VIEWED);
+    // `draft.path` defaults to manual before the intro choice, so the path is
+    // only reported once the user has passed the intro step.
+    trackInteraction(
+      Interaction.STEP_VIEWED,
+      analyticsStep === Step.INTRO
+        ? undefined
+        : { path: onboardingPathFor(draftRef.current.path) },
+    );
   }, [analyticsStep, trackInteraction]);
 
   useEffect(() => {
@@ -712,25 +843,42 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
   }, [pendingTermsOnly, trackInteraction]);
 
+  const resumePendingEntry = useCallback((): boolean => {
+    const openPendingEntry = takePendingSocialEntry();
+    if (!openPendingEntry) {
+      return false;
+    }
+    resumedTappedActionRef.current = true;
+    navigation.goBack();
+    openPendingEntry();
+    return true;
+  }, [navigation]);
+
+  const isDeeplinkEntry =
+    onboardingTrigger === SocialEvent.OnboardingTrigger.DEEPLINK;
+
   // An existing profile skips creation. An older accepted terms version still
   // has to be accepted again, so that case keeps only the terms sheet.
   const openExistingProfile = useCallback(() => {
     if (hasAcceptedSocialTerms()) {
+      if (isDeeplinkEntry && resumePendingEntry()) {
+        return;
+      }
       finishProfileOnboardingToSocialTab(navigation);
       return;
     }
     setPendingTermsOnly(true);
-  }, [navigation]);
+  }, [isDeeplinkEntry, navigation, resumePendingEntry]);
 
   useEffect(() => {
     if (
       existingProfileLookupResult !== 'found' ||
-      stepRef.current !== 'intro'
+      stepRef.current !== entryStep
     ) {
       return;
     }
     openExistingProfile();
-  }, [existingProfileLookupResult, openExistingProfile]);
+  }, [entryStep, existingProfileLookupResult, openExistingProfile]);
 
   useEffect(() => {
     setDraft((current) => withEligibleLinkedAccount(current, accounts));
@@ -763,7 +911,9 @@ const SocialProfileOnboardingView: React.FC = () => {
   // A declined entry must not run after a later, unrelated onboarding.
   useEffect(
     () => () => {
-      takePendingSocialEntry();
+      if (!reopenedGateSheetRef.current) {
+        takePendingSocialEntry();
+      }
     },
     [],
   );
@@ -771,16 +921,76 @@ const SocialProfileOnboardingView: React.FC = () => {
   const handleClose = useCallback(() => {
     cancelConnectX();
     setIsConnectingX(false);
-    trackInteraction(Interaction.BUTTON_CLICKED, Outcome.DISMISSED);
+    exitTrackedRef.current = true;
+    trackInteraction(Interaction.BUTTON_CLICKED, {
+      outcome: Outcome.DISMISSED,
+      dismiss_method: DismissMethod.CLOSE_BUTTON,
+    });
     navigation.goBack();
   }, [cancelConnectX, navigation, trackInteraction]);
 
+  // Swipe-back and the Android back button leave without touching a button, so
+  // read how the screen is being removed instead.
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (event) => {
+        if (exitTrackedRef.current) {
+          return;
+        }
+        const dismissMethod = getOnboardingExitMethod(
+          event.data.action,
+          Platform.OS,
+        );
+        if (!dismissMethod) {
+          return;
+        }
+        exitTrackedRef.current = true;
+        trackInteractionRef.current(Interaction.BUTTON_CLICKED, {
+          outcome: Outcome.DISMISSED,
+          dismiss_method: dismissMethod,
+        });
+      }),
+    [navigation],
+  );
+
+  const reopenGateSheet = useCallback(() => {
+    if (!onboardingTrigger) {
+      navigation.goBack();
+      return;
+    }
+    cancelConnectX();
+    setIsConnectingX(false);
+    // Not a dismissal, and the tapped action stays held for the sheet.
+    exitTrackedRef.current = true;
+    resumedTappedActionRef.current = true;
+    reopenedGateSheetRef.current = true;
+    navigation.dispatch(
+      StackActions.replace(Routes.SOCIAL.PROFILE_GATE_SHEET, {
+        trigger: onboardingTrigger,
+        ...(route.params?.targetUsername
+          ? { targetUsername: route.params.targetUsername }
+          : {}),
+      }),
+    );
+  }, [cancelConnectX, navigation, onboardingTrigger, route.params]);
+  const reopenGateSheetRef = useRef(reopenGateSheet);
+  reopenGateSheetRef.current = reopenGateSheet;
+
   const handleBack = useCallback(() => {
+    if (fromGateSheet && stepRef.current === 'x-identity') {
+      reopenGateSheet();
+      return;
+    }
+    if (skipIntro && stepRef.current === 'x-identity') {
+      // Back from the X identity returns to the manual form, not an intro.
+      setUsernameClaimError(null);
+      setDraft((current) => startManualOnboarding(current));
+    }
     setStep((current) => {
       switch (current) {
         case 'username':
         case 'x-identity':
-          return 'intro';
+          return entryStep;
         case 'avatar':
           return draft.path === 'x' ? 'x-identity' : 'username';
         case 'account':
@@ -791,7 +1001,7 @@ const SocialProfileOnboardingView: React.FC = () => {
           return current;
       }
     });
-  }, [draft.path]);
+  }, [draft.path, entryStep, fromGateSheet, reopenGateSheet, skipIntro]);
 
   const applyUsername = useCallback((username: string) => {
     setUsernameClaimError(null);
@@ -982,7 +1192,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         trackInteraction(Interaction.X_SIGN_IN, {
           path: Path.X,
           outcome: Outcome.SUCCESS,
-          step: Step.INTRO,
+          step: entryAnalyticsStep,
         });
         setDraft((current) =>
           applyXOnboardingProfile(current, {
@@ -1003,14 +1213,19 @@ const SocialProfileOnboardingView: React.FC = () => {
           trackInteraction(Interaction.X_SIGN_IN, {
             path: Path.X,
             outcome: Outcome.CANCELLED,
-            step: Step.INTRO,
+            step: entryAnalyticsStep,
           });
+          if (fromGateSheet) {
+            // Cancelling X brings back the sheet that offered it.
+            reopenGateSheetRef.current();
+          }
           return;
         }
         trackInteraction(Interaction.X_SIGN_IN, {
           path: Path.X,
           outcome: Outcome.FAILED,
-          step: Step.INTRO,
+          step: entryAnalyticsStep,
+          failure_reason: getXSignInFailureReason(error),
         });
         reportProfileOnboardingFailure(error, {
           operation: 'connect_x',
@@ -1032,14 +1247,66 @@ const SocialProfileOnboardingView: React.FC = () => {
       }
     };
     connect().catch(() => undefined);
-  }, [cancelConnectX, playSelection, trackInteraction]);
+  }, [
+    cancelConnectX,
+    entryAnalyticsStep,
+    fromGateSheet,
+    playSelection,
+    trackInteraction,
+  ]);
+
+  /**
+   * Acknowledges the Privacy Notice and starts account verification. Once per
+   * visit, only when the sentence was shown.
+   */
+  const acknowledgePrivacyNotice = useCallback(() => {
+    if (!showsPrivacyNotice || hasAcknowledgedPrivacyNoticeRef.current) {
+      return;
+    }
+    hasAcknowledgedPrivacyNoticeRef.current = true;
+    dispatch(storePna25Acknowledged());
+    trackInteractionRef.current(Interaction.PRIVACY_NOTICE_ACKNOWLEDGED);
+    startAccountVerification();
+  }, [dispatch, showsPrivacyNotice, startAccountVerification]);
+
+  /**
+   * Treatment only. Continuing under the terms footnote accepts the terms. The
+   * `Terms` success click is what the Social Terms Accepted milestone listens
+   * to, so the sheet path and this one report the same way.
+   */
+  const acceptTermsFromFootnote = useCallback(
+    (path: ProfileOnboardingPath) => {
+      if (hasAcceptedSocialTerms()) {
+        return;
+      }
+      acceptSocialTerms().catch(() => undefined);
+      trackInteraction(Interaction.BUTTON_CLICKED, {
+        outcome: Outcome.SUCCESS,
+        step: Step.TERMS,
+        path: onboardingPathFor(path),
+      });
+    },
+    [trackInteraction],
+  );
 
   const requestPath = useCallback(
     (path: ProfileOnboardingPath) => {
+      acknowledgePrivacyNotice();
       trackInteraction(Interaction.BUTTON_CLICKED, {
-        step: Step.INTRO,
+        step: entryAnalyticsStep,
         path: onboardingPathFor(path),
       });
+      if (skipIntro) {
+        // The footnote under the action is the consent, so no sheet opens.
+        acceptTermsFromFootnote(path);
+        if (path === 'x') {
+          beginConnectX();
+        } else {
+          playSelection().catch(() => undefined);
+          startManualPath();
+        }
+        return;
+      }
       if (hasAcceptedSocialTerms()) {
         if (path === 'x') {
           beginConnectX();
@@ -1056,10 +1323,54 @@ const SocialProfileOnboardingView: React.FC = () => {
       });
       setPendingTermsPath(path);
     },
-    [beginConnectX, playSelection, startManualPath, trackInteraction],
+    [
+      acceptTermsFromFootnote,
+      acknowledgePrivacyNotice,
+      beginConnectX,
+      entryAnalyticsStep,
+      playSelection,
+      skipIntro,
+      startManualPath,
+      trackInteraction,
+    ],
   );
 
   const handleConnectX = useCallback(() => requestPath('x'), [requestPath]);
+
+  // Variant B. The sheet's button was the consent, so record it as the
+  // footnote would, and start X straight away when that was the choice. Waits
+  // for the existing-profile lookup, which skips creation entirely.
+  const gateSheetEntryHandledRef = useRef(false);
+  useEffect(() => {
+    if (
+      !fromGateSheet ||
+      gateSheetEntryHandledRef.current ||
+      isCheckingExistingProfile ||
+      existingProfileLookupResult === 'found'
+    ) {
+      return;
+    }
+    gateSheetEntryHandledRef.current = true;
+    acknowledgePrivacyNotice();
+    acceptTermsFromFootnote(gateSheetPath === 'x' ? 'x' : 'manual');
+    if (gateSheetPath === 'x') {
+      trackInteraction(Interaction.BUTTON_CLICKED, {
+        step: entryAnalyticsStep,
+        path: Path.X,
+      });
+      beginConnectX();
+    }
+  }, [
+    acceptTermsFromFootnote,
+    acknowledgePrivacyNotice,
+    beginConnectX,
+    entryAnalyticsStep,
+    existingProfileLookupResult,
+    fromGateSheet,
+    gateSheetPath,
+    isCheckingExistingProfile,
+    trackInteraction,
+  ]);
 
   const handleCreateManually = useCallback(
     () => requestPath('manual'),
@@ -1086,8 +1397,12 @@ const SocialProfileOnboardingView: React.FC = () => {
       if (openPendingSocialPreviewTarget(navigation)) {
         return;
       }
+      if (isDeeplinkEntry && resumePendingEntry()) {
+        return;
+      }
       if (isTermsOnlyRoute) {
         const openPendingEntry = takePendingSocialEntry();
+        resumedTappedActionRef.current = openPendingEntry !== undefined;
         navigation.goBack();
         openPendingEntry?.();
       } else {
@@ -1104,22 +1419,32 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
   }, [
     beginConnectX,
+    isDeeplinkEntry,
     isTermsOnlyRoute,
     navigation,
     openPendingSocialPreviewTarget,
     pendingTermsOnly,
     pendingTermsPath,
+    resumePendingEntry,
     startManualPath,
     trackInteraction,
   ]);
 
   const handleTermsClose = useCallback(() => {
-    trackInteraction(Interaction.SHEET_DISMISSED, {
-      outcome: Outcome.DISMISSED,
+    const termsProperties = {
       step: Step.TERMS,
       ...(pendingTermsPath
         ? { path: onboardingPathFor(pendingTermsPath) }
         : {}),
+    };
+    // Closing the sheet is the user declining the terms.
+    trackInteraction(Interaction.BUTTON_CLICKED, {
+      outcome: Outcome.DECLINED,
+      ...termsProperties,
+    });
+    trackInteraction(Interaction.SHEET_DISMISSED, {
+      outcome: Outcome.DISMISSED,
+      ...termsProperties,
     });
     if (pendingTermsOnly) {
       setPendingTermsOnly(false);
@@ -1128,6 +1453,39 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     setPendingTermsPath(null);
   }, [navigation, pendingTermsOnly, pendingTermsPath, trackInteraction]);
+
+  const handleOpenTermsLink = useCallback(() => {
+    playSelection().catch(() => undefined);
+    trackInteraction(Interaction.SHEET_DISPLAYED, { step: Step.TERMS });
+    setIsTermsLinkOpen(true);
+  }, [playSelection, trackInteraction]);
+
+  const handleTermsLinkAgree = useCallback(() => {
+    // Reading and agreeing here is the acceptance. Continuing afterwards finds
+    // the terms accepted and reports nothing, so report the `Terms` success
+    // click now. Reopening the sheet later does not report it again.
+    if (!hasAcceptedSocialTerms()) {
+      trackInteraction(Interaction.BUTTON_CLICKED, {
+        outcome: Outcome.SUCCESS,
+        step: Step.TERMS,
+      });
+    }
+    acceptSocialTerms().catch(() => undefined);
+    setIsTermsLinkOpen(false);
+  }, [trackInteraction]);
+
+  const handleOpenPrivacyNotice = useCallback(() => {
+    playSelection().catch(() => undefined);
+    Linking.openURL(CONSENSYS_PRIVACY_POLICY).catch(() => undefined);
+  }, [playSelection]);
+
+  const handleTermsLinkClose = useCallback(() => {
+    trackInteraction(Interaction.SHEET_DISMISSED, {
+      outcome: Outcome.DISMISSED,
+      step: Step.TERMS,
+    });
+    setIsTermsLinkOpen(false);
+  }, [trackInteraction]);
 
   const handleToggleXUsername = useCallback(
     (enabled: boolean) => {
@@ -1230,17 +1588,24 @@ const SocialProfileOnboardingView: React.FC = () => {
       if (step === 'username' && !(await checkDisplayName(draft.displayName))) {
         return;
       }
+      if (step === 'username' && skipIntro) {
+        acknowledgePrivacyNotice();
+        acceptTermsFromFootnote('manual');
+      }
       trackContinueTap(step === 'x-identity' ? Step.X_IDENTITY : Step.USERNAME);
       setStep(step === 'x-identity' ? 'account' : 'avatar');
     } finally {
       setIsSubmitting(false);
     }
   }, [
+    acceptTermsFromFootnote,
+    acknowledgePrivacyNotice,
     checkDisplayName,
     checkHandle,
     clearUsernameCheckTimer,
     draft,
     playSelection,
+    skipIntro,
     step,
     trackContinueTap,
   ]);
@@ -1330,11 +1695,29 @@ const SocialProfileOnboardingView: React.FC = () => {
     setProfileCreated(true);
     setIsSubmitting(false);
     if (isFirstPublish) {
+      // The profile trait is set now, because the linked account the trait
+      // reads from may not have synced to redux yet.
+      const createdAt = new Date();
+      recordSocialProfileCreatedAt(createdAt)
+        .then(async () =>
+          analyticsRef.current.identify({
+            [UserProfileProperty.HAS_SOCIAL_PROFILE]: true,
+            [UserProfileProperty.SOCIAL_PROFILE_CREATED_AT]:
+              getSocialProfileCreatedAt() ?? createdAt.toISOString(),
+          }),
+        )
+        .catch(() => undefined);
       trackInteractionRef.current(Interaction.ONBOARDING_COMPLETED, {
         outcome: Outcome.SUCCESS,
         traders_followed_count: 0,
         path: onboardingPathFor(current.path),
         uses_x_username: current.useXUsername,
+        // Predicted here: the user has not tapped the ready step's CTA yet.
+        // Uses the same pending state, in the same order, as `handleFinish`.
+        is_action_resumed: isPendingActionResumable({
+          previewTarget: getPendingSocialPreviewTarget(),
+          hasPendingEntry: hasPendingSocialEntry(),
+        }),
       });
     }
   };
@@ -1416,6 +1799,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         trackInteractionRef.current(Interaction.USERNAME_CLAIMED, {
           outcome: Outcome.SUCCESS,
           path: onboardingPathFor(currentDraft.path),
+          uses_x_username: currentDraft.useXUsername,
           step: currentDraft.path === 'x' ? Step.X_IDENTITY : Step.USERNAME,
         });
       }
@@ -1432,10 +1816,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     setIsSubmitting(false);
   };
 
-  const startSync = (): Promise<void> => {
+  const startSync = async (): Promise<void> => {
     const inFlight = syncPromiseRef.current;
     if (inFlight) {
-      return inFlight.then(() => {
+      return inFlight.then(async () => {
         if (stepRef.current !== 'ready') {
           return undefined;
         }
@@ -1510,7 +1894,10 @@ const SocialProfileOnboardingView: React.FC = () => {
     startSyncRef.current().catch(() => undefined);
   }, [profileFingerprint, step]);
 
-  const createOnboardingProfile = useCallback(() => startSyncRef.current(), []);
+  const createOnboardingProfile = useCallback(
+    async () => startSyncRef.current(),
+    [],
+  );
 
   // Set before Let's go. The native stack reads this screen's animation when
   // the transition starts, and a pop with the default option leaves to the right.
@@ -1533,16 +1920,15 @@ const SocialProfileOnboardingView: React.FC = () => {
     if (openPendingSocialPreviewTarget(navigation)) {
       return;
     }
+    // The tapped action resumes on either path, so the user lands where they
+    // started (the copy trade sheet, the reaction menu) with an account.
+    if (resumePendingEntry()) {
+      return;
+    }
     if (draft.path === 'x') {
       // Replace drops onboarding from the stack. My Profile's replace is a pop,
       // so this screen's slide_from_left plays and it leaves toward the left.
       navigation.dispatch(StackActions.replace(Routes.SOCIAL.MY_PROFILE));
-      return;
-    }
-    const openPendingEntry = takePendingSocialEntry();
-    if (openPendingEntry) {
-      navigation.goBack();
-      openPendingEntry();
       return;
     }
     finishProfileOnboardingToSocialTab(navigation);
@@ -1550,6 +1936,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     draft.path,
     navigation,
     openPendingSocialPreviewTarget,
+    resumePendingEntry,
     trackInteraction,
   ]);
 
@@ -1567,8 +1954,73 @@ const SocialProfileOnboardingView: React.FC = () => {
       !canContinueUsernameStep(draft)) ||
     (step === 'account' && !selectedLinkedAccount);
   // The first step of either path has no earlier step to return to, so it hides back.
+  // With no intro the X identity step can go back to the form it came from.
   const hasBackStep =
-    step !== 'intro' && step !== 'username' && step !== 'x-identity';
+    step !== 'intro' &&
+    step !== 'username' &&
+    (step !== 'x-identity' || skipIntro);
+  const isEntryActionPending = isConnectingX || isCheckingExistingProfile;
+  // The gate sheet carries the terms footnote, so onboarding does not repeat it.
+  const showsTermsFootnote =
+    skipIntro &&
+    !fromGateSheet &&
+    (step === 'username' || step === 'x-identity');
+  // Verified accounts open the picker. With none, the wait or error replaces it.
+  const showsAccountVerification =
+    verification.status !== 'idle' && accounts.length === 0;
+  const isVerifyingAccounts =
+    step === 'account' &&
+    showsAccountVerification &&
+    verification.status === 'running';
+  const loadingShownAtRef = useRef<number | null>(null);
+  const hasTrackedFooterRef = useRef(false);
+  const hasTrackedPickerRef = useRef(false);
+
+  useEffect(() => {
+    if (!isVerifyingAccounts || loadingShownAtRef.current !== null) {
+      return;
+    }
+    loadingShownAtRef.current = Date.now();
+    trackInteractionRef.current(Interaction.ACCOUNT_VERIFICATION_LOADING_SHOWN);
+  }, [isVerifyingAccounts]);
+
+  useEffect(() => {
+    if (
+      step !== 'account' ||
+      showsAccountVerification ||
+      isVerifiedAccountsLoading ||
+      hasTrackedPickerRef.current
+    ) {
+      return;
+    }
+    hasTrackedPickerRef.current = true;
+    trackInteractionRef.current(Interaction.ACCOUNT_PICKER_OPENED, {
+      verified_account_count: accounts.length,
+      unsupported_account_count: unsupportedAccounts.length,
+      ...(loadingShownAtRef.current !== null && {
+        verification_wait_ms: Date.now() - loadingShownAtRef.current,
+      }),
+    });
+  }, [
+    accounts.length,
+    isVerifiedAccountsLoading,
+    showsAccountVerification,
+    step,
+    unsupportedAccounts.length,
+  ]);
+
+  // The no-intro footnote, or the control's intro sentence.
+  const showsConsentCopy =
+    showsTermsFootnote || (step === 'intro' && showsPrivacyNotice);
+  useEffect(() => {
+    if (!showsConsentCopy || hasTrackedFooterRef.current) {
+      return;
+    }
+    hasTrackedFooterRef.current = true;
+    trackInteractionRef.current(Interaction.TERMS_FOOTER_SHOWN, {
+      has_privacy_notice: showsPrivacyNotice,
+    });
+  }, [showsConsentCopy, showsPrivacyNotice]);
   const readyImageUrl =
     draft.useXAvatar && draft.xAvatarUrl ? draft.xAvatarUrl : null;
 
@@ -1590,7 +2042,7 @@ const SocialProfileOnboardingView: React.FC = () => {
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        twClassName="px-4"
+        className="px-4"
         title=""
         onBack={hasBackStep ? handleBack : undefined}
         onClose={handleClose}
@@ -1609,7 +2061,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={tw.style('flex-1')}
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           {step === 'intro' ? (
             <SafeAreaInsetsContext.Provider value={introInsets}>
               <MarketingMoment
@@ -1662,7 +2114,38 @@ const SocialProfileOnboardingView: React.FC = () => {
                   testID:
                     SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
                 }}
-              />
+              >
+                {showsPrivacyNotice ? (
+                  <Text
+                    variant={TextVariant.BodySm}
+                    color={TextColor.TextAlternative}
+                    className="text-center"
+                    testID={
+                      SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE
+                    }
+                  >
+                    {strings(
+                      'social_leaderboard.profile_onboarding.intro_privacy_notice_before_link',
+                    )}
+                    <Text
+                      variant={TextVariant.BodySm}
+                      color={TextColor.PrimaryDefault}
+                      accessibilityRole="link"
+                      onPress={handleOpenPrivacyNotice}
+                      testID={
+                        SocialProfileOnboardingSelectorsIDs.INTRO_PRIVACY_NOTICE_LINK
+                      }
+                    >
+                      {strings(
+                        'social_leaderboard.profile_onboarding.privacy_notice_link',
+                      )}
+                    </Text>
+                    {strings(
+                      'social_leaderboard.profile_onboarding.intro_privacy_notice_after_link',
+                    )}
+                  </Text>
+                ) : null}
+              </MarketingMoment>
             </SafeAreaInsetsContext.Provider>
           ) : (
             <ScrollView
@@ -1690,11 +2173,30 @@ const SocialProfileOnboardingView: React.FC = () => {
                   gap={4}
                   testID={SocialProfileOnboardingSelectorsIDs.USERNAME_STEP}
                 >
-                  <OnboardingTitle twClassName="pt-4 pb-5">
-                    {strings(
-                      'social_leaderboard.profile_onboarding.claim_username',
-                    )}
-                  </OnboardingTitle>
+                  {skipIntro && !fromGateSheet ? (
+                    <Box>
+                      <OnboardingTitle className="pt-4">
+                        {strings(
+                          'social_leaderboard.profile_onboarding.create_profile',
+                        )}
+                      </OnboardingTitle>
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        color={TextColor.TextAlternative}
+                        className="px-4 pt-3 text-center"
+                      >
+                        {strings(
+                          'social_leaderboard.profile_onboarding.create_profile_description',
+                        )}
+                      </Text>
+                    </Box>
+                  ) : (
+                    <OnboardingTitle className="pb-5 pt-4">
+                      {strings(
+                        'social_leaderboard.profile_onboarding.claim_username',
+                      )}
+                    </OnboardingTitle>
+                  )}
                   <Box gap={2}>
                     <Text
                       variant={TextVariant.BodySm}
@@ -1777,12 +2279,68 @@ const SocialProfileOnboardingView: React.FC = () => {
                       </Text>
                     ) : null}
                   </Box>
+                  {skipIntro ? (
+                    <Box gap={3} alignItems={BoxAlignItems.Center}>
+                      {fromGateSheet && !connectXError ? null : (
+                        <>
+                          <Box
+                            flexDirection={BoxFlexDirection.Row}
+                            alignItems={BoxAlignItems.Center}
+                            gap={3}
+                            className="w-full"
+                          >
+                            <Box className="h-px flex-1 bg-border-muted" />
+                            <Text
+                              variant={TextVariant.BodyMd}
+                              color={TextColor.TextAlternative}
+                            >
+                              {strings(
+                                'social_leaderboard.profile_onboarding.or_divider',
+                              )}
+                            </Text>
+                            <Box className="h-px flex-1 bg-border-muted" />
+                          </Box>
+                          <Button
+                            variant={ButtonVariant.Secondary}
+                            isFullWidth
+                            isLoading={isEntryActionPending}
+                            isDisabled={isEntryActionPending}
+                            onPress={handleConnectX}
+                            accessibilityLabel={strings(
+                              'social_leaderboard.profile_onboarding.use_x_profile_accessibility_label',
+                            )}
+                            testID={
+                              SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON
+                            }
+                          >
+                            {strings(
+                              'social_leaderboard.profile_onboarding.use_x_profile',
+                            )}
+                          </Button>
+                        </>
+                      )}
+                      {connectXError ? (
+                        <Text
+                          variant={TextVariant.BodySm}
+                          color={TextColor.ErrorDefault}
+                          className="text-center"
+                          accessibilityRole="alert"
+                          accessibilityLiveRegion="polite"
+                          testID={
+                            SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR
+                          }
+                        >
+                          {connectXError}
+                        </Text>
+                      ) : null}
+                    </Box>
+                  ) : null}
                 </Box>
               ) : null}
 
               {step === 'avatar' ? (
                 <Box alignItems={BoxAlignItems.Center}>
-                  <OnboardingTitle twClassName="m-0.5 pt-3 pb-8">
+                  <OnboardingTitle className="m-0.5 pb-8 pt-3">
                     {strings(
                       'social_leaderboard.profile_onboarding.customize_avatar',
                     )}
@@ -1796,19 +2354,33 @@ const SocialProfileOnboardingView: React.FC = () => {
                 </Box>
               ) : null}
 
-              {step === 'account' ? (
+              {step === 'account' && showsAccountVerification ? (
+                <AccountVerificationStatus
+                  status={
+                    verification.status === 'running' ||
+                    verification.status === 'timed_out'
+                      ? verification.status
+                      : 'failed'
+                  }
+                  failureReason={verification.failureReason}
+                  onRetry={verification.retry}
+                />
+              ) : null}
+
+              {step === 'account' && !showsAccountVerification ? (
                 <Box
                   gap={3}
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={SocialProfileOnboardingSelectorsIDs.ACCOUNT_STEP}
                 >
-                  <OnboardingTitle twClassName="mx-0.5 mt-0.5 pt-3 px-3 pb-3">
+                  <OnboardingTitle className="mx-0.5 mt-0.5 p-3">
                     {strings(
                       'social_leaderboard.profile_onboarding.link_account',
                     )}
                   </OnboardingTitle>
                   <LinkedAccountPicker
                     accounts={accounts}
+                    unsupportedAccounts={unsupportedAccounts}
                     selectedAccountId={draft.linkedAccountId}
                     shareTradingActivity={draft.shareTradingActivity}
                     onShareTradingActivityChange={(enabled) => {
@@ -1838,10 +2410,10 @@ const SocialProfileOnboardingView: React.FC = () => {
 
               {step === 'ready' ? (
                 <Box
-                  twClassName="flex-1"
+                  className="flex-1"
                   testID={SocialProfileOnboardingSelectorsIDs.READY_STEP}
                 >
-                  <OnboardingTitle twClassName="pt-2">
+                  <OnboardingTitle className="pt-2">
                     {strings(
                       'social_leaderboard.profile_onboarding.feed_awaits',
                     )}
@@ -1849,14 +2421,14 @@ const SocialProfileOnboardingView: React.FC = () => {
                   <Text
                     variant={TextVariant.BodyMd}
                     color={TextColor.TextAlternative}
-                    twClassName="text-center pt-3 px-4"
+                    className="px-4 pt-3 text-center"
                   >
                     {strings(
                       'social_leaderboard.profile_onboarding.feed_awaits_description',
                     )}
                   </Text>
                   <Box
-                    twClassName="w-full flex-1 items-center justify-center"
+                    className="w-full flex-1 items-center justify-center"
                     testID={SocialProfileOnboardingSelectorsIDs.READY_CARD_SLOT}
                   >
                     <ProfileReadyAnimation
@@ -1889,7 +2461,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.ErrorDefault}
-                  twClassName="text-center pb-3"
+                  className="pb-3 text-center"
                 >
                   {finishError}
                 </Text>
@@ -1923,7 +2495,7 @@ const SocialProfileOnboardingView: React.FC = () => {
                     testID={SocialProfileOnboardingSelectorsIDs.LETS_GO_BUTTON}
                   >
                     {strings(
-                      draft.path === 'x'
+                      draft.path === 'x' && !hasPendingSocialEntry()
                         ? 'social_leaderboard.profile_onboarding.view_profile'
                         : 'social_leaderboard.profile_onboarding.lets_go',
                     )}
@@ -1933,7 +2505,11 @@ const SocialProfileOnboardingView: React.FC = () => {
                 <Button
                   variant={ButtonVariant.Primary}
                   isFullWidth
-                  isDisabled={continueDisabled || isSubmitting}
+                  isDisabled={
+                    continueDisabled ||
+                    isSubmitting ||
+                    (skipIntro && step === 'username' && isEntryActionPending)
+                  }
                   isLoading={isSubmitting}
                   onPress={() => {
                     handleContinue().catch(() => undefined);
@@ -1943,6 +2519,25 @@ const SocialProfileOnboardingView: React.FC = () => {
                   {strings('social_leaderboard.profile_onboarding.continue')}
                 </Button>
               )}
+              {showsTermsFootnote ? (
+                <SocialTermsFootnote
+                  className="pt-3 text-center"
+                  onOpenTerms={handleOpenTermsLink}
+                  testID={SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE}
+                  linkTestID={
+                    SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_LINK
+                  }
+                  privacyNotice={
+                    showsPrivacyNotice
+                      ? {
+                          onOpen: handleOpenPrivacyNotice,
+                          testID:
+                            SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE_PRIVACY_LINK,
+                        }
+                      : undefined
+                  }
+                />
+              ) : null}
             </Box>
           ) : null}
         </Box>
@@ -1952,6 +2547,13 @@ const SocialProfileOnboardingView: React.FC = () => {
           html={socialTermsOfUseContent}
           onAgree={handleTermsAgree}
           onClose={handleTermsClose}
+        />
+      ) : null}
+      {isTermsLinkOpen ? (
+        <SocialTermsSheet
+          html={socialTermsOfUseContent}
+          onAgree={handleTermsLinkAgree}
+          onClose={handleTermsLinkClose}
         />
       ) : null}
     </SafeAreaView>

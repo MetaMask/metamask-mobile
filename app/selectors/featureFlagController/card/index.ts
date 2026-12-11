@@ -5,6 +5,7 @@ import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFla
 import { CardProviderIds } from '../../../core/Engine/controllers/card-controller/provider-types';
 import {
   NO_PROVISIONING_WALLETS,
+  readCardApplePayUnavailableCountries,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
   findImmersveFundingChannelById,
@@ -38,6 +39,7 @@ export {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardApplePayUnavailableCountries,
   findImmersveFundingChannelById,
   isMoneyAccountFundingChannel,
   readCardProviderChains,
@@ -65,6 +67,15 @@ export const selectCardFeatureFlag = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags) =>
     readCardFeatureFlag(remoteFeatureFlags as CardRemoteFeatureFlags),
+);
+
+/** ISO 3166-1 alpha-2 codes where Apple Pay is not available for Card. */
+export const selectCardApplePayUnavailableCountries = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): string[] =>
+    readCardApplePayUnavailableCountries(
+      remoteFeatureFlags as CardRemoteFeatureFlags,
+    ),
 );
 
 /** Used when `cardFeature.constants.applePayLearnMoreUrl` is missing or blank. */
@@ -276,6 +287,18 @@ export const selectCardIntercomSupportEnabled = createSelector(
     const localFlag = process.env.MM_CARD_INTERCOM_SUPPORT_ENABLED === 'true';
     const remoteFlag =
       remoteFeatureFlags?.cardIntercomSupport as unknown as GateVersionedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
+/** Shows the MetaMask travel row on Card home. Off unless enabled. */
+export const selectCardTravelEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_CARD_TRAVEL_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.cardTravelEnabled as unknown as GateVersionedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
   },

@@ -1,8 +1,8 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
-import MAPickerSheet from '../MAPickerSheet';
+import MAPickerSheet, { MAPicker } from '../MAPickerSheet';
 import { useParams } from '../../../../../util/navigation/navUtils';
-import { getMAOptions } from '../indicatorColors';
+import { getMAOptions } from '../indicatorRegistry';
 import { AppThemeKey } from '../../../../../util/theme/models';
 
 const mockGoBack = jest.fn();
@@ -216,6 +216,26 @@ describe('MAPickerSheet', () => {
       fireEvent.press(getByTestId('done-button'));
 
       expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('MAPicker', () => {
+    it('uses props for selection and onDone without navigating', () => {
+      const onDone = jest.fn();
+      const { getByTestId, getByLabelText } = render(
+        <MAPicker selectedMAs={['MA5']} onDone={onDone} />,
+      );
+
+      expect(getByLabelText('MA5').props.accessibilityState).toEqual({
+        checked: true,
+      });
+      fireEvent.press(getByLabelText('MA20'));
+      fireEvent.press(getByTestId('done-button'));
+      fireEvent.press(getByTestId('sheet-go-back'));
+
+      expect(onDone).toHaveBeenCalledWith(['MA5', 'MA20']);
+      expect(mockUseParams).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
     });
   });
 

@@ -31,6 +31,7 @@ let mockCountryFunding: Record<string, unknown> = {};
 let mockPrimaryMoneyAccount: { address: string } | null = null;
 let mockIsFocused = true;
 let mockFundingSettling = false;
+let mockLastSetupStep: string | null = null;
 const mockDispatch = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
@@ -72,6 +73,11 @@ jest.mock('../../../../../../util/Logger', () => ({
 jest.mock('../../../../../../core/redux/slices/card', () => ({
   selectImmersveFundingSourceId: () => mockReduxFundingSourceId,
   selectImmersveFundingSettling: () => mockFundingSettling,
+  selectImmersveLastSetupStep: () => mockLastSetupStep,
+  setImmersveLastSetupStep: (step: string | null) => ({
+    type: 'card/setImmersveLastSetupStep',
+    payload: step,
+  }),
   setImmersveFundingSourceId: (id: string) => ({
     type: 'card/setImmersveFundingSourceId',
     payload: id,
@@ -172,6 +178,7 @@ describe('useImmersveCardProvisioning', () => {
     mockPrimaryMoneyAccount = null;
     mockIsFocused = true;
     mockFundingSettling = false;
+    mockLastSetupStep = null;
     mockResolve.mockImplementation(
       async ({ existingId }: { existingId?: string | null }) =>
         existingId ?? 'fs-resolved',
@@ -1840,15 +1847,40 @@ describe('useImmersveCardProvisioning', () => {
       await waitFor(() =>
         expect(result.current.pendingAction).toEqual({
           type: 'rejected',
-          canRetry: false,
-          retryUrl: undefined,
           reasons: [],
         }),
       );
       expect(mockNotifyKycRejected).toHaveBeenCalledTimes(1);
       expect(mockNotifyKycRejected).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'rejected', canRetry: false }),
-        { source: 'reconcile' },
+        { type: 'rejected', reasons: [] },
+        { source: 'reconcile', toast: false, signOut: false },
+      );
+    });
+
+    it('reports a permanent rejection once and leaves the sign-out to the final screen', async () => {
+      controller.getSpendingPrerequisites.mockResolvedValue({
+        prerequisites: [{ stage: 'kyc', status: 'blocked' }],
+      });
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() =>
+        expect(result.current.pendingAction?.type).toBe('rejected'),
+      );
+      act(() => {
+        result.current.recheck();
+      });
+      await waitFor(() =>
+        expect(controller.getSpendingPrerequisites).toHaveBeenCalledTimes(2),
+      );
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+
+      expect(mockNotifyKycRejected).toHaveBeenCalledTimes(1);
+      expect(mockNotifyKycRejected).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ signOut: true }),
       );
     });
 
@@ -1894,13 +1926,18 @@ describe('useImmersveCardProvisioning', () => {
       );
     });
 
-    it('keeps a retryable rejection without toasting', async () => {
+    it('keeps a failed check Immersve allows to retry as KYC, without toasting', async () => {
       controller.getSpendingPrerequisites.mockResolvedValue({
         prerequisites: [
           {
             stage: 'kyc',
-            status: 'kyc_check_failed',
-            params: { kycUrl: 'https://verify.immersve.com/retry' },
+            status: 'action-required',
+            actionType: 'follow_kyc_url',
+            params: {
+              kycUrl: 'https://verify.immersve.com/retry',
+              ctaHint: 'KYC_INFORMATION_NEEDED',
+              reasons: [{ code: 'ID_DOCUMENT_EXPIRED', description: 'x' }],
+            },
           },
         ],
       });
@@ -1911,10 +1948,10 @@ describe('useImmersveCardProvisioning', () => {
 
       await waitFor(() =>
         expect(result.current.pendingAction).toEqual({
-          type: 'rejected',
-          canRetry: true,
-          retryUrl: 'https://verify.immersve.com/retry',
-          reasons: [],
+          type: 'kyc',
+          url: 'https://verify.immersve.com/retry',
+          ctaHint: 'KYC_INFORMATION_NEEDED',
+          reasons: ['ID_DOCUMENT_EXPIRED'],
         }),
       );
       expect(mockNotifyKycRejected).not.toHaveBeenCalled();
@@ -1929,6 +1966,101 @@ describe('useImmersveCardProvisioning', () => {
       expect(mockResolve).not.toHaveBeenCalled();
       expect(controller.createCard).not.toHaveBeenCalled();
       expect(mockRoute).not.toHaveBeenCalled();
+    });
+  });
+  describe('remembered setup step', () => {
+    it('records the step once the reconcile resolves', async () => {
+      controller.getSpendingPrerequisites.mockResolvedValue({
+        prerequisites: kycPrerequisites,
+      });
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() =>
+        expect(result.current.pendingAction?.type).toBe('kyc'),
+      );
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'card/setImmersveLastSetupStep',
+        payload: 'kyc',
+      });
+    });
+
+    it('does not record anything while the reconcile is in flight', () => {
+      controller.getSpendingPrerequisites.mockReturnValue(
+        new Promise(() => undefined),
+      );
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      expect(result.current.isReconciling).toBe(true);
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+    });
+
+    it('keeps the remembered step when the reconcile fails', async () => {
+      mockLastSetupStep = 'kyc';
+      controller.getSpendingPrerequisites.mockRejectedValue(
+        new Error('network'),
+      );
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+    });
+
+    it('records the step from a check that succeeds after a failed one', async () => {
+      controller.getSpendingPrerequisites
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValue({ prerequisites: kycPrerequisites });
+
+      const { result } = renderHook(() =>
+        useImmersveCardProvisioning(provisioningData),
+      );
+
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
+
+      act(() => {
+        result.current.recheck();
+      });
+
+      await waitFor(() =>
+        expect(mockDispatch).toHaveBeenCalledWith({
+          type: 'card/setImmersveLastSetupStep',
+          payload: 'kyc',
+        }),
+      );
+    });
+
+    it('clears the remembered step when the card is no longer provisioning', () => {
+      mockLastSetupStep = 'kyc';
+
+      renderHook(() => useImmersveCardProvisioning({ alerts: [] } as never));
+
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'card/setImmersveLastSetupStep',
+        payload: null,
+      });
+    });
+
+    it('does not dispatch a clear when nothing is remembered', () => {
+      renderHook(() => useImmersveCardProvisioning({ alerts: [] } as never));
+
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'card/setImmersveLastSetupStep' }),
+      );
     });
   });
 });

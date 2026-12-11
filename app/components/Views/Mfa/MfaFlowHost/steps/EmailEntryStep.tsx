@@ -52,7 +52,7 @@ const EmailEntryStep = ({ step, state, onAction }: StepProps<'emailEntry'>) => {
         </Button>
       }
     >
-      <Box twClassName="pt-4 gap-2">
+      <Box className="gap-2 pt-4">
         <TextField
           value={email}
           startAccessory={

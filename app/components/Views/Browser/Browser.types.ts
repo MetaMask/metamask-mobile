@@ -1,6 +1,3 @@
-import { createNavigationDetails } from '../../../util/navigation/navUtils';
-import Routes from '../../../constants/navigation/Routes';
-
 export interface BrowserParams {
   newTabUrl?: string;
   timestamp?: number | string;
@@ -10,6 +7,7 @@ export interface BrowserParams {
   fromExploreSearch?: boolean;
   fromPerps?: boolean;
   fromBenefit?: boolean;
+  fromRewards?: boolean;
   fromCard?: boolean;
   fromWhatsHappening?: boolean;
   fromMarketInsights?: boolean;
@@ -51,10 +49,3 @@ export interface BrowserComponentProps {
   activeTab: number | null;
   route: BrowserRoute;
 }
-
-const createBrowserNavDetails = createNavigationDetails<BrowserParams>(
-  Routes.BROWSER.HOME,
-  Routes.BROWSER.VIEW,
-);
-
-export default createBrowserNavDetails;

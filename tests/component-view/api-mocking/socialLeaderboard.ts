@@ -4,6 +4,9 @@
  * Intercepts Engine.controllerMessenger.call for:
  * - SocialService:fetchLeaderboard (the useTopTraders React Query source)
  * - AuthenticatedUserStorageService:getNotificationPreferences (useNotificationPreferences)
+ * - SocialService:fetchFeedItemByCommentId (Post page), opt-in via options
+ * - SocialService:fetchBlockedProfiles, fetchBlockedContent, opt-in via options
+ * - SocialService:block (moderation), always resolved
  *
  * Uses the same spy/restore pattern as api-mocking/watchlist.ts.
  */
@@ -185,6 +188,11 @@ export interface LeaderboardApiMockOptions {
    */
   traderProfileFailuresBeforeSuccess?: number;
   openPositions?: SocialPosition[];
+  /**
+   * Open-position responses in fetch order. The last list is reused after the
+   * sequence ends. When set, it replaces `openPositions`.
+   */
+  openPositionsByFetch?: SocialPosition[][];
   /** Profiles returned by `fetchFollowing`. Omit to leave unintercepted. */
   following?: FollowingResponse['following'];
   /** Response from `fetchTraderProfile`; null means no trader data. */
@@ -192,6 +200,16 @@ export interface LeaderboardApiMockOptions {
   /** Items returned by `fetchTraderFeed`. Omit to leave unintercepted. */
   traderFeedItems?: CoreFeedItem[];
   swapComment?: SwapCommentResponse;
+  /**
+   * Resolves `SocialService:fetchFeedItemByCommentId` (the shared Post page).
+   * A function so a test can reject, never resolve, or count calls.
+   * Omit to leave unintercepted.
+   */
+  fetchFeedItemByCommentId?: () => Promise<CoreFeedItem>;
+  /** Profile IDs returned by `SocialService:fetchBlockedProfiles`. Omit to leave unintercepted. */
+  blockedProfileIds?: string[];
+  /** Comment IDs returned by `SocialService:fetchBlockedContent`. Omit to leave unintercepted. */
+  blockedCommentIds?: string[];
 }
 
 const PERP_CHAIN = 'hyperliquid';
@@ -223,10 +241,14 @@ export function setupLeaderboardApiMock(
     followingFailuresBeforeSuccess = 0,
     traderProfileFailuresBeforeSuccess = 0,
     openPositions,
+    openPositionsByFetch,
     following,
     traderProfile,
     traderFeedItems,
     swapComment,
+    fetchFeedItemByCommentId,
+    blockedProfileIds,
+    blockedCommentIds,
   } = options;
 
   let prefsResponse = buildNotificationPrefsResponse(notificationPrefs);
@@ -234,6 +256,7 @@ export function setupLeaderboardApiMock(
   let remainingFeedFailures = feedFailuresBeforeSuccess;
   let remainingFollowingFailures = followingFailuresBeforeSuccess;
   let remainingTraderProfileFailures = traderProfileFailuresBeforeSuccess;
+  let openPositionFetchCount = 0;
 
   const originalCall = Engine.controllerMessenger.call.bind(
     Engine.controllerMessenger,
@@ -310,13 +333,25 @@ export function setupLeaderboardApiMock(
       }
 
       if (
-        openPositions !== undefined &&
+        (openPositions !== undefined || openPositionsByFetch !== undefined) &&
         (action === 'SocialService:fetchOpenPositions' ||
           action === 'SocialService:fetchClosedPositions')
       ) {
+        let positions: SocialPosition[] = [];
+        if (action === 'SocialService:fetchOpenPositions') {
+          if (openPositionsByFetch && openPositionsByFetch.length > 0) {
+            const index = Math.min(
+              openPositionFetchCount,
+              openPositionsByFetch.length - 1,
+            );
+            openPositionFetchCount += 1;
+            positions = openPositionsByFetch[index] ?? [];
+          } else {
+            positions = openPositions ?? [];
+          }
+        }
         return Promise.resolve({
-          positions:
-            action === 'SocialService:fetchOpenPositions' ? openPositions : [],
+          positions,
           pagination: { hasMore: false },
         }) as ReturnType<typeof Engine.controllerMessenger.call>;
       }
@@ -385,6 +420,43 @@ export function setupLeaderboardApiMock(
         return Promise.resolve(undefined) as ReturnType<
           typeof Engine.controllerMessenger.call
         >;
+      }
+
+      // Moderation writes resolve here so a hide or block in a view test never
+      // reaches the real controller, which would roll the optimistic state back.
+      if (action === 'SocialService:block') {
+        return Promise.resolve(undefined) as ReturnType<
+          typeof Engine.controllerMessenger.call
+        >;
+      }
+
+      if (
+        action === 'SocialService:fetchFeedItemByCommentId' &&
+        fetchFeedItemByCommentId !== undefined
+      ) {
+        return fetchFeedItemByCommentId();
+      }
+
+      if (
+        action === 'SocialService:fetchBlockedProfiles' &&
+        blockedProfileIds !== undefined
+      ) {
+        return Promise.resolve({
+          items: blockedProfileIds.map((profileId) => ({
+            profile: { profileId },
+          })),
+          cursor: null,
+        }) as ReturnType<typeof Engine.controllerMessenger.call>;
+      }
+
+      if (
+        action === 'SocialService:fetchBlockedContent' &&
+        blockedCommentIds !== undefined
+      ) {
+        return Promise.resolve({
+          items: blockedCommentIds.map((id) => ({ type: 'comment', id })),
+          cursor: null,
+        }) as ReturnType<typeof Engine.controllerMessenger.call>;
       }
 
       return Reflect.apply(

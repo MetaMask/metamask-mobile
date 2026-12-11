@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform, StyleSheet } from 'react-native';
 import { renderHook, act, fireEvent } from '@testing-library/react-native';
 import { processNotification } from '@metamask/notification-services-controller/notification-services';
 import {
@@ -41,6 +42,11 @@ jest.mock('react-native-device-info', () => ({
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: jest.fn().mockReturnValue({}),
+}));
+
+const mockUseBottomSafeAreaInset = jest.fn(() => 0);
+jest.mock('../../hooks/useBottomSafeAreaInset', () => ({
+  useBottomSafeAreaInset: () => mockUseBottomSafeAreaInset(),
 }));
 
 jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
@@ -204,6 +210,64 @@ describe('NotificationsView - content', () => {
     expect(navigationMock.navigate).toHaveBeenCalledWith(
       Routes.SETTINGS.NOTIFICATIONS,
     );
+  });
+});
+
+describe('NotificationsView - mark all as read button position', () => {
+  let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
+
+  const unreadState: DeepPartial<RootState> = {
+    engine: {
+      backgroundState: {
+        ...backgroundState,
+        NotificationServicesController: {
+          isNotificationServicesEnabled: true,
+          metamaskNotificationsList: [
+            {
+              ...processNotification(createMockNotificationEthSent()),
+              isRead: false,
+            },
+          ],
+        },
+      },
+    },
+  };
+
+  const getButtonBottom = (
+    getByTestId: ReturnType<typeof renderWithProvider>['getByTestId'],
+  ) =>
+    StyleSheet.flatten(
+      getByTestId(NotificationsViewSelectorsIDs.MARK_ALL_AS_READ_BUTTON).props
+        .style,
+    ).bottom;
+
+  afterEach(() => {
+    platform?.restore();
+    mockUseBottomSafeAreaInset.mockReturnValue(0);
+  });
+
+  it('keeps the fixed bottom offset on iOS', () => {
+    platform = jest.replaceProperty(Platform, 'OS', 'ios');
+    mockUseBottomSafeAreaInset.mockReturnValue(34);
+
+    const { getByTestId } = renderWithProvider(
+      <NotificationsView navigation={navigationMock} />,
+      { state: unreadState },
+    );
+
+    expect(getButtonBottom(getByTestId)).toBe(40);
+  });
+
+  it('clears a three-button Android navigation bar', () => {
+    platform = jest.replaceProperty(Platform, 'OS', 'android');
+    mockUseBottomSafeAreaInset.mockReturnValue(48);
+
+    const { getByTestId } = renderWithProvider(
+      <NotificationsView navigation={navigationMock} />,
+      { state: unreadState },
+    );
+
+    expect(getButtonBottom(getByTestId)).toBe(72);
   });
 });
 

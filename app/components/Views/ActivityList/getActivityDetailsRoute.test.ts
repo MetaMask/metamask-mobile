@@ -19,6 +19,7 @@ describe('getActivityDetailsRoute', () => {
     expect(getActivityDetailsRoute(baseItem())).toEqual({
       chainId: 'eip155:1',
       txIdentifier: '0xabc',
+      activityKind: 'send',
     });
   });
 
@@ -37,6 +38,7 @@ describe('getActivityDetailsRoute', () => {
     expect(route).toEqual({
       chainId: 'eip155:1',
       txIdentifier: 'meta-pending-1',
+      activityKind: 'send',
     });
   });
 
@@ -51,6 +53,7 @@ describe('getActivityDetailsRoute', () => {
     expect(route).toEqual({
       chainId: 'eip155:1',
       txIdentifier: '0xconfirmed',
+      activityKind: 'send',
     });
   });
 

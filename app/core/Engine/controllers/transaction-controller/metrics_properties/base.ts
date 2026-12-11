@@ -63,6 +63,12 @@ export function getTransactionTypeValue(
   }
 
   if (
+    hasTransactionType(transactionMeta, [TransactionType.predictKalshiDeposit])
+  ) {
+    return 'predict_kalshi_deposit';
+  }
+
+  if (
     hasTransactionType(transactionMeta, [
       TransactionType.predictDepositAndOrder,
     ])
@@ -139,6 +145,8 @@ export function getTransactionTypeValue(
       return 'musd_relay_deposit';
     case TransactionType.perpsRelayDeposit:
       return 'perps_relay_deposit';
+    case TransactionType.predictKalshiDeposit:
+      return 'predict_kalshi_deposit';
     case TransactionType.predictRelayDeposit:
       return 'predict_relay_deposit';
     case TransactionType.signTypedData:

@@ -169,7 +169,7 @@ const TokenDetailsActionsSection = ({
 }: TokenDetailsActionsSectionProps) => {
   const selfPerpsMarket = usePerpsActions({
     symbol: perpsMarket ? null : token.symbol,
-    fromTokenDetails: true,
+    token,
     transactionActiveAbTests: token.transactionActiveAbTests,
   });
 

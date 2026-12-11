@@ -1,22 +1,13 @@
-import React, { useCallback, useContext, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import {
-  Icon,
   IconColor,
-  IconName,
   IconSize,
   Spinner,
-  Text,
-  TextColor,
-  TextVariant,
+  toast,
+  ToastSeverity,
+  type ToastOptions,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastContext } from '../../../../component-library/components/Toast';
-import {
-  ButtonIconVariant,
-  ToastOptions,
-  ToastVariants,
-} from '../../../../component-library/components/Toast/Toast.types';
 import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../../core/NavigationService';
 import {
@@ -24,20 +15,12 @@ import {
   playNotification,
   type HapticNotificationMoment,
 } from '../../../../util/haptics';
-import { useAppThemeFromContext } from '../../../../util/theme';
 import { markActivationToastOwed } from '../utils/activationToastDebt';
 import { openProHubFromSubscriptionModal } from '../utils/openProHubFromSubscriptionModal';
 import { shouldShowActiveMembershipCta } from '../utils/proSubscriptionPaymentStatus';
 
-type PaymentToastOptions = Omit<
-  Extract<ToastOptions, { variant: ToastVariants.Icon }>,
-  'labelOptions'
-> & {
+type PaymentToastOptions = ToastOptions & {
   hapticsType: HapticNotificationMoment;
-  labelOptions?: {
-    label: string | React.ReactNode;
-    isBold?: boolean;
-  }[];
 };
 
 export interface ProSubscriptionPaymentToasts {
@@ -45,31 +28,6 @@ export interface ProSubscriptionPaymentToasts {
   showActiveToast: () => void;
   dismissPaymentToast: () => void;
 }
-
-const getToastLabels = (
-  primary: string,
-  secondary?: string,
-): PaymentToastOptions['labelOptions'] => {
-  const labels: NonNullable<PaymentToastOptions['labelOptions']> = [
-    { label: primary, isBold: true },
-  ];
-
-  if (secondary) {
-    labels.push(
-      { label: '\n', isBold: false },
-      {
-        label: (
-          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            {secondary}
-          </Text>
-        ),
-        isBold: false,
-      },
-    );
-  }
-
-  return labels;
-};
 
 /**
  * Toasts for an on-ramp or card membership payment.
@@ -82,36 +40,21 @@ const getToastLabels = (
  * @returns Toast triggers for processing and an active membership.
  */
 export function useProSubscriptionPaymentToasts(): ProSubscriptionPaymentToasts {
-  const { toastRef } = useContext(ToastContext);
-  const theme = useAppThemeFromContext();
+  const dismissPaymentToast = useCallback(() => {
+    toast.dismiss();
+  }, []);
 
-  const closeToast = useCallback(() => {
-    toastRef?.current?.closeToast();
-  }, [toastRef]);
-
-  const closeButtonOptions = useMemo(
-    () => ({
-      variant: ButtonIconVariant.Icon as const,
-      iconName: ToastIconName.Close,
-      onPress: closeToast,
-    }),
-    [closeToast],
-  );
-
-  const showToast = useCallback(
-    (config: PaymentToastOptions) => {
-      const { hapticsType, ...toastOptions } = config;
-      toastRef?.current?.showToast(toastOptions as ToastOptions);
-      playNotification(hapticsType).catch(() => undefined);
-    },
-    [toastRef],
-  );
+  const showToast = useCallback((config: PaymentToastOptions) => {
+    const { hapticsType, ...toastOptions } = config;
+    toast(toastOptions);
+    playNotification(hapticsType).catch(() => undefined);
+  }, []);
 
   const showProcessingToast = useCallback(() => {
     markActivationToastOwed();
     showToast({
-      variant: ToastVariants.Icon,
-      iconName: ToastIconName.Loading,
+      title: strings('pro_subscription.payment.processing_title'),
+      description: strings('pro_subscription.payment.processing_body'),
       hapticsType: NotificationMoment.Warning,
       hasNoTimeout: true,
       startAccessory: (
@@ -120,39 +63,25 @@ export function useProSubscriptionPaymentToasts(): ProSubscriptionPaymentToasts 
           spinnerIconProps={{ size: IconSize.Lg }}
         />
       ),
-      labelOptions: getToastLabels(
-        strings('pro_subscription.payment.processing_title'),
-        strings('pro_subscription.payment.processing_body'),
-      ),
-      closeButtonOptions,
     });
-  }, [closeButtonOptions, showToast]);
+  }, [showToast]);
 
   const showActiveToast = useCallback(() => {
     const routeName = NavigationService.getCurrentRoute()?.name;
     const showHubCta = shouldShowActiveMembershipCta(routeName);
 
     showToast({
-      variant: ToastVariants.Icon,
-      iconName: ToastIconName.Confirmation,
-      iconColor: theme.colors.success.default,
+      title: strings('pro_subscription.payment.active_title'),
+      severity: ToastSeverity.Success,
       hapticsType: NotificationMoment.Success,
       hasNoTimeout: showHubCta,
-      startAccessory: (
-        <Icon
-          name={IconName.Confirmation}
-          color={IconColor.SuccessDefault}
-          size={IconSize.Lg}
-        />
-      ),
-      labelOptions: getToastLabels(
-        strings('pro_subscription.payment.active_title'),
-      ),
-      linkButtonOptions: showHubCta
+      ...(showHubCta
         ? {
-            label: strings('pro_subscription.payment.view_membership'),
-            onPress: () => {
-              closeToast();
+            actionButtonLabel: strings(
+              'pro_subscription.payment.view_membership',
+            ),
+            actionButtonOnPress: () => {
+              dismissPaymentToast();
               // The checkout modal is still up while a funded plan is
               // provisional. navigate() only dismisses that modal on iOS.
               if (
@@ -167,14 +96,13 @@ export function useProSubscriptionPaymentToasts(): ProSubscriptionPaymentToasts 
               NavigationService.navigation.navigate(Routes.PRO_HUB.ROOT);
             },
           }
-        : undefined,
-      closeButtonOptions,
+        : {}),
     });
-  }, [closeButtonOptions, closeToast, showToast, theme.colors.success.default]);
+  }, [dismissPaymentToast, showToast]);
 
   return {
     showProcessingToast,
     showActiveToast,
-    dismissPaymentToast: closeToast,
+    dismissPaymentToast,
   };
 }

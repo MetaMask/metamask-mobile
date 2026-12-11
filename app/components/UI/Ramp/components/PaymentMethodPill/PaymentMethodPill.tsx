@@ -1,7 +1,7 @@
 import React from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import type { PaymentMethod } from '@metamask/ramps-controller';
-import type { PaymentType } from '@consensys/on-ramp-sdk';
+import type { PaymentType } from '@metamask/money-mvmt-sdk';
 import {
   Icon,
   IconName,

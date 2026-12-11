@@ -99,9 +99,9 @@ describe('parsePredictOrderPreview', () => {
     ).toThrow();
   });
 
-  it('parses the deployed PRED-1194 buy shape: absent action with limitPrice', () => {
-    // The deployed backend has included limitPrice on buy Previews since
-    // PRED-1194 (worst ask). It is a shared field — the quote walked it on
+  it('parses the deployed buy shape: absent action with limitPrice', () => {
+    // The deployed backend includes limitPrice (the worst ask) on buy
+    // Previews. It is a shared field — the quote walked it on
     // the buy leg too — so the parsed buy variant carries it: the commit
     // signs its yes-leg form.
     const { action: _action, ...withoutAction } = validPreview;
@@ -164,20 +164,64 @@ describe('parsePredictOrderPreview', () => {
     ).toThrow();
   });
 
-  it('rejects a non-integer or non-positive contract count', () => {
+  it('accepts a buy contract count in hundredths', () => {
+    const preview = parsePredictOrderPreview({
+      ...validPreview,
+      estimatedContracts: 12.5,
+    });
+
+    expect(preview.estimatedContracts).toBe(12.5);
+  });
+
+  it('accepts a buy contract count whose float product is inexact', () => {
+    // 0.29 * 100 is 28.999999999999996 in IEEE-754.
+    const preview = parsePredictOrderPreview({
+      ...validPreview,
+      estimatedContracts: 0.29,
+    });
+
+    expect(preview.estimatedContracts).toBe(0.29);
+  });
+
+  it('rejects a buy contract count with more than two decimals', () => {
     expect(() =>
-      parsePredictOrderPreview({ ...validPreview, estimatedContracts: 2.5 }),
+      parsePredictOrderPreview({ ...validPreview, estimatedContracts: 12.505 }),
     ).toThrow();
+  });
+
+  it('rejects a non-positive buy contract count', () => {
     expect(() =>
       parsePredictOrderPreview({ ...validPreview, estimatedContracts: 0 }),
     ).toThrow();
+    expect(() =>
+      parsePredictOrderPreview({ ...validPreview, estimatedContracts: -1.5 }),
+    ).toThrow();
+  });
+
+  it('accepts fractional sell counts in hundredths (PRED-1664)', () => {
+    expect(
+      parsePredictOrderPreview({
+        ...validSellPreview,
+        requestedContracts: 0.45,
+        estimatedContracts: 0.45,
+      }),
+    ).toMatchObject({ requestedContracts: 0.45, estimatedContracts: 0.45 });
+  });
+
+  it('rejects a non-positive sell contract count or one finer than hundredths', () => {
     expect(() =>
       parsePredictOrderPreview({ ...validSellPreview, requestedContracts: 0 }),
     ).toThrow();
     expect(() =>
       parsePredictOrderPreview({
         ...validSellPreview,
-        estimatedContracts: 70.5,
+        requestedContracts: 7.555,
+      }),
+    ).toThrow();
+    expect(() =>
+      parsePredictOrderPreview({
+        ...validSellPreview,
+        estimatedContracts: 70.005,
       }),
     ).toThrow();
   });
@@ -274,6 +318,16 @@ describe('parsePredictOrderReceipt', () => {
       fee: '0.20',
       payoutExposure: '10.00',
     });
+  });
+
+  it('preserves a charged fee without adding an absent debit to a buy receipt', () => {
+    const receipt = parsePredictOrderReceipt({
+      ...validReceipt,
+      chargedFee: '0.07',
+    });
+
+    expect(receipt).toMatchObject({ action: 'buy', chargedFee: '0.07' });
+    expect(receipt).not.toHaveProperty('actualDebit');
   });
 
   it('defaults an absent action to the buy variant and normalizes it', () => {
@@ -427,15 +481,40 @@ describe('parsePredictOrderReceipt', () => {
     ).toThrow();
   });
 
-  it('rejects a non-integer or non-positive quoted contract count', () => {
+  it('accepts a quoted contract count in hundredths', () => {
+    const receipt = parsePredictOrderReceipt({
+      ...validReceipt,
+      quotedContracts: 12.5,
+    });
+
+    expect(receipt.quotedContracts).toBe(12.5);
+  });
+
+  it('accepts a quoted contract count whose float product is inexact', () => {
+    // 0.29 * 100 is 28.999999999999996 in IEEE-754.
+    const receipt = parsePredictOrderReceipt({
+      ...validReceipt,
+      quotedContracts: 0.29,
+    });
+
+    expect(receipt.quotedContracts).toBe(0.29);
+  });
+
+  it('rejects a quoted contract count with more than two decimals', () => {
     expect(() =>
-      parsePredictOrderReceipt({ ...validReceipt, quotedContracts: 2.5 }),
+      parsePredictOrderReceipt({ ...validReceipt, quotedContracts: 2.555 }),
     ).toThrow();
+  });
+
+  it('rejects a non-positive or non-finite quoted contract count', () => {
     expect(() =>
       parsePredictOrderReceipt({ ...validReceipt, quotedContracts: 0 }),
     ).toThrow();
     expect(() =>
       parsePredictOrderReceipt({ ...validSellReceipt, quotedContracts: 0 }),
+    ).toThrow();
+    expect(() =>
+      parsePredictOrderReceipt({ ...validReceipt, quotedContracts: Infinity }),
     ).toThrow();
   });
 

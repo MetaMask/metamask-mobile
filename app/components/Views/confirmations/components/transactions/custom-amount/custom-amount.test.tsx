@@ -304,5 +304,15 @@ describe('CustomAmount', () => {
       expect(queryByText('10000.00')).toBeNull();
       expect(queryByTestId('custom-amount-assistive')).toBeNull();
     });
+
+    it('truncates sub-cent precision when not actively editing', () => {
+      const { getByTestId } = renderWithProvider(
+        <CustomAmount amountFiat="0.999998" showCursor={false} />,
+      );
+
+      expect(
+        getByTestId(TransactionPayComponentIDs.AMOUNT_VALUE),
+      ).toHaveTextContent('0.99');
+    });
   });
 });

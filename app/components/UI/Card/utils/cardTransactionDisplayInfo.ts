@@ -132,27 +132,51 @@ export function cardTransactionDisplayInfo(
 }
 
 /**
- * Money activity-list projection for an unsettled card authorisation.
+ * Money activity-list projection for a card-provider row.
  *
  * The list shows only the USD billing amount, using the same signed
- * {@link moneyFormatUsd} line as other Money rows. Merchant currency stays on
- * {@link cardTransactionDisplayInfo} for the details screen.
+ * {@link moneyFormatUsd} line as other Money rows.
  */
 export function cardTransactionListDisplayInfo(
   tx: CardTransaction,
 ): MoneyTransactionDisplayInfo {
   const details = cardTransactionDisplayInfo(tx);
-  const billing = new BigNumber(tx.billingAmount.value);
-  const sign = tx.isDebit ? '-' : '+';
 
   return {
     ...details,
-    fiatAmount: billing.isFinite()
-      ? `${sign}${moneyFormatUsd(billing.abs())}`
-      : '',
+    fiatAmount: getUsdBillingLine(tx),
     showPrimaryAmount: false,
     isFiatAmountMuted: false,
     isPrimaryAmountPending: false,
+  };
+}
+
+function getUsdBillingLine(tx: CardTransaction): string {
+  const billing = new BigNumber(tx.billingAmount.value);
+  if (!billing.isFinite()) {
+    return '';
+  }
+  return `${tx.isDebit ? '-' : '+'}${moneyFormatUsd(billing.abs())}`;
+}
+
+/**
+ * Money activity-details projection for a card-provider row.
+ *
+ * The big amount is the same signed USD billing line as the list row. A
+ * non-USD merchant amount moves to the small secondary line.
+ */
+export function cardTransactionMoneyDetailsDisplayInfo(
+  tx: CardTransaction,
+): MoneyTransactionDisplayInfo {
+  const details = cardTransactionDisplayInfo(tx);
+  const localAmount = getLocalAmount(tx);
+
+  return {
+    ...details,
+    primaryAmount:
+      getUsdBillingLine(tx) || formatCardAmount(tx.billingAmount, tx.isDebit),
+    fiatAmount: localAmount ? formatCardAmount(localAmount, tx.isDebit) : '',
+    showPrimaryAmount: true,
   };
 }
 

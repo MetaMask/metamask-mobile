@@ -159,8 +159,16 @@ export interface PredictMarket {
   rules?: string;
   outcomes: readonly [PredictOutcome, PredictOutcome];
   status: PredictMarketStatus;
+  /** The side that won. Present once the Market is determined. */
+  result?: PredictOutcomeSide;
   group?: PredictMarketGroup;
   layout?: PredictMarketLayout;
+  /** The Venue fills buys in hundredths of a contract. Absent means whole
+   * contracts only. */
+  fractionalTradingEnabled?: boolean;
+  /** The Market's own image, such as a candidate's photo. Absent when the
+   * Venue has only placeholder art or the Event's image for it. */
+  imageUrl?: PredictHttpsUrl;
   /**
    * Last traded price, yes-side, as of `updatedAt`. Absent when the Market has
    * never traded. Streamed only; the REST read model does not carry it.
@@ -187,6 +195,34 @@ export interface PredictSettlementSource {
   url: PredictHttpsUrl;
 }
 
+/**
+ * A crypto Up/Down round: will the coin's index price end above the price to
+ * beat at the window close? The window's own times stay on the Event
+ * (`startsAt` is the open time, `closesAt` the close time).
+ */
+export interface PredictCryptoUpDownWindow {
+  kind: 'crypto_up_down';
+  /** The coin's ticker, for example `BTC`. */
+  coin: string;
+  /** Absent from Kalshi just after the open; `null` means "not set yet". */
+  priceToBeat: string | null;
+  /**
+   * The settled index price. `null` (or absent) until Kalshi determines the
+   * market, a few seconds after the close. The payout stays on the Market.
+   */
+  settledPrice?: string | null;
+  /** Decimal places to show for index prices. */
+  priceDecimals: number;
+  indexName: string;
+  /** Length of the average that settles the Market. */
+  averagingSeconds: number;
+  /** The round that opens when this one closes. */
+  next?: { eventId: PredictEntityId; opensAt: PredictTimestamp };
+}
+
+/** The timed-window context of an Event. A missing value is a standard Event. */
+export type PredictEventWindow = PredictCryptoUpDownWindow;
+
 export interface PredictEvent {
   venueId: PredictVenueId;
   id: PredictEntityId;
@@ -202,6 +238,8 @@ export interface PredictEvent {
   volume24h?: string;
   imageUrl?: string;
   sports?: PredictSportsContext;
+  /** Present on a timed-window Event such as a crypto Up/Down round. */
+  window?: PredictEventWindow;
   settlementSources?: readonly PredictSettlementSource[];
   markets: readonly PredictMarket[];
 }
@@ -285,6 +323,10 @@ export interface PredictVenueFeedScreen {
   id: string;
   title: string;
   subtitle?: string;
+  /** The server's design-system icon name, for example `TrendUp`, unchecked
+   * against the app's icons. PRED-1611 maps it to an `IconName` for the
+   * Category pill. */
+  icon?: string;
   /** In display order; never empty. */
   tabs: readonly PredictVenueFeedScreenTab[];
 }
@@ -292,7 +334,8 @@ export interface PredictVenueFeedScreen {
 /**
  * One PredictNext Home section (PRED-1527). `screen` names the Feed Screen
  * its header opens; the header opens nothing while the Venue's `screens` lack
- * it. Feed keys are keys of the same catalog's `feeds`.
+ * it. Feed keys are keys of the same catalog's `feeds`. A `limit` is how
+ * many Events the section shows, from 1 to 10; without it the app decides.
  */
 export type PredictHomeSection =
   /** The Trending carousel, ranked from the Games of its source Feeds. */
@@ -300,6 +343,9 @@ export type PredictHomeSection =
       kind: 'trending';
       /** In read order; never empty. */
       sources: readonly PredictFeedKey[];
+      /** The server's title; without it the app titles the carousel. */
+      title?: string;
+      limit?: number;
       screen?: string;
     }
   /** A row of the Games of one Feed. */
@@ -318,6 +364,7 @@ export type PredictHomeSection =
       id: string;
       title: string;
       feed: PredictFeedKey;
+      limit?: number;
       screen: string;
     };
 
@@ -327,10 +374,35 @@ export interface PredictVenueHome {
   sections: readonly PredictHomeSection[];
 }
 
+/**
+ * One location rule of a Venue catalog's `restrictions`. A rule matches a
+ * location when the countries are equal and, if the rule has a `region`, the
+ * regions are equal. See `venueRestrictions/evaluateVenueRestrictions.ts` for
+ * how rules combine.
+ */
+export type PredictVenueRestriction =
+  | {
+      /** Allow rules cover whole countries only. */
+      effect: 'allow';
+      /** ISO 3166-1 alpha-2, upper case: `US`. */
+      country: string;
+    }
+  | {
+      effect: 'deny';
+      country: string;
+      /** ISO 3166-2, upper case, prefixed by `country`: `US-UT`. Absent means
+       * the whole country. */
+      region?: string;
+      /** Event Category IDs the rule blocks. Absent means every Market of
+       * the Venue. Never empty. */
+      categories?: readonly string[];
+    };
+
 /** The support part of a Venue descriptor: the wire shape of the Venue
  * catalog (`GET /v1/venues/{venueId}/catalog`). */
 export interface PredictVenueCatalog {
   venueId: PredictVenueId;
+  funding?: { deposit: PredictDepositAmountPolicy };
   /** Optional on legacy catalogs; required to enable deposits. */
   environment?: PredictVenueEnvironment;
   actions: readonly PredictVenueAction[];
@@ -344,6 +416,15 @@ export interface PredictVenueCatalog {
   /** PredictNext Home's sections. Undefined when the catalog serves no
    * usable `home`, and Home then shows no Feed sections. */
   home?: PredictVenueHome;
+  /** Where the Venue can be traded, in catalog order. Empty when the
+   * catalog serves none, and then no location is blocked. */
+  restrictions: readonly PredictVenueRestriction[];
+}
+
+export interface PredictDepositAmountPolicy {
+  minimumAmount: string;
+  amountCurrency: 'USD';
+  amountDecimals: number;
 }
 
 export interface PredictBalance {
@@ -362,6 +443,11 @@ export type PredictOrderPreviewParams =
       action: 'buy';
       /** The entered maximum USD spend before fees. */
       amount: PredictAmount;
+      /** The Market's `fractionalTradingEnabled`. It drives both the
+       * preview's `allowFractionalContracts` and the signed count, so the
+       * quote and the signature agree. Without it the buy asks for and signs
+       * whole contracts only. */
+      fractionalTradingEnabled?: boolean;
       /** Phone-generated id. The preview stores it as `client_order_id`. */
       idempotencyKey: string;
     }
@@ -378,15 +464,19 @@ export type PredictOrderPreviewParams =
     };
 
 /** Wire-shape twin of PredictOrderPreviewParams for the API transport.
- * Version tolerance (ADR-0001): a buy keeps the exact PRED-1194 body — a
- * strict deployed schema rejects unknown keys, so it carries no `action` —
- * while a sell carries the `action: 'sell'` discriminator it needs. The
- * adapter maps the canonical union to this shape. */
+ * Version tolerance (ADR-0001): a buy carries no `action` — a strict
+ * deployed schema rejects unknown keys — while a sell carries the
+ * `action: 'sell'` discriminator it needs. The adapter maps the canonical
+ * union to this shape. */
 export type FetchOrderPreviewParams =
   | {
       marketId: string;
       side: PredictOutcomeSide;
       amount: string;
+      /** The phone will sign fractional counts (PRED-1615): the buy's
+       * `fractionalTradingEnabled`. The backend quotes them only when this
+       * is true and its Market has fractional trading enabled. */
+      allowFractionalContracts?: boolean;
       idempotencyKey: string;
     }
   | {
@@ -415,6 +505,8 @@ interface PredictOrderPreviewBase {
   venueId: PredictVenueId;
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
+  /** Positive, with at most two decimals: a buy on a fractional Market can
+   * quote hundredths of a contract. */
   estimatedContracts: number;
   averagePrice: PredictDecimal;
   /** The worst per-contract price the quote walked — the worst ask on a
@@ -517,13 +609,14 @@ interface PredictOrderReceiptBase {
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
   status: PredictOrderReceiptStatus;
-  /** Contracts the committed Order Preview quoted; never zero. */
+  /** Contracts the committed Order Preview quoted; never zero, with at most
+   * two decimals. */
   quotedContracts: number;
   /** Venue order identifier once the Venue has produced one. */
   venueOrderId: string | null;
   /** Average fill price in [0, 1]; null until the Venue reports fills. */
   averageFillPrice: PredictDecimal | null;
-  /** Fees charged for the fills; null until the Venue reports fills. */
+  /** Legacy fee for the fills; null until the Venue reports fills. */
   fee: PredictAmount | null;
 }
 
@@ -534,8 +627,12 @@ export interface PredictBuyOrderReceipt extends PredictOrderReceiptBase {
   requestedMaxSpend: PredictAmount;
   /** Contracts actually filled; null until the Venue reports fills. */
   filledContracts: PredictAmount | null;
-  /** Total debit actually incurred; null until the Venue reports fills. */
+  /** Fill cost before fees; null until the Venue reports fills. */
   actualSpend: PredictAmount | null;
+  /** Full debit including the charged fee; absent without the unrounded fill cost or fee. */
+  actualDebit?: PredictAmount;
+  /** Fee charged by the venue, when known. */
+  chargedFee?: PredictAmount;
   /** Settlement value of the filled contracts; null for zero fills. */
   payoutExposure: PredictAmount | null;
 }
@@ -580,9 +677,13 @@ export type PredictWithdrawMode = 'fixed' | 'sweep_all';
 export type PredictWithdrawNetwork = 'base';
 
 /** Where the payout destination came from: the sandbox wallet this client
- * registered during demo setup, or a binding the Venue itself reported. A
+ * registered during demo setup, the wallet the user registered with the
+ * venue during production setup, or a binding the Venue itself reported. A
  * destination is always read-only; the phone never supplies one. */
-export type PredictWithdrawDestinationSource = 'configured_demo' | 'venue';
+export type PredictWithdrawDestinationSource =
+  | 'configured_demo'
+  | 'venue'
+  | 'registered';
 
 export interface PredictWithdrawDestination {
   address: string;
@@ -713,13 +814,15 @@ export interface PredictPosition {
   /** Fee-exclusive average execution price of the held shares. Absent when
    * the backend's Order ledger cannot account for the holding. */
   averagePrice?: PredictDecimal;
-  /** USD paid for the held shares, entry fees included. Absent when the
-   * backend's Order ledger cannot account for the holding. */
+  /** Fee-exclusive cost of the held shares, `averagePrice` × `shares`: fees
+   * never enter PnL. Absent when the backend's Order ledger cannot account
+   * for the holding. */
   costBasis?: PredictAmount;
   /** USD at a fresh best Bid (`open`) or the determined payout (resolved).
    * Absent without an authoritative price. */
   currentValue?: PredictAmount;
-  /** `currentValue` − `costBasis`; present only with both. */
+  /** `currentValue` − `costBasis`; present only with both. Fees are
+   * excluded, so an unmoved price shows no loss. */
   unrealizedPnl?: PredictSignedAmount;
   /** `unrealizedPnl` / `costBasis` × 100; absent with no PnL or a zero cost
    * basis. */
@@ -773,12 +876,16 @@ export interface PredictTradeEntry extends PredictActivityEntryBase {
   action: 'buy' | 'sell';
   /** Fee-exclusive VWAP of the Order's Fills. */
   price: PredictDecimal;
-  /** Balance movement: a buy's debit including the fee, a sell's credit net
-   * of it. */
+  /** A buy's fill cost plus the legacy fee, or a sell's proceeds net of it. */
   amount: PredictAmount;
   fee: PredictAmount;
-  /** Sells only: `amount` minus the cost basis of the sold shares. Absent on
-   * buys, and when that cost basis cannot be established. */
+  /** Buy only: full debit against the venue balance, when known. */
+  actualDebit?: PredictAmount;
+  /** Buy only: fee charged by the venue, when known. */
+  chargedFee?: PredictAmount;
+  /** Sells only: `amount`, net of the sell fee, minus the fee-exclusive cost
+   * basis of the sold shares. Absent on buys, and when that cost basis
+   * cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 
@@ -791,8 +898,8 @@ export interface PredictSettlementEntry extends PredictActivityEntryBase {
   result: PredictSettlementResult;
   /** USD credited by the Settlement; "0" for a losing Position. */
   proceeds: PredictAmount;
-  /** `proceeds` minus the cost basis of the settled shares. Absent only when
-   * that cost basis cannot be established. */
+  /** `proceeds` minus the fee-exclusive cost basis of the settled shares.
+   * Absent only when that cost basis cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 
@@ -838,6 +945,9 @@ export type PredictDepositStatus =
 /** A `0x`-prefixed EVM address or transaction hash. */
 export type PredictHex = `0x${string}`;
 
+/** An unknown wire value is kept distinct from a missing signature type. */
+export type PredictDepositSignatureType = 'JWT' | 'unsupported';
+
 /**
  * The Funding Plan: send exactly `amount` of the token at `tokenContract` on
  * `chainId` to `depositAddress` before `planExpiresAt`. Typed fields only,
@@ -851,6 +961,11 @@ export interface PredictFundingPlan {
   amount: PredictAmount;
   depositAddress: PredictHex;
   planExpiresAt: PredictTimestamp;
+  /** The venue's deposit ID, not Predict's operation ID. */
+  venueDepositId?: string | null;
+  /** The compact JWS for this destination, unchanged from the venue. */
+  signature?: string | null;
+  signatureType?: PredictDepositSignatureType | null;
 }
 
 /**
@@ -873,7 +988,7 @@ export type PredictDepositNextStep =
   | PredictDepositSignRequest
   | ({ kind: 'wallet_transfer' } & PredictFundingPlan)
   /** The backend is working on it. Read the deposit again later. */
-  | { kind: 'wait' }
+  | { kind: 'wait'; reason?: string }
   | { kind: 'done' }
   /** Support has to look at it. Show the reference and never retry. */
   | { kind: 'review'; supportReference: string };
@@ -901,6 +1016,10 @@ export interface PredictDepositOperation {
   /** Set once the transfer hash is reported. */
   txHash: PredictHex | null;
   createdAt: PredictTimestamp;
+  actions?: { cancellable: boolean; resumable: boolean };
+  serverTime?: PredictTimestamp;
+  /** Local clock when this response was parsed, not when it was consumed. */
+  receivedAt?: number;
   /** Null once the deposit needs nothing more from the app: it failed or was
    * cancelled. */
   next: PredictDepositOperationStep | null;

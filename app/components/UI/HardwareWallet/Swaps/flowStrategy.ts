@@ -209,14 +209,19 @@ export function resolveFlowStrategy(input: {
   }
 
   // Dest data prefers the confirm-time-locked postTradeModalParams (extension
-  // lockedQuote parity); the live slice selectors are fallback only, since
-  // state.destAmount is never populated in production.
+  // lockedQuote parity), then the quote response's normalized dest amount.
   const lockedDest = routeParams.submissionParams?.postTradeModalParams;
-  const effectiveDestAmount = lockedDest?.destAmount ?? destAmount;
+  const effectiveSourceAmount = lockedDest?.sourceAmount ?? sourceAmount;
+  const effectiveSourceToken = lockedDest?.sourceToken ?? sourceToken;
+  const effectiveDestAmount =
+    lockedDest?.destAmount ??
+    routeParams.submissionParams?.quoteResponse?.quote?.dest
+      ?.normalizedAmount ??
+    destAmount;
   const effectiveDestToken = lockedDest?.destToken ?? destToken;
 
   // Same-chain swap: missing dest data degrades to send copy (extension parity).
-  const isSwap = isSameChainSwap(sourceToken, effectiveDestToken);
+  const isSwap = isSameChainSwap(effectiveSourceToken, effectiveDestToken);
   const isQuickBuy = routeParams.bridgeEntryPoint === BridgeEntryPoint.QuickBuy;
 
   return {
@@ -224,8 +229,8 @@ export function resolveFlowStrategy(input: {
     isSendFlow: false,
     isQuickBuy,
     walletAddress: bridgedWalletAddress,
-    displayedAmount: sourceAmount,
-    displayedTokenSymbol: sourceToken?.symbol,
+    displayedAmount: effectiveSourceAmount,
+    displayedTokenSymbol: effectiveSourceToken?.symbol,
     displayedDestAmount: effectiveDestAmount,
     displayedDestTokenSymbol: effectiveDestToken?.symbol,
     isSwap,

@@ -9,6 +9,7 @@ import {
   type TrackingData,
 } from '@metamask/perps-controller';
 import usePerpsToasts from './usePerpsToasts';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
 
 export interface UsePerpsFlipPositionOptions {
   onSuccess?: () => void;
@@ -27,9 +28,13 @@ export function usePerpsFlipPosition(options?: UsePerpsFlipPositionOptions) {
   const [isFlipping, setIsFlipping] = useState(false);
 
   const { showToast, PerpsToastOptions } = usePerpsToasts();
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
 
   const handleFlipPosition = useCallback(
     async (position: Position, trackingData?: TrackingData) => {
+      if (guardWatchOnly()) {
+        return;
+      }
       setIsFlipping(true);
       DevLogger.log('usePerpsFlipPosition: Setting isFlipping to true');
 
@@ -98,6 +103,7 @@ export function usePerpsFlipPosition(options?: UsePerpsFlipPositionOptions) {
     },
     [
       flipPosition,
+      guardWatchOnly,
       showToast,
       PerpsToastOptions.orderManagement.market,
       options,

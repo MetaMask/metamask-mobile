@@ -27,6 +27,7 @@ import {
   AuthTokenValidity,
   CardAccountLookupResult,
   CardAction,
+  CardAlert,
   CardAuthResult,
   CardAuthSession,
   CardAuthTokens,
@@ -71,6 +72,8 @@ import { minorUnitsToDecimal } from './utils/currencyMinorUnits';
 
 const TOKEN_EXPIRY_BUFFER_MS = 5 * 60 * 1000;
 const REFRESH_EXPIRY_BUFFER_MS = 60 * 60 * 1000;
+// ponytail: fixed window for the card list to show a new card; raise it if duplicates still appear.
+const CREATED_CARD_TTL_MS = 5 * 60 * 1000;
 
 const DEFAULT_NETWORK = 'base-sepolia';
 const IMMERSVE_LOCATION = 'international';
@@ -174,6 +177,16 @@ function getErrorContext(method: string, extra?: Record<string, unknown>) {
     tags: { feature: 'card', provider: 'immersve' },
     context: { name: 'ImmersveProvider', data: { method, ...extra } },
   };
+}
+
+function normalizeSupportRegion(
+  region: string | null | undefined,
+): string | null {
+  const normalized = region?.trim().toUpperCase();
+  if (!normalized) {
+    return null;
+  }
+  return normalized;
 }
 
 /**
@@ -544,6 +557,10 @@ interface ImmersveCardListItem {
   regionCode?: string;
 }
 
+interface ImmersveKycProfileResponse {
+  region?: string;
+}
+
 interface ImmersveCardListResponse {
   items?: ImmersveCardListItem[];
   pageInfo?: { nextCursor?: string };
@@ -716,7 +733,17 @@ export class ImmersveProvider implements ICardProvider {
   /** Card list requests in flight, by cardholder account. Concurrent callers share one. */
   private readonly currentCardRequests = new Map<
     string,
-    Promise<ImmersveCardListItem | null>
+    Promise<ImmersveCardListItem[]>
+  >();
+  /** Card creates in flight, by cardholder account. Concurrent callers share one POST. */
+  private readonly createCardRequests = new Map<
+    string,
+    Promise<CardCreateResult>
+  >();
+  /** Cards this app just created, by cardholder account, in case the card list has not caught up. */
+  private readonly createdCards = new Map<
+    string,
+    { cardId: string; expiresAt: number }
   >();
 
   constructor({
@@ -1279,17 +1306,58 @@ export class ImmersveProvider implements ICardProvider {
     }
   }
 
+  /**
+   * Immersve allows several cards per cardholder, so two overlapping creates
+   * would both succeed. Overlapping callers share one request.
+   */
   async createCard(
     fundingSourceId: string,
     tokens: CardAuthTokens,
   ): Promise<CardCreateResult> {
-    const existing = await this.resolveCurrentCard(tokens);
+    const accountId = tokens.cardholderAccountId;
+    if (!accountId) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'createCard: missing cardholder account id',
+      );
+    }
+
+    let request = this.createCardRequests.get(accountId);
+    if (!request) {
+      request = this.createCardOnce(accountId, fundingSourceId, tokens).finally(
+        () => {
+          this.createCardRequests.delete(accountId);
+        },
+      );
+      this.createCardRequests.set(accountId, request);
+    }
+    return request;
+  }
+
+  private async createCardOnce(
+    accountId: string,
+    fundingSourceId: string,
+    tokens: CardAuthTokens,
+  ): Promise<CardCreateResult> {
+    const cards = await this.listCards(tokens);
+    const existing = this.pickCurrentCard(cards);
     if (existing) {
       return { cardId: existing.id };
     }
 
+    // Only while the list has not caught up: once it shows the card (even
+    // cancelled), the list is the truth.
+    const created = this.createdCards.get(accountId);
+    if (
+      created &&
+      created.expiresAt > Date.now() &&
+      !cards.some((card) => card.id === created.cardId)
+    ) {
+      return { cardId: created.cardId };
+    }
+
     try {
-      return await this.service.post<CardCreateResult>(
+      const result = await this.service.post<CardCreateResult>(
         '/api/cards',
         {
           cardProgramId: this.requireCardProgramId(),
@@ -1297,6 +1365,11 @@ export class ImmersveProvider implements ICardProvider {
         },
         tokens,
       );
+      this.createdCards.set(accountId, {
+        cardId: result.cardId,
+        expiresAt: Date.now() + CREATED_CARD_TTL_MS,
+      });
+      return result;
     } catch (error) {
       reportAndMap(error, 'createCard', { fundingSourceId });
     }
@@ -1326,6 +1399,12 @@ export class ImmersveProvider implements ICardProvider {
   private async resolveCurrentCard(
     tokens: CardAuthTokens,
   ): Promise<ImmersveCardListItem | null> {
+    return this.pickCurrentCard(await this.listCards(tokens));
+  }
+
+  private async listCards(
+    tokens: CardAuthTokens,
+  ): Promise<ImmersveCardListItem[]> {
     const accountId = tokens.cardholderAccountId;
     if (!accountId) {
       throw new CardProviderError(
@@ -1341,7 +1420,7 @@ export class ImmersveProvider implements ICardProvider {
           `/api/accounts/${accountId}/cards?excludeExpired=true`,
           tokens,
         )
-        .then(({ items }) => this.pickCurrentCard(items ?? []))
+        .then(({ items }) => items ?? [])
         .finally(() => {
           this.currentCardRequests.delete(accountId);
         });
@@ -1366,9 +1445,54 @@ export class ImmersveProvider implements ICardProvider {
     })[0];
   }
 
-  private provisioningHomeData(): CardHomeData {
+  private async fetchKycRegion(tokens: CardAuthTokens): Promise<string | null> {
+    const accountId = tokens.cardholderAccountId;
+    if (!accountId) {
+      return null;
+    }
+    try {
+      const profile = await this.service.get<ImmersveKycProfileResponse>(
+        `/api/accounts/${accountId}/kyc-profile`,
+        tokens,
+      );
+      const region = profile?.region?.trim();
+      if (!region) {
+        return null;
+      }
+      return region;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Immersve can ask a cardholder who already has a card to verify again.
+   * Best effort: Card Home must still load if this check fails.
+   */
+  private async needsKycAction(
+    fundingSourceId: string | undefined,
+    kycRegion: string | null,
+    tokens: CardAuthTokens,
+  ): Promise<boolean> {
+    if (!fundingSourceId || !kycRegion) {
+      return false;
+    }
+    try {
+      const { prerequisites } = await this.getSpendingPrerequisites(
+        fundingSourceId,
+        { kycRegion, kycRedirectUrl: KYC_REDIRECT_URL },
+        tokens,
+      );
+      return deriveNextImmersveAction(prerequisites).type === 'kyc';
+    } catch {
+      return false;
+    }
+  }
+
+  private provisioningHomeData(supportRegion: string | null): CardHomeData {
     return {
       ...emptyCardHomeData(),
+      supportRegion,
       alerts: [{ type: 'card_provisioning', dismissable: false }],
     };
   }
@@ -1392,14 +1516,20 @@ export class ImmersveProvider implements ICardProvider {
     tokens: CardAuthTokens,
   ): Promise<CardHomeData> {
     try {
-      const card = await this.resolveCurrentCard(tokens);
+      const [card, kycRegion] = await Promise.all([
+        this.resolveCurrentCard(tokens),
+        this.fetchKycRegion(tokens),
+      ]);
+      const supportRegion = normalizeSupportRegion(
+        kycRegion ?? card?.regionCode,
+      );
 
       if (!card) {
-        return this.provisioningHomeData();
+        return this.provisioningHomeData(supportRegion);
       }
 
       if (card.status === 'created') {
-        return this.provisioningHomeData();
+        return this.provisioningHomeData(supportRegion);
       }
 
       const detail = await this.service.get<ImmersveCardDetail>(
@@ -1412,38 +1542,52 @@ export class ImmersveProvider implements ICardProvider {
         regionCode: detail.regionCode ?? card.regionCode,
       };
       const cardDetails = this.mapImmersveCard(mergedDetail);
-      const fundingAssets = await this.fetchFundingAssets(
-        detail.fundingSourceIds ?? [],
-        tokens,
-      );
+      const fundingSourceIds = detail.fundingSourceIds ?? [];
+      const [fundingAssets, needsKycAction] = await Promise.all([
+        this.fetchFundingAssets(fundingSourceIds, tokens),
+        this.needsKycAction(
+          fundingSourceIds[0],
+          normalizeSupportRegion(kycRegion) ?? this.getSelectedCountry(),
+          tokens,
+        ),
+      ]);
       const primaryFundingAsset = fundingAssets[0] ?? null;
+      const kycAlerts: CardAlert[] = needsKycAction
+        ? [{ type: 'kyc_action_required', dismissable: false }]
+        : [];
 
       const walletProvisioning = this.mapWalletProvisioning(mergedDetail);
 
       if (this.isRevokedAllowance(primaryFundingAsset)) {
         return {
           ...emptyCardHomeData(),
+          supportRegion,
           card: cardDetails,
           walletProvisioning,
           primaryFundingAsset,
           fundingAssets,
           availableFundingAssets: fundingAssets,
-          alerts: [{ type: 'allowance_revoked', dismissable: false }],
+          alerts: [
+            { type: 'allowance_revoked', dismissable: false },
+            ...kycAlerts,
+          ],
         };
       }
 
       const actions: CardAction[] =
-        cardDetails.status === CardStatus.ACTIVE && primaryFundingAsset
+        cardDetails.status !== CardStatus.BLOCKED && primaryFundingAsset
           ? [{ type: 'add_funds', enabled: true }]
           : [];
 
       return {
         ...emptyCardHomeData(),
+        supportRegion,
         card: cardDetails,
         walletProvisioning,
         primaryFundingAsset,
         fundingAssets,
         availableFundingAssets: fundingAssets,
+        alerts: kycAlerts,
         actions,
       };
     } catch (error) {

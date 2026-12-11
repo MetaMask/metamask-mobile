@@ -10,6 +10,8 @@
  * It does not restore whatever spy happens to be on `globalThis.fetch`.
  */
 
+import { stressSettleResult } from '../stress';
+
 interface FetchPathStub {
   body: unknown;
   status: number;
@@ -73,12 +75,16 @@ const ensureFetchSpy = (): void => {
         (key && (stubs.get(`${key}#${method}`) ?? stubs.get(key))) || undefined;
       if (stub) {
         stub.onRequest?.({ method, body: init?.body, url: requestUrl(url) });
-        return Promise.resolve({
-          ok: stub.status >= 200 && stub.status < 300,
-          status: stub.status,
-          statusText: stub.status === 200 ? 'OK' : 'Error',
-          json: () => Promise.resolve(stub.body),
-        } as Response);
+        // Under stress the stubbed response settles after a small random
+        // delay, like every other component-view mock (stress.ts).
+        return stressSettleResult(
+          Promise.resolve({
+            ok: stub.status >= 200 && stub.status < 300,
+            status: stub.status,
+            statusText: stub.status === 200 ? 'OK' : 'Error',
+            json: () => Promise.resolve(stub.body),
+          } as Response),
+        );
       }
       return originalFetch(url, init);
     });

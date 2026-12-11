@@ -76,6 +76,7 @@ export type QuickBuySheetSource =
   | 'social_trending'
   | 'social_following'
   | 'social_live_trades'
+  | 'token_details_chart'
   | 'asset_details'
   | 'market_insights'
   | 'security_trust'

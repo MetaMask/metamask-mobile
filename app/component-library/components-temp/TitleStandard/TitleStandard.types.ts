@@ -55,5 +55,5 @@ export interface TitleStandardProps {
   /**
    * Optional Tailwind class name to apply to the container.
    */
-  twClassName?: string;
+  className?: string;
 }

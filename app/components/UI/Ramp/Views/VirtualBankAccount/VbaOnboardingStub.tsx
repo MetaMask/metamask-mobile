@@ -97,23 +97,27 @@ const VbaOnboardingStub = ({ variant, onContinue }: VbaOnboardingStubProps) => {
         contentContainerStyle={tw.style('flex-grow px-4 pb-4')}
         testID={`${VbaOnboardingStubSelectorsIDs.CONTAINER}-${variant}`}
       >
-        <Text variant={TextVariant.HeadingLg} twClassName="mt-2">
+        <Text variant={TextVariant.HeadingLg} className="mt-2">
           {strings(`virtual_bank_account.${variant}.title`)}
         </Text>
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="mt-2"
+          className="mt-2"
         >
           {strings(`virtual_bank_account.${variant}.description`)}
         </Text>
       </ScrollView>
-      <Box twClassName="p-4">
+      <Box className="p-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
           isFullWidth
           isLoading={isContinuing}
+          // The loading state toggles whether Fabric flattens this row. If that
+          // lands in the same commit that removes the screen, Android crashes
+          // ("addViewAt: ... View already has a parent").
+          contentWrapperProps={{ collapsable: false }}
           isDisabled={isContinuing}
           onPress={handleContinue}
           testID={VbaOnboardingStubSelectorsIDs.CONTINUE_BUTTON}

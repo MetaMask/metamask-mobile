@@ -40,6 +40,7 @@ export const STX_DISABLED_DEFAULT = false;
 export interface PreferredToken {
   address: string;
   chainId: string;
+  name?: string;
   successRate: number;
 }
 
@@ -92,6 +93,7 @@ export interface MetaMaskPayTokensFlags {
   preferredTokens: PreferredTokensConfig;
   blockedTokens: BlockedTokensConfig;
   minimumRequiredTokenBalance: number;
+  minimumUsableTokenBalance: number;
 }
 
 export interface PayPostQuoteConfig {
@@ -255,6 +257,15 @@ export const selectMetaMaskPayTokensFlags = createSelector(
       | BlockedTokensConfig
       | undefined;
 
+    const rawMinimumUsableTokenBalance =
+      payTokenFlags?.minimumUsableTokenBalance;
+    const minimumUsableTokenBalance =
+      typeof rawMinimumUsableTokenBalance === 'number' &&
+      Number.isFinite(rawMinimumUsableTokenBalance) &&
+      rawMinimumUsableTokenBalance > 0
+        ? rawMinimumUsableTokenBalance
+        : 0;
+
     return {
       preferredTokens: {
         default:
@@ -273,6 +284,7 @@ export const selectMetaMaskPayTokensFlags = createSelector(
       },
       minimumRequiredTokenBalance:
         (payTokenFlags?.minimumRequiredTokenBalance as number) ?? 0,
+      minimumUsableTokenBalance,
     };
   },
 );
@@ -334,6 +346,14 @@ export function getPreferredTokensForTransactionType(
     return preferredTokens.overrides[transactionType];
   }
   return preferredTokens.default;
+}
+
+/** Resolves only the transaction-type override, without the default fallback. */
+export function getPreferredTokenOverride(
+  preferredTokens: PreferredTokensConfig,
+  transactionType: string,
+): PreferredToken[] {
+  return preferredTokens.overrides[transactionType] ?? [];
 }
 
 /**

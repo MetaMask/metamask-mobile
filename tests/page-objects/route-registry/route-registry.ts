@@ -17,6 +17,7 @@ import type AccountMenu from '../AccountMenu/AccountMenu';
 import type Browser from '../Browser/BrowserView';
 import type BuildQuoteView from '../Ramps/BuildQuoteView';
 import type CardHomeView from '../Card/CardHomeView';
+import type CardTransactionDetailsView from '../Card/CardTransactionDetailsView';
 import type ChangePasswordView from '../Settings/SecurityAndPrivacy/ChangePasswordView';
 import type DeeplinkModal from '../swaps/Deeplink';
 import type DeleteAccount from '../MultichainAccounts/DeleteAccount';
@@ -31,19 +32,25 @@ import type LoginView from '../wallet/LoginView';
 import type ManageAccounts from '../MultichainAccounts/ManageAccounts';
 import type ManualBackupStep1View from '../Onboarding/ManualBackupStep1View';
 import type MarketInsightsView from '../wallet/MarketInsightsView';
+import type MoneyActivityView from '../Money/MoneyActivityView';
 import type MoneyAddMoneySheet from '../Money/MoneyAddMoneySheet';
+import type MoneyApiActivityDetailsView from '../Money/MoneyApiActivityDetailsView';
 import type MoneyHomeView from '../Money/MoneyHomeView';
 import type MoneyTransferSheet from '../Money/MoneyTransferSheet';
 import type NetworkListModal from '../Network/NetworkListModal';
 import type NetworkManager from '../wallet/NetworkManager';
 import type OnboardingCryptoExperienceQuestionnaireView from '../Onboarding/OnboardingCryptoExperienceQuestionnaireView';
 import type OnboardingInterestQuestionnaireView from '../Onboarding/OnboardingInterestQuestionnaireView';
+import type OnboardingNotificationPermissionView from '../Onboarding/OnboardingNotificationPermissionView';
 import type OnboardingSheet from '../Onboarding/OnboardingSheet';
 import type OrderDetailsView from '../Ramps/OrderDetailsView';
 import type AdvancedSettingsView from '../Settings/AdvancedView';
 import type PerpsMarketDetailsView from '../Perps/PerpsMarketDetailsView';
 import type PerpsMarketListView from '../Perps/PerpsMarketListView';
+import type PerpsFundingTransactionView from '../Perps/PerpsFundingTransactionView';
+import type PerpsOrderTransactionView from '../Perps/PerpsOrderTransactionView';
 import type PerpsOrderDetailsView from '../Perps/PerpsOrderDetailsView';
+import type PerpsPositionTransactionView from '../Perps/PerpsPositionTransactionView';
 import type PredictAddFunds from '../Predict/PredictAddFunds';
 import type PredictFeedView from '../Predict/PredictFeedView';
 import type PredictMarketList from '../Predict/PredictMarketList';
@@ -58,6 +65,7 @@ import type SettingsView from '../Settings/SettingsView';
 import type ShareAddress from '../MultichainAccounts/ShareAddress';
 import type SkipAccountSecurityModal from '../Onboarding/SkipAccountSecurityModal';
 import type SmartAccount from '../MultichainAccounts/SmartAccount';
+import type SnapsSettingsListView from '../Settings/SnapsSettingsListView';
 import type SnapSettingsView from '../Settings/SnapSettingsView';
 import type SocialProfileOnboardingView from '../Social/SocialProfileOnboardingView';
 import type SocialV1View from '../Social/SocialV1View';
@@ -81,6 +89,7 @@ interface PageObjectModules {
   Browser: typeof Browser;
   BuildQuoteView: typeof BuildQuoteView;
   CardHomeView: typeof CardHomeView;
+  CardTransactionDetailsView: typeof CardTransactionDetailsView;
   ChangePasswordView: typeof ChangePasswordView;
   DeeplinkModal: typeof DeeplinkModal;
   DeleteAccount: typeof DeleteAccount;
@@ -95,19 +104,25 @@ interface PageObjectModules {
   ManageAccounts: typeof ManageAccounts;
   ManualBackupStep1View: typeof ManualBackupStep1View;
   MarketInsightsView: typeof MarketInsightsView;
+  MoneyActivityView: typeof MoneyActivityView;
   MoneyAddMoneySheet: typeof MoneyAddMoneySheet;
+  MoneyApiActivityDetailsView: typeof MoneyApiActivityDetailsView;
   MoneyHomeView: typeof MoneyHomeView;
   MoneyTransferSheet: typeof MoneyTransferSheet;
   NetworkListModal: typeof NetworkListModal;
   NetworkManager: typeof NetworkManager;
   OnboardingCryptoExperienceQuestionnaireView: typeof OnboardingCryptoExperienceQuestionnaireView;
   OnboardingInterestQuestionnaireView: typeof OnboardingInterestQuestionnaireView;
+  OnboardingNotificationPermissionView: typeof OnboardingNotificationPermissionView;
   OnboardingSheet: typeof OnboardingSheet;
   OrderDetailsView: typeof OrderDetailsView;
   AdvancedSettingsView: typeof AdvancedSettingsView;
   PerpsMarketDetailsView: typeof PerpsMarketDetailsView;
   PerpsMarketListView: typeof PerpsMarketListView;
+  PerpsFundingTransactionView: typeof PerpsFundingTransactionView;
+  PerpsOrderTransactionView: typeof PerpsOrderTransactionView;
   PerpsOrderDetailsView: typeof PerpsOrderDetailsView;
+  PerpsPositionTransactionView: typeof PerpsPositionTransactionView;
   PredictAddFunds: typeof PredictAddFunds;
   PredictFeedView: typeof PredictFeedView;
   PredictMarketList: typeof PredictMarketList;
@@ -121,6 +136,7 @@ interface PageObjectModules {
   ShareAddress: typeof ShareAddress;
   SkipAccountSecurityModal: typeof SkipAccountSecurityModal;
   SmartAccount: typeof SmartAccount;
+  SnapsSettingsListView: typeof SnapsSettingsListView;
   SnapSettingsView: typeof SnapSettingsView;
   SocialProfileOnboardingView: typeof SocialProfileOnboardingView;
   SocialV1View: typeof SocialV1View;
@@ -152,9 +168,10 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   AddDeviceToWallet: 'AddDeviceToWalletView',
   AddWallet: 'AddWalletView',
   AccountsMenuView: 'AccountMenu',
-  BrowserView: 'Browser',
+  BrowserTabHome: 'Browser',
   BuildQuote: 'BuildQuoteView',
   CardHome: 'CardHomeView',
+  CardTransactionDetails: 'CardTransactionDetailsView',
   DeepLinkModal: 'DeeplinkModal',
   DeleteAccount: 'DeleteAccount',
   DeleteWalletModal: 'DeleteWalletModal',
@@ -168,19 +185,26 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   ManageAccountsView: 'ManageAccounts',
   ManualBackupStep1: 'ManualBackupStep1View',
   MarketInsightsView: 'MarketInsightsView',
+  MoneyActivity: 'MoneyActivityView',
   MoneyAddMoneySheet: 'MoneyAddMoneySheet',
+  MoneyCardTransactionDetails: 'MoneyApiActivityDetailsView',
   MoneyHome: 'MoneyHomeView',
+  MoneyTransactionDetails: 'TransactionDetailsModal',
   MoneyTransferSheet: 'MoneyTransferSheet',
   NetworkListModal: 'NetworkListModal',
   NetworkManager: 'NetworkManager',
   OnboardingCryptoExperienceQuestionnaire:
     'OnboardingCryptoExperienceQuestionnaireView',
   OnboardingInterestQuestionnaire: 'OnboardingInterestQuestionnaireView',
+  OnboardingNotificationPermission: 'OnboardingNotificationPermissionView',
   OnboardingSheet: 'OnboardingSheet',
   PerpsActivity: 'ActivitiesView',
+  PerpsFundingTransaction: 'PerpsFundingTransactionView',
   PerpsMarketDetails: 'PerpsMarketDetailsView',
   PerpsMarketListView: 'PerpsMarketListView',
+  PerpsOrderTransaction: 'PerpsOrderTransactionView',
   PerpsOrderDetailsView: 'PerpsOrderDetailsView',
+  PerpsPositionTransaction: 'PerpsPositionTransactionView',
   PredictAddFundsSheet: 'PredictAddFunds',
   PredictFeed: 'PredictFeedView',
   PredictMarketList: 'PredictMarketList',
@@ -196,6 +220,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   ShareAddress: 'ShareAddress',
   SkipAccountSecurityModal: 'SkipAccountSecurityModal',
   SmartAccount: 'SmartAccount',
+  SnapsSettingsList: 'SnapsSettingsListView',
   SnapSettings: 'SnapSettingsView',
   SocialProfileOnboardingView: 'SocialProfileOnboardingView',
   SocialV1View: 'SocialV1View',
@@ -206,7 +231,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   MultichainAccountDetails: 'AccountDetails',
   MultichainWalletDetails: 'WalletDetails',
   WalletActions: 'WalletActionsBottomSheet',
-  WalletView: 'WalletView',
+  WalletTabHome: 'WalletView',
 };
 
 const NO_PAGE_OBJECT_ROUTES =
@@ -221,9 +246,9 @@ const NO_PAGE_OBJECT_ROUTES =
   CardMfaCode CardMfaMethod CardOnboardingComplete CardOnboardingConfirmEmail CardOnboardingConfirmPhoneNumber CardOnboardingFundingApproval CardOnboardingImmersveKYC CardOnboardingKYCFailed
   CardOnboardingKYCProcessing CardOnboardingPersonalDetails CardOnboardingPhysicalAddress CardOnboardingSetPhoneNumber CardOnboardingSignUp CardOnboardingVerifyIdentity CardOnboardingVerifyingVeriffKYC CardPasswordModal
   CardRecurringFeeModal CardRegionSelectionModal CardReportTransaction CardRevokeAllowanceSheet CardSetPin CardSignInHelpModal CardSpendingLimit CardSpendingLimitOptionsModal
-  CardTransactionDetails CardTransactionHistory CardUkMigrationModal CardUnlinkMoneyAccountSheet CardViewPinModal CardWaitlistFormModal CardWelcome CashTokensFullView
+  CardTransactionHistory CardUkMigrationModal CardUnlinkMoneyAccountSheet CardViewPinModal CardWaitlistFormModal CardWelcome CashTokensFullView
   ChangeInSimulationModal Checkout ChoosePassword ChooseYourCard Claim CompanySettings Confirm ConfirmationPayWithBottomSheet
-  ConfirmationPayWithModal ConfirmationPayWithNetworkModal ConfirmationRequestModal ConfirmationSwitchAccountType ConfirmTurnOnBackupAndSync ConnectHardwareWalletFlow ConnectionDetails ConnectLedgerFlow
+  ConfirmationPayWithModal ConfirmationPayWithNetworkModal ConfirmationRequestModal Confirmations ConfirmationSwitchAccountType ConfirmTurnOnBackupAndSync ConnectHardwareWalletFlow ConnectionDetails ConnectLedgerFlow
   ConnectQRHardwareFlow ContactForm ContactsSettings ContractSecurity CreatePriceAlert DataCollection DefaultSettings DeFiFullView
   DepositConfigurationModal DepositErrorDetailsModal DepositKycWebviewModal DepositOrderDetails DepositPaymentMethodSelectorModal DepositRegionSelectorModal DepositStateSelectorModal DepositTokenSelectorModal
   DepositUnsupportedRegionModal DepositUnsupportedStateModal DepositWebviewModal DeprecatedNetworkDetails EarningsHistory EarnLendingDepositConfirmation EarnLendingLearnMoreModal EarnLendingMaxWithdrawalModal
@@ -235,40 +260,40 @@ const NO_PAGE_OBJECT_ROUTES =
   LimitOrderMetaMaskFeeInfoModal LinkedSocialAccount ManagePriceAlerts ManageProfile ManageProfileField ManageProfileLinkedAccountView ManageProfileTextEditorView ManageProfileTradingActivityView
   ManageProfileView ManageProfileXAccount ManualBackupStep2 ManualBackupStep3 MAPicker MarketClosedModal MaxBrowserTabsModal MaxInput
   MfaFlow MfaMethodDetails MfaPasskeys MfaSettings MissingPriceModal ModalConfirmation ModalMandatory MoneyAccountStatus
-  MoneyActivity MoneyApyInfoSheet MoneyBalanceInfoSheet MoneyCardTransactionDetails MoneyConfirmations MoneyDeeplinkModal MoneyDepositDeeplink MoneyEarnCryptoInfoSheet
-  MoneyEarnings MoneyEarningsInfoSheet MoneyEstimatedBalanceSheet MoneyFirstTimeDeposit MoneyGeoBlockSheet MoneyHowItWorks MoneyLinkCardSheet MoneyMoreSheet MoneyMusdRescueRecipient MoneyMusdRescueSend
-  MoneyPotentialEarnings MoneySplash MoneyTransactionDetails MoreTokenActionsMenu MultichainAccountActions MultichainAccountDetailActions MultichainAccountGroupDetails
+  MoneyApyInfoSheet MoneyBalanceInfoSheet MoneyConfirmations MoneyDeeplinkModal MoneyDepositDeeplink MoneyEarnCryptoInfoSheet
+  MoneyEarnings MoneyEarningsInfoSheet MoneyEstimatedBalanceSheet MoneyFirstTimeDeposit MoneyGeoBlockSheet MoneyHowItWorks MoneyLinkCardSheet MoneyMfaEnabledSheet MoneyMfaIntro MoneyMfaPromptSheet MoneyMfaSettingUpSheet MoneyMfaTurnOffSheet MoneyMoreSheet MoneyMusdRescueRecipient MoneyMusdRescueSend
+  MoneyPotentialEarnings MoneySplash MoreTokenActionsMenu MultichainAccountActions MultichainAccountDetailActions MultichainAccountGroupDetails
   MultichainAccountsExplorerWebview MultichainAccountsIntroModal MultichainAccountsLearnMoreBottomSheet MultichainPrivateKeyList MultichainTransactionDetails MultiRPcMigrationModal
   MyProfileView NetworkDetails NetworkSelector NetworksManagement NFTAutoDetectionModal NftDetails NftFullView NoHeaderConfirmations
   NotificationsDetails NotificationSettingsSection NotificationsSettings NotificationsView Onboarding OnboardingOAuthRehydrate OnboardingSuccess OpenLimitOrderDetailsModal
   OptinMetrics OptionsSheet OrderCompleted OrderProcessing OriginSpamModal OTAUpdatesModal OtpCode PermittedNetworksInfoSheet
   OrderDetails PerpsAdjustMargin PerpsBalanceOrder PerpsCancelAllOrders PerpsCloseAllPositions PerpsClosePosition PerpsClosePositionModals PerpsCreatePriceAlert
-  PerpsCrossMarginWarning PerpsFundingTransaction PerpsGTMModal PerpsHIP3Debug PerpsModeSelection PerpsOrderBook PerpsOrderRedirect PerpsOrderTransaction
-  PerpsOutreachDetails PerpsPnlHeroCard PerpsPositions PerpsPositionTransaction PerpsPriceAlerts PerpsQuoteExpiredModal PerpsSelectAdjustMarginAction PerpsSelectModifyAction
-  PerpsSelectOrderType PerpsSelectProvider PerpsSharePosition PerpsTooltip PerpsTPSL PerpsTradingView PerpsTrendingView PerpsTutorial
+  PerpsCrossMarginWarning PerpsGTMModal PerpsHIP3Debug PerpsModeSelection PerpsOrderBook PerpsOrderRedirect
+  PerpsOutreachDetails PerpsPnlHeroCard PerpsPositions PerpsPriceAlerts PerpsQuoteExpiredModal PerpsSelectModifyAction
+  PerpsSelectOrderType PerpsSettings PerpsSharePosition PerpsTooltip PerpsTPSL PerpsTradingView PerpsTrendingView PerpsTutorial
   PerpsWithdraw Pna25BottomSheet PostTradeModal PredictActivityDetail PredictBuyPreview PredictMarketDetails PredictMarketUnavailable PredictSellPreview
-  PriceImpactModal ProfilesToFollowView ProHub ProHubCancelMembership ProHubEarned ProHubMembership ProSubscription QRScanner
-  QRSigningTransactionModal QRTabSwitcher QuoteSelectorView RampActivationKeyForm RampAdditionalVerification RampAmountInput RampBankDetails RampBankDetailsStandalone
+  PriceImpactModal ProfilesToFollowView ProHub ProHubCancelMembership ProHubCardEarnings ProHubEarned ProHubMembership ProHubMembershipValue ProHubMoneyEarnings ProHubMoneyModals ProHubPerpsEarnings ProHubPredictEarnings ProHubPrioritySupport ProHubSwapsEarnings ProHubTransactionProtection ProSubscription QRScanner
+  QRSigningTransactionModal QRTabSwitcher QuoteSelectorView RampActivationKeyForm RampAdditionalDetailsNationality RampAdditionalVerification RampAmountInput RampBankDetails RampBankDetailsStandalone
   RampBasicInfo RampBuildQuoteSettingsModal RampBuy RampEnterAddress RampEnterEmail RampErrorDetailsModal RampFiatSelectorModal RampHeadlessEntry
-  RampHeadlessHost RampHeadlessPlayground RampIncompatibleAccountTokenModal RampKycProcessing RampKycWebview RampOrderProcessing RampOtpCode RampPaymentMethodSelectorModal
+  RampHeadlessHost RampHeadlessPlayground RampIncompatibleAccountTokenModal RampKycProcessing RampKycWebview RampMicaConsent RampOptionSelectorModal RampOrderProcessing RampOtpCode RampPaymentMethodSelectorModal
   RampPaymentSelectionModal RampPhoneCountrySelectorModal RampProcessingInfoModal RampProviderSelectionModal RampRegionSelectorModal RampSell RampSettings RampSettingsModal
-  RampsServiceDisruptionModal RampSsnInfoModal RampStateSelectorModal RampTokenNotAvailableModal RampTokenSelection RampTokenSelectionRoot RampTokenSelectorModal
+  RampsServiceDisruptionModal RampSourceOfIncome RampSsnInfoModal RampStateSelectorModal RampTokenNotAvailableModal RampTokenSelection RampTokenSelectionRoot RampTokenSelectorModal
   RampUnsupportedRegionModal RampUnsupportedStateModal RampUnsupportedTokenModal RampVbaDetails RampVbaOnboarding RampVerifyIdentity Recipient RecipientSelectorModal
-  RecurringConfirmOrderModal RecurringCustomPriceToleranceModal RecurringDefaultPriceToleranceModal RecurringDelegationFeeInfoModal RecurringIntervalModal RecurringOrderDetails RecurringPriceRangeModal RecurringRepeatInfoModal RecurringSwapDetails RedesignedConfirmations
+  RecurringConfirmOrderModal RecurringCustomPriceToleranceModal RecurringDefaultPriceToleranceModal RecurringDelegationFeeInfoModal RecurringIntervalModal RecurringOrderDetails RecurringPriceRangeModal RecurringRepeatInfoModal RecurringSwapDetails
   Rehydrate ResetPassword RestoreWallet ReturnToDappToast RevealPrivateCredential RevealPrivateCredentialView RevealSRPCredential ReviewOrder
-  RevokeAllAccountPermissions RewardOptInAccountGroupModal RewardsBottomSheetModal RewardsCampaignDetails RewardsCampaignMechanics RewardsCampaignsView RewardsCampaignTourStep RewardsClaimBottomSheetModal
+  RevokeAllAccountPermissions RewardOptInAccountGroupModal RewardsCampaignDetails RewardsCampaignMechanics RewardsCampaignsView RewardsCampaignTourStep RewardsClaimBottomSheetModal
   RewardsDashboard RewardsEarningsHistoryView RewardsFlow RewardsInfoSheetModal RewardsMoneyAccountSweepstakesCampaignDetails RewardsMoneyAccountSweepstakesCampaignWinning RewardsMoneyClaimsPausedModal
   RewardsMoneyInviteSheet RewardsMoneyReferralAcceptedSplashView RewardsOndoCampaignLeaderboard RewardsOndoCampaignPortfolioView RewardsOndoCampaignStats RewardsOndoCampaignWinning RewardsOndoRwaAssetSelector
   RewardsPerpsTradingCampaignDetails RewardsPerpsTradingCampaignLeaderboard RewardsPerpsTradingCampaignStats RewardsPerpsTradingCampaignWinning RewardsPredictThePitchCampaignDetails RewardsPredictThePitchCampaignLeaderboard RewardsPredictThePitchCampaignPortfolioView RewardsPredictThePitchCampaignStats
   RewardsPredictThePitchCampaignWinning RewardsSeasonOneCampaignDetails RewardsSelectSheet RewardsSettingsView RewardsTaxContactSheet RewardsTaxFormView RewardsTaxOpenFormSheet RewardsTaxQuestionSheet
-  RewardsTradingCommissionsView RewardsTradingRebatesView RewardsVipRefereeSplashView RewardsVipRefereeView RewardsVipSplashView RewardsVipTiersView RewardsVipTransactionsView RewardsVipView
+  RewardsCopyTradingView RewardsMoneyReferralsView RewardsTradingRebatesView RewardsVipRefereeSplashView RewardsVipRefereeView RewardsVipSplashView RewardsVipTiersView RewardsVipTransactionsView RewardsVipView
   RWATokensFullView SampleFeature SDKConnectV2Otp SDKDisconnect SDKFeedback SDKLoading SDKManageConnections SDKSessionsManager
   SecurityBadgeBottomSheet SecuritySettings SecurityTrust SeedphraseModal SelectHardwareWallet SelectSRP Send SendTo
   SendTransaction SettingsAdvancedFiatOnTestnetsFriction SettingsRegionSelector ShareAddressQR ShowIpfs ShowNftDisplayMedia ShowTokenId SimpleWebview
-  SitesFullView SnapsSettingsList SocialLeaderboardOnboarding SocialLeaderboardTab SocialPositionDetailsSheet SocialPostComposerView SocialTraderPreviewSheet SocialV0View
+  SitesFullView SnapsSettingsList SocialChartMarkersSheet SocialLeaderboardTab SocialPositionDetailsSheet SocialPostAppealView SocialPostComposerView SocialPostDecisionView SocialPostPage SocialProfileGateSheet SocialTraderPreviewSheet SocialV0View
   SocialV1ProfileView SRPRevealQuiz SRPRevealQuizInMultichainAccountDetails SsnInfoModal StakeConfirmation SuccessErrorSheet SupportConsentSheet SwapCustomSlippageModal
   SwapDefaultSlippageModal SwapsLimitOrderActivity SwapsLimitOrderCustomCostToleranceModal SwapsLimitOrderDefaultCostToleranceModal SwapsLimitOrderExpirationModal TokenSort TokenWarningModal tooltipModal
-  TraderPositionView TraderProfileView TradeWalletActions TradingSignalsSetupBottomSheet TransactionDetailsBlockExplorer TransactionDetailsSheet TrendingTokensFullView
+  TraderPositionView TraderProfileView TraderSearchView TradeWalletActions TradingSignalsSetupBottomSheet TransactionDetailsBlockExplorer TrendingTokensFullView
   TrxLearnMore TurnOffRememberMeModal TurnOnBackupAndSync Unstake UnstakeConfirmation UnsupportedRegionModal UpdateNeededModal VerifyIdentity
   WalletConnectSessionsView WalletCreationError WalletResetNeeded WalletRestored WatchlistFullView Webview WhatsHappeningDetailView`
     .trim()
@@ -278,8 +303,7 @@ const NOT_A_SCREEN_ROUTES =
   `  AgenticCliApproval AgenticCliDashboardWebview Bridge BridgeModals CardModals CardOnboarding CardScreens Deposit
   DepositModals DepositRoot EarnModals EarnScreens Home HomeNav Main MarketInsights
   MoneyModals MoneyScreens OnboardingNav OnboardingRootNav OnboardingSuccessFlow Perps PerpsModals Predict
-  PredictModals Ramp RampModals RootModalFlow SetPasswordFlow SettingsView Social WalletTabHome BrowserTabHome
-  WalletTabStackFlow`
+  PredictModals Ramp RampModals RootModalFlow SetPasswordFlow SettingsView Social WalletView BrowserView`
     .trim()
     .split(/\s+/);
 

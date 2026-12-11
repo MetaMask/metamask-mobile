@@ -1,4 +1,5 @@
 import { strings } from '../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../intl';
 import { mergeActivityItemSponsoredFees } from './fees';
 import type { ActivityListItem, TokenAmount } from './types';
 import { isSpendingCapUnlimited } from './adapters/helpers';
@@ -164,7 +165,7 @@ export const formatActivityListDateHeader = (timestamp: number) => {
     return strings('perps.yesterday');
   }
 
-  return new Intl.DateTimeFormat('en-US', {
+  return getIntlDateTimeFormatter('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',

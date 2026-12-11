@@ -5,7 +5,7 @@ import type {
   PredictImplementationResolution,
 } from './types';
 
-/** The one place that maps each Venue to its implementation. PRED-1356 moves Polymarket to `next`. */
+/** The one place that maps each Venue to its implementation. */
 const VENUE_IMPLEMENTATIONS: Record<
   PredictConfiguredVenue,
   PredictImplementation

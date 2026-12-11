@@ -19,7 +19,9 @@ import { RampsButtonClickData } from '../../../Ramp/hooks/useRampsButtonClickDat
 const mockUseParams = jest.fn();
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
-const mockGoToBuy = jest.fn();
+// goToBuy is async. The sheet mock runs the close callback immediately, so this
+// must return a Promise for the production `.catch()` to attach.
+const mockGoToBuy = jest.fn().mockResolvedValue(undefined);
 
 // Mock dependencies
 jest.mock('../../../Ramp/hooks/useRampNavigation');
@@ -49,20 +51,6 @@ jest.mock('../../../../../util/trace', () => ({
   TraceName: {
     LoadDepositExperience: 'LoadDepositExperience',
   },
-}));
-
-jest.mock('../../../../../util/theme', () => {
-  const { mockTheme } = jest.requireActual('../../../../../util/theme');
-  return {
-    useTheme: jest.fn(() => mockTheme),
-    mockTheme,
-  };
-});
-
-jest.mock('./AddFundsBottomSheet.styles', () => ({
-  createStyles: jest.fn(() => ({
-    iconContainer: {},
-  })),
 }));
 
 jest.mock('../../../../../util/navigation/navUtils', () => ({
@@ -167,7 +155,7 @@ describe('AddFundsBottomSheet', () => {
   it('renders with both options enabled', () => {
     const { getByText } = setupComponent();
 
-    expect(getByText('Select method')).toBeOnTheScreen();
+    expect(getByText('Add funds')).toBeOnTheScreen();
     expect(getByText('Fund with cash')).toBeOnTheScreen();
     expect(getByText('Fund with crypto')).toBeOnTheScreen();
   });
@@ -200,7 +188,7 @@ describe('AddFundsBottomSheet', () => {
 
     const { getByText, queryByText } = setupComponent();
 
-    expect(getByText('Select method')).toBeOnTheScreen();
+    expect(getByText('Add funds')).toBeOnTheScreen();
     expect(queryByText('Fund with cash')).not.toBeOnTheScreen();
     expect(queryByText('Fund with crypto')).not.toBeOnTheScreen();
   });
@@ -208,16 +196,16 @@ describe('AddFundsBottomSheet', () => {
   it('displays the correct header text', () => {
     const { getByText } = setupComponent();
 
-    expect(getByText('Select method')).toBeTruthy();
+    expect(getByText('Add funds')).toBeTruthy();
   });
 
-  it('displays correct options when both are enabled', () => {
-    const { getByText } = setupComponent();
+  it('displays label-only rows and hides the old descriptions', () => {
+    const { getByText, queryByText } = setupComponent();
 
     expect(getByText('Fund with cash')).toBeTruthy();
     expect(getByText('Fund with crypto')).toBeTruthy();
-    expect(getByText('Low-cost card or bank transfer')).toBeTruthy();
-    expect(getByText('Swap tokens into USDC on Linea')).toBeTruthy();
+    expect(queryByText('Low-cost card or bank transfer')).not.toBeOnTheScreen();
+    expect(queryByText('Swap tokens into USDC on Linea')).not.toBeOnTheScreen();
   });
 
   it('tracks analytics and trace with UNIFIED_BUY_2 ramp_type when Fund with cash is pressed', async () => {
@@ -273,52 +261,28 @@ describe('AddFundsBottomSheet', () => {
     expect(swapOption).not.toBeOnTheScreen();
   });
 
-  it('renders correct descriptions for different tokens', () => {
-    const usdtToken = {
-      ...mockPriorityToken,
-      symbol: 'USDT',
-    };
+  it('renders both options for USDC, USDT, and ETH without token descriptions', () => {
+    const tokens = [
+      mockPriorityToken,
+      { ...mockPriorityToken, symbol: 'USDT', name: 'Tether USD' },
+      {
+        ...mockPriorityToken,
+        symbol: 'ETH',
+        name: 'Ethereum',
+        decimals: 18,
+      },
+    ];
 
-    const { getByText } = setupComponent(usdtToken);
+    tokens.forEach((token) => {
+      const { getByText, queryByText, unmount } = setupComponent(token);
 
-    expect(getByText('Low-cost card or bank transfer')).toBeTruthy();
-    expect(getByText('Swap tokens into USDT on Linea')).toBeTruthy();
-  });
-
-  it('renders both options for USDT token', () => {
-    const usdtToken = {
-      ...mockPriorityToken,
-      symbol: 'USDT',
-      name: 'Tether USD',
-    };
-
-    const { getByText } = setupComponent(usdtToken);
-
-    expect(getByText('Fund with cash')).toBeTruthy();
-    expect(getByText('Fund with crypto')).toBeTruthy();
-  });
-
-  it('renders both options for USDC token', () => {
-    const { getByText } = setupComponent();
-
-    expect(getByText('Fund with cash')).toBeTruthy();
-    expect(getByText('Fund with crypto')).toBeTruthy();
-  });
-
-  it('renders both options for other tokens like ETH', () => {
-    const ethToken = {
-      ...mockPriorityToken,
-      symbol: 'ETH',
-      name: 'Ethereum',
-      decimals: 18,
-    };
-
-    const { getByText } = setupComponent(ethToken);
-
-    expect(getByText('Fund with cash')).toBeTruthy();
-    expect(getByText('Fund with crypto')).toBeTruthy();
-    expect(getByText('Low-cost card or bank transfer')).toBeTruthy();
-    expect(getByText('Swap tokens into ETH on Linea')).toBeTruthy();
+      expect(getByText('Fund with cash')).toBeTruthy();
+      expect(getByText('Fund with crypto')).toBeTruthy();
+      expect(
+        queryByText(`Swap tokens into ${token.symbol} on Linea`),
+      ).not.toBeOnTheScreen();
+      unmount();
+    });
   });
 
   it('routes Fund with cash through goToBuy (UB2-aware) with the priority token CAIP-19 assetId', async () => {
@@ -354,6 +318,6 @@ describe('AddFundsBottomSheet', () => {
   it('renders component correctly', () => {
     const { getByText } = setupComponent();
 
-    expect(getByText('Select method')).toBeOnTheScreen();
+    expect(getByText('Add funds')).toBeOnTheScreen();
   });
 });

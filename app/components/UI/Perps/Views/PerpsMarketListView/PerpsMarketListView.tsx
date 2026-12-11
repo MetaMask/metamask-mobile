@@ -19,6 +19,8 @@ import {
   Platform,
 } from 'react-native';
 import { useStyles } from '../../../../../component-library/hooks';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { strings } from '../../../../../../locales/i18n';
 import PerpsMarketBalanceActions from '../../components/PerpsMarketBalanceActions';
 import PerpsMarketSortFieldBottomSheet from '../../components/PerpsMarketSortFieldBottomSheet';
@@ -71,9 +73,13 @@ import { TraceName } from '../../../../../util/trace';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useHaptics } from '../../../../../util/haptics';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
+import { orderPerpsProviderLogoIds } from '../../hooks/usePerpsProviderLogoIds';
 import { PerpsNavigationParamList } from '../../types/navigation';
 import { normalizeFilterKey } from '../../utils/marketCategoryMapping';
-import { WATCHLIST_LIMIT } from '../../utils/marketUtils';
+import {
+  shouldSubscribeToMarketRowPrices,
+  WATCHLIST_LIMIT,
+} from '../../utils/marketUtils';
 import { preserveHomeDroppedFromHistory } from '../../utils/perpsModeSwitch';
 import { usePerpsDroppedHomeBack } from '../../hooks/usePerpsDroppedHomeBack';
 import {
@@ -155,13 +161,28 @@ const PerpsMarketListView = ({
     showZeroVolume: __DEV__,
   });
 
-  const count = exchangeFilterState?.selectedProviderIds.length ?? 1;
-  const exchangeFilterLabel = strings(
-    count > 1
-      ? 'perps.exchange_filter.trigger_plural'
-      : 'perps.exchange_filter.trigger',
-    { count },
+  // TAT-4511: the market count is the exchange selector. The mark(s) left
+  // of the count mirror the venue filter selection — one venue selected
+  // shows its mark, all venues show both overlapped — and the count row is
+  // tappable only while the exchange filter is available (more than one
+  // venue). Flag off leaves the plain count, exactly as before. The marks
+  // are re-ordered to the canonical stack (Hyperliquid first, Lighter on
+  // top) so a saved selection does not flip the overlap versus first load.
+  const marketCountLogoIds = exchangeFilterState?.isVisible
+    ? orderPerpsProviderLogoIds(exchangeFilterState.selectedProviderIds)
+    : undefined;
+  const hardwareTier = getHardwareTier();
+  const networkTier = useNetworkTier();
+  const enableRowLivePrices = shouldSubscribeToMarketRowPrices(
+    hardwareTier,
+    networkTier,
   );
+  // Venue badge only when a single provider is selected; none for "all".
+  const venueBadgeProviderId =
+    exchangeFilterState?.isVisible &&
+    exchangeFilterState.selectedProviderIds.length === 1
+      ? exchangeFilterState.selectedProviderIds[0]
+      : undefined;
 
   const { searchQuery, setSearchQuery } = searchState;
 
@@ -861,6 +882,7 @@ const PerpsMarketListView = ({
             marketTypeFilter={marketTypeFilter}
             onCategorySelect={handleCategorySelect}
             marketCount={visibleWatchlistMarkets.length}
+            providerIds={marketCountLogoIds}
             isWatchlistSelected={showFavoritesOnly}
             showCategoryRow={false}
             onExchangeFilterPress={
@@ -868,7 +890,6 @@ const PerpsMarketListView = ({
                 ? () => setIsExchangeFilterSheetVisible(true)
                 : undefined
             }
-            exchangeFilterLabel={exchangeFilterLabel}
             testID={`${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-secondary`}
           />
           <PerpsWatchlistMarkets
@@ -961,6 +982,7 @@ const PerpsMarketListView = ({
         marketTypeFilter={marketTypeFilter}
         onCategorySelect={handleCategorySelect}
         marketCount={filteredMarkets.length}
+        providerIds={marketCountLogoIds}
         isWatchlistSelected={showFavoritesOnly}
         showCategoryRow={false}
         onExchangeFilterPress={
@@ -968,7 +990,6 @@ const PerpsMarketListView = ({
             ? () => setIsExchangeFilterSheetVisible(true)
             : undefined
         }
-        exchangeFilterLabel={exchangeFilterLabel}
         testID={`${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-secondary`}
       />
     );
@@ -982,6 +1003,8 @@ const PerpsMarketListView = ({
           onMarketPress={handleMarketPress}
           sortBy={sortBy}
           showBadge={false}
+          venueBadgeProviderId={venueBadgeProviderId}
+          enableLivePrices={enableRowLivePrices}
           filterKey={marketTypeFilter}
           // Reset scroll to the top (revealing the rail) on category change and
           // when search toggles on/off — clearing search keeps the same
@@ -1049,6 +1072,7 @@ const PerpsMarketListView = ({
               ? visibleWatchlistMarkets.length
               : filteredMarkets.length
           }
+          providerIds={marketCountLogoIds}
           showWatchlistBadge={isWatchlistEnabled}
           isWatchlistSelected={showFavoritesOnly}
           onWatchlistToggle={handleWatchlistToggle}

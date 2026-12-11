@@ -6,13 +6,13 @@ Mobile screens, routes, and how users enter and leave them. Controller math the 
 
 There is no Perps tab in the wallet. Users enter Perps from wallet home, deeplinks, token details and the tutorial.
 
-| Entry                                                                                                     | Resolver                                             | Lite lands on                                                                                | Pro lands on                                                                         |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Wallet-home Perps section, balance-breakdown row, homepage Perps button, wallet actions sheet, trade menu | `usePerpsHeaderEntryNavigation` `getTarget`          | `PERPS_HOME`                                                                                 | Market list or last-viewed market, by A/B variant ([ab-testing.md](./ab-testing.md)) |
-| Discovery pills                                                                                           | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                 | `MARKET_DETAILS` with the last-viewed market, else BTC                               |
-| Wallet params `shouldSelectPerpsTab` or `initialTab: 'perps'`                                             | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                 | `MARKET_DETAILS`                                                                     |
-| Deeplinks                                                                                                 | `handlePerpsUrl`                                     | See [deeplinks.md](./deeplinks.md)                                                           | See [deeplinks.md](./deeplinks.md)                                                   |
-| Token details one-click trade                                                                             | `usePerpsActions`, then `PerpsOrderRedirect` in Lite | `BALANCE_ORDER` when the active provider is Lighter, else the deposit-and-order confirmation | `MARKET_DETAILS` with the chosen direction                                           |
+| Entry                                                                                                     | Resolver                                             | Lite lands on                                                                               | Pro lands on                                                                         |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Wallet-home Perps section, balance-breakdown row, homepage Perps button, wallet actions sheet, trade menu | `usePerpsHeaderEntryNavigation` `getTarget`          | `PERPS_HOME`                                                                                | Market list or last-viewed market, by A/B variant ([ab-testing.md](./ab-testing.md)) |
+| Discovery pills                                                                                           | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                | `MARKET_DETAILS` with the last-viewed market, else BTC                               |
+| Wallet params `shouldSelectPerpsTab` or `initialTab: 'perps'`                                             | `useGetPerpsHomeNavigationTarget`                    | `PERPS_HOME`                                                                                | `MARKET_DETAILS`                                                                     |
+| Deeplinks                                                                                                 | `handlePerpsUrl`                                     | See [deeplinks.md](./deeplinks.md)                                                          | See [deeplinks.md](./deeplinks.md)                                                   |
+| Token details one-click trade                                                                             | `usePerpsActions`, then `PerpsOrderRedirect` in Lite | `BALANCE_ORDER` when the order provider is Lighter, else the deposit-and-order confirmation | `MARKET_DETAILS` with the chosen direction                                           |
 
 - First-time users from the wallet-home section go to `Routes.PERPS.TUTORIAL` with `redirectScreen` and `redirectParams`. The tutorial replaces itself with that target, or with the Perps home target when none was passed.
 - `PerpsScreenStack` sets `initialRouteName` to `MARKET_DETAILS` in Pro mode and `PERPS_HOME` in Lite. Pro mode never shows `PerpsHomeView`.
@@ -27,46 +27,46 @@ Code: `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts` `usePerps
 
 ### Perps stack (`Routes.PERPS.ROOT`)
 
-| Constant                                             | Route name                 | Component                           | Note                               |
-| ---------------------------------------------------- | -------------------------- | ----------------------------------- | ---------------------------------- |
-| `PERPS_TAB`                                          | `PerpsTradingView`         | `PerpsRedirect`                     | No caller navigates here           |
-| `PERPS_HOME`                                         | `PerpsMarketListView`      | `PerpsHomeView`                     |                                    |
-| `MARKET_LIST`                                        | `PerpsTrendingView`        | `PerpsMarketListView`               |                                    |
-| `BALANCE_ORDER`                                      | `PerpsBalanceOrder`        | `PerpsBalanceOrderView`             |                                    |
-| `WITHDRAW`                                           | `PerpsWithdraw`            | `PerpsWithdrawView`                 | Legacy withdraw                    |
-| `MARKET_DETAILS`                                     | `PerpsMarketDetails`       | `PerpsMarketDetailsRouter`          |                                    |
-| `POSITIONS`                                          | `PerpsPositions`           | `PerpsPositionsView`                | No caller navigates here           |
-| `CLOSE_POSITION`                                     | `PerpsClosePosition`       | `PerpsClosePositionRouter`          |                                    |
-| `HIP3_DEBUG`                                         | `PerpsHIP3Debug`           | `HIP3DebugView`                     | Registered only in `__DEV__`       |
-| `TPSL`                                               | `PerpsTPSL`                | `PerpsTPSLRouter`                   |                                    |
-| `ADJUST_MARGIN`                                      | `PerpsAdjustMargin`        | `PerpsAdjustMarginRouter`           |                                    |
-| `ORDER_DETAILS`                                      | `PerpsOrderDetailsView`    | `PerpsOrderDetailsView`             |                                    |
-| `ORDER_BOOK`                                         | `PerpsOrderBook`           | `PerpsOrderBookView`                | Full order book depth              |
-| `PNL_HERO_CARD`                                      | `PerpsPnlHeroCard`         | `PerpsHeroCardView`                 |                                    |
-| `ACTIVITY`                                           | `PerpsActivity`            | `ActivityScreen`                    | Shared activity view               |
-| `MODALS.CLOSE_POSITION_MODALS`                       | `PerpsClosePositionModals` | Modal stack with `PerpsTooltipView` |                                    |
-| `MODALS.ROOT`                                        | `PerpsModals`              | `PerpsModalStack`                   |                                    |
-| `ORDER_REDIRECT`                                     | `PerpsOrderRedirect`       | `PerpsOrderRedirect`                | One-click trade from token details |
-| `FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS` |                            | `PerpsConfirmScreen`                | Hosts `PerpsOrderView`             |
+| Constant                                  | Route name                 | Component                           | Note                               |
+| ----------------------------------------- | -------------------------- | ----------------------------------- | ---------------------------------- |
+| `PERPS_TAB`                               | `PerpsTradingView`         | `PerpsRedirect`                     | No caller navigates here           |
+| `PERPS_HOME`                              | `PerpsMarketListView`      | `PerpsHomeView`                     |                                    |
+| `MARKET_LIST`                             | `PerpsTrendingView`        | `PerpsMarketListView`               |                                    |
+| `BALANCE_ORDER`                           | `PerpsBalanceOrder`        | `PerpsBalanceOrderRouter`           |                                    |
+| `WITHDRAW`                                | `PerpsWithdraw`            | `PerpsWithdrawView`                 | Legacy withdraw                    |
+| `MARKET_DETAILS`                          | `PerpsMarketDetails`       | `PerpsMarketDetailsRouter`          |                                    |
+| `POSITIONS`                               | `PerpsPositions`           | `PerpsPositionsView`                | No caller navigates here           |
+| `CLOSE_POSITION`                          | `PerpsClosePosition`       | `PerpsClosePositionBottomSheet`     |                                    |
+| `HIP3_DEBUG`                              | `PerpsHIP3Debug`           | `HIP3DebugView`                     | Registered only in `__DEV__`       |
+| `TPSL`                                    | `PerpsTPSL`                | `PerpsTPSLRouter`                   |                                    |
+| `ADJUST_MARGIN`                           | `PerpsAdjustMargin`        | `PerpsAdjustMarginRouter`           |                                    |
+| `ORDER_DETAILS`                           | `PerpsOrderDetailsView`    | `PerpsOrderDetailsView`             |                                    |
+| `ORDER_BOOK`                              | `PerpsOrderBook`           | `PerpsOrderBookView`                | Full order book depth              |
+| `PNL_HERO_CARD`                           | `PerpsPnlHeroCard`         | `PerpsHeroCardView`                 |                                    |
+| `ACTIVITY`                                | `PerpsActivity`            | `ActivityScreen`                    | Shared activity view               |
+| `MODALS.CLOSE_POSITION_MODALS`            | `PerpsClosePositionModals` | Modal stack with `PerpsTooltipView` |                                    |
+| `MODALS.ROOT`                             | `PerpsModals`              | `PerpsModalStack`                   |                                    |
+| `ORDER_REDIRECT`                          | `PerpsOrderRedirect`       | `PerpsOrderRedirect`                | One-click trade from token details |
+| `FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS` |                            | `PerpsConfirmScreen`                | Hosts `PerpsOrderView`             |
 
 ### Modal stack (`Routes.PERPS.MODALS.ROOT`)
 
-| Constant                                             | Component                            |
-| ---------------------------------------------------- | ------------------------------------ |
-| `MODALS.QUOTE_EXPIRED_MODAL`                         | `PerpsQuoteExpiredModal`             |
-| `MODALS.GTM_MODAL`                                   | `PerpsGTMModal`                      |
-| `MODALS.CLOSE_ALL_POSITIONS`                         | `PerpsCloseAllPositionsView`         |
-| `MODALS.CANCEL_ALL_ORDERS`                           | `PerpsCancelAllOrdersView`           |
-| `MODALS.CROSS_MARGIN_WARNING`                        | `PerpsCrossMarginWarningBottomSheet` |
-| `MODALS.SELECT_PROVIDER`                             | `PerpsSelectProviderView`            |
-| `MODALS.MODE_SELECTION`                              | `PerpsModeSelectionView`             |
-| `MODALS.OUTREACH_DETAILS`                            | `PerpsOutreachDetailsView`           |
-| `MODALS.SHARE_POSITION`                              | `PerpsSharePositionView`             |
-| `SELECT_MODIFY_ACTION`                               | `PerpsSelectModifyActionView`        |
-| `SELECT_ADJUST_MARGIN_ACTION`                        | `PerpsSelectAdjustMarginActionView`  |
-| `SELECT_ORDER_TYPE`                                  | `PerpsSelectOrderTypeView`           |
-| `ORDER_REDIRECT`                                     | `PerpsOrderRedirect`                 |
-| `FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS` | `PerpsConfirmScreen`                 |
+| Constant                                  | Component                            |
+| ----------------------------------------- | ------------------------------------ |
+| `MODALS.QUOTE_EXPIRED_MODAL`              | `PerpsQuoteExpiredModal`             |
+| `MODALS.GTM_MODAL`                        | `PerpsGTMModal`                      |
+| `MODALS.CLOSE_ALL_POSITIONS`              | `PerpsCloseAllPositionsView`         |
+| `MODALS.CANCEL_ALL_ORDERS`                | `PerpsCancelAllOrdersView`           |
+| `MODALS.CROSS_MARGIN_WARNING`             | `PerpsCrossMarginWarningBottomSheet` |
+| `MODALS.SELECT_PROVIDER`                  | `PerpsSelectProviderView`            |
+| `MODALS.MODE_SELECTION`                   | `PerpsModeSelectionView`             |
+| `MODALS.OUTREACH_DETAILS`                 | `PerpsOutreachDetailsView`           |
+| `MODALS.SHARE_POSITION`                   | `PerpsSharePositionView`             |
+| `SELECT_MODIFY_ACTION`                    | `PerpsSelectModifyActionView`        |
+| `CLOSE_POSITION`                          | `PerpsClosePositionBottomSheet`      |
+| `SELECT_ORDER_TYPE`                       | `PerpsSelectOrderTypeView`           |
+| `ORDER_REDIRECT`                          | `PerpsOrderRedirect`                 |
+| `FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS` | `PerpsConfirmScreen`                 |
 
 ### Main navigator
 
@@ -87,15 +87,14 @@ Code: `app/constants/navigation/Routes.ts` `PERPS`; `app/components/UI/Perps/rou
 
 One route, one set of params; a thin router picks the component.
 
-| Router                     | Picks                                                            | Condition                                                 |
-| -------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
-| `PerpsMarketDetailsRouter` | `PerpsProMarketView` or `PerpsMarketDetailsView`                 | Pro mode active (`usePerpsProModeEnabled`)                |
-| `PerpsClosePositionRouter` | `PerpsClosePositionBottomSheet` or `PerpsClosePositionView`      | `useBottomSheet` from `usePerpsScreenVsBottomSheetAbTest` |
-| `PerpsTPSLRouter`          | `PerpsTPSLView` with `variant` `sheet` or `screen`               | `useBottomSheet` route param from the caller              |
-| `PerpsAdjustMarginRouter`  | `PerpsAdjustMarginBottomSheet` or `PerpsAdjustMarginView`        | `useBottomSheet` route param plus `position` and `mode`   |
-| `PerpsConfirmScreen`       | Confirmation `Confirm`, whose info root renders `PerpsOrderView` | Transaction type `perpsDepositAndOrder`                   |
+| Router                     | Picks                                                            | Condition                                  |
+| -------------------------- | ---------------------------------------------------------------- | ------------------------------------------ |
+| `PerpsMarketDetailsRouter` | `PerpsProMarketView` or `PerpsMarketDetailsView`                 | Pro mode active (`usePerpsProModeEnabled`) |
+| `PerpsTPSLRouter`          | `PerpsTPSLView` with `variant` `sheet`                           | Always                                     |
+| `PerpsAdjustMarginRouter`  | `PerpsAdjustMarginBottomSheet`                                   | `position` and `mode` route params         |
+| `PerpsConfirmScreen`       | Confirmation `Confirm`, whose info root renders `PerpsOrderView` | Transaction type `perpsDepositAndOrder`    |
 
-Code: `app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetailsRouter.tsx`; `app/components/UI/Perps/Views/PerpsClosePositionRouter/PerpsClosePositionRouter.tsx`; `app/components/UI/Perps/Views/PerpsTPSLRouter/PerpsTPSLRouter.tsx`; `app/components/UI/Perps/routes/index.tsx` `PerpsAdjustMarginRouter`, `PerpsConfirmScreen`; `app/components/Views/confirmations/components/info-root/info-root.tsx`
+Code: `app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetailsRouter.tsx`; `app/components/UI/Perps/Views/PerpsTPSLRouter/PerpsTPSLRouter.tsx`; `app/components/UI/Perps/routes/index.tsx` `PerpsAdjustMarginRouter`, `PerpsConfirmScreen`; `app/components/Views/confirmations/components/info-root/info-root.tsx`
 
 ## PerpsHomeView
 
@@ -108,7 +107,6 @@ Lite landing screen with positions, open orders, watchlist and recent activity.
 - Enters from the Lite entry points above.
 - Leaves to `MARKET_DETAILS` (tap a market) and `MARKET_LIST`.
 - Close all and cancel all open as embedded sheets, not routes.
-- The Lite pill switches to Pro through `getProSwitchTarget`.
 - Tracks a screen view with `screen_type` `perps_home` and the route `source`.
 
 Code: `app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView.tsx` `PerpsHomeView`
@@ -132,9 +130,9 @@ Code: `app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView.tsx
 
 Single-market screen with chart, stats and trade actions. `PerpsMarketDetailsRouter` renders it when Pro mode is off.
 
-| Components                                                                                                                                                                                                                                                                   | Hooks                                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PerpsMarketHeader`, `TradingViewChart`, `CandlePeriodSelector` (from `app/components/UI/Charts`), `PerpsMarketSocialTabs`, `PerpsOICapWarning`, `PerpsMarketHoursBanner`, `PerpsFlipPositionConfirmSheet`, `PerpsStopLossPromptBanner`, `PerpsSelectAdjustMarginActionView` | `usePerpsMarketStats`, `useHasExistingPosition`, `usePerpsOICap`, `usePerpsDataMonitor`, `usePerpsMeasurement`, `usePerpsLiveOrders`, `usePerpsLiveAccount`, `usePerpsTPSLUpdate`, `usePerpsSharePosition`, `usePerpsMarketDetailSession` |
+| Components                                                                                                                                                                                                                              | Hooks                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PerpsMarketHeader`, `TradingViewChart`, `CandlePeriodSelector` (from `app/components/UI/Charts`), `PerpsMarketSocialTabs`, `PerpsOICapWarning`, `PerpsMarketHoursBanner`, `PerpsFlipPositionConfirmSheet`, `PerpsStopLossPromptBanner` | `usePerpsMarketStats`, `useHasExistingPosition`, `usePerpsOICap`, `usePerpsDataMonitor`, `usePerpsMeasurement`, `usePerpsLiveOrders`, `usePerpsLiveAccount`, `usePerpsTPSLUpdate`, `usePerpsSharePosition`, `usePerpsMarketDetailSession` |
 
 - Route params are `market` (full or partial `PerpsMarketData`), plus optional `direction`, `initialTab`, `source` and analytics fields.
 - The chart overlays entry, TP, SL and liquidation lines from the open position, plus one line per resting limit order.
@@ -177,51 +175,16 @@ Code: `app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProOrder
 
 Lite order form. It has no Perps-stack route. It renders as the confirmation body for `TransactionType.perpsDepositAndOrder`.
 
-| Components                                                                                                | Hooks                                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PerpsOrderHeader`, `PerpsAmountDisplay`, `PerpsSlider`, `PerpsFeesDisplay`, `PerpsLimitPriceBottomSheet` | `usePerpsOrderForm` (through `PerpsOrderContext`), `usePerpsOrderFees`, `usePerpsRewards`, `usePerpsOrderValidation`, `usePerpsLivePrices`, `usePerpsOrderExecution`, `usePerpsMeasurement`, `usePerpsEventTracking` |
+| Components                                                                            | Hooks                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PerpsAmountDisplay`, `PerpsSlider`, `PerpsFeesDisplay`, `PerpsLimitPriceBottomSheet` | `usePerpsOrderForm` (through `PerpsOrderContext`), `usePerpsOrderFees`, `usePerpsRewards`, `usePerpsOrderValidation`, `usePerpsLivePrices`, `usePerpsOrderExecution`, `usePerpsMeasurement`, `usePerpsEventTracking` |
 
-- Params are `PerpsOrderRouteParams`, including `direction`, `asset`, `providerId`, `leverage`, `amount`, `price`, `orderType`, `existingPosition`, `hideTPSL`, `source` and `useBottomSheet`.
+- Params are `PerpsOrderRouteParams`, including `direction`, `asset`, `providerId`, `leverage`, `amount`, `price`, `orderType`, `existingPosition`, `hideTPSL` and `source`.
 - Form state holds amount (USD), leverage, order type, limit price and direction. `usePerpsOrderFees` computes the fee, discount and rewards.
-- `navigateToOrder` creates the deposit-and-order transaction, then opens `REDESIGNED_CONFIRMATIONS`. When the order provider is Lighter it opens `BALANCE_ORDER` instead.
+- `navigateToOrder` creates the deposit-and-order transaction, then opens `CONFIRMATIONS`. When the order provider is Lighter it opens `BALANCE_ORDER` instead, as the shared `PerpsOrderView` sheet.
 - TP/SL opens from the form before submit (`TPSL`). See [tpsl.md](./tpsl.md).
 
 Code: `app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.tsx` `PerpsOrderView`; `app/components/UI/Perps/contexts/PerpsOrderContext.tsx` `PerpsOrderProvider`; `app/components/UI/Perps/hooks/usePerpsNavigation.ts` `navigateToOrder`; `app/components/UI/Perps/types/navigation.ts` `PerpsOrderRouteParams`
-
-## PerpsBalanceOrderView
-
-Lighter order entry for users with an existing venue balance. It reuses the Pro order form without a deposit transaction and without changing the Lite/Pro preference. It applies when the order provider is `lighter`.
-
-| Item   | Value                                                                          |
-| ------ | ------------------------------------------------------------------------------ |
-| Route  | `Routes.PERPS.BALANCE_ORDER`                                                   |
-| From   | Lite market Long/Short (`navigateToOrder`), token-details `PerpsOrderRedirect` |
-| Params | `PerpsOrderRouteParams`                                                        |
-| Back   | Previous Lite or token-details screen                                          |
-
-| Constant                                      | testID                      |
-| --------------------------------------------- | --------------------------- |
-| `PerpsBalanceOrderViewSelectorsIDs.CONTAINER` | `perps-balance-order`       |
-| `PerpsBalanceOrderViewSelectorsIDs.BACK`      | `perps-balance-order-back`  |
-| `PerpsBalanceOrderViewSelectorsIDs.ERROR`     | `perps-balance-order-error` |
-
-Code: `app/components/UI/Perps/Views/PerpsBalanceOrderView/PerpsBalanceOrderView.tsx` `PerpsBalanceOrderView`; `app/components/UI/Perps/hooks/usePerpsNavigation.ts` `navigateToOrder`; `app/components/UI/Perps/Views/PerpsOrderRedirect.tsx`
-
-## PerpsClosePositionView
-
-Close a position fully or partly, at market or limit. `PerpsClosePositionRouter` shows it in the A/B control arm and `PerpsClosePositionBottomSheet` in treatment.
-
-| Components                                                                                                 | Hooks                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PerpsOrderHeader`, `PerpsAmountDisplay`, `PerpsSlider`, `PerpsCloseSummary`, `PerpsLimitPriceBottomSheet` | `usePerpsClosePositionForm`, which wraps `usePerpsClosePosition`, `usePerpsClosePositionValidation`, `usePerpsOrderFees`, `usePerpsRewards`, `usePerpsLivePrices` and `usePerpsMeasurement` |
-
-- Params are `{ position }`. State is close percentage, close amount in USD, order type and limit price.
-- `closeAmount` comes from `calculateCloseAmountFromPercentage` on the absolute live position size and the market's `szDecimals`, or is the exact token amount typed on the keypad. `closingValue = positionValue * (closePercentage / 100)`.
-- Receive, margin returned, PnL and fee come from Core `estimateCloseReceive` ([architecture.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/architecture.md)).
-- Confirm calls `handleClosePosition`. Dismiss calls `navigation.goBack()`, or the sheet's `dismiss` override.
-- Enters from market details and the modify action sheet (Reduce).
-
-Code: `app/components/UI/Perps/Views/PerpsClosePositionView/PerpsClosePositionView.tsx`; `app/components/UI/Perps/hooks/usePerpsClosePositionForm.ts` `usePerpsClosePositionForm`; `app/components/UI/Perps/utils/positionCalculations.ts` `calculateCloseAmountFromPercentage`; `app/components/UI/Perps/hooks/usePerpsNavigation.ts` `navigateToClosePosition`
 
 ## PerpsCloseAllPositionsView
 
@@ -251,33 +214,18 @@ Code: `app/components/UI/Perps/Views/PerpsCancelAllOrdersView/PerpsCancelAllOrde
 
 ## PerpsTPSLView
 
-Take-profit and stop-loss editor, by price or RoE percentage. `PerpsTPSLRouter` renders it as a sheet or a screen.
+Take-profit and stop-loss editor, by price or RoE percentage. `PerpsTPSLRouter` renders it as a sheet.
 
 | Components                                                                         | Hooks                                                                                         |
 | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `Keypad`; `formatPerpsFiat`, `PRICE_RANGES_UNIVERSAL`, `PRICE_RANGES_MINIMAL_VIEW` | `usePerpsTPSLForm`, `usePerpsLivePrices`, `usePerpsLiquidationPrice`, `usePerpsEventTracking` |
 
-- Params include `asset`, `direction`, `position`, `leverage`, `marginMode`, `orderType`, `limitPrice`, `amount`, `useBottomSheet`, `onBeforeConfirm` and `onConfirm`.
+- Params include `asset`, `direction`, `position`, `leverage`, `marginMode`, `orderType`, `limitPrice`, `amount`, `onBeforeConfirm` and `onConfirm`.
 - `onConfirm(position?, takeProfitPrice?, stopLossPrice?, trackingData?)`.
 - Price and position updates are throttled to 1000 ms (`TP_SL_VIEW_CONFIG`).
 - Enters from the order form and market details. Back returns to the previous screen.
 
 Code: `app/components/UI/Perps/Views/PerpsTPSLView/PerpsTPSLView.tsx`; `app/components/UI/Perps/types/navigation.ts` `PerpsTPSL`; `app/components/UI/Perps/constants/perpsConfig.ts` `TP_SL_VIEW_CONFIG`
-
-## PerpsAdjustMarginView
-
-Add or remove margin on a position. `mode` picks the direction.
-
-| Components                                                             | Hooks                                                                                                                                                |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PerpsSlider`, `PerpsAmountDisplay`, `Keypad`, `PerpsValidationErrors` | `usePerpsMarginAdjustment`, `usePerpsAdjustMarginData` (wraps `usePerpsLiveAccount`, `usePerpsMarkets`, `usePerpsLivePrices`), `usePerpsMeasurement` |
-
-- Params are `{ position, mode: 'add' | 'remove' }`.
-- Maximum removable margin comes from Core `calculateMaxRemovableMargin` ([architecture.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/architecture.md)).
-- Confirm calls `handleAddMargin` or `handleRemoveMargin`, then goes back on success.
-- Enters from market details or the Pro positions panel, through the `PerpsSelectAdjustMarginActionView` sheet.
-
-Code: `app/components/UI/Perps/Views/PerpsAdjustMarginView/PerpsAdjustMarginView.tsx`; `app/components/UI/Perps/hooks/usePerpsAdjustMarginData.ts`; `app/components/UI/Perps/hooks/usePerpsNavigation.ts` `navigateToAdjustMargin`
 
 ## PerpsWithdrawView
 

@@ -35,6 +35,7 @@ import {
 } from '../../__mocks__/pay-token.mock';
 
 jest.mock('../../../../UI/Money/utils/moneyAccountDepositIntent', () => ({
+  ...jest.requireActual('../../../../UI/Money/utils/moneyAccountDepositIntent'),
   getMoneyAccountDepositIntent: jest.fn(),
 }));
 
@@ -232,12 +233,14 @@ function setupMocks(
 
 function runHook(options?: {
   autoSelectFiatPayment?: boolean;
+  disableDepositPrefill?: boolean;
   stableTokens?: Record<string, Json>;
 }) {
   return renderHookWithProvider(
     () =>
       useDepositPrefillAmount({
         autoSelectFiatPayment: options?.autoSelectFiatPayment,
+        disableDepositPrefill: options?.disableDepositPrefill,
       }),
     {
       state: options?.stableTokens
@@ -285,18 +288,104 @@ describe('useDepositPrefillAmount', () => {
       });
     });
 
-    it('does not enable amount prefill for addMusd when kill-switch/A/B are off', () => {
-      mockDepositPrefillAbVariant(MoneyAccountDepositPrefillVariant.Control);
+    it.each(['addMusd', 'addUsdc', 'addUsdt'] as const)(
+      'does not enable amount prefill for %s when kill-switch/A/B are off',
+      (depositIntent) => {
+        mockDepositPrefillAbVariant(MoneyAccountDepositPrefillVariant.Control);
+        setupMocks({
+          depositIntent,
+          prefilledAmountDefault: { enabled: false },
+          prefilledAmountOverrides: {},
+        });
+
+        const { result } = runHook();
+
+        // Full-balance amount autofill is owned by useTransactionCustomAmount.
+        expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      },
+    );
+
+    it.each(['addMusd', 'addUsdc', 'addUsdt'] as const)(
+      'does not enable A/B amount prefill for %s without an explicit amount',
+      (depositIntent) => {
+        mockDepositPrefillAbVariant(
+          MoneyAccountDepositPrefillVariant.Treatment,
+        );
+        setupMocks({
+          depositIntent,
+          prefilledAmountOverrides: { moneyAccountDeposit: { enabled: true } },
+        });
+
+        const { result } = runHook();
+
+        expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      },
+    );
+
+    it.each([
+      ['the default', { enabled: true }, {}],
+      [
+        'an override',
+        { enabled: false },
+        { [TransactionType.predictKalshiDeposit]: { enabled: true } },
+      ],
+    ])(
+      'returns disabled with disableDepositPrefill when %s prefill flag is on',
+      (_name, prefilledAmountDefault, prefilledAmountOverrides) => {
+        setupMocks({
+          prefilledAmountDefault,
+          prefilledAmountOverrides,
+          transactionMeta: makeTransactionMeta({
+            type: TransactionType.predictKalshiDeposit,
+            batchId: undefined,
+          }),
+        });
+
+        const { result } = runHook({ disableDepositPrefill: true });
+
+        expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      },
+    );
+
+    it('returns disabled for a Money Account deposit with disableDepositPrefill', () => {
+      setupMocks();
+      expect(runHook().result.current.status).not.toBe(
+        DepositPrefillStatus.Disabled,
+      );
+
+      const { result } = runHook({ disableDepositPrefill: true });
+
+      expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+    });
+
+    it('keeps the prefill flag for a PredictNext deposit without disableDepositPrefill', () => {
       setupMocks({
-        depositIntent: 'addMusd',
-        prefilledAmountDefault: { enabled: false },
+        prefilledAmountDefault: { enabled: true },
         prefilledAmountOverrides: {},
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.predictKalshiDeposit,
+          batchId: undefined,
+        }),
       });
 
       const { result } = runHook();
 
-      // addMusd amount autofill is owned by useTransactionCustomAmount at 100%.
-      expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      expect(result.current.status).not.toBe(DepositPrefillStatus.Disabled);
+    });
+
+    it('keeps the default prefill flag for a Predict deposit', () => {
+      setupMocks({
+        prefilledAmountDefault: { enabled: true },
+        prefilledAmountOverrides: {},
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.predictDeposit,
+          batchId: undefined,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).not.toBe(DepositPrefillStatus.Disabled);
     });
 
     it('returns disabled for card intent even when treatment and flag enabled', () => {
@@ -355,6 +444,24 @@ describe('useDepositPrefillAmount', () => {
 
       expect(result.current).toEqual({
         prefillAmount: '5',
+        percentage: undefined,
+        isLimitCapped: false,
+        status: DepositPrefillStatus.Prefilled,
+      });
+    });
+
+    it('normalizes comma-decimal explicit amounts when prefilling', () => {
+      useParamsMock.mockReturnValue({ amount: '10,36' });
+      setupMocks({
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.moneyAccountDeposit,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual({
+        prefillAmount: '10.36',
         percentage: undefined,
         isLimitCapped: false,
         status: DepositPrefillStatus.Prefilled,

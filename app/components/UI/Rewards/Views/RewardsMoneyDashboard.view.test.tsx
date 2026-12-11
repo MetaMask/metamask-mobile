@@ -116,11 +116,7 @@ describe('RewardsMoneyDashboard', () => {
     );
 
     // The rejected earnings summary renders the error banner.
-    const banner = await findByTestId(
-      WAYS_TO_EARN_TAB_TEST_IDS.SUMMARY_ERROR,
-      {},
-      { timeout: 3000 },
-    );
+    const banner = await findByTestId(WAYS_TO_EARN_TAB_TEST_IDS.SUMMARY_ERROR);
     const summaryCallsBeforeRetry = callsFor(
       engine,
       'RewardsMoneyController:getEarningsSummary',
@@ -139,11 +135,7 @@ describe('RewardsMoneyDashboard', () => {
 
     // The retried earnings summary replaces the error banner.
     expect(
-      await findByTestId(
-        CLAIMABLE_REWARDS_CARD_TEST_IDS.AMOUNT,
-        {},
-        { timeout: 3000 },
-      ),
+      await findByTestId(CLAIMABLE_REWARDS_CARD_TEST_IDS.AMOUNT),
     ).toHaveTextContent('$5.00');
     await waitFor(() => {
       expect(
@@ -326,12 +318,29 @@ describe('RewardsMoneyDashboard settings', () => {
     ).toBeOnTheScreen();
   });
 
-  it('hides settings without a subscription when the profile is a referrer', async () => {
-    const { queryByTestId } = await openDashboard({ persona: 'referrer' });
+  it('hides settings without a subscription when the profile is a KOL referrer', async () => {
+    const { queryByTestId } = await openDashboard({
+      persona: 'referrer',
+      referralMe: referralMeFixture('referrer', { user_type: 'KOL' }),
+    });
 
     expect(
       queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
     ).not.toBeOnTheScreen();
+  });
+
+  it('opens settings without a subscription for a regular referrer', async () => {
+    const { getByTestId, findByTestId } = await openDashboard({
+      persona: 'referrer',
+    });
+
+    fireEvent.press(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
+    );
+
+    expect(
+      await findByTestId(getRouteProbeTestId(Routes.REWARDS_SETTINGS_VIEW)),
+    ).toBeOnTheScreen();
   });
 
   it('hides settings without a subscription in an excluded region', async () => {
