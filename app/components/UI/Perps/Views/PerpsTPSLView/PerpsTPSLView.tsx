@@ -13,10 +13,8 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -27,7 +25,6 @@ import {
   BottomSheet,
   BottomSheetFooter,
   type BottomSheetRef,
-  ButtonsAlignment,
   Button,
   ButtonIcon,
   ButtonIconSize,
@@ -84,8 +81,6 @@ import {
   TP_SL_VIEW_CONFIG,
 } from '../../constants/perpsConfig';
 import { useSelector } from 'react-redux';
-import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
-import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
@@ -118,26 +113,16 @@ export function waitForDismissal(dismiss: (afterDismiss: () => void) => void) {
 /** Button tertiary text color must resolve per press state. */
 const getClearTextClassName = () => 'text-primary-default';
 
-const SHEET_PRICE_PLACEHOLDER = '0.00';
-const SHEET_PERCENTAGE_PLACEHOLDER = '0';
+const PRICE_PLACEHOLDER = '0.00';
+const PERCENTAGE_PLACEHOLDER = '0';
 
 const priceKeyTextProps = {
-  variant: TextVariant.BodyMd,
-  color: TextColor.TextAlternative,
-} as const;
-
-const priceValueTextProps = {
-  variant: TextVariant.BodyMd,
-  color: TextColor.TextDefault,
-} as const;
-
-const sheetPriceKeyTextProps = {
   variant: TextVariant.BodySm,
   fontWeight: FontWeight.Medium,
   color: TextColor.TextAlternative,
 } as const;
 
-const sheetPriceValueTextProps = {
+const priceValueTextProps = {
   variant: TextVariant.BodyMd,
   fontWeight: FontWeight.Medium,
   color: TextColor.TextDefault,
@@ -199,18 +184,10 @@ const SectionHelpText: React.FC<{
   errorMessage?: string;
   expectedMessage?: string;
   errorTestID?: string;
-  /**
-   * Drops the sizer while both messages are absent, trading a shift when one
-   * appears for the vertical space the sheet does not have.
-   */
-  reserveWhenEmpty?: boolean;
-}> = ({
-  errorMessage,
-  expectedMessage,
-  errorTestID,
-  reserveWhenEmpty = true,
-}) => {
-  if (!reserveWhenEmpty && !errorMessage && !expectedMessage) {
+}> = ({ errorMessage, expectedMessage, errorTestID }) => {
+  // Renders nothing while both messages are absent, trading a shift when one
+  // appears for the vertical space the sheet does not have.
+  if (!errorMessage && !expectedMessage) {
     return null;
   }
 
@@ -244,47 +221,35 @@ const SectionHelpText: React.FC<{
   );
 };
 
-export interface PerpsTPSLViewProps {
-  /**
-   * Defaults to `sheet`, the only variant the router renders. `screen` is the
-   * former full-screen presentation and no longer has a route-level caller.
-   */
-  variant?: 'screen' | 'sheet';
-}
-
-const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
+const PerpsTPSLView: React.FC = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<RouteProp<PerpsNavigationParamList, 'PerpsTPSL'>>();
-  const tw = useTailwind();
   const { playImpact, playSelection } = useHaptics();
-  const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
 
-  const isSheet = variant === 'sheet';
   const sheetRef = useRef<BottomSheetRef>(null);
   // A close already in flight makes BottomSheet drop any later close callback,
   // so a second dismissal would never settle and would fall through to the
   // timeout. Tracked here so Save cannot submit an edit Cancel already discarded.
   const closingRef = useRef(false);
 
-  // The sheet plays its close animation before the route pops; the screen pops
-  // straight away. Both paths must dismiss before `onConfirm` runs — see the
-  // Android Fabric note in handleConfirm.
+  // The sheet plays its close animation before the route pops. It must dismiss
+  // before `onConfirm` runs — see the Android Fabric note in handleConfirm.
   const dismiss = useCallback(
     (afterDismiss?: () => void) => {
       closingRef.current = true;
       // The sheet pops the route from its close-animation callback, so work
       // that must not race the transition has to run from there rather than
       // beside it. With no ref attached there is no animation to wait on, so
-      // fall through to the screen path rather than dropping the callback.
-      if (isSheet && sheetRef.current) {
+      // pop the route directly rather than dropping the callback.
+      if (sheetRef.current) {
         sheetRef.current.onCloseBottomSheet(afterDismiss);
         return;
       }
       navigation.goBack();
       afterDismiss?.();
     },
-    [isSheet, navigation],
+    [navigation],
   );
 
   // Extract params from navigation route
@@ -516,17 +481,6 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
         : PERPS_EVENT_VALUE.SOURCE.TRADE_SCREEN,
     },
   });
-
-  // Handle back button press
-  const handleBack = useCallback(() => {
-    if (closingRef.current) {
-      return;
-    }
-    if (enableHaptics) {
-      playImpact(ImpactMoment.PageNavigation).catch(() => undefined);
-    }
-    dismiss();
-  }, [dismiss, enableHaptics, playImpact]);
 
   const scrollFocusedSectionIntoView = useCallback((inputType: string) => {
     const sectionRef =
@@ -890,76 +844,32 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
     ],
   );
 
-  // The screen's dismissal is load-bearing: its Clear went unresponsive while
-  // the keypad was up. The sheet's Clear responds on the first tap, so it
-  // keeps the keypad open and closes only via Done.
+  // Clear responds on the first tap, so it keeps the keypad open and the
+  // keypad closes only via Done.
   const handleTakeProfitClear = useCallback(() => {
-    if (focusedInput && !isSheet) {
-      dismissKeypad();
-    }
     if (enableHaptics) {
       playSelection().catch(() => undefined);
     }
     handleTakeProfitOff();
-  }, [
-    focusedInput,
-    isSheet,
-    dismissKeypad,
-    enableHaptics,
-    handleTakeProfitOff,
-    playSelection,
-  ]);
+  }, [enableHaptics, handleTakeProfitOff, playSelection]);
 
   const handleStopLossClear = useCallback(() => {
-    if (focusedInput && !isSheet) {
-      dismissKeypad();
-    }
     if (enableHaptics) {
       playSelection().catch(() => undefined);
     }
     handleStopLossOff();
-  }, [
-    focusedInput,
-    isSheet,
-    dismissKeypad,
-    enableHaptics,
-    handleStopLossOff,
-    playSelection,
-  ]);
-
-  const cancelButtonProps = useMemo(
-    () => ({
-      children: strings('perps.tpsl.cancel'),
-      onPress: handleBack,
-      size: ButtonSize.Lg,
-      ...(isSheet ? { className: 'rounded-xl bg-muted' } : {}),
-      testID: PerpsTPSLViewSelectorsIDs.CANCEL_BUTTON,
-    }),
-    [handleBack, isSheet],
-  );
+  }, [enableHaptics, handleStopLossOff, playSelection]);
 
   const setButtonProps = useMemo(
     () => ({
-      children: isSheet
-        ? strings('perps.order.tpsl_modal.save')
-        : strings('perps.tpsl.set'),
+      children: strings('perps.order.tpsl_modal.save'),
       onPress: handleConfirm,
       size: ButtonSize.Lg,
       isDisabled: confirmDisabled,
       isLoading: isUpdating,
       testID: PerpsTPSLViewSelectorsIDs.SET_BUTTON,
     }),
-    [handleConfirm, confirmDisabled, isSheet, isUpdating],
-  );
-
-  const doneButtonProps = useMemo(
-    () => ({
-      children: strings('perps.tpsl.done'),
-      onPress: dismissKeypad,
-      size: ButtonSize.Lg,
-      testID: PerpsTPSLViewSelectorsIDs.DONE_BUTTON,
-    }),
-    [dismissKeypad],
+    [handleConfirm, confirmDisabled, isUpdating],
   );
 
   const keypadPresets = useMemo(() => {
@@ -1019,10 +929,8 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
       })
     : PERPS_CONSTANTS.FallbackPriceDisplay;
 
-  // Sheet-only: the control arm must keep the plain liquidation price it ships
-  // with today, or the experiment measures two changes at once.
   const liquidationDistanceDisplay = useMemo(() => {
-    if (!isSheet || !hasLiquidationPrice || !currentPrice) {
+    if (!hasLiquidationPrice || !currentPrice) {
       return undefined;
     }
 
@@ -1038,7 +946,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
     );
 
     return `${distance.toFixed(LIQUIDATION_DISTANCE_DECIMALS)}%`;
-  }, [currentPrice, displayLiquidationPrice, hasLiquidationPrice, isSheet]);
+  }, [currentPrice, displayLiquidationPrice, hasLiquidationPrice]);
 
   const takeProfitHasError = !isValid && Boolean(takeProfitError);
   const stopLossHasError = !isValid && Boolean(stopLossError);
@@ -1062,49 +970,18 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
 
   // ButtonTertiary hardcodes `text-default` through `textClassName`, which
   // beats `textProps.color`, so the blue has to come through that same prop.
-  // Only spread it for the sheet: passing `undefined` would clobber the
-  // variant's own resolver rather than fall back to it.
-  const clearColorProps = isSheet
-    ? { textClassName: getClearTextClassName }
-    : {};
+  const clearColorProps = { textClassName: getClearTextClassName };
 
   // Spread rather than pass `undefined`, which would wipe out Label's own
   // BodyMd default instead of falling back to it.
-  const sectionLabelProps = isSheet
-    ? {
-        color: TextColor.TextAlternative,
-        variant: TextVariant.BodySm,
-        fontWeight: FontWeight.Medium,
-      }
-    : { color: TextColor.TextDefault };
+  const sectionLabelProps = {
+    color: TextColor.TextAlternative,
+    variant: TextVariant.BodySm,
+    fontWeight: FontWeight.Medium,
+  };
 
-  const keyTextProps = isSheet ? sheetPriceKeyTextProps : priceKeyTextProps;
-  const valueTextProps = isSheet
-    ? sheetPriceValueTextProps
-    : priceValueTextProps;
-
-  const pricePlaceholder = isSheet
-    ? SHEET_PRICE_PLACEHOLDER
-    : strings('perps.tpsl.trigger_price_placeholder');
-  const takeProfitPercentagePlaceholder = isSheet
-    ? SHEET_PERCENTAGE_PLACEHOLDER
-    : takeProfitSign === '-'
-      ? strings('perps.tpsl.loss_roe_placeholder')
-      : strings('perps.tpsl.profit_roe_placeholder');
-  const stopLossPercentagePlaceholder = isSheet
-    ? SHEET_PERCENTAGE_PLACEHOLDER
-    : stopLossSign === '+'
-      ? strings('perps.tpsl.gain_roe_placeholder')
-      : strings('perps.tpsl.loss_roe_placeholder');
-
-  const reviewFooter = isSheet ? (
+  const reviewFooter = (
     <BottomSheetFooter primaryButtonProps={setButtonProps} />
-  ) : (
-    <BottomSheetFooter
-      buttonsAlignment={ButtonsAlignment.Horizontal}
-      secondaryButtonProps={cancelButtonProps}
-      primaryButtonProps={setButtonProps}
-    />
   );
 
   const keypad = (
@@ -1130,7 +1007,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
   );
 
   let footerContent: React.ReactNode = reviewFooter;
-  if (focusedInput && isSheet) {
+  if (focusedInput) {
     footerContent = (
       <>
         {reviewFooter}
@@ -1163,31 +1040,18 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
         {keypad}
       </>
     );
-  } else if (focusedInput) {
-    footerContent = (
-      <>
-        <BottomSheetFooter primaryButtonProps={doneButtonProps} />
-        {keypad}
-      </>
-    );
   }
 
   const body = (
     <>
-      {/* The screen fills a bounded SafeAreaView, so the scroller claims the
-          leftover height. A bottom sheet sizes to its content instead, and
-          `flex-1` against an unbounded parent collapses the body to zero, so
-          the sheet lets the same content set the height. */}
       <ScrollView
         ref={scrollViewRef}
-        style={isSheet ? undefined : tw.style('flex-1')}
-        contentContainerStyle={isSheet ? undefined : tw.style('grow')}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Box className={isSheet ? undefined : 'flex-1'} testID="scroll-content">
+        <Box testID="scroll-content">
           {isPositionReviewUnavailable && (
             <HelpText
               severity={HelpTextSeverity.Warning}
@@ -1198,20 +1062,20 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
             </HelpText>
           )}
           {/* Current price and liquidation price info */}
-          <Box className={isSheet ? undefined : 'mb-6 gap-2'}>
+          <Box>
             {position && (
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
-                className={isSheet ? 'h-8' : undefined}
+                className="h-8"
                 keyLabel={strings('perps.tpsl.entry_price')}
                 value={entryPriceDisplay}
-                keyTextProps={keyTextProps}
-                valueTextProps={valueTextProps}
+                keyTextProps={priceKeyTextProps}
+                valueTextProps={priceValueTextProps}
               />
             )}
             <KeyValueRow
               variant={KeyValueRowVariant.Summary}
-              className={isSheet ? 'h-8' : undefined}
+              className="h-8"
               keyLabel={
                 orderType === 'limit' &&
                 limitPrice &&
@@ -1220,12 +1084,12 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                   : strings('perps.tpsl.current_price')
               }
               value={currentPriceDisplay}
-              keyTextProps={keyTextProps}
-              valueTextProps={valueTextProps}
+              keyTextProps={priceKeyTextProps}
+              valueTextProps={priceValueTextProps}
             />
             <KeyValueRow
               variant={KeyValueRowVariant.Summary}
-              className={isSheet ? 'h-8' : undefined}
+              className="h-8"
               keyLabel={strings('perps.tpsl.liquidation_price')}
               value={
                 liquidationDistanceDisplay ? (
@@ -1236,7 +1100,9 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                     accessible={false}
                     testID={PerpsTPSLViewSelectorsIDs.LIQUIDATION_DISTANCE}
                   >
-                    <Text {...valueTextProps}>{liquidationPriceDisplay}</Text>
+                    <Text {...priceValueTextProps}>
+                      {liquidationPriceDisplay}
+                    </Text>
                     <Icon
                       name={
                         actualDirection === 'long'
@@ -1258,18 +1124,18 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                   liquidationPriceDisplay
                 )
               }
-              keyTextProps={keyTextProps}
-              valueTextProps={valueTextProps}
+              keyTextProps={priceKeyTextProps}
+              valueTextProps={priceValueTextProps}
             />
           </Box>
 
           {/* Spacing lives on the divider so it sits equidistant from the
               rows either side of it. */}
-          {isSheet ? <SectionDivider className="my-4" /> : null}
+          <SectionDivider className="my-4" />
 
           {/* Take Profit Section */}
           <View ref={takeProfitSectionRef} collapsable={false}>
-            <Box className={isSheet ? 'mb-2 px-4' : 'mb-6 px-4'}>
+            <Box className="mb-2 px-4">
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
@@ -1281,42 +1147,17 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                     ? strings('perps.tpsl.take_profit_short')
                     : strings('perps.tpsl.take_profit_long')}
                 </Label>
-                {(isSheet || Boolean(takeProfitPrice)) && (
-                  <Button
-                    variant={ButtonVariant.Tertiary}
-                    size={ButtonSize.Sm}
-                    onPress={handleTakeProfitClear}
-                    isDisabled={inputsDisabled}
-                    {...clearColorProps}
-                    testID={PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_CLEAR_BUTTON}
-                  >
-                    {strings('perps.tpsl.clear')}
-                  </Button>
-                )}
-              </Box>
-
-              {isSheet ? null : (
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  className="mb-3 gap-2"
+                <Button
+                  variant={ButtonVariant.Tertiary}
+                  size={ButtonSize.Sm}
+                  onPress={handleTakeProfitClear}
+                  isDisabled={inputsDisabled}
+                  {...clearColorProps}
+                  testID={PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_CLEAR_BUTTON}
                 >
-                  {TP_SL_VIEW_CONFIG.TakeProfitRoePresets.map((percentage) => (
-                    <Button
-                      key={percentage}
-                      variant={ButtonVariant.Secondary}
-                      size={ButtonSize.Md}
-                      className="flex-1"
-                      onPress={() => handleTakeProfitPresetPress(percentage)}
-                      testID={getPerpsTPSLViewSelector.takeProfitPercentageButton(
-                        percentage,
-                      )}
-                      isDisabled={inputsDisabled}
-                    >
-                      {`+${percentage}%`}
-                    </Button>
-                  ))}
-                </Box>
-              )}
+                  {strings('perps.tpsl.clear')}
+                </Button>
+              </Box>
 
               <Box flexDirection={BoxFlexDirection.Row} className="mb-2 gap-2">
                 <TextField
@@ -1329,7 +1170,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleTakeProfitPriceChange(text);
                   }}
-                  placeholder={pricePlaceholder}
+                  placeholder={PRICE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('takeProfitPrice');
@@ -1358,7 +1199,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleTakeProfitPercentageChange(text);
                   }}
-                  placeholder={takeProfitPercentagePlaceholder}
+                  placeholder={PERCENTAGE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('takeProfitPercentage');
@@ -1375,7 +1216,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                         'perps.tpsl.toggle_take_profit_sign',
                       )}
                       isDisabled={inputsDisabled}
-                      isNeutral={isSheet}
+                      isNeutral
                     />
                   }
                   endAccessory={
@@ -1395,7 +1236,6 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
               </Box>
 
               <SectionHelpText
-                reserveWhenEmpty={!isSheet}
                 errorTestID={PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_ERROR}
                 errorMessage={
                   takeProfitHasError ? takeProfitError || undefined : undefined
@@ -1413,7 +1253,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
 
           {/* Stop Loss Section */}
           <View ref={stopLossSectionRef} collapsable={false}>
-            <Box className={isSheet ? 'mb-2 px-4' : 'mb-6 px-4'}>
+            <Box className="mb-2 px-4">
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
@@ -1425,42 +1265,17 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                     ? strings('perps.tpsl.stop_loss_short')
                     : strings('perps.tpsl.stop_loss_long')}
                 </Label>
-                {(isSheet || Boolean(stopLossPrice)) && (
-                  <Button
-                    variant={ButtonVariant.Tertiary}
-                    size={ButtonSize.Sm}
-                    onPress={handleStopLossClear}
-                    isDisabled={inputsDisabled}
-                    {...clearColorProps}
-                    testID={PerpsTPSLViewSelectorsIDs.STOP_LOSS_CLEAR_BUTTON}
-                  >
-                    {strings('perps.tpsl.clear')}
-                  </Button>
-                )}
-              </Box>
-
-              {isSheet ? null : (
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  className="mb-3 gap-2"
+                <Button
+                  variant={ButtonVariant.Tertiary}
+                  size={ButtonSize.Sm}
+                  onPress={handleStopLossClear}
+                  isDisabled={inputsDisabled}
+                  {...clearColorProps}
+                  testID={PerpsTPSLViewSelectorsIDs.STOP_LOSS_CLEAR_BUTTON}
                 >
-                  {TP_SL_VIEW_CONFIG.StopLossRoePresets.map((percentage) => (
-                    <Button
-                      key={percentage}
-                      variant={ButtonVariant.Secondary}
-                      size={ButtonSize.Md}
-                      className="flex-1"
-                      onPress={() => handleStopLossPresetPress(percentage)}
-                      testID={getPerpsTPSLViewSelector.stopLossPercentageButton(
-                        percentage,
-                      )}
-                      isDisabled={inputsDisabled}
-                    >
-                      {`${percentage}%`}
-                    </Button>
-                  ))}
-                </Box>
-              )}
+                  {strings('perps.tpsl.clear')}
+                </Button>
+              </Box>
 
               <Box flexDirection={BoxFlexDirection.Row} className="mb-2 gap-2">
                 <TextField
@@ -1473,7 +1288,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleStopLossPriceChange(text);
                   }}
-                  placeholder={pricePlaceholder}
+                  placeholder={PRICE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('stopLossPrice');
@@ -1502,7 +1317,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleStopLossPercentageChange(text);
                   }}
-                  placeholder={stopLossPercentagePlaceholder}
+                  placeholder={PERCENTAGE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('stopLossPercentage');
@@ -1519,7 +1334,7 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
                         'perps.tpsl.toggle_stop_loss_sign',
                       )}
                       isDisabled={inputsDisabled}
-                      isNeutral={isSheet}
+                      isNeutral
                     />
                   }
                   endAccessory={
@@ -1539,7 +1354,6 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
               </Box>
 
               <SectionHelpText
-                reserveWhenEmpty={!isSheet}
                 errorTestID={PerpsTPSLViewSelectorsIDs.STOP_LOSS_ERROR}
                 errorMessage={stopLossErrorMessage || undefined}
                 expectedMessage={
@@ -1561,40 +1375,20 @@ const PerpsTPSLView: React.FC<PerpsTPSLViewProps> = ({ variant = 'sheet' }) => {
     </>
   );
 
-  if (isSheet) {
-    return (
-      <BottomSheet
-        ref={sheetRef}
-        goBack={navigation.goBack}
-        // The dialog surface defaults to `bg-elevated1`; this sheet sits on
-        // `background.default`.
-        className="bg-default"
-        testID={PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET}
-      >
-        <BottomSheetHeaderGlass isGlass={isGlassHeader}>
-          {strings('perps.tpsl.title')}
-        </BottomSheetHeaderGlass>
-        {body}
-      </BottomSheet>
-    );
-  }
-
   return (
-    <SafeAreaView
-      style={tw.style('flex-1 bg-default')}
-      edges={['bottom']}
+    <BottomSheet
+      ref={sheetRef}
+      goBack={navigation.goBack}
+      // The dialog surface defaults to `bg-elevated1`; this sheet sits on
+      // `background.default`.
+      className="bg-default"
       testID={PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET}
     >
-      <HeaderStandardGlass
-        isGlass={isBrandRefresh}
-        isFloating={false}
-        includesTopInset
-        title={strings('perps.tpsl.title')}
-        onBack={handleBack}
-        backButtonProps={{ testID: PerpsTPSLViewSelectorsIDs.BACK_BUTTON }}
-      />
+      <BottomSheetHeaderGlass isGlass={isGlassHeader}>
+        {strings('perps.tpsl.title')}
+      </BottomSheetHeaderGlass>
       {body}
-    </SafeAreaView>
+    </BottomSheet>
   );
 };
 
