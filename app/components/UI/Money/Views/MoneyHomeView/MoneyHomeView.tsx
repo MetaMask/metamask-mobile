@@ -188,7 +188,6 @@ const DETAILS_REENTRY_WINDOW_MS = 1000;
 const MONEY_ONBOARDING_CLOSE_FADE_MS = 800;
 const MFA_BADGE_PULSE_DELAY_MS = 3200;
 const MFA_BADGE_PULSE_MS = 3000;
-const MFA_SIGN_IN_REFOCUS_GRACE_MS = 1000;
 
 const MoneyHomeView = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -401,11 +400,24 @@ const MoneyHomeView = () => {
       wasOnboardingShown.current = true;
     }
   }, [isOnboardingRedirectNeeded]);
-  const mfaSignInPrompt = useRef({ isOpen: false, closedAt: 0 });
+  const mfaSignInPrompt = useRef({ isOpen: false, isDue: true });
   // A ref, so a credentials refresh doesn't count as a new visit.
   const signInToMoneyMfaRef = useRef(signInToMoneyMfa);
   signInToMoneyMfaRef.current = signInToMoneyMfa;
-  // Prompts on every focus until verified, after the intro carousel (flagged) and its close fade.
+  // Money sheets and the prompt refocus Money too; only leaving the tab makes a new visit.
+  useEffect(() => {
+    const moneyTab = navigation.getParent();
+    return moneyTab?.addListener('blur', () => {
+      const tabs = moneyTab.getState();
+      if (
+        tabs?.type === 'tab' &&
+        tabs.routes[tabs.index]?.name !== Routes.MONEY.ROOT
+      ) {
+        mfaSignInPrompt.current.isDue = true;
+      }
+    });
+  }, [navigation]);
+  // Prompts once per Money visit until verified, after the intro carousel (flagged) and its close fade.
   useFocusEffect(
     useCallback(() => {
       const prompt = mfaSignInPrompt.current;
@@ -413,20 +425,19 @@ const MoneyHomeView = () => {
         !isMfaSignInRequired ||
         isOnboardingRedirectNeeded ||
         prompt.isOpen ||
-        // Closing the prompt refocuses Money; only a later visit prompts again.
-        Date.now() - prompt.closedAt < MFA_SIGN_IN_REFOCUS_GRACE_MS
+        !prompt.isDue
       ) {
         return;
       }
       const timeout = setTimeout(
         () => {
           prompt.isOpen = true;
+          prompt.isDue = false;
           signInToMoneyMfaRef
             .current()
             .catch(() => undefined)
             .finally(() => {
               prompt.isOpen = false;
-              prompt.closedAt = Date.now();
             });
         },
         wasOnboardingShown.current ? MONEY_ONBOARDING_CLOSE_FADE_MS : 0,
