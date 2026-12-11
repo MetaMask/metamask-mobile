@@ -12134,9 +12134,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/social-controllers@npm:^4.0.0":
-  version: 4.0.0
-  resolution: "@metamask/social-controllers@npm:4.0.0"
+"@metamask/social-controllers@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "@metamask/social-controllers@npm:5.0.0"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
@@ -12144,9 +12144,8 @@ __metadata:
     "@metamask/core-backend": "npm:^15.0.0"
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/profile-sync-controller": "npm:^36.3.1"
-    "@metamask/superstruct": "npm:^3.4.1"
     "@metamask/utils": "npm:^12.1.0"
-  checksum: 10/7a231e1673dd21b97064b0576c39e7d199e0aa7bf896784eac3a4ebe34fa632ccce2a01126f1c3ec70919c39e1229b2e0312b38ba108e17fddf88291a56e33a2
+  checksum: 10/25f974a8d5b73fe1a91ed4f3b592651c0834f7254b8083a4d402f00e1d084e4ed16860dd02607d567e983fa952489b37ac6e75770ff556287527853bdf35644c
   languageName: node
   linkType: hard
 
@@ -37762,7 +37761,7 @@ __metadata:
     "@metamask/snaps-rpc-methods": "npm:^20.0.0"
     "@metamask/snaps-sdk": "npm:^13.0.1"
     "@metamask/snaps-utils": "npm:^12.6.5"
-    "@metamask/social-controllers": "npm:^4.0.0"
+    "@metamask/social-controllers": "npm:^5.0.0"
     "@metamask/solana-wallet-snap": "npm:^7.3.0"
     "@metamask/solana-wallet-standard": "npm:^0.6.0"
     "@metamask/stake-sdk": "npm:^3.4.0"
