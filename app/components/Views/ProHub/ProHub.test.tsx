@@ -1374,9 +1374,15 @@ describe('ProHub', () => {
     });
   });
 
-  it('masks Money card balance, available amount, and upsell amount in privacy mode', () => {
+  it('masks the hero, Money card balance, earned label, available amount, and upsell amount in privacy mode', () => {
     const { getByTestId } = renderProHub({ privacyMode: true });
 
+    expect(getByTestId(ProHubTestIds.HERO_VALUE)).not.toHaveTextContent(
+      '+$12.50',
+    );
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+    ).not.toHaveTextContent('+$12.50');
     expect(
       getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
     ).not.toHaveTextContent('$');

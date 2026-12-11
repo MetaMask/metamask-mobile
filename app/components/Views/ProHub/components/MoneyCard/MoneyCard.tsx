@@ -39,7 +39,10 @@ export interface MoneyCardProps {
   onStatusPress?: () => void;
   /** Line under the divider, such as `$16,384.34 available`. */
   availableLabel?: string;
-  /** When true, masks the balance and available amount. */
+  /**
+   * When true, masks the balance, the available amount, and a `success`
+   * status label such as `+$2.81 earned`.
+   */
   privacyMode?: boolean;
   /** Message at the bottom of the card, such as an add funds link. */
   message?: ReactNode;
@@ -359,6 +362,8 @@ const MoneyCard = ({
     );
   }, []);
 
+  // A success label is an earned amount. A primary label is a call to action.
+  const isStatusHidden = privacyMode && statusTone === 'success';
   let statusNode: React.ReactNode = null;
   if (statusLabel) {
     statusNode = onStatusPress ? (
@@ -368,21 +373,25 @@ const MoneyCard = ({
         hitSlop={8}
         testID={`${testID}-trailing`}
       >
-        <Text
+        <SensitiveText
           variant={TextVariant.BodyMd}
           color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+          isHidden={isStatusHidden}
+          length={SensitiveTextLength.Short}
         >
           {statusLabel}
-        </Text>
+        </SensitiveText>
       </TouchableOpacity>
     ) : (
-      <Text
+      <SensitiveText
         variant={TextVariant.BodyMd}
         color={STATUS_TONE_TO_TEXT_COLOR[statusTone]}
+        isHidden={isStatusHidden}
+        length={SensitiveTextLength.Short}
         testID={`${testID}-trailing`}
       >
         {statusLabel}
-      </Text>
+      </SensitiveText>
     );
   }
 

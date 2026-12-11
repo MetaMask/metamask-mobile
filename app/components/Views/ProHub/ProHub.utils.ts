@@ -299,9 +299,10 @@ export const formatUsd = (amount: number): string => formatUsdAmount(amount, 2);
 const MONTHS_PER_YEAR = 12;
 
 /**
- * Annual price of the user's Money Account Plus subscription, in USD.
- * Monthly plans are multiplied by 12. Returns undefined when the subscription
- * or its Plus product is missing.
+ * What the user pays for Money Account Plus over one year on their current
+ * plan, in USD. This is not the price of the annual plan: a monthly member
+ * pays 12 monthly charges a year, so monthly plans are multiplied by 12.
+ * Returns undefined when the subscription or its Plus product is missing.
  */
 export const getAnnualMembershipPrice = (
   subscription: Subscription | undefined,

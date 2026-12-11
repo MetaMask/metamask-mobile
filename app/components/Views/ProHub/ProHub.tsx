@@ -371,6 +371,7 @@ const ProHub = () => {
 
             <MembershipHero
               amount={formatSignedEarnings(totalInterest)}
+              privacyMode={privacyMode}
               onPress={handleOpenMembershipValue}
             />
           </Box>
