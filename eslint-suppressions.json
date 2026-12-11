@@ -246,7 +246,7 @@
   },
   "app/components/UI/HardwareWallet/AccountSelector/styles.tsx": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 8
+      "count": 7
     }
   },
   "app/components/UI/KYC/Views/Status/KycPending.tsx": {
@@ -873,11 +873,6 @@
   "app/components/Views/AesCryptoTestForm/styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 8
-    }
-  },
-  "app/components/Views/ConnectQRHardware/Instruction/styles.ts": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
     }
   },
   "app/components/Views/DataCollectionModal/styles.ts": {
