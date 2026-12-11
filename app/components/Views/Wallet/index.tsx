@@ -110,6 +110,7 @@ import { RootState } from '../../../reducers';
 import { selectSelectedInternalAccount } from '../../../selectors/accountsController';
 import {
   selectChainId,
+  selectEvmChainId,
   selectProviderConfig,
 } from '../../../selectors/networkController';
 import { selectSelectedAccountGroupId } from '../../../selectors/multichainAccounts/accountTreeController';
@@ -117,8 +118,17 @@ import {
   selectShouldShowWalletHomeOnboardingSteps,
   selectWalletHomeOnboardingSteps,
 } from '../../../selectors/onboarding';
-import { selectIsAccountGroupFunded } from '../../../selectors/assets/balances';
+import {
+  selectAccountGroupBalanceForEmptyState,
+  selectIsAccountGroupFunded,
+} from '../../../selectors/assets/balances';
 import { selectAvatarAccountType } from '../../../selectors/settings';
+import { TEST_NETWORK_IDS } from '../../../constants/network';
+import {
+  HOME_FUNDING_LIST_AB_KEY,
+  HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
+  HOME_FUNDING_LIST_VARIANTS,
+} from '../../UI/WalletHomeFundingList/abTestConfig';
 import NotificationsService from '../../../util/notifications/services/NotificationService';
 import { useTheme } from '../../../util/theme';
 import { useAccountGroupName } from '../../hooks/multichainAccounts/useAccountGroupName';
@@ -381,8 +391,6 @@ const Wallet = ({
 
   const inWalletHomePostOnboardingFlow = shouldShowWalletHomeOnboardingSteps;
 
-  const showWalletHomeMainActions = !inWalletHomePostOnboardingFlow;
-
   const [refreshing, setRefreshing] = useState(false);
   /** Pauses checklist Rive while Wallet finishes the coordinated post-onboarding handoff. */
   const [postOnboardingExitAnimating, setPostOnboardingExitAnimating] =
@@ -435,10 +443,12 @@ const Wallet = ({
     selectIsMoneyDepositBrazeCampaignEnabledFlag,
   );
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
-  const showMoneyBalanceCard =
-    isMoneyAccountEnabled && !inWalletHomePostOnboardingFlow;
 
   const chainId = useSelector(selectChainId);
+  const selectedEvmChainId = useSelector(selectEvmChainId);
+  const accountGroupBalanceForEmptyState = useSelector(
+    selectAccountGroupBalanceForEmptyState,
+  );
 
   const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
 
@@ -724,6 +734,34 @@ const Wallet = ({
       isBalanceBreakdownEnabled,
       balanceBreakdownVariantName,
     );
+  // Assignment only — exposure stays on the funding-list surfaces.
+  const { variant: homeFundingListVariant } = useABTest(
+    HOME_FUNDING_LIST_AB_KEY,
+    HOME_FUNDING_LIST_VARIANTS,
+    {
+      ...HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
+      trackExposure: false,
+    },
+  );
+  // Non-breakdown path only; HomepageBalanceBreakdown hides chrome when enabled.
+  // Wait for the latched load (same signal as AccountGroupBalance) so treatment
+  // does not hide actions while the balance row is still a loading skeleton.
+  const isCurrentNetworkTestnet = TEST_NETWORK_IDS.includes(selectedEvmChainId);
+  const shouldShowZeroBalanceEmpty =
+    assetsHaveLoaded &&
+    accountGroupBalanceForEmptyState?.totalBalanceInUserCurrency === 0 &&
+    !isCurrentNetworkTestnet;
+  const hideChromeForZeroBalanceFundingList =
+    !inWalletHomePostOnboardingFlow &&
+    !isBalanceBreakdownEnabled &&
+    shouldShowZeroBalanceEmpty &&
+    homeFundingListVariant.showFundingList;
+  const showWalletHomeMainActions =
+    !inWalletHomePostOnboardingFlow && !hideChromeForZeroBalanceFundingList;
+  const showMoneyBalanceCard =
+    isMoneyAccountEnabled &&
+    !inWalletHomePostOnboardingFlow &&
+    !hideChromeForZeroBalanceFundingList;
 
   const {
     isCompactHeader,

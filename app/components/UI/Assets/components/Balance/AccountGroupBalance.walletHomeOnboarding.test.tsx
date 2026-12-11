@@ -15,6 +15,11 @@ jest.mock('../../../BalanceEmptyState', () => {
   return ({ testID }: { testID?: string }) => <V testID={testID} />;
 });
 
+jest.mock('../../../WalletHomeFundingList/WalletHomeZeroBalanceEntry', () => {
+  const { View: V } = jest.requireActual('react-native');
+  return ({ testID }: { testID?: string }) => <V testID={testID} />;
+});
+
 jest.mock('../../../WalletHomeOnboardingSteps', () => {
   const { View: V } = jest.requireActual('react-native');
   return ({ testID }: { testID?: string }) => <V testID={testID} />;
