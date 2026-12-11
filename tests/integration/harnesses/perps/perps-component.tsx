@@ -41,6 +41,7 @@ jest.mock('react-native-gesture-handler', () => {
   return {
     GestureHandlerRootView: RN.View,
     GestureDetector: ({ children }: { children: React.ReactNode }) => children,
+    ScrollView: RN.ScrollView,
     Gesture: {
       Pan: jest.fn(mockGesture),
       Tap: jest.fn(mockGesture),
