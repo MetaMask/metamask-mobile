@@ -38,6 +38,8 @@ const mockClearReportedMoneyInterestError = jest.mocked(
 
 const MOCK_ADDRESS = '0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B';
 const MOCK_VAULT_ADDRESS = '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7';
+const MOCK_FALLBACK_VAULT_ADDRESS =
+  '0x1111111111111111111111111111111111111111';
 const MOCK_QUERY_RESULT = {
   data: undefined,
   isLoading: false,
@@ -63,7 +65,7 @@ function setSelectors({
       return premiumChainId
         ? {
             chainId: premiumChainId,
-            boringVault: MOCK_VAULT_ADDRESS,
+            boringVault: MOCK_FALLBACK_VAULT_ADDRESS,
             tellerAddress: '0x2D49EA58A4C70b62c8B56DE971310d9e999c8117',
             accountantAddress: '0x7382c5b8B51B8C4f127B3123C1039581BAA5A06B',
             lensAddress: '0xA816ECd922de94c6879AD23B9A884dB257F20947',
@@ -132,11 +134,35 @@ describe('useMoneyPremiumAccountInterest', () => {
   });
 
   it.each([
+    ['card payment method', { paymentType: 'card' as const }],
+    ['missing subscription token address', { tokenAddress: '' }],
+  ])(
+    'falls back to the configured premium vault for %s',
+    (_label, selectorOverrides) => {
+      setSelectors(selectorOverrides);
+
+      renderHook(() => useMoneyPremiumAccountInterest());
+
+      expect(mockUseQuery).toHaveBeenCalledTimes(1);
+      expect(mockUseQuery).toHaveBeenCalledWith({
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST,
+          MOCK_ADDRESS,
+          {
+            vaultAddress: MOCK_FALLBACK_VAULT_ADDRESS,
+            chainId: 143,
+            window: 'since_inception',
+          },
+        ],
+        enabled: true,
+      });
+    },
+  );
+
+  it.each([
     ['account address', { address: '' }],
-    ['subscription token address', { tokenAddress: '' }],
     ['premium vault config', { premiumChainId: '' }],
     ['valid premium vault chain id', { premiumChainId: 'invalid' }],
-    ['crypto payment method', { paymentType: 'card' as const }],
   ])(
     'disables the interest query without a %s',
     (_label, selectorOverrides) => {
