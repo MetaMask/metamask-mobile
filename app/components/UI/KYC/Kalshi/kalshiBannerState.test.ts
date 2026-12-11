@@ -40,15 +40,19 @@ describe('getKalshiBannerState', () => {
     expect(getKalshiBannerState(status, reasons)).toEqual(expected);
   });
 
-  // kyc-api reports `none` when no session exists, so only a step past
-  // `mfa` and `terms` means the user has a session to resume.
+  // kyc-api reports `none` until the review has a result, so the step says
+  // whether the user hasn't started onboarding yet, is part way through, or
+  // is waiting: `decision` with `none` is a relay still processing the review.
   it.each([
     [null, { state: 'getStarted' }],
     [{ id: 'mfa' }, { state: 'getStarted' }],
     [{ id: 'terms' }, { state: 'getStarted' }],
     [{ id: 'kalshi_email_link' }, { state: 'needMoreInfo' }],
     [{ id: 'kalshi_phone_link' }, { state: 'needMoreInfo' }],
+    [{ id: 'kalshi_mfa_challenge' }, { state: 'needMoreInfo' }],
     [{ id: 'sumsub' }, { state: 'needMoreInfo' }],
+    [{ id: 'error' }, { state: 'needMoreInfo' }],
+    [{ id: 'decision' }, { state: 'verifying' }],
   ] as const)('maps status none at step %o', (step, expected) => {
     expect(getKalshiBannerState('none', [], step)).toEqual(expected);
   });

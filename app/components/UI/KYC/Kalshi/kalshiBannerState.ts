@@ -1,7 +1,11 @@
 import { useCallback } from 'react';
 import { shallowEqual, useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStep,
+  KycStepObject,
+  KycStepStatus,
+} from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import type { RootState } from '../../../../reducers';
@@ -84,10 +88,14 @@ const getRetryBanner = (reasons?: readonly string[] | null): KalshiBanner => {
 };
 
 /**
- * Steps a user is on before any Kalshi session exists. kyc-api reports
- * `none` both for these and for a session the user has not finished.
+ * Steps where the user hasn't started onboarding yet. kyc-api can return
+ * these with a session too: `mfa` after a capability authorization expires
+ * or is wiped, `terms` after a reinstall or a catalog change.
  */
-const PRE_SESSION_STEPS: ReadonlySet<string> = new Set(['mfa', 'terms']);
+const NOT_STARTED_STEPS: ReadonlySet<KycStep> = new Set<KycStep>([
+  'mfa',
+  'terms',
+]);
 
 /**
  * Maps the status (and retry reasons) kyc-api reports to the banner to show.
@@ -95,9 +103,11 @@ const PRE_SESSION_STEPS: ReadonlySet<string> = new Set(['mfa', 'terms']);
  *
  * - No status yet (`null` or unset): no session has been started, so the
  * entry banner.
- * - `none` with no step, or at `mfa` or `terms`: no session has been started
- * yet, so the entry banner.
- * - `none` at a later step: a session has started and the user has not
+ * - `none` with no step, or at `mfa` or `terms`: the user hasn't started
+ * onboarding yet, so the entry banner.
+ * - `none` at `decision`: the user has submitted and is waiting for the
+ * review, so verifying.
+ * - `none` at any other step: the user started onboarding and has not
  * finished it, so resume.
  * - `retry`: Kalshi asks for another identity check, mapped by `reasons`.
  * - `pending`: the review is under way.
@@ -116,8 +126,11 @@ export const getKalshiBannerState = (
 ): KalshiBanner => {
   switch (status) {
     case 'none':
-      return !step || PRE_SESSION_STEPS.has(step.id)
-        ? { state: 'getStarted' }
+      if (!step || NOT_STARTED_STEPS.has(step.id)) {
+        return { state: 'getStarted' };
+      }
+      return step.id === 'decision'
+        ? { state: 'verifying' }
         : { state: 'needMoreInfo' };
     case 'retry':
       return getRetryBanner(reasons);
