@@ -4,7 +4,7 @@ This guide explains how to mock APIs in MetaMask Mobile E2E tests. The mocking s
 
 ## Architecture Overview
 
-The E2E mocking system consists of three main components:
+The E2E mocking system consists of two main components:
 
 1. **Default Mocks** (`tests/api-mocking/mock-responses/defaults/`) - Shared mocks used across all tests
 2. **Test-Specific Mocks** - Custom mocks defined within individual test files
@@ -12,7 +12,7 @@ The E2E mocking system consists of three main components:
 ### How Mocking Works
 
 - All network requests go through a proxy server that can intercept and mock responses
-- Default mocks are automatically loaded for all tests via `FixtureHelper.createMockAPIServer() -> startMockSerer()`
+- Default mocks are automatically loaded for all tests via `FixtureHelper.createMockAPIServer()`
 - Test-specific mocks take precedence over default mocks
 - The mock server runs on a dedicated port and is automatically started/stopped by the test framework
 
@@ -96,7 +96,7 @@ Pass a `testSpecificMock` function to `withFixtures`:
 
 ```typescript
 import { withFixtures } from '../framework/fixtures/FixtureHelper';
-import { setupMockRequest } from '../api-mocking/mockHelpers';
+import { setupMockRequest } from '../api-mocking/helpers/mockHelpers';
 
 describe('My Test Suite', () => {
   it('should handle custom API response', async () => {
@@ -147,7 +147,7 @@ await withFixtures(
 
 ## Mock Helper Functions
 
-The `tests/api-mocking/mockHelpers.ts` file provides several utilities for mocking:
+The `tests/api-mocking/helpers/mockHelpers.ts` file provides several utilities for mocking:
 
 ### setupMockRequest
 
@@ -193,7 +193,7 @@ await setupMockPostRequest(
 
 ### Notification Services Mocking
 
-The `mockNotificationServices()` function in `FixtureHelper.ts` automatically sets up mocks for:
+The `mockNotificationServices()` function (in `tests/smoke-appium/notifications/utils/mocks.ts`, called by `FixtureHelper.createMockAPIServer()`) sets up mocks for:
 
 - Push notification APIs
 - Notification list/read/update endpoints
@@ -304,11 +304,7 @@ Use `setupRemoteFeatureFlagsMock` from `tests/api-mocking/helpers/remoteFeatureF
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper';
 
 const testSpecificMock = async (mockServer: Mockttp) => {
-  await setupRemoteFeatureFlagsMock(
-    mockServer,
-    { rewards: true },
-    'main', // distribution (optional, defaults to 'main')
-  );
+  await setupRemoteFeatureFlagsMock(mockServer, { rewards: true });
 };
 ```
 
@@ -356,13 +352,10 @@ await setupRemoteFeatureFlagsMock(mockServer, {
 
 ### Distribution and Environment Support
 
-Feature flags can vary by distribution (main/flask) and environment (dev/prod):
+The helper registers the same flags for both distributions (`main`, `flask`) and every environment (`dev`, `test`, `prod`), so there is no distribution argument. The optional third argument is the mock `priority`:
 
 ```typescript
-// Flask distribution with custom flags
-await setupRemoteFeatureFlagsMock(mockServer, { perpsEnabled: true }, 'flask');
-
-// The helper automatically handles both dev and prod environment URLs
+await setupRemoteFeatureFlagsMock(mockServer, { perpsEnabled: true }, 1000);
 ```
 
 ### Best Practices for Feature Flags

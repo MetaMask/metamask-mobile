@@ -1,6 +1,6 @@
 # Reducing unit vs component-view overlap
 
-Prefer **component view** (`*.view.test.tsx`) for screen behavior driven by Redux. Keep **unit** tests for pure functions, selectors, reducers, and utils. Remove shallow screen unit tests that only re-assert what CV already covers.
+Prefer **component view** (`*.view.test.tsx`) for screen behavior driven by Redux. Keep **unit** tests for pure functions, selectors, reducers, utils, and hooks (`renderHook`). Remove shallow screen unit tests that only re-assert what CV already covers.
 
 Agent playbook (inventory → classify → migrate → metrics → Jira/canvas report): Cursor skill **`test-layer-overlap-audit`**.
 

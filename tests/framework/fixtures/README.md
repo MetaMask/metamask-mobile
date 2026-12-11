@@ -11,11 +11,11 @@ The `withFixtures` function provides a standardized way to set up test fixtures 
 ## Basic Usage
 
 ```typescript
-import { withFixtures } from '../framework/fixtures';
-import { FixtureBuilder } from '../framework/fixtures/FixtureBuilder';
+import { withFixtures } from '../framework/fixtures/FixtureHelper';
+import FixtureBuilder from '../framework/fixtures/FixtureBuilder';
 
 describe('My Test Suite', () => {
-  it('should perform some action', async () => {
+  it('performs some action', async () => {
     await withFixtures(
       {
         // Fixture configuration options
@@ -42,7 +42,7 @@ describe('My Test Suite', () => {
 | `dapps`                 | `DappOptions[]`                                         | `false`  | -       | Lists the dapps that should be launched before the tests                                              |
 | `localNodeOptions`      | `LocalNodeOptionsInput`                                 | `false`  | Anvil   | Allows overriding the use of Anvil in favor of any other node                                         |
 | `testSpecificMock`      | `TestSpecificMock`                                      | `false`  | -       | Allows to set mocks that are specific to the test                                                     |
-| `launcArgs`             | `LaunchArgs`                                            | `false`  | `-`     | Allows sending arbitrary launchArgs such as the fixtureServerPort                                     |
+| `launchArgs`            | `LaunchArgs`                                            | `false`  | `-`     | Allows sending arbitrary launchArgs such as the fixtureServerPort                                     |
 | `languageAndLocale`     | `LanguageAndLocale`                                     | `false`  | -       | Set the device Language and Locale of the device                                                      |
 | `permissions`           | `object`                                                | `false`  | -       | Allows setting specific device permissions                                                            |
 | `endTestfn`             | `fn()`                                                  | `false`  | -       | Allows providing a function that is executed at the end of the test before the cleanup                |
@@ -54,8 +54,8 @@ describe('My Test Suite', () => {
 
 | Legacy Option                          | Modern Replacement                                                                                                                                                                        |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dapp=true`                            | `dapps: [{ dappVariat: DappVariants.SIMPLE }]`                                                                                                                                            |
-| `multichaindapp=true`                  | `dapps: [{ dappVariant: DappVariants.MULTICHAIN }]`                                                                                                                                       |
+| `dapp=true`                            | `dapps: [{ dappVariant: DappVariants.TEST_DAPP }]`                                                                                                                                        |
+| `multichaindapp=true`                  | `dapps: [{ dappVariant: DappVariants.MULTICHAIN_TEST_DAPP }]`                                                                                                                             |
 | `ganacheOptions=defaultGanacheOptions` | `localNodeOptions: [{type: LocalNodeType.ganache, options: {hardfork: GanacheHardfork.london, mnemonic: 'WORD1 WORD2 WORD3 WORD4 WORD5 WORD6 WORD7 WORD8 WORD9 WORD10 WORD11 WORD12' }}]` |
 
 ## Examples
@@ -81,10 +81,8 @@ await withFixtures(
   {
     fixture: new FixtureBuilder().build(),
     dapps: [
-      {
-        dappVariant: DappVariants.MULTICHAIN_TEST_DAPP,
-        dappVariant: DappVariants.TEST_DAPP,
-      },
+      { dappVariant: DappVariants.MULTICHAIN_TEST_DAPP },
+      { dappVariant: DappVariants.TEST_DAPP },
     ],
     restartDevice: true,
   },
