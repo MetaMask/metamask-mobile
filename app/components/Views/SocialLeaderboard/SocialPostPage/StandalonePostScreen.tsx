@@ -32,17 +32,13 @@ import {
   SocialEntryOptionsProvider,
   useSocialEntryModeration,
 } from '../../../UI/SocialFeed/components/SocialEntryOptionsBottomSheet';
-import {
-  socialFeedPostAnalytics,
-  socialFeedPostSubject,
-} from '../../../UI/SocialFeed/utils/socialPositionAnalytics';
 import { useSocialBlockLists } from '../../../UI/SocialFeed/hooks/useSocialBlockLists';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import {
   isCopyTradeable,
   toSpotCopyTradeTarget,
 } from '../../../UI/SocialFeed/utils/copyTrade';
-import { useCopyTradeToPerps } from '../../../UI/SocialFeed/hooks/useCopyTradeToPerps';
+import { useSocialPostCopyTrade } from '../../../UI/SocialFeed/hooks/useSocialPostCopyTrade';
 import { popToSocialTab } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 import { SocialEvent } from '../analytics/socialEvents';
 import {
@@ -50,10 +46,8 @@ import {
   useSocialScreenAnalytics,
   useTrackSocialActionBlocked,
 } from '../analytics/useSocialV1Analytics';
-import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
 import { useSpotCopyTradeQuickBuy } from '../hooks/useSpotCopyTradeQuickBuy';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
-import { useSocialTermsGate } from '../terms/useSocialTermsGate';
 import { PostTradeShareOwner } from '../PostTradeShareBottomSheet/postTradeShareSession';
 import { useTraderProfile } from '../TraderProfileView/hooks/useTraderProfile';
 import { useSharedSocialPost } from './useSharedSocialPost';
@@ -67,31 +61,31 @@ const LoadedPost: React.FC<{
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { profileId: viewerProfileId } = useSocialProfileId();
-  const { item, commentId } = post;
+  const { item } = post;
   const { onCopyTrade, quickBuySheet } = useSpotCopyTradeQuickBuy({
     source: 'trader_feed',
     postTradeShareOwner: PostTradeShareOwner.socialPost,
     isActive: isFocused,
   });
-  const { onCopyTrade: copyPerps, geoBlockSheet } = useCopyTradeToPerps(
-    item,
-    commentId,
-  );
   const onBlocked = useTrackSocialActionBlocked(SocialEvent.Screen.POST_VIEWED);
-  const { ensureSocialTermsAccepted } = useSocialTermsGate({ onBlocked });
-  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
-    onBlocked,
+  const { onCopyTradeInteraction, onCopyTradeBlocked } =
+    useSocialFeedInteractions(SocialEvent.Screen.POST_VIEWED);
+  // The same Copy trade flow as the feed: the gates, the copy event, then the
+  // perps order or Quick Buy.
+  const { copyTradeHandler, geoBlockSheet } = useSocialPostCopyTrade({
+    post,
+    onSpotCopyTrade: onCopyTrade,
+    onCopyTradeInteraction,
+    onCopyTradeBlocked,
+    onActionBlocked: onBlocked,
   });
-  const { onCopyTradeInteraction } = useSocialFeedInteractions(
-    SocialEvent.Screen.POST_VIEWED,
-  );
   const isPerp = item.variant === 'perpsOpen';
   const canCopy =
     !!post.position &&
     !post.isPending &&
     viewerProfileId !== item.author.id &&
     isCopyTradeable(item) &&
-    Boolean(isPerp ? copyPerps : toSpotCopyTradeTarget(item));
+    Boolean(isPerp ? copyTradeHandler : toSpotCopyTradeTarget(item));
 
   const viewProfile = (): void =>
     navigateToSocialV1Profile(navigation, {
@@ -103,27 +97,7 @@ const LoadedPost: React.FC<{
     });
 
   const copyTrade = (): void => {
-    const gate = {
-      trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
-      targetUsername: post.authorHandle,
-      tradeType: isPerp ? SocialEvent.Trade.PERPS : SocialEvent.Trade.SPOT,
-    };
-    if (
-      !ensureSocialTermsAccepted(gate, copyTrade) ||
-      !ensureSocialProfileOnboarding(gate, copyTrade)
-    ) {
-      return;
-    }
-    // Same event as the feed's copy trade, once the gates have passed.
-    onCopyTradeInteraction({
-      ...socialFeedPostAnalytics(post),
-      ...socialFeedPostSubject(post),
-    });
-    if (isPerp) {
-      copyPerps?.();
-    } else {
-      onCopyTrade(item, commentId);
-    }
+    copyTradeHandler?.();
   };
 
   return (
@@ -192,17 +166,18 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
     isOnline,
   );
   const {
-    blockedProfileIds,
     blockedCommentIds,
     isLoading: isCheckingBlocks,
     hasLoadedProfileBlocks,
   } = useSocialBlockLists();
-  const authorIsBlocked = blockedProfileIds.has(
-    post?.item.author.id ?? traderId ?? '',
-  );
   // Hidden, reported or blocked from this page's options menu: the same
   // optimistic state the feed uses, so the page reacts before the refetch.
-  const { isEntryHidden } = useSocialEntryModeration();
+  const { isEntryHidden, isAuthorBlocked } = useSocialEntryModeration();
+  // Includes a block made on this page before the block lists refetch, so
+  // "View author" does not offer the profile of the author just blocked.
+  const authorIsBlocked = isAuthorBlocked(
+    post?.item.author.id ?? traderId ?? '',
+  );
   const locallyHidden =
     post !== undefined &&
     isEntryHidden({
@@ -232,7 +207,7 @@ const SocialPostContent: React.FC<SocialPostPageParams> = ({
     [commentId, visiblePost?.position],
   );
   useSocialScreenAnalytics(SocialEvent.Screen.POST_VIEWED, {
-    source: SocialEvent.Source.DEEPLINK,
+    source: SocialEvent.Source.DEEP_LINK,
     outcome: visiblePost ? SocialEvent.Outcome.CONTENT : null,
     properties,
     isActive: Boolean(visiblePost),
