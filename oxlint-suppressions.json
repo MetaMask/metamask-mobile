@@ -13996,11 +13996,6 @@
       "count": 2
     }
   },
-  "app/components/Views/ActivityDetails/components/ActivityDetailsBridgeMetadata.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/Views/ActivityDetails/components/ActivityDetailsFees.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -14114,11 +14109,6 @@
   "app/components/Views/ActivityList/getActivityDetailsRoute.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/ActivityList/helpers/apply-bridge-quote.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/Views/ActivityList/helpers/transformations.test.ts": {
