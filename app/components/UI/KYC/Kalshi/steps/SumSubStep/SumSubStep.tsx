@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { KycStepStatus } from '@metamask/kyc-controller';
@@ -29,6 +29,12 @@ interface SumSubStepProps {
   status?: KycStepStatus | null;
   /** Retry reasons reported by kyc-api when `status === 'retry'`. */
   reasons?: readonly string[] | null;
+  /**
+   * Opens SumSub at once on a `retry` too, without the retry screen. Closing
+   * SumSub then leaves the flow, as it does for a first submission. If SumSub
+   * still wants something after it, the retry screen shows.
+   */
+  skipRetryScreen?: boolean;
 }
 
 /**
@@ -40,13 +46,23 @@ interface SumSubStepProps {
  * When SumSub still wants something after a submission (`retry`), nothing
  * opens by itself. A screen mapped from `reasons` explains what is needed and
  * the user chooses to continue. Closing SumSub from that screen returns to it.
+ * With `skipRetryScreen` the screen is left out and SumSub opens as it does
+ * for a first submission.
  */
-const SumSubStep = ({ onBack, status, reasons }: SumSubStepProps) => {
+const SumSubStep = ({
+  onBack,
+  status,
+  reasons,
+  skipRetryScreen = false,
+}: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
   const isRetry = status === 'retry';
+  const waitsForUser = isRetry && !skipRetryScreen;
   /** The SDK opens by itself once per visit. Continue and Try again do not count. */
-  const autoStartedRef = useRef(false);
+  const [autoStarted, setAutoStarted] = useState(false);
+  /** SumSub has been through a submission, so what it still wants is news. */
+  const [submitted, setSubmitted] = useState(false);
   const launchRef = useRef<(returnToPage: boolean) => void>(() => undefined);
 
   const launchSumSub = useCallback(
@@ -92,6 +108,7 @@ const SumSubStep = ({ onBack, status, reasons }: SumSubStepProps) => {
           openRetryDialog();
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }
+        setSubmitted(true);
       });
     },
     [onBack, run],
@@ -100,18 +117,18 @@ const SumSubStep = ({ onBack, status, reasons }: SumSubStepProps) => {
   launchRef.current = launchSumSub;
 
   useEffect(() => {
-    if (isRetry || busy || autoStartedRef.current) {
+    if (waitsForUser || busy || autoStarted) {
       return;
     }
-    autoStartedRef.current = true;
+    setAutoStarted(true);
     launchSumSub(false);
-  }, [busy, isRetry, launchSumSub]);
+  }, [autoStarted, busy, launchSumSub, waitsForUser]);
 
   const handleContinue = useCallback(() => {
     launchSumSub(true);
   }, [launchSumSub]);
 
-  if (!isRetry || busy) {
+  if (!isRetry || busy || (skipRetryScreen && !submitted)) {
     return (
       <SafeAreaView
         edges={['right', 'bottom', 'left']}
