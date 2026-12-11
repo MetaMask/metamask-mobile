@@ -357,7 +357,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText(/\$75\.64B cap • \$974\.25M vol/)).toBeTruthy();
+    expect(getByText(/\$75\.6B cap • \$974\.2M vol/)).toBeTruthy();
   });
 
   it('renders the symbol and market cap subtitle for search rows', () => {
@@ -369,7 +369,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('USDC · $75.64B cap')).toBeTruthy();
+    expect(getByText('USDC · $75.6B cap')).toBeTruthy();
   });
 
   it('renders a dash market cap and omits volume when search rows have no market cap', () => {
@@ -409,7 +409,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('USDC · €75.64B cap')).toBeTruthy();
+    expect(getByText('USDC · €75.6B cap')).toBeTruthy();
   });
 
   it('renders formatted price', () => {

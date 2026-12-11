@@ -59,15 +59,23 @@ export const getNetworkBadgeSrc = (
 ): ImageOrSvgSrc | undefined =>
   getNetworkBadgeSource(caipChainId) as ImageOrSvgSrc | undefined;
 
+/** One decimal keeps "cap • vol" subtitles short enough to fit beside the price. */
+const ROW_COMPACT_OPTIONS: Intl.NumberFormatOptions = {
+  ...NumberFormatPresets.compact,
+  maximumFractionDigits: 1,
+};
+
 /**
  * Formats an amount in the app language, compact from 1,000 up.
  * @param value - The number to format
  * @param currencyCode - ISO 4217 currency code (e.g. 'USD', 'EUR'). Defaults to 'USD'.
+ * @param compactOptions - Options for amounts from 1,000 up. Defaults to up to 2 decimals.
  * @returns Formatted string (e.g., "$13.45B", "€34.2M", "$532.50", or "1,5 Mrd. €" in German)
  */
 export function formatCompactCurrency(
   value: number,
   currencyCode: string = 'USD',
+  compactOptions: Intl.NumberFormatOptions = NumberFormatPresets.compact,
 ): string {
   const num = Number(value);
   if (isNaN(num)) return 'Invalid number';
@@ -76,7 +84,7 @@ export function formatCompactCurrency(
   const { formatCurrency } = getFormatters();
   return Math.abs(num) < 1_000
     ? formatCurrency(num, currency)
-    : formatCurrency(num, currency, NumberFormatPresets.compact);
+    : formatCurrency(num, currency, compactOptions);
 }
 
 /**
@@ -91,7 +99,9 @@ export function formatMarketCap(
   currencyCode: string = 'USD',
 ): string {
   const capStr =
-    marketCap === 0 ? '-' : formatCompactCurrency(marketCap, currencyCode);
+    marketCap === 0
+      ? '-'
+      : formatCompactCurrency(marketCap, currencyCode, ROW_COMPACT_OPTIONS);
   return `${capStr} cap`;
 }
 
@@ -127,8 +137,12 @@ export function formatUsdInCurrency(
   usdToCurrencyRate: number | undefined,
 ): string {
   return usdToCurrencyRate
-    ? formatCompactCurrency(usdValue * usdToCurrencyRate, currencyCode)
-    : formatCompactCurrency(usdValue, 'USD');
+    ? formatCompactCurrency(
+        usdValue * usdToCurrencyRate,
+        currencyCode,
+        ROW_COMPACT_OPTIONS,
+      )
+    : formatCompactCurrency(usdValue, 'USD', ROW_COMPACT_OPTIONS);
 }
 
 /**
@@ -137,7 +151,7 @@ export function formatUsdInCurrency(
  * @param symbol - Token symbol
  * @param marketCap - Market capitalization value
  * @param currencyCode - ISO 4217 currency code (e.g. 'USD', 'EUR'). Defaults to 'USD'.
- * @returns Formatted string (e.g., "USDC · $76B cap")
+ * @returns Formatted string (e.g., "USDC · $75.6B cap")
  */
 export function formatSearchStats(
   symbol: string | undefined,

@@ -73,9 +73,18 @@ describe('formatCompactCurrency', () => {
 describe('formatMarketStats', () => {
   it('formats market cap and volume', () => {
     expect(formatMarketStats(75_641_301_011.76, 974_248_822.2)).toBe(
-      '$75.64B cap • $974.25M vol',
+      '$75.6B cap • $974.2M vol',
     );
     expect(formatMarketStats(5_000, 123.45)).toBe('$5K cap • $123.45 vol');
+  });
+
+  it('rounds row amounts to one decimal so the subtitle fits', () => {
+    expect(formatMarketStats(48_150_000, 32_230_000)).toBe(
+      '$48.2M cap • $32.2M vol',
+    );
+    expect(formatMarketStats(2_290_000_000, 22_000_000)).toBe(
+      '$2.3B cap • $22M vol',
+    );
   });
 
   it('formats zero values as dashes', () => {
@@ -92,7 +101,7 @@ describe('formatMarketStats', () => {
 
   it('converts the USD volume to the selected currency', () => {
     expect(formatMarketStats(13_000_000_000, 22_000_000, 'EUR', 0.92)).toBe(
-      '€13B cap • €20.24M vol',
+      '€13B cap • €20.2M vol',
     );
   });
 
@@ -121,13 +130,11 @@ describe('formatUsdInCurrency', () => {
 
 describe('formatSearchStats', () => {
   it('formats the symbol and market cap', () => {
-    expect(formatSearchStats('USDC', 75641301011.76)).toBe(
-      'USDC · $75.64B cap',
-    );
+    expect(formatSearchStats('USDC', 75641301011.76)).toBe('USDC · $75.6B cap');
   });
 
   it('omits the symbol when it is missing', () => {
-    expect(formatSearchStats(undefined, 75641301011.76)).toBe('$75.64B cap');
+    expect(formatSearchStats(undefined, 75641301011.76)).toBe('$75.6B cap');
   });
 
   it('formats a zero market cap as a dash', () => {
@@ -145,7 +152,7 @@ describe('formatSearchStats', () => {
   it('omits an empty symbol', () => {
     const result = formatSearchStats('', 75641301011.76);
 
-    expect(result).toBe('$75.64B cap');
+    expect(result).toBe('$75.6B cap');
   });
 });
 
