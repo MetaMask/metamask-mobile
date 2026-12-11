@@ -107,6 +107,13 @@ const REJECTED_SCREEN_CONTENT: KalshiStatusScreenContent = {
   primaryLabelKey: ACTION_GOT_IT,
 };
 
+const ERROR_SCREEN_CONTENT: KalshiStatusScreenContent = {
+  art: 'cantVerify',
+  titleKey: 'kyc.kalshi_onboarding.error_title',
+  bodyKey: 'kyc.kalshi_onboarding.error_body',
+  primaryLabelKey: ACTION_TRY_AGAIN,
+};
+
 /**
  * Returns the screen content for a terminal Kalshi KYC rejection (final, never
  * names the reason).
@@ -115,6 +122,14 @@ const REJECTED_SCREEN_CONTENT: KalshiStatusScreenContent = {
  */
 export const getKalshiRejectedScreenContent = (): KalshiStatusScreenContent =>
   REJECTED_SCREEN_CONTENT;
+
+/**
+ * Returns the screen content for an unexpected Kalshi onboarding error.
+ *
+ * @returns The error screen content.
+ */
+export const getKalshiErrorScreenContent = (): KalshiStatusScreenContent =>
+  ERROR_SCREEN_CONTENT;
 
 /**
  * Maps retry reasons from kyc-api to the Kalshi retry screen content.

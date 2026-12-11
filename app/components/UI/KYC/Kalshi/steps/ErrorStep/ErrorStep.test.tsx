@@ -28,7 +28,9 @@ describe('ErrorStep', () => {
   it('asks kyc-api for the step again', async () => {
     refreshStep.mockResolvedValue({ id: 'error' });
     const screen = renderWithProvider(<ErrorStep onBack={jest.fn()} />);
-    expect(screen.getByText('Can’t finish setup')).toBeOnTheScreen();
+    expect(screen.getByText('Something went wrong')).toBeOnTheScreen();
+    expect(screen.getByText('Try again in a moment')).toBeOnTheScreen();
+    expect(screen.getByText('Try again')).toBeOnTheScreen();
 
     fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
@@ -37,13 +39,17 @@ describe('ErrorStep', () => {
     );
   });
 
-  it('says so when kyc-api cannot be reached', async () => {
+  it('stays on the error page without showing an inline error when retry fails', async () => {
     refreshStep.mockRejectedValue(new Error('offline'));
     const screen = renderWithProvider(<ErrorStep onBack={jest.fn()} />);
 
     fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-    expect(await screen.findByText('offline')).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+    );
+    expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
+    expect(screen.getByText('Something went wrong')).toBeOnTheScreen();
   });
 
   it('leaves the flow from the header', () => {
