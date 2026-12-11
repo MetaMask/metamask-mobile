@@ -103,29 +103,31 @@ export function peekNextBackupAndSyncValue(
   return !base;
 }
 
-async function drainBackupAndSyncWrites(): Promise<void> {
-  const generation = queueGeneration;
-  while (pendingWrites.size > 0) {
-    // A test reset advances queueGeneration while a write is awaited.
-    if (generation !== queueGeneration) {
-      return;
-    }
-    const next = pendingWrites.entries().next().value;
-    if (!next) {
-      return;
-    }
-    const [feature, pending] = next;
-    pendingWrites.delete(feature);
-    try {
-      await pending.write(feature, pending.enabled);
-    } catch {
-      // The write reports its own storage error and the queue keeps going
-      // so a later toggle still reaches storage.
-    }
+async function drainBackupAndSyncWrites(
+  generation = queueGeneration,
+): Promise<void> {
+  // A test reset gives the next queue its own generation.
+  if (generation !== queueGeneration) {
+    return;
   }
-  if (generation === queueGeneration) {
+
+  const next = pendingWrites.entries().next().value;
+  if (!next) {
     latestIntent.clear();
+    return;
   }
+
+  const [feature, pending] = next;
+  pendingWrites.delete(feature);
+  try {
+    await pending.write(feature, pending.enabled);
+  } catch {
+    // Each write reports its storage error so later intents can still persist.
+  }
+
+  // Read the next intent after this write settles to preserve ordering and
+  // coalesce requests that arrived during the write.
+  return drainBackupAndSyncWrites(generation);
 }
 
 /**
