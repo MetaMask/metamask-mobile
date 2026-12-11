@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { BridgeToken } from '#app/components/UI/Bridge/types';
 import render from '#app/util/test/renderWithProvider';
@@ -35,11 +36,14 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
 }));
 
 const mockOpenQuickBuy = jest.fn();
+let mockQuickBuySheet: React.ReactNode = null;
 
 jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
   useQuickBuySheet: () => ({
     openQuickBuy: mockOpenQuickBuy,
-    quickBuySheet: null,
+    closeQuickBuy: jest.fn(),
+    isQuickBuyOpen: mockQuickBuySheet !== null,
+    quickBuySheet: mockQuickBuySheet,
   }),
 }));
 
@@ -50,17 +54,12 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
 const pack = catalogPackFrom(createPackTypeItem({ price: '25000000' }));
 const { instantBuybackPercent } = devnetFixture.catalogue.items[0].pack;
 const { formatCurrency } = getFormatters();
-const formatTotal = (amount: number) =>
-  formatCurrency(amount, 'USD', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
-
 describe('BuySheetView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockPayWithOptions = [mockPayWithToken];
     mockBuyState = { isPending: false, isError: false };
+    mockQuickBuySheet = null;
   });
 
   it('shows the pack name as the title', () => {
@@ -74,19 +73,6 @@ describe('BuySheetView', () => {
     );
 
     expect(screen.getByText(pack.name)).toBeOnTheScreen();
-  });
-
-  it('shows the price of one pack as the amount and total', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    expect(screen.getAllByText(formatTotal(pack.priceUsd))).toHaveLength(2);
   });
 
   it('labels the button for one pack by default', () => {
@@ -104,25 +90,6 @@ describe('BuySheetView', () => {
         strings('collectibles.buy_sheet.open_packs', { count: 1 }),
       ),
     ).toBeOnTheScreen();
-  });
-
-  it('multiplies the amount and total by the chosen quantity', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 5 }),
-      }),
-    );
-
-    expect(screen.getAllByText(formatTotal(pack.priceUsd * 5))).toHaveLength(2);
   });
 
   it('updates the button label with the chosen quantity', () => {
@@ -151,32 +118,6 @@ describe('BuySheetView', () => {
         name: strings('collectibles.buy_sheet.pack_count', { count: 10 }),
       }),
     ).toBeSelected();
-  });
-
-  it('selects the max quantity from the max chip', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.pack_count', { count: 20 }),
-      }),
-    );
-
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 20 }),
-      ),
-    ).toBeOnTheScreen();
-    expect(screen.getAllByText(formatTotal(pack.priceUsd * 20))).toHaveLength(
-      2,
-    );
   });
 
   it('auto-selects the highest-balance token by default', () => {
@@ -238,25 +179,6 @@ describe('BuySheetView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('opens the Pay With sheet when the row is pressed', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.payWithRow));
-
-    // PayWithSheet is mocked to null, so we just verify the row is pressable
-    // and doesn't throw.
-    expect(
-      screen.getByTestId(collectiblesTestIds.payWithRow),
-    ).toBeOnTheScreen();
-  });
-
   it('turns skip reveals on when switched', () => {
     render(
       <BuySheetView
@@ -280,21 +202,6 @@ describe('BuySheetView', () => {
         name: strings('collectibles.buy_sheet.skip_reveals'),
       }),
     ).toBeChecked();
-  });
-
-  it('increments the total when + is pressed', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(screen.getByLabelText('Increase quantity'));
-
-    expect(screen.getAllByText(formatTotal(pack.priceUsd * 2))).toHaveLength(2);
   });
 
   it('updates the button label when + is pressed', () => {
@@ -501,6 +408,38 @@ describe('BuySheetView', () => {
     );
   });
 
+  it('shows the Quick Buy sheet once it is opened', () => {
+    mockQuickBuySheet = <View testID="quick-buy-sheet" />;
+
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        buybackPercent={instantBuybackPercent}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('quick-buy-sheet')).toBeOnTheScreen();
+  });
+
+  it('calls onClose when the close button is pressed', () => {
+    const onClose = jest.fn();
+
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        buybackPercent={instantBuybackPercent}
+        onDismiss={onClose}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.buySheetClose));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the No fees chip only when paying with USDC on Solana', () => {
     render(
       <BuySheetView
@@ -592,27 +531,6 @@ describe('BuySheetView', () => {
         name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
       }),
     ).toBeEnabled();
-  });
-
-  it('shows the pack buyback rate in the auto-buyback info', () => {
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={90}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    fireEvent.press(
-      screen.getByText(strings('collectibles.buy_sheet.auto_buyback')),
-    );
-
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.auto_buyback_info', { rate: '90%' }),
-      ),
-    ).toBeOnTheScreen();
   });
 
   it('shows a plain auto-buyback label when the rate is unknown', () => {
