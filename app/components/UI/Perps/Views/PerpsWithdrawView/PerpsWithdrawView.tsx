@@ -60,6 +60,7 @@ import {
 import { TraceName } from '../../../../../util/trace';
 import { usePerpsLiveAccount } from '../../hooks/stream';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
+import { usePerpsLighterAvailable } from '../../hooks/usePerpsLighterAvailable';
 import { useWithdrawValidation } from '../../hooks/useWithdrawValidation';
 import {
   formatPerpsFiat,
@@ -94,6 +95,7 @@ const PerpsWithdrawView: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const activeProvider = useSelector(selectPerpsProvider);
   const defaultProvider = useSelector(selectPerpsDefaultProvider);
+  const isLighterAvailable = usePerpsLighterAvailable();
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
 
@@ -297,6 +299,7 @@ const PerpsWithdrawView: React.FC = () => {
       const resolvedProvider = resolveDepositOrderProvider(
         activeProvider,
         defaultProvider,
+        isLighterAvailable,
       );
       const providerId: PerpsProviderType | undefined =
         resolvedProvider === PROVIDER_CONFIG.DefaultProvider ||
@@ -358,6 +361,7 @@ const PerpsWithdrawView: React.FC = () => {
     withdrawAmountDetailed,
     activeProvider,
     defaultProvider,
+    isLighterAvailable,
   ]);
 
   const handleBack = useCallback(() => {

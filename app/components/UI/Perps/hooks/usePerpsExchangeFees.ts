@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { PerpsProviderType } from '@metamask/perps-controller';
+import {
+  PERPS_CONSTANTS,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
+import Logger from '../../../../util/Logger';
+import { ensureError } from '../../../../util/errorUtils';
 import {
   PERPS_DEFAULT_EXCHANGE_IDS,
   PERPS_EXCHANGE_FEE_SYMBOL,
@@ -17,8 +22,8 @@ export type PerpsExchangeFees = Partial<
 
 /**
  * Loads the maker and taker fee rate each default-exchange venue charges.
- * A venue whose quote fails gets an empty quote, so its fee shows the missing
- * marker.
+ * A venue whose quote fails is logged and gets an empty quote, so its fee
+ * shows the missing marker.
  *
  * @returns Fee quotes keyed by venue, filled in as each venue responds.
  */
@@ -50,7 +55,14 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
               providerId,
               { maker: maker.feeRate, taker: taker.feeRate },
             ] as const;
-          } catch {
+          } catch (error) {
+            Logger.error(ensureError(error, 'usePerpsExchangeFees.loadFees'), {
+              tags: { feature: PERPS_CONSTANTS.FeatureName },
+              context: {
+                name: 'usePerpsExchangeFees.loadFees',
+                data: { providerId },
+              },
+            });
             return [providerId, {}] as const;
           }
         }),

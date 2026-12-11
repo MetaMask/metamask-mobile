@@ -26,6 +26,7 @@ import {
 } from '../selectors/perpsController';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
@@ -305,6 +306,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   const { depositWithOrder } = usePerpsTrading();
   const activeProvider = useSelector(selectPerpsProvider);
   const defaultProvider = useSelector(selectPerpsDefaultProvider);
+  const isLighterAvailable = usePerpsLighterAvailable();
   const defaultOrderProvider = useSelector(selectPerpsOrderProvider);
   const selectedAccountAddress = useSelector(selectPerpsSelectedAccountAddress);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
@@ -359,6 +361,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       const depositProvider = resolveDepositOrderProvider(
         activeProvider,
         defaultProvider,
+        isLighterAvailable,
       );
       const createOrder = async () =>
         depositWithOrder({
@@ -427,6 +430,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       depositWithOrder,
       activeProvider,
       defaultProvider,
+      isLighterAvailable,
       defaultOrderProvider,
       selectedAccountAddress,
       showToast,

@@ -15,16 +15,19 @@ import {
 /**
  * The provider a deposit or withdrawal is prepared against when the active
  * mode has no venue of its own. Aggregated mode uses the saved default, then
- * Hyperliquid when the user has never chosen one. A concrete active provider
- * is kept.
+ * Hyperliquid when the user has never chosen one, or when the saved default is
+ * Lighter while Lighter is unavailable (flag or build off). A concrete active
+ * provider is kept.
  *
  * @param activeProvider - `PerpsController.activeProvider`.
  * @param defaultProvider - Saved `PerpsController.defaultProvider`.
+ * @param isLighterAvailable - Whether Lighter can currently be routed to.
  * @returns The provider the deposit or withdrawal will be prepared for.
  */
 export function resolveDepositOrderProvider(
   activeProvider: string | undefined,
   defaultProvider?: string | null,
+  isLighterAvailable = true,
 ): string {
   if (
     activeProvider !== undefined &&
@@ -32,7 +35,13 @@ export function resolveDepositOrderProvider(
   ) {
     return activeProvider;
   }
-  return defaultProvider ?? PROVIDER_CONFIG.DefaultProvider;
+  if (
+    !defaultProvider ||
+    (defaultProvider === PROVIDER_CONFIG.LighterProvider && !isLighterAvailable)
+  ) {
+    return PROVIDER_CONFIG.DefaultProvider;
+  }
+  return defaultProvider;
 }
 
 /**

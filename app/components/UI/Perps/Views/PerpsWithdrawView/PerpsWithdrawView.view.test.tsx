@@ -7,12 +7,17 @@ import '../../../../../../tests/component-view/mocks';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
-import { perpsProviderState } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
+import {
+  perpsProviderState,
+  withLighterBuildEnabled,
+} from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import { renderPerpsWithdrawView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { PerpsWithdrawViewSelectorsIDs } from '../../Perps.testIds';
 import { createFundedAccountForViews as fundedAccount } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 
 describe('PerpsWithdrawView', () => {
+  withLighterBuildEnabled();
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -113,6 +118,28 @@ describe('PerpsWithdrawView', () => {
     {
       name: 'falls back to Hyperliquid when the aggregated view has no saved default',
       overrides: perpsProviderState('aggregated'),
+      expectedProviderId: 'hyperliquid',
+    },
+    {
+      name: 'falls back to Hyperliquid when the saved Lighter default is no longer available because the flag is off',
+      overrides: {
+        engine: {
+          backgroundState: {
+            PerpsController: {
+              activeProvider: 'aggregated' as const,
+              defaultProvider: 'lighter' as const,
+            },
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                perpsLighterProviderEnabled: {
+                  enabled: false,
+                  minimumVersion: '0.0.0',
+                },
+              },
+            },
+          },
+        },
+      },
       expectedProviderId: 'hyperliquid',
     },
   ])('$name', async ({ overrides, expectedProviderId }) => {

@@ -18,6 +18,7 @@ import {
   resolveDepositOrderProvider,
 } from '../utils/prewarmedDepositOrder';
 import { isVenueBalanceFunded } from '../utils/venueFunding';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
 import { usePerpsConnection } from './usePerpsConnection';
 import { usePerpsTrading } from './usePerpsTrading';
 
@@ -76,9 +77,12 @@ export function usePerpsPrewarmDepositOrder({
   const defaultProvider = useSelector(selectPerpsDefaultProvider);
   const accountAddress = useSelector(selectPerpsSelectedAccountAddress);
 
+  const isLighterAvailable = usePerpsLighterAvailable();
+
   const depositProvider = resolveDepositOrderProvider(
     activeProvider,
     defaultProvider,
+    isLighterAvailable,
   );
   // A market pinned to another provider needs a provider switch first, which
   // this prewarm deliberately does not perform.

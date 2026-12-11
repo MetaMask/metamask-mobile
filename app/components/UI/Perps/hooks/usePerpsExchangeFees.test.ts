@@ -1,7 +1,13 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../core/Engine';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
+import Logger from '../../../../util/Logger';
 import { usePerpsExchangeFees } from './usePerpsExchangeFees';
+
+jest.mock('../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn() },
+}));
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -71,5 +77,14 @@ describe('usePerpsExchangeFees', () => {
       }),
     );
     expect(result.current[PROVIDER_CONFIG.LighterProvider]).toEqual({});
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'quote unavailable' }),
+      expect.objectContaining({
+        context: expect.objectContaining({
+          name: 'usePerpsExchangeFees.loadFees',
+          data: { providerId: PROVIDER_CONFIG.LighterProvider },
+        }),
+      }),
+    );
   });
 });
