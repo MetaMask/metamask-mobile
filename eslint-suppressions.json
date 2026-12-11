@@ -76,7 +76,7 @@
   },
   "app/components/UI/ActivityListItemRow/ActivityListItemRow.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
@@ -177,11 +177,6 @@
   "app/components/UI/CollectibleDetectionModal/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
-    }
-  },
-  "app/components/UI/CollectibleOverview/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 3
     }
   },
   "app/components/UI/ConnectHeader/index.tsx": {

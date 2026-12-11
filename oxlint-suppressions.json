@@ -3858,11 +3858,6 @@
       "count": 2
     }
   },
-  "app/components/UI/CollectibleOverview/index.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Compliance/AccessRestrictedModal/AccessRestrictedModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
