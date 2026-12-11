@@ -119,7 +119,7 @@ export const resolveSeedlessPasswordSyncInstruction = async ({
   });
 };
 
-// A refused refresh token never works again; cleared once a new sign-in stores another.
+// Per app launch: skips checks while the refused refresh token is still stored.
 let refusedRefreshToken: string | undefined;
 
 const isRefreshTokenRefused = (): boolean => {
