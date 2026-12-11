@@ -1251,10 +1251,10 @@ const SocialProfileOnboardingView: React.FC = () => {
           );
           return;
         }
-        if (
+        const isUserCancelled =
           error instanceof XAuthError &&
-          error.type === XAuthErrorType.UserCancelled
-        ) {
+          error.type === XAuthErrorType.UserCancelled;
+        if (isUserCancelled) {
           trackInteraction(Interaction.X_SIGN_IN, {
             path: Path.X,
             outcome: Outcome.CANCELLED,
