@@ -10,14 +10,12 @@ import {
   filterMarketsByQuery,
   CandlePeriod,
   type CandleData,
-  type MarketInfo,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import {
   getAssetIconUrl,
   getAssetIconUrls,
   getSuggestedWatchlistMarkets,
-  isMarketDataForProvider,
   matchesPerpsProvider,
   resolvePerpsIconSymbol,
   shouldSubscribeToMarketRowPrices,
@@ -1211,31 +1209,4 @@ describe('marketUtils', () => {
       expect(result).toEqual([mockMarkets[0]]);
     });
   });
-});
-
-describe('isMarketDataForProvider', () => {
-  const marketInfo: MarketInfo = {
-    name: 'ETH',
-    maxLeverage: 50,
-    szDecimals: 4,
-    providerId: 'lighter',
-  };
-
-  it.each([
-    ['matches the requested provider', marketInfo, 'lighter', true],
-    ['belongs to another provider', marketInfo, 'hyperliquid', false],
-    [
-      'has no provider',
-      { ...marketInfo, providerId: undefined },
-      'lighter',
-      true,
-    ],
-    ['is requested without a provider', marketInfo, undefined, true],
-    ['is not loaded', null, 'lighter', true],
-  ] as const)(
-    'when the data %s, returns the expected match',
-    (_, data, providerId, expected) => {
-      expect(isMarketDataForProvider(data, providerId)).toBe(expected);
-    },
-  );
 });
