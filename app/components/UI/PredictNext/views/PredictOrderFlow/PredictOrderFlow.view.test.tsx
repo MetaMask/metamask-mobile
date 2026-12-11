@@ -1779,7 +1779,9 @@ describe('PredictOrderFlow', () => {
     });
 
     it('sets the amount to the dollar value of the chip instead of adding to it', async () => {
-      stubEchoingPreview();
+      // $10 at 50 cents: 20 contracts and their 40 cent fee would debit
+      // $10.40, so the API quotes 19 contracts, paying $19.00.
+      stubFlatBook({ priceCents: 50 });
 
       await openSheetWithBalance();
       pressQuickAmount('25');
@@ -1805,6 +1807,9 @@ describe('PredictOrderFlow', () => {
         allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.TO_WIN),
+      ).toHaveTextContent('To win $19.00');
     });
 
     it('replaces a typed amount and re-quotes', async () => {
