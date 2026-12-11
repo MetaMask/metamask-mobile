@@ -21,7 +21,7 @@ import PerpsOrderView from '../Views/PerpsOrderView/PerpsOrderView';
 import Engine from '../../../../core/Engine';
 
 const MID_PRICE = 50000; // BTC mid in the Shape A harness fixtures
-// Spendable balance the order form reads from the harness account stream.
+// Available to trade the order form reads from the harness active-asset stream.
 const ACCOUNT_BALANCE = 10000;
 
 describe('Perps component flows — integration', () => {
@@ -80,22 +80,14 @@ describe('Perps component flows — integration', () => {
         );
         expect(perps.mocks.showToast).toHaveBeenCalledWith(
           expect.objectContaining({
-            labelOptions: expect.arrayContaining([
-              expect.objectContaining({
-                label: expect.stringMatching(/submitted/i),
-              }),
-            ]),
+            title: expect.stringMatching(/submitted/i),
           }),
         );
         await waitFor(
           () => {
             expect(perps.mocks.showToast).toHaveBeenCalledWith(
               expect.objectContaining({
-                labelOptions: expect.arrayContaining([
-                  expect.objectContaining({
-                    label: expect.stringMatching(/filled/i),
-                  }),
-                ]),
+                title: expect.stringMatching(/filled/i),
               }),
             );
           },
@@ -222,11 +214,7 @@ describe('Perps component flows — integration', () => {
         );
         expect(perps.mocks.showToast).toHaveBeenCalledWith(
           expect.objectContaining({
-            labelOptions: expect.arrayContaining([
-              expect.objectContaining({
-                label: 'Order filled',
-              }),
-            ]),
+            title: 'Order filled',
           }),
         );
       } finally {

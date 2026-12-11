@@ -11,16 +11,33 @@ import { selectAsset } from '../../../../selectors/assets/assets-list';
 import { useTokensWithBalance } from '../../Bridge/hooks/useTokensWithBalance';
 import { MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 import { useQuery } from '@metamask/react-data-query';
+import BigNumber from 'bignumber.js';
+import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import {
   getCurrencyRateControllerCurrencyRates,
+  getCurrencyRateControllerCurrentCurrency,
   getMultichainAssetsRatesControllerConversionRates,
   getTokenRatesControllerMarketData,
   getTokensControllerAllTokens,
 } from '../../../../selectors/assets/assets-migration';
+import { safeToChecksumAddress } from '../../../../util/address';
+import { TOKEN_BALANCE_LOADING } from '../../Tokens/constants';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(() => ({ data: undefined })),
+}));
+jest.mock('../../Money/hooks/useMoneyAccountBalance', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({
+    withdrawableMusd: undefined,
+    isBalanceLoading: false,
+    isBalanceFetchError: false,
+  })),
+}));
+jest.mock('../../../../selectors/moneyAccountLifecycleController', () => ({
+  selectMoneyAccountDisplayAddress: jest.fn(),
 }));
 jest.mock('../../Money/queryKeys', () => ({
   MoneyAccountBalanceServiceQueryKeys: {
@@ -61,6 +78,7 @@ jest.mock('../../../../selectors/assets/assets-migration', () => ({
   getCurrencyRateControllerCurrentCurrency: jest.fn(() => 'USD'),
 }));
 jest.mock('@metamask/bridge-controller', () => ({
+  ...jest.requireActual('@metamask/bridge-controller'),
   isSolanaChainId: jest.fn((chainId: string) => chainId.startsWith('solana:')),
 }));
 jest.mock('../../Ramp/constants/networks', () => ({
@@ -73,6 +91,11 @@ jest.mock('../../../../util/number/bigint', () => ({
     const bal = parseFloat(balance);
     return (bal * rate).toString();
   }),
+}));
+jest.mock('../../../../selectors/multichainAccounts/accounts', () => ({
+  selectSelectedInternalAccountByScope: jest.fn(() => () => ({
+    address: '0xwallet1',
+  })),
 }));
 jest.mock('../util/safeFormatChainIdToHex', () => ({
   safeFormatChainIdToHex: jest.fn((caipChainId: string) => {
@@ -100,6 +123,11 @@ const mockUseTokensWithBalance = useTokensWithBalance as jest.MockedFunction<
   typeof useTokensWithBalance
 >;
 const mockUseQuery = useQuery as jest.MockedFunction<typeof useQuery>;
+const mockUseMoneyAccountBalance = useMoneyAccountBalance as jest.Mock;
+const mockSelectMoneyAccountDisplayAddress =
+  selectMoneyAccountDisplayAddress as jest.MockedFunction<
+    typeof selectMoneyAccountDisplayAddress
+  >;
 const mockGetTokensControllerAllTokens =
   getTokensControllerAllTokens as jest.MockedFunction<
     typeof getTokensControllerAllTokens
@@ -112,6 +140,8 @@ const mockGetTokenRatesControllerMarketData =
   getTokenRatesControllerMarketData as jest.MockedFunction<
     typeof getTokenRatesControllerMarketData
   >;
+const mockGetCurrencyRateControllerCurrentCurrency =
+  getCurrencyRateControllerCurrentCurrency as unknown as jest.Mock;
 const mockGetMultichainAssetsRatesControllerConversionRates =
   getMultichainAssetsRatesControllerConversionRates as jest.MockedFunction<
     typeof getMultichainAssetsRatesControllerConversionRates
@@ -120,7 +150,7 @@ const mockGetMultichainAssetsRatesControllerConversionRates =
 describe('useAssetBalances', () => {
   const mockEvmToken: CardFundingToken = {
     address: '0x1234567890123456789012345678901234567890',
-    caipChainId: 'eip155:59144' as CaipChainId,
+    caipChainId: 'eip155:59144',
     decimals: 18,
     symbol: 'USDC',
     name: 'USD Coin',
@@ -131,7 +161,7 @@ describe('useAssetBalances', () => {
 
   const mockSolanaToken: CardFundingToken = {
     address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-    caipChainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as CaipChainId,
+    caipChainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
     decimals: 6,
     symbol: 'USDC',
     name: 'USD Coin',
@@ -142,7 +172,7 @@ describe('useAssetBalances', () => {
 
   const mockNotEnabledToken: CardFundingToken = {
     address: '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd',
-    caipChainId: 'eip155:59144' as CaipChainId,
+    caipChainId: 'eip155:59144',
     decimals: 18,
     symbol: 'DAI',
     name: 'Dai Stablecoin',
@@ -160,13 +190,16 @@ describe('useAssetBalances', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
+    mockGetCurrencyRateControllerCurrentCurrency.mockImplementation(
+      () => 'USD',
+    );
     networkConfigsState = { '0xe708': { nativeCurrency: 'ETH' } };
 
     // Default selector mock implementations
     mockGetTokensControllerAllTokens.mockReturnValue({});
     mockGetCurrencyRateControllerCurrencyRates.mockReturnValue({
       ETH: { conversionRate: 2000, conversionDate: 0, usdConversionRate: 2000 },
-    } as any);
+    });
     mockGetTokenRatesControllerMarketData.mockReturnValue({});
     mockGetMultichainAssetsRatesControllerConversionRates.mockReturnValue({});
 
@@ -201,6 +234,12 @@ describe('useAssetBalances', () => {
 
     mockSelectAsset.mockReturnValue(undefined);
     mockUseTokensWithBalance.mockReturnValue([]);
+    mockUseMoneyAccountBalance.mockReturnValue({
+      withdrawableMusd: undefined,
+      isBalanceLoading: false,
+      isBalanceFetchError: false,
+    });
+    mockSelectMoneyAccountDisplayAddress.mockReturnValue(undefined);
     mockDeriveBalanceFromAssetMarketDetails.mockReturnValue({
       balanceFiat: '$1,000.00',
       balanceValueFormatted: '1.0 USDC',
@@ -237,10 +276,39 @@ describe('useAssetBalances', () => {
       expect(balanceInfo?.rawTokenBalance).toBe(100);
     });
 
+    it('converts a USD-pegged balance into the selected currency', () => {
+      mockGetCurrencyRateControllerCurrentCurrency.mockReturnValue('EUR');
+      mockGetCurrencyRateControllerCurrencyRates.mockReturnValue({
+        ETH: {
+          conversionRate: 1800,
+          conversionDate: 0,
+          usdConversionRate: 2000,
+        },
+      });
+      mockFormatWithThreshold.mockImplementation(
+        (value: number | null) => `EUR ${value}`,
+      );
+
+      const { result } = renderHook(() => useAssetBalances([parityToken]));
+
+      const key = `${parityToken.address?.toLowerCase()}-${parityToken.caipChainId}-${parityToken.walletAddress?.toLowerCase()}`;
+      const balanceInfo = result.current.get(key);
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(90);
+      expect(mockFormatWithThreshold).toHaveBeenCalledWith(
+        90,
+        0.01,
+        'en-US',
+        expect.objectContaining({ style: 'currency', currency: 'EUR' }),
+      );
+    });
+
     it('prefers live market data over the parity fallback when available', () => {
       mockGetTokenRatesControllerMarketData.mockReturnValue({
         '0xe708': {
-          [parityToken.address?.toLowerCase() as any]: { price: 0.0005 },
+          [safeToChecksumAddress(parityToken.address ?? '') as string]: {
+            price: 0.0005,
+          },
         },
       } as any);
       mockFormatWithThreshold.mockReturnValue('$200.00');
@@ -280,7 +348,7 @@ describe('useAssetBalances', () => {
     it('returns balance info for single EVM token with spendableBalance', () => {
       mockGetTokenRatesControllerMarketData.mockReturnValue({
         '0xe708': {
-          [mockEvmToken.address?.toLowerCase() as any]: {
+          [safeToChecksumAddress(mockEvmToken.address ?? '') as string]: {
             price: 2.0,
           },
         },
@@ -358,7 +426,7 @@ describe('useAssetBalances', () => {
           balanceFiat: '$100.00',
           symbol: 'DAI',
           decimals: 18,
-        } as any,
+        },
       ]);
 
       const { result } = renderHook(() => useAssetBalances(tokens));
@@ -674,7 +742,7 @@ describe('useAssetBalances', () => {
     it('calculates fiat from market data when available', () => {
       mockGetTokenRatesControllerMarketData.mockReturnValue({
         '0xe708': {
-          [mockEvmToken.address?.toLowerCase() as any]: {
+          [safeToChecksumAddress(mockEvmToken.address ?? '') as string]: {
             price: 1.0,
           },
         },
@@ -1625,7 +1693,7 @@ describe('useAssetBalances', () => {
       spendableBalance: '100',
       walletAddress: '0xwallet1',
       isMoneyAccountEntry: true,
-    } as CardFundingToken;
+    };
 
     beforeEach(() => {
       // Default: no vault exchange rate available → 1:1 share↔mUSD fallback.
@@ -1651,7 +1719,7 @@ describe('useAssetBalances', () => {
           conversionDate: 0,
           usdConversionRate: 2000,
         },
-      } as any);
+      });
       mockGetTokenRatesControllerMarketData.mockReturnValue(marketData as any);
     };
 
@@ -1748,6 +1816,54 @@ describe('useAssetBalances', () => {
       expect(balanceInfo?.balanceFiat).toBe('$105.00');
     });
 
+    it('shows loading while the vault exchange rate is still being fetched', () => {
+      mockUseQuery.mockReturnValue({
+        data: undefined,
+        isFetching: true,
+      } as any);
+      setupSelectorMock({});
+
+      const { result } = renderHook(() =>
+        useAssetBalances([mockMoneyAccountToken]),
+      );
+
+      const key = `${mockMoneyAccountToken.address?.toLowerCase()}-${mockMoneyAccountToken.caipChainId}-${mockMoneyAccountToken.walletAddress?.toLowerCase()}`;
+      const balanceInfo = result.current.get(key);
+
+      expect(balanceInfo?.balanceFiat).toBe(TOKEN_BALANCE_LOADING);
+      expect(balanceInfo?.rawFiatNumber).toBeUndefined();
+      expect(balanceInfo?.isUnavailable).toBeUndefined();
+    });
+
+    it('does not borrow the selected wallet balance when a Money entry could not be read', () => {
+      const unreadMoneyToken: CardFundingToken = {
+        ...mockMoneyAccountToken,
+        spendableBalance: '',
+        walletAddress: '0x000000000000000000000000000000000000dEaD',
+      };
+      setupSelectorMock({});
+      mockUseTokensWithBalance.mockReturnValue([
+        {
+          address: unreadMoneyToken.address?.toLowerCase() || '',
+          chainId: '0xe708',
+          balance: '999',
+          balanceFiat: '$999.00',
+          symbol: 'mUSD',
+          decimals: 6,
+        } as any,
+      ]);
+
+      const { result } = renderHook(() => useAssetBalances([unreadMoneyToken]));
+
+      const key = `${unreadMoneyToken.address?.toLowerCase()}-${unreadMoneyToken.caipChainId}-${unreadMoneyToken.walletAddress?.toLowerCase()}`;
+      const balanceInfo = result.current.get(key);
+
+      expect(balanceInfo?.isUnavailable).toBe(true);
+      expect(balanceInfo?.rawFiatNumber).toBeUndefined();
+      expect(balanceInfo?.rawTokenBalance).toBeUndefined();
+      expect(balanceInfo?.balanceFiat).toBe('');
+    });
+
     it('treats a share price of exactly 1.0 as unchanged mUSD value', () => {
       setExchangeRate('1000000');
       setupSelectorMock({});
@@ -1789,6 +1905,173 @@ describe('useAssetBalances', () => {
           refetchInterval: 30 * 1000,
         }),
       );
+    });
+  });
+
+  describe('Money account live balance', () => {
+    const moneyAccountToken: CardFundingToken = {
+      address: '0xveda000000000000000000000000000000000001',
+      caipChainId: 'eip155:59144',
+      decimals: 6,
+      symbol: 'vmUSD',
+      name: 'Vault mUSD',
+      fundingStatus: FundingStatus.Enabled,
+      spendableBalance: '0.74',
+      spendingCap: '1000',
+      walletAddress: '0xwallet1',
+      isMoneyAccountEntry: true,
+    };
+
+    const balanceKey = (token: CardFundingToken): string =>
+      `${token.address?.toLowerCase()}-${token.caipChainId}-${token.walletAddress?.toLowerCase()}`;
+
+    const setExchangeRate = (rate: string | undefined): void => {
+      mockUseQuery.mockReturnValue({
+        data: rate === undefined ? undefined : { rate },
+        isFetching: false,
+      } as ReturnType<typeof useQuery>);
+    };
+
+    const setMoneyBalance = ({
+      withdrawable,
+      isBalanceLoading = false,
+      isBalanceFetchError = false,
+    }: {
+      withdrawable?: string;
+      isBalanceLoading?: boolean;
+      isBalanceFetchError?: boolean;
+    }): void => {
+      mockUseMoneyAccountBalance.mockReturnValue({
+        withdrawableMusd:
+          withdrawable === undefined ? undefined : new BigNumber(withdrawable),
+        isBalanceLoading,
+        isBalanceFetchError,
+      });
+    };
+
+    beforeEach(() => {
+      mockSelectMoneyAccountDisplayAddress.mockReturnValue('0xwallet1');
+      setExchangeRate('1000000');
+      mockGetTokensControllerAllTokens.mockReturnValue({});
+      mockGetCurrencyRateControllerCurrencyRates.mockReturnValue({
+        ETH: {
+          conversionRate: 2000,
+          conversionDate: 0,
+          usdConversionRate: 2000,
+        },
+      });
+      mockGetTokenRatesControllerMarketData.mockReturnValue({});
+    });
+
+    it('shows the live Money vault value for a card linked to this device', () => {
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(31.2, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$31.20');
+      expect(balanceInfo?.rawTokenBalance).toBeCloseTo(31.2, 5);
+      expect(balanceInfo?.isUnavailable).toBeUndefined();
+      expect(mockUseMoneyAccountBalance).toHaveBeenCalledWith({
+        enabled: true,
+      });
+    });
+
+    it('caps the displayed value at the spending limit converted to mUSD', () => {
+      setExchangeRate('1050000');
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([{ ...moneyAccountToken, spendingCap: '10' }]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      // 10 vmUSD shares × 1.05 = 10.5 mUSD, below the 31.2 vault value.
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(10.5, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$10.50');
+    });
+
+    it('shows the live value when the provider snapshot is empty', () => {
+      setMoneyBalance({ withdrawable: '3.5' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([{ ...moneyAccountToken, spendableBalance: '' }]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.isUnavailable).toBeUndefined();
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(3.5, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$3.50');
+    });
+
+    it('shows a loading balance while the Money read has no data', () => {
+      setMoneyBalance({ isBalanceLoading: true });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.balanceFiat).toBe(TOKEN_BALANCE_LOADING);
+      expect(balanceInfo?.balanceFormatted).toBe(TOKEN_BALANCE_LOADING);
+      expect(balanceInfo?.rawFiatNumber).toBeUndefined();
+      expect(balanceInfo?.isUnavailable).toBeUndefined();
+    });
+
+    it('falls back to the provider snapshot when the Money read fails', () => {
+      setMoneyBalance({ isBalanceFetchError: true });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
+      expect(balanceInfo?.balanceFiat).toBe('$0.74');
+    });
+
+    it('falls back to the provider snapshot when the token funds a different account', () => {
+      mockSelectMoneyAccountDisplayAddress.mockReturnValue('0xsomeoneelse');
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
+    });
+
+    it('falls back to the provider snapshot when the spending cap cannot be read', () => {
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([{ ...moneyAccountToken, spendingCap: '' }]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
+    });
+
+    it('keeps a not-yet-enabled Money placeholder on the existing path', () => {
+      setMoneyBalance({ withdrawable: '31.2' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([
+          {
+            ...moneyAccountToken,
+            fundingStatus: FundingStatus.NotEnabled,
+            spendingCap: '0',
+          },
+        ]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.rawFiatNumber).not.toBeCloseTo(31.2, 5);
+      expect(balanceInfo?.rawFiatNumber).toBe(0);
     });
   });
 });

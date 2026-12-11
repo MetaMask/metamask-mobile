@@ -16,6 +16,7 @@ import {
   processPostRequestBody,
   setupAccountsV2SupportedNetworksMock,
   setupAccountsV4TransactionsMock,
+  setupDefaultProfileNotFoundMock,
 } from './helpers/mockHelpers.ts';
 import { getLocalHost } from '../framework/fixtures/FixtureUtils.ts';
 import PortManager, { ResourceType } from '../framework/PortManager.ts';
@@ -25,6 +26,11 @@ import {
 } from '../framework/Constants.ts';
 import { DEFAULT_ANVIL_PORT } from '../seeder/anvil-manager.ts';
 import { logLiveMetaMetricsPostIfDebug } from '../helpers/analytics/analyticsDebug.ts';
+import {
+  extractJsonRpcMethod,
+  isMockRequestLogEnabled,
+  logMockRequest,
+} from './mock-request-log.ts';
 
 const logger = createLogger({
   name: 'MockServer',
@@ -296,6 +302,23 @@ export default class MockServerE2E implements Resource {
       `Mockttp server running at http://${getLocalHost()}:${this._serverPort}`,
     );
 
+    // Opt-in request log (E2E_MOCK_REQUEST_LOG=1). Covers matched rules
+    // (including testSpecificMock forPost such as Polygon Sentinel / relay)
+    // and unmatched forwards — prefer this over per-handler duplicates.
+    if (isMockRequestLogEnabled()) {
+      await this._server.on('request', (request) => {
+        this._logCompletedRequest({
+          method: request.method,
+          url: request.url,
+          matchedRuleId: request.matchedRuleId,
+          body: request.body,
+        }).catch((error) => {
+          logger.debug('Mock request log failed:', error);
+        });
+      });
+      logger.info('Mock request logging enabled (E2E_MOCK_REQUEST_LOG=1)');
+    }
+
     await this._server
       .forGet('/health-check')
       .thenReply(200, 'Mock server is running');
@@ -312,6 +335,7 @@ export default class MockServerE2E implements Resource {
 
     await setupAccountsV2SupportedNetworksMock(this._server);
     await setupAccountsV4TransactionsMock(this._server);
+    await setupDefaultProfileNotFoundMock(this._server);
 
     await this._server
       .forAnyRequest()
@@ -500,6 +524,10 @@ export default class MockServerE2E implements Resource {
         // Translate fallback ports to actual allocated ports (host-side forwarding)
         const translatedUrl = translateFallbackPortToActual(request.url);
 
+        // Unmatched / forwarded traffic is logged when E2E_MOCK_REQUEST_LOG=1
+        // via the `request` listener registered in start() (do not read the
+        // body here — it can only be consumed once before handleDirectFetch).
+
         if (!isUrlAllowed(translatedUrl)) {
           const errorMessage = `Request going to live server: ${translatedUrl}`;
           logger.warn(errorMessage);
@@ -579,6 +607,37 @@ export default class MockServerE2E implements Resource {
       'MockServer entering drain mode — new requests will receive 503',
     );
     this._shuttingDown = true;
+  }
+
+  /**
+   * Env-gated compact log for a completed mockttp request (matched or not).
+   * Best-effort: never throws into the mockttp event loop.
+   */
+  private async _logCompletedRequest(request: {
+    method: string;
+    url: string;
+    matchedRuleId?: string;
+    body?: { getText: () => Promise<string | undefined> };
+  }): Promise<void> {
+    try {
+      let bodyText: string | undefined;
+      if (request.method === 'POST' && request.body?.getText) {
+        try {
+          bodyText = await request.body.getText();
+        } catch {
+          bodyText = undefined;
+        }
+      }
+
+      logMockRequest({
+        method: request.method,
+        url: request.url,
+        matched: Boolean(request.matchedRuleId),
+        jsonRpcMethod: extractJsonRpcMethod(bodyText),
+      });
+    } catch (error) {
+      logger.debug('Mock request log failed:', error);
+    }
   }
 
   /**

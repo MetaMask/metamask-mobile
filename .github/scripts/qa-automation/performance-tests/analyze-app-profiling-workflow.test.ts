@@ -109,6 +109,8 @@ describe('Analyze App Profiling triggers', () => {
     expect(workflow.on.workflow_call?.secrets).toStrictEqual({
       E2E_CLAUDE_API_KEY: { required: false },
       SLACK_BOT_TOKEN: { required: false },
+      JIRA_USER_EMAIL: { required: false },
+      JIRA_API_TOKEN: { required: false },
     });
   });
 
@@ -198,7 +200,7 @@ describe('Analyze App Profiling triggers', () => {
 
     expect(command).toContain('if [ "${WEEKLY}" = "true" ]; then');
     expect(command).toContain(
-      'ARGS+=(--weekly --skip-ai --skip-scenario-artifacts --github-issues)',
+      'ARGS+=(--weekly --skip-ai --skip-scenario-artifacts --jira-issues)',
     );
     expect(command).toContain('ARGS+=(--scheduled-exception)');
     expect(command).toContain('if [ -n \"${LOOKBACK_HOURS}\" ]; then');
@@ -252,16 +254,14 @@ describe('Analyze App Profiling triggers', () => {
     expect(workflow.permissions).toStrictEqual({});
   });
 
-  it('does not grant issues: write while filing is paused', () => {
+  it('grants no issues scope, since findings are filed in Jira', () => {
     const workflow = loadWorkflow();
 
     const writers = Object.entries(workflow.jobs)
       .filter(([, job]) => job.permissions?.issues === 'write')
       .map(([name]) => name);
 
-    expect(workflow.jobs.analyze.permissions).toMatchObject({
-      issues: 'read',
-    });
+    expect(workflow.jobs.analyze.permissions).not.toHaveProperty('issues');
     expect(writers).toStrictEqual([]);
     expect(workflow.jobs['upload-scenario-profiles'].permissions).toStrictEqual(
       {},
@@ -272,30 +272,50 @@ describe('Analyze App Profiling triggers', () => {
     });
   });
 
-  it('does not open or comment on GitHub issues', () => {
+  it('opens a Jira ticket only for a scheduled finding on main', () => {
     const workflow = loadWorkflow();
     const analysisStep = workflow.jobs.analyze.steps.find(
       (step) => step.name === 'Analyze app profiling',
     );
     const command = analysisStep?.run ?? '';
 
-    expect(workflow.jobs.analyze.permissions).toMatchObject({
-      issues: 'read',
-    });
-    expect(analysisStep?.env?.SCHEDULED_EXCEPTION_BRANCH).toBeUndefined();
-    expect(command).not.toContain('SCHEDULED_EXCEPTION_BRANCH');
-    expect(command).not.toContain('ARGS+=(--github-issues)');
-    // Monday still lists issues that were already opened. That flag does not
+    expect(analysisStep?.env?.SCHEDULED_EXCEPTION_BRANCH).toBe(
+      '${{ github.ref_name }}',
+    );
+    expect(command).toContain('SCHEDULED_EXCEPTION_BRANCH');
+    expect(command).toContain(
+      'if [ "${SCHEDULED_EXCEPTION_BRANCH}" = "main" ]; then',
+    );
+    expect(command).toContain('ARGS+=(--jira-issues)');
+    expect(command).not.toContain('--github-issues');
+    // Monday still lists tickets that were already opened. That flag does not
     // create or comment.
     expect(command).toContain(
-      'ARGS+=(--weekly --skip-ai --skip-scenario-artifacts --github-issues)',
+      'ARGS+=(--weekly --skip-ai --skip-scenario-artifacts --jira-issues)',
     );
     expect(command).toContain('ARGS+=(--scheduled-exception)');
 
     const upload = workflow.jobs.analyze.steps.find(
       (step) => step.name === 'Upload analysis artifact',
     );
-    expect(String(upload?.with?.path)).toContain('github-issues.json');
+    expect(String(upload?.with?.path)).toContain('jira-issues.json');
+  });
+
+  it('passes the Jira settings from secrets and a fixed base URL', () => {
+    const workflow = loadWorkflow();
+    const analysisStep = workflow.jobs.analyze.steps.find(
+      (step) => step.name === 'Analyze app profiling',
+    );
+
+    expect(analysisStep?.env?.JIRA_BASE_URL).toBe(
+      'https://consensyssoftware.atlassian.net',
+    );
+    expect(analysisStep?.env?.JIRA_USER_EMAIL).toBe(
+      '${{ secrets.JIRA_USER_EMAIL }}',
+    );
+    expect(analysisStep?.env?.JIRA_API_TOKEN).toBe(
+      '${{ secrets.JIRA_API_TOKEN }}',
+    );
   });
 
   it('bounds the weekly rebuild by time instead of by run count', () => {
@@ -312,7 +332,7 @@ describe('Analyze App Profiling triggers', () => {
     );
   });
 
-  it('DMs a scheduled issue verdict to one person and does not post channels', () => {
+  it('posts a scheduled finding to the performance channel', () => {
     const workflow = loadWorkflow();
     const notify = workflow.jobs['publish-summary'];
     const slackSteps = Object.values(workflow.jobs).flatMap((job) =>
@@ -320,7 +340,7 @@ describe('Analyze App Profiling triggers', () => {
         (step.run ?? '').includes('post-app-profiling-slack.mjs'),
       ),
     );
-    const dm = slackSteps[0];
+    const post = slackSteps[0];
 
     expect(workflow.env?.SLACK_TARGET).toBeUndefined();
     expect(workflow.env?.SLACK_PERFORMANCE_TARGET).toBeUndefined();
@@ -332,16 +352,16 @@ describe('Analyze App Profiling triggers', () => {
       notify.steps.find((step) => step.name === 'Post Slack summary'),
     ).toBeUndefined();
     expect(slackSteps).toHaveLength(1);
-    expect(dm?.name).toBe('DM issue verdict');
-    expect(dm?.env?.SLACK_TARGET).toBe('UEYQL2PEV');
-    expect(dm?.env?.SLACK_BOT_TOKEN).toBe('${{ secrets.SLACK_BOT_TOKEN }}');
-    expect(dm?.env?.SLACK_PLAIN).toBe('1');
-    expect(dm?.['continue-on-error']).toBe(true);
-    expect(dm?.run).toContain('issue-dm.md');
-    expect(dm?.run).not.toContain('slack.md');
-    expect(dm?.run).not.toContain('slack-performance.md');
-    expect(dm?.run).not.toContain('C07KB8HRZ4J');
-    expect(dm?.run).not.toContain('C0C3WSWNKS5');
+    expect(post?.name).toBe('Post finding to performance channel');
+    expect(post?.env?.SLACK_TARGET).toBe('C07KB8HRZ4J');
+    expect(post?.env?.SLACK_BOT_TOKEN).toBe('${{ secrets.SLACK_BOT_TOKEN }}');
+    expect(post?.env?.SLACK_PLAIN).toBe('1');
+    expect(post?.['continue-on-error']).toBe(true);
+    expect(post?.run).toContain('performance-channel.md');
+    expect(post?.run).not.toContain('issue-dm.md');
+    expect(post?.run).not.toContain('slack.md');
+    expect(post?.run).not.toContain('UEYQL2PEV');
+    expect(post?.run).not.toContain('C0C3WSWNKS5');
   });
 
   it('keeps digests for a week and collected history for two', () => {
@@ -472,6 +492,8 @@ describe('Run Performance E2E Tests Manually calls the analysis', () => {
     expect(job.secrets).toStrictEqual({
       E2E_CLAUDE_API_KEY: '${{ secrets.E2E_CLAUDE_API_KEY }}',
       SLACK_BOT_TOKEN: '${{ secrets.SLACK_BOT_TOKEN }}',
+      JIRA_USER_EMAIL: '${{ secrets.JIRA_USER_EMAIL }}',
+      JIRA_API_TOKEN: '${{ secrets.JIRA_API_TOKEN }}',
     });
   });
 
@@ -482,7 +504,6 @@ describe('Run Performance E2E Tests Manually calls the analysis', () => {
       contents: 'read',
       actions: 'read',
       'pull-requests': 'read',
-      issues: 'read',
     });
   });
 });

@@ -56,6 +56,15 @@ export const selectMoneyEnableCardActivityEnrichmentFlag = createSelector(
   },
 );
 
+export const selectMoneyEnableHistoricalVaultShareValuationsFlag =
+  createSelector(selectRemoteFeatureFlags, (remoteFeatureFlags) => {
+    const localFlag =
+      process.env.MM_MONEY_ENABLE_HISTORICAL_VAULT_SHARE_VALUATIONS === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.moneyEnableHistoricalVaultShareValuations as unknown as VersionGatedFeatureFlag;
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  });
+
 /**
  * Selects whether the tilt-driven parallax animation is shown on the Money
  * onboarding "Next Best Action" card. Defaults to off (opt-in) so the feature
@@ -131,9 +140,30 @@ export const selectMoneyVbaCompletedActivityEnabled = createSelector(
   },
 );
 
+/**
+ * Selects whether the Money account status debug page is enabled. Typically
+ * targeted at individual users by serving a
+ * threshold array whose entries list `metaMetricsIds`.
+ */
+export const selectMoneyAccountDebugEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_MONEY_ACCOUNT_DEBUG_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.moneyAccountDebugEnabled as unknown as VersionGatedFeatureFlag;
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
 export const selectMoneyEnableMoneyAccountFlag = createSelector(
   selectRemoteFeatureFlags,
   isMoneyAccountEnabled,
+);
+
+export const selectMoneyAccountStatusPageEnabled = createSelector(
+  selectMoneyEnableMoneyAccountFlag,
+  selectMoneyAccountDebugEnabledFlag,
+  (isMoneyEnabled, isDebugEnabled) => isMoneyEnabled && isDebugEnabled,
 );
 
 /**
@@ -252,6 +282,17 @@ export const selectMoneyEarningSectionEnabledFlag = createSelector(
   },
 );
 
+export const selectIsMoneyEarningsHistoryEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_MONEY_EARNING_HISTORY_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.earnMoneyEarningHistoryEnabled as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
 /**
  * Selects whether the Money deposit Braze campaign can emit its trigger event.
  */
@@ -308,24 +349,6 @@ export const selectMoneyCardTiltAnimationEnabledFlag = createSelector(
   },
 );
 
-/**
- * Selects whether the card education screen plays the Rive cards entrance.
- * Defaults to off (opt-in) so the animation stays disabled unless the remote
- * flag or MM_MONEY_CARD_EDUCATION_ANIMATION_ENABLED turns it on; the static
- * image is used otherwise, when reduce-motion is enabled, or when Rive fails
- * to load.
- */
-export const selectMoneyCardEducationAnimationEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
-    const remoteFlag =
-      remoteFeatureFlags?.earnMoneyCardEducationAnimationEnabled as unknown as VersionGatedFeatureFlag;
-    const local =
-      process.env.MM_MONEY_CARD_EDUCATION_ANIMATION_ENABLED === 'true';
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? local;
-  },
-);
-
 const FALLBACK_MONEY_DEPOSIT_MIN_BALANCE = 0.01; // 1 cent
 
 /**
@@ -362,7 +385,19 @@ export const selectMoneyVaultApyRemoteConfig = createSelector(
     const vaultApyFallback = parseNonNegativeFinite(raw?.vaultApyFallback);
     const vaultApyOverride = parseNonNegativeFinite(raw?.vaultApyOverride);
 
-    return { vaultApyFallback, vaultApyOverride };
+    const premiumVaultApyFallback = parseNonNegativeFinite(
+      raw?.premiumVaultApyFallback,
+    );
+    const premiumVaultApyOverride = parseNonNegativeFinite(
+      raw?.premiumVaultApyOverride,
+    );
+
+    return {
+      vaultApyFallback,
+      vaultApyOverride,
+      premiumVaultApyFallback,
+      premiumVaultApyOverride,
+    };
   },
 );
 

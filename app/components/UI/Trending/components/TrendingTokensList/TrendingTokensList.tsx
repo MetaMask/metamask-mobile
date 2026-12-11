@@ -1,7 +1,13 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, type RefreshControlProps } from 'react-native';
+import {
+  ActivityIndicator,
+  type RefreshControlProps,
+  type ScrollViewProps,
+} from 'react-native';
 import { FlashList } from '@shopify/flash-list';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { TrendingAsset } from '@metamask/assets-controllers';
+import type { PullToRefreshScrollProps } from '../../../../../component-library/components-temp/PullToRefresh';
 import TrendingTokenRowItem from '../TrendingTokenRowItem/TrendingTokenRowItem';
 import { TimeOption, PriceChangeOption } from '../TrendingTokensBottomSheet';
 import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
@@ -33,6 +39,15 @@ export interface TrendingTokensListProps {
    * Refresh control for pull-to-refresh functionality
    */
   refreshControl?: React.ReactElement<RefreshControlProps>;
+  /**
+   * Scrollable props injected by `PullToRefresh` when using the Fox Rive gesture.
+   */
+  pullToRefreshScrollProps?: PullToRefreshScrollProps;
+  /**
+   * Scroll component injected by `PullToRefresh` so `FlashList`'s inner
+   * `ScrollView` coordinates simultaneously with the pull pan gesture.
+   */
+  renderScrollComponent?: (props: ScrollViewProps) => React.ReactElement;
   /**
    * Filter context for analytics tracking
    */
@@ -66,12 +81,16 @@ const TrendingTokensList: React.FC<TrendingTokensListProps> = React.memo(
     trendingTokens,
     selectedTimeOption,
     refreshControl,
+    pullToRefreshScrollProps,
+    renderScrollComponent,
     filterContext,
     onLoadMore,
     isLoadingMore,
     onQuickTrade,
     tokenDetailsSource,
   }) => {
+    const tw = useTailwind();
+
     const renderItem = useCallback(
       ({ item, index }: { item: TrendingAsset; index: number }) => (
         <TrendingTokenRowItem
@@ -100,7 +119,11 @@ const TrendingTokensList: React.FC<TrendingTokensListProps> = React.memo(
         data={trendingTokens}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        style={tw.style('flex-1')}
+        alwaysBounceVertical
         keyboardShouldPersistTaps="handled"
+        {...pullToRefreshScrollProps}
+        renderScrollComponent={renderScrollComponent}
         refreshControl={refreshControl}
         onEndReached={onLoadMore}
         onEndReachedThreshold={0.5}

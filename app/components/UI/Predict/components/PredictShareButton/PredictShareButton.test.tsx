@@ -3,7 +3,7 @@ import { Share } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import PredictShareButton from './PredictShareButton';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import { ToastContext } from '../../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { PredictMarketDetailsSelectorsIDs } from '../../Predict.testIds';
 import { PredictShareStatus } from '../../constants/eventNames';
 
@@ -21,28 +21,32 @@ jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn((key: string) => key),
 }));
 
-// Create mock toast ref
-const mockShowToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: mockShowToast,
-    closeToast: jest.fn(),
+jest.mock(
+  '../../../../../component-library/components-temp/CapsuleGlass',
+  () => {
+    const { View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      default: ({ children }: { children: React.ReactNode }) => (
+        <View testID="capsule">{children}</View>
+      ),
+    };
   },
-};
+);
 
-// Wrapper to provide ToastContext
-const ToastWrapper = ({ children }: { children: React.ReactNode }) =>
-  React.createElement(
-    ToastContext.Provider,
-    { value: { toastRef: mockToastRef } },
-    children,
-  );
+const mockToast = jest.mocked(toast);
 
-const renderShareButton = (marketId?: string, marketSlug?: string) =>
+const renderShareButton = (
+  marketId?: string,
+  marketSlug?: string,
+  isCapsule?: boolean,
+) =>
   renderWithProvider(
-    <ToastWrapper>
-      <PredictShareButton marketId={marketId} marketSlug={marketSlug} />
-    </ToastWrapper>,
+    <PredictShareButton
+      marketId={marketId}
+      marketSlug={marketSlug}
+      isCapsule={isCapsule}
+    />,
   );
 
 describe('PredictShareButton', () => {
@@ -75,6 +79,33 @@ describe('PredictShareButton', () => {
       expect(button.props.accessibilityRole).toBe('button');
       expect(button.props.accessible).toBe(true);
       expect(strings).toHaveBeenCalledWith('predict.buttons.share');
+    });
+
+    it('renders without a glass capsule by default', () => {
+      renderShareButton('market-123');
+
+      expect(screen.queryByTestId('capsule')).toBeNull();
+    });
+
+    it('renders in a glass capsule and shares when isCapsule is set', async () => {
+      jest.spyOn(Share, 'share').mockResolvedValue({
+        action: Share.dismissedAction,
+      });
+      renderShareButton('market-123', undefined, true);
+
+      await act(async () => {
+        await fireEvent.press(
+          screen.getByTestId(PredictMarketDetailsSelectorsIDs.SHARE_BUTTON),
+        );
+      });
+
+      expect(screen.getByTestId('capsule')).toBeOnTheScreen();
+      expect(Share.share).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: 'https://link.metamask.io/predict?market=market-123&utm_source=user_shared',
+        }),
+        {},
+      );
     });
   });
 
@@ -164,15 +195,10 @@ describe('PredictShareButton', () => {
         await fireEvent.press(button);
       });
 
-      expect(mockShowToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
+          severity: ToastSeverity.Success,
           hasNoTimeout: false,
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              isBold: true,
-            }),
-          ]),
         }),
       );
     });
@@ -193,7 +219,7 @@ describe('PredictShareButton', () => {
       });
 
       expect(Share.share).toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
   });
 
@@ -213,7 +239,7 @@ describe('PredictShareButton', () => {
       });
 
       expect(Share.share).toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('completes without error when share succeeds', async () => {
@@ -233,7 +259,7 @@ describe('PredictShareButton', () => {
 
       // No toast for non-clipboard share actions
       expect(Share.share).toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
   });
 
@@ -267,39 +293,7 @@ describe('PredictShareButton', () => {
       });
 
       expect(Share.share).toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('Edge Cases', () => {
-    it('handles missing toastRef without crashing', async () => {
-      jest.spyOn(Share, 'share').mockResolvedValue({
-        action: Share.sharedAction,
-        activityType: 'com.apple.UIKit.activity.CopyToPasteboard',
-      });
-
-      const NullToastWrapper = ({ children }: { children: React.ReactNode }) =>
-        React.createElement(
-          ToastContext.Provider,
-          { value: { toastRef: { current: null } } },
-          children,
-        );
-
-      renderWithProvider(
-        <NullToastWrapper>
-          <PredictShareButton marketId="market-123" />
-        </NullToastWrapper>,
-      );
-
-      const button = screen.getByTestId(
-        PredictMarketDetailsSelectorsIDs.SHARE_BUTTON,
-      );
-
-      await act(async () => {
-        await fireEvent.press(button);
-      });
-
-      expect(Share.share).toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
   });
 

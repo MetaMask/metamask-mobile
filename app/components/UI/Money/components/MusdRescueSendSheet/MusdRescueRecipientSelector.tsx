@@ -9,7 +9,6 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   FontWeight,
-  HeaderStandard,
   ListItemSelect,
   SensitiveText,
   SensitiveTextLength,
@@ -31,6 +30,8 @@ import { selectBalanceByAccountGroup } from '../../../../../selectors/assets/bal
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { MusdRescueRecipientTestIds } from './testIds';
 import Routes from '../../../../../constants/navigation/Routes';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
 
 /**
  * Account rows can appear under multiple groups; balance lookups are keyed by
@@ -119,6 +120,7 @@ const RecipientRow = ({
  * withdrawal can never leave the seed phrase.
  */
 const MusdRescueRecipientScreen = () => {
+  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
   const navigation = useNavigation<AppStackNavigationProp>();
   const insets = useSafeAreaInsets();
   const { params } =
@@ -166,17 +168,19 @@ const MusdRescueRecipientScreen = () => {
 
   return (
     <Box
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       style={{ paddingTop: insets.top }}
       testID={MusdRescueRecipientTestIds.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings('money.musd_rescue_send.recipient_label')}
         onBack={handleBack}
         backButtonProps={{ testID: MusdRescueRecipientTestIds.BACK_BUTTON }}
       />
 
-      <Box twClassName="px-4 pb-3 pt-1">
+      <Box className="px-4 pb-3 pt-1">
         <TextFieldSearch
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -189,7 +193,7 @@ const MusdRescueRecipientScreen = () => {
         />
       </Box>
 
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <FlashList
           data={filteredRecipients}
           keyExtractor={(recipient) => recipient.id}
@@ -207,7 +211,7 @@ const MusdRescueRecipientScreen = () => {
             />
           )}
           ListEmptyComponent={
-            <Box twClassName="items-center px-4 py-8">
+            <Box className="items-center px-4 py-8">
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}

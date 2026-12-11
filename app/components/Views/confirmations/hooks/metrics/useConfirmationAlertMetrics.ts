@@ -115,6 +115,8 @@ const ALERTS_NAME_METRICS: AlertNameMetrics = {
   [AlertKeys.DomainMismatch]: 'domain_mismatch',
   [AlertKeys.FirstTimeInteraction]: 'first_time_interaction',
   [AlertKeys.HeadlessBuyError]: 'headless_buy_error',
+  [AlertKeys.LighterAccountLookupPending]: 'lighter_account_lookup_pending',
+  [AlertKeys.LighterAccountLookupFailed]: 'lighter_account_lookup_failed',
   [AlertKeys.GasEstimateFailed]: 'gas_estimate_failed',
   [AlertKeys.GasLimitBelowMinimum]: 'gas_limit_below_minimum',
   [AlertKeys.GasSponsorshipReserveBalance]: 'gas_sponsorship_reserve_balance',
@@ -131,6 +133,10 @@ const ALERTS_NAME_METRICS: AlertNameMetrics = {
   [AlertKeys.OriginTrustSignalWarning]: 'origin_trust_signal_warning',
   [AlertKeys.PendingTransaction]: 'pending_transaction',
   [AlertKeys.PerpsDepositMinimum]: 'minimum_deposit',
+  [AlertKeys.PredictDepositAccountUnsupported]:
+    'predict_deposit_account_unsupported',
+  [AlertKeys.PredictDepositPlanExpiring]: 'predict_deposit_plan_expiring',
+  [AlertKeys.PredictDepositMinimum]: 'predict_deposit_minimum',
   [AlertKeys.MMPayHardwareAccount]: 'mmpay_hardware_account',
   [AlertKeys.SignedOrSubmitted]: 'signed_or_submitted',
   [AlertKeys.SuggestedGasFeeHigh]: 'suggested_gas_fee_high',
@@ -139,6 +145,7 @@ const ALERTS_NAME_METRICS: AlertNameMetrics = {
   [AlertKeys.TokenTrustSignalWarning]: 'token_trust_signal_warning',
   [AlertKeys.FiatBuyAmountLimit]: 'fiat_buy_amount_limit',
   [AlertKeys.DepositLimit]: 'deposit_limit',
+  [AlertKeys.WatchOnlyAccount]: 'watch_only_account',
 };
 
 function getAlertName(alertKey: string): string {

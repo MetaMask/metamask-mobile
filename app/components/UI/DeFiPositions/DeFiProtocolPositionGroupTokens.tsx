@@ -6,14 +6,14 @@ import Text, {
   TextVariant,
 } from '../../../component-library/components/Texts/Text';
 import { formatWithThreshold } from '../../../util/assets';
-import I18n, { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../locales/i18n';
 import SensitiveText, {
   SensitiveTextLength,
 } from '../../../component-library/components/Texts/SensitiveText';
 import DeFiAvatarWithBadge from './DeFiAvatarWithBadge';
 import styleSheet from './DeFiProtocolPositionGroupTokens.styles';
 import { PositionType } from './position-types';
-import { getLocaleLanguageCode } from '../../hooks/useFormatters';
+import { getAppLocale, getLocaleLanguageCode } from '../../hooks/useFormatters';
 import { useStyles } from '../../hooks/useStyles';
 import { getTokenAvatarUrl } from './get-token-avatar-url';
 
@@ -114,7 +114,7 @@ const DeFiProtocolPositionGroupTokens: React.FC<
               isHidden={privacyMode}
               length={SensitiveTextLength.Short}
             >
-              {formatWithThreshold(token.balance, 0.00001, I18n.locale, {
+              {formatWithThreshold(token.balance, 0.00001, getAppLocale(), {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 5,
               })}{' '}

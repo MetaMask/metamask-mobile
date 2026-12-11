@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { selectTransak } from '../../../../selectors/rampsController';
-import { useEnsureTransakApiKey } from './useEnsureTransakApiKey';
 import {
   getProviderToken,
   storeProviderToken,
@@ -98,6 +97,17 @@ export interface UseTransakControllerResult {
   submitPurposeOfUsageForm: (purpose: string[]) => Promise<void>;
   patchUser: (data: TransakPatchUserRequestBody) => Promise<unknown>;
   submitSsnDetails: (ssn: string, quoteId: string) => Promise<unknown>;
+  submitMicaConsent: (
+    consentedAt: string,
+  ) => Promise<{ status: 'SUBMITTED' | 'FAILED' }>;
+  submitSourceOfIncome: (
+    monthlyVolume: string,
+    sourceOfFundsType: string,
+  ) => Promise<{ status: 'SUBMITTED' | 'FAILED' }>;
+  submitAdditionalDetailsNationality: (
+    employmentStatus: string,
+    countryOfCitizenship: string,
+  ) => Promise<{ status: 'SUBMITTED' | 'FAILED' }>;
   confirmPayment: (
     orderId: string,
     paymentMethodId: string,
@@ -117,11 +127,6 @@ function getRampsController() {
 
 export function useTransakController(): UseTransakControllerResult {
   const transakState = useSelector(selectTransak);
-
-  // Ensure the Transak partner API key is set on the shared TransakService so
-  // native buy-quote lookups work in this flow (shared with the deposit
-  // confirmation, which pre-warms the key before its fee estimate runs).
-  useEnsureTransakApiKey();
 
   const checkExistingToken = useCallback(async (): Promise<boolean> => {
     try {
@@ -353,6 +358,38 @@ export function useTransakController(): UseTransakControllerResult {
     [],
   );
 
+  const submitMicaConsent = useCallback(
+    async (consentedAt: string): Promise<{ status: 'SUBMITTED' | 'FAILED' }> =>
+      getRampsController().transakSubmitMicaConsent(consentedAt) as Promise<{
+        status: 'SUBMITTED' | 'FAILED';
+      }>,
+    [],
+  );
+
+  const submitSourceOfIncome = useCallback(
+    async (
+      monthlyVolume: string,
+      sourceOfFundsType: string,
+    ): Promise<{ status: 'SUBMITTED' | 'FAILED' }> =>
+      getRampsController().transakSubmitSourceOfIncome(
+        monthlyVolume,
+        sourceOfFundsType,
+      ) as Promise<{ status: 'SUBMITTED' | 'FAILED' }>,
+    [],
+  );
+
+  const submitAdditionalDetailsNationality = useCallback(
+    async (
+      employmentStatus: string,
+      countryOfCitizenship: string,
+    ): Promise<{ status: 'SUBMITTED' | 'FAILED' }> =>
+      getRampsController().transakSubmitAdditionalDetailsNationality(
+        employmentStatus,
+        countryOfCitizenship,
+      ) as Promise<{ status: 'SUBMITTED' | 'FAILED' }>,
+    [],
+  );
+
   return {
     transak: transakState,
     isAuthenticated: transakState.isAuthenticated,
@@ -391,6 +428,9 @@ export function useTransakController(): UseTransakControllerResult {
     cancelOrder,
     cancelAllActiveOrders,
     getActiveOrders,
+    submitMicaConsent,
+    submitSourceOfIncome,
+    submitAdditionalDetailsNationality,
   };
 }
 

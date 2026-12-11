@@ -25,9 +25,13 @@ export interface SocialFeedRowProps {
   onAuthorPress?: (post: SocialV1FeedPost) => void;
   onCopyTrade?: SocialFeedPostShellProps['onCopyTrade'];
   onPositionPress?: (post: SocialV1FeedPost) => void;
-  requireSocialTerms?: boolean;
-  /** Clock for relative timestamps; a new value re-renders the row. */
-  now?: number;
+  /** Viewer's profile ID to hide copy trade on their own posts. */
+  viewerProfileId?: string;
+  /**
+   * Decodes an attached GIF only while the row is on screen. Off-screen rows
+   * keep the frame so recycling does not jump.
+   */
+  gifVisible?: boolean;
 }
 
 const areReactionsEqual = (
@@ -42,8 +46,8 @@ const areReactionsEqual = (
   );
 
 /**
- * Posts are rebuilt whenever the feed's clock moves, so rows compare what
- * they render instead of the post's identity.
+ * Posts can be rebuilt with the same content, so rows compare what they
+ * render instead of the post's identity.
  */
 export const areSocialFeedRowPropsEqual = (
   previous: SocialFeedRowProps,
@@ -56,8 +60,8 @@ export const areSocialFeedRowPropsEqual = (
   previous.onAuthorPress === next.onAuthorPress &&
   previous.onCopyTrade === next.onCopyTrade &&
   previous.onPositionPress === next.onPositionPress &&
-  previous.requireSocialTerms === next.requireSocialTerms &&
-  previous.now === next.now &&
+  previous.viewerProfileId === next.viewerProfileId &&
+  previous.gifVisible === next.gifVisible &&
   previous.post.id === next.post.id &&
   previous.post.realtimeEventId === next.post.realtimeEventId &&
   previous.post.authorHandle === next.post.authorHandle &&
@@ -89,25 +93,26 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
   onAuthorPress,
   onCopyTrade,
   onPositionPress,
-  requireSocialTerms,
-  now,
+  viewerProfileId,
+  gifVisible = true,
 }) => {
   const eventId = useSocialFeedEntranceEventId(entrances, post.realtimeEventId);
   return (
     <FeedItemEntryAnimation
+      itemKey={post.id}
       eventId={eventId}
       scheduleEntryDelay={scheduleEntryDelay}
       onAnimationComplete={entrances.markPlayed}
       reducedMotion={reducedMotion}
     >
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <SocialFeedPostShell
           post={post}
-          requireSocialTerms={requireSocialTerms}
           onAuthorPress={onAuthorPress}
           onCopyTrade={onCopyTrade}
           onPositionPress={post.position ? onPositionPress : undefined}
-          now={now}
+          showCopyTrade={post.item.author.id !== viewerProfileId}
+          gifVisible={gifVisible}
         />
       </Box>
       {dividerTestID ? (

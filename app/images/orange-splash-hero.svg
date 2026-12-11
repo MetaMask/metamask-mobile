@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="361" height="203" viewBox="0 0 361 203" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="hero graphic">
+<path id="background" d="M4.10222 56.3996L56.3995 4.10066C59.025 1.47505 62.586 0 66.2991 0H347C354.732 0 361 6.26802 361 14V135.168C361 138.901 359.509 142.479 356.859 145.107L302.594 198.939C299.971 201.54 296.427 202.999 292.734 202.999L14.0002 203C6.26815 203 8.5912e-05 196.732 0.000191889 189L0.00187365 66.2988C0.00192454 62.5859 1.47685 59.0251 4.10222 56.3996Z" fill="url(#paint0_linear_0_393)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_393" x1="311" y1="148.5" x2="221.963" y2="-61.0889" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FA4B00"/>
+<stop offset="1" stop-color="#B9F302"/>
+</linearGradient>
+</defs>
+</svg>

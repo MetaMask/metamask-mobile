@@ -56,16 +56,11 @@ describe('getMembershipBannerModel', () => {
     I18n.locale = originalLocale;
   });
 
-  it.each([
-    SUBSCRIPTION_STATUSES.active,
-    SUBSCRIPTION_STATUSES.trialing,
-    SUBSCRIPTION_STATUSES.provisional,
-  ])('shows Active with no alert for a %s plan', (status) => {
+  it('shows Active with no alert for an active plan', () => {
     const subscription = createSubscription({
-      status,
+      status: SUBSCRIPTION_STATUSES.active,
       trialPeriodDays: 14,
       trialEnd: '2026-10-04T12:00:00.000Z',
-      cancelAtPeriodEnd: true,
     });
 
     const model = getMembershipBannerModel(subscription);
@@ -73,6 +68,147 @@ describe('getMembershipBannerModel', () => {
     expect(model).toEqual({
       statusKind: MembershipStatusKind.Active,
       statusKey: 'pro_hub.membership_status.active',
+    });
+  });
+
+  it('keeps Active and shows the cancelled alert while a period-end cancel can be resumed', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.active,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+    });
+
+    const model = getMembershipBannerModel(subscription);
+
+    expect(model.statusKind).toBe(MembershipStatusKind.Active);
+    expect(model.statusKey).toBe('pro_hub.membership_status.active');
+    expect(model.iconColor).toBe(IconColor.WarningDefault);
+    expect(model.alert).toEqual({
+      severity: BannerAlertSeverity.Warning,
+      titleKey: 'pro_hub.membership_alert.cancelled.title',
+      descriptionKey: 'pro_hub.membership_alert.pending_cancel.description',
+      descriptionValues: { date: 'Jan 15, 2099' },
+      actionKey: 'pro_hub.membership_alert.pending_cancel.action',
+      action: MembershipAlertAction.Resume,
+    });
+  });
+
+  it('keeps Active and shows the cancelled alert when a trial is pending period-end cancellation', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      trialPeriodDays: 14,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+    });
+
+    const model = getMembershipBannerModel(subscription);
+
+    expect(model.statusKind).toBe(MembershipStatusKind.Active);
+    expect(model.alert?.titleKey).toBe(
+      'pro_hub.membership_alert.cancelled.title',
+    );
+    expect(model.alert?.descriptionKey).toBe(
+      'pro_hub.membership_alert.pending_cancel.description',
+    );
+    expect(model.alert?.action).toBe(MembershipAlertAction.Resume);
+  });
+
+  it.each([
+    SUBSCRIPTION_STATUSES.pastDue,
+    SUBSCRIPTION_STATUSES.paused,
+    SUBSCRIPTION_STATUSES.unpaid,
+    SUBSCRIPTION_STATUSES.awaitingFunds,
+  ])(
+    'shows the pending-cancel alert with Resume for a scheduled %s cancel',
+    (status) => {
+      const model = getMembershipBannerModel(
+        createSubscription({
+          status,
+          cancelAtPeriodEnd: true,
+          currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+        }),
+      );
+
+      expect(model.statusKind).toBe(MembershipStatusKind.Active);
+      expect(model.alert?.titleKey).toBe(
+        'pro_hub.membership_alert.cancelled.title',
+      );
+      expect(model.alert?.action).toBe(MembershipAlertAction.Resume);
+    },
+  );
+
+  it('shows the pending-cancel alert with Resume when an active plan with a failed invoice is scheduled to cancel', () => {
+    const model = getMembershipBannerModel(
+      createSubscription({
+        status: SUBSCRIPTION_STATUSES.active,
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+        lastInvoice: {
+          id: 'inv-failed',
+          status: INVOICE_PAYMENT_STATUSES.FAILED,
+        },
+      }),
+    );
+
+    expect(model.statusKind).toBe(MembershipStatusKind.Active);
+    expect(model.alert?.titleKey).toBe(
+      'pro_hub.membership_alert.cancelled.title',
+    );
+    expect(model.alert?.action).toBe(MembershipAlertAction.Resume);
+  });
+
+  it('shows Active with no alert when a period-end cancel can no longer be resumed', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.active,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: '2020-01-01T12:00:00.000Z',
+    });
+
+    const model = getMembershipBannerModel(subscription);
+
+    expect(model).toEqual({
+      statusKind: MembershipStatusKind.Active,
+      statusKey: 'pro_hub.membership_status.active',
+    });
+  });
+
+  it('shows Active with no alert for a provisional plan that is not a trial', () => {
+    const model = getMembershipBannerModel(
+      createSubscription({ status: SUBSCRIPTION_STATUSES.provisional }),
+    );
+
+    expect(model).toEqual({
+      statusKind: MembershipStatusKind.Active,
+      statusKey: 'pro_hub.membership_status.active',
+    });
+  });
+
+  it('shows Free trial with no alert for a provisional plan that still has trial days', () => {
+    const model = getMembershipBannerModel(
+      createSubscription({
+        status: SUBSCRIPTION_STATUSES.provisional,
+        trialPeriodDays: 14,
+      }),
+    );
+
+    expect(model).toEqual({
+      statusKind: MembershipStatusKind.FreeTrial,
+      statusKey: 'pro_hub.membership_status.free_trial',
+    });
+  });
+
+  it('shows Free trial with no alert for a trialing plan', () => {
+    const model = getMembershipBannerModel(
+      createSubscription({
+        status: SUBSCRIPTION_STATUSES.trialing,
+        trialPeriodDays: 14,
+        trialEnd: '2026-10-04T12:00:00.000Z',
+      }),
+    );
+
+    expect(model).toEqual({
+      statusKind: MembershipStatusKind.FreeTrial,
+      statusKey: 'pro_hub.membership_status.free_trial',
     });
   });
 
@@ -229,9 +365,11 @@ describe('getMembershipBannerModel', () => {
     const model = getMembershipBannerModel(subscription);
 
     expect(model.alert?.titleKey).toBe(
-      'pro_hub.membership_alert.low_balance.description',
+      'pro_hub.membership_alert.low_balance.title_no_date',
     );
-    expect(model.alert?.descriptionKey).toBeUndefined();
+    expect(model.alert?.descriptionKey).toBe(
+      'pro_hub.membership_alert.low_balance.description_no_date',
+    );
     expect(model.alert?.descriptionValues).toBeUndefined();
   });
 

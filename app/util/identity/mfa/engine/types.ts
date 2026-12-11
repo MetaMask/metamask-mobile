@@ -15,6 +15,7 @@ import type {
   VerificationChallenge,
   VerificationToken,
 } from '@metamask/profile-sync-controller/sdk';
+import type { MfaErrorCta, MfaTrackEvent } from './analytics';
 
 export type MfaMethod = MfaCredentialType;
 
@@ -78,6 +79,7 @@ export type MfaKitErrorCode =
   | 'flow_in_progress'
   | 'passkey_unsupported'
   | 'passkey_ceremony_cancelled'
+  | 'passkey_already_exists'
   | 'invalid_request'
   | 'email_already_enrolled'
   | 'totp_already_enrolled';
@@ -88,9 +90,18 @@ export type MfaKitErrorCode =
  */
 export type MfaFlowErrorCode = MfaErrorCode | MfaKitErrorCode;
 
+/**
+ * The features that use the kit. A new one is added here, and to
+ * `entry_point` in segment-schema's `metamask-mfa-base.yaml`.
+ */
+export type MfaEntryPoint = 'vba' | 'ukyc' | 'settings' | 'qa' | 'money';
+
 export interface MfaReason {
-  /** Sent to the controller (trace tags). */
-  operation: string;
+  /**
+   * The feature and what it does, as in `vba.verifyEmail`. Sent to the
+   * controller (trace tags); analytics report the feature as `entry_point`.
+   */
+  operation: `${MfaEntryPoint}.${string}`;
   /** Mobile presentation for full-screen steps. Defaults to a modal. */
   presentation?: 'card' | 'modal';
   /**
@@ -150,6 +161,13 @@ export interface VerifyOrEnrollRequest {
   verifyWith?: MfaMethod | MfaMethod[];
   /** Tightens how old a reused verification may be. */
   maxSessionAgeMs?: number;
+  /**
+   * Never sets anything up, for a wallet that cannot enroll, such as one that
+   * is still locked. `methods` are then the ones that may prove it's the user,
+   * and `verifyWith` is required: the flow verifies with the active ones this
+   * platform runs, or rejects with `credential_not_enrolled` when none is.
+   */
+  verifyOnly?: boolean;
 }
 
 export type VerifyOrEnrollOptions = VerifyOrEnrollRequest & {
@@ -169,7 +187,7 @@ export type PlanStep =
 
 export type Plan =
   | { ok: true; steps: PlanStep[] }
-  | { ok: false; code: MfaKitErrorCode };
+  | { ok: false; code: MfaFlowErrorCode };
 
 export interface PlanContext {
   platform: MfaPlatform;
@@ -234,12 +252,19 @@ export interface MfaFlowState {
   busy: boolean;
   /** Code of an error to show on the current screen. */
   error?: MfaFlowErrorCode;
-  /** A new code was sent without the user asking (expired flow). */
+  /** A new email code was sent after the user asked for one. */
   codeResent?: boolean;
   /** When the next code may be requested. */
   resendAvailableAt?: number;
   /** Setup progress: the method being set up, out of all set up in the flow. */
   progress: { current: number; total: number };
+  /**
+   * A screen of this flow is behind the current one, so `back` returns to it:
+   * a setup code's setup, or the picker a verification code was chosen from.
+   * Otherwise, or when absent as in a state built outside the engine,
+   * leaving the screen cancels the flow.
+   */
+  canGoBack?: boolean;
 }
 
 export type MfaFlowAction =
@@ -249,6 +274,7 @@ export type MfaFlowAction =
   | { type: 'submitCode'; code: string }
   | { type: 'resend' }
   | { type: 'retry' }
+  | { type: 'errorCtaClicked'; cta: MfaErrorCta }
   | { type: 'dismiss' }
   | { type: 'cancel' }
   | { type: 'back' };
@@ -270,6 +296,11 @@ export interface MfaFlowOptions {
    * for error reporting. The context never holds an email address.
    */
   reportError?: (error: unknown, context: MfaErrorContext) => void;
+  /**
+   * Sends the kit's analytics events. Never receives an email address, a
+   * code or a secret.
+   */
+  trackEvent?: MfaTrackEvent;
 }
 
 export interface MfaErrorContext {

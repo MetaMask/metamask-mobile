@@ -3,9 +3,9 @@ import { useSelector } from 'react-redux';
 import type { CaipChainId } from '@metamask/utils';
 import { mapPerpsTransaction } from '#app/util/activity-adapters';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
-import { usePerpsActivityQuery } from '../../hooks/usePerpsActivityQuery';
+import { usePerpsActivityQuery } from './usePerpsActivityQuery';
 import { usePerpsDetailsItem } from './usePerpsDetailsItem';
-import type { PerpsTransaction } from '../../components/ActivityDetailsPerps.utils';
+import type { PerpsTransaction } from './ActivityDetailsPerps.utils';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
@@ -23,14 +23,16 @@ jest.mock('@metamask/perps-controller/constants/hyperLiquidConfig', () => ({
   USDC_ARBITRUM_TESTNET_ADDRESS: '0xUSDCT',
 }));
 
-jest.mock('../../hooks/usePerpsActivityQuery', () => ({
+jest.mock('./usePerpsActivityQuery', () => ({
   usePerpsActivityQuery: jest.fn(),
 }));
 
 jest.mock('#app/util/activity-adapters', () => ({
   getPerpsActivityMappingIds: jest.requireActual(
-    '#app/util/activity-adapters/adapters/perps-transaction',
+    '#app/util/activity-adapters/adapters/perps/perps-transaction',
   ).getPerpsActivityMappingIds,
+  isPerpsActivityKind: jest.requireActual('#app/util/activity-adapters/types')
+    .isPerpsActivityKind,
   mapPerpsTransaction: jest.fn(),
 }));
 
@@ -154,6 +156,43 @@ describe('usePerpsDetailsItem', () => {
       expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
     },
   );
+
+  it('skips the activity query for a non-perps row on the perps chain', () => {
+    // A plain Arbitrum transfer shares the perps chain but has no perps record,
+    // so paging the Hyperliquid feed for it would always come back empty.
+    renderHook(() => usePerpsDetailsItem('0xplain', 'eip155:42161', 'send'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(undefined, false);
+  });
+
+  // Orders went through the old `isPerpsOrderKind` gate, which silently
+  // rejected the rest of the perps kinds and left those rows unresolved.
+  it.each([
+    'marketLong',
+    'limitCloseLong',
+    'perpsOpenLong',
+    'perpsCloseLongTakeProfit',
+    'perpsPaidFundingFees',
+    'perpsReceivedFundingFees',
+    'perpsAddFunds',
+    'perpsWithdraw',
+  ] as const)('still queries for the %s row kind', (kind) => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161', kind));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+      selectedAccountId,
+      true,
+    );
+  });
+
+  it('queries when the kind is unknown (deep link / notification)', () => {
+    renderHook(() => usePerpsDetailsItem('fill-1', 'eip155:42161'));
+
+    expect(usePerpsActivityQueryMock).toHaveBeenCalledWith(
+      selectedAccountId,
+      true,
+    );
+  });
 
   it('reports loading while fetching a transaction missing from cache', () => {
     usePerpsActivityQueryMock.mockReturnValue({

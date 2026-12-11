@@ -9,7 +9,6 @@ import type { FetchOlderBarsRequest } from '../../../Charts/AdvancedChart/Advanc
 import {
   convertCandlesToOHLCVBars,
   INTERVAL_MS,
-  PREWARM_CANDLE_PERIODS,
   usePerpsAdvancedChartAdapter,
 } from '../usePerpsAdvancedChartAdapter';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
@@ -192,19 +191,87 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('prewarms common candle periods for the active symbol', () => {
+  it('prewarms only the selected candle period', () => {
     renderAdapter();
 
-    expect(mockPrewarmCandles).toHaveBeenCalledTimes(
-      PREWARM_CANDLE_PERIODS.length,
+    expect(mockPrewarmCandles).toHaveBeenCalledTimes(1);
+    expect(mockPrewarmCandles).toHaveBeenCalledWith(
+      SYMBOL,
+      INTERVAL,
+      TimeDuration.OneWeek,
+      false,
+      undefined,
     );
-    PREWARM_CANDLE_PERIODS.forEach((period) => {
-      expect(mockPrewarmCandles).toHaveBeenCalledWith(
-        SYMBOL,
-        period,
-        TimeDuration.OneWeek,
-      );
+  });
+
+  it('prewarms the new period when the selected period changes', () => {
+    const { rerender } = renderHook(
+      ({ interval }: { interval: CandlePeriod }) =>
+        usePerpsAdvancedChartAdapter({
+          symbol: SYMBOL,
+          interval,
+          visibleCandleCount: 45,
+        }),
+      { initialProps: { interval: CandlePeriod.OneHour } },
+    );
+
+    rerender({ interval: CandlePeriod.FiveMinutes });
+
+    expect(mockPrewarmCandles).toHaveBeenCalledTimes(2);
+    expect(mockPrewarmCandles).toHaveBeenLastCalledWith(
+      SYMBOL,
+      CandlePeriod.FiveMinutes,
+      TimeDuration.OneWeek,
+      false,
+      undefined,
+    );
+  });
+
+  it('sends the exchange to prewarm, subscribe and older-bar fetches', async () => {
+    const { result } = renderAdapter({ providerId: 'lighter' });
+
+    expect(mockPrewarmCandles).toHaveBeenCalledWith(
+      SYMBOL,
+      INTERVAL,
+      TimeDuration.OneWeek,
+      false,
+      'lighter',
+    );
+    expect(subscribeParams().providerId).toBe('lighter');
+
+    act(() => {
+      subscribeParams().callback({
+        symbol: SYMBOL,
+        interval: INTERVAL,
+        candles: [candle(1000), candle(2000), candle(3000)],
+      });
     });
+    await result.current.handleFetchOlderBarsRequest(fetchOlderRequest());
+
+    expect(mockFetchHistoricalCandles).toHaveBeenCalledWith(
+      SYMBOL,
+      INTERVAL,
+      TimeDuration.OneWeek,
+      'lighter',
+    );
+  });
+
+  it('resubscribes when the exchange changes', () => {
+    const { rerender } = renderHook(
+      ({ providerId }: { providerId: 'hyperliquid' | 'lighter' }) =>
+        usePerpsAdvancedChartAdapter({
+          symbol: SYMBOL,
+          interval: INTERVAL,
+          visibleCandleCount: 45,
+          providerId,
+        }),
+      { initialProps: { providerId: 'hyperliquid' } },
+    );
+
+    rerender({ providerId: 'lighter' });
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(2);
+    expect(subscribeParams(1).providerId).toBe('lighter');
   });
 
   it('skips prewarming when the stream does not expose prewarmCandles', () => {
@@ -235,7 +302,7 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
       'usePerpsAdvancedChartAdapter: prewarm failed',
       expect.objectContaining({
         symbol: SYMBOL,
-        interval: PREWARM_CANDLE_PERIODS[0],
+        interval: INTERVAL,
         error: 'prewarm down',
       }),
     );
@@ -405,6 +472,98 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
     expect(result.current.ohlcvSeriesKey).toBe(
       `${SYMBOL}|${CandlePeriod.FourHours}`,
     );
+  });
+
+  describe('webViewInstanceKey', () => {
+    const renderSeries = () =>
+      renderHook(
+        ({ symbol, interval }) =>
+          usePerpsAdvancedChartAdapter({
+            symbol,
+            interval,
+            visibleCandleCount: 45,
+          }),
+        { initialProps: { symbol: SYMBOL, interval: INTERVAL } },
+      );
+    const deliver = (
+      callIndex: number,
+      symbol: string,
+      interval: CandlePeriod,
+      candles: TestCandle[],
+    ) =>
+      act(() => {
+        subscribeParams(callIndex).callback({ symbol, interval, candles });
+      });
+
+    it('keeps the WebView across an interval switch, including the loading render', () => {
+      const { result, rerender } = renderSeries();
+      deliver(0, SYMBOL, INTERVAL, [candle(1000), candle(2000)]);
+      const initialKey = result.current.webViewInstanceKey;
+
+      rerender({ symbol: SYMBOL, interval: CandlePeriod.FourHours });
+      expect(result.current.isLoading).toBe(true);
+      expect(result.current.webViewInstanceKey).toBe(initialKey);
+
+      deliver(1, SYMBOL, CandlePeriod.FourHours, [candle(4000), candle(8000)]);
+      expect(result.current.webViewInstanceKey).toBe(initialKey);
+    });
+
+    it('remounts the WebView once when a new interval resolves empty after bars were shown', () => {
+      const { result, rerender } = renderSeries();
+      deliver(0, SYMBOL, INTERVAL, [candle(1000), candle(2000)]);
+      const initialKey = result.current.webViewInstanceKey;
+
+      rerender({ symbol: SYMBOL, interval: CandlePeriod.FourHours });
+      deliver(1, SYMBOL, CandlePeriod.FourHours, []);
+      const remountedKey = result.current.webViewInstanceKey;
+      expect(remountedKey).not.toBe(initialKey);
+
+      deliver(1, SYMBOL, CandlePeriod.FourHours, []);
+      expect(result.current.webViewInstanceKey).toBe(remountedKey);
+    });
+
+    it('remounts the WebView when a new interval errors after bars were shown', () => {
+      const { result, rerender } = renderSeries();
+      deliver(0, SYMBOL, INTERVAL, [candle(1000), candle(2000)]);
+      const initialKey = result.current.webViewInstanceKey;
+
+      rerender({ symbol: SYMBOL, interval: CandlePeriod.FourHours });
+      act(() => {
+        subscribeParams(1).onError(new Error('candles down'));
+      });
+
+      expect(result.current.webViewInstanceKey).not.toBe(initialKey);
+    });
+
+    it('keeps the WebView when the same series later delivers no bars', () => {
+      const { result } = renderSeries();
+      deliver(0, SYMBOL, INTERVAL, [candle(1000), candle(2000)]);
+      const initialKey = result.current.webViewInstanceKey;
+
+      deliver(0, SYMBOL, INTERVAL, []);
+
+      expect(result.current.webViewInstanceKey).toBe(initialKey);
+    });
+
+    it('does not remount again when a new symbol resolves empty', () => {
+      const { result, rerender } = renderSeries();
+      deliver(0, SYMBOL, INTERVAL, [candle(1000), candle(2000)]);
+
+      rerender({ symbol: 'ETH', interval: INTERVAL });
+      const newSymbolKey = result.current.webViewInstanceKey;
+      deliver(1, 'ETH', INTERVAL, []);
+
+      expect(result.current.webViewInstanceKey).toBe(newSymbolKey);
+    });
+
+    it('keeps the WebView when the first load is empty', () => {
+      const { result } = renderSeries();
+      const initialKey = result.current.webViewInstanceKey;
+
+      deliver(0, SYMBOL, INTERVAL, []);
+
+      expect(result.current.webViewInstanceKey).toBe(initialKey);
+    });
   });
 
   it('clears retained bars before resolving an empty new interval', () => {
@@ -630,6 +789,7 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
       SYMBOL,
       INTERVAL,
       TimeDuration.OneWeek,
+      undefined,
     );
     expect(response).toEqual({
       requestId: 'older-1',
@@ -660,6 +820,7 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
       SYMBOL,
       INTERVAL,
       TimeDuration.YearToDate,
+      undefined,
     );
   });
 

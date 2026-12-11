@@ -11,17 +11,53 @@ import {
   setupTransactionControllerListeners,
 } from './instance-options/transaction-controller';
 import { getTransactionControllerInitMessenger } from './messengers/transaction-controller-messenger';
+import {
+  getAnalyticsControllerInstanceOptions,
+  withMobileAnalyticsControllerState,
+} from './instance-options/analytics-controller';
+import { getAnalyticsControllerInitMessenger } from './messengers/analytics-controller-messenger';
+import { setupAnalyticsControllerListeners } from './listeners/analytics-controller';
+import { fetchInitialGeolocation } from './listeners/geolocation-controller';
 import DomainProxyMap from '../../../lib/DomainProxyMap/DomainProxyMap';
 import { unrestrictedMethods } from '../../Permissions/specifications';
 import { getLedgerDmkMode, initializeLedgerDmkMode } from '../../Ledger/dmk';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
 
 const mockWalletInit = jest.fn().mockResolvedValue([]);
+const mockGeolocationController = { name: 'GeolocationController' };
+const mockWalletGetInstance = jest.fn((name: string) =>
+  name === 'GeolocationController' ? mockGeolocationController : undefined,
+);
 jest.mock('@metamask/wallet', () => ({
   Wallet: jest.fn().mockImplementation(() => ({
     init: mockWalletInit,
-    getInstance: jest.fn(),
+    getInstance: mockWalletGetInstance,
   })),
+}));
+jest.mock('./instance-options/analytics-controller', () => ({
+  getAnalyticsControllerInstanceOptions: jest.fn(() => 'analytics-options'),
+  withMobileAnalyticsControllerState: jest.fn(
+    (state: Record<string, unknown>, analyticsId: string) => ({
+      ...state,
+      AnalyticsController: { analyticsId },
+    }),
+  ),
+}));
+jest.mock('./instance-options/geolocation-api-service', () => ({
+  getGeolocationApiServiceInstanceOptions: jest.fn(
+    () => 'geolocation-api-service-options',
+  ),
+}));
+jest.mock('./messengers/analytics-controller-messenger', () => ({
+  getAnalyticsControllerInitMessenger: jest.fn(
+    () => 'analytics-init-messenger',
+  ),
+}));
+jest.mock('./listeners/analytics-controller', () => ({
+  setupAnalyticsControllerListeners: jest.fn(),
+}));
+jest.mock('./listeners/geolocation-controller', () => ({
+  fetchInitialGeolocation: jest.fn(),
 }));
 jest.mock('./instance-options/approval-controller', () => ({
   getApprovalControllerInstanceOptions: jest.fn(() => 'approval-options'),
@@ -46,6 +82,14 @@ jest.mock('./instance-options/gas-fee-controller', () => ({
 jest.mock('./instance-options/seedless-onboarding-controller', () => ({
   getSeedlessOnboardingControllerInstanceOptions: jest.fn(
     () => 'seedless-options',
+  ),
+}));
+jest.mock('./instance-options/signature-controller', () => ({
+  getSignatureControllerInstanceOptions: jest.fn(() => 'signature-options'),
+}));
+jest.mock('./messengers/signature-controller-messenger', () => ({
+  getSignatureControllerInitMessenger: jest.fn(
+    () => 'signature-init-messenger',
   ),
 }));
 jest.mock('./instance-options/storage-service', () => ({
@@ -83,24 +127,32 @@ jest.mock('./messengers/transaction-controller-messenger', () => ({
 describe('initializeWallet', () => {
   const messenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
   const state = { KeyringController: { vault: 'encrypted-vault-blob' } };
+  const analyticsId = 'mmkv-analytics-id';
+  const expectedState = {
+    ...state,
+    AnalyticsController: { analyticsId },
+  };
   beforeEach(() => {
     jest.clearAllMocks();
     initializeLedgerDmkMode({});
   });
 
   it('constructs a Wallet, wiring each builder output to its instanceOptions slot', () => {
-    initializeWallet({ messenger, state });
+    initializeWallet({ messenger, state, analyticsId });
 
     expect(Wallet).toHaveBeenCalledWith({
       messenger,
-      state,
+      state: expectedState,
       instanceOptions: {
+        analyticsController: 'analytics-options',
         approvalController: 'approval-options',
         keyringController: 'keyring-options',
         remoteFeatureFlagController: 'rffc-options',
         connectivityController: 'connectivity-options',
         gasFeeController: 'gas-fee-options',
+        geolocationApiService: 'geolocation-api-service-options',
         seedlessOnboardingController: 'seedless-options',
+        signatureController: 'signature-options',
         storageService: 'storage-options',
         subscriptionService: 'subscription-service-options',
         shieldApiService: 'shield-api-service-options',
@@ -112,6 +164,8 @@ describe('initializeWallet', () => {
           caveatSpecifications: expect.any(Object),
           permissionSpecifications: expect.any(Object),
           unrestrictedMethods,
+          isNonEvmScopeSupported: expect.any(Function),
+          getNonEvmAccountAddresses: expect.any(Function),
         },
         selectedNetworkController: {
           domainProxyMap: new DomainProxyMap(),
@@ -122,7 +176,7 @@ describe('initializeWallet', () => {
   });
 
   it('threads the messenger and state through to the builders that need them', () => {
-    initializeWallet({ messenger, state });
+    initializeWallet({ messenger, state, analyticsId });
 
     expect(getKeyringControllerInstanceOptions).toHaveBeenCalledWith(
       messenger,
@@ -131,12 +185,42 @@ describe('initializeWallet', () => {
     expect(getClientConfigApiServiceInstanceOptions).toHaveBeenCalledWith();
     expect(getRemoteFeatureFlagControllerInstanceOptions).toHaveBeenCalledWith({
       messenger,
-      state,
+      state: expectedState,
     });
   });
 
+  it('normalizes the persisted AnalyticsController state and options with the MMKV analytics ID', () => {
+    initializeWallet({ messenger, state, analyticsId });
+
+    expect(withMobileAnalyticsControllerState).toHaveBeenCalledWith(
+      state,
+      analyticsId,
+    );
+    expect(getAnalyticsControllerInstanceOptions).toHaveBeenCalledWith(
+      analyticsId,
+    );
+  });
+
+  it('sets up the AnalyticsController listeners with its init messenger', () => {
+    initializeWallet({ messenger, state, analyticsId });
+
+    expect(getAnalyticsControllerInitMessenger).toHaveBeenCalledWith(messenger);
+    expect(setupAnalyticsControllerListeners).toHaveBeenCalledWith(
+      'analytics-init-messenger',
+    );
+  });
+
+  it('eagerly fetches geolocation from the wallet-owned GeolocationController', () => {
+    initializeWallet({ messenger, state, analyticsId });
+
+    expect(mockWalletGetInstance).toHaveBeenCalledWith('GeolocationController');
+    expect(fetchInitialGeolocation).toHaveBeenCalledWith(
+      mockGeolocationController,
+    );
+  });
+
   it('builds the TransactionController options and listeners with the init messenger', () => {
-    initializeWallet({ messenger, state });
+    initializeWallet({ messenger, state, analyticsId });
 
     expect(getTransactionControllerInitMessenger).toHaveBeenCalledWith(
       messenger,
@@ -150,7 +234,7 @@ describe('initializeWallet', () => {
   });
 
   it('sets up TransactionController listeners before constructing the Wallet, so the TransactionController can emit events to the wallet messenger during initialization', () => {
-    initializeWallet({ messenger, state });
+    initializeWallet({ messenger, state, analyticsId });
 
     const setupListenersCallOrder = jest.mocked(
       setupTransactionControllerListeners,
@@ -168,7 +252,7 @@ describe('initializeWallet', () => {
       },
     };
 
-    initializeWallet({ messenger, state: stateWithDmkEnabled });
+    initializeWallet({ messenger, state: stateWithDmkEnabled, analyticsId });
 
     expect(getKeyringControllerInstanceOptions).toHaveBeenCalledWith(
       messenger,
@@ -186,7 +270,11 @@ describe('initializeWallet', () => {
       },
     };
 
-    initializeWallet({ messenger, state: stateWithConflictingFlags });
+    initializeWallet({
+      messenger,
+      state: stateWithConflictingFlags,
+      analyticsId,
+    });
 
     expect(getLedgerDmkMode()).toBe(false);
     expect(getKeyringControllerInstanceOptions).toHaveBeenCalledWith(
@@ -207,10 +295,10 @@ describe('initializeWallet', () => {
       },
     };
 
-    initializeWallet({ messenger, state: stateWithDmkEnabled });
+    initializeWallet({ messenger, state: stateWithDmkEnabled, analyticsId });
     expect(getLedgerDmkMode()).toBe(true);
 
-    initializeWallet({ messenger, state: stateWithDmkDisabled });
+    initializeWallet({ messenger, state: stateWithDmkDisabled, analyticsId });
     expect(getLedgerDmkMode()).toBe(false);
   });
 });

@@ -205,7 +205,7 @@ const PercentChangeAlertForm: React.FC<PercentChangeAlertFormProps> = ({
       variant={TextVariant.HeadingLg}
       fontWeight={FontWeight.Bold}
       color={TextColor.TextAlternative}
-      twClassName="ml-[3px]"
+      className="ml-[3px]"
     >
       %
     </Text>
@@ -229,7 +229,7 @@ const PercentChangeAlertForm: React.FC<PercentChangeAlertFormProps> = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          twClassName="mb-2"
+          className="mb-3"
         >
           {strings(
             direction === 'up'
@@ -244,10 +244,9 @@ const PercentChangeAlertForm: React.FC<PercentChangeAlertFormProps> = ({
           prefix={directionToggle}
           suffix={percentSuffix}
           testID={CreatePriceAlertTestIds.PERCENT_INPUT}
-          cursorTwClassName="self-center h-10 w-0.5 bg-primary-default"
         />
 
-        <Box twClassName="mt-4 w-full" alignItems={BoxAlignItems.Center}>
+        <Box className="mt-4 w-full" alignItems={BoxAlignItems.Center}>
           <AlertPeriodToggle
             value={period}
             onChange={setPeriod}

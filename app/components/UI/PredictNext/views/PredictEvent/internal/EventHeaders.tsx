@@ -1,184 +1,350 @@
 import React, { useState } from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { useSelector } from 'react-redux';
 import {
   Box,
+  ButtonIcon,
+  ButtonIconSize,
   FontWeight,
+  IconColor,
+  IconName,
   Text,
   TextColor,
   TextVariant,
+  type ButtonIconProps,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
+import HeaderSubpageGlass from '../../../../../../component-library/components-temp/HeaderSubpageGlass';
+import { selectPredictBrandRefreshEnabled } from '../../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { strings } from '../../../../../../../locales/i18n';
 import {
   createGamePresentation,
   getEventGame,
+  getGameTeamOrder,
+  getMatchupSlot,
+  shouldMirrorTeamLogo,
   type GameSelection,
-  type GameStatusLine,
 } from '../../../events/game';
+import { formatEventCategory } from '../../../events/shared/formatting';
+import { TeamLogo } from '../../../events/shared/ui';
 import type { PredictEvent, PredictTeam } from '../../../types';
 import { PredictEventScreenTestIds } from '../PredictEventScreen.testIds';
+import { formatWindowEnd } from './windowEndDate';
 
 export const EventLoadingHeader = () => (
   <Box
     testID={PredictEventScreenTestIds.LOADING}
     accessibilityLabel={strings('predict.event.loading_accessibility_label')}
-    twClassName="gap-3"
+    className="gap-3"
   >
-    <Box twClassName="h-24 rounded-xl bg-muted" />
-    <Box twClassName="h-4 w-2/3 rounded bg-muted" />
+    <Box className="h-24 rounded-xl bg-muted" />
+    <Box className="h-4 w-2/3 rounded bg-muted" />
   </Box>
 );
 
-export const StandardEventHeader = ({ event }: { event: PredictEvent }) => {
+const eventHeaderEndButtons = ({
+  onRulesPress,
+  onSharePress,
+}: {
+  onRulesPress?: () => void;
+  onSharePress?: () => void;
+}): ButtonIconProps[] | undefined => {
+  const buttons: ButtonIconProps[] = [];
+  // First icon sits rightmost in both MMDS headers and HeaderGlass.
+  if (onSharePress) {
+    buttons.push({
+      iconName: IconName.Share,
+      onPress: onSharePress,
+      testID: PredictEventScreenTestIds.SHARE_BUTTON,
+      accessibilityLabel: strings('predict.buttons.share'),
+      accessibilityRole: 'button',
+      hitSlop: 16,
+    });
+  }
+  if (onRulesPress) {
+    buttons.push({
+      iconName: IconName.Question,
+      onPress: onRulesPress,
+      testID: PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+      accessibilityLabel: strings('predict.rules.event_accessibility_label'),
+      accessibilityRole: 'button',
+      hitSlop: 16,
+    });
+  }
+  return buttons.length > 0 ? buttons : undefined;
+};
+
+interface EventTopBarProps {
+  onBack: () => void;
+  /** Shows the Event rules button when set. */
+  onRulesPress?: () => void;
+  /** Shows the Event share button when set. */
+  onSharePress?: () => void;
+}
+
+/**
+ * The one-line top bar for an Event that is loading, failed to load, or is a
+ * Game (whose Teams sit in their own header below it).
+ */
+export const EventTitleHeader = ({
+  title,
+  onBack,
+  onRulesPress,
+  onSharePress,
+}: EventTopBarProps & { title?: string }) => {
+  const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
+  return (
+    <HeaderStandardGlass
+      isGlass={isGlass}
+      isFloating={false}
+      includesTopInset
+      title={title}
+      titleProps={{
+        testID: PredictEventScreenTestIds.TITLE,
+        accessibilityRole: 'header',
+        numberOfLines: 1,
+      }}
+      onBack={onBack}
+      backButtonProps={{ testID: PredictEventScreenTestIds.BACK }}
+      endButtonIconProps={eventHeaderEndButtons({ onRulesPress, onSharePress })}
+    />
+  );
+};
+
+/** Renders nothing once the image fails, so the bar drops the avatar. */
+const EventAvatar = ({ imageUrl }: { imageUrl: string }) => {
   const tw = useTailwind();
   const [imageFailed, setImageFailed] = useState(false);
-  const showImage = Boolean(event.imageUrl && !imageFailed);
 
-  if (!showImage && !event.subtitle) {
-    return (
-      <Box
-        testID={PredictEventScreenTestIds.STANDARD_HEADER}
-        twClassName="h-0"
-      />
-    );
+  if (imageFailed) {
+    return null;
   }
 
   return (
-    <Box testID={PredictEventScreenTestIds.STANDARD_HEADER} twClassName="gap-3">
-      <Box twClassName="flex-row items-start gap-3">
-        {showImage ? (
-          <ExpoImage
-            testID={PredictEventScreenTestIds.IMAGE}
-            source={event.imageUrl}
-            recyclingKey={event.imageUrl}
-            contentFit="cover"
-            style={tw.style('h-12 w-12 rounded-lg')}
-            onError={() => setImageFailed(true)}
-            accessible={false}
-          />
-        ) : null}
-        {event.subtitle ? (
-          <Text
-            testID={PredictEventScreenTestIds.SUBTITLE}
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
-            twClassName="min-w-0 flex-1"
-          >
-            {event.subtitle}
-          </Text>
-        ) : null}
-      </Box>
-    </Box>
+    <ExpoImage
+      testID={PredictEventScreenTestIds.IMAGE}
+      source={imageUrl}
+      recyclingKey={imageUrl}
+      contentFit="cover"
+      style={tw.style('h-10 w-10 rounded-lg')}
+      onError={() => setImageFailed(true)}
+      accessible={false}
+    />
   );
 };
 
-const TeamLogo = ({
-  team,
-  abbreviation,
-  selection,
+/**
+ * An Up/Down window's end time in place of the category, with the (i) button
+ * that opens "How this market settles". The text keeps the description's own
+ * style.
+ */
+const WindowEndDescription = ({
+  endText,
+  onInfoPress,
 }: {
+  endText: string;
+  onInfoPress: () => void;
+}) => (
+  <Box className="flex-row items-center gap-1">
+    <Text
+      testID={PredictEventScreenTestIds.WINDOW_END}
+      variant={TextVariant.BodySm}
+      fontWeight={FontWeight.Medium}
+      color={TextColor.TextAlternative}
+    >
+      {endText}
+    </Text>
+    <ButtonIcon
+      iconName={IconName.Info}
+      size={ButtonIconSize.Xs}
+      iconProps={{ color: IconColor.IconAlternative }}
+      accessibilityLabel={strings(
+        'predict_next.up_down.settlement_info_accessibility_label',
+      )}
+      hitSlop={16}
+      onPress={onInfoPress}
+      testID={PredictEventScreenTestIds.WINDOW_INFO_BUTTON}
+    />
+  </Box>
+);
+
+/** The window an Up/Down Event's header shows in place of its category. */
+export interface StandardEventHeaderWindow {
+  /** The close of the window, as the backend sent it. */
+  endsAt: string;
+  /** Opens "How this market settles". */
+  onInfoPress: () => void;
+}
+
+/**
+ * The top bar of a standard Event: back, the Event image, the full title over
+ * its category, and the Event share and rules buttons. The title never
+ * truncates; the bar grows to fit it. An Up/Down window shows its end time (and
+ * the settlement info button) where the category would be.
+ */
+export const StandardEventHeader = ({
+  event,
+  window: windowHeader,
+  onBack,
+  onRulesPress,
+  onSharePress,
+}: EventTopBarProps & {
+  event: PredictEvent;
+  window?: StandardEventHeaderWindow;
+}) => {
+  const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
+  // A close time that does not read as a date leaves the category in place.
+  const windowEnd = windowHeader
+    ? formatWindowEnd(windowHeader.endsAt)
+    : undefined;
+  return (
+    <HeaderSubpageGlass
+      testID={PredictEventScreenTestIds.STANDARD_HEADER}
+      isGlass={isGlass}
+      isFloating={false}
+      includesTopInset
+      className="h-auto min-h-14 justify-center bg-default"
+      onBack={onBack}
+      backButtonProps={{ testID: PredictEventScreenTestIds.BACK }}
+      endButtonIconProps={eventHeaderEndButtons({ onRulesPress, onSharePress })}
+      avatar={
+        event.imageUrl ? (
+          <EventAvatar key={event.imageUrl} imageUrl={event.imageUrl} />
+        ) : undefined
+      }
+      title={event.title}
+      titleProps={{
+        variant: TextVariant.HeadingMd,
+        testID: PredictEventScreenTestIds.TITLE,
+        accessibilityRole: 'header',
+      }}
+      description={
+        windowHeader && windowEnd ? (
+          <WindowEndDescription
+            endText={windowEnd}
+            onInfoPress={windowHeader.onInfoPress}
+          />
+        ) : (
+          formatEventCategory(event.category)
+        )
+      }
+      descriptionProps={{ testID: PredictEventScreenTestIds.CATEGORY }}
+    />
+  );
+};
+
+interface GameTeamProps {
   team: PredictTeam;
   abbreviation: string;
+  score?: string;
   selection: GameSelection;
-}) => {
-  const tw = useTailwind();
-  const [imageFailed, setImageFailed] = useState(false);
+  mirrored: boolean;
+}
 
-  return (
-    <Box twClassName="h-14 w-14 items-center justify-center" accessible={false}>
-      {team.logoUrl && !imageFailed ? (
-        <ExpoImage
-          testID={PredictEventScreenTestIds.teamLogo(selection)}
-          source={team.logoUrl}
-          recyclingKey={team.logoUrl}
-          contentFit="contain"
-          style={tw.style('h-14 w-14')}
-          onError={() => setImageFailed(true)}
-        />
-      ) : (
-        <Box twClassName="h-14 w-14 items-center justify-center rounded-full bg-muted">
-          <Text
-            testID={PredictEventScreenTestIds.teamLogoFallback(selection)}
-            variant={TextVariant.BodySm}
-            fontWeight={FontWeight.Bold}
-          >
-            {abbreviation}
-          </Text>
-        </Box>
-      )}
-    </Box>
-  );
-};
-
+/** A Team: its helmet over its abbreviation. The score sits beside. */
 const GameTeam = ({
   team,
   abbreviation,
   score,
   selection,
-}: {
-  team: PredictTeam;
-  abbreviation: string;
-  score?: string;
-  selection: GameSelection;
-}) => (
+  mirrored,
+}: GameTeamProps) => (
   <Box
     testID={PredictEventScreenTestIds.team(selection)}
     accessible
     accessibilityLabel={
       score === undefined ? team.name : `${team.name}, ${score}`
     }
-    twClassName="min-w-0 flex-1 items-center gap-2"
+    className="w-14 items-center gap-2"
   >
-    <TeamLogo team={team} abbreviation={abbreviation} selection={selection} />
-    {score !== undefined ? (
-      <Text
-        testID={PredictEventScreenTestIds.teamScore(selection)}
-        variant={TextVariant.DisplayMd}
-        fontWeight={FontWeight.Bold}
-      >
-        {score}
-      </Text>
-    ) : null}
+    <TeamLogo
+      team={team}
+      abbreviation={abbreviation}
+      size="medium"
+      flipped={mirrored}
+      testID={PredictEventScreenTestIds.teamLogo(selection)}
+      fallbackTestID={PredictEventScreenTestIds.teamLogoFallback(selection)}
+    />
     <Text
-      testID={PredictEventScreenTestIds.teamName(selection)}
-      variant={TextVariant.BodySm}
+      testID={PredictEventScreenTestIds.teamAbbreviation(selection)}
+      variant={TextVariant.BodyXs}
       fontWeight={FontWeight.Bold}
-      twClassName="text-center"
+      color={TextColor.TextAlternative}
+      numberOfLines={1}
     >
-      {team.name}
+      {abbreviation}
     </Text>
   </Box>
 );
 
-const GameStatus = ({
-  line,
-  isLive,
+/** Read as part of its Team's label, so hidden from screen readers. */
+const GameScore = ({
+  score,
+  selection,
 }: {
-  line: GameStatusLine;
-  isLive: boolean;
-}) => (
-  <Box twClassName="w-24 shrink-0 items-center gap-1">
+  score?: string;
+  selection: GameSelection;
+}) =>
+  score === undefined ? null : (
+    <Text
+      testID={PredictEventScreenTestIds.teamScore(selection)}
+      variant={TextVariant.DisplayMd}
+      fontWeight={FontWeight.Bold}
+      className="shrink-0"
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      {score}
+    </Text>
+  );
+
+/**
+ * The short status indicator between the scores: LIVE, SCHEDULED, FINAL. Its
+ * one line is all it is given, so a long word shrinks to fit the narrowest
+ * supported width and ellipsizes past that instead of spilling over a score;
+ * the period and clock are {@link GameStatusDetail}, on their own line under
+ * the row.
+ */
+const GameStatus = ({ label, isLive }: { label: string; isLive: boolean }) => (
+  <Box className="min-w-0 flex-1 flex-row items-center justify-center gap-1">
+    {isLive ? (
+      <Box
+        testID={PredictEventScreenTestIds.LIVE_DOT}
+        className="size-2.5 shrink-0 rounded-full bg-success-default"
+      />
+    ) : null}
     <Text
       testID={PredictEventScreenTestIds.GAME_STATUS}
       variant={TextVariant.BodyXs}
       fontWeight={FontWeight.Bold}
       color={isLive ? TextColor.SuccessDefault : TextColor.TextAlternative}
-      twClassName="text-center"
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.8}
     >
-      {line.label}
+      {label}
     </Text>
-    {line.metadata ? (
-      <Text
-        testID={PredictEventScreenTestIds.GAME_METADATA}
-        variant={TextVariant.BodyXs}
-        color={TextColor.TextAlternative}
-        twClassName="text-center"
-      >
-        {line.metadata}
-      </Text>
-    ) : null}
   </Box>
 );
+
+/**
+ * The period and clock, or a scheduled Game's start, under the row. It gets
+ * the header's whole width, so "End of 4th Quarter · 0:00" stays on one line
+ * instead of wrapping between the two scores.
+ */
+const GameStatusDetail = ({ metadata }: { metadata: string }) =>
+  metadata ? (
+    <Text
+      testID={PredictEventScreenTestIds.GAME_METADATA}
+      variant={TextVariant.BodyXs}
+      fontWeight={FontWeight.Bold}
+      color={TextColor.TextAlternative}
+      className="text-center"
+    >
+      {metadata}
+    </Text>
+  ) : null;
 
 export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
   const game = getEventGame(event);
@@ -187,27 +353,35 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
   }
 
   const presentation = createGamePresentation(event, game);
+  const order = getGameTeamOrder(game);
+  const teamProps = (selection: GameSelection): GameTeamProps => {
+    const { team, abbreviation } = presentation.teams[selection];
+    return {
+      team,
+      abbreviation,
+      score: game.score?.[selection],
+      selection,
+      mirrored: shouldMirrorTeamLogo(team, getMatchupSlot(order, selection)),
+    };
+  };
 
+  // With the screen's 16px padding, the 56px Team columns put each 40px
+  // helmet 40px from the screen edge. An 8px gap keeps the two Teams, their
+  // scores and the status inside the narrowest supported width; the period
+  // and clock take the line below rather than the space between the scores.
   return (
-    <Box testID={PredictEventScreenTestIds.GAME_HEADER} twClassName="gap-6">
-      <Box twClassName="flex-row items-start gap-2">
-        <GameTeam
-          team={presentation.teams.away.team}
-          abbreviation={presentation.teams.away.abbreviation}
-          score={game.score?.away}
-          selection="away"
-        />
+    <Box testID={PredictEventScreenTestIds.GAME_HEADER} className="gap-1 p-4">
+      <Box className="flex-row items-center justify-between gap-2">
+        <GameTeam {...teamProps(order[0])} />
+        <GameScore score={game.score?.[order[0]]} selection={order[0]} />
         <GameStatus
-          line={presentation.status.detail}
+          label={presentation.status.detail.label}
           isLive={game.status === 'in_progress'}
         />
-        <GameTeam
-          team={presentation.teams.home.team}
-          abbreviation={presentation.teams.home.abbreviation}
-          score={game.score?.home}
-          selection="home"
-        />
+        <GameScore score={game.score?.[order[1]]} selection={order[1]} />
+        <GameTeam {...teamProps(order[1])} />
       </Box>
+      <GameStatusDetail metadata={presentation.status.detail.metadata} />
     </Box>
   );
 };

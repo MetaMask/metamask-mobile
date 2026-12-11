@@ -95,7 +95,7 @@ const start = async (
   controller: MfaControllerAdapter,
   passkey?: MfaFlowOptions['passkey'],
   reason: MfaReason = {
-    operation: 'test',
+    operation: 'qa.test',
     enrollDescription: 'Why we ask',
   },
 ) => {
@@ -136,7 +136,7 @@ describe('MfaFlowHost', () => {
         { kind: 'enroll', method: 'email_otp' },
         createController(),
         undefined,
-        { operation: 'test', presentation },
+        { operation: 'qa.test', presentation },
       );
 
       const { getByTestId, unmount } = renderHost();
@@ -220,7 +220,7 @@ describe('MfaFlowHost', () => {
     });
   });
 
-  it('shows the intro, sets up email, then verifies it and returns the token', async () => {
+  it('sets up email without an intro, then verifies it and returns the token', async () => {
     const controller = createController();
     const { outcome } = await start(
       {
@@ -230,12 +230,8 @@ describe('MfaFlowHost', () => {
       },
       controller,
     );
-    const { getByTestId, getByText } = renderHost();
+    const { getByTestId } = renderHost();
 
-    expect(getByText('Why we ask')).toBeOnTheScreen();
-    await act(async () => {
-      fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
-    });
     fireEvent.changeText(
       getByTestId(MfaFlowSelectorsIDs.EMAIL_INPUT),
       'a@b.co',
@@ -337,6 +333,101 @@ describe('MfaFlowHost', () => {
     expect(mockRemoveSelf).not.toHaveBeenCalled();
   });
 
+  describe('back from a code chosen on the picker', () => {
+    const activeTotp: EnrolledCredential = {
+      id: 'totp',
+      type: 'totp',
+      status: 'active',
+    };
+
+    const openEmailCode = async () => {
+      const { outcome } = await start(
+        {
+          kind: 'verifyOrEnroll',
+          methods: ['email_otp', 'totp'],
+          verifyWith: ['email_otp', 'totp'],
+        },
+        createController([activeEmail, activeTotp]),
+      );
+      const rendered = renderHost();
+      await act(async () => {
+        fireEvent.press(
+          rendered.getByTestId(
+            `${MfaFlowSelectorsIDs.PICKER_OPTION}-email_otp`,
+          ),
+        );
+      });
+      expect(
+        rendered.getByText('Enter your verification code'),
+      ).toBeOnTheScreen();
+      return { outcome, ...rendered };
+    };
+
+    it('returns to the picker with the back arrow', async () => {
+      const { getByTestId } = await openEmailCode();
+
+      await act(async () => {
+        fireEvent.press(getByTestId(MfaFlowSelectorsIDs.BACK_BUTTON));
+      });
+
+      expect(
+        getByTestId(`${MfaFlowSelectorsIDs.CONTAINER}-picker`),
+      ).toBeOnTheScreen();
+      expect(mockRemoveSelf).not.toHaveBeenCalled();
+    });
+
+    it('returns to the picker with Android back', async () => {
+      type BackPressHandler = Parameters<
+        typeof BackHandler.addEventListener
+      >[1];
+      const handlers: BackPressHandler[] = [];
+      jest
+        .spyOn(BackHandler, 'addEventListener')
+        .mockImplementation((_event, handler) => {
+          handlers.push(handler);
+          return {
+            remove: () => {
+              handlers.splice(handlers.indexOf(handler), 1);
+            },
+          };
+        });
+      const { getByTestId } = await openEmailCode();
+      const onBack = handlers[handlers.length - 1];
+
+      let handled: boolean | null | undefined;
+      await act(async () => {
+        handled = onBack({ type: 'hardwareBackPress', timeStamp: 0 });
+      });
+
+      expect(handled).toBe(true);
+      expect(
+        getByTestId(`${MfaFlowSelectorsIDs.CONTAINER}-picker`),
+      ).toBeOnTheScreen();
+      expect(handlers).not.toContain(onBack);
+      expect(mockRemoveSelf).not.toHaveBeenCalled();
+    });
+
+    it('cancels from the code of the only method', async () => {
+      const { outcome } = await start(
+        {
+          kind: 'verifyOrEnroll',
+          methods: ['email_otp'],
+          verifyWith: ['email_otp'],
+        },
+        createController([activeEmail]),
+      );
+      const { getByTestId, getByText } = renderHost();
+      expect(getByText('Enter your verification code')).toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(getByTestId(MfaFlowSelectorsIDs.BACK_BUTTON));
+      });
+
+      expect(await outcome).toEqual({ ok: false, code: 'flow_cancelled' });
+      expect(mockRemoveSelf).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('rejects with flow_cancelled when the user closes it', async () => {
     const { outcome } = await start(
       { kind: 'enroll', method: 'email_otp' },
@@ -431,7 +522,7 @@ describe('MfaFlowHost', () => {
     await act(async () => {
       startMfaFlow({
         request: { kind: 'verifyOrEnroll', methods: ['email_otp'] },
-        reason: { operation: 'next', enrollDescription: 'Next reason' },
+        reason: { operation: 'qa.next', enrollDescription: 'Next reason' },
         platform: 'mobile',
         controller: createController(),
       }).catch(() => undefined);
@@ -467,7 +558,7 @@ describe('MfaFlowHost', () => {
       });
       startMfaFlow({
         request: { kind: 'enroll', method: 'email_otp' },
-        reason: { operation: 'next' },
+        reason: { operation: 'qa.next' },
         platform: 'mobile',
         controller: createController(),
       }).catch(() => undefined);

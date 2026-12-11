@@ -1,14 +1,22 @@
 import React from 'react';
+import {
+  Box,
+  FontWeight,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import type {
   PredictEvent,
   PredictGame,
   PredictMarket,
   PredictOutcome,
 } from '../../types';
+import { formatGameStartShort, getGameTeamOrder } from '../game';
 import { EventCard } from './internal/EventCard';
 import { GameCard } from './internal/EventCardGameParts';
 
-export type EventCardGameVariant = 'compact' | 'featured';
+export type EventCardGameVariant = 'compact' | 'featured' | 'small';
 
 export interface EventCardGameProps {
   event: PredictEvent;
@@ -38,26 +46,14 @@ const CompactGameCard = ({
     onOrder={onOrder}
   >
     <EventCard.Root
-      twClassName="rounded-2xl bg-section px-4 pb-4 pt-3"
+      className="gap-3 bg-elevated1 p-4"
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
       <GameCard.Navigation>
-        <GameCard.CompactStatus />
-        <EventCard.Body twClassName="gap-3 py-3">
-          <GameCard.CompactTeamRow selection="away" />
-          <GameCard.CompactTeamRow selection="home" />
-        </EventCard.Body>
+        <GameCard.Header />
       </GameCard.Navigation>
-
-      <GameCard.Actions />
-
-      <GameCard.Footer>
-        <EventCard.FooterLeading>
-          <GameCard.Competition />
-          <EventCard.Volume value={event.volume} />
-        </EventCard.FooterLeading>
-        <GameCard.MoreMarkets />
-      </GameCard.Footer>
+      <GameCard.OutcomeRows labelVariant={TextVariant.BodyMd} />
+      <GameCard.VolumeFooter />
     </EventCard.Root>
   </GameCard.Provider>
 );
@@ -75,31 +71,91 @@ const FeaturedGameCard = ({
     onOrder={onOrder}
   >
     <EventCard.Root
-      twClassName="rounded-2xl bg-section px-4 pb-4 pt-4"
+      className="gap-3 bg-elevated1 p-4"
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
       <GameCard.Navigation>
-        <EventCard.Header twClassName="items-center pb-1">
-          <EventCard.Title numberOfLines={1} twClassName="w-68 text-center">
-            {event.title}
-          </EventCard.Title>
-        </EventCard.Header>
-        <GameCard.Matchup>
-          <GameCard.FeaturedTeam selection="away" />
-          <GameCard.Score selection="away" />
-          <GameCard.FeaturedStatus />
-          <GameCard.Score selection="home" />
-          <GameCard.FeaturedTeam selection="home" />
-        </GameCard.Matchup>
-        <EventCard.Body twClassName="pb-4">
-          <GameCard.ProbabilityBar />
-        </EventCard.Body>
+        <GameCard.Header />
       </GameCard.Navigation>
-
-      <GameCard.Actions />
+      <GameCard.OutcomeRows labelVariant={TextVariant.BodySm} />
+      <GameCard.VolumeFooter />
     </EventCard.Root>
   </GameCard.Provider>
 );
+
+/**
+ * A 190pt tile for horizontal rows: Competition and start in the header, then
+ * one row per Team with its logo, abbreviation and price pill. The header and
+ * Team identities open the Event; a priced pill opens the order flow.
+ */
+const SmallGameCard = ({
+  event,
+  game,
+  onPress,
+  onOrder,
+}: GameCompositionProps) => {
+  const [first, second] = getGameTeamOrder(game);
+  const competition = event.sports?.competition?.label;
+  const start = event.startsAt
+    ? formatGameStartShort(event.startsAt)
+    : undefined;
+
+  return (
+    <GameCard.Provider
+      event={event}
+      game={game}
+      onPress={onPress}
+      onOrder={onOrder}
+    >
+      <EventCard.Root
+        className="w-[190px] bg-muted py-3"
+        testID={`predict-next-event-${event.venueId}-${event.id}`}
+      >
+        <GameCard.Navigation>
+          <EventCard.HeaderRow testID={`predict-next-game-header-${event.id}`}>
+            {/* Always rendered, so the start stays right without a Competition. */}
+            <Box
+              className="min-w-0 flex-1"
+              testID={`predict-next-game-header-${event.id}-leading`}
+            >
+              {competition ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
+                  numberOfLines={1}
+                  testID={`predict-next-game-header-${event.id}-competition`}
+                >
+                  {competition}
+                </Text>
+              ) : null}
+            </Box>
+            {start ? (
+              <EventCard.HeaderRow.Meta
+                testID={`predict-next-game-header-${event.id}-start`}
+              >
+                {start}
+              </EventCard.HeaderRow.Meta>
+            ) : null}
+          </EventCard.HeaderRow>
+        </GameCard.Navigation>
+        <EventCard.Body className="gap-2 px-4 pt-2">
+          <GameCard.SmallTeamRow selection={first} />
+          <GameCard.SmallTeamRow selection={second} />
+        </EventCard.Body>
+      </EventCard.Root>
+    </GameCard.Provider>
+  );
+};
+
+const COMPOSITIONS: Record<
+  EventCardGameVariant,
+  (props: GameCompositionProps) => React.JSX.Element
+> = {
+  compact: CompactGameCard,
+  featured: FeaturedGameCard,
+  small: SmallGameCard,
+};
 
 export const EventCardGame = ({
   event,
@@ -112,10 +168,13 @@ export const EventCardGame = ({
     return null;
   }
 
-  const props = { event, game, onPress, onOrder };
-  return variant === 'featured' ? (
-    <FeaturedGameCard {...props} />
-  ) : (
-    <CompactGameCard {...props} />
+  const Composition = COMPOSITIONS[variant];
+  return (
+    <Composition
+      event={event}
+      game={game}
+      onPress={onPress}
+      onOrder={onOrder}
+    />
   );
 };

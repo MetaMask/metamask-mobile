@@ -43,14 +43,14 @@ function TileCarousel<T>({
   return (
     <>
       {isLoading ? (
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <Skeleton />
         </Box>
       ) : (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={tw.style('px-4 gap-2.5')}
+          contentContainerStyle={tw.style('px-4 gap-3')}
           testID={testID}
         >
           {displayItems.map((item, index) => (
@@ -61,7 +61,7 @@ function TileCarousel<T>({
           {onViewMore && (
             <ViewMoreCard
               onPress={onViewMore}
-              twClassName="w-[180px] flex-1"
+              className="w-[180px] flex-1"
               testID={viewMoreTestID}
             />
           )}

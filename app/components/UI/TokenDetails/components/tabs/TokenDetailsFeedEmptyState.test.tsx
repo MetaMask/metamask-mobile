@@ -114,7 +114,10 @@ describe('TokenDetailsFeedEmptyState', () => {
     fireEvent.press(screen.getByText('Create MetaMask Post'));
 
     expect(mockOpenComposer).toHaveBeenCalledTimes(1);
-    expect(mockOpenComposer).toHaveBeenCalledWith();
+    expect(mockOpenComposer).toHaveBeenCalledWith({
+      composerEntry: 'token_details',
+      postTrigger: 'token_details_post_button',
+    });
     expect(
       screen.getByTestId('token-details-feed-empty-megaphone'),
     ).toBeOnTheScreen();
@@ -135,6 +138,7 @@ describe('TokenDetailsFeedEmptyState', () => {
         tokenSymbol: 'PEPE',
       }),
       entryPoint: 'token_details',
+      postTrigger: 'token_details_post_button',
     });
   });
 

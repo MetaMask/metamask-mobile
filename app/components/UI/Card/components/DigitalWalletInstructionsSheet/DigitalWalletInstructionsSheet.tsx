@@ -8,7 +8,6 @@ import React, {
 import { ScrollView } from 'react-native-gesture-handler';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Button,
   ButtonSize,
@@ -34,6 +33,8 @@ import { useRevealCardDetails } from '../../hooks/useRevealCardDetails';
 import CardSecureDetailsView from '../CardSecureDetailsView';
 import { CardScreenshotDeterrent } from '../CardScreenshotDeterrent';
 import { DigitalWalletInstructionsSheetSelectors } from './DigitalWalletInstructionsSheet.testIds';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const STEP_KEYS: Record<WalletType, readonly string[]> = {
   apple_wallet: [
@@ -54,6 +55,7 @@ const WALLET_HEADING_KEY: Record<WalletType, string> = {
 };
 
 const DigitalWalletInstructionsSheet = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const hasTrackedView = useRef(false);
   const [isRevealPending, setIsRevealPending] = useState(true);
@@ -69,6 +71,7 @@ const DigitalWalletInstructionsSheet = () => {
     isCardDetailsImageLoading,
     onCardDetailsImageLoad,
     cardDetailsImageUrl,
+    cardDetailsHostedPageUrl,
     onCardDetailsImageError,
     cardSensitiveDetails,
     isSensitiveDetailsLoading,
@@ -139,7 +142,8 @@ const DigitalWalletInstructionsSheet = () => {
   const showDetailsSkeleton =
     isSensitiveDetailsLoading ||
     isCardDetailsLoading ||
-    (Boolean(cardDetailsImageUrl) && isCardDetailsImageLoading);
+    ((Boolean(cardDetailsImageUrl) || Boolean(cardDetailsHostedPageUrl)) &&
+      isCardDetailsImageLoading);
   const showRetry = !isDetailsVisible && !showDetailsSkeleton;
 
   return (
@@ -149,7 +153,8 @@ const DigitalWalletInstructionsSheet = () => {
       keyboardAvoidingViewEnabled={false}
       testID={DigitalWalletInstructionsSheetSelectors.CONTAINER}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{
           testID: DigitalWalletInstructionsSheetSelectors.CLOSE_BUTTON,
@@ -161,7 +166,7 @@ const DigitalWalletInstructionsSheet = () => {
         >
           {strings('card.digital_wallet_instructions.title')}
         </Text>
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
       <ScrollView>
         <Box paddingBottom={6} paddingHorizontal={4} gap={4}>
@@ -169,7 +174,7 @@ const DigitalWalletInstructionsSheet = () => {
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Regular}
-              twClassName="text-alternative"
+              className="text-alternative"
               testID={DigitalWalletInstructionsSheetSelectors.DESCRIPTION}
             >
               {strings('card.digital_wallet_instructions.description')}
@@ -181,6 +186,7 @@ const DigitalWalletInstructionsSheet = () => {
               <CardSecureDetailsView
                 isLoading={showDetailsSkeleton && !isDetailsVisible}
                 cardDetailsImageUrl={cardDetailsImageUrl}
+                cardDetailsHostedPageUrl={cardDetailsHostedPageUrl}
                 isCardDetailsImageLoading={isCardDetailsImageLoading}
                 onImageLoad={onCardDetailsImageLoad}
                 onImageError={onCardDetailsImageError}
@@ -220,16 +226,16 @@ const DigitalWalletInstructionsSheet = () => {
               return (
                 <Box
                   key={`${walletType}-${stepNumber}`}
-                  twClassName="flex-row items-start gap-3"
+                  className="flex-row items-start gap-3"
                   testID={DigitalWalletInstructionsSheetSelectors.step(
                     stepNumber,
                   )}
                 >
-                  <Box twClassName="w-6 h-6 rounded-full bg-icon-default items-center justify-center">
+                  <Box className="size-6 items-center justify-center rounded-full bg-icon-default">
                     <Text
                       variant={TextVariant.BodySm}
                       fontWeight={FontWeight.Medium}
-                      twClassName="text-background-default"
+                      className="text-background-default"
                     >
                       {stepNumber}
                     </Text>
@@ -237,7 +243,7 @@ const DigitalWalletInstructionsSheet = () => {
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Medium}
-                    twClassName="flex-1"
+                    className="flex-1"
                   >
                     {step}
                   </Text>

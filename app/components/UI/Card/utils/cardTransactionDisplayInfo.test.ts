@@ -6,6 +6,8 @@ import {
 } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import {
   cardTransactionDisplayInfo,
+  cardTransactionListDisplayInfo,
+  cardTransactionMoneyDetailsDisplayInfo,
   formatCardTransactionDate,
   formatCardTransactionStatus,
   getCardTransactionHeroCopy,
@@ -139,6 +141,38 @@ describe('cardTransactionDisplayInfo', () => {
       expect(display.primaryAmount).toBe('-R$61.35');
       expect(display.fiatAmount).toBe('-$11.95');
       expect(display.showPrimaryAmount).toBe(true);
+    });
+
+    it('shows only the USD billing amount for a Money activity list row', () => {
+      const transaction = createTransaction({
+        billingAmount: { value: '11.95', currency: 'USD' },
+        originalAmount: { value: '61.35', currency: 'BRL' },
+      });
+
+      const list = cardTransactionListDisplayInfo(transaction);
+      const details = cardTransactionDisplayInfo(transaction);
+
+      expect(list.fiatAmount).toBe('-$11.95');
+      expect(list.showPrimaryAmount).toBe(false);
+      expect(list.isFiatAmountMuted).toBe(false);
+      expect(details.primaryAmount).toBe('-R$61.35');
+      expect(details.fiatAmount).toBe('-$11.95');
+    });
+
+    it('keeps the attempted USD billing amount when an authorisation fails', () => {
+      const list = cardTransactionListDisplayInfo(
+        createTransaction({
+          status: CardTransactionStatus.Failed,
+          isDebit: true,
+          billingAmount: { value: '6.57', currency: 'USD' },
+          originalAmount: { value: '30.00', currency: 'BRL' },
+        }),
+      );
+
+      expect(list.status).toBe('failed');
+      expect(list.fiatAmount).toBe('-$6.57');
+      expect(list.showPrimaryAmount).toBe(false);
+      expect(list.isIncoming).toBe(false);
     });
 
     it('omits secondary amount when original currency matches billing', () => {
@@ -320,5 +354,57 @@ describe('cardTransactionDisplayInfo', () => {
         getCardTransactionStatusColor(CardTransactionStatus.Reversed),
       ).toBe(TextColor.TextAlternative);
     });
+  });
+});
+
+describe('cardTransactionMoneyDetailsDisplayInfo', () => {
+  it('shows the USD billing amount as the big amount with no secondary line', () => {
+    const transaction = createTransaction({
+      billingAmount: { value: '42.50', currency: 'USD' },
+    });
+
+    const details = cardTransactionMoneyDetailsDisplayInfo(transaction);
+    const list = cardTransactionListDisplayInfo(transaction);
+
+    expect(details.primaryAmount).toBe('-$42.50');
+    expect(details.fiatAmount).toBe('');
+    expect(details.primaryAmount).toBe(list.fiatAmount);
+  });
+
+  it('shows the USD billing amount as primary and the merchant amount as secondary', () => {
+    const transaction = createTransaction({
+      billingAmount: { value: '11.95', currency: 'USD' },
+      originalAmount: { value: '61.35', currency: 'BRL' },
+    });
+
+    const details = cardTransactionMoneyDetailsDisplayInfo(transaction);
+    const list = cardTransactionListDisplayInfo(transaction);
+
+    expect(details.primaryAmount).toBe('-$11.95');
+    expect(details.fiatAmount).toBe('-R$61.35');
+    expect(details.primaryAmount).toBe(list.fiatAmount);
+  });
+
+  it('keeps the plus sign on a refund', () => {
+    const details = cardTransactionMoneyDetailsDisplayInfo(
+      createTransaction({
+        type: CardTransactionType.Refund,
+        isDebit: false,
+        billingAmount: { value: '5.00', currency: 'USD' },
+      }),
+    );
+
+    expect(details.primaryAmount).toBe('+$5.00');
+  });
+
+  it('falls back to the raw billing label when the billing value is not numeric', () => {
+    const details = cardTransactionMoneyDetailsDisplayInfo(
+      createTransaction({
+        billingAmount: { value: 'n/a', currency: 'USD' },
+      }),
+    );
+
+    expect(details.primaryAmount).toBe('-n/a USD');
+    expect(details.fiatAmount).toBe('');
   });
 });

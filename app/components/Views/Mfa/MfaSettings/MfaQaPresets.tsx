@@ -22,7 +22,7 @@ interface Preset {
 }
 
 const reason = (operation: string) => ({
-  operation: `qa.${operation}`,
+  operation: `qa.${operation}` as const,
   enrollDescription: `QA preset: ${operation}`,
   verifyDescription: `QA preset: ${operation}`,
 });
@@ -138,7 +138,7 @@ const MfaQaPresets = () => {
 
   return (
     <Box
-      twClassName="px-4 pt-4 gap-3"
+      className="gap-3 px-4 pt-4"
       testID={MfaSettingsSelectorsIDs.QA_PRESETS}
     >
       <Text variant={TextVariant.HeadingSm}>QA presets (non-production)</Text>

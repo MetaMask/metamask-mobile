@@ -8,10 +8,10 @@ import {
 } from 'react-native';
 import {
   Box,
-  FontWeight,
   HelpText,
   HelpTextSeverity,
   Text,
+  TextButton,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -41,6 +41,8 @@ export interface StepProps<Name extends MfaFlowStep['name']> {
 }
 
 interface StepLayoutProps {
+  /** Sends the taps on the error's link to the flow; only needed with `error`. */
+  onAction?: (action: MfaFlowAction) => void;
   title: string;
   description?: string;
   error?: MfaFlowErrorCode;
@@ -66,30 +68,33 @@ export const MfaShield = () => {
 export const StepError = ({
   code,
   method,
+  onAction,
 }: {
   code: MfaFlowErrorCode;
   method?: MfaMethod;
+  onAction: (action: MfaFlowAction) => void;
 }) => {
   const link = getErrorLink(code);
   return (
     <HelpText
       severity={HelpTextSeverity.Danger}
-      fontWeight={FontWeight.Medium}
+      accessibilityRole="alert"
       testID={MfaFlowSelectorsIDs.ERROR}
     >
       {getErrorMessage(code, method)}
       {link ? (
         <>
           {' '}
-          <Text
+          <TextButton
             variant={TextVariant.BodySm}
-            fontWeight={FontWeight.Medium}
-            color={TextColor.PrimaryDefault}
-            onPress={() => Linking.openURL(link)}
+            onPress={() => {
+              onAction({ type: 'errorCtaClicked', cta: 'learn_more' });
+              Linking.openURL(link).catch(() => undefined);
+            }}
             testID={MfaFlowSelectorsIDs.ERROR_LINK}
           >
             {strings('mfa.errors.learn_more')}
-          </Text>
+          </TextButton>
         </>
       ) : null}
     </HelpText>
@@ -114,15 +119,15 @@ export const StepHeader = ({
 }) => {
   const textAlign = isCentered ? 'text-center' : undefined;
   return (
-    <Box twClassName="gap-2">
-      <Text variant={TextVariant.HeadingLg} twClassName={textAlign}>
+    <Box className="gap-2">
+      <Text variant={TextVariant.HeadingLg} className={textAlign}>
         {title}
       </Text>
       {description ? (
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName={textAlign}
+          className={textAlign}
         >
           {description}
         </Text>
@@ -132,6 +137,7 @@ export const StepHeader = ({
 };
 
 const StepLayout = ({
+  onAction,
   title,
   description,
   error,
@@ -164,13 +170,12 @@ const StepLayout = ({
           isCentered={top !== undefined}
         />
         {children}
-        {error ? <StepError code={error} /> : null}
+        {error && onAction ? (
+          <StepError code={error} onAction={onAction} />
+        ) : null}
       </ScrollView>
       {footer ? (
-        <Box
-          twClassName="px-4 pt-4 gap-2"
-          style={{ paddingBottom: 8 + bottom }}
-        >
+        <Box className="gap-2 px-4 pt-4" style={{ paddingBottom: 8 + bottom }}>
           {footer}
         </Box>
       ) : null}

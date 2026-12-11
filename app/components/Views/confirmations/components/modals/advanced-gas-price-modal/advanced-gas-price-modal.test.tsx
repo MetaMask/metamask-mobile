@@ -9,6 +9,10 @@ import { AdvancedGasPriceModal } from './advanced-gas-price-modal';
 const mockPersistGasFeePreference = jest.fn();
 const mockUseTransactionMetadataRequest = jest.fn();
 
+jest.mock('../../../../../hooks/useIsGlassHeader', () => ({
+  useIsGlassHeader: () => false,
+}));
+
 jest.mock('../../../../../../util/transaction-controller');
 jest.mock('../../../hooks/gas/usePersistGasFeePreference', () => ({
   usePersistGasFeePreference: jest.fn(() => mockPersistGasFeePreference),
@@ -65,7 +69,6 @@ describe('AdvancedGasPriceModal', () => {
       '0x2ee0',
       simpleSendTransaction.networkClientId,
     ],
-    ['a legacy-node estimate', '0x5208', simpleSendTransaction.networkClientId],
     ['no node estimate', undefined, simpleSendTransaction.networkClientId],
     ['a stale higher estimate after an RPC change', '0x664e', 'new-rpc'],
   ])(

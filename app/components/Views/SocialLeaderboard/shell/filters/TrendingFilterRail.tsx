@@ -4,6 +4,7 @@ import {
   BoxJustifyContent,
   ButtonIcon,
   ButtonIconSize,
+  IconColor,
   IconName,
   IconSize,
 } from '@metamask/design-system-react-native';
@@ -68,7 +69,7 @@ const TrendingFilterRail: React.FC<TrendingFilterRailProps> = ({
     // leaves 8px, and the first post keeps its own 8px padding, for 16px total.
     <Box
       testID={TRENDING_FILTER_RAIL_TEST_ID}
-      twClassName="relative -mb-4 min-h-10"
+      className="relative -mb-4 min-h-10"
     >
       {children}
       <View pointerEvents="box-none" style={styles.fade}>
@@ -87,17 +88,22 @@ const TrendingFilterRail: React.FC<TrendingFilterRailProps> = ({
         <Box
           alignItems={BoxAlignItems.End}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="flex-1 pr-4"
+          className="flex-1 pr-4"
           pointerEvents="box-none"
         >
           <Box
             testID={`${testID}-disc`}
-            twClassName="rounded-full bg-default overflow-hidden"
+            className="overflow-hidden rounded-full bg-default"
           >
             <ButtonIcon
               iconName={IconName.Filter}
               size={ButtonIconSize.Lg}
-              iconProps={{ size: IconSize.Lg }}
+              iconProps={{
+                size: IconSize.Lg,
+                color: isFilterActive
+                  ? IconColor.IconInverse
+                  : IconColor.IconDefault,
+              }}
               onPress={
                 onOpenFilters
                   ? () => {
@@ -111,10 +117,10 @@ const TrendingFilterRail: React.FC<TrendingFilterRailProps> = ({
                 'social_leaderboard.shell.filters.title',
               )}
               accessibilityState={{ selected: isFilterActive }}
-              twClassName={
+              className={
                 isFilterActive
-                  ? 'rounded-full bg-primary-muted'
-                  : 'rounded-full bg-background-muted'
+                  ? 'rounded-full bg-icon-default'
+                  : 'rounded-full bg-muted'
               }
             />
           </Box>

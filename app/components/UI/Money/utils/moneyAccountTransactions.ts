@@ -4,9 +4,11 @@ import {
   CHAIN_IDS,
   TransactionMeta,
   TransactionType,
+  hasTransactionType,
 } from '@metamask/transaction-controller';
 import { CaipAssetType, Hex } from '@metamask/utils';
 import { UpdateTransactionPayAmountCall } from '../../../Views/confirmations/types/transactions';
+import { isMatchingPayToken } from '../../../Views/confirmations/utils/transaction-pay';
 import {
   MUSD_DECIMALS,
   MUSD_TOKEN_ADDRESS_BY_CHAIN,
@@ -17,9 +19,17 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
+import {
+  selectAccountOverrideAddressByTransactionId,
+  selectTransactionPaymentTokenByTransactionId,
+} from '../../../../selectors/transactionPayController';
+import Logger from '../../../../util/Logger';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
+import { updateAtomicBatchData } from '../../../../util/transaction-controller';
 import { calcTokenValue } from '../../../../util/transactions';
+import { decodeErc20Transfer } from '../../../../util/transactions/erc20-transfer';
+import { decodePaymentTokenAssetId } from '../../../../util/transactions/payment-token';
 
 const LENS_ABI = [
   'function previewDeposit(address depositAsset, uint256 depositAmount, address boringVault, address accountant) view returns (uint256 shares)',
@@ -28,6 +38,10 @@ const LENS_ABI = [
 export const TELLER_ABI = [
   'function deposit(address depositAsset, uint256 depositAmount, uint256 minimumMint, address referralAddress) payable returns (uint256 shares)',
   'function withdraw(address withdrawAsset, uint256 shareAmount, uint256 minimumAssets, address to) returns (uint256 assetsOut)',
+];
+
+const PREMIUM_TELLER_ABI = [
+  'function deposit((address depositAsset, uint256 depositAmount, uint256 minimumMint) params, address to, address referralAddress, (uint256 deadline, bytes signature) compliance) payable returns (uint256 shares)',
 ];
 
 const ACCOUNTANT_ABI = ['function getRate() view returns (uint256 rate)'];
@@ -51,6 +65,12 @@ export function applySlippage(value: bigint): bigint {
 }
 
 // -- Shared types ----------------------------------------------------------
+
+export interface MoneyAccountPremiumDepositAuthorization {
+  recipient: Hex;
+  signature: Hex;
+  deadline: number;
+}
 
 export interface MoneyAccountTxParams {
   params: {
@@ -115,7 +135,19 @@ function buildDepositData(
   musdAddress: string,
   amount: bigint,
   minimumMint: bigint,
+  premiumAuthorization?: MoneyAccountPremiumDepositAuthorization,
 ): Hex {
+  if (premiumAuthorization) {
+    const { recipient, deadline, signature } = premiumAuthorization;
+    const iface = new ethers.utils.Interface(PREMIUM_TELLER_ABI);
+    return iface.encodeFunctionData('deposit', [
+      [musdAddress, amount.toString(), minimumMint.toString()],
+      recipient,
+      AppConstants.ZERO_ADDRESS,
+      [deadline, signature],
+    ]) as Hex;
+  }
+
   const iface = new ethers.utils.Interface(TELLER_ABI);
   return iface.encodeFunctionData('deposit', [
     musdAddress,
@@ -165,7 +197,7 @@ export type MoneyAccountDepositBatchResult = MoneyAccountBatchResult<
  * 1. Calls `previewDeposit` on the lens contract to get expected vault shares.
  * 2. Applies a 0.2% slippage tolerance to derive `minimumMint`.
  * 3. Encodes ERC-20 `approve(boringVault, amount)` on the mUSD token.
- * 4. Encodes `deposit(mUSD, amount, minimumMint, 0x0)` on the teller contract.
+ * 4. Encodes the teller deposit, including the compliance signature for premium deposits.
  */
 export async function buildMoneyAccountDepositBatch({
   amount,
@@ -176,6 +208,7 @@ export async function buildMoneyAccountDepositBatch({
   lensAddress,
   provider,
   initialiseWithoutData = false,
+  premiumAuthorization,
 }: {
   amount: bigint;
   chainId: Hex;
@@ -185,6 +218,7 @@ export async function buildMoneyAccountDepositBatch({
   lensAddress: string;
   provider: ethers.providers.Provider;
   initialiseWithoutData?: boolean;
+  premiumAuthorization?: MoneyAccountPremiumDepositAuthorization;
 }): Promise<MoneyAccountDepositBatchResult> {
   const musdAddress = getMoneyAccountDepositAssetAddress(chainId);
 
@@ -208,7 +242,7 @@ export async function buildMoneyAccountDepositBatch({
     : buildApproveData(boringVault, amount);
   const depositData = initialiseWithoutData
     ? undefined
-    : buildDepositData(musdAddress, amount, minimumMint);
+    : buildDepositData(musdAddress, amount, minimumMint, premiumAuthorization);
 
   return {
     approveTx: {
@@ -284,6 +318,66 @@ export async function updateMoneyAccountDepositTokenAmount(
 }
 
 /**
+ * Same-chain mUSD is not quoted, so the withdrawn mUSD goes to the recipient.
+ * Other receive tokens are quoted from the money account, so it stays there.
+ */
+function getWithdrawTransferTarget(
+  transactionMeta: TransactionMeta,
+  recipient: Hex,
+  paymentToken?: { address: string; chainId: string },
+): Hex {
+  const { chainId, txParams } = transactionMeta;
+  const isDirect =
+    !paymentToken ||
+    isMatchingPayToken(paymentToken, {
+      address: getMoneyAccountDepositAssetAddress(chainId),
+      chainId,
+    });
+
+  return isDirect ? recipient : (txParams.from as Hex);
+}
+
+/**
+ * Re-points the mUSD transfer of a withdrawal when its receive token changes.
+ * Skips the zero-amount placeholder, since the amount commit sets its target.
+ */
+export function syncMoneyAccountWithdrawTransfer(
+  transactionMeta: TransactionMeta | undefined,
+  paymentToken: { address: string; chainId: string },
+): void {
+  if (
+    !transactionMeta ||
+    !hasTransactionType(transactionMeta, [TransactionType.moneyAccountWithdraw])
+  ) {
+    return;
+  }
+
+  const recipient = selectAccountOverrideAddressByTransactionId(
+    ReduxService.store.getState() as RootState,
+    transactionMeta.id,
+  );
+  const transfer = decodeErc20Transfer(
+    transactionMeta.nestedTransactions?.[1]?.data,
+    TransactionType.tokenMethodTransfer,
+  );
+
+  if (!recipient || !transfer || transfer.amount === '0') {
+    return;
+  }
+
+  updateAtomicBatchData({
+    transactionId: transactionMeta.id,
+    transactionIndex: 1,
+    transactionData: buildErc20TransferData(
+      getWithdrawTransferTarget(transactionMeta, recipient, paymentToken),
+      BigInt(transfer.amount),
+    ),
+  }).catch((error) => {
+    Logger.error(error, 'Failed to update Money Account withdraw transfer');
+  });
+}
+
+/**
  * Returns the per-nested-call data updates required when the user changes
  * the withdrawal amount on a Money Account withdraw confirmation.
  *
@@ -298,7 +392,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
+  const recipient =
+    recipientOverride ??
+    selectSelectedAccountGroupEvmInternalAccount(state)?.address;
   if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const chainIdHex = transactionMeta.chainId as Hex;
@@ -311,7 +407,7 @@ export async function updateMoneyAccountWithdrawTokenAmount(
       .toFixed(0),
   );
 
-  const { withdrawTx, transferTx } = await buildMoneyAccountWithdrawBatch({
+  const { withdrawTx } = await buildMoneyAccountWithdrawBatch({
     amount,
     chainId: chainIdHex,
     tellerAddress: vaultConfig.tellerAddress as Hex,
@@ -322,8 +418,19 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   });
 
   const withdrawData = withdrawTx.params.data;
-  const transferData = transferTx.params.data;
-  if (!withdrawData || !transferData) return [];
+  if (!withdrawData) return [];
+
+  // Read after the rate await, since the receive token can change meanwhile.
+  const paymentToken = decodePaymentTokenAssetId(
+    selectTransactionPaymentTokenByTransactionId(
+      ReduxService.store.getState() as RootState,
+      transactionMeta.id,
+    ),
+  );
+  const transferData = buildErc20TransferData(
+    getWithdrawTransferTarget(transactionMeta, recipient as Hex, paymentToken),
+    amount,
+  );
 
   return [
     { nestedTransactionIndex: 0, transactionData: withdrawData },
@@ -375,8 +482,8 @@ export async function getMoneyAccountDepositTransactionsData(
  * @param chainId - Chain ID in hex
  * @param amountHuman - Human-readable withdrawal amount (e.g. "10.5")
  * @param recipientOverride - Optional EVM address to receive the withdrawn USDC.
- * When omitted, defaults to the currently selected EVM account.
- * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config or provider is unavailable
+ * When omitted, defaults to the EVM account in the selected account group.
+ * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config, the money account, the recipient or the provider is unavailable
  */
 export async function getMoneyAccountWithdrawTransactionsData(
   chainId: Hex,
@@ -386,8 +493,10 @@ export async function getMoneyAccountWithdrawTransactionsData(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
-  if (!vaultConfig || !primaryMoneyAccount?.address) return [];
+  const recipient =
+    recipientOverride ??
+    selectSelectedAccountGroupEvmInternalAccount(state)?.address;
+  if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const provider = getProviderByChainId(chainId);
   if (!provider) return [];
@@ -469,7 +578,7 @@ export type MoneyAccountWithdrawBatchResult = MoneyAccountBatchResult<
  * 1. Calls `getRate` on the accountant contract to get the current vault rate.
  * 2. Converts the asset amount to vault shares.
  * 3. Encodes `withdraw(mUSD, shareAmount, minimumAssets, moneyAccountAddress)` on the teller contract — USDC lands on the money account.
- * 4. Encodes `transfer(recipient, amount)` on the USDC contract — moves the exact requested USDC from the money account to the user's selected EVM account.
+ * 4. Encodes `transfer(recipient, amount)` on the USDC contract — moves the exact requested USDC from the money account to `recipient`.
  *
  * When `amount === 0n` the rate fetch is skipped: the caller is encoding a
  * placeholder batch that MM Pay will re-encode via
@@ -490,7 +599,7 @@ export async function buildMoneyAccountWithdrawBatch({
   accountantAddress: Hex;
   /** Address of the money account — vault sends USDC here first. */
   moneyAccountAddress: Hex;
-  /** Address of the user's selected EVM account — receives the USDC transfer. */
+  /** Receives the USDC transfer. */
   recipient: Hex;
   provider: ethers.providers.Provider;
 }): Promise<MoneyAccountWithdrawBatchResult> {

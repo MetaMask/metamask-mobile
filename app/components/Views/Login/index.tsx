@@ -12,16 +12,18 @@ import {
   Platform,
   TextInput,
 } from 'react-native';
+import performance from 'react-native-performance';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
   BoxFlexDirection,
   TextField,
   ButtonSize,
+  HelpText,
+  HelpTextSeverity,
 } from '@metamask/design-system-react-native';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { ThemeContext } from '../../../util/theme';
-import { TextVariant as DSTextVariant } from '../../../component-library/components/Texts/Text';
 import {
   KeyboardController,
   AndroidSoftInputModes,
@@ -55,9 +57,6 @@ import {
   TraceOperation,
   endTrace,
 } from '../../../util/trace';
-import HelpText, {
-  HelpTextSeverity,
-} from '../../../component-library/components/Form/HelpText';
 import {
   JSON_PARSE_ERROR_UNEXPECTED_TOKEN,
   VAULT_ERROR,
@@ -100,6 +99,7 @@ import {
   type UnlockTraceTokens,
 } from '../../../core/Performance/unlockTraces';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
+import { checkForDeeplink } from '../../../actions/user';
 import {
   getLoginUnlockFailureErrorType,
   trackAppUnlocked,
@@ -124,7 +124,8 @@ const canDecryptVaultBackup = async (
 };
 
 interface LoginRouteParams {
-  locked: boolean;
+  locked?: boolean;
+  resumeOverlay?: boolean;
 }
 
 interface LoginProps {
@@ -169,7 +170,21 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
   } = useAuthentication();
   const { capabilities } = useAuthCapabilities();
   const isLocked = Boolean(route.params?.locked);
+  const resumeOverlay = Boolean(route.params?.resumeOverlay);
   const loginPerformanceTags = useRef(getLoginPerformanceTags(isLocked));
+
+  const dismissResumeOverlay = useCallback(() => {
+    navigation.goBack();
+    ReduxService.store.dispatch(checkForDeeplink());
+  }, [navigation]);
+
+  // Disable gesture on resumeOverlay to prevent the user from swiping back to the previous screen
+  useEffect(() => {
+    if (!resumeOverlay) {
+      return;
+    }
+    navigation.setOptions({ gestureEnabled: false });
+  }, [navigation, resumeOverlay]);
 
   useEffect(() => {
     trace({
@@ -188,6 +203,10 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        // Disable back gesture on resumeOverlay to prevent the user from pressing back on Android to reveal the previous screen
+        if (resumeOverlay) {
+          return true;
+        }
         void lockApp({ reset: false });
         return false;
       },
@@ -196,7 +215,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
     return () => {
       subscription.remove();
     };
-  }, [lockApp]);
+  }, [lockApp, resumeOverlay]);
 
   useEffect(() => {
     if (Platform.OS === 'android' && !hasTestOverrides) {
@@ -358,6 +377,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
     setLoading(true);
     setError(null);
 
+    const handBackAt = performance.now();
     const unlockTraceTokens: UnlockTraceTokens = startUnlockTraces({
       appStartType: loginPerformanceTags.current.app_start_type,
     });
@@ -380,7 +400,14 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
               skipCache: false,
               captureSentryError: true,
             });
-          await unlockWallet({ password });
+          await unlockWallet(
+            resumeOverlay
+              ? { password, handBackAt, navigationBehavior: 'preserve' }
+              : { password, handBackAt },
+          );
+          if (resumeOverlay) {
+            dismissResumeOverlay();
+          }
           lastSubmittedPasswordRef.current = '';
           if (isSeedlessPasswordOutdated) {
             const authData = await getAuthType();
@@ -415,6 +442,8 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
   }, [
     password,
     loading,
+    resumeOverlay,
+    dismissResumeOverlay,
     handleLoginError,
     unlockWallet,
     getAuthType,
@@ -448,7 +477,12 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
           tags: loginPerformanceTags.current,
         },
         async () => {
-          await unlockWallet();
+          await unlockWallet(
+            resumeOverlay ? { navigationBehavior: 'preserve' } : undefined,
+          );
+          if (resumeOverlay) {
+            dismissResumeOverlay();
+          }
         },
       );
       trackAppUnlocked({
@@ -460,7 +494,14 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
       await handleLoginError(loginerror as Error, UNLOCK_TYPE.BIOMETRIC);
     }
     setLoading(false);
-  }, [unlockWallet, loading, handleLoginError, saveOnboardingEvent]);
+  }, [
+    unlockWallet,
+    loading,
+    resumeOverlay,
+    dismissResumeOverlay,
+    handleLoginError,
+    saveOnboardingEvent,
+  ]);
 
   const toggleWarningModal = async () => {
     if (isProcessingForgotPassword.current) {
@@ -616,6 +657,9 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
             }
             isError={!!error}
             isDisabled={loading}
+            // The muted fill is translucent and blends into the light-mode cream canvas, so use an opaque fill there
+            className={themeAppearance === 'dark' ? undefined : 'bg-default'}
+            testID={LoginViewSelectors.PASSWORD_FIELD}
             inputProps={{
               testID: LoginViewSelectors.PASSWORD_INPUT,
               accessibilityLabel: LoginViewSelectors.PASSWORD_INPUT,
@@ -628,8 +672,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
           />
           {!!error && (
             <HelpText
-              severity={HelpTextSeverity.Error}
-              variant={DSTextVariant.BodyMD}
+              severity={HelpTextSeverity.Danger}
               testID={LoginViewSelectors.PASSWORD_ERROR}
             >
               {error}
@@ -637,7 +680,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
           )}
         </Box>
         <FooterGlass
-          twClassName="px-0"
+          className="px-0"
           primaryButtonProps={{
             children: strings('login.unlock_button'),
             size: ctaSize,

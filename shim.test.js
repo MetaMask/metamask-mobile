@@ -86,6 +86,7 @@ describe('E2E network shim', () => {
     fetch: global.fetch,
     XMLHttpRequest: global.XMLHttpRequest,
     WebSocket: global.WebSocket,
+    MessageEvent: global.MessageEvent,
   };
 
   let underlyingFetch;
@@ -226,6 +227,34 @@ describe('E2E network shim', () => {
     });
   });
 
+  it('defines the MessageEvent getters required by post-message-stream', () => {
+    global.MessageEvent = undefined;
+    loadShim();
+
+    const sourceDescriptor = Object.getOwnPropertyDescriptor(
+      global.MessageEvent.prototype,
+      'source',
+    );
+    const originDescriptor = Object.getOwnPropertyDescriptor(
+      global.MessageEvent.prototype,
+      'origin',
+    );
+    const portsDescriptor = Object.getOwnPropertyDescriptor(
+      global.MessageEvent.prototype,
+      'ports',
+    );
+    const source = {};
+    const ports = [{}];
+    const event = new global.MessageEvent('message', { source, ports });
+
+    expect(sourceDescriptor?.get).toEqual(expect.any(Function));
+    expect(originDescriptor?.get).toEqual(expect.any(Function));
+    expect(portsDescriptor?.get).toEqual(expect.any(Function));
+    expect(event.source).toBe(source);
+    expect(event.origin).toBe('');
+    expect(event.ports).toBe(ports);
+  });
+
   it('routes fetch through the mock server proxy', async () => {
     loadShim();
     answerHealthCheck({ ok: true });
@@ -236,6 +265,54 @@ describe('E2E network shim', () => {
       proxied('https://example.com/a'),
       undefined,
     );
+  });
+
+  it('fetches data URLs directly on iOS', async () => {
+    loadShim({ platform: 'ios' });
+    answerHealthCheck({ ok: true });
+    await flushPromises();
+
+    const dataUrl = 'data:application/octet-stream;base64,Zm9v';
+    await global.fetch(dataUrl).catch(() => undefined);
+
+    expect(underlyingFetch).toHaveBeenCalledWith(dataUrl, undefined);
+    expect(underlyingFetch).not.toHaveBeenCalledWith(
+      proxied(dataUrl),
+      undefined,
+    );
+  });
+
+  it('routes data URLs through the mock server on Android', async () => {
+    loadShim({ platform: 'android' });
+    answerHealthCheck({ ok: true });
+    await flushPromises();
+
+    const dataUrl = 'data:application/octet-stream;base64,Zm9v';
+    await global.fetch(dataUrl).catch(() => undefined);
+
+    expect(underlyingFetch).toHaveBeenCalledWith(proxied(dataUrl), undefined);
+    expect(underlyingFetch).not.toHaveBeenCalledWith(dataUrl, undefined);
+  });
+
+  it('still routes unmatched WebSocket URLs through the mock proxy', async () => {
+    const opened = [];
+    global.WebSocket = function MockWebSocket(url, protocols) {
+      opened.push({ url, protocols });
+    };
+    loadShim();
+    answerHealthCheck({ ok: true });
+    await flushPromises();
+
+    const wsUrl = 'wss://example.com/socket';
+    // eslint-disable-next-line no-new
+    new global.WebSocket(wsUrl);
+
+    expect(opened).toEqual([
+      {
+        url: `ws://localhost:8000/proxy-ws?url=${encodeURIComponent(wsUrl)}`,
+        protocols: undefined,
+      },
+    ]);
   });
 
   it('rejects when the proxied fetch fails, without retrying the original URL directly', async () => {

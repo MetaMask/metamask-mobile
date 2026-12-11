@@ -1,4 +1,8 @@
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import {
+  useNavigation,
+  useFocusEffect,
+  type NavigationProp,
+} from '@react-navigation/native';
 import React, {
   useCallback,
   useEffect,
@@ -31,6 +35,7 @@ import { useParams } from '../../../util/navigation/navUtils';
 import {
   ActionListItem,
   FontWeight,
+  IconColor,
   IconName,
   Tag,
   TagSeverity,
@@ -77,15 +82,23 @@ import {
 } from '../../UI/Bridge/hooks/useSwapBridgeNavigation';
 import { selectPerpsEnabledFlag } from '../../UI/Perps';
 import { selectPerpsProModeEnabledFlag } from '../../UI/Perps/selectors/featureFlags';
-import {
-  toPerpsNavigatorScreenParams,
-  useGetPerpsHomeNavigationTarget,
-} from '../../UI/Perps/utils/perpsModeSwitch';
+import { usePerpsHeaderEntryNavigation } from '../../UI/Perps/hooks/usePerpsHeaderEntryNavigation';
+import { toPerpsNavigatorScreenParams } from '../../UI/Perps/utils/perpsModeSwitch';
 import { openPerpsModeSelection } from '../../UI/Perps/utils/openPerpsModeSelection';
 import { hasCompletedPerpsModeSelection } from '../../UI/Perps/utils/perpsModeSelectionStorage';
-import { selectPredictEnabledFlag } from '../../UI/Predict';
-import { PredictEventValues } from '../../UI/Predict/constants/eventNames';
+import {
+  PredictEventValues,
+  selectPredictAvailability,
+  usePredictEntryActions,
+} from '../../UI/PredictNext';
 import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
+import CollectiblesMenuIcon from '../../../images/collectibles-menu.svg';
+import { collectiblesTestIds } from '../../UI/Collectibles/Collectibles.testIds';
+import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '../../UI/Collectibles/routeNames';
 
 import BottomShape from './components/BottomShape';
 import OverlayWithHole from './components/OverlayWithHole';
@@ -151,7 +164,7 @@ export interface TradeWalletActionsParams {
 }
 
 function TradeWalletActions() {
-  const { navigate } = useNavigation();
+  const { navigate } = useNavigation<NavigationProp<CollectiblesParamList>>();
   const {
     onDismiss,
     buttonLayout,
@@ -300,9 +313,11 @@ function TradeWalletActions() {
   const canSignTransactions = useSelector(selectCanSignTransactions);
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isPerpsProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
-  const isPredictEnabled = useSelector(selectPredictEnabledFlag);
+  const isPredictEnabled = useSelector(selectPredictAvailability);
+  const { openPredict } = usePredictEntryActions();
+  const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
 
-  const getPerpsHomeNavigationTarget = useGetPerpsHomeNavigationTarget();
+  const { getTarget } = usePerpsHeaderEntryNavigation();
 
   const { goToSwaps: goToSwapsBase } = useSwapBridgeNavigation({
     location: SwapBridgeNavigationLocation.MainView,
@@ -330,7 +345,9 @@ function TradeWalletActions() {
       // Defer navigation until RootModalFlow is fully dismissed so screens
       // on MainNavigator (e.g. StakeModals) are not opened underneath it.
       requestAnimationFrame(() => {
-        callback();
+        // Perps navigation is async. The menu has already closed, so the
+        // result is intentionally not awaited.
+        void callback();
       });
     }
   }, [dismissRootModalFlow]);
@@ -389,10 +406,7 @@ function TradeWalletActions() {
       if (isFirstTimePerpsUser) {
         navigate(Routes.PERPS.TUTORIAL);
       } else {
-        navigate(
-          Routes.PERPS.ROOT,
-          toPerpsNavigatorScreenParams(getPerpsHomeNavigationTarget()),
-        );
+        navigate(Routes.PERPS.ROOT, toPerpsNavigatorScreenParams(getTarget()));
       }
     };
     handleNavigateBack();
@@ -402,20 +416,22 @@ function TradeWalletActions() {
     navigation,
     isFirstTimePerpsUser,
     isPerpsProModeEnabled,
-    getPerpsHomeNavigationTarget,
+    getTarget,
   ]);
 
   const onPredict = useCallback(() => {
     postCallback.current = () => {
-      navigate(Routes.PREDICT.ROOT, {
-        screen: Routes.PREDICT.MARKET_LIST,
-        params: {
-          entryPoint: PredictEventValues.ENTRY_POINT.MAIN_TRADE_BUTTON,
-        },
+      openPredict({
+        type: 'home',
+        entryPoint: PredictEventValues.ENTRY_POINT.MAIN_TRADE_BUTTON,
       });
     };
     handleNavigateBack();
-  }, [handleNavigateBack, navigate]);
+  }, [handleNavigateBack, openPredict]);
+
+  const onCollectibles = useCallback(() => {
+    onActionSelected(() => navigate(collectiblesRoutes.root));
+  }, [onActionSelected, navigate]);
 
   useFocusEffect(
     useCallback(() => {
@@ -484,6 +500,21 @@ function TradeWalletActions() {
           onPress={onPerps}
           testID={WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON}
           isDisabled={!canSignTransactions}
+        />
+      )}
+      {isCollectiblesEnabled && (
+        <ActionListItem
+          label={strings('collectibles.title')}
+          description={strings('collectibles.trade_menu.description')}
+          startAccessory={
+            <CollectiblesMenuIcon
+              name="collectibles-menu"
+              fill="currentColor"
+              style={tw.style(IconColor.IconDefault, 'h-5 w-5')}
+            />
+          }
+          onPress={onCollectibles}
+          testID={collectiblesTestIds.tradeMenuItem}
         />
       )}
       {isPredictEnabled && (

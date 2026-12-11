@@ -34,6 +34,7 @@ import FilterBar, {
   FilterButton,
 } from '../../../Trending/components/FilterBar/FilterBar';
 import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
+import { filterRiskyTokens } from '../../../../Views/TrendingView/feeds/tokens/useTokensFeed';
 import { BridgeTrendingTokensSectionTestIds } from './BridgeTrendingTokensSection.testIds';
 
 const TOKEN_CHUNK_SIZE = 12;
@@ -81,11 +82,12 @@ const BridgeTrendingTokensSection = ({
   });
 
   const trendingTokens = useMemo(() => {
-    if (results.length === 0 || !selectedPriceChangeOption) {
-      return results;
+    const filteredTokens = filterRiskyTokens(results);
+    if (filteredTokens.length === 0 || !selectedPriceChangeOption) {
+      return filteredTokens;
     }
     return sortTrendingTokens(
-      results,
+      filteredTokens,
       selectedPriceChangeOption,
       priceChangeSortDirection,
       selectedTimeOption,
@@ -143,17 +145,17 @@ const BridgeTrendingTokensSection = ({
   return (
     <>
       <Box
-        twClassName="mt-4 px-4 pb-4"
+        className="mt-4 px-4 pb-4"
         testID={BridgeTrendingTokensSectionTestIds.SECTION}
       >
         <Text
           variant={TextVariant.HeadingMd}
           fontWeight={FontWeight.Bold}
-          twClassName="mt-1 mb-3"
+          className="mb-3 mt-1"
         >
           {strings('trending.trending_tokens')}
         </Text>
-        <Box twClassName="-mx-4 mb-3">
+        <Box className="-mx-4 mb-3">
           <FilterBar
             priceChangeButtonText={priceChangeButtonText}
             onPriceChangePress={() => setActiveBottomSheet('price_change')}

@@ -1,50 +1,146 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type RouteProp,
+  StackActions,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import { toHex } from '@metamask/controller-utils';
+import type {
+  AppNavigationProp,
+  RootStackParamList,
+} from '../../../../../core/NavigationService/types';
 import Logger from '../../../../../util/Logger';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { selectGeolocationStatus } from '../../../../../selectors/geolocationController';
+import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { useMoneyAccountDeposit } from '../../hooks/useMoneyAccount';
-import { useMoneyOnboardingNavigation } from '../../hooks/useMoneyNavigation';
-import { selectIsMoneyAccountGeoEligible } from '../../selectors/eligibility';
+import useMoneyToasts from '../../hooks/useMoneyToasts';
+import { selectMoneyEntryContext } from '../../selectors/entry';
+import { selectHighestBalanceAaveTokenMeetingDepositMinimum } from '../../selectors/aaveOutputTokenEligibility';
 import { selectMoneyEnableMoneyAccountFlag } from '../../selectors/featureFlags';
-import { MoneyPostOnboardingRedirectType } from '../../types/navigation';
+import {
+  MoneyDepositTokenType,
+  MoneyPostOnboardingRedirectType,
+  type MoneyPreferredPaymentToken,
+} from '../../types/navigation';
+import { getMoneyEntryDecision } from '../../navigation/moneyEntryDecision';
 import { isUserRejectedError } from '../../../../../util/errorHandling/isUserRejectedError';
+
+type MoneyDepositDeeplinkRouteProp = RouteProp<
+  RootStackParamList,
+  'MoneyDepositDeeplink'
+>;
+
+export const MONEY_DEPOSIT_DEEPLINK_READINESS_TIMEOUT_MS = 10000;
 
 const MoneyDepositDeeplinkBridge = () => {
   const navigation = useNavigation<AppNavigationProp>();
+  const route = useRoute<MoneyDepositDeeplinkRouteProp>();
+  const tokenType = route.params?.tokenType;
   const isMoneyAccountFeatureEnabled = useSelector(
     selectMoneyEnableMoneyAccountFlag,
   );
-  const isMoneyAccountGeoEligible = useSelector(
-    selectIsMoneyAccountGeoEligible,
-  );
   const geolocationStatus = useSelector(selectGeolocationStatus);
+  const highestBalanceAaveTokenMeetingDepositMinimum = useSelector(
+    selectHighestBalanceAaveTokenMeetingDepositMinimum,
+  );
+
+  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+
   const { initiateDeposit } = useMoneyAccountDeposit();
-  const { isOnboardingRedirectNeeded } = useMoneyOnboardingNavigation();
+  const { showToast, MoneyToastOptions } = useMoneyToasts();
+  const entryContext = useSelector(selectMoneyEntryContext);
   const hasHandledRequest = useRef(false);
+  const [hasTimedOut, setHasTimedOut] = useState(false);
+
+  const hasMoneyAccount = Boolean(primaryMoneyAccount?.address);
 
   const isGeolocationLoading =
     geolocationStatus === undefined ||
     geolocationStatus === 'idle' ||
     geolocationStatus === 'loading';
 
+  const preferredPaymentToken = useMemo<
+    MoneyPreferredPaymentToken | undefined
+  >(() => {
+    if (
+      tokenType !== MoneyDepositTokenType.ATOKEN ||
+      !highestBalanceAaveTokenMeetingDepositMinimum?.address ||
+      !highestBalanceAaveTokenMeetingDepositMinimum.chainId
+    ) {
+      return undefined;
+    }
+
+    return {
+      address: toHex(highestBalanceAaveTokenMeetingDepositMinimum.address),
+      chainId: toHex(highestBalanceAaveTokenMeetingDepositMinimum.chainId),
+    };
+  }, [highestBalanceAaveTokenMeetingDepositMinimum, tokenType]);
+
   const navigateToGeoBlockSheet = useCallback(() => {
-    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
-    });
+    navigation.dispatch((state) => ({
+      ...StackActions.replace(Routes.MONEY.MODALS.ROOT, {
+        screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
+      }),
+      target: state.key,
+    }));
   }, [navigation]);
 
-  useEffect(() => {
-    if (hasHandledRequest.current || isGeolocationLoading) {
+  const closeBridgeWithFailure = useCallback(() => {
+    const state = navigation.getState();
+    // Once the confirmation has replaced this route, the deposit hook has
+    // already rolled back and reported the failure.
+    if (!state?.routes.some(({ key }) => key === route.key)) {
       return;
     }
 
-    hasHandledRequest.current = true;
+    navigation.dispatch({
+      ...StackActions.pop(),
+      source: route.key,
+      target: state.key,
+    });
+    showToast(MoneyToastOptions.deposit.failed({ intent: 'addMusd' }));
+  }, [MoneyToastOptions.deposit, navigation, route.key, showToast]);
+
+  useEffect(() => {
+    const timeout = setTimeout(
+      () => setHasTimedOut(true),
+      MONEY_DEPOSIT_DEEPLINK_READINESS_TIMEOUT_MS,
+    );
+
+    return () => clearTimeout(timeout);
+  }, []);
+
+  useEffect(() => {
+    if (hasHandledRequest.current) {
+      return;
+    }
+
+    if (hasTimedOut) {
+      hasHandledRequest.current = true;
+      Logger.error(new Error('Deposit deeplink readiness timed out'), {
+        tags: { feature: 'money' },
+        context: {
+          name: 'money_deposit_deeplink_bridge',
+          data: {
+            geolocationStatus: geolocationStatus ?? 'unset',
+            hasMoneyAccount,
+          },
+        },
+      });
+      closeBridgeWithFailure();
+      return;
+    }
+
+    if (isGeolocationLoading) {
+      return;
+    }
 
     if (!isMoneyAccountFeatureEnabled) {
+      hasHandledRequest.current = true;
       Logger.log(
         '[MoneyDepositDeeplinkBridge] Deposit blocked: Money account feature disabled',
       );
@@ -58,7 +154,10 @@ const MoneyDepositDeeplinkBridge = () => {
       return;
     }
 
-    if (!isMoneyAccountGeoEligible) {
+    const decision = getMoneyEntryDecision('deposit', entryContext);
+
+    if (decision.destination === 'geoBlockSheet') {
+      hasHandledRequest.current = true;
       Logger.log(
         '[MoneyDepositDeeplinkBridge] Deposit blocked: user is geo-ineligible',
       );
@@ -66,11 +165,13 @@ const MoneyDepositDeeplinkBridge = () => {
       return;
     }
 
-    if (isOnboardingRedirectNeeded) {
+    if (decision.destination === 'splash') {
+      hasHandledRequest.current = true;
       navigation.dispatch((state) => ({
-        ...StackActions.replace(Routes.MONEY.ONBOARDING, {
+        ...StackActions.replace(Routes.MONEY.SPLASH, {
           postOnboardingRedirect: {
             type: MoneyPostOnboardingRedirectType.DEPOSIT,
+            ...(preferredPaymentToken ? { preferredPaymentToken } : {}),
           },
         }),
         target: state.key,
@@ -78,9 +179,18 @@ const MoneyDepositDeeplinkBridge = () => {
       return;
     }
 
+    if (!hasMoneyAccount) {
+      return;
+    }
+
+    hasHandledRequest.current = true;
+
     const startDeposit = async () => {
       try {
-        await initiateDeposit({ replaceConfirmation: true });
+        await initiateDeposit({
+          ...(preferredPaymentToken ? { preferredPaymentToken } : {}),
+          replaceConfirmation: true,
+        });
       } catch (error) {
         if (
           isUserRejectedError(
@@ -94,7 +204,7 @@ const MoneyDepositDeeplinkBridge = () => {
           error as Error,
           '[MoneyDepositDeeplinkBridge] Failed to initiate deposit',
         );
-        navigation.navigate(Routes.WALLET.HOME);
+        closeBridgeWithFailure();
       }
     };
 
@@ -106,12 +216,16 @@ const MoneyDepositDeeplinkBridge = () => {
     });
   }, [
     isMoneyAccountFeatureEnabled,
-    isMoneyAccountGeoEligible,
+    entryContext,
     isGeolocationLoading,
+    hasMoneyAccount,
+    hasTimedOut,
+    geolocationStatus,
+    closeBridgeWithFailure,
     initiateDeposit,
     navigateToGeoBlockSheet,
     navigation,
-    isOnboardingRedirectNeeded,
+    preferredPaymentToken,
   ]);
 
   return null;

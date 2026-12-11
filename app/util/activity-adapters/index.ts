@@ -9,13 +9,21 @@ export type {
   ActivityKind,
   PerpsOrderKind,
   PredictSettlementExtras,
+  PredictTradeExtras,
   Status,
   TokenAmount,
 } from './types';
 export {
   KALSHI_VENUE_CHAIN_ID,
+  PERPS_ACTIVITY_KINDS,
+  PERPS_FUNDING_KINDS,
+  PERPS_FUNDS_KINDS,
   PERPS_ORDER_KINDS,
+  PERPS_TRADE_KINDS,
+  isPerpsActivityKind,
   isPerpsOrderKind,
+  isNftAssetType,
+  isNftToken,
 } from './types';
 export { isNftTransferType, isSpendingCapUnlimited } from './adapters/helpers';
 export {
@@ -27,11 +35,11 @@ export {
 export {
   classifyKeyringStakingActivity,
   classifyPooledStakingActivity,
-} from './adapters/staking-activity';
+} from './adapters/earn/staking-activity';
 export {
   getPerpsActivityMappingIds,
   mapPerpsTransaction,
-} from './adapters/perps-transaction';
+} from './adapters/perps/perps-transaction';
 export { mapRampOrder } from './adapters/ramp-order';
 export { mapRampsOrder } from './adapters/ramps-order';
 export {

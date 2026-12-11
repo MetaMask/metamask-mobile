@@ -1,52 +1,26 @@
 import Routes from '../../../../constants/navigation/Routes';
-import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
-import { analytics } from '../../../../util/analytics/analytics';
-import { MetaMetricsEvents } from '../../../Analytics/MetaMetrics.events';
 import NavigationService from '../../../NavigationService';
 import ReactQueryService from '../../../ReactQueryService';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
-import { SocialLeaderboardEventProperties } from '../../../../components/Views/SocialLeaderboard/analytics/socialLeaderboardEvents';
 import {
   getFollowTradingHomeRoute,
   isSocialV1Treatment,
+  popToSocialTab,
 } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
-import { ensureSocialTermsAccepted } from '../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
+import {
+  parseSocialNotificationDeeplinkParams,
+  trackSocialNotificationClick,
+} from './socialNotificationDeeplink';
+import { openSharedPositionOnProfile } from './socialPositionSheetDeeplink';
+import { openSocialTraderPreviewIfNotJoined } from '../../../../components/Views/SocialLeaderboard/TraderPreviewSheet/openSocialTraderPreview';
 
 interface HandleSocialTraderPositionUrlParams {
   actionPath: string;
 }
 
-interface SocialTraderPositionNavigationParams {
-  positionId?: string;
-  traderId?: string;
-  deduplicationId?: string;
-  notificationSubtype?: string;
-  notificationTemplateVariant?: string;
-}
-
-const parseSocialTraderPositionNavigationParams = (
-  actionPath: string,
-): SocialTraderPositionNavigationParams => {
-  const urlParams = new URLSearchParams(
-    actionPath.includes('?') ? actionPath.split('?')[1] : '',
-  );
-
-  return {
-    positionId: urlParams.get('positionId')?.trim() || undefined,
-    traderId: urlParams.get('traderId')?.trim() || undefined,
-    deduplicationId: urlParams.get('deduplication_id')?.trim() || undefined,
-    notificationSubtype:
-      urlParams.get('notification_subtype')?.trim() || undefined,
-    notificationTemplateVariant:
-      urlParams.get('notification_template_variant')?.trim() || undefined,
-  };
-};
-
 const navigateToFallback = () => {
-  if (
-    isSocialV1Treatment() &&
-    !ensureSocialTermsAccepted(NavigationService.navigation.navigate)
-  ) {
+  if (isSocialV1Treatment()) {
+    popToSocialTab(NavigationService.navigation);
     return;
   }
   NavigationService.navigation.navigate(
@@ -64,7 +38,9 @@ const logPositionQueryInvalidationError = (invalidationError: unknown) => {
 };
 
 /**
- * Handles notification-approved TraderPosition deeplinks.
+ * Handles TraderPosition deeplinks. On Social V1, a shared link opens the
+ * position sheet on the trader's profile; a notification still opens the
+ * position screen.
  *
  * Supported URL formats:
  * - https://link.metamask.io/social/profile/position?positionId=<positionId>&traderId=<traderId>&deduplication_id=<deduplicationId>&notification_subtype=<notificationSubtype>&notification_template_variant=<variant>
@@ -85,7 +61,7 @@ export const handleSocialTraderPositionUrl = ({
       deduplicationId,
       notificationSubtype,
       notificationTemplateVariant,
-    } = parseSocialTraderPositionNavigationParams(actionPath);
+    } = parseSocialNotificationDeeplinkParams(actionPath);
     DevLogger.log(
       '[handleSocialTraderPositionUrl] Parsed navigation parameters:',
       {
@@ -120,29 +96,30 @@ export const handleSocialTraderPositionUrl = ({
       })
       .catch(logPositionQueryInvalidationError);
 
-    if (notificationSubtype !== undefined) {
-      const event = AnalyticsEventBuilder.createEventBuilder(
-        MetaMetricsEvents.SOCIAL_FOLLOW_TRADING_NOTIFICATION_CLICKED,
-      )
-        .addProperties({
-          [SocialLeaderboardEventProperties.NOTIFICATION_SUBTYPE]:
-            notificationSubtype,
-          ...(notificationTemplateVariant !== undefined && {
-            [SocialLeaderboardEventProperties.NOTIFICATION_TEMPLATE_VARIANT]:
-              notificationTemplateVariant,
-          }),
-        })
-        .build();
-      analytics.trackEvent(event);
-    }
+    trackSocialNotificationClick({
+      notificationSubtype,
+      notificationTemplateVariant,
+      deduplicationId,
+    });
 
     const openedFromNotification = notificationSubtype !== undefined;
 
     const isV1Treatment = isSocialV1Treatment();
+    // A shared link from someone who has not joined Social previews the
+    // trader first. A notification only reaches Social members.
     if (
       isV1Treatment &&
-      !ensureSocialTermsAccepted(NavigationService.navigation.navigate)
+      !openedFromNotification &&
+      openSocialTraderPreviewIfNotJoined(NavigationService.navigation, {
+        kind: 'position',
+        traderId,
+        positionId,
+      })
     ) {
+      return;
+    }
+    if (isV1Treatment && !openedFromNotification) {
+      openSharedPositionOnProfile(positionId, traderId);
       return;
     }
     NavigationService.navigation.navigate(Routes.SOCIAL.POSITION, {

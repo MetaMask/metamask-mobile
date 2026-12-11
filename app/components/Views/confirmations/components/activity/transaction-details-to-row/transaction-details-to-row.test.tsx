@@ -97,6 +97,21 @@ describe('TransactionDetailsToRow', () => {
     expect(getByText(RECIPIENT_MOCK)).toBeDefined();
   });
 
+  it('renders nothing for a moneyAccountWithdraw whose transfer pays the money account', () => {
+    parseStandardTokenTransactionDataMock.mockReturnValue({
+      args: { _to: '0xSENDER' },
+    } as unknown as ReturnType<typeof parseStandardTokenTransactionData>);
+
+    useTransactionDetailsMock.mockReturnValue({
+      transactionMeta: createTransactionMeta(
+        TransactionType.moneyAccountWithdraw,
+      ),
+    });
+
+    const { toJSON } = render();
+    expect(toJSON()).toBeNull();
+  });
+
   it('renders "Account 1 Perps" label for perpsDeposit', () => {
     useTransactionDetailsMock.mockReturnValue({
       transactionMeta: createTransactionMeta(TransactionType.perpsDeposit),
@@ -106,9 +121,12 @@ describe('TransactionDetailsToRow', () => {
     expect(getByText('Account 1 Perps')).toBeDefined();
   });
 
-  it('renders "Account 1 Predictions" label for predictDeposit', () => {
+  it.each([
+    TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
+  ])('renders "Account 1 Predictions" label for %s', (type) => {
     useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(TransactionType.predictDeposit),
+      transactionMeta: createTransactionMeta(type),
     });
 
     const { getByText } = render();

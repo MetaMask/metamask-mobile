@@ -4,6 +4,7 @@ import PerpsMarketDetailsView from './';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import {
+  getPerpsMarketDetailsTabSelector,
   getPerpsRelatedMarketsSelector,
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsMarketHeaderSelectorsIDs,
@@ -47,14 +48,47 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 
 const mockPerpsAdvancedChartMount = jest.fn();
 const mockPerpsAdvancedChartUnmount = jest.fn();
+const mockPerpsAdvancedChartRender = jest.fn();
 const mockTradingViewResetToDefault = jest.fn();
 const mockTradingViewRender = jest.fn();
+const mockTradingViewMount = jest.fn();
+const mockTradingViewUnmount = jest.fn();
 let mockMarketContextKey = 'testnet|hyperliquid|1';
 let mockMarketContextReady = true;
 let mockConnectionInitialized = true;
 let mockActiveProvider: PerpsActiveProviderMode | undefined;
 
+import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 jest.mock('../../../../../util/haptics');
+jest.mock('../../hooks/usePerpsSocialTabsPrefetch', () => ({
+  PERPS_FEED_CHAINS: ['eip155:999'],
+  usePerpsSocialTabsPrefetch: jest.fn(),
+}));
+
+let mockIsPerpsSocialEnabled = false;
+jest.mock('../../hooks/usePerpsSocialEnabled', () => ({
+  usePerpsSocialEnabled: () => mockIsPerpsSocialEnabled,
+}));
+const mockSetAboutTrackingEnabled = jest.fn();
+const mockFeedListProps = jest.fn();
+// Stands in for the real feed list: records its props and renders the header
+// the screen passes in, so the social tabs still render.
+jest.mock(
+  '../../../SocialFeed/components/SocialFeedVirtualized',
+  () => (props: { renderHeader?: () => React.ReactNode }) => {
+    mockFeedListProps(props);
+    return <>{props.renderHeader?.()}</>;
+  },
+);
+jest.mock(
+  '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation',
+  () => ({
+    useSocialFeedPostNavigation: () => ({
+      onAuthorPress: jest.fn(),
+      onPositionPress: jest.fn(),
+    }),
+  }),
+);
 
 jest.mock('react-native-modal', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
@@ -82,6 +116,7 @@ jest.mock('../../components/PerpsAdvancedChart/PerpsAdvancedChart', () => {
   return {
     __esModule: true,
     default: (props: unknown) => {
+      mockPerpsAdvancedChartRender(props);
       ReactActual.useEffect(() => {
         mockPerpsAdvancedChartMount();
         return mockPerpsAdvancedChartUnmount;
@@ -99,6 +134,10 @@ jest.mock('../../components/TradingViewChart', () => {
     __esModule: true,
     default: ReactActual.forwardRef((props: object, ref: unknown) => {
       mockTradingViewRender(props);
+      ReactActual.useEffect(() => {
+        mockTradingViewMount();
+        return mockTradingViewUnmount;
+      }, []);
       ReactActual.useImperativeHandle(ref, () => ({
         resetToDefault: mockTradingViewResetToDefault,
         zoomToLatestCandle: jest.fn(),
@@ -175,6 +214,7 @@ jest.mock('../../providers/PerpsStreamManager', () => ({
     },
     oiCaps: {
       subscribe: jest.fn(() => jest.fn()),
+      subscribeToSymbol: jest.fn(() => jest.fn()),
       getSnapshot: jest.fn(() => null),
       getError: jest.fn(() => null),
     },
@@ -335,8 +375,16 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+const mockUseScreenTransitionComplete = jest.fn(() => true);
+jest.mock('../../../../hooks/useScreenTransitionComplete', () => ({
+  __esModule: true,
+  default: () => mockUseScreenTransitionComplete(),
+  useScreenTransitionComplete: () => mockUseScreenTransitionComplete(),
+}));
+
 jest.mock('../../hooks/useHasExistingPosition', () => ({
-  useHasExistingPosition: () => mockUseHasExistingPosition(),
+  useHasExistingPosition: (params: unknown) =>
+    mockUseHasExistingPosition(params),
 }));
 
 jest.mock('../../hooks/stream', () => ({
@@ -413,6 +461,7 @@ interface MockOpenOrder {
   stopLossPrice?: string;
   takeProfitOrderId?: string;
   stopLossOrderId?: string;
+  providerId?: string;
 }
 
 interface MockUsePerpsOpenOrdersResult {
@@ -678,9 +727,11 @@ jest.mock('../../hooks', () => ({
     mode: mockPerpsModeValue,
     setMode: mockSetPerpsMode,
   })),
+  usePerpsEventTracking: jest.fn(() => ({ track: jest.fn() })),
   usePerpsMarketAboutTracking: jest.fn(() => ({
     hasDescription: false,
     handleAboutLayout: jest.fn(),
+    setAboutTrackingEnabled: mockSetAboutTrackingEnabled,
     handleAboutScroll: jest.fn(),
   })),
   usePerpsTrading: jest.fn(() => ({
@@ -754,20 +805,16 @@ jest.mock('../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
   usePerpsScreenVsBottomSheetAbTest: () => mockScreenVsBottomSheetAbTest,
 }));
 
-// Mock useABTest to return default (control/white) variant
-jest.mock('../../../../../hooks/useABTest', () => ({
-  useABTest: () => ({
-    variantName: 'control',
-    isActive: false,
-  }),
-}));
-
 // Mock usePerpsOICap to return not at cap by default
+const mockUsePerpsOICap = jest.fn();
 jest.mock('../../hooks/usePerpsOICap', () => ({
-  usePerpsOICap: () => ({
-    isAtCap: false,
-    capPercentage: 50,
-  }),
+  usePerpsOICap: (...args: unknown[]) => {
+    mockUsePerpsOICap(...args);
+    return {
+      isAtCap: false,
+      capPercentage: 50,
+    };
+  },
 }));
 
 // Mock PerpsMarketStatisticsCard to simplify the test
@@ -975,6 +1022,7 @@ describe('PerpsMarketDetailsView', () => {
   // Set up default mock return values before each test
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseScreenTransitionComplete.mockReturnValue(true);
     mockPerpsModeValue = 'lite';
     mockMarketContextKey = 'testnet|hyperliquid|1';
     mockMarketContextReady = true;
@@ -1161,6 +1209,57 @@ describe('PerpsMarketDetailsView', () => {
     ).toBeOnTheScreen();
   });
 
+  describe('social tabs', () => {
+    const renderSocialView = () =>
+      renderWithProvider(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>,
+        { state: initialState },
+      );
+
+    const lastFeedListProps = () =>
+      mockFeedListProps.mock.calls[mockFeedListProps.mock.calls.length - 1][0];
+
+    beforeEach(() => {
+      mockIsPerpsSocialEnabled = true;
+    });
+
+    afterEach(() => {
+      mockIsPerpsSocialEnabled = false;
+    });
+
+    it('opens the Feed tab without activating the feed list refresh', () => {
+      const { getByTestId } = renderSocialView();
+
+      fireEvent.press(getByTestId(getPerpsMarketDetailsTabSelector('feed')));
+
+      // `isActive` must not depend on the tab: changing it swaps the list's
+      // scroll container and remounts the header (tabs and chart).
+      expect(lastFeedListProps()).toEqual(
+        expect.objectContaining({ enabled: true, isActive: false }),
+      );
+    });
+
+    it('tracks the About section only while Overview is the open tab', () => {
+      const { getByTestId } = renderSocialView();
+      expect(mockSetAboutTrackingEnabled).toHaveBeenLastCalledWith(true);
+
+      fireEvent.press(getByTestId(getPerpsMarketDetailsTabSelector('feed')));
+      expect(mockSetAboutTrackingEnabled).toHaveBeenLastCalledWith(false);
+
+      fireEvent.press(
+        getByTestId(getPerpsMarketDetailsTabSelector('top_traders')),
+      );
+      expect(mockSetAboutTrackingEnabled).toHaveBeenLastCalledWith(false);
+
+      fireEvent.press(
+        getByTestId(getPerpsMarketDetailsTabSelector('overview')),
+      );
+      expect(mockSetAboutTrackingEnabled).toHaveBeenLastCalledWith(true);
+    });
+  });
+
   describe('service interruption banner', () => {
     it('does not render the outage banner when the flag is off', () => {
       const { queryByTestId } = renderWithProvider(
@@ -1216,6 +1315,84 @@ describe('PerpsMarketDetailsView', () => {
         }),
       );
     });
+  });
+
+  it('scopes position, orders and market metadata to the opened exchange', () => {
+    const { usePerpsMarketData } = jest.requireMock('../../hooks');
+    const { useSelector } = jest.requireMock('react-redux');
+    const mockSelectPerpsEligibility = jest.requireMock(
+      '../../selectors/perpsController',
+    ).selectPerpsEligibility;
+    useSelector.mockImplementation((selector: unknown) => {
+      if (selector === mockSelectPerpsEligibility) return true;
+      if (selector === selectPerpsAdvancedChartEnabledFlag) return true;
+      if (selector === selectPerpsRelatedMarketsEnabledFlag) return false;
+      return undefined;
+    });
+    mockRouteParams.market = {
+      symbol: 'BTC',
+      name: 'Bitcoin',
+      price: '$45,000.00',
+      change24h: '+$1,125.00',
+      change24hPercent: '+2.50%',
+      volume: '$1.23B',
+      maxLeverage: '40x',
+      providerId: 'lighter',
+    };
+    const baseOrder = {
+      symbol: 'BTC',
+      orderType: 'limit',
+      size: '1',
+      originalSize: '1',
+      filledSize: '0',
+      remainingSize: '1',
+      status: 'open',
+      timestamp: MOCK_NOW_MS,
+      lastUpdated: MOCK_NOW_MS,
+      detailedOrderType: 'Limit Order',
+      isTrigger: false,
+      reduceOnly: false,
+    };
+    mockUsePerpsOpenOrdersImpl.mockReturnValue({
+      orders: [
+        {
+          ...baseOrder,
+          id: 'hl-order',
+          orderId: 'hl-order',
+          side: 'buy',
+          price: '40000',
+          providerId: 'hyperliquid',
+        },
+        {
+          ...baseOrder,
+          id: 'lighter-order',
+          orderId: 'lighter-order',
+          side: 'sell',
+          price: '50000',
+          providerId: 'lighter',
+        },
+      ],
+      refresh: mockRefreshOrders,
+      isLoading: false,
+      error: null,
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <PerpsConnectionProvider>
+        <PerpsMarketDetailsView />
+      </PerpsConnectionProvider>,
+      { state: initialState },
+    );
+
+    expect(mockUseHasExistingPosition).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asset: 'BTC', providerId: 'lighter' }),
+    );
+    expect(usePerpsMarketData).toHaveBeenLastCalledWith(
+      expect.objectContaining({ asset: 'BTC', providerId: 'lighter' }),
+    );
+    expect(
+      getByTestId('mock-perps-advanced-chart').props.tpslLines.limitOrders,
+    ).toEqual([{ id: 'lighter-order', price: '50000', side: 'sell' }]);
   });
 
   it('navigates to Perps price alerts with szDecimals from the market', () => {
@@ -1488,6 +1665,23 @@ describe('PerpsMarketDetailsView', () => {
     expect(queryByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT)).toBeNull();
   });
 
+  it('holds the statistics card back until the opening transition completes', () => {
+    mockUseScreenTransitionComplete.mockReturnValue(false);
+
+    const { queryByTestId } = renderWithProvider(
+      <PerpsConnectionProvider>
+        <PerpsMarketDetailsView />
+      </PerpsConnectionProvider>,
+      {
+        state: initialState,
+      },
+    );
+
+    expect(
+      queryByTestId(PerpsMarketDetailsViewSelectorsIDs.STATISTICS_HIGH_24H),
+    ).toBeNull();
+  });
+
   it('renders statistics items', () => {
     const { getByTestId, queryByTestId } = renderWithProvider(
       <PerpsConnectionProvider>
@@ -1544,6 +1738,29 @@ describe('PerpsMarketDetailsView', () => {
     expect(
       getByTestId(PerpsMarketDetailsViewSelectorsIDs.SHORT_BUTTON),
     ).toBeOnTheScreen();
+  });
+
+  it('asks the Advanced Chart to render the indicator bar', () => {
+    const { useSelector } = jest.requireMock('react-redux');
+    const mockSelectPerpsEligibility = jest.requireMock(
+      '../../selectors/perpsController',
+    ).selectPerpsEligibility;
+    useSelector.mockImplementation((selector: unknown) => {
+      if (selector === mockSelectPerpsEligibility) return true;
+      if (selector === selectPerpsAdvancedChartEnabledFlag) return true;
+      return undefined;
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <PerpsConnectionProvider>
+        <PerpsMarketDetailsView />
+      </PerpsConnectionProvider>,
+      { state: initialState },
+    );
+
+    expect(
+      getByTestId('mock-perps-advanced-chart').props.showIndicatorBar,
+    ).toBe(true);
   });
 
   it('renders related markets rail when flag is enabled and market has category', () => {
@@ -1679,11 +1896,79 @@ describe('PerpsMarketDetailsView', () => {
     );
 
     expect(mockUsePerpsMarketsImpl).toHaveBeenCalledWith({
+      fullCatalog: true,
       skipInitialFetch: false,
     });
     expect(getByTestId(PerpsRelatedMarketsSelectorsIDs.RAIL)).toBeOnTheScreen();
     expect(
       getByTestId(getPerpsRelatedMarketsSelector.tile('xyz:MSFT')),
+    ).toBeOnTheScreen();
+  });
+
+  it('enriches a HIP-3 route market without marketType and shows the market hours banner', () => {
+    const { useSelector } = jest.requireMock('react-redux');
+    const mockSelectPerpsEligibility = jest.requireMock(
+      '../../selectors/perpsController',
+    ).selectPerpsEligibility;
+    useSelector.mockImplementation((selector: unknown) => {
+      if (selector === mockSelectPerpsEligibility) {
+        return true;
+      }
+      if (selector === selectPerpsRelatedMarketsEnabledFlag) {
+        return true;
+      }
+      if (selector === selectPerpsAdvancedChartEnabledFlag) {
+        return false;
+      }
+      return undefined;
+    });
+    mockRouteParams.market = {
+      symbol: 'xyz:MSFT',
+      name: 'xyz:MSFT',
+      maxLeverage: '10x',
+      marketSource: 'xyz',
+      price: '',
+      change24h: '',
+      change24hPercent: '',
+      volume: '',
+    };
+    mockUsePerpsMarketsImpl.mockReturnValue({
+      markets: [
+        {
+          symbol: 'xyz:MSFT',
+          name: 'MSFT',
+          price: '$0.50',
+          change24h: '+$0.01',
+          change24hPercent: '+2.00%',
+          volume: '$2M',
+          maxLeverage: '10x',
+          marketSource: 'xyz',
+          marketType: 'stock',
+          isHip3: true,
+          volumeNumber: 2000000,
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <PerpsConnectionProvider>
+        <PerpsMarketDetailsView />
+      </PerpsConnectionProvider>,
+      {
+        state: initialState,
+      },
+    );
+
+    expect(mockUsePerpsMarketsImpl).toHaveBeenCalledWith({
+      fullCatalog: true,
+      skipInitialFetch: false,
+    });
+    expect(
+      getByTestId(PerpsMarketDetailsViewSelectorsIDs.MARKET_HOURS_BANNER),
     ).toBeOnTheScreen();
   });
 
@@ -2261,6 +2546,41 @@ describe('PerpsMarketDetailsView', () => {
       );
     });
 
+    it('remounts the Lightweight chart when the exchange changes on the same symbol', () => {
+      mockRouteParams.market = {
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        price: '$45,000.00',
+        change24h: '+$1,125.00',
+        change24hPercent: '+2.50%',
+        volume: '$1.23B',
+        maxLeverage: '40x',
+        providerId: 'hyperliquid',
+      };
+      const renderView = () => (
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>
+      );
+      const { rerender } = renderWithProvider(renderView(), {
+        state: initialState,
+      });
+      const mountsBefore = mockTradingViewMount.mock.calls.length;
+      const unmountsBefore = mockTradingViewUnmount.mock.calls.length;
+      expect(mountsBefore).toBeGreaterThan(0);
+
+      mockRouteParams.market = {
+        ...mockRouteParams.market,
+        providerId: 'lighter',
+      };
+      rerender(renderView());
+
+      // A fresh instance has no memory of the previous exchange's candles, so
+      // it cannot mistake the new history for a live tick on the old one.
+      expect(mockTradingViewUnmount.mock.calls.length).toBe(unmountsBefore + 1);
+      expect(mockTradingViewMount.mock.calls.length).toBe(mountsBefore + 1);
+    });
+
     it('hides prior candles and OHLC while the new context reconnects', () => {
       const view = renderWithProvider(
         <PerpsConnectionProvider>
@@ -2503,6 +2823,80 @@ describe('PerpsMarketDetailsView', () => {
       );
       expect(getByTestId('mock-perps-advanced-chart').props.interval).toBe(
         CandlePeriod.FourHours,
+      );
+    });
+
+    it('does not keep the previous exchange resolved chart state after switching exchange on the same symbol', () => {
+      const { useSelector } = jest.requireMock('react-redux');
+      const mockSelectPerpsEligibility = jest.requireMock(
+        '../../selectors/perpsController',
+      ).selectPerpsEligibility;
+
+      useSelector.mockImplementation((selector: unknown) => {
+        if (selector === mockSelectPerpsEligibility) {
+          return true;
+        }
+        if (selector === selectPerpsAdvancedChartEnabledFlag) {
+          return true;
+        }
+        if (selector === selectPerpsRelatedMarketsEnabledFlag) {
+          return false;
+        }
+        return undefined;
+      });
+      mockRouteParams.market = {
+        symbol: 'BTC',
+        name: 'Bitcoin',
+        price: '$45,000.00',
+        change24h: '+$1,125.00',
+        change24hPercent: '+2.50%',
+        volume: '$1.23B',
+        maxLeverage: '40x',
+        providerId: 'hyperliquid',
+      };
+
+      const renderView = () => (
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>
+      );
+      const { rerender } = renderWithProvider(renderView(), {
+        state: initialState,
+      });
+
+      // Simulate the Hyperliquid chart resolving its candles.
+      const hyperliquidProps = mockPerpsAdvancedChartRender.mock.calls.at(
+        -1,
+      )?.[0] as {
+        symbol: string;
+        interval: string;
+        onResolved: (seriesKey: string, state: 'content' | 'empty') => void;
+      };
+      act(() => {
+        hyperliquidProps.onResolved(
+          `${hyperliquidProps.symbol}|${hyperliquidProps.interval}`,
+          'content',
+        );
+      });
+      expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sections: expect.objectContaining({ chart: 'content' }),
+        }),
+      );
+
+      // Switch "Trade on" to Lighter for the same symbol. The chart remounts,
+      // but its readiness state must not still report the Hyperliquid
+      // resolution while the new exchange's candles are loading.
+      mockRouteParams.market = {
+        ...mockRouteParams.market,
+        providerId: 'lighter',
+      };
+      rerender(renderView());
+
+      expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sections: expect.objectContaining({ chart: 'loading' }),
+        }),
       );
     });
 
@@ -3201,6 +3595,58 @@ describe('PerpsMarketDetailsView', () => {
       expect(playSelection).not.toHaveBeenCalled();
     });
 
+    it('checks the open interest cap on the market venue', () => {
+      mockRouteParams.market = {
+        ...mockRouteParams.market,
+        providerId: 'lighter',
+      } as PerpsMarketData;
+
+      renderWithProvider(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>,
+        {
+          state: initialState,
+        },
+      );
+
+      expect(mockUsePerpsOICap).toHaveBeenLastCalledWith('BTC', 'lighter');
+    });
+
+    it.each(['notification', 'deep_link'] as const)(
+      'keeps a %s origin on the order instead of the asset screen',
+      async (origin) => {
+        mockRouteParams.source = origin;
+        const { useSelector } = jest.requireMock('react-redux');
+        const mockSelectPerpsEligibility = jest.requireMock(
+          '../../selectors/perpsController',
+        ).selectPerpsEligibility;
+        useSelector.mockImplementation((selector: unknown) => {
+          if (selector === mockSelectPerpsEligibility) {
+            return true;
+          }
+          return undefined;
+        });
+
+        const { getByTestId } = renderWithProvider(
+          <PerpsConnectionProvider>
+            <PerpsMarketDetailsView />
+          </PerpsConnectionProvider>,
+          { state: initialState },
+        );
+
+        await act(async () => {
+          fireEvent.press(
+            getByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON),
+          );
+        });
+
+        expect(mockNavigateToOrder).toHaveBeenCalledWith(
+          expect.objectContaining({ source: origin }),
+        );
+      },
+    );
+
     it('passes marketData defaults to order screen when available', async () => {
       const { useSelector } = jest.requireMock('react-redux');
       const { usePerpsMarketData } = jest.requireMock('../../hooks');
@@ -3309,7 +3755,10 @@ describe('PerpsMarketDetailsView', () => {
       }
     });
 
-    it('forwards route source_section into navigateToOrder params', async () => {
+    // Kept synchronous: an async act() resolves via setImmediate, so if the
+    // worker stalls past 5s the overdue Jest timeout timer fires first.
+    // navigateToOrder runs synchronously inside the press handler.
+    it('forwards route source_section into navigateToOrder params', () => {
       const { useSelector } = jest.requireMock('react-redux');
       const mockSelectPerpsEligibility = jest.requireMock(
         '../../selectors/perpsController',
@@ -3332,12 +3781,9 @@ describe('PerpsMarketDetailsView', () => {
           },
         );
 
-        const longButton = getByTestId(
-          PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+        fireEvent.press(
+          getByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON),
         );
-        await act(async () => {
-          fireEvent.press(longButton);
-        });
 
         expect(mockNavigateToOrder).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -3783,6 +4229,28 @@ describe('PerpsMarketDetailsView', () => {
         );
       });
       expect(mockOpenAdjustMarginSheet).not.toHaveBeenCalled();
+    });
+
+    it('gives the stop loss prompt the venue mark price, not the oracle price', () => {
+      mockUsePerpsLivePrices.mockReturnValue({
+        BTC: { price: '45000', markPrice: '45100', oraclePrice: '44900' },
+      });
+      const { useStopLossPrompt } = jest.requireMock(
+        '../../hooks/useStopLossPrompt',
+      );
+
+      renderWithProvider(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>,
+        {
+          state: initialState,
+        },
+      );
+
+      expect(useStopLossPrompt).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currentPrice: 45100 }),
+      );
     });
 
     it('shows geo block modal when add margin from banner is pressed and user is not eligible', () => {
@@ -5426,6 +5894,13 @@ describe('PerpsMarketDetailsView', () => {
   });
 
   describe('Market data enrichment', () => {
+    // These tests render the full PerpsMarketDetailsView screen under coverage
+    // instrumentation, and a single render can exceed the default 5s Jest
+    // testTimeout under CI load. The proper fix is tracked in TAT-4917: extract
+    // the enrichment logic into a pure helper and migrate these screen-level
+    // tests to the component-view layer, after which this constant is removed.
+    const HEAVY_SCREEN_RENDER_TIMEOUT_MS = 15000;
+
     beforeEach(() => {
       // Reset to default market with maxLeverage
       mockRouteParams.market = {
@@ -5439,42 +5914,46 @@ describe('PerpsMarketDetailsView', () => {
       };
     });
 
-    it('uses route market data when maxLeverage is present (no enrichment needed)', () => {
-      // Route has complete market data including maxLeverage
-      mockRouteParams.market = {
-        symbol: 'ETH',
-        name: 'Ethereum',
-        price: '$3,000.00',
-        change24h: '+$50.00',
-        change24hPercent: '+1.50%',
-        volume: '$500M',
-        maxLeverage: '25x',
-      };
+    it(
+      'uses route market data when maxLeverage is present (no enrichment needed)',
+      () => {
+        // Route has complete market data including maxLeverage
+        mockRouteParams.market = {
+          symbol: 'ETH',
+          name: 'Ethereum',
+          price: '$3,000.00',
+          change24h: '+$50.00',
+          change24hPercent: '+1.50%',
+          volume: '$500M',
+          maxLeverage: '25x',
+        };
 
-      // Mock usePerpsMarkets to return empty (should not be used)
-      mockUsePerpsMarketsImpl.mockReturnValue({
-        markets: [],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      });
+        // Mock usePerpsMarkets to return empty (should not be used)
+        mockUsePerpsMarketsImpl.mockReturnValue({
+          markets: [],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        });
 
-      const { getByText, getAllByText } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        {
-          state: initialState,
-        },
-      );
+        const { getByText, getAllByText } = renderWithProvider(
+          <PerpsConnectionProvider>
+            <PerpsMarketDetailsView />
+          </PerpsConnectionProvider>,
+          {
+            state: initialState,
+          },
+        );
 
-      // Should show the route market's leverage badge
-      expect(getByText('25x')).toBeOnTheScreen();
-      // Header shows the full asset name and the market pair subtitle
-      expect(getByText('Ethereum')).toBeOnTheScreen();
-      expect(getAllByText('ETH-USD perp').length).toBeGreaterThanOrEqual(1);
-    });
+        // Should show the route market's leverage badge
+        expect(getByText('25x')).toBeOnTheScreen();
+        // Header shows the full asset name and the market pair subtitle
+        expect(getByText('Ethereum')).toBeOnTheScreen();
+        expect(getAllByText('ETH-USD perp').length).toBeGreaterThanOrEqual(1);
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
 
     it.each([
       {
@@ -5549,179 +6028,88 @@ describe('PerpsMarketDetailsView', () => {
           expect.objectContaining({ providerId: expectedProvider }),
         );
       },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
     );
 
-    it('uses a providerless candidate as the concrete active provider', async () => {
-      mockActiveProvider = 'lighter';
-      mockRouteParams.market = {
-        symbol: 'BTC',
-        name: 'Bitcoin',
-        price: '$45,000.00',
-        change24h: '+$1,125.00',
-        change24hPercent: '+2.50%',
-        volume: '$1.23B',
-        maxLeverage: '50',
-      };
-      mockUsePerpsMarketsImpl.mockReturnValue({
-        markets: [
-          {
-            ...mockRouteParams.market,
-            providerId: 'hyperliquid',
-            maxLeverage: '50x',
-            volumeNumber: 100,
-          },
-          {
-            ...mockRouteParams.market,
-            maxLeverage: '25x',
-            volumeNumber: 200,
-          },
-        ],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      });
+    it(
+      'uses a providerless candidate as the concrete active provider',
+      async () => {
+        mockActiveProvider = 'lighter';
+        mockRouteParams.market = {
+          symbol: 'BTC',
+          name: 'Bitcoin',
+          price: '$45,000.00',
+          change24h: '+$1,125.00',
+          change24hPercent: '+2.50%',
+          volume: '$1.23B',
+          maxLeverage: '50',
+        };
+        mockUsePerpsMarketsImpl.mockReturnValue({
+          markets: [
+            {
+              ...mockRouteParams.market,
+              providerId: 'hyperliquid',
+              maxLeverage: '50x',
+              volumeNumber: 100,
+            },
+            {
+              ...mockRouteParams.market,
+              maxLeverage: '25x',
+              volumeNumber: 200,
+            },
+          ],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        });
 
-      const { getByText } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        { state: initialState },
-      );
+        const { getByText } = renderWithProvider(
+          <PerpsConnectionProvider>
+            <PerpsMarketDetailsView />
+          </PerpsConnectionProvider>,
+          { state: initialState },
+        );
 
-      await waitFor(() => expect(getByText('25x')).toBeOnTheScreen());
-    });
+        await waitFor(() => expect(getByText('25x')).toBeOnTheScreen());
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
 
-    it('enriches market data when route maxLeverage is unformatted', async () => {
-      mockRouteParams.market = {
-        symbol: 'xyz:SPCX',
-        name: 'SPCX',
-        price: '$0.00',
-        change24h: '+$0.00',
-        change24hPercent: '+0.00%',
-        volume: '$0',
-        maxLeverage: '100',
-      };
+    it(
+      'enriches market data when route maxLeverage is unformatted',
+      async () => {
+        mockRouteParams.market = {
+          symbol: 'xyz:SPCX',
+          name: 'SPCX',
+          price: '$0.00',
+          change24h: '+$0.00',
+          change24hPercent: '+0.00%',
+          volume: '$0',
+          maxLeverage: '100',
+        };
 
-      mockUsePerpsMarketsImpl.mockImplementation(() => ({
-        markets: [
-          {
-            symbol: 'xyz:SPCX',
-            providerId: 'hyperliquid',
-            name: 'SPCX',
-            price: '$0.00',
-            change24h: '+$0.00',
-            change24hPercent: '+0.00%',
-            volume: '$0',
-            maxLeverage: '5x',
-            volumeNumber: 0,
-          },
-        ],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      }));
+        mockUsePerpsMarketsImpl.mockImplementation(() => ({
+          markets: [
+            {
+              symbol: 'xyz:SPCX',
+              providerId: 'hyperliquid',
+              name: 'SPCX',
+              price: '$0.00',
+              change24h: '+$0.00',
+              change24hPercent: '+0.00%',
+              volume: '$0',
+              maxLeverage: '5x',
+              volumeNumber: 0,
+            },
+          ],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        }));
 
-      const { getByText, queryByText } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        {
-          state: initialState,
-        },
-      );
-
-      await waitFor(() => {
-        expect(getByText('5x')).toBeOnTheScreen();
-      });
-      expect(queryByText('100')).toBeNull();
-    });
-
-    it('enriches a route symbol that differs from the market only in case', async () => {
-      const { usePerpsMarketData } = jest.requireMock('../../hooks');
-      mockRouteParams.market = {
-        symbol: 'KPEPE',
-        name: 'KPEPE',
-        price: '0',
-        change24h: '0',
-        change24hPercent: '0',
-        volume: '0',
-        maxLeverage: '100',
-      };
-      mockUsePerpsMarketsImpl.mockImplementation(() => ({
-        markets: [
-          {
-            symbol: 'kPEPE',
-            providerId: 'hyperliquid',
-            name: 'kPEPE',
-            price: '$0.01',
-            change24h: '+$0.00',
-            change24hPercent: '+1.00%',
-            volume: '$1M',
-            maxLeverage: '10x',
-            volumeNumber: 1_000_000,
-          },
-        ],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      }));
-
-      const { getByText } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        { state: initialState },
-      );
-
-      await waitFor(() => {
-        expect(getByText('10x')).toBeOnTheScreen();
-      });
-      expect(usePerpsMarketData).toHaveBeenLastCalledWith({ asset: 'kPEPE' });
-    });
-
-    it('passes enriched SPCX leverage defaults to order screen', async () => {
-      const { usePerpsMarketData } = jest.requireMock('../../hooks');
-      mockRouteParams.market = {
-        symbol: 'xyz:SPCX',
-        name: 'SPCX',
-        price: '$0.00',
-        change24h: '+$0.00',
-        change24hPercent: '+0.00%',
-        volume: '$0',
-        maxLeverage: '100',
-      };
-
-      mockUsePerpsMarketsImpl.mockImplementation(() => ({
-        markets: [
-          {
-            symbol: 'xyz:SPCX',
-            providerId: 'hyperliquid',
-            name: 'SPCX',
-            price: '$0.00',
-            change24h: '+$0.00',
-            change24hPercent: '+0.00%',
-            volume: '$0',
-            maxLeverage: '5x',
-            volumeNumber: 0,
-          },
-        ],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      }));
-      usePerpsMarketData.mockReturnValue({
-        marketData: { szDecimals: 2, maxLeverage: 5 },
-        isLoading: false,
-        error: null,
-        refetch: jest.fn(),
-      });
-
-      try {
-        const { getByTestId } = renderWithProvider(
+        const { getByText, queryByText } = renderWithProvider(
           <PerpsConnectionProvider>
             <PerpsMarketDetailsView />
           </PerpsConnectionProvider>,
@@ -5730,157 +6118,282 @@ describe('PerpsMarketDetailsView', () => {
           },
         );
 
-        await act(async () => {
-          fireEvent.press(
-            getByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON),
-          );
+        await waitFor(() => {
+          expect(getByText('5x')).toBeOnTheScreen();
         });
+        expect(queryByText('100')).toBeNull();
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
 
-        expect(mockNavigateToOrder).toHaveBeenCalledWith(
-          expect.objectContaining({
-            asset: 'xyz:SPCX',
-            defaultMaxLeverage: 5,
-            defaultSzDecimals: 2,
-            direction: 'long',
-            source: 'perp_asset_screen',
-          }),
+    it(
+      'enriches a route symbol that differs from the market only in case',
+      async () => {
+        const { usePerpsMarketData } = jest.requireMock('../../hooks');
+        mockRouteParams.market = {
+          symbol: 'KPEPE',
+          name: 'KPEPE',
+          price: '0',
+          change24h: '0',
+          change24hPercent: '0',
+          volume: '0',
+          maxLeverage: '100',
+        };
+        mockUsePerpsMarketsImpl.mockImplementation(() => ({
+          markets: [
+            {
+              symbol: 'kPEPE',
+              providerId: 'hyperliquid',
+              name: 'kPEPE',
+              price: '$0.01',
+              change24h: '+$0.00',
+              change24hPercent: '+1.00%',
+              volume: '$1M',
+              maxLeverage: '10x',
+              volumeNumber: 1_000_000,
+            },
+          ],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        }));
+
+        const { getByText } = renderWithProvider(
+          <PerpsConnectionProvider>
+            <PerpsMarketDetailsView />
+          </PerpsConnectionProvider>,
+          { state: initialState },
         );
-      } finally {
+
+        await waitFor(() => {
+          expect(getByText('10x')).toBeOnTheScreen();
+        });
+        expect(usePerpsMarketData).toHaveBeenLastCalledWith({
+          asset: 'kPEPE',
+          providerId: 'hyperliquid',
+        });
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
+
+    it(
+      'passes enriched SPCX leverage defaults to order screen',
+      async () => {
+        const { usePerpsMarketData } = jest.requireMock('../../hooks');
+        mockRouteParams.market = {
+          symbol: 'xyz:SPCX',
+          name: 'SPCX',
+          price: '$0.00',
+          change24h: '+$0.00',
+          change24hPercent: '+0.00%',
+          volume: '$0',
+          maxLeverage: '100',
+        };
+
+        mockUsePerpsMarketsImpl.mockImplementation(() => ({
+          markets: [
+            {
+              symbol: 'xyz:SPCX',
+              providerId: 'hyperliquid',
+              name: 'SPCX',
+              price: '$0.00',
+              change24h: '+$0.00',
+              change24hPercent: '+0.00%',
+              volume: '$0',
+              maxLeverage: '5x',
+              volumeNumber: 0,
+            },
+          ],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        }));
         usePerpsMarketData.mockReturnValue({
-          marketData: null,
+          marketData: { szDecimals: 2, maxLeverage: 5 },
           isLoading: false,
           error: null,
           refetch: jest.fn(),
         });
-      }
-    });
 
-    it('enriches unformatted route market without market source', async () => {
-      mockRouteParams.market = {
-        symbol: 'SPCX',
-        name: 'SPCX',
-        price: '$0.00',
-        change24h: '+$0.00',
-        change24hPercent: '+0.00%',
-        volume: '$0',
-        maxLeverage: '100',
-      };
+        try {
+          const { getByTestId } = renderWithProvider(
+            <PerpsConnectionProvider>
+              <PerpsMarketDetailsView />
+            </PerpsConnectionProvider>,
+            {
+              state: initialState,
+            },
+          );
 
-      mockUsePerpsMarketsImpl.mockImplementation(() => ({
-        markets: [
+          await act(async () => {
+            fireEvent.press(
+              getByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON),
+            );
+          });
+
+          expect(mockNavigateToOrder).toHaveBeenCalledWith(
+            expect.objectContaining({
+              asset: 'xyz:SPCX',
+              defaultMaxLeverage: 5,
+              defaultSzDecimals: 2,
+              direction: 'long',
+              source: 'perp_asset_screen',
+            }),
+          );
+        } finally {
+          usePerpsMarketData.mockReturnValue({
+            marketData: null,
+            isLoading: false,
+            error: null,
+            refetch: jest.fn(),
+          });
+        }
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
+
+    it(
+      'enriches unformatted route market without market source',
+      async () => {
+        mockRouteParams.market = {
+          symbol: 'SPCX',
+          name: 'SPCX',
+          price: '$0.00',
+          change24h: '+$0.00',
+          change24hPercent: '+0.00%',
+          volume: '$0',
+          maxLeverage: '100',
+        };
+
+        mockUsePerpsMarketsImpl.mockImplementation(() => ({
+          markets: [
+            {
+              symbol: 'SPCX',
+              providerId: 'hyperliquid',
+              name: 'SPCX',
+              price: '$0.00',
+              change24h: '+$0.00',
+              change24hPercent: '+0.00%',
+              volume: '$0',
+              maxLeverage: '5x',
+              volumeNumber: 0,
+            },
+          ],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        }));
+
+        const { getByText, queryByText } = renderWithProvider(
+          <PerpsConnectionProvider>
+            <PerpsMarketDetailsView />
+          </PerpsConnectionProvider>,
           {
-            symbol: 'SPCX',
-            providerId: 'hyperliquid',
-            name: 'SPCX',
-            price: '$0.00',
-            change24h: '+$0.00',
-            change24hPercent: '+0.00%',
-            volume: '$0',
-            maxLeverage: '5x',
-            volumeNumber: 0,
+            state: initialState,
           },
-        ],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      }));
+        );
 
-      const { getByText, queryByText } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        {
-          state: initialState,
-        },
-      );
+        await waitFor(() => {
+          expect(getByText('5x')).toBeOnTheScreen();
+        });
+        expect(queryByText('100')).toBeNull();
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
 
-      await waitFor(() => {
-        expect(getByText('5x')).toBeOnTheScreen();
-      });
-      expect(queryByText('100')).toBeNull();
-    });
+    it(
+      'enriches market data from usePerpsMarkets when route has minimal data',
+      async () => {
+        // Route has minimal market data (no maxLeverage)
+        mockRouteParams.market = {
+          symbol: 'BTC',
+          name: 'Bitcoin',
+        } as typeof mockRouteParams.market;
 
-    it('enriches market data from usePerpsMarkets when route has minimal data', async () => {
-      // Route has minimal market data (no maxLeverage)
-      mockRouteParams.market = {
-        symbol: 'BTC',
-        name: 'Bitcoin',
-      } as typeof mockRouteParams.market;
+        // Mock usePerpsMarkets to return full market with maxLeverage
+        mockUsePerpsMarketsImpl.mockImplementation(() => ({
+          markets: [
+            {
+              symbol: 'BTC',
+              providerId: 'hyperliquid',
+              name: 'Bitcoin',
+              price: '$45,000.00',
+              change24h: '+$1,125.00',
+              change24hPercent: '+2.50%',
+              volume: '$1.23B',
+              maxLeverage: '40x',
+              volumeNumber: 1230000000,
+            },
+          ],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        }));
 
-      // Mock usePerpsMarkets to return full market with maxLeverage
-      mockUsePerpsMarketsImpl.mockImplementation(() => ({
-        markets: [
+        const { getByText, getByTestId, getAllByText } = renderWithProvider(
+          <PerpsConnectionProvider>
+            <PerpsMarketDetailsView />
+          </PerpsConnectionProvider>,
           {
-            symbol: 'BTC',
-            providerId: 'hyperliquid',
-            name: 'Bitcoin',
-            price: '$45,000.00',
-            change24h: '+$1,125.00',
-            change24hPercent: '+2.50%',
-            volume: '$1.23B',
-            maxLeverage: '40x',
-            volumeNumber: 1230000000,
+            state: initialState,
           },
-        ],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      }));
+        );
 
-      const { getByText, getByTestId, getAllByText } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        {
-          state: initialState,
-        },
-      );
+        // Verify the header renders with correct market symbol
+        expect(getByTestId('perps-market-header')).toBeOnTheScreen();
+        expect(getByText('Bitcoin')).toBeOnTheScreen();
+        expect(getAllByText('BTC-USD perp').length).toBeGreaterThanOrEqual(1);
 
-      // Verify the header renders with correct market symbol
-      expect(getByTestId('perps-market-header')).toBeOnTheScreen();
-      expect(getByText('Bitcoin')).toBeOnTheScreen();
-      expect(getAllByText('BTC-USD perp').length).toBeGreaterThanOrEqual(1);
+        // Should show the enriched market's leverage badge from usePerpsMarkets
+        await waitFor(() => {
+          expect(getByText('40x')).toBeOnTheScreen();
+        });
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
 
-      // Should show the enriched market's leverage badge from usePerpsMarkets
-      await waitFor(() => {
-        expect(getByText('40x')).toBeOnTheScreen();
-      });
-    });
+    it(
+      'gracefully handles when enrichment data is not available',
+      () => {
+        // Route has minimal market data (no maxLeverage)
+        mockRouteParams.market = {
+          symbol: 'UNKNOWN',
+          name: 'Unknown Asset',
+        } as typeof mockRouteParams.market;
 
-    it('gracefully handles when enrichment data is not available', () => {
-      // Route has minimal market data (no maxLeverage)
-      mockRouteParams.market = {
-        symbol: 'UNKNOWN',
-        name: 'Unknown Asset',
-      } as typeof mockRouteParams.market;
+        // Mock usePerpsMarkets to return empty (market not found)
+        mockUsePerpsMarketsImpl.mockReturnValue({
+          markets: [],
+          isLoading: false,
+          error: null,
+          refresh: jest.fn(),
+          isRefreshing: false,
+        });
 
-      // Mock usePerpsMarkets to return empty (market not found)
-      mockUsePerpsMarketsImpl.mockReturnValue({
-        markets: [],
-        isLoading: false,
-        error: null,
-        refresh: jest.fn(),
-        isRefreshing: false,
-      });
+        const { getByText, getAllByText, queryByText } = renderWithProvider(
+          <PerpsConnectionProvider>
+            <PerpsMarketDetailsView />
+          </PerpsConnectionProvider>,
+          {
+            state: initialState,
+          },
+        );
 
-      const { getByText, getAllByText, queryByText } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        {
-          state: initialState,
-        },
-      );
-
-      // Should show the asset name but no leverage badge (since no maxLeverage available)
-      expect(getByText('Unknown Asset')).toBeOnTheScreen();
-      expect(getAllByText('UNKNOWN-USD perp').length).toBeGreaterThanOrEqual(1);
-      // No leverage badge should be shown
-      expect(queryByText('40x')).toBeNull();
-      expect(queryByText('25x')).toBeNull();
-    });
+        // Should show the asset name but no leverage badge (since no maxLeverage available)
+        expect(getByText('Unknown Asset')).toBeOnTheScreen();
+        expect(getAllByText('UNKNOWN-USD perp').length).toBeGreaterThanOrEqual(
+          1,
+        );
+        // No leverage badge should be shown
+        expect(queryByText('40x')).toBeNull();
+        expect(queryByText('25x')).toBeNull();
+      },
+      HEAVY_SCREEN_RENDER_TIMEOUT_MS,
+    );
   });
 
   describe('Market Insights analytics', () => {
@@ -6205,6 +6718,122 @@ describe('PerpsMarketDetailsView', () => {
       expect(mockUsePerpsPrewarmDepositOrder).toHaveBeenLastCalledWith(
         expect.objectContaining({ enabled: false }),
       );
+    });
+  });
+
+  describe('brand refresh insets', () => {
+    const edgeInsets = { top: 47, bottom: 34 };
+    const headerGlassTestID = `${PerpsMarketDetailsViewSelectorsIDs.HEADER}-glass`;
+
+    const withSelectors = (overrides: Map<unknown, unknown>) => {
+      const { useSelector } = jest.requireMock('react-redux');
+      const baseSelectorImpl = useSelector.getMockImplementation();
+      useSelector.mockImplementation((selector: unknown) =>
+        overrides.has(selector)
+          ? overrides.get(selector)
+          : baseSelectorImpl?.(selector),
+      );
+    };
+
+    const renderLite = (props: { edgeInsets?: typeof edgeInsets } = {}) =>
+      renderWithProvider(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView {...props} />
+        </PerpsConnectionProvider>,
+        { state: initialState },
+      );
+
+    // A reused iOS scroll view drops its contentInset, which left the content under the header on reopen.
+    it('reserves the header height with a spacer on iOS, not a contentInset', () => {
+      withSelectors(new Map([[selectPerpsBrandRefreshEnabled, true]]));
+
+      const { getByTestId } = renderLite({ edgeInsets });
+      const scrollView = getByTestId(
+        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
+      );
+
+      // Status bar (47) plus the 64px header.
+      expect(
+        within(scrollView).getByTestId(
+          PerpsMarketDetailsViewSelectorsIDs.HEADER_SPACER,
+        ),
+      ).toHaveStyle({ height: 111 });
+      expect(scrollView).not.toHaveProp('contentInset');
+      expect(scrollView).not.toHaveProp('contentOffset');
+      expect(getByTestId(headerGlassTestID)).toHaveStyle({ paddingTop: 47 });
+    });
+
+    // iOS drops a progressViewOffset set before the refresh control attaches to the scroll view.
+    it('offsets the refresh spinner below the header once the scroll view is laid out', () => {
+      withSelectors(new Map([[selectPerpsBrandRefreshEnabled, true]]));
+
+      const { getByTestId } = renderLite({ edgeInsets });
+      const getOffset = () =>
+        getByTestId(PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW).props
+          .refreshControl.props.progressViewOffset;
+
+      expect(getOffset()).toBe(0);
+
+      fireEvent(
+        getByTestId(PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW),
+        'layout',
+        { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 800 } } },
+      );
+
+      expect(getOffset()).toBe(111);
+    });
+
+    it('reserves the header height with a spacer on Android', () => {
+      const originalOS = Platform.OS;
+      Platform.OS = 'android';
+      withSelectors(new Map([[selectPerpsBrandRefreshEnabled, true]]));
+
+      try {
+        const { getByTestId } = renderLite({ edgeInsets });
+
+        expect(
+          within(
+            getByTestId(PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW),
+          ).getByTestId(PerpsMarketDetailsViewSelectorsIDs.HEADER_SPACER),
+        ).toHaveStyle({ height: 111 });
+      } finally {
+        Platform.OS = originalOS;
+      }
+    });
+
+    it('clears the home indicator at the bottom', () => {
+      withSelectors(new Map([[selectPerpsBrandRefreshEnabled, true]]));
+
+      const { getByTestId } = renderLite({ edgeInsets });
+
+      expect(
+        getByTestId(PerpsMarketDetailsViewSelectorsIDs.BOTTOM_INSET_SPACER),
+      ).toHaveStyle({ height: 34 });
+    });
+
+    it('lets the service banner pad the status bar instead of the header', () => {
+      withSelectors(
+        new Map<unknown, unknown>([
+          [selectPerpsBrandRefreshEnabled, true],
+          [selectPerpsServiceInterruptionBannerEnabledFlag, true],
+        ]),
+      );
+
+      const { getByTestId } = renderLite({ edgeInsets });
+
+      expect(getByTestId(headerGlassTestID)).toHaveStyle({ paddingTop: 0 });
+    });
+
+    it('adds no spacers with the flag off', () => {
+      const { queryByTestId } = renderLite();
+
+      expect(
+        queryByTestId(PerpsMarketDetailsViewSelectorsIDs.HEADER_SPACER),
+      ).toBeNull();
+      expect(
+        queryByTestId(PerpsMarketDetailsViewSelectorsIDs.BOTTOM_INSET_SPACER),
+      ).toBeNull();
+      expect(queryByTestId(headerGlassTestID)).toBeNull();
     });
   });
 });

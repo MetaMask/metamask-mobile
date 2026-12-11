@@ -9,7 +9,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -20,6 +19,9 @@ import {
 } from '../../../hooks/useCardHeaderHandlers';
 import PinDots from './PinDots';
 import { SetCardPinSelectors } from '../SetCardPin.testIds';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
 
 interface PinEntryLayoutProps {
   testID?: string;
@@ -71,6 +73,7 @@ const PinEntryLayout: React.FC<PinEntryLayoutProps> = ({
 }) => {
   const tw = useTailwind();
   const headerHandlers = useCardHeaderHandlers(headerMode);
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const resolvedHeaderHandlers =
     headerMode === 'back' && onBackPress
       ? { ...headerHandlers, onBack: onBackPress }
@@ -83,26 +86,25 @@ const PinEntryLayout: React.FC<PinEntryLayoutProps> = ({
       edges={['bottom']}
       accessibilityLabel={accessibilityLabel}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...resolvedHeaderHandlers}
       />
-      <Box twClassName="flex-1 px-4">
-        <Box twClassName="gap-2 mt-2">
-          <Text variant={TextVariant.HeadingLg} twClassName="text-default">
+      <Box className="flex-1 px-4">
+        <Box className="mt-2 gap-2">
+          <Text variant={TextVariant.HeadingLg} className="text-default">
             {title}
           </Text>
-          <Text
-            variant={TextVariant.BodyMd}
-            twClassName="text-text-alternative"
-          >
+          <Text variant={TextVariant.BodyMd} className="text-text-alternative">
             {description}
           </Text>
         </Box>
 
         <Box
-          twClassName="flex-1 mt-10"
+          className="mt-10 flex-1"
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Start}
           gap={4}
@@ -116,7 +118,7 @@ const PinEntryLayout: React.FC<PinEntryLayoutProps> = ({
             <Text
               variant={TextVariant.BodySm}
               testID={SetCardPinSelectors.INLINE_ERROR}
-              twClassName="text-error-default text-center"
+              className="text-center text-error-default"
             >
               {errorMessage}
             </Text>
@@ -124,7 +126,7 @@ const PinEntryLayout: React.FC<PinEntryLayoutProps> = ({
         </Box>
       </Box>
 
-      <Box twClassName="px-4 pb-2 gap-4">
+      <Box className="gap-4 px-4 pb-2">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

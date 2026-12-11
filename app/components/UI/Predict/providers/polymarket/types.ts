@@ -21,6 +21,12 @@ export interface PolymarketPosition {
   endDate: string;
   asset: string;
   realizedPnl: number;
+  /**
+   * Whether the Data API's `REDEEMABLE_LOST` cohort (settled with no payout)
+   * lists this position: `true` when it does, `false` when a complete walk of
+   * that cohort leaves it out, absent when the read did not check.
+   */
+  settledLoss?: boolean;
 }
 
 export enum UtilsSide {
@@ -169,10 +175,12 @@ export interface PolymarketApiMarket {
    */
   positionIds?: string | string[];
   line?: number;
+  eventStartTime?: string;
   cryptoMarketConfig?: {
     twapEnabled?: boolean;
     twapLookbackSeconds?: number | null;
   } | null;
+  resolutionSource?: string | null;
 }
 
 export interface PolymarketApiSeries {
@@ -222,7 +230,11 @@ export interface PolymarketApiEvent {
   parentEventId?: string | number | null;
   eventMetadata?: {
     priceToBeat?: number | string | null;
+    // Gamma's `/events/{id}` detail endpoint returns only this field for a live
+    // window; the list endpoints return both. Same value when both are present.
+    pendingPriceToBeat?: number | string | null;
   };
+  resolutionSource?: string | null;
 }
 
 export interface PolymarketApiActivity {

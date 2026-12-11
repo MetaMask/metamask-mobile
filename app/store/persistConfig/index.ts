@@ -1,4 +1,9 @@
-import { createMigrate, createTransform } from 'redux-persist';
+import {
+  createMigrate,
+  createTransform,
+  type PersistMigrate,
+} from 'redux-persist';
+import performance from 'react-native-performance';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FilesystemStorage from 'redux-persist-filesystem-storage';
 import autoMergeLevel2 from 'redux-persist/lib/stateReconciler/autoMergeLevel2';
@@ -12,6 +17,10 @@ import Device from '../../util/device';
 import { UserState } from '../../reducers/user';
 import { debounce } from 'lodash';
 import { BACKGROUND_STATE_CHANGE_EVENT_NAMES } from '../../core/Engine/constants';
+import {
+  setStartupStageData,
+  timeStartupStep,
+} from '../../core/Performance/startupStageSpans';
 
 const TIMEOUT = 40000;
 const STORAGE_THROTTLE_DELAY = 200;
@@ -74,28 +83,71 @@ const createStorage = (enableAsyncStorageFallback = false) => ({
   },
 });
 
+/** Filled in by {@link ControllerStorage.getAllPersistedState} as it reads. */
+export interface PersistedStateReadStats {
+  /** Characters of persisted controller JSON, about its size in bytes. */
+  chars: number;
+  /** Total `JSON.parse` time in ms. The reads themselves overlap. */
+  parseMs: number;
+  /** Controllers with persisted state. */
+  controllers: number;
+  largestController?: string;
+  largestChars: number;
+}
+
+export const createPersistedStateReadStats = (): PersistedStateReadStats => ({
+  chars: 0,
+  parseMs: 0,
+  controllers: 0,
+  largestChars: 0,
+});
+
 export const ControllerStorage = {
   // Use the consolidated storage without AsyncStorage fallback
   ...createStorage(false),
 
-  async getAllPersistedState(): Promise<Record<string, unknown>> {
+  /**
+   * Loads every persisted controller file into a `backgroundState` object.
+   *
+   * @param additionalControllerNames - Controllers to load on top of the
+   * runtime ones (derived from the Engine change event names), e.g. removed
+   * controllers whose files are still read by migrations.
+   * @param stats - Optional accumulator filled with read and parse timings as
+   * the controller files are loaded.
+   * @returns The persisted state, keyed under `backgroundState`.
+   */
+  async getAllPersistedState(
+    additionalControllerNames: readonly string[] = [],
+    stats?: PersistedStateReadStats,
+  ): Promise<Record<string, unknown>> {
     try {
       const backgroundState: Record<string, unknown> = {};
 
       await Promise.all(
         // Build runtime controller list from engine change event names
         Array.from(
-          new Set(
-            Array.from(BACKGROUND_STATE_CHANGE_EVENT_NAMES).map(
+          new Set([
+            ...Array.from(BACKGROUND_STATE_CHANGE_EVENT_NAMES).map(
               (eventName) => eventName.split(':')[0],
             ),
-          ),
+            ...additionalControllerNames,
+          ]),
         ).map(async (controllerName) => {
           const key = `persist:${controllerName}`;
           try {
             const data = await FilesystemStorage.getItem(key);
             if (data) {
+              const parseStartedAt = performance.now();
               const parsedData = JSON.parse(data);
+              if (stats) {
+                stats.parseMs += performance.now() - parseStartedAt;
+                stats.chars += data.length;
+                stats.controllers += 1;
+                if (data.length > stats.largestChars) {
+                  stats.largestChars = data.length;
+                  stats.largestController = controllerName;
+                }
+              }
 
               // Ensure parsedData is an object to prevent destructuring errors
               if (
@@ -135,7 +187,40 @@ export const ControllerStorage = {
 };
 
 // Use the consolidated storage WITH AsyncStorage fallback for migration scenarios
-const MigratedStorage = createStorage(true);
+const rootStorage = createStorage(true);
+const MigratedStorage = {
+  ...rootStorage,
+  async getItem(key: string) {
+    const stopRead = timeStartupStep(
+      'redux_persist_rehydration',
+      'startup.persist.read_ms',
+    );
+    const value = await rootStorage.getItem(key);
+    stopRead();
+    setStartupStageData(
+      'redux_persist_rehydration',
+      'startup.persist.chars',
+      value?.length ?? 0,
+    );
+    return value;
+  },
+};
+
+const runMigrations = createMigrate(migrations, {
+  debug: false,
+});
+
+const migrate: PersistMigrate = async (state, currentVersion) => {
+  const stopMigrate = timeStartupStep(
+    'redux_persist_rehydration',
+    'startup.persist.migrate_ms',
+  );
+  try {
+    return await runMigrations(state, currentVersion);
+  } finally {
+    stopMigrate();
+  }
+};
 /**
  * Creates a debounced controller persistence function.
  *
@@ -185,6 +270,8 @@ const persistUserTransform = createTransform<UserState, PersistedUserState>(
   // is still locked.
   (outboundState) => ({
     ...outboundState,
+    moneySplashSeen: outboundState.moneySplashSeen ?? false,
+    vbaSplashSeen: outboundState.vbaSplashSeen ?? false,
     initialScreen: '',
     isAuthChecked: false,
     appServicesReady: false,
@@ -209,7 +296,10 @@ const persistOnboardingTransform = createTransform(
 
 type PersistedCardState = Omit<
   CardSliceState,
-  'pendingMoneyAccountCardLink' | 'cardArrivalPreviewRequested'
+  | 'pendingMoneyAccountCardLink'
+  | 'cardArrivalPreviewRequested'
+  | 'immersveFundingSettling'
+  | 'immersveLastSetupStep'
 >;
 
 const persistCardTransform = createTransform<
@@ -220,6 +310,8 @@ const persistCardTransform = createTransform<
     const {
       pendingMoneyAccountCardLink: _omitSession,
       cardArrivalPreviewRequested: _omitPreview,
+      immersveFundingSettling: _omitFundingSettling,
+      immersveLastSetupStep: _omitLastSetupStep,
       ...state
     } = inboundState;
     return state;
@@ -228,15 +320,19 @@ const persistCardTransform = createTransform<
     ...outboundState,
     pendingMoneyAccountCardLink: null,
     cardArrivalPreviewRequested: false,
+    immersveFundingSettling: false,
+    immersveLastSetupStep: null,
   }),
   { whitelist: ['card'] },
 );
 
-// Limit-order settings are session-only. They are also cleared on read because
-// older builds persisted limitOrderCostTolerance.
+// Advanced-order settings are session-only. Limit settings are also cleared on
+// read because older builds persisted limitOrderCostTolerance.
 type PersistedBridgeState = Omit<
   BridgeState,
-  'limitOrderCostTolerance' | 'limitOrderExpirationMinutes'
+  | 'limitOrderCostTolerance'
+  | 'limitOrderExpirationMinutes'
+  | 'recurringPriceTolerance'
 >;
 
 const persistBridgeTransform = createTransform<
@@ -246,12 +342,14 @@ const persistBridgeTransform = createTransform<
   ({
     limitOrderCostTolerance: _omitCostTolerance,
     limitOrderExpirationMinutes: _omitExpirationMinutes,
+    recurringPriceTolerance: _omitRecurringPriceTolerance,
     ...state
   }) => state,
   (state) => ({
     ...state,
     limitOrderCostTolerance: undefined,
     limitOrderExpirationMinutes: undefined,
+    recurringPriceTolerance: undefined,
   }),
   { whitelist: ['bridge'] },
 );
@@ -276,9 +374,7 @@ const persistConfig = {
     persistBridgeTransform,
   ],
   stateReconciler: autoMergeLevel2, // see "Merge Process" section for details.
-  migrate: createMigrate(migrations, {
-    debug: false,
-  }),
+  migrate,
   timeout: TIMEOUT,
   throttle: STORAGE_THROTTLE_DELAY,
   writeFailHandler: (error: Error) =>

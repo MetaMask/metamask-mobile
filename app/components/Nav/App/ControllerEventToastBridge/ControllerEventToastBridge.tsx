@@ -1,7 +1,5 @@
-import { useContext, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { ToastContext } from '../../../../component-library/components/Toast';
-import type { ToastRef } from '../../../../component-library/components/Toast/Toast.types';
 import Engine from '../../../../core/Engine';
 
 import type {
@@ -14,12 +12,9 @@ interface ControllerMessengerLike {
   unsubscribe: (eventName: string, handler: (payload: unknown) => void) => void;
 }
 
-const noopShowToast: ToastRef['showToast'] = () => undefined;
-
 const ControllerEventToastBridge = ({
   registrations,
 }: ControllerEventToastBridgeProps) => {
-  const { toastRef } = useContext(ToastContext);
   const unsubscribeHandlersRef = useRef<(() => void)[]>([]);
   const controllerMessenger =
     Engine.controllerMessenger as unknown as ControllerMessengerLike;
@@ -35,7 +30,7 @@ const ControllerEventToastBridge = ({
     unsubscribeHandlersRef.current = registrations.map(
       ({ eventName, handler }: ToastRegistration) => {
         const subscriptionHandler = (payload: unknown) => {
-          handler(payload, toastRef?.current?.showToast ?? noopShowToast);
+          handler(payload);
         };
 
         controllerMessenger.subscribe(eventName, subscriptionHandler);
@@ -46,7 +41,7 @@ const ControllerEventToastBridge = ({
     );
 
     return cleanupPrevious;
-  }, [controllerMessenger, registrations, toastRef]);
+  }, [controllerMessenger, registrations]);
 
   return null;
 };

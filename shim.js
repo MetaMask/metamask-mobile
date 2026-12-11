@@ -215,8 +215,30 @@ if (typeof global.CloseEvent === 'undefined') {
 // MessageEvent polyfill for @nktkas/rews v2 (used by Hyperliquid SDK WebSocket transport)
 if (typeof global.MessageEvent === 'undefined') {
   // eslint-disable-next-line @react-native/no-deep-imports -- RN does not export MessageEvent at the top level
-  global.MessageEvent =
+  const ReactNativeMessageEvent =
     require('react-native/src/private/webapis/html/events/MessageEvent').default;
+
+  // React Native's MessageEvent omits `source` and `ports`, but
+  // @metamask/post-message-stream reads both through prototype getters.
+  global.MessageEvent = class MessageEvent extends ReactNativeMessageEvent {
+    constructor(type, params) {
+      super(type, params);
+      this._source = params?.source ?? null;
+      this._ports = params?.ports ?? [];
+    }
+
+    get source() {
+      return this._source;
+    }
+
+    get origin() {
+      return super.origin;
+    }
+
+    get ports() {
+      return this._ports;
+    }
+  };
 }
 
 class AbortError extends Error {
@@ -290,6 +312,11 @@ if (enableApiCallLogs || isTestEnvironment) {
     hosts.push('10.0.2.2');
   }
 
+  // Read once, with the host list above. iOS WebKit fetch accepts data:
+  // URLs. Android's does not (java.net.URL), so those stay on the mock
+  // server, which answers over HTTP.
+  const isIos = Platform.OS === 'ios';
+
   // Bounds how long requests waiting on `mockReady` can be held when a host
   // never answers (e.g. 10.0.2.2 from a physical Android device).
   const HEALTH_CHECK_TIMEOUT_MS = 5000;
@@ -344,6 +371,14 @@ if (enableApiCallLogs || isTestEnvironment) {
   ];
 
   const shouldBypassProxy = (targetUrl) => {
+    // Leave ws: and wss: alone so resolveWebSocketTarget can still route them.
+    if (
+      isIos &&
+      typeof targetUrl === 'string' &&
+      targetUrl.startsWith('data:')
+    ) {
+      return true;
+    }
     if (!isPerformanceTest) {
       return false;
     }

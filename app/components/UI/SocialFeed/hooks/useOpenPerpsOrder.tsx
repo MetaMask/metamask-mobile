@@ -1,4 +1,7 @@
-import { useNavigation } from '@react-navigation/native';
+import {
+  useNavigation,
+  type NavigatorScreenParams,
+} from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import { Modal, View } from 'react-native';
 import { useSelector } from 'react-redux';
@@ -7,9 +10,12 @@ import { selectSelectedInternalAccountAddress } from '../../../../selectors/acco
 import { useComplianceGate } from '../../Compliance';
 import PerpsBottomSheetTooltip from '../../Perps/components/PerpsBottomSheetTooltip';
 import { selectPerpsEligibility } from '../../Perps/selectors/perpsController';
+import type { PerpsModalsNavigationParamList } from '../../Perps/types/navigation';
 import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
 import type { PerpDirection } from '../utils/perp';
 import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import { useSocialFeedSurface } from '../SocialFeedSurface';
+import { socialFeedSurfaceOrderSource } from '../socialFeedOrderSource';
 
 export const SOCIAL_FEED_COPY_TRADE_GEO_BLOCK_TEST_ID =
   'social-v1-feed-copy-trade-geo-block';
@@ -21,6 +27,7 @@ export interface OpenPerpsOrderParams {
   leverage?: number;
   /** Social V1 post being copied, when the order should be attributed. */
   copyTradeOrigin?: CopyTradeOrigin;
+  isCopyTrade?: boolean;
 }
 
 export interface UseOpenPerpsOrderOptions {
@@ -29,10 +36,31 @@ export interface UseOpenPerpsOrderOptions {
    * navigate once it is gone. Defaults to navigating immediately.
    */
   runNavigation?: (navigate: () => void) => void;
+  /**
+   * Feed surface that opened the order. Overrides the surrounding feed
+   * location. Omitted on a non-feed surface stays `trader_feed`.
+   */
+  source?: string;
 }
+
+/** Screens of the transparent Perps modal stack that open over this page. */
+export type PerpsModalScreen =
+  | typeof Routes.PERPS.ORDER_REDIRECT
+  | typeof Routes.PERPS.SELECT_MODIFY_ACTION
+  | typeof Routes.PERPS.CLOSE_POSITION;
+
+export type OpenPerpsModal = <Screen extends PerpsModalScreen>(
+  screen: Screen,
+  params: PerpsModalsNavigationParamList[Screen],
+) => void;
 
 export interface UseOpenPerpsOrderResult {
   openPerpsOrder: (params: OpenPerpsOrderParams) => void;
+  /**
+   * Opens a Perps modal screen behind the same compliance and geo checks as
+   * the order sheet.
+   */
+  openPerpsModal: OpenPerpsModal;
   /** Render next to the trigger: the geo block shown to an ineligible trader. */
   geoBlockSheet: React.ReactNode;
 }
@@ -46,36 +74,33 @@ export interface UseOpenPerpsOrderResult {
  */
 export const useOpenPerpsOrder = ({
   runNavigation,
+  source,
 }: UseOpenPerpsOrderOptions = {}): UseOpenPerpsOrderResult => {
   const navigation = useNavigation();
+  const surface = useSocialFeedSurface();
+  const orderSource =
+    source ?? socialFeedSurfaceOrderSource(surface.location) ?? 'trader_feed';
   const isEligible = useSelector(selectPerpsEligibility);
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const { gate } = useComplianceGate(selectedAddress ?? '');
   const [isGeoBlockVisible, setIsGeoBlockVisible] = useState(false);
 
-  const openPerpsOrder = useCallback(
-    ({ direction, asset, leverage, copyTradeOrigin }: OpenPerpsOrderParams) => {
-      const openOrder = (): Promise<void> => {
+  // The modal stack is transparent, so its screens open over this page rather
+  // than on top of a Perps screen.
+  const openPerpsModal = useCallback<OpenPerpsModal>(
+    (screen, params) => {
+      const open = (): Promise<void> => {
         if (!isEligible) {
           setIsGeoBlockVisible(true);
           return Promise.resolve();
         }
-        // The modal stack is transparent, so the sheet opens over this page
-        // rather than on top of a Perps screen. After submit we stay here;
-        // the same Perps toasts report the order.
+        // TypeScript cannot narrow the generic screen against the
+        // discriminated nested-navigator params, so the pair is widened here.
         const navigate = () =>
           navigation.navigate(Routes.PERPS.MODALS.ROOT, {
-            screen: Routes.PERPS.ORDER_REDIRECT,
-            params: {
-              direction,
-              asset,
-              leverage,
-              source: 'trader_feed',
-              useBottomSheet: true,
-              stayOnCurrentScreen: true,
-              ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
-            },
-          });
+            screen,
+            params,
+          } as NavigatorScreenParams<PerpsModalsNavigationParamList>);
         if (runNavigation) {
           runNavigation(navigate);
         } else {
@@ -83,9 +108,31 @@ export const useOpenPerpsOrder = ({
         }
         return Promise.resolve();
       };
-      gate(openOrder).catch(() => undefined);
+      gate(open).catch(() => undefined);
     },
     [gate, isEligible, navigation, runNavigation],
+  );
+
+  // After submit we stay here; the same Perps toasts report the order.
+  const openPerpsOrder = useCallback(
+    ({
+      direction,
+      asset,
+      leverage,
+      copyTradeOrigin,
+      isCopyTrade,
+    }: OpenPerpsOrderParams) =>
+      openPerpsModal(Routes.PERPS.ORDER_REDIRECT, {
+        direction,
+        asset,
+        leverage,
+        source: orderSource,
+        useBottomSheet: true,
+        stayOnCurrentScreen: true,
+        ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
+        ...(isCopyTrade ? { isCopyTrade: true } : {}),
+      }),
+    [openPerpsModal, orderSource],
   );
 
   const closeGeoBlock = useCallback(() => setIsGeoBlockVisible(false), []);
@@ -108,5 +155,5 @@ export const useOpenPerpsOrder = ({
     </View>
   ) : null;
 
-  return { openPerpsOrder, geoBlockSheet };
+  return { openPerpsOrder, openPerpsModal, geoBlockSheet };
 };

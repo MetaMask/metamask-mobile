@@ -1,4 +1,9 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import { PredictPosition, PredictPositionStatus } from '../types';
 import { usePredictPortfolio } from './usePredictPortfolio';
 
@@ -77,6 +82,7 @@ describe('usePredictPortfolio', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
 
     mockUsePredictBalance.mockReturnValue(createQuery<number>({ data: 0 }));
     mockUsePredictPositions.mockImplementation(
@@ -447,5 +453,67 @@ describe('usePredictPortfolio', () => {
 
     expect(result.current.error).toBeNull();
     expect(result.current.accountStateError).toBe(accountStateError);
+  });
+
+  it('pauses positions and account state queries while edge blocked while keeping balance enabled and surfacing positions error', () => {
+    mockUsePredictBalance.mockReturnValue(createQuery<number>({ data: 25 }));
+    markPolymarketEdgeBlocked();
+
+    const { result } = renderHook(() => usePredictPortfolio({ enabled: true }));
+
+    expect(mockUsePredictBalance).toHaveBeenLastCalledWith({ enabled: true });
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: false,
+      enabled: false,
+      livePriceUpdates: true,
+    });
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: true,
+      enabled: false,
+    });
+    expect(mockUsePredictAccountState).toHaveBeenLastCalledWith({
+      enabled: false,
+    });
+    expect(result.current.portfolioValue).toBe(25);
+    expect(result.current.balanceError).toBeNull();
+    expect(result.current.error?.name).toBe('PolymarketEdgeBlockedError');
+    expect(result.current.openPositionsError?.name).toBe(
+      'PolymarketEdgeBlockedError',
+    );
+    expect(result.current.claimablePositionsError?.name).toBe(
+      'PolymarketEdgeBlockedError',
+    );
+
+    act(() => {
+      clearPolymarketEdgeBlocked();
+    });
+
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: false,
+      enabled: true,
+      livePriceUpdates: true,
+    });
+    expect(mockUsePredictPositions).toHaveBeenCalledWith({
+      claimable: true,
+      enabled: true,
+    });
+    expect(mockUsePredictAccountState).toHaveBeenLastCalledWith({
+      enabled: true,
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.openPositionsError).toBeNull();
+    expect(result.current.claimablePositionsError).toBeNull();
+  });
+
+  it('does not synthesize an edge-block error when disabled', () => {
+    markPolymarketEdgeBlocked();
+
+    const { result } = renderHook(() =>
+      usePredictPortfolio({ enabled: false }),
+    );
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.openPositionsError).toBeNull();
+    expect(result.current.claimablePositionsError).toBeNull();
   });
 });

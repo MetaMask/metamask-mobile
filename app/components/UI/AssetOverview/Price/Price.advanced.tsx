@@ -22,7 +22,8 @@ export interface PriceAdvancedProps {
   timePeriod?: TimePeriod;
   setTimePeriod?: (period: TimePeriod) => void;
   onPriceDirectionChange?: (isPositive: boolean) => void;
-  useAmbientColor?: boolean;
+  /** CAIP-19 id whose streamed market stats drive the candle header. Line mode ignores it. */
+  marketStatsAssetId?: string;
   hasInsufficientCoverage?: boolean;
   /** Draws the controls under the chart as glass; the screen passes its flag. */
   isGlass?: boolean;

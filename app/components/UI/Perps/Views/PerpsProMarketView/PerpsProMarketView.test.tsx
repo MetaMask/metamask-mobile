@@ -25,7 +25,17 @@ import {
 import type { UsePerpsMarketsOptions } from '../../hooks/usePerpsMarkets';
 import type { OrderBookData } from '../../hooks/stream/usePerpsLiveOrderBook';
 import { playSelection } from '../../../../../util/haptics';
+import { usePerpsLiveCandles } from '../../hooks/stream/usePerpsLiveCandles';
 import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
+
+import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+
+jest.mock(
+  '../../../../../selectors/featureFlagController/perpsBrandRefresh',
+  () => ({
+    selectPerpsBrandRefreshEnabled: jest.fn(() => false),
+  }),
+);
 
 jest.mock('../../../../../util/haptics');
 
@@ -54,6 +64,18 @@ jest.mock('../../selectors/featureFlags', () => ({
   ...jest.requireActual('../../selectors/featureFlags'),
   selectPerpsServiceInterruptionBannerEnabledFlag: jest.fn(() => false),
 }));
+
+let mockIsMultiProviderEnabled = false;
+jest.mock('../../hooks/usePerpsProvider', () => {
+  const actual = jest.requireActual('../../hooks/usePerpsProvider');
+  return {
+    ...actual,
+    usePerpsProvider: (...args: unknown[]) => ({
+      ...actual.usePerpsProvider(...args),
+      isMultiProviderEnabled: mockIsMultiProviderEnabled,
+    }),
+  };
+});
 
 interface MockLiveOrderBookResult {
   orderBook: OrderBookData | null;
@@ -87,6 +109,7 @@ interface MockRouteParams {
   };
   source?: string;
   source_section?: string;
+  providerId?: PerpsProviderType;
   direction?: 'long' | 'short';
 }
 
@@ -200,7 +223,7 @@ const mockPerpsProChartPanel = jest.fn(
       >
         <Box
           testID={PerpsProMarketViewSelectorsIDs.CHART_CONTENT}
-          twClassName="h-[344px]"
+          className="h-[344px]"
         />
         <ButtonBase testID="mock-pro-chart-more-button" onPress={onMorePress}>
           <Box />
@@ -673,6 +696,7 @@ describe('PerpsProMarketView', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    mockIsMultiProviderEnabled = false;
   });
 
   it('swaps the route market in place when a positions-panel row is tapped', () => {
@@ -807,8 +831,51 @@ describe('PerpsProMarketView', () => {
       source: PERPS_EVENT_VALUE.SOURCE.POSITION_TAB,
       source_section: PERPS_EVENT_VALUE.SOURCE_SECTION.POSITIONS,
       direction: undefined,
+      providerId: 'lighter',
     });
     expect(playSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the exchange the entry point asked for instead of the routed row', () => {
+    mockRouteParams = {
+      market: {
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        maxLeverage: '40x',
+      },
+      providerId: 'lighter',
+    };
+    mockUsePerpsMarketsImpl.mockImplementation(() => ({
+      markets: [
+        { symbol: 'BTC', providerId: 'hyperliquid', maxLeverage: '40x' },
+        { symbol: 'BTC', providerId: 'lighter', maxLeverage: '10x' },
+      ],
+      isLoading: false,
+      error: null,
+      hasResolvedInitialData: true,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    }));
+
+    renderView();
+
+    expect(mockPerpsProChartPanel).toHaveBeenLastCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
+  });
+
+  it('streams every chart candle subscription for the market exchange', () => {
+    mockRouteParams = {
+      market: { symbol: 'BTC', providerId: 'lighter', maxLeverage: '40x' },
+    };
+
+    renderView();
+
+    const calls = jest.mocked(usePerpsLiveCandles).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.map(([params]) => params.providerId)).toEqual(
+      calls.map(() => 'lighter'),
+    );
   });
 
   it('scrolls to the top when the active market symbol changes', () => {
@@ -1161,6 +1228,18 @@ describe('PerpsProMarketView', () => {
     ).toBeOnTheScreen();
     expect(
       getByTestId(PerpsProMarketViewSelectorsIDs.HEADER_FAVORITE_BUTTON),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the venue badge on the header token when multi-provider is on', () => {
+    mockIsMultiProviderEnabled = true;
+
+    const { getByTestId } = renderView();
+
+    expect(
+      getByTestId(
+        `${PerpsProMarketViewSelectorsIDs.HEADER_ASSET_ICON}-venue-badge`,
+      ),
     ).toBeOnTheScreen();
   });
 
@@ -1641,6 +1720,67 @@ describe('PerpsProMarketView', () => {
       renderView();
 
       expect(mockRecordMarketViewed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('brand refresh insets', () => {
+    const edgeInsets = { top: 47, bottom: 34 };
+    const headerGlassTestID = `${PerpsProMarketViewSelectorsIDs.HEADER}-glass`;
+
+    const renderWithInsets = () =>
+      renderWithProvider(<PerpsProMarketView edgeInsets={edgeInsets} />, {
+        state: { engine: { backgroundState } },
+      });
+
+    afterEach(() => {
+      jest.mocked(selectPerpsBrandRefreshEnabled).mockReturnValue(false);
+      jest
+        .mocked(selectPerpsServiceInterruptionBannerEnabledFlag)
+        .mockReturnValue(false);
+    });
+
+    it('reserves the floating header height and clears the home indicator', () => {
+      jest.mocked(selectPerpsBrandRefreshEnabled).mockReturnValue(true);
+
+      const { getByTestId } = renderWithInsets();
+      const scrollView = getByTestId(
+        PerpsProMarketViewSelectorsIDs.SCROLL_VIEW,
+      );
+
+      expect(
+        within(scrollView).getByTestId(
+          PerpsProMarketViewSelectorsIDs.HEADER_SPACER,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        within(scrollView).getByTestId(
+          PerpsProMarketViewSelectorsIDs.BOTTOM_INSET_SPACER,
+        ),
+      ).toHaveStyle({ height: 34 });
+      expect(getByTestId(headerGlassTestID)).toHaveStyle({ paddingTop: 47 });
+    });
+
+    it('lets the service banner pad the status bar instead of the header', () => {
+      jest.mocked(selectPerpsBrandRefreshEnabled).mockReturnValue(true);
+      jest
+        .mocked(selectPerpsServiceInterruptionBannerEnabledFlag)
+        .mockReturnValue(true);
+
+      const { getByTestId } = renderWithInsets();
+
+      expect(getByTestId(headerGlassTestID)).toHaveStyle({ paddingTop: 0 });
+    });
+
+    it('adds no spacers with the flag off', () => {
+      const { queryByTestId } = renderView();
+
+      expect(
+        queryByTestId(PerpsProMarketViewSelectorsIDs.HEADER_SPACER),
+      ).toBeNull();
+      expect(
+        queryByTestId(PerpsProMarketViewSelectorsIDs.BOTTOM_INSET_SPACER),
+      ).toBeNull();
+      expect(queryByTestId(headerGlassTestID)).toBeNull();
     });
   });
 });

@@ -82,6 +82,14 @@ const declinedCardTransaction: CardTransaction = {
   fundingSources: [],
 };
 
+const pendingForeignCardTransaction: CardTransaction = {
+  ...declinedCardTransaction,
+  status: CardTransactionStatus.Pending,
+  billingAmount: { value: '11.95', currency: 'USD' },
+  originalAmount: { value: '30.00', currency: 'BRL' },
+  declineReason: undefined,
+};
+
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 let mockBlockExplorerFlag = true;
@@ -102,6 +110,20 @@ jest.mock('@react-navigation/native', () => ({
     params: mockRouteParams,
   }),
 }));
+
+jest.mock(
+  '../../../../../selectors/featureFlagController/moneyBrandRefresh',
+  () => ({
+    selectMoneyBrandRefreshEnabled: () => false,
+  }),
+);
+
+jest.mock(
+  '../../../../../selectors/featureFlagController/glassHeaders',
+  () => ({
+    selectGlassHeadersEnabled: () => false,
+  }),
+);
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: () => unknown) => selector(),
@@ -252,6 +274,7 @@ jest.mock('../../hooks/useMoneyAccountApiActivity', () => ({
     loadMore: jest.fn(),
     isLoadingMore: false,
     isLoading: false,
+    isValuationSettling: false,
     error: false,
   }),
 }));
@@ -311,7 +334,49 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the spent amount with a minus sign formatted to 2 decimals', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText(/-5\.38 mUSD/)).toBeTruthy();
+      expect(getByText('-$5.38')).toBeOnTheScreen();
+    });
+
+    it('renders the spent amount once', () => {
+      const { getAllByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(getAllByText('-$5.38')).toHaveLength(1);
+    });
+
+    it('renders no mUSD on the settled card details', () => {
+      const { queryByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(queryByText(/mUSD/)).not.toBeOnTheScreen();
+    });
+
+    it('renders the live historical amount instead of the route snapshot', () => {
+      mockRouteParams = {
+        activity: {
+          ...card,
+          displayAmount: {
+            type: 'approximate',
+            value: '5381986',
+            decimals: 6,
+          },
+        },
+      };
+      mockApiActivity = [
+        {
+          ...card,
+          displayAmount: {
+            type: 'historical',
+            value: '1000000',
+            decimals: 6,
+          },
+        },
+      ];
+
+      const { getByText, queryByText } = render(
+        <MoneyApiActivityDetailsView />,
+      );
+
+      expect(getByText('-$1.00')).toBeOnTheScreen();
+      expect(queryByText(/≈-\$5\.38/)).not.toBeOnTheScreen();
     });
 
     it('renders the "You spent" label', () => {
@@ -356,6 +421,86 @@ describe('MoneyApiActivityDetailsView', () => {
       expect(getByText('transaction.transaction_id')).toBeTruthy();
       expect(getByText('1000131559458')).toBeTruthy();
       expect(getByTestId('card-transaction-details-copy-id')).toBeTruthy();
+    });
+
+    it('renders the settled network fee in dollars', () => {
+      mockRouteParams = {
+        activity: card,
+        enrichment: {
+          id: 'baanx-id',
+          providerId: 'baanx',
+          timestamp: card.time,
+          status: CardTransactionStatus.Completed,
+          type: CardTransactionType.Purchase,
+          isDebit: true,
+          billingAmount: { value: '5.38', currency: 'USD' },
+          feeAmount: { value: '0.02', currency: 'USDC' },
+          fundingSources: [],
+        },
+      };
+
+      const { getByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(getByText('card.transactions.network_fee')).toBeOnTheScreen();
+      expect(getByText('$0.02')).toBeOnTheScreen();
+    });
+
+    it.each([
+      ['declined', CardTransactionStatus.Failed, 'money.transaction.failed'],
+      [
+        'reversed',
+        CardTransactionStatus.Reversed,
+        'card.transactions.reversed',
+      ],
+    ])(
+      'reports a settled but %s purchase using the provider status',
+      (_label, status: CardTransactionStatus, expectedLabel: string) => {
+        // The transfer is on-chain, so the Accounts-API row alone reads as
+        // completed. The provider outcome is the truthful one.
+        mockRouteParams = {
+          activity: card,
+          enrichment: {
+            id: 'baanx-id',
+            providerId: 'baanx',
+            timestamp: card.time,
+            status,
+            type: CardTransactionType.Purchase,
+            isDebit: true,
+            billingAmount: { value: '5.38', currency: 'USD' },
+            fundingSources: [],
+          },
+        };
+
+        const { getByText, queryByText } = render(
+          <MoneyApiActivityDetailsView />,
+        );
+
+        expect(getByText(expectedLabel)).toBeTruthy();
+        expect(queryByText('money.api_activity_details.completed')).toBeNull();
+      },
+    );
+
+    it('still reports a completed purchase as completed', () => {
+      mockRouteParams = {
+        activity: card,
+        enrichment: {
+          id: 'baanx-id',
+          providerId: 'baanx',
+          timestamp: card.time,
+          status: CardTransactionStatus.Completed,
+          type: CardTransactionType.Purchase,
+          isDebit: true,
+          billingAmount: { value: '5.38', currency: 'USD' },
+          fundingSources: [],
+        },
+      };
+
+      const { getByText, queryByText } = render(
+        <MoneyApiActivityDetailsView />,
+      );
+
+      expect(getByText('money.api_activity_details.completed')).toBeTruthy();
+      expect(queryByText('money.transaction.failed')).toBeNull();
     });
 
     it('hides the transaction ID row when enrichment has no reference', () => {
@@ -570,7 +715,7 @@ describe('MoneyApiActivityDetailsView', () => {
       expect(queryByText('money.transaction.failed')).toBeNull();
     });
 
-    it('renders the Network fee row labeled with mUSD when feeAmount is present', () => {
+    it('renders the Network fee row in dollars when feeAmount is present', () => {
       mockRouteParams = {
         cardTransaction: {
           ...declinedCardTransaction,
@@ -580,8 +725,24 @@ describe('MoneyApiActivityDetailsView', () => {
 
       const { getByText } = render(<MoneyApiActivityDetailsView />);
 
-      expect(getByText('card.transactions.network_fee')).toBeTruthy();
-      expect(getByText('0.02 mUSD')).toBeTruthy();
+      expect(getByText('card.transactions.network_fee')).toBeOnTheScreen();
+      expect(getByText('$0.02')).toBeOnTheScreen();
+    });
+
+    it('renders the declined purchase amount in dollars', () => {
+      const { getByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(getByText('-$12.50')).toBeOnTheScreen();
+    });
+
+    it('renders a pending foreign purchase in dollars with the merchant amount as secondary', () => {
+      mockRouteParams = { cardTransaction: pendingForeignCardTransaction };
+
+      const { getByText } = render(<MoneyApiActivityDetailsView />);
+
+      expect(getByText('-$11.95')).toBeOnTheScreen();
+      expect(getByText('-R$30.00')).toBeOnTheScreen();
+      expect(getByText('card.transactions.pending')).toBeOnTheScreen();
     });
   });
 
@@ -599,7 +760,7 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the earned amount with a plus sign', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText(/\+0\.30 mUSD/)).toBeTruthy();
+      expect(getByText('+$0.30')).toBeOnTheScreen();
     });
 
     it('renders the "You earned" label', () => {
@@ -926,7 +1087,7 @@ describe('MoneyApiActivityDetailsView', () => {
 
     it('renders the refunded amount with a plus sign', () => {
       const { getByText } = render(<MoneyApiActivityDetailsView />);
-      expect(getByText(/\+1\.50 mUSD/)).toBeTruthy();
+      expect(getByText('+$1.50')).toBeOnTheScreen();
     });
 
     it('renders the "You were refunded" label, not "You earned"', () => {

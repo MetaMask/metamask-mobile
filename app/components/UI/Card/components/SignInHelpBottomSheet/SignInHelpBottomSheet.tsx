@@ -9,7 +9,6 @@ import {
   ButtonVariant,
   ButtonSize,
   BottomSheet,
-  BottomSheetHeader,
   Icon,
   IconName,
   IconSize,
@@ -18,6 +17,9 @@ import {
 import { createNavigationDetails } from '../../../../../util/navigation/navUtils';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export const createSignInHelpNavigationDetails = createNavigationDetails(
   Routes.CARD.MODALS.ID,
@@ -25,6 +27,7 @@ export const createSignInHelpNavigationDetails = createNavigationDetails(
 );
 
 const SignInHelpBottomSheet = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation();
 
@@ -43,44 +46,44 @@ const SignInHelpBottomSheet = () => {
       keyboardAvoidingViewEnabled={false}
       testID="card-sign-in-help-sheet"
     >
-      <BottomSheetHeader onClose={handleClose}>
+      <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={handleClose}>
         <Text variant={TextVariant.HeadingSm}>
           {strings('card.card_authentication.sign_in_help_title')}
         </Text>
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
-      <Box twClassName="px-4 pb-8 gap-5">
-        <Box twClassName="flex-row gap-3">
+      <Box className="gap-5 px-4 pb-8">
+        <Box className="flex-row gap-3">
           <Icon name={IconName.Mail} size={IconSize.Md} />
-          <Box twClassName="flex-1 gap-1">
+          <Box className="flex-1 gap-1">
             <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
               {strings('card.card_authentication.sign_in_help_email_title')}
             </Text>
             <Text
               variant={TextVariant.BodySm}
-              twClassName="text-text-alternative"
+              className="text-text-alternative"
             >
               {strings('card.card_authentication.sign_in_help_email_body')}
             </Text>
           </Box>
         </Box>
 
-        <Box twClassName="flex-row gap-3">
+        <Box className="flex-row gap-3">
           <Icon name={IconName.Wallet} size={IconSize.Md} />
-          <Box twClassName="flex-1 gap-1">
+          <Box className="flex-1 gap-1">
             <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
               {strings('card.card_authentication.sign_in_help_wallet_title')}
             </Text>
             <Text
               variant={TextVariant.BodySm}
-              twClassName="text-text-alternative"
+              className="text-text-alternative"
             >
               {strings('card.card_authentication.sign_in_help_wallet_body')}
             </Text>
           </Box>
         </Box>
 
-        <Text variant={TextVariant.BodySm} twClassName="text-text-alternative">
+        <Text variant={TextVariant.BodySm} className="text-text-alternative">
           {strings('card.card_authentication.sign_in_help_footer')}
         </Text>
 

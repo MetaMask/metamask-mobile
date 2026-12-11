@@ -1,5 +1,9 @@
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { PredictActivity } from '../../Predict/types';
 import { useActiveVenue } from '../implementation/activeVenue';
@@ -114,7 +118,7 @@ describe('usePredictActivityDetailsItem', () => {
 
   describe('while the next implementation is active', () => {
     beforeEach(() => {
-      givenActiveVenue({ status: 'ready', venue: 'kalshi' });
+      givenActiveVenue({ status: 'ready', venue: 'kalshi', source: 'rollout' });
     });
 
     it('never ensures Polygon or reads legacy Activity', async () => {
@@ -169,6 +173,21 @@ describe('usePredictActivityDetailsItem', () => {
       expect(result.current.item).toBeUndefined();
     });
 
+    it('stops loading when a cold lookup is paused offline', () => {
+      onlineManager.setOnline(false);
+      try {
+        const { result } = renderHook(
+          () => usePredictActivityDetailsItem('settlement-1', 'kalshi:mainnet'),
+          { wrapper: createWrapper() },
+        );
+
+        expect(result.current).toEqual({ item: undefined, isLoading: false });
+        expect(mockGetCanonicalActivity).not.toHaveBeenCalled();
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
+
     it.each([
       ['Polygon', 'eip155:137'],
       ['no', undefined],
@@ -197,7 +216,11 @@ describe('usePredictActivityDetailsItem', () => {
 
   describe('while the legacy implementation is active', () => {
     beforeEach(() => {
-      givenActiveVenue({ status: 'ready', venue: 'polymarket' });
+      givenActiveVenue({
+        status: 'ready',
+        venue: 'polymarket',
+        source: 'rollout',
+      });
     });
 
     it('resolves the legacy item on Polygon in USDC', async () => {

@@ -20,7 +20,6 @@ import {
   ButtonVariant,
   FontFamily,
   FontWeight,
-  HeaderStandard,
   IconColor,
   IconName,
   Text,
@@ -57,6 +56,8 @@ import {
 import { useBatchSellQuoteData } from '../../hooks/useBatchSellQuoteData';
 import { useTrackBatchSellQuotePageViewed } from '../../hooks/useTrackBatchSellQuotePageViewed';
 import { useTrackBatchSellQuotePageReviewClicked } from '../../hooks/useTrackBatchSellQuotePageReviewClicked';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const DEFAULT_PERCENT = 100;
 const UNKNOWN_DESTINATION_TOKEN_SYMBOL = 'UNKNOWN';
@@ -90,7 +91,7 @@ function TotalReceivedValue({
       variant={TextVariant.AmountDisplayLg}
       fontFamily={FontFamily.Hero}
       color={TextColor.SuccessDefault}
-      twClassName="min-w-0 flex-1"
+      className="min-w-0 flex-1"
     >
       {totalReceived.formattedFiat}
     </Text>
@@ -114,6 +115,7 @@ function areBatchSellValueMapsEqual(
 }
 
 export function BatchSellReview() {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const dispatch = useDispatch();
   const tw = useTailwind();
@@ -362,10 +364,16 @@ export function BatchSellReview() {
     >
       <Box
         testID={BatchSellReviewSelectorsIDs.CONTAINER}
-        twClassName="flex-1 bg-default"
+        className="flex-1 bg-default"
       >
-        <HeaderStandard title="" onBack={handleBackPress} includesTopInset />
-        <Box twClassName="gap-1 px-4 pb-6">
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
+          title=""
+          onBack={handleBackPress}
+          includesTopInset
+        />
+        <Box className="gap-1 px-4 pb-3 pt-4">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
@@ -471,7 +479,7 @@ export function BatchSellReview() {
             );
           })}
         </ScrollView>
-        <Box twClassName="border-t border-muted px-4 pb-4 pt-3">
+        <Box className="border-t border-muted px-4 pb-4 pt-3">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

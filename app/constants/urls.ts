@@ -1,7 +1,7 @@
 const MOBILE_UTM = '?utm_source=mobile_app';
 
 // Support
-export const METAMASK_SUPPORT_URL = `https://support.metamask.io/${MOBILE_UTM}`;
+export const METAMASK_SUPPORT_URL = `https://support.metamask.com/${MOBILE_UTM}`;
 export const SRP_GUIDE_URL = `https://support.metamask.io/getting-started/user-guide-secret-recovery-phrase-password-and-private-keys/${MOBILE_UTM}`;
 export const PRIVATE_KEY_GUIDE_URL = `https://support.metamask.io/start/user-guide-secret-recovery-phrase-password-and-private-keys/${MOBILE_UTM}#private-keys`;
 export const SRP_DOS_AND_DONTS_URL = `https://support.metamask.io/start/user-guide-secret-recovery-phrase-password-and-private-keys/${MOBILE_UTM}#metamask-secret-recovery-phrase-dos-and-donts`;
@@ -70,9 +70,11 @@ export const buildCardSupportUrl = (
   {
     providerUserId,
     providerName,
+    cardRegion,
   }: {
     providerUserId?: string | null;
     providerName?: string | null;
+    cardRegion?: string | null;
   },
   baseUrl: string = METAMASK_SUPPORT_URL,
 ) => {
@@ -83,6 +85,7 @@ export const buildCardSupportUrl = (
     ...(providerName
       ? [`provider_name=${encodeURIComponent(providerName)}`]
       : []),
+    ...(cardRegion ? [`card_region=${encodeURIComponent(cardRegion)}`] : []),
   ];
 
   if (params.length === 0) {
@@ -104,7 +107,7 @@ export const TOKEN_BALANCE_URL = `https://support.metamask.io/troubleshooting/wh
 export const TESTNET_ETH_SCAMS_URL = `https://support.metamask.io/privacy-and-security/staying-safe-in-web3/testnet-eth-scams/${MOBILE_UTM}`;
 
 // Policies
-export const CONSENSYS_PRIVACY_POLICY = 'https://consensys.net/privacy-policy/';
+export const CONSENSYS_PRIVACY_POLICY = 'https://metamask.com/privacy-notice';
 
 // Keystone
 export const KEYSTONE_SUPPORT = 'https://keyst.one/mmm';

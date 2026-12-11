@@ -1,4 +1,4 @@
-import React, { useContext, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -11,18 +11,18 @@ import {
 import {
   AvatarIcon,
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   IconAlertSeverity,
   IconName,
   Text,
   TextColor,
   TextVariant,
   TitleAlert,
+  toast,
+  ToastSeverity,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -30,26 +30,28 @@ import { ENROLLMENT_MAX_SESSION_AGE_MS } from '@metamask/profile-sync-controller
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectSeedlessOnboardingLoginFlow } from '../../../../selectors/seedlessOnboardingController';
-import { useTheme } from '../../../../util/theme';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { useMfa } from '../../../../util/identity/mfa';
 import { MfaFlowError } from '../../../../util/identity/mfa/engine/errors';
-import type { MfaMethod } from '../../../../util/identity/mfa/engine/types';
+import type {
+  MfaMethod,
+  MfaReason,
+} from '../../../../util/identity/mfa/engine/types';
 import { removeMfaCredential } from '../../../../util/identity/mfa/removeMfaCredential';
 import { getActiveCredentials, getActivePasskeys } from '../credentials';
 import {
   getAddedOn,
+  getCreatedOn,
+  getLastUsedValue,
   getMethodLabel,
   getPasskeyName,
   maskEmail,
 } from '../labels';
 import { MfaMethodDetailsSelectorsIDs } from '../Mfa.testIds';
 import { getMfaUsedFor } from './mfaUsedFor';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 
 export interface MfaMethodDetailsParams {
   method: MfaMethod;
@@ -68,7 +70,7 @@ const COPY: Record<
     lastTitle: string;
     lastDescription: string;
     removed: string;
-    operation: string;
+    operation: MfaReason['operation'];
   }
 > = {
   passkey: {
@@ -106,6 +108,23 @@ const COPY: Record<
   },
 };
 
+const DetailRow = ({
+  label,
+  value,
+  testID,
+}: {
+  label: string;
+  value: string;
+  testID: string;
+}) => (
+  <Box className="flex-row justify-between gap-4" testID={testID}>
+    <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+      {label}
+    </Text>
+    <Text variant={TextVariant.BodyMd}>{value}</Text>
+  </Box>
+);
+
 /**
  * One method: when it was added, what it protects, and its removal. Removing
  * the last method is refused; otherwise the user confirms, then proves it's
@@ -113,13 +132,12 @@ const COPY: Record<
  */
 const MfaMethodDetails = () => {
   const tw = useTailwind();
-  const theme = useTheme();
   const navigation = useNavigation();
   const { method, index } =
     useRoute<RouteProp<RootStackParamList, 'MfaMethodDetails'>>().params;
   const { credentials, verifyOrEnroll } = useMfa();
   const isSocialLogin = useSelector(selectSeedlessOnboardingLoginFlow);
-  const { toastRef } = useContext(ToastContext);
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
   const [sheet, setSheet] = useState<'confirm' | 'lastMethod'>();
   const [isRemoving, setIsRemoving] = useState(false);
@@ -129,12 +147,8 @@ const MfaMethodDetails = () => {
     method === 'passkey'
       ? getActivePasskeys(credentials)[index]
       : active.find(({ type }) => type === method);
-  // The server only accepts a verification with another type of method.
-  const others = active.filter(({ type }) => type !== method);
-  // Other passkeys can't prove it's the user for removing a passkey.
-  const hasOtherPasskeys =
-    method === 'passkey' &&
-    active.some((other) => other !== credential && other.type === 'passkey');
+  // Any other method can prove it's the user, another passkey included.
+  const others = active.filter((other) => other !== credential);
   const copy = COPY[method];
 
   if (!credential) {
@@ -142,6 +156,7 @@ const MfaMethodDetails = () => {
   }
 
   const addedOn = getAddedOn(credential);
+  const createdOn = getCreatedOn(credential);
   let name = getMethodLabel(method);
   if (credential.type === 'passkey') {
     name = getPasskeyName(credential, index);
@@ -149,15 +164,11 @@ const MfaMethodDetails = () => {
     name = maskEmail(credential.email);
   }
 
-  const showToast = (label: string, isSuccess: boolean) =>
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [{ label }],
-      iconName: isSuccess ? ToastIconName.Confirmation : ToastIconName.Danger,
-      iconColor: isSuccess
-        ? theme.colors.success.default
-        : theme.colors.error.default,
-      hasNoTimeout: false,
+  const showToast = (title: string, isSuccess: boolean) =>
+    toast({
+      severity: isSuccess ? ToastSeverity.Success : ToastSeverity.Danger,
+      title,
+      showCloseButton: false,
     });
 
   const remove = async () => {
@@ -188,9 +199,7 @@ const MfaMethodDetails = () => {
     if (sheet === 'confirm') {
       return copy.removeDescription;
     }
-    return hasOtherPasskeys
-      ? 'mfa.settings.only_passkeys_description'
-      : copy.lastDescription;
+    return copy.lastDescription;
   };
 
   const closeSheet = (then?: () => void) =>
@@ -202,33 +211,53 @@ const MfaMethodDetails = () => {
       style={tw.style('flex-1 bg-default')}
       testID={MfaMethodDetailsSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings(copy.title)}
         onBack={() => navigation.goBack()}
         includesTopInset
       />
       <ScrollView contentContainerStyle={tw.style('p-4 gap-6')}>
-        <Box twClassName="flex-row items-center gap-4 p-4 rounded-2xl border border-muted">
-          <AvatarIcon iconName={copy.icon} />
-          <Box twClassName="flex-1">
-            <Text variant={TextVariant.BodyMd}>{name}</Text>
-            {addedOn ? (
-              <Text
-                variant={TextVariant.BodySm}
-                color={TextColor.TextAlternative}
-              >
-                {addedOn}
-              </Text>
+        {credential.type === 'passkey' ? (
+          <Box className="gap-4 border-b border-muted pb-6">
+            <Text variant={TextVariant.HeadingLg}>{name}</Text>
+            {createdOn ? (
+              <DetailRow
+                label={strings('mfa.settings.created')}
+                value={createdOn}
+                testID={MfaMethodDetailsSelectorsIDs.CREATED}
+              />
             ) : null}
+            <DetailRow
+              label={strings('mfa.settings.last_used')}
+              value={getLastUsedValue(credential)}
+              testID={MfaMethodDetailsSelectorsIDs.LAST_USED}
+            />
           </Box>
-        </Box>
-        <Box twClassName="gap-4">
+        ) : (
+          <Box className="flex-row items-center gap-4 rounded-2xl border border-muted p-4">
+            <AvatarIcon iconName={copy.icon} />
+            <Box className="flex-1">
+              <Text variant={TextVariant.BodyMd}>{name}</Text>
+              {addedOn ? (
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={TextColor.TextAlternative}
+                >
+                  {addedOn}
+                </Text>
+              ) : null}
+            </Box>
+          </Box>
+        )}
+        <Box className="gap-4">
           <Text variant={TextVariant.HeadingSm}>
             {strings('mfa.settings.used_for')}
           </Text>
           {getMfaUsedFor(method, { isSocialLogin }).map(
             ({ key, icon, label }) => (
-              <Box key={key} twClassName="flex-row items-center gap-4">
+              <Box key={key} className="flex-row items-center gap-4">
                 <AvatarIcon iconName={icon} />
                 <Text variant={TextVariant.BodyMd}>{strings(label)}</Text>
               </Box>
@@ -236,7 +265,7 @@ const MfaMethodDetails = () => {
           )}
         </Box>
       </ScrollView>
-      <Box twClassName="p-4">
+      <Box className="p-4">
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}
@@ -259,8 +288,11 @@ const MfaMethodDetails = () => {
               : MfaMethodDetailsSelectorsIDs.LAST_METHOD_SHEET
           }
         >
-          <BottomSheetHeader onClose={() => closeSheet()} />
-          <Box twClassName="px-4 pb-4 gap-4">
+          <BottomSheetHeaderGlass
+            isGlass={isGlassHeader}
+            onClose={() => closeSheet()}
+          />
+          <Box className="gap-4 px-4 pb-4">
             <TitleAlert
               severity={IconAlertSeverity.Danger}
               title={strings(
@@ -268,7 +300,7 @@ const MfaMethodDetails = () => {
               )}
               titleProps={{
                 style: { textAlign: 'center' },
-                twClassName: 'flex-1',
+                className: 'flex-1',
               }}
             />
             <Text

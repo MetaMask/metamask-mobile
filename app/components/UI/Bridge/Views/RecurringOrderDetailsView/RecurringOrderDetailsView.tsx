@@ -23,7 +23,6 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  HeaderStandard,
   IconSize,
   Spinner,
   Text,
@@ -42,6 +41,7 @@ import {
   setRecurringEveryValue,
   setRecurringPriceRange,
   setRecurringRepeatCount,
+  setSourceAmount,
   setSourceToken,
 } from '../../../../../core/redux/slices/bridge';
 import {
@@ -61,12 +61,14 @@ import {
   type RecurringSwap,
 } from '../../api/recurringOrders.types';
 import { useRecurringSwaps } from '../../hooks/useRecurringSwaps';
+import { useRecurringOrder } from '../../hooks/useRecurringOrder';
 import {
   formatRecurringExecutionPrice,
   formatRecurringInterval,
   formatRecurringOrderDate,
   formatRecurringPriceRange,
   formatRecurringTokenAmount,
+  getRecurringOrderDuplicateSourceAmount,
   getRecurringOrderFilledPercent,
   getRecurringOrderTokens,
   getUsdToCurrentCurrencyRate,
@@ -79,6 +81,9 @@ import { RecurringSwapRow } from './RecurringSwapRow';
 import { useCancelRecurringOrder } from '../../hooks/useCancelRecurringOrder';
 import { useBridgeSession } from '../../hooks/useBridgeSession';
 import { OrdersTabKey } from '../../components/OrdersTabs/OrdersTabs.types';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 
 const LOAD_MORE_SCROLL_THRESHOLD = 100;
 
@@ -120,7 +125,7 @@ function RecurringTokenSummary({
           badge={
             <BadgeNetwork
               src={networkImageSource}
-              twClassName="rounded-md"
+              className="rounded-md"
               testID={networkBadgeTestID}
             />
           }
@@ -139,10 +144,11 @@ function RecurringTokenSummary({
 }
 
 function RecurringOrderDetailsView() {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
-  const { order } = useParams<RecurringOrderDetailsRouteParams>();
+  const { order: routeOrder } = useParams<RecurringOrderDetailsRouteParams>();
   const [isCancelSheetVisible, setIsCancelSheetVisible] = useState(false);
   const currentCurrency = useSelector(selectCurrentCurrency) ?? 'USD';
   const currencyRates = useSelector(selectCurrencyRates);
@@ -153,7 +159,19 @@ function RecurringOrderDetailsView() {
     isSubmitting,
     reset: resetCancelMutation,
   } = useCancelRecurringOrder();
-  const swapsQuery = useRecurringSwaps({ orderId: order.id });
+  const networkTier = useNetworkTier();
+  const isRemoteDataEnabled = networkTier !== 'NONE';
+  const orderQuery = useRecurringOrder({
+    orderId: routeOrder.id,
+    accountAddress: routeOrder.account,
+    enabled: isRemoteDataEnabled,
+  });
+  const order = orderQuery.order ?? routeOrder;
+  const swapsQuery = useRecurringSwaps({
+    orderId: order.id,
+    accountAddress: order.account,
+    enabled: isRemoteDataEnabled,
+  });
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -192,6 +210,7 @@ function RecurringOrderDetailsView() {
     dispatch(setSourceToken(sourceToken));
     dispatch(setDestToken(destinationToken));
     dispatch(setIsDestTokenManuallySet(true));
+    dispatch(setSourceAmount(getRecurringOrderDuplicateSourceAmount(order)));
     dispatch(setRecurringEveryUnit(order.schedule.unit));
     dispatch(setRecurringEveryValue(String(order.schedule.every)));
     dispatch(setRecurringRepeatCount(String(order.schedule.repeatCount)));
@@ -233,7 +252,7 @@ function RecurringOrderDetailsView() {
     order.src.asset.decimals,
   );
   const totalSourceAmount = formatRecurringTokenAmount(
-    (BigInt(order.src.amount) * BigInt(order.schedule.repeatCount)).toString(),
+    order.totalAmount,
     order.src.asset.decimals,
   );
   const sizePerOrder = formatRecurringTokenAmount(
@@ -281,7 +300,9 @@ function RecurringOrderDetailsView() {
       style={tw.style('flex-1 bg-default')}
       testID={RecurringOrderDetailsViewSelectorsIDs.SCREEN}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings('bridge.tabs.recurring')}
         includesTopInset
         onBack={handleBack}
@@ -319,7 +340,7 @@ function RecurringOrderDetailsView() {
           />
         </Box>
 
-        <Box twClassName="mx-4 border-t-[1px] border-muted" />
+        <Box className="mx-4 border-t border-muted" />
 
         <Box
           gap={2}
@@ -330,7 +351,7 @@ function RecurringOrderDetailsView() {
           <DetailRow label={strings('bridge.recurring.filled')}>
             <Text
               variant={TextVariant.BodyMd}
-              twClassName="text-right"
+              className="text-right"
               testID={RecurringOrderDetailsViewSelectorsIDs.FILLED_VALUE}
             >
               {`${filledAmount} / ${totalSourceAmount} ${sourceToken.symbol} `}
@@ -347,45 +368,45 @@ function RecurringOrderDetailsView() {
             </Text>
           </DetailRow>
           <DetailRow label={strings('bridge.recurring.interval')}>
-            <Text variant={TextVariant.BodyMd} twClassName="text-right">
+            <Text variant={TextVariant.BodyMd} className="text-right">
               {scheduleSummary}
             </Text>
           </DetailRow>
           <DetailRow label={strings('bridge.recurring.size_per_order')}>
-            <Text variant={TextVariant.BodyMd} twClassName="text-right">
+            <Text variant={TextVariant.BodyMd} className="text-right">
               {`${sizePerOrder} ${sourceToken.symbol}`}
             </Text>
           </DetailRow>
           <DetailRow label={strings('bridge.recurring.price_range.label')}>
-            <Text variant={TextVariant.BodyMd} twClassName="text-right">
+            <Text variant={TextVariant.BodyMd} className="text-right">
               {priceRange}
             </Text>
           </DetailRow>
           <DetailRow label={strings('bridge.recurring.total_received')}>
-            <Text variant={TextVariant.BodyMd} twClassName="text-right">
+            <Text variant={TextVariant.BodyMd} className="text-right">
               {`${totalReceived} ${destinationToken.symbol}`}
             </Text>
           </DetailRow>
           <DetailRow
             label={strings('bridge.recurring.average_execution_price')}
           >
-            <Text variant={TextVariant.BodyMd} twClassName="text-right">
+            <Text variant={TextVariant.BodyMd} className="text-right">
               {averageExecutionPrice}
             </Text>
           </DetailRow>
           <DetailRow label={strings('bridge.recurring.start_date')}>
-            <Text variant={TextVariant.BodyMd} twClassName="text-right">
-              {formatRecurringOrderDate(order.timingData.startsAt)}
+            <Text variant={TextVariant.BodyMd} className="text-right">
+              {formatRecurringOrderDate(order.timingData.createdAt)}
             </Text>
           </DetailRow>
           <DetailRow label={strings('bridge.recurring.end_date')}>
-            <Text variant={TextVariant.BodyMd} twClassName="text-right">
+            <Text variant={TextVariant.BodyMd} className="text-right">
               {formatRecurringOrderDate(order.timingData.endsAt)}
             </Text>
           </DetailRow>
         </Box>
 
-        <Box twClassName="mx-4 border-t-[1px] border-muted" />
+        <Box className="mx-4 border-t border-muted" />
 
         <Box
           paddingHorizontal={4}
@@ -492,7 +513,7 @@ function RecurringOrderDetailsView() {
         </Box>
       </ScrollView>
 
-      {order.state === RecurringOrderState.Open ? (
+      {order.isCancellable ? (
         <Box padding={4}>
           <Button
             variant={ButtonVariant.Primary}
@@ -507,7 +528,7 @@ function RecurringOrderDetailsView() {
         </Box>
       ) : null}
 
-      {order.state === RecurringOrderState.Completed ? (
+      {order.state !== RecurringOrderState.Open ? (
         <Box padding={4}>
           <Button
             variant={ButtonVariant.Primary}

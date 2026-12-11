@@ -7,20 +7,12 @@ import {
   InfuraNetworkType,
   BUILT_IN_NETWORKS,
 } from '@metamask/controller-utils';
-import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
-import { FUNGIBLE_ASSET_TYPES } from '../../../core/Assets/accountGroupAssetLoader';
-import {
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
-  CaipChainId,
-  ///: END:ONLY_INCLUDE_IF
-  Hex,
-} from '@metamask/utils';
+import { CaipChainId, Hex } from '@metamask/utils';
 import { POPULAR_NETWORK_CHAIN_IDS } from '../../../constants/popular-networks';
 import {
   selectEvmNetworkConfigurationsByChainId,
   selectIsAllNetworks,
 } from '../../../selectors/networkController';
-import { selectSelectedAccountGroupInternalAccounts } from '../../../selectors/multichainAccounts/accountTreeController';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import {
@@ -45,9 +37,7 @@ interface UseSwitchNetworksProps {
 interface UseSwitchNetworksReturn {
   onSetRpcTarget: (networkConfiguration: NetworkConfiguration) => Promise<void>;
   onNetworkChange: (type: InfuraNetworkType) => Promise<void>;
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   onNonEvmNetworkChange: (chainId: CaipChainId) => Promise<void>;
-  ///: END:ONLY_INCLUDE_IF
 }
 
 /**
@@ -68,9 +58,6 @@ export function useSwitchNetworks({
   const isAllNetwork = useSelector(selectIsAllNetworks);
   const networkConfigurations = useSelector(
     selectEvmNetworkConfigurationsByChainId,
-  );
-  const selectedAccountGroupAccounts = useSelector(
-    selectSelectedAccountGroupInternalAccounts,
   );
   const { trackEvent, createEventBuilder } = useAnalytics();
 
@@ -161,11 +148,8 @@ export function useSwitchNetworks({
         op: TraceOperation.SwitchBuiltInNetwork,
       });
 
-      const {
-        MultichainNetworkController,
-        AssetsController,
-        SelectedNetworkController,
-      } = Engine.context;
+      const { MultichainNetworkController, SelectedNetworkController } =
+        Engine.context;
 
       if (domainIsConnectedDapp) {
         SelectedNetworkController.setNetworkClientIdForDomain(origin, type);
@@ -183,17 +167,6 @@ export function useSwitchNetworks({
         await MultichainNetworkController.setActiveNetwork(clientId);
 
         closeRpcModal?.();
-        AssetsController.getAssets([...selectedAccountGroupAccounts], {
-          forceUpdate: true,
-          chainIds: [toEvmCaipChainId(networkConfiguration.chainId)],
-          assetTypes: FUNGIBLE_ASSET_TYPES,
-        }).catch((error) => {
-          Logger.error(
-            error as Error,
-            'Failed to refresh assets after network switch',
-          );
-        });
-
         dismissModal?.();
       }
       endTrace({ name: TraceName.SwitchBuiltInNetwork });
@@ -222,11 +195,8 @@ export function useSwitchNetworks({
       parentSpan,
       dismissModal,
       closeRpcModal,
-      selectedAccountGroupAccounts,
     ],
   );
-
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
 
   const onNonEvmNetworkChange = useCallback(
     async (chainId: CaipChainId) => {
@@ -237,13 +207,10 @@ export function useSwitchNetworks({
     },
     [dismissModal],
   );
-  ///: END:ONLY_INCLUDE_IF
 
   return {
     onSetRpcTarget,
     onNetworkChange,
-    ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
     onNonEvmNetworkChange,
-    ///: END:ONLY_INCLUDE_IF
   };
 }

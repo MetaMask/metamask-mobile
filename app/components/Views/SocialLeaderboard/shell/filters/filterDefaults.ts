@@ -1,4 +1,6 @@
 import type {
+  SocialFilterMinPositionSize,
+  SocialFilterMinWinRate,
   SocialFilterNetwork,
   SocialFilterPositionStatus,
   SocialFilterTimeframe,
@@ -42,15 +44,23 @@ export const DEFAULT_FILTERS: SocialShellFilters = {
   traderCohort: 'all',
   verification: 'all',
   positionStatus: 'all',
+  minWinRate: 'all',
+  minPositionSize: 'all',
   timeframe: '7d',
   network: 'all',
   marketCap: { ...MARKET_CAP_RANGE },
   volume24h: { ...VOLUME_24H_RANGE },
 };
 
+/** Default filter state for the Social V1 Leaderboard tab. */
+export const DEFAULT_LEADERBOARD_FILTERS: SocialShellFilters = {
+  ...DEFAULT_FILTERS,
+  timeframe: '30d',
+};
+
 /**
- * Seed per-tab filter state. Every tab starts from the same defaults; the
- * sheet hides sections per tab but the underlying model is shared in shape.
+ * Seed per-tab filter state. The sheet hides sections per tab but the
+ * underlying model is shared in shape.
  */
 export const DEFAULT_TAB_FILTER_STATE: Record<
   SocialShellTab,
@@ -59,13 +69,10 @@ export const DEFAULT_TAB_FILTER_STATE: Record<
   trending: { ...DEFAULT_FILTERS },
   following: { ...DEFAULT_FILTERS },
   live: { ...DEFAULT_FILTERS },
-  leaderboard: { ...DEFAULT_FILTERS },
+  leaderboard: { ...DEFAULT_LEADERBOARD_FILTERS },
 };
 
 export const TYPE_OPTIONS: SocialFilterType[] = ['all', 'tokens', 'perps'];
-
-/** Same asset chips on every V1 tab — Predictions is not in V1. */
-export const TYPE_OPTIONS_FOLLOWING: SocialFilterType[] = TYPE_OPTIONS;
 
 export const TYPE_LABEL_KEY: Record<SocialFilterType, string> = {
   all: 'social_leaderboard.shell.filters.type.all',
@@ -85,12 +92,6 @@ export const COHORT_OPTIONS_LEADERBOARD: SocialTraderCohort[] = [
   // TODO: add `verified` once the leaderboard payload has a real verified field
   // (the row badge is mocked today).
 ];
-
-/** @deprecated Use COHORT_OPTIONS_LIVE. Kept for existing imports. */
-export const COHORT_OPTIONS_WITH_FOLLOWING = COHORT_OPTIONS_LIVE;
-
-/** @deprecated Use COHORT_OPTIONS_FOLLOWING. */
-export const COHORT_OPTIONS_WITHOUT_FOLLOWING = COHORT_OPTIONS_FOLLOWING;
 
 export const COHORT_LABEL_KEY: Record<SocialTraderCohort, string> = {
   all: 'social_leaderboard.shell.filters.trader_cohort.all',
@@ -115,6 +116,39 @@ export const POSITION_STATUS_LABEL_KEY: Record<
   all: 'social_leaderboard.shell.filters.type.all',
   open: 'social_leaderboard.shell.filters.position_status.open',
   closed: 'social_leaderboard.shell.filters.position_status.closed',
+};
+
+export const MIN_WIN_RATE_OPTIONS: SocialFilterMinWinRate[] = [
+  'all',
+  '25',
+  '50',
+  '75',
+];
+
+/** All reuses the asset-type All string. */
+export const MIN_WIN_RATE_LABEL_KEY: Record<SocialFilterMinWinRate, string> = {
+  all: 'social_leaderboard.shell.filters.type.all',
+  '25': 'social_leaderboard.shell.filters.min_win_rate.25',
+  '50': 'social_leaderboard.shell.filters.min_win_rate.50',
+  '75': 'social_leaderboard.shell.filters.min_win_rate.75',
+};
+
+export const MIN_POSITION_SIZE_OPTIONS: SocialFilterMinPositionSize[] = [
+  'all',
+  '100',
+  '1000',
+  '10000',
+];
+
+/** All reuses the asset-type All string. */
+export const MIN_POSITION_SIZE_LABEL_KEY: Record<
+  SocialFilterMinPositionSize,
+  string
+> = {
+  all: 'social_leaderboard.shell.filters.type.all',
+  '100': 'social_leaderboard.shell.filters.min_position_size.100',
+  '1000': 'social_leaderboard.shell.filters.min_position_size.1000',
+  '10000': 'social_leaderboard.shell.filters.min_position_size.10000',
 };
 
 export const VERIFICATION_OPTIONS: SocialFilterVerification[] = [
@@ -148,14 +182,6 @@ export const NETWORK_OPTIONS: SocialFilterNetwork[] = [
   'solana',
   'base',
 ];
-
-export const NETWORK_LABEL_KEY: Record<SocialFilterNetwork, string> = {
-  all: 'social_leaderboard.shell.filters.network.all',
-  robinhood: 'social_leaderboard.shell.filters.network.robinhood',
-  bnb: 'social_leaderboard.shell.filters.network.bnb',
-  solana: 'social_leaderboard.shell.filters.network.solana',
-  base: 'social_leaderboard.shell.filters.network.base',
-};
 
 /**
  * Maps filter-sheet network ids to social-service chain ids. The sheet

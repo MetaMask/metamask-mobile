@@ -65,13 +65,13 @@ describe('SocialFeedLiveButton', () => {
     ).toBeNull();
   });
 
-  it('renders a small secondary button with the play icon while live', () => {
+  it('renders a medium secondary button with the play icon while live', () => {
     renderButton();
 
     expect(screen.getByLabelText('Live')).toBeOnTheScreen();
     const button = getButton();
     expect(button.props.variant).toBe(ButtonVariant.Secondary);
-    expect(button.props.size).toBe(ButtonSize.Sm);
+    expect(button.props.size).toBe(ButtonSize.Md);
     expect(button.props.startIconName).toBe(IconName.Play);
     expect(button.props.textProps).toBeUndefined();
     expect(button.props.startIconProps).toBeUndefined();
@@ -87,14 +87,14 @@ describe('SocialFeedLiveButton', () => {
     const button = getButton();
     expect(button.props.startIconName).toBe(IconName.Pause);
     expect(button.props.textProps).toEqual({
-      twClassName: TextColor.TextMuted,
+      className: TextColor.TextMuted,
     });
     expect(button.props.startIconProps).toEqual({
-      twClassName: TextColor.TextMuted,
+      className: TextColor.TextMuted,
     });
     const icon = getIcon();
     expect(icon.props.name).toBe(IconName.Pause);
-    expect(icon.props.twClassName).toContain(TextColor.TextMuted);
+    expect(icon.props.className).toContain(TextColor.TextMuted);
   });
 
   it('pauses with a selection haptic', () => {

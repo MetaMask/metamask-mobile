@@ -18,7 +18,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
-import { formatCurrency } from '../../Bridge/utils/currencyUtils';
+import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { TouchableOpacity } from 'react-native';
 import { QuickBuySheetSelectorsIDs } from '../QuickBuySheet.testIds';
 import { useQuickBuyContext } from '../useQuickBuyContext';
@@ -52,12 +52,12 @@ const QuickBuyToolbar: React.FC = () => {
   const headerToken = tradeMode === 'sell' ? sourceToken : destToken;
   const tokenPriceLabel =
     tokenPrice !== undefined
-      ? formatCurrency(tokenPrice, currentCurrency)
+      ? formatPriceWithSubscriptNotation(tokenPrice, currentCurrency)
       : undefined;
 
   return (
     <Box
-      twClassName="px-4 pt-4 pb-3"
+      className="px-4 pb-3 pt-1"
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
@@ -70,7 +70,7 @@ const QuickBuyToolbar: React.FC = () => {
         {headerToken ? (
           <QuickBuyTokenIcon token={headerToken} size={AvatarTokenSize.Lg} />
         ) : (
-          <Box twClassName="h-10 w-10" />
+          <Box className="size-10" />
         )}
         <Box>
           <TouchableOpacity

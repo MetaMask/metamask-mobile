@@ -7,6 +7,8 @@ import {
   renderFiat,
   weiToFiatNumber,
 } from '../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
+import { useFormatters } from '../../../hooks/useFormatters';
 import useBalance from '../../Stake/hooks/useBalance';
 import { EarnTokenDetails } from '../types/lending.types';
 import useEarnDepositGasFee from './useEarnGasFee';
@@ -26,6 +28,7 @@ const useEarnInputHandlers = ({
   exchangeRate,
 }: EarnInputProps) => {
   const { balanceWei, balanceETH, balanceFiatNumber } = useBalance();
+  const { formatCurrency } = useFormatters();
   const [estimatedAnnualRewards, setEstimatedAnnualRewards] = useState('-');
 
   const balanceMinimalUnit: BN4 = useMemo(
@@ -212,9 +215,17 @@ const useEarnInputHandlers = ({
   );
 
   const annualRewardsFiat = useMemo(() => {
-    const fiatAmount = parseFloat(amountFiatNumber) || 0;
-    return renderFiat(fiatAmount * annualRewardRateDecimal, currentCurrency, 2);
-  }, [amountFiatNumber, annualRewardRateDecimal, currentCurrency]);
+    const annualRewards =
+      (Number.parseFloat(amountFiatNumber) || 0) * annualRewardRateDecimal;
+    return isCryptoDisplayCurrency(currentCurrency)
+      ? renderFiat(annualRewards, currentCurrency, 2)
+      : formatCurrency(annualRewards, currentCurrency.toUpperCase());
+  }, [
+    amountFiatNumber,
+    annualRewardRateDecimal,
+    currentCurrency,
+    formatCurrency,
+  ]);
 
   const calculateEstimatedAnnualRewards = useCallback(() => {
     if (isNonZeroAmount) {

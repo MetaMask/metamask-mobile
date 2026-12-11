@@ -37,6 +37,7 @@ const SEND_TYPES: TransactionType[] = [
   TransactionType.perpsDeposit,
   TransactionType.perpsWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 
@@ -105,7 +106,17 @@ function useRecipient(): Hex | undefined {
       return undefined;
     }
     const parsed = parseStandardTokenTransactionData(data);
-    return parsed?.args?._to?.toString() as Hex | undefined;
+    const recipient = parsed?.args?._to?.toString() as Hex | undefined;
+
+    // Quoted withdrawals transfer to the money account, not the destination.
+    const isTransferToMoneyAccount =
+      hasTransactionType(transactionMeta, [
+        TransactionType.moneyAccountWithdraw,
+      ]) &&
+      recipient?.toLowerCase() ===
+        transactionMeta?.txParams?.from?.toLowerCase();
+
+    return isTransferToMoneyAccount ? undefined : recipient;
   }, [transactionMeta]);
 }
 
@@ -132,7 +143,12 @@ function getToLabel(
   if (hasTransactionType(asTxMeta, [TransactionType.perpsDeposit])) {
     return strings('transaction_details.label.perps_account');
   }
-  if (hasTransactionType(asTxMeta, [TransactionType.predictDeposit])) {
+  if (
+    hasTransactionType(asTxMeta, [
+      TransactionType.predictDeposit,
+      TransactionType.predictKalshiDeposit,
+    ])
+  ) {
     return strings('transaction_details.label.predictions_account');
   }
   return undefined;

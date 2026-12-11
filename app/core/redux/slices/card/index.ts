@@ -2,6 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { createSelector } from 'reselect';
 import { RootState } from '../../../../reducers';
 import { CardEntryPoint } from '../../../../components/UI/Card/util/metrics';
+import type { ImmersveNextAction } from '../../../../components/UI/Card/util/immersvePrerequisites';
 
 export interface OnboardingState {
   onboardingId: string | null;
@@ -16,6 +17,18 @@ export interface CardSliceState {
   onboarding: OnboardingState;
   isDaimoDemo: boolean;
   pendingMoneyAccountCardLink: CardEntryPoint | null;
+  /**
+   * True after a Money account funding approval was submitted and Immersve
+   * has not yet reported spending as active. Session-only.
+   */
+  immersveFundingSettling: boolean;
+  /**
+   * The Immersve setup step the last provisioning check resolved, shared by
+   * every screen that runs one. A screen that mounts mid-setup shows it while
+   * its own check runs, instead of the "Checking your card" waiting view.
+   * Session-only.
+   */
+  immersveLastSetupStep: ImmersveNextAction['type'] | null;
   cardArrivalAnimationSeen: boolean;
   /** Armed by the developer-options reset; consumed on arrival, not persisted. */
   cardArrivalPreviewRequested: boolean;
@@ -32,6 +45,8 @@ export const initialState: CardSliceState = {
   },
   isDaimoDemo: false,
   pendingMoneyAccountCardLink: null,
+  immersveFundingSettling: false,
+  immersveLastSetupStep: null,
   cardArrivalAnimationSeen: false,
   cardArrivalPreviewRequested: false,
   applePaySplashSeen: false,
@@ -75,6 +90,15 @@ const slice = createSlice({
       action: PayloadAction<CardEntryPoint | null>,
     ) => {
       state.pendingMoneyAccountCardLink = action.payload;
+    },
+    setImmersveFundingSettling: (state, action: PayloadAction<boolean>) => {
+      state.immersveFundingSettling = action.payload;
+    },
+    setImmersveLastSetupStep: (
+      state,
+      action: PayloadAction<ImmersveNextAction['type'] | null>,
+    ) => {
+      state.immersveLastSetupStep = action.payload;
     },
     setCardArrivalAnimationSeen: (state, action: PayloadAction<boolean>) => {
       state.cardArrivalAnimationSeen = action.payload;
@@ -125,6 +149,16 @@ export const selectPendingMoneyAccountCardLink = createSelector(
   (card) => card.pendingMoneyAccountCardLink,
 );
 
+export const selectImmersveFundingSettling = createSelector(
+  selectCardState,
+  (card) => card.immersveFundingSettling ?? false,
+);
+
+export const selectImmersveLastSetupStep = createSelector(
+  selectCardState,
+  (card) => card.immersveLastSetupStep ?? null,
+);
+
 export const selectCardArrivalAnimationSeen = createSelector(
   selectCardState,
   (card) => card.cardArrivalAnimationSeen,
@@ -147,9 +181,11 @@ export const {
   setContactVerificationId,
   setConsentSetId,
   setImmersveFundingSourceId,
+  setImmersveLastSetupStep,
   resetOnboardingState,
   setIsDaimoDemo,
   setPendingMoneyAccountCardLink,
+  setImmersveFundingSettling,
   setCardArrivalAnimationSeen,
   setCardArrivalPreviewRequested,
   setApplePaySplashSeen,

@@ -27,7 +27,15 @@ const mockRefresh = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../../terms/socialTermsAcceptance');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: (): { navigate: typeof mockNavigate } => ({
+    navigate: mockNavigate,
+  }),
+  useIsFocused: (): boolean => true,
+}));
+
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: (): boolean => true,
 }));
 
 jest.mock('../../../hooks/useFollowWithNotificationSetup', () => ({
@@ -61,12 +69,26 @@ jest.mock('../hooks/usePopularTraders', () => ({
 
 const loadedResult = (): UsePopularTradersResult => ({
   traders: mockTraders,
+  carouselTraders: mockTraders,
   isLoading: false,
   isFetching: false,
   hasFetched: true,
+  cacheState: 'warm',
   error: null,
+  leaderboardFetchedAt: 1,
   refresh: mockRefresh,
   toggleFollow: mockToggleFollow,
+});
+
+const traderLike = (
+  id: string,
+  username: string,
+  address: string,
+): TopTrader => ({
+  ...mockTraders[0],
+  id,
+  username,
+  address,
 });
 
 describe('PopularTradersCarousel', () => {
@@ -83,11 +105,14 @@ describe('PopularTradersCarousel', () => {
     ).toHaveStyle({ paddingTop: 0, paddingBottom: 0 });
   });
 
-  it('renders a card for each trader plus View more', () => {
+  it('renders a card for each trader without a View more card', () => {
     renderWithProvider(<PopularTradersCarousel />);
 
     expect(
       screen.getByTestId(PopularTradersCarouselSelectorsIDs.SECTION),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PopularTradersCarouselSelectorsIDs.DIVIDER),
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('social_leaderboard.popular_traders')),
@@ -95,9 +120,7 @@ describe('PopularTradersCarousel', () => {
     expect(
       screen.getByTestId(getPopularTraderCardTestId('trader-1')),
     ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(PopularTradersCarouselSelectorsIDs.VIEW_MORE),
-    ).toBeOnTheScreen();
+    expect(screen.queryByText('View more')).toBeNull();
   });
 
   it('navigates to Profiles to follow when the header is pressed', () => {
@@ -105,16 +128,6 @@ describe('PopularTradersCarousel', () => {
 
     fireEvent.press(
       screen.getByTestId(PopularTradersCarouselSelectorsIDs.HEADER),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILES_TO_FOLLOW);
-  });
-
-  it('navigates to Profiles to follow when View more is pressed', () => {
-    renderWithProvider(<PopularTradersCarousel />);
-
-    fireEvent.press(
-      screen.getByTestId(PopularTradersCarouselSelectorsIDs.VIEW_MORE),
     );
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILES_TO_FOLLOW);
@@ -155,10 +168,47 @@ describe('PopularTradersCarousel', () => {
     });
   });
 
+  it('drops a followed trader and shows the next suggestion', () => {
+    const second = traderLike(
+      'trader-2',
+      'rightside',
+      '0x0000000000000000000000000000000000000002',
+    );
+    const incoming = traderLike(
+      'trader-3',
+      'newcomer',
+      '0x0000000000000000000000000000000000000003',
+    );
+    mockUsePopularTraders.mockReturnValue({
+      ...loadedResult(),
+      traders: [mockTraders[0], second],
+      carouselTraders: [mockTraders[0], second],
+    });
+    const { rerender } = renderWithProvider(<PopularTradersCarousel />);
+
+    mockUsePopularTraders.mockReturnValue({
+      ...loadedResult(),
+      traders: [{ ...mockTraders[0], isFollowing: true }, second],
+      carouselTraders: [second, incoming],
+    });
+    rerender(<PopularTradersCarousel />);
+
+    expect(
+      screen.queryByTestId(getPopularTraderCardTestId('trader-1')),
+    ).toBeNull();
+    expect(
+      screen.getByTestId(getPopularTraderCardTestId('trader-2')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(getPopularTraderCardTestId('trader-3')),
+    ).toBeOnTheScreen();
+  });
+
   it('renders nothing when the leaderboard returns no traders', () => {
     mockUsePopularTraders.mockReturnValue({
       ...loadedResult(),
       traders: [],
+      carouselTraders: [],
     });
 
     const { toJSON } = renderWithProvider(<PopularTradersCarousel />);
@@ -170,6 +220,7 @@ describe('PopularTradersCarousel', () => {
     mockUsePopularTraders.mockReturnValue({
       ...loadedResult(),
       traders: [],
+      carouselTraders: [],
       isLoading: true,
       isFetching: true,
       hasFetched: false,

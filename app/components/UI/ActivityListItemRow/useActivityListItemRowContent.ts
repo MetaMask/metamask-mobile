@@ -31,6 +31,7 @@ import {
   getDisplaySignPrefix,
   getHumanReadableTokenAmount,
   isFailedOrCancelledTransfer,
+  isNftToken,
   isPerpsOrderKind,
   isSpendingCapUnlimited,
   shouldShowPlusSign,
@@ -524,7 +525,7 @@ function resolveCoreContent(
     case 'send':
     case 'receive': {
       const token = item.data.token;
-      const symbol = token?.symbol ?? '';
+      const symbol = token?.symbol ?? (isNftToken(token) ? 'NFT' : '');
       const address = item.type === 'receive' ? item.data.from : item.data.to;
       const isMoneyDeposit = item.type === 'send' && isMoneyAccountCounterparty;
       const label = isMoneyDeposit
@@ -533,7 +534,7 @@ function resolveCoreContent(
           ? 'Received'
           : 'Sent';
       const pendingLabel = isMoneyDeposit
-        ? strings('money.transaction.depositing')
+        ? strings('money.transaction.adding')
         : item.type === 'receive'
           ? 'Receiving'
           : 'Sending';
@@ -543,7 +544,7 @@ function resolveCoreContent(
           ? 'Receive failed'
           : 'Send failed';
       const cancelledLabel = isMoneyDeposit
-        ? 'Deposit cancelled'
+        ? 'Funding cancelled'
         : item.type === 'receive'
           ? 'Receive cancelled'
           : 'Send cancelled';
@@ -1192,7 +1193,7 @@ export function useActivityListItemRowContent(
     bridgeHistoryItem,
     counterpartyName,
     isMoneyAccountCounterparty,
-    cachedEvmTransaction?.transactionProtocol,
+    cachedEvmTransaction?.tx.transactionProtocol,
   );
 
   let basePrimaryToken: TokenAmount | undefined;

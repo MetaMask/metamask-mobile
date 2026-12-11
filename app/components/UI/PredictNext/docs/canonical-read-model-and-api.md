@@ -30,29 +30,13 @@ never performs this join.
 
 ## Ubiquitous language
 
-- **Feed** — a product-owned, ordered, paginated selection of Events for a navigation surface. A Feed can represent a Category, curated collection, or supported filter combination.
-- **Event** — one canonical Event with one parent Venue Event and one or more
-  related Markets. A Game detail read can append validated Markets from
-  authoritative sibling Venue Events without changing that parent identity.
-- **Market** — one binary prediction question within an Event.
-- **Market Group** — optional metadata on each Market that tells the Event
-  Screen how related Markets can be presented together.
-- **Outcome** — the Yes or No side of a Market. Labels may be customized.
-- **Category** — the Event's optional primary MetaMask product classification, such as Sports, Crypto, or Politics.
-- **Series** — an optional Venue-backed grouping of related Events.
-- **Collection Series** — a Series whose Events can be independently current or browsable, such as NFL Games.
-- **Rolling Series** — a Series for which the product follows one backend-selected current Event at a time, such as a five-minute BTC up-or-down Series.
-- **Sport** — a stable product classification for one kind of athletic competition, such as American football.
-- **Competition** — a league or tournament within a Sport, such as the NFL or college football.
-- **Game** — an optional snapshot of the sports contest associated with an Event. Game status is independent of Market lifecycle.
-- **Team** — the home or away participant in a Game.
-- **Game Selection** — an Outcome's optional authoritative association with the home Team, away Team, or draw.
+Canonical domain terms (`Feed`, `Event`, `Market`, `Market Group`, `Outcome`, `Category`, `Series`, `Collection Series`, `Rolling Series`, `Sport`, `Competition`, `Game`, `Team`, and `Game Selection`) are defined in [`../CONTEXT.md`](../CONTEXT.md).
 
 `Trump` is not a second Category alongside `Politics`; it is a future Topic concept. Topic arrays are deferred until a product slice needs them.
 
 ## Canonical TypeScript sketch
 
-Names are illustrative. Runtime schemas remain the executable trust boundary when this contract is implemented.
+Names are illustrative; runtime schemas in `contracts/v1/marketData.ts` and types in `types/index.ts` are the executable mobile contract. Current mobile differences from the cross-repo sketch below: `PredictEvent.category` is `string` (not `PredictCategory`), `volume` and `volume24h` are `string`, `PredictMarket` carries `resolvesAt` rather than `expectedResolutionAt`/`latestResolutionAt`/`finalizedAt`, and `PredictSeries` plus `/series/{seriesId}/events/current` are not yet wired on mobile.
 
 ```ts
 type PredictVenueId = string & { readonly __brand: 'PredictVenueId' };
@@ -158,8 +142,13 @@ interface PredictOutcome {
   gameSelection?: 'home' | 'away' | 'draw';
 }
 
-type PredictMarketType = 'spread' | 'total' | (string & {});
-type PredictMarketGroupType = 'marketSelector' | (string & {});
+type PredictMarketType =
+  | 'spread'
+  | 'total'
+  | 'team_total'
+  | 'threshold'
+  | (string & {});
+type PredictMarketGroupType = 'marketSelector' | 'choice' | (string & {});
 
 interface PredictMarketOption {
   type: 'number';
@@ -174,6 +163,21 @@ interface PredictMarketGroup {
   marketType?: PredictMarketType;
   option?: PredictMarketOption;
   displayOrder?: number;
+  // The card's title when the client can't name it, such as a Player.
+  label?: string;
+}
+
+// Event screen placement. Keys are stable snake_case IDs the backend
+// documents; mobile maps them to translated labels.
+interface PredictMarketLayoutLevel {
+  key: string;
+  order: number;
+}
+
+interface PredictMarketLayout {
+  tab: PredictMarketLayoutLevel; // e.g. game_lines
+  section: PredictMarketLayoutLevel; // e.g. moneyline, spread, total_points
+  subgroup?: PredictMarketLayoutLevel; // e.g. full_game, first_half, q1
 }
 
 interface PredictMarket {
@@ -183,6 +187,7 @@ interface PredictMarket {
   status: PredictMarketStatus;
   outcomes: readonly [PredictOutcome, PredictOutcome];
   group?: PredictMarketGroup;
+  layout?: PredictMarketLayout;
 
   volume?: PredictAmount;
   volume24h?: PredictAmount;
@@ -240,6 +245,7 @@ interface PredictFeed {
 - `settlementSources` contains optional approved sources for outcome verification. Each source has a non-empty name and an absolute HTTPS URL.
 - Amounts and prices are decimal strings. Mobile must not use binary floating-point arithmetic for financial calculations.
 - `imageUrl` and `logoUrl` are optional backend-approved absolute HTTPS URLs. Mobile must not derive media from titles, tickers, or slugs.
+- `PredictMarket.imageUrl` is omitted when the Venue has only fallback or generic art (for example Kalshi's diamond placeholder), or when the Market's image is the same as the Event's. Mobile never falls back from Market to Event `imageUrl` on multi-Market cards, so a row without its own `imageUrl` renders no avatar.
 - `primaryColor` is a backend-approved six-digit hexadecimal RGB color such as `#E31837`; it is decorative and must not be the only way UI communicates meaning.
 - Nested Category, Series, Market, and Outcome IDs inherit Venue scope from the containing Event.
 - `recurrence` describes a regular cadence but is not authoritative current-Event selection logic.
@@ -257,9 +263,23 @@ interface PredictFeed {
 - `Market.group` is optional. The backend owns its key, group type, market type,
   option value, and display order. Mobile does not parse Market questions,
   titles, labels, slugs, tickers, or strike text to create this metadata.
-- `group.groupType` selects the presentation behavior. The current supported
-  value is `marketSelector`; unknown values remain standard Markets until a
+- `group.groupType` selects the presentation behavior. The supported values are
+  `marketSelector` and `choice`; unknown values remain standard Markets until a
   supported composition exists.
+- A `choice` group is a card of rows, one Market per row priced by its yes
+  side, ordered by `displayOrder`, such as a moneyline's away team, tie and
+  home team. It has no `marketType` or `option`. A
+  malformed `choice` group is kept as an unsupported group.
+- `group.label` is the card's title, set by the backend only when the client
+  can't name the card itself, such as a Player's name on a player-props card.
+  It is optional on every group type and never blank. Mobile shows it as the
+  title of a `choice` card and of a `threshold` line picker; on other group
+  types it is parsed and unused.
+- An unlabelled `choice` group is a moneyline when it has a Game and its rows
+  back different Teams (or the tie). It sits under its section header with Team
+  names and logos. Any other unlabelled `choice` group, such as a single row,
+  is an untitled choice card showing its
+  outcome labels. Without a Game, its Markets render as standard cards.
 - `group.key` identifies one presentation group within the Event. Markets with
   the same key may share one selector; different keys must remain separate.
 - A `marketSelector` group has a `marketType` and a numeric `option`. For a
@@ -275,9 +295,64 @@ interface PredictFeed {
   presentation of the backend option only. It does not change the canonical
   signed value or define a second ordering rule.
 - A missing or unsupported group falls back to the standard Market
-  presentation. Malformed known group fields fail runtime validation.
-- Winner UI uses unique ungrouped `gameSelection` quotes. Markets that carry
-  `group` are not winner Markets.
+  presentation. A malformed group, such as a `marketSelector` without an
+  `option`, with a non-numeric `option.value` or with an empty `marketType`, is
+  dropped (logged in dev) and the Market still parses as a standard Market,
+  because a group is presentation only. One bad line never fails the Event;
+  its other Markets keep their groups.
+- `marketType: 'team_total'` is a `marketSelector` line picker per Team: one
+  group per Team, each with its Over/Under lines. The layout projection makes
+  one line-picker card per Team.
+- `marketType: 'threshold'` is a generic "at least N" ladder, such as one
+  Player's prop: `option.value` is the whole N, shown as "N+", and each line's
+  Outcomes are "Yes" and "No". Mobile prints `option.value` as sent, so a
+  fractional value shows as "59.5+"; whole numbers are the backend's job. Lines
+  within a group are unique: a repeated `option.value` makes the group
+  inconsistent, and its lines fall back to standard cards. The picker follows
+  `displayOrder` (then response order), never `option.value`, so the backend
+  sends lines ascending. Its card is titled with `label` and the selected
+  line ("Josh Jacobs: 60+") and shows the line's chance, Yes and No, and a
+  picker of its lines. It knows nothing about the sport, stat or unit. The Event
+  screen's Order flow names the Outcome with its line: "Yes · Josh Jacobs · 60+",
+  formatted from the catalog Market's group.
+- Screens that name an account entry (Position, Trade or Settlement) take its
+  name from the entry's context, never from an Event read: the Home,
+  Portfolio and Activity rows and details, the Portfolio Cash Out sheet, and
+  the Event screen's Position cards. An entry's `context.outcomeLabel` alone
+  can be ambiguous (a threshold line's is only "Yes" or "No"), so the backend
+  also sends `context.marketLabels`: ordered, display-ready parts naming the
+  Market beyond its Outcome, such as `["Josh Jacobs", "60+"]`. Mobile joins
+  `[outcomeLabel, ...marketLabels]` with " · " ("Yes · Josh Jacobs · 60+") and
+  does no per-group-type formatting; the backend owns that. An entry without
+  `marketLabels` shows the Outcome label alone. See
+  [the entry context](canonical-portfolio-activity-catalog-contract.md#shared-catalog-context).
+- `Market.layout` is optional. The backend places a Market on the Event screen
+  as tab › section › optional subgroup, each a key and an `order` among its
+  siblings. Unknown keys are valid. A malformed `layout` is dropped and the
+  Market still parses, because layout is presentation only.
+- The Event screen projects laid-out Markets into tabs › sections › periods ›
+  cards (`createMarketLayoutProjection`):
+  - Every tab, section and subgroup key is projected; mobile keeps no
+    allowlist. The renderer shows every section, titled from its key.
+  - The card type follows the group's shape: a `choice` group of any size
+    (a single row is still a card), a `marketSelector` line picker of any `marketType`, or one
+    standard card per Market. A Market without a group, a group of an unknown
+    `groupType`, or a group with inconsistent lines becomes standard cards in
+    its period. Laid-out Markets are never dropped.
+  - A line picker of a `marketType` the renderer has no card for renders its
+    lines as standard cards, with a development warning.
+  - A Market without `layout` joins its group's layout when another member of
+    the group has one, so a group never splits. Other Markets without layout
+    keep the flat presentation.
+  - Levels sort by `order`, then first appearance; a Market without a subgroup
+    sorts as subgroup order -1, as the API does.
+- Game winner UI (cards, live subscriptions, header and chart) reads the Game's
+  full-game moneyline: the `choice` Markets laid out under `moneyline` ›
+  `full_game`, then their unique `gameSelection` quotes. Period moneylines share
+  the `choice` type and Game Selections, so the layout tells them apart; mobile
+  never parses group keys. An Event with no such Markets falls back to its
+  unique ungrouped `gameSelection` quotes, which covers Events stored before
+  the backend grouped moneylines.
 
 ## Series and rolling Events
 
@@ -562,20 +637,6 @@ Event: Will Trump win the election?
 ```
 
 `Trump` is not represented as another Category. Add Topics only when topic navigation becomes a real product requirement.
-
-## Change from the walking-skeleton v1 contract
-
-The implemented walking-skeleton contract currently returns paginated `PredictEvent` values directly and uses a reduced Market status enum. The next contract slice will need to:
-
-1. add `PredictFeed`, `PredictCategory`, and `PredictSeries`;
-2. add optional Event and Market `volume`, `volume24h`, and `imageUrl`;
-3. add optional Sports, Competition, Game, Team, Game status, and Game Selection metadata;
-4. replace the reduced Market status enum with the canonical Kalshi lifecycle;
-5. replace Event-list reads with Feed reads where product Feed semantics are required;
-6. add the rolling-Series current-Event read;
-7. update runtime validation, adapter transport, query keys, service actions, fixtures, and tests together.
-
-Until that implementation lands, code and tests remain the executable contract.
 
 ## Intentionally deferred
 

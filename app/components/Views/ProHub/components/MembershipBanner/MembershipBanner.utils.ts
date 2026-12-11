@@ -7,11 +7,19 @@ import {
   SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
-import { ACTIVE_SUBSCRIPTION_STATUSES } from '../../../../../selectors/subscriptionController';
-import { formatSubscriptionPeriodEnd } from '../../ProHub.utils';
+import { isMoneyAccountPlusFreeTrial } from '../../../../../selectors/subscriptionController';
+import {
+  isActiveSubscriptionStatus,
+  isDeactivatedSubscriptionStatus,
+} from '../../../../../util/subscription/moneyAccountPlusStatus';
+import {
+  canResumeMembership,
+  formatSubscriptionPeriodEnd,
+} from '../../ProHub.utils';
 
 export const MembershipStatusKind = {
   Active: 'active',
+  FreeTrial: 'freeTrial',
   Overdue: 'overdue',
   Deactivated: 'deactivated',
   Cancelled: 'cancelled',
@@ -24,6 +32,8 @@ export type MembershipStatusKind =
 export const MembershipAlertAction = {
   AddFunds: 'addFunds',
   Renew: 'renew',
+  /** Uncancel a period-end cancellation that is still inside its resume window. */
+  Resume: 'resume',
 } as const;
 
 export type MembershipAlertAction =
@@ -54,6 +64,11 @@ const ACTIVE_MODEL: MembershipBannerModel = {
   statusKey: 'pro_hub.membership_status.active',
 };
 
+const FREE_TRIAL_MODEL: MembershipBannerModel = {
+  statusKind: MembershipStatusKind.FreeTrial,
+  statusKey: 'pro_hub.membership_status.free_trial',
+};
+
 const UNAVAILABLE_MODEL: MembershipBannerModel = {
   statusKind: MembershipStatusKind.Unavailable,
   statusKey: 'pro_hub.membership_status.unavailable',
@@ -75,8 +90,13 @@ const deactivatedAlert = (): MembershipAlert => ({
   action: MembershipAlertAction.AddFunds,
 });
 
-const cancelledAlert = (date: string | undefined): MembershipAlert => {
-  const formattedDate = formatSubscriptionPeriodEnd(date);
+const cancelledAlert = (
+  date: string | undefined,
+  exclusivePeriodEnd = true,
+): MembershipAlert => {
+  const formattedDate = formatSubscriptionPeriodEnd(date, {
+    exclusivePeriodEnd,
+  });
 
   return {
     severity: BannerAlertSeverity.Warning,
@@ -90,17 +110,22 @@ const cancelledAlert = (date: string | undefined): MembershipAlert => {
   };
 };
 
-const addFundsAlert = (date: string | undefined): MembershipAlert => {
-  const formattedDate = formatSubscriptionPeriodEnd(date);
+const addFundsAlert = (
+  date: string | undefined,
+  exclusivePeriodEnd = true,
+): MembershipAlert => {
+  const formattedDate = formatSubscriptionPeriodEnd(date, {
+    exclusivePeriodEnd,
+  });
 
   return {
     severity: BannerAlertSeverity.Info,
     titleKey: formattedDate
       ? 'pro_hub.membership_alert.low_balance.title'
-      : 'pro_hub.membership_alert.low_balance.description',
+      : 'pro_hub.membership_alert.low_balance.title_no_date',
     descriptionKey: formattedDate
       ? 'pro_hub.membership_alert.low_balance.description'
-      : undefined,
+      : 'pro_hub.membership_alert.low_balance.description_no_date',
     descriptionValues: formattedDate ? { date: formattedDate } : undefined,
     actionKey: 'pro_hub.membership_alert.low_balance.action',
     action: MembershipAlertAction.AddFunds,
@@ -122,12 +147,13 @@ const activeModel = (subscription: Subscription): MembershipBannerModel => {
       iconColor: IconColor.PrimaryDefault,
       alert: addFundsAlert(
         subscription.currentPeriodEnd || subscription.endDate,
+        Boolean(subscription.currentPeriodEnd),
       ),
     };
   }
 
   if (
-    ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status) &&
+    isActiveSubscriptionStatus(subscription.status) &&
     subscription.lastInvoice?.status === INVOICE_PAYMENT_STATUSES.FAILED
   ) {
     return {
@@ -141,13 +167,55 @@ const activeModel = (subscription: Subscription): MembershipBannerModel => {
 };
 
 /**
+ * Cancelled title, with resume copy instead of the renew description.
+ *
+ * Renew opens the subscription screen. A period-end cancel is still active,
+ * so that screen sends the user back here. Resume uncancels in place.
+ */
+const pendingCancellationAlert = (
+  date: string | undefined,
+): MembershipAlert => {
+  const alert = cancelledAlert(date);
+
+  return {
+    ...alert,
+    descriptionKey: alert.descriptionKey
+      ? 'pro_hub.membership_alert.pending_cancel.description'
+      : undefined,
+    actionKey: 'pro_hub.membership_alert.pending_cancel.action',
+    action: MembershipAlertAction.Resume,
+  };
+};
+
+/**
+ * Active status plus the cancelled alert while a period-end cancel can still
+ * be reversed. The membership has not ended, so the label stays Active.
+ */
+const pendingCancellationModel = (
+  subscription: Subscription,
+): MembershipBannerModel => ({
+  ...ACTIVE_MODEL,
+  iconColor: IconColor.WarningDefault,
+  alert: pendingCancellationAlert(
+    subscription.currentPeriodEnd || subscription.canceledAt,
+  ),
+});
+
+/**
  * Maps a Money Account Plus subscription onto the Pro Hub status labels.
  *
- * `active`, `trialing`, `provisional`, and `awaiting_funds` show Active. A
- * plan waiting for funds, or an active plan whose latest invoice failed, also
- * shows the existing add-funds or renewal-failed alert. `past_due` shows
- * Overdue. `paused` and `unpaid` show Deactivated. `canceled` shows Cancelled.
- * A missing plan, or a status this screen does not map, shows Unavailable.
+ * An ended `canceled` plan keeps Renew, which opens the subscription screen.
+ * Otherwise, a pending period-end cancellation takes precedence over
+ * non-canceled statuses, keeping the label Active with the cancelled alert
+ * whose action is Resume. Next, payment states are resolved: `past_due` shows
+ * Overdue, `paused` and `unpaid` show Deactivated, and a plan waiting for
+ * funds or an active plan whose latest invoice failed shows the add-funds or
+ * renewal-failed alert. `trialing` shows Free trial. A `provisional` plan
+ * shows Free trial only while `trialPeriodDays` is greater than zero, because
+ * a free trial stays provisional until CHOMP moves it to `trialing`. A
+ * provisional plan with no trial shows Active, as do `active` and
+ * `awaiting_funds`. A missing plan, or a status this screen does not map,
+ * shows Unavailable.
  *
  * @param subscription - The displayed Plus subscription. Current wins over the last one.
  * @returns The status label, icon color, and alert for that status.
@@ -166,8 +234,13 @@ export const getMembershipBannerModel = (
       iconColor: IconColor.WarningDefault,
       alert: cancelledAlert(
         subscription.currentPeriodEnd || subscription.canceledAt,
+        Boolean(subscription.currentPeriodEnd),
       ),
     };
+  }
+
+  if (canResumeMembership(subscription)) {
+    return pendingCancellationModel(subscription);
   }
 
   if (subscription.status === SUBSCRIPTION_STATUSES.pastDue) {
@@ -179,10 +252,7 @@ export const getMembershipBannerModel = (
     };
   }
 
-  if (
-    subscription.status === SUBSCRIPTION_STATUSES.paused ||
-    subscription.status === SUBSCRIPTION_STATUSES.unpaid
-  ) {
+  if (isDeactivatedSubscriptionStatus(subscription.status)) {
     return {
       statusKind: MembershipStatusKind.Deactivated,
       statusKey: 'pro_hub.membership_status.deactivated',
@@ -192,9 +262,18 @@ export const getMembershipBannerModel = (
   }
 
   if (
-    ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status) ||
-    subscription.status === SUBSCRIPTION_STATUSES.awaitingFunds
+    subscription.status === SUBSCRIPTION_STATUSES.awaitingFunds ||
+    (subscription.status === SUBSCRIPTION_STATUSES.active &&
+      subscription.lastInvoice?.status === INVOICE_PAYMENT_STATUSES.FAILED)
   ) {
+    return activeModel(subscription);
+  }
+
+  if (isMoneyAccountPlusFreeTrial(subscription)) {
+    return FREE_TRIAL_MODEL;
+  }
+
+  if (isActiveSubscriptionStatus(subscription.status)) {
     return activeModel(subscription);
   }
 

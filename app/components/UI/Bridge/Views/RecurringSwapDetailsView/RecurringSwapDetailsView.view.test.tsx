@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
 import { userEvent, within } from '@testing-library/react-native';
+import NetInfo from '@react-native-community/netinfo';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { renderShortAddress } from '../../../../../util/address';
@@ -18,6 +19,9 @@ import type { RecurringSwap } from '../../api/recurringOrders.types';
 import { MOCK_RECURRING_OPEN_ORDER_SWAPS } from '../../api/recurringSwaps.mock';
 import { RecurringOrderDetailsViewSelectorsIDs } from '../RecurringOrderDetailsView';
 import { RecurringSwapDetailsViewSelectorsIDs } from './RecurringSwapDetailsView.testIds';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
+
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 const BLOCK_EXPLORER_BUTTON_LABEL = strings(
   'activity_details.view_on_block_explorer',
@@ -56,11 +60,16 @@ async function openSwapDetails(swapIndex: number) {
 
 describeForPlatforms('RecurringSwapDetailsView', () => {
   beforeEach(() => {
+    netInfoMock.__setMockNetInfo({
+      type: 'wifi',
+      isInternetReachable: true,
+    });
     setupRecurringOrdersDataServiceMock();
   });
 
   afterEach(() => {
     clearRecurringOrdersDataServiceMock();
+    netInfoMock.__resetMockNetInfo();
     jest.restoreAllMocks();
   });
 
@@ -171,11 +180,8 @@ describeForPlatforms('RecurringSwapDetailsView', () => {
     expect(renderResult.getByText(SWAP_AGAIN_BUTTON_LABEL)).toBeOnTheScreen();
   });
 
-  it('shows skipped attempt details without transaction-only content', async () => {
+  it('shows skipped attempt details and opens Ramps for the source token', async () => {
     const { renderResult } = await openSwapDetails(2);
-    const consoleLogSpy = jest
-      .spyOn(console, 'log')
-      .mockImplementation(() => undefined);
 
     expect(
       within(
@@ -219,8 +225,24 @@ describeForPlatforms('RecurringSwapDetailsView', () => {
 
     await userEvent.press(addFundsButton);
 
-    expect(consoleLogSpy).toHaveBeenCalledWith(
-      '[RecurringSwapDetails:AddFunds] Add funds pressed',
+    const rampRouteParams = await renderResult.findByTestId(
+      `route-${Routes.RAMP.TOKEN_SELECTION}-params`,
+    );
+    expect(rampRouteParams).toHaveTextContent(
+      `"screen":"${Routes.RAMP.TOKEN_SELECTION_ROOT}"`,
+      { exact: false },
+    );
+    expect(rampRouteParams).toHaveTextContent(
+      `"screen":"${Routes.RAMP.AMOUNT_INPUT}"`,
+      { exact: false },
+    );
+    expect(rampRouteParams).toHaveTextContent(
+      `"assetId":"${MOCK_RECURRING_OPEN_ORDER.src.asset.assetId}"`,
+      { exact: false },
+    );
+    expect(rampRouteParams).not.toHaveTextContent(
+      MOCK_RECURRING_OPEN_ORDER.dest.asset.assetId,
+      { exact: false },
     );
   });
 
@@ -255,6 +277,18 @@ describeForPlatforms('RecurringSwapDetailsView', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('shows a generic reason for an unknown skipped attempt', async () => {
+    const { renderResult } = await openSwapDetails(7);
+
+    expect(
+      within(
+        renderResult.getByTestId(
+          RecurringSwapDetailsViewSelectorsIDs.REASON_ROW,
+        ),
+      ).getByText(strings('bridge.recurring.unknown_skip_reason')),
+    ).toBeOnTheScreen();
+  });
+
   it('hides Add funds when a successful swap occurred after the skipped swap', async () => {
     const insufficientBalanceSwap = MOCK_RECURRING_OPEN_ORDER_SWAPS[2];
     const successfulSwapAfter = {
@@ -268,6 +302,8 @@ describeForPlatforms('RecurringSwapDetailsView', () => {
     setupRecurringOrdersDataServiceMock({
       recurringSwaps: async () => ({
         swaps: [successfulSwapAfter, insufficientBalanceSwap],
+        hasNextPage: false,
+        total: 2,
       }),
     });
 

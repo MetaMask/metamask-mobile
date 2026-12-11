@@ -8,9 +8,7 @@ import { TokenI } from '../../../Tokens/types';
 import EarnLendingBalance from '../EarnLendingBalance';
 import EarnMaintenanceBanner from '../EarnMaintenanceBanner';
 import { selectIsStakeableToken } from '../../../Stake/selectors/stakeableTokens';
-///: BEGIN:ONLY_INCLUDE_IF(tron)
 import { selectTrxStakingEnabled } from '../../../../../selectors/featureFlagController/trxStakingEnabled';
-///: END:ONLY_INCLUDE_IF
 import { useMusdConversionTokens } from '../../hooks/useMusdConversionTokens';
 import { useMusdConversionEligibility } from '../../hooks/useMusdConversionEligibility';
 import {
@@ -46,14 +44,12 @@ const EarnBalance = ({ asset, isGlass = false }: EarnBalanceProps) => {
   const { isConversionToken } = useMusdConversionTokens();
   const { isEligible: isGeoEligible } = useMusdConversionEligibility();
 
-  ///: BEGIN:ONLY_INCLUDE_IF(tron)
   const isTrxStakingEnabled = useSelector(selectTrxStakingEnabled);
   const isTron = asset?.chainId?.startsWith('tron:');
 
   if (isTron && isTrxStakingEnabled) {
     return null;
   }
-  ///: END:ONLY_INCLUDE_IF
 
   const isConvertibleStablecoin =
     isMusdConversionFlowEnabled && isConversionToken(asset) && isGeoEligible;
@@ -64,7 +60,7 @@ const EarnBalance = ({ asset, isGlass = false }: EarnBalanceProps) => {
   // EVM staking: only when stakeable and not a staked output token
   if (isStakeableToken && !asset.isStaked) {
     return (
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <StakingBalance asset={asset} isGlass={isGlass} />
       </Box>
     );
@@ -76,7 +72,7 @@ const EarnBalance = ({ asset, isGlass = false }: EarnBalanceProps) => {
     return (
       <>
         {isPooledStakingServiceInterruptionBannerEnabled && (
-          <Box twClassName="px-4 pt-4">
+          <Box className="px-4 pt-4">
             <EarnMaintenanceBanner
               experienceName={EARN_EXPERIENCES.POOLED_STAKING}
             />

@@ -6,16 +6,20 @@ import type {
 } from '../../../Views/SocialLeaderboard/components/Filters';
 import { toFoxiconAvatarUrl } from '../../../Views/SocialLeaderboard/MyProfileView/avatarPresets';
 import { getTraderMetricDisplay } from '../../../Views/SocialLeaderboard/TopTradersView/traderMetric';
+import { readXHandle } from '../../SocialFeed/utils/xHandle';
+import { isProfileVerified } from '../../SocialFeed/utils/profileVerified';
 import type { RankedTrader } from '../types';
 
 /**
  * Identity fields the signed-in profile already has. Live stats come from the
  * trader profile; these fill the name and the fox preset the profile API
  * stores separately from `imageUrl`.
+ *
+ * `displayName` is intentionally absent: it is free text anyone can copy, so
+ * the leaderboard never leads a row with it.
  */
 export interface OffPageViewerIdentity {
   profileId: string;
-  displayName: string;
   handle: string;
   imageUrl?: string | null;
   avatarPresetId?: string | null;
@@ -25,7 +29,7 @@ export interface OffPageViewerIdentity {
 
 export interface OffPageViewerTrader {
   trader: RankedTrader;
-  /** ROI is absent, so the percent line stays hidden on the pinned card. */
+  /** True only when the percent line should stay hidden. The builder never sets it. */
   omitPercentage: boolean;
 }
 
@@ -138,7 +142,9 @@ export const buildOffPageViewerTrader = ({
     address: live.profile.address || identity.linkedAccountAddress || '',
     rank: 0,
     overallRank: 0,
-    username: identity.displayName || identity.handle || live.profile.name,
+    // Handle first, like every other leaderboard row. `live.profile.name` is
+    // the username, or the truncated address when the profile has none.
+    username: identity.handle || live.profile.name,
     avatarUri: resolveAvatarUri(live.profile.imageUrl, identity),
     percentageChange: roi ?? 0,
     pnlValue: pnl ?? 0,
@@ -150,6 +156,8 @@ export const buildOffPageViewerTrader = ({
       (is30d ? breakdown.perChainPnl : breakdown.perChainPnl7d) ?? {},
     followerCount: live.followerCount,
     isFollowing: false,
+    xHandle: readXHandle(live.socialHandles),
+    verified: isProfileVerified(live.profile),
   };
 
   return {
@@ -157,9 +165,8 @@ export const buildOffPageViewerTrader = ({
       ...synthetic,
       displayMetric: getTraderMetricDisplay(synthetic, sort),
     },
-    // No PnL is represented as zero in the pinned card, so keep the zero
-    // percent visible for the no-trades state. Only hide ROI when a real PnL
-    // exists but the profile did not provide the corresponding ROI.
-    omitPercentage: pnl != null && roi == null,
+    // Always show the percent line on the pinned card. A missing ROI is
+    // shown as 0.0% rather than a blank line under the dollar value.
+    omitPercentage: false,
   };
 };

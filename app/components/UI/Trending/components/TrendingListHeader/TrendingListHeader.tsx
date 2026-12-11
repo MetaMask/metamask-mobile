@@ -4,11 +4,13 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import {
   HeaderSearch,
   HeaderSearchVariant,
-  HeaderStandard,
   IconName as DSIconName,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import type { TrendingListHeaderProps } from './TrendingListHeader.types';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectExploreBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/exploreBrandRefresh';
 
 /**
  * TrendingListHeader Component
@@ -50,6 +52,7 @@ const TrendingListHeader: React.FC<TrendingListHeaderProps> = ({
   onSearchToggle,
   testID,
 }) => {
+  const isGlassHeader = useSelector(selectExploreBrandRefreshEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
 
   const handleBack = useCallback(() => {
@@ -89,18 +92,20 @@ const TrendingListHeader: React.FC<TrendingListHeaderProps> = ({
         onPressCancelButton={onSearchToggle ?? (() => undefined)}
         cancelButtonProps={{
           testID: testID ? `${testID}-search-close` : undefined,
-          twClassName: 'self-center',
+          className: 'self-center',
           textProps: {
-            twClassName: 'text-default',
+            className: 'text-default',
           },
         }}
-        twClassName="mr-0 mb-2"
+        className="mb-2 mr-0"
       />
     );
   }
 
   return (
-    <HeaderStandard
+    <HeaderStandardGlass
+      isGlass={isGlassHeader}
+      isFloating={false}
       title={title || strings('trending.trending_tokens')}
       onBack={handleBack}
       backButtonProps={{

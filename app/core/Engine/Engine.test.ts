@@ -9,9 +9,17 @@ import {
 } from '../../util/test/accountsControllerTestUtils';
 import { mockNetworkState } from '../../util/test/network';
 import type { AssetsControllerState } from '@metamask/assets-controller';
-import { Hex } from '@metamask/utils';
+import { createDeferredPromise, Hex } from '@metamask/utils';
+import { SolScope } from '@metamask/keyring-api';
+import { Slip44Service } from '@metamask/network-enablement-controller';
+import { SnapController } from '@metamask/snaps-controllers';
+import { captureException } from '@sentry/react-native';
+import { waitFor } from '@testing-library/react-native';
+import { DATA_SERVICES } from '../../constants/data-services';
+import { STATELESS_NON_CONTROLLER_NAMES } from './constants';
 import { KeyringControllerState } from '@metamask/keyring-controller';
 import { ConnectivityController } from '@metamask/connectivity-controller';
+import { EarnController } from '@metamask/earn-controller';
 import type { AuthenticationControllerState } from '@metamask/profile-sync-controller/auth';
 import type { SubscriptionControllerState } from '@metamask/subscription-controller';
 import { backupVault, clearAllVaultBackups } from '../BackupVault';
@@ -121,6 +129,8 @@ describe('Engine', () => {
 
   beforeEach(() => {
     ReduxService.store = configureStore({});
+    // Earn startup fetches live lending markets, outside Engine orchestration.
+    jest.spyOn(EarnController.prototype, 'init').mockResolvedValue();
   });
 
   afterEach(async () => {
@@ -130,14 +140,30 @@ describe('Engine', () => {
     await EngineClass.instance?.destroyEngineInstance();
   });
 
+  it('registers the stateless Collectibles services on the Engine messenger', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+
+    for (const name of [
+      'CollectiblesApiDataService',
+      'CollectiblesSocialApiDataService',
+    ] as const) {
+      expect(engine.context[name].name).toBe(name);
+      expect(DATA_SERVICES).toContain(name);
+      expect(STATELESS_NON_CONTROLLER_NAMES).toContain(name);
+      await expect(
+        engine.controllerMessenger.call(`${name}:invalidateQueries`),
+      ).resolves.toBeUndefined();
+    }
+  });
+
   it('exposes an API', () => {
     const engine = Engine.init(TEST_ANALYTICS_ID, {});
     expect(engine.context).toHaveProperty('AddressBookController');
     expect(engine.context).toHaveProperty('AssetsContractController');
     expect(engine.context).toHaveProperty('AssetsController');
+    expect(engine.context).not.toHaveProperty('TokensController');
     expect(engine.context).toHaveProperty('NftDetectionController');
     expect(engine.context).toHaveProperty('NftController');
-    expect(engine.context).toHaveProperty('TokensController');
     expect(engine.context).toHaveProperty('KeyringController');
     expect(engine.context).toHaveProperty('NetworkController');
     expect(engine.context).toHaveProperty('PhishingController');
@@ -320,10 +346,50 @@ describe('Engine', () => {
     ).toEqual([expect.objectContaining({ knownAddress })]);
   });
 
-  it('calling Engine.init twice returns the same instance', () => {
-    const engine = Engine.init(TEST_ANALYTICS_ID, {});
-    const newEngine = Engine.init(TEST_ANALYTICS_ID, {});
-    expect(engine).toStrictEqual(newEngine);
+  it('adds missing multichain networks to the persisted enablement map on startup', async () => {
+    jest.spyOn(Slip44Service, 'getEvmSlip44').mockResolvedValue(60);
+
+    const engine = Engine.init(TEST_ANALYTICS_ID, {
+      NetworkEnablementController: {
+        enabledNetworkMap: {},
+        nativeAssetIdentifiers: {},
+      },
+    });
+
+    await waitFor(() => {
+      expect(
+        engine.context.NetworkEnablementController.state.enabledNetworkMap
+          .solana?.[SolScope.Mainnet],
+      ).toBe(false);
+    });
+  });
+
+  it('reuses the engine while Snap initialization is pending', () => {
+    const startup = createDeferredPromise();
+    const initSnaps = jest
+      .spyOn(SnapController.prototype, 'init')
+      .mockReturnValueOnce(startup.promise);
+
+    const engine = Engine.init(TEST_ANALYTICS_ID);
+    const sameEngine = Engine.init(TEST_ANALYTICS_ID);
+
+    expect(sameEngine).toBe(engine);
+    expect(initSnaps).toHaveBeenCalledTimes(1);
+    startup.resolve();
+  });
+
+  it('reports a Snap initialization failure', async () => {
+    const error = new Error('Snap initialization failed');
+    const startup = createDeferredPromise();
+    jest
+      .spyOn(SnapController.prototype, 'init')
+      .mockReturnValueOnce(startup.promise);
+
+    Engine.init(TEST_ANALYTICS_ID);
+    startup.reject(error);
+    await startup.promise.catch(() => undefined);
+
+    expect(captureException).toHaveBeenCalledWith(error);
   });
 
   it('should backup vault when Engine is initialized and vault exists', () => {
@@ -476,6 +542,66 @@ describe('Engine', () => {
     expect(engine).not.toStrictEqual(newEngine);
   });
 
+  it('awaits Collectibles cache cleanup after the existing service teardown', async () => {
+    const engine = Engine.init(TEST_ANALYTICS_ID, {});
+    const cleanupStarted = createDeferredPromise<void>();
+    const cleanup = createDeferredPromise<void>();
+    const service = engine.context.CollectiblesApiDataService;
+    jest.spyOn(service, 'clearCache').mockImplementationOnce(async () => {
+      cleanupStarted.resolve();
+      await cleanup.promise;
+    });
+    const destroy = jest.spyOn(service, 'destroy');
+
+    const destroying = Engine.destroyEngine();
+
+    try {
+      await cleanupStarted.promise;
+      expect(destroy).toHaveBeenCalledTimes(1);
+      expect(EngineClass.instance).toBe(engine);
+    } finally {
+      cleanup.resolve();
+      await destroying;
+    }
+    expect(EngineClass.instance).toBeNull();
+  });
+
+  it.each(['state', 'cache'] as const)(
+    'attempts both Collectibles cleanups when %s cleanup fails',
+    async (step) => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, {});
+      const failure = new Error('Collectibles cleanup failed');
+      const clearState = jest.spyOn(
+        engine.context.CollectiblesController,
+        'clearState',
+      );
+      const clearCache = jest.spyOn(
+        engine.context.CollectiblesApiDataService,
+        'clearCache',
+      );
+      if (step === 'state') {
+        clearState.mockImplementationOnce(() => {
+          throw failure;
+        });
+      } else {
+        clearCache.mockRejectedValueOnce(failure);
+      }
+      const logError = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      await Engine.destroyEngine();
+
+      expect(clearState).toHaveBeenCalledTimes(1);
+      expect(clearCache).toHaveBeenCalledTimes(1);
+      expect(logError).toHaveBeenCalledWith(
+        failure,
+        `Engine: failed to clear Collectibles ${step}`,
+      );
+      expect(EngineClass.instance).toBeNull();
+    },
+  );
+
   // Use this to keep the unit test initial background state fixture up-to-date
   it('matches initial state fixture', () => {
     Engine.init(TEST_ANALYTICS_ID, {});
@@ -485,8 +611,16 @@ describe('Engine', () => {
     const currentAppVersion = getVersion();
     const currentMigrationVersion = migrationVersion;
 
+    // SamplePetnamesController is only registered when
+    // INCLUDE_SAMPLE_FEATURE=true (unset in this test run), so `Engine.state`
+    // omits it entirely even though the fixture has a default value for it.
+    const {
+      SamplePetnamesController: _unusedSamplePetnamesController,
+      ...restBackgroundState
+    } = backgroundState;
+
     const expectedState = {
-      ...backgroundState,
+      ...restBackgroundState,
       // Update application version here, so that we don't have to update
       // `initial-background-state.json` every release
       AppMetadataController: {
@@ -1274,6 +1408,15 @@ describe('Engine', () => {
     );
   });
 
+  describe('when the sample feature is disabled', () => {
+    it('omits SamplePetnamesController from the context and state', () => {
+      Engine.init(TEST_ANALYTICS_ID, {});
+
+      expect(Engine.context).not.toHaveProperty('SamplePetnamesController');
+      expect(Engine.state).not.toHaveProperty('SamplePetnamesController');
+    });
+  });
+
   describe('Engine.state', () => {
     it('throws error when accessing state before Engine exists', () => {
       expect(() => Engine.state).toThrow('Engine does not exist');
@@ -1289,7 +1432,8 @@ describe('Engine', () => {
             (!isEmpty(controller.state) ||
               controllerName === 'AiDigestController' ||
               controllerName === 'ComplianceController' ||
-              controllerName === 'DelegationController'),
+              controllerName === 'DelegationController' ||
+              controllerName === 'CollectiblesController'),
         )
         .map(([controllerName]) => controllerName);
 
@@ -1302,10 +1446,57 @@ describe('Engine', () => {
   });
 
   describe('resetState', () => {
+    it('clears profile metrics state', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      const clearStateSpy = jest
+        .spyOn(engine.context.ProfileMetricsController, 'clearState')
+        .mockResolvedValue(undefined);
+
+      await engine.resetState();
+
+      expect(clearStateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for profile metrics state to clear before resetting circuit breakers', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      let finishClear: () => void = () => undefined;
+      jest
+        .spyOn(engine.context.ProfileMetricsController, 'clearState')
+        .mockImplementation(
+          () =>
+            new Promise<void>((resolve) => {
+              finishClear = resolve;
+            }),
+        );
+      const resetCircuitBreakersSpy = jest
+        .spyOn(engine.context.ProfileMetricsService, 'resetCircuitBreakers')
+        .mockReturnValue(undefined);
+
+      const reset = engine.resetState();
+
+      expect(resetCircuitBreakersSpy).not.toHaveBeenCalled();
+
+      finishClear();
+      await reset;
+
+      expect(resetCircuitBreakersSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('calls MoneyAccountController.clearState', async () => {
       const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
       const clearStateSpy = jest
         .spyOn(engine.context.MoneyAccountController, 'clearState')
+        .mockImplementation(() => undefined);
+
+      await engine.resetState();
+
+      expect(clearStateSpy).toHaveBeenCalled();
+    });
+
+    it('calls MoneyAccountLifecycleController.clearState', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      const clearStateSpy = jest
+        .spyOn(engine.context.MoneyAccountLifecycleController, 'clearState')
         .mockImplementation(() => undefined);
 
       await engine.resetState();
@@ -1375,18 +1566,14 @@ describe('Engine', () => {
       expect(clearStateSpy).toHaveBeenCalled();
     });
 
-    it('clears asset controllers kept after the legacy cleanup', async () => {
+    it('clears NftController state', async () => {
       const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
-      const tokensResetSpy = jest
-        .spyOn(engine.context.TokensController, 'resetState')
-        .mockImplementation(() => undefined);
       const nftResetSpy = jest
         .spyOn(engine.context.NftController, 'resetState')
         .mockImplementation(() => undefined);
 
       await engine.resetState();
 
-      expect(tokensResetSpy).toHaveBeenCalled();
       expect(nftResetSpy).toHaveBeenCalled();
     });
 
@@ -1401,12 +1588,48 @@ describe('Engine', () => {
 
       await engine.resetState();
 
-      expect(abandonSpy).toHaveBeenCalledTimes(1);
+      // reset() abandons commits before the journal clear and again after it.
+      // The first one still precedes the account-data purge.
+      expect(abandonSpy).toHaveBeenCalledTimes(2);
       expect(clearSpy).toHaveBeenCalledTimes(1);
       // Abandoning first is what stops a receipt from refilling the cache the
       // purge is about to drop.
       expect(abandonSpy.mock.invocationCallOrder[0]).toBeLessThan(
         clearSpy.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('clears the deposits the funding service remembers', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      jest
+        .spyOn(engine.context.PredictPortfolioService, 'clearAccountData')
+        .mockResolvedValue(undefined);
+      const clearStateSpy = jest.spyOn(
+        engine.context.PredictFundingService,
+        'clearState',
+      );
+
+      await engine.resetState();
+
+      expect(clearStateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('purges PredictNext account data when the order journal cannot be cleared', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      const loggerSpy = jest.spyOn(Logger, 'error');
+      jest
+        .spyOn(engine.context.PredictOrderService, 'reset')
+        .mockRejectedValue(new Error('journal clear failed'));
+      const clearSpy = jest
+        .spyOn(engine.context.PredictPortfolioService, 'clearAccountData')
+        .mockResolvedValue(undefined);
+
+      await expect(engine.resetState()).resolves.toBeUndefined();
+
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'journal clear failed' }),
+        'Engine: failed to clear the PredictNext order dispatch journal',
       );
     });
 
@@ -1450,6 +1673,9 @@ describe('Engine', () => {
       jest
         .spyOn(engine.context.PredictPortfolioService, 'clearAccountData')
         .mockRejectedValue(new Error('purge failed'));
+      jest
+        .spyOn(engine.context.PredictDeviceAuthService, 'reset')
+        .mockResolvedValue(undefined);
 
       await expect(engine.resetState()).resolves.toBeUndefined();
 
@@ -1457,6 +1683,83 @@ describe('Engine', () => {
         expect.objectContaining({ message: 'purge failed' }),
         'Engine: failed to clear cached PredictNext account data',
       );
+    });
+
+    it('resets PredictNext device auth when the account-data purge fails', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+      jest
+        .spyOn(engine.context.PredictOrderService, 'abandonCommits')
+        .mockImplementation(() => undefined);
+      jest
+        .spyOn(engine.context.PredictPortfolioService, 'clearAccountData')
+        .mockRejectedValue(new Error('purge failed'));
+      const resetSpy = jest
+        .spyOn(engine.context.PredictDeviceAuthService, 'reset')
+        .mockResolvedValue(undefined);
+
+      await expect(engine.resetState()).resolves.toBeUndefined();
+
+      expect(resetSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the Venue Selection Preference and the last Active Venue', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, {
+        ...backgroundState,
+        PredictVenueController: {
+          venueSelectionPreference: 'kalshi',
+          lastActiveVenue: 'kalshi',
+          sessionDefault: null,
+        },
+      });
+      jest
+        .spyOn(engine.context.PredictPortfolioService, 'clearAccountData')
+        .mockResolvedValue(undefined);
+
+      await engine.resetState();
+
+      expect(engine.context.PredictVenueController.state).toMatchObject({
+        venueSelectionPreference: null,
+        lastActiveVenue: null,
+      });
+    });
+
+    it('resets TransactionController state without a swapsTransactions key', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, backgroundState);
+
+      await engine.resetState();
+
+      // swapsTransactions has no entry in the TransactionController state
+      // metadata, so leaving it in the reset state makes every later
+      // TransactionController update throw "No metadata found for
+      // 'swapsTransactions'" and report it to Sentry.
+      expect(engine.context.TransactionController.state).toEqual({
+        methodData: {},
+        transactions: [],
+        transactionBatches: [],
+        batchTransactionCounts: {},
+        lastFetchedBlockNumbers: {},
+        submitHistory: [],
+      });
+    });
+
+    it('forgets the Venue history when the PredictNext purge fails', async () => {
+      const engine = Engine.init(TEST_ANALYTICS_ID, {
+        ...backgroundState,
+        PredictVenueController: {
+          venueSelectionPreference: 'kalshi',
+          lastActiveVenue: null,
+          sessionDefault: null,
+        },
+      });
+      jest
+        .spyOn(engine.context.PredictPortfolioService, 'clearAccountData')
+        .mockRejectedValue(new Error('purge failed'));
+
+      await engine.resetState();
+
+      expect(
+        engine.context.PredictVenueController.state.venueSelectionPreference,
+      ).toBeNull();
     });
   });
 

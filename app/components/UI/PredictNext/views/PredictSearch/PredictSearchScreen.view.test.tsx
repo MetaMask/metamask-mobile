@@ -9,7 +9,7 @@ import {
   messengerCall,
   mockPredictNextMessenger,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { type PredictEvent } from '../../types';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
@@ -50,6 +50,10 @@ const typeQuery = (
 describe('PredictSearchScreen', () => {
   beforeEach(() => {
     configurePredictNextFeeds();
+    // searchCalls() reads the shared Engine messenger's call history, which
+    // configurePredictNextFeeds does not clear; a previous test's search
+    // calls would otherwise leak into this test's call-count assertions.
+    messengerCall.mockClear();
   });
 
   it('opens from the Home header search button', async () => {
@@ -90,6 +94,28 @@ describe('PredictSearchScreen', () => {
     ]);
   });
 
+  it('shows a binary non-game result as the default card with Yes and No rows', async () => {
+    const event = makePredictNextEvent('search-5', 'NFL Win Total');
+    configureSearch({ total: [event] });
+    const view = renderPredictSearchScreen({ venueId: KALSHI_VENUE_ID });
+    await view.findByTestId(PredictSearchScreenTestIds.IDLE);
+
+    typeQuery(view, 'total');
+
+    const card = await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, event.id),
+    );
+    expect(
+      within(card).getByTestId(PredictHomeTestIds.outcome(event.id, 'yes')),
+    ).toHaveTextContent('42%');
+    expect(
+      within(card).getByTestId(PredictHomeTestIds.outcome(event.id, 'no')),
+    ).toHaveTextContent('58%');
+    expect(
+      within(card).queryByTestId(PredictHomeTestIds.category(event.id)),
+    ).not.toBeOnTheScreen();
+  });
+
   it('shows an empty state naming the query, and returns to idle when cleared', async () => {
     configureSearch({});
     const view = renderPredictSearchScreen({ venueId: KALSHI_VENUE_ID });
@@ -122,11 +148,9 @@ describe('PredictSearchScreen', () => {
     messengerCall.mockClear();
 
     typeQuery(view, 'chiefs');
-    // Well past the debounce: the query is enabled and the request has been
-    // issued but can never resolve.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-    });
+    // The search request firing is the debounce's observable outcome; the
+    // request is stubbed to never resolve, so the skeleton stays up.
+    await waitFor(() => expect(searchCalls()).toHaveLength(1));
 
     expect(
       view.getByTestId(PredictSearchScreenTestIds.LOADING),

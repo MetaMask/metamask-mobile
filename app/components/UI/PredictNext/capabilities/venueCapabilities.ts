@@ -5,8 +5,10 @@ import type {
   PredictFeedId,
   PredictFeedKey,
   PredictVenueAction,
+  PredictVenueEnvironment,
   PredictVenueId,
 } from '../types';
+import { PREDICT_SURFACE_FEED_KEYS } from './surfaceFeedKeys';
 import type { PredictSurfaceFeed, PredictVenueCapabilities } from './types';
 
 /**
@@ -33,7 +35,7 @@ const VENUE_CAPABILITY_SOURCES: Record<
     displayName: 'Polymarket',
     catalog: { type: 'client', catalog: POLYMARKET_STATIC_VENUE_CATALOG },
   },
-  // The adapter serves KALSHI_STATIC_VENUE_CATALOG until PRED-1403.
+  // Read from the Predict API catalog; the adapter holds no fallback.
   kalshi: { displayName: 'Kalshi', catalog: { type: 'service' } },
 };
 
@@ -98,7 +100,8 @@ export const canPerformVenueAction = (
   action: PredictVenueAction,
 ): boolean =>
   capabilities.status === 'ready' &&
-  capabilities.descriptor.actions.includes(action);
+  capabilities.descriptor.actions.includes(action) &&
+  (action !== 'deposit' || capabilities.descriptor.environment !== undefined);
 
 export const getVenueFeedId = (
   capabilities: PredictVenueCapabilities,
@@ -106,6 +109,30 @@ export const getVenueFeedId = (
 ): PredictFeedId | undefined =>
   capabilities.status === 'ready'
     ? capabilities.descriptor.feeds[feedKey]
+    : undefined;
+
+const LIVE_COMPANION_KEYS: Readonly<Record<string, PredictFeedKey>> =
+  PREDICT_SURFACE_FEED_KEYS.liveCompanions;
+
+/**
+ * The live Up/Down Feed that goes with the standard Feed `feedKey`, when the
+ * Venue serves its key (`PREDICT_SURFACE_FEED_KEYS.liveCompanions`). Undefined
+ * when `feedKey` has no companion or the Venue lacks the companion's key, so a
+ * missing key never falls back to another Feed or Venue.
+ */
+export const getVenueLiveCompanionFeedId = (
+  capabilities: PredictVenueCapabilities,
+  feedKey: PredictFeedKey,
+): PredictFeedId | undefined =>
+  Object.hasOwn(LIVE_COMPANION_KEYS, feedKey)
+    ? getVenueFeedId(capabilities, LIVE_COMPANION_KEYS[feedKey])
+    : undefined;
+
+export const getVenueEnvironment = (
+  capabilities: PredictVenueCapabilities,
+): PredictVenueEnvironment | undefined =>
+  capabilities.status === 'ready'
+    ? capabilities.descriptor.environment
     : undefined;
 
 export const isVenueSearchSupported = (

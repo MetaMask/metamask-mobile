@@ -1,6 +1,5 @@
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -15,13 +14,14 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Label,
   Spinner,
   Text,
   TextColor,
   TextField,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -33,13 +33,7 @@ import {
   selectCardHomeData,
 } from '../../../../../selectors/cardController';
 import { strings } from '../../../../../../locales/i18n';
-import { useTheme } from '../../../../../util/theme';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
-import { IconName } from '../../../../../component-library/components/Icons/Icon';
 import { validateEmail } from '../../../Ramp/utils/depositUtils';
 import useRegions from '../../hooks/useRegions';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
@@ -61,6 +55,8 @@ import {
 } from '../../util/contactDetails';
 import { CardActions, CardScreens, withCardProvider } from '../../util/metrics';
 import { ContactDetailsSelectors } from './ContactDetails.testIds';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface InitialContactDetails {
   email: string;
@@ -70,9 +66,8 @@ interface InitialContactDetails {
 const ContactDetails = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const headerHandlers = useCardHeaderHandlers('back');
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
-  const theme = useTheme();
-  const { toastRef } = useContext(ToastContext);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const cardHomeData = useSelector(selectCardHomeData);
@@ -122,7 +117,7 @@ const ContactDetails = () => {
         )
         .build(),
     );
-    loadContactDetails();
+    loadContactDetails().catch(() => undefined);
   }, [activeProviderId, createEventBuilder, loadContactDetails, trackEvent]);
 
   useEffect(() => {
@@ -294,14 +289,10 @@ const ContactDetails = () => {
           )
           .build(),
       );
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('card.contact_details.success_message') },
-        ],
-        iconName: IconName.Confirmation,
-        iconColor: theme.colors.success.default,
-        hasNoTimeout: false,
+      toast({
+        severity: ToastSeverity.Success,
+        title: strings('card.contact_details.success_message'),
+        showCloseButton: false,
       });
       navigation.goBack();
     } catch {
@@ -327,8 +318,6 @@ const ContactDetails = () => {
     hasPhoneChanges,
     isSaveDisabled,
     navigation,
-    theme.colors.success.default,
-    toastRef,
     trackEvent,
     trimmedEmail,
   ]);
@@ -337,7 +326,7 @@ const ContactDetails = () => {
     if (isLoading) {
       return (
         <Box
-          twClassName="flex-1 items-center justify-center"
+          className="flex-1 items-center justify-center"
           testID={ContactDetailsSelectors.LOADING}
         >
           <Spinner />
@@ -348,10 +337,10 @@ const ContactDetails = () => {
     if (hasLoadError) {
       return (
         <Box
-          twClassName="flex-1 items-center justify-center gap-4 px-4"
+          className="flex-1 items-center justify-center gap-4 px-4"
           testID={ContactDetailsSelectors.LOAD_ERROR}
         >
-          <Text variant={TextVariant.BodyMd} twClassName="text-center">
+          <Text variant={TextVariant.BodyMd} className="text-center">
             {strings('card.contact_details.load_error')}
           </Text>
           <Button
@@ -413,8 +402,9 @@ const ContactDetails = () => {
             </Box>
             <Box gap={1}>
               <Label>{strings('card.contact_details.phone_label')}</Label>
-              <Box twClassName="flex-row items-center gap-2">
-                <Box twClassName="w-26">
+              <Box className="flex-row items-center gap-2">
+                {/* eslint-disable-next-line tailwindcss/no-custom-classname */}
+                <Box className="w-26">
                   <SelectField
                     value={`${phoneRegion?.emoji ?? ''} +${phoneRegion?.areaCode ?? ''}`}
                     onPress={handlePhoneRegionSelect}
@@ -422,7 +412,7 @@ const ContactDetails = () => {
                     testID={ContactDetailsSelectors.PHONE_AREA_CODE_SELECT}
                   />
                 </Box>
-                <Box twClassName="flex-1">
+                <Box className="flex-1">
                   <TextField
                     value={phoneNumber}
                     onChangeText={handlePhoneNumberChange}
@@ -502,9 +492,11 @@ const ContactDetails = () => {
       edges={['bottom']}
       testID={ContactDetailsSelectors.ROOT}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
       {content}

@@ -17,32 +17,29 @@ import {
   selectChainId,
   selectNetworkConfigurations,
 } from '../../../../../../selectors/networkController';
-import AvatarNetwork from '../../../../../../component-library/components/Avatars/Avatar/variants/AvatarNetwork';
-import { AvatarSize } from '../../../../../../component-library/components/Avatars/Avatar';
 import { isNetworkUiRedesignEnabled } from '../../../../../../util/networks/isNetworkUiRedesignEnabled';
 import { useSafeChains } from '../../../../../../components/hooks/useSafeChains';
 import { isNonEvmChainId } from '../../../../../../core/Multichain/utils';
 import { NetworkConfiguration } from '@metamask/network-controller';
 import { MultichainNetworkConfiguration } from '@metamask/multichain-network-controller';
 import {
+  AvatarNetwork,
+  AvatarNetworkSize,
   Box,
   FontWeight,
+  Icon,
+  IconName,
+  IconSize,
+  Tag,
+  TagSeverity,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { TextVariant as LegacyTextVariant } from '../../../../../../component-library/components/Texts/Text';
-import Icon, {
-  IconSize,
-  IconName,
-} from '../../../../../../component-library/components/Icons/Icon';
 import { selectAdditionalNetworksBlacklistFeatureFlag } from '../../../../../../selectors/featureFlagController/networkBlacklist';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../../../selectors/featureFlagController/gasFeesSponsored';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../../selectors/accountsController';
 import { isHardwareAccount } from '../../../../../../util/address';
-import TagColored, {
-  TagColor,
-} from '../../../../../../component-library/components-temp/TagColored';
 import styleSheet from './CustomNetworkView.styles.ts';
 import { useStyles } from '../../../../../../component-library/hooks';
 
@@ -179,19 +176,21 @@ const CustomNetwork = ({
             <View style={networkSettingsStyles.popularNetworkImage}>
               <AvatarNetwork
                 name={networkConfiguration.nickname}
-                size={AvatarSize.Md}
-                imageSource={
-                  networkConfiguration.rpcPrefs.imageSource ||
-                  (networkConfiguration.rpcPrefs.imageUrl
-                    ? {
-                        uri: networkConfiguration.rpcPrefs.imageUrl,
-                      }
-                    : undefined)
+                size={AvatarNetworkSize.Md}
+                src={
+                  Array.isArray(networkConfiguration.rpcPrefs.imageSource)
+                    ? networkConfiguration.rpcPrefs.imageSource[0]
+                    : networkConfiguration.rpcPrefs.imageSource ||
+                      (networkConfiguration.rpcPrefs.imageUrl
+                        ? {
+                            uri: networkConfiguration.rpcPrefs.imageUrl,
+                          }
+                        : undefined)
                 }
               />
             </View>
             <View style={customNetworkStyles.nameAndTagContainer}>
-              <Box twClassName="flex-row gap-2">
+              <Box className="flex-row gap-2">
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextDefault}
@@ -207,21 +206,21 @@ const CustomNetwork = ({
                 isGasFeesSponsoredNetworkEnabled(
                   networkConfiguration.chainId,
                 ) ? (
-                  <TagColored
-                    color={TagColor.Success}
+                  <Tag
+                    severity={TagSeverity.Success}
                     style={styles.noNetworkFeeContainer}
-                    labelProps={{
-                      variant: LegacyTextVariant.BodySM,
+                    textProps={{
+                      variant: TextVariant.BodySm,
+                      fontWeight: FontWeight.Regular,
                       style: {
                         textTransform: 'none',
                         textAlign: 'center',
                         bottom: 1,
-                        fontWeight: 'normal',
                       },
                     }}
                   >
                     {strings('networks.no_network_fee')}
-                  </TagColored>
+                  </Tag>
                 ) : null}
               </Box>
             </View>

@@ -29,6 +29,7 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import PerpsTokenLogo from '../../../components/PerpsTokenLogo';
+import { usePerpsVenueBadgeProviderId } from '../../../hooks/usePerpsVenueBadgeProviderId';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
 import {
   formatPerpsFiat,
@@ -109,7 +110,7 @@ const KeyValueItem = ({
             // this narrow column; flex-wrap keeps the edit icon within the
             // column bounds (dropping to its own line) instead of
             // overflowing into the neighboring column.
-            twClassName="flex-wrap gap-1"
+            className="flex-wrap gap-1"
           >
             {valueContent}
             {showEditIcon ? (
@@ -147,6 +148,7 @@ const PerpsProOrderCard = ({
   isEditSizeDisabled = false,
 }: PerpsProOrderCardProps) => {
   const privacyMode = useSelector(selectPrivacyMode);
+  const venueBadgeProviderId = usePerpsVenueBadgeProviderId(order.providerId);
   const displaySymbol = getPerpsDisplaySymbol(order.symbol);
   const isClosing = isClosingOrder(order);
   const positionDirection = getOrderPositionDirection(order);
@@ -231,7 +233,7 @@ const PerpsProOrderCard = ({
       accessible={false}
       testID={testID ?? PerpsProMarketViewSelectorsIDs.ORDER_ROW}
     >
-      <Box twClassName="gap-3 py-3">
+      <Box className="gap-3 py-3">
         <Pressable
           onPress={handlePress}
           disabled={!handlePress}
@@ -248,19 +250,23 @@ const PerpsProOrderCard = ({
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="gap-4 px-2 py-2"
+            className="gap-4 p-2"
           >
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="flex-1 gap-4"
+              className="flex-1 gap-4"
             >
-              <PerpsTokenLogo symbol={order.symbol} size={40} />
+              <PerpsTokenLogo
+                symbol={order.symbol}
+                size={40}
+                providerId={venueBadgeProviderId}
+              />
               <Box>
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="gap-1"
+                  className="gap-1"
                 >
                   <Text
                     variant={TextVariant.BodyMd}
@@ -293,13 +299,13 @@ const PerpsProOrderCard = ({
           </Box>
         </Pressable>
 
-        <Box twClassName="px-2">
+        <Box className="px-2">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-4 rounded-xl border border-muted px-4 py-3"
+            className="gap-4 rounded-xl border border-muted px-4 py-3"
           >
-            <Box twClassName="flex-1 min-w-0 gap-3">
+            <Box className="min-w-0 flex-1 gap-3">
               <KeyValueItem
                 label={strings('perps.pro_positions_panel.order_card.size')}
                 value={`${size} ${displaySymbol}`}
@@ -330,7 +336,7 @@ const PerpsProOrderCard = ({
                 }
               />
             </Box>
-            <Box twClassName="flex-1 min-w-0 gap-3">
+            <Box className="min-w-0 flex-1 gap-3">
               <KeyValueItem
                 label={strings('perps.pro_positions_panel.order_card.price')}
                 value={price}
@@ -363,7 +369,7 @@ const PerpsProOrderCard = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2 px-2"
+          className="gap-2 px-2"
         >
           <Button
             variant={ButtonVariant.Secondary}
@@ -374,7 +380,7 @@ const PerpsProOrderCard = ({
               fontWeight: FontWeight.Medium,
             }}
             startIconName={IconName.Close}
-            twClassName="flex-1"
+            className="flex-1"
             onPress={() => onCancel?.(order)}
             isDisabled={isCancelDisabled}
             testID={PerpsProMarketViewSelectorsIDs.ORDER_CANCEL}

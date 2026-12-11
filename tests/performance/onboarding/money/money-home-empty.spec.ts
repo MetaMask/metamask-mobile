@@ -1,10 +1,7 @@
 import { test as perfTest } from '../../../framework/fixtures/playwright/index.js';
 import TimerHelper from '../../../framework/TimerHelper.js';
 import { AppiumAssertions } from '../../../framework/index.js';
-import {
-  dismissMoneyOnboardingIfPresent,
-  onboardingFlowImportSRPPlaywright,
-} from '../../../flows/wallet.flow.js';
+import { onboardingFlowImportSRPPlaywright } from '../../../flows/wallet.flow.js';
 import MoneyHomeView from '../../../page-objects/Money/MoneyHomeView.js';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import { Performance, PerformanceMoney } from '../../../tags.performance.js';
@@ -28,16 +25,16 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
 
       const timer = new TimerHelper(
         'Time since the user taps Money until content is visible',
-        // Android base from the Oct 2026 Pixel 8 Pro baseline (max 1605ms).
+        // Android base calibrated from Dec 2–9 2026 TestMu HyperExecute Pixel 8 Pro
+        // runs (27 runs: median ~4.6s, range 2.5s–8.6s, ~7.5s p90; +15% margin = 8625ms).
         // iOS stays wide until an iOS baseline exists.
-        { ios: 60_000, android: 4_200 },
+        { ios: 60_000, android: 7_500 },
         currentDeviceDetails.platform,
       );
 
       await enableHermesAppProfiling();
       // Best practice: action before measure() with assertions inside measure();
       await TabBarComponent.tapMoney();
-      await dismissMoneyOnboardingIfPresent();
 
       await timer.measure(async () => {
         await MoneyHomeView.waitForEmptyBalanceLoaded();
@@ -46,7 +43,7 @@ perfTest.describe(`${Performance} ${PerformanceMoney}`, () => {
       // Don't include regular assertions in measure().
       // Each assertion carries overhead and can skew the results.
       await MoneyHomeView.expectOnboardingCardTitleVisible();
-      await MoneyHomeView.expectSendButtonDisabled();
+      await MoneyHomeView.expectSendButtonEnabled();
       await MoneyHomeView.expectEarningsSectionNotVisible();
 
       performanceTracker.addTimers(timer);

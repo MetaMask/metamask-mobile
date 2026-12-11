@@ -19,6 +19,13 @@ import { shouldShowApplePaySplash } from './shouldShowApplePaySplash';
 interface UseApplePaySplashPromptParams {
   canAddToWallet: boolean;
   isPushProvisioningLoading: boolean;
+  countryCode?: string;
+  cardProcessor?: string;
+  /**
+   * Apple Pay is not available for this user's Card region, so the splash
+   * never shows. See `useApplePayUnavailable`.
+   */
+  applePayUnavailable?: boolean;
 }
 
 /**
@@ -30,6 +37,9 @@ interface UseApplePaySplashPromptParams {
 export function useApplePaySplashPrompt({
   canAddToWallet,
   isPushProvisioningLoading,
+  countryCode,
+  cardProcessor,
+  applePayUnavailable = false,
 }: UseApplePaySplashPromptParams): void {
   const navigation = useNavigation<AppNavigationProp>();
   const dispatch = useDispatch();
@@ -39,7 +49,10 @@ export function useApplePaySplashPrompt({
   const capabilities = useCardCapabilities();
   const provisioningEnabled = useSelector(
     (state: Parameters<typeof selectPushProvisioningEnabled>[0]) =>
-      selectPushProvisioningEnabled(state, providerId, 'apple_wallet'),
+      selectPushProvisioningEnabled(state, providerId, 'apple_wallet', {
+        countryCode,
+        cardProcessor,
+      }),
   );
   const prompted = useRef(false);
   const openedSplash = useRef(false);
@@ -49,6 +62,7 @@ export function useApplePaySplashPrompt({
     isAuthenticated,
     applePayCapability: capabilities?.pushProvisioning?.applePay === true,
     provisioningEnabled,
+    applePayUnavailable,
     seen,
     canAddToWallet,
     isPushProvisioningLoading,

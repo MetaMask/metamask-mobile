@@ -26,6 +26,12 @@ class OnboardingSheet {
     );
   }
 
+  get importOptionsButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON,
+    );
+  }
+
   get importSeedButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(
       OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON,
@@ -53,6 +59,21 @@ class OnboardingSheet {
   async tapImportSeedButton(): Promise<void> {
     await Gestures.waitAndTap(this.importSeedButton, {
       elemDescription: 'Import Seed Button in Onboarding Sheet',
+    });
+  }
+
+  get importFromExtensionButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON,
+    );
+  }
+
+  async tapImportFromExtensionButton(): Promise<void> {
+    await Gestures.waitAndTap(this.importOptionsButton, {
+      elemDescription: 'Import wallet options button in Onboarding Sheet',
+    });
+    await Gestures.waitAndTap(this.importFromExtensionButton, {
+      elemDescription: 'Import from MetaMask extension button',
     });
   }
 }

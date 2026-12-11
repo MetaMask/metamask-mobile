@@ -29,7 +29,7 @@ const MarketingMomentTitle = ({
   accessibilityRole = 'header',
   variant = TextVariant.DisplayXl,
   style,
-  twClassName,
+  className,
   children,
   ...props
 }: TextProps) => {
@@ -62,7 +62,7 @@ const MarketingMomentTitle = ({
       {...props}
       variant={presentation.variant}
       fontFamily={presentation.fontFamily ?? FontFamily.Default}
-      twClassName={twClassName}
+      className={className}
       style={titleStyle.length > 0 ? titleStyle : undefined}
     >
       {children}

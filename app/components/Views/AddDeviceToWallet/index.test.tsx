@@ -24,7 +24,10 @@ jest.mock('../../../core/Engine', () => ({
 }));
 
 const mockNavigate = jest.fn();
-const mockGoBack = jest.fn();
+const mockBeforeRemoveListeners = new Set<() => void>();
+const mockGoBack = jest.fn(() => {
+  mockBeforeRemoveListeners.forEach((listener) => listener());
+});
 let mockIsQrTabSwitcherOpen = false;
 
 jest.mock('@react-navigation/native', () => {
@@ -34,6 +37,15 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({
       navigate: mockNavigate,
       goBack: mockGoBack,
+      addListener: (event: string, callback: () => void) => {
+        if (event === 'beforeRemove') {
+          mockBeforeRemoveListeners.add(callback);
+        }
+
+        return () => {
+          mockBeforeRemoveListeners.delete(callback);
+        };
+      },
     }),
   };
 });
@@ -50,6 +62,7 @@ import { createMockRouteMessenger } from '../../../util/test/mock-route-messenge
 
 const mockHandleScannedQrPayload = jest.fn();
 const mockResetState = jest.fn();
+const mockCancelSession = jest.fn();
 
 const renderComponent = (
   qrSyncState: Partial<typeof defaultQrSyncControllerState> = {},
@@ -58,6 +71,7 @@ const renderComponent = (
   renderWithProvider(<AddDeviceToWallet />, {
     routeMessenger: createMockRouteMessenger({
       'QrSyncController:resetState': mockResetState,
+      'QrSyncController:cancelSession': mockCancelSession,
       'QrSyncController:handleScannedQrPayload': mockHandleScannedQrPayload,
       'QrSyncController:importRemainingSecrets': jest.fn(),
       'QrSyncController:hasPendingSecretImports': jest
@@ -83,6 +97,7 @@ const renderComponent = (
 describe('AddDeviceToWallet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockBeforeRemoveListeners.clear();
     mockIsQrTabSwitcherOpen = false;
   });
 
@@ -119,14 +134,11 @@ describe('AddDeviceToWallet', () => {
     });
 
     it('renders the instruction titles and descriptions', () => {
-      const { getByText } = renderComponent();
+      const { getByText, queryByText } = renderComponent();
 
       expect(
-        getByText(strings('app_settings.add_device.points.one_title')),
-      ).toBeOnTheScreen();
-      expect(
-        getByText(strings('app_settings.add_device.points.one_description')),
-      ).toBeOnTheScreen();
+        queryByText(strings('app_settings.add_device.points.one_title')),
+      ).not.toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.points.two_title')),
       ).toBeOnTheScreen();
@@ -186,7 +198,7 @@ describe('AddDeviceToWallet', () => {
       });
     });
 
-    it('resets QR sync state when back is pressed during an active session', async () => {
+    it('cancels QR sync session when back is pressed during an active session', async () => {
       const { getByTestId } = renderComponent({
         phase: QrSyncPhases.DISPLAYING_OTP,
       });
@@ -194,9 +206,22 @@ describe('AddDeviceToWallet', () => {
       fireEvent.press(getByTestId('button-icon'));
 
       await waitFor(() => {
-        expect(mockResetState).toHaveBeenCalled();
+        expect(mockCancelSession).toHaveBeenCalledTimes(1);
         expect(mockGoBack).toHaveBeenCalled();
       });
+    });
+
+    it('resets QR sync state when the screen is removed without the header', async () => {
+      renderComponent({
+        phase: QrSyncPhases.DISPLAYING_OTP,
+      });
+
+      mockBeforeRemoveListeners.forEach((listener) => listener());
+
+      await waitFor(() => {
+        expect(mockResetState).toHaveBeenCalledTimes(1);
+      });
+      expect(mockGoBack).not.toHaveBeenCalled();
     });
   });
 
@@ -281,25 +306,41 @@ describe('AddDeviceToWallet', () => {
         phase: QrSyncPhases.AWAITING_SYNC_READY,
       });
 
-      expect(getByTestId('device-added-loader')).toBeOnTheScreen();
+      expect(getByTestId('extension-handoff-animation')).toBeOnTheScreen();
       expect(
         getByText(strings('app_settings.add_device.waiting_for_extension')),
       ).toBeOnTheScreen();
     });
 
-    it('does not show sync error message on the instructions screen', () => {
-      const { queryByText, getByText } = renderComponent({
+    it('shows the sync failure screen when the session failed', () => {
+      const { getByText, queryByText } = renderComponent({
         phase: QrSyncPhases.FAILED,
         error: {
-          code: 'SYNC_FAILED',
+          code: 'CHANNEL_DISCONNECTED',
           message: 'Sync failed',
         },
       });
 
       expect(
-        getByText(strings('app_settings.add_device.add_device_to_wallet')),
+        getByText(strings('app_settings.add_device.connection_lost_title')),
       ).toBeOnTheScreen();
       expect(queryByText('Sync failed')).toBeNull();
+      expect(
+        queryByText(strings('app_settings.add_device.add_device_to_wallet')),
+      ).toBeNull();
+    });
+
+    it('cancels QR sync when back is pressed on the waiting screen', async () => {
+      const { getByTestId } = renderComponent({
+        phase: QrSyncPhases.AWAITING_SYNC_READY,
+      });
+
+      fireEvent.press(getByTestId('button-icon'));
+
+      await waitFor(() => {
+        expect(mockCancelSession).toHaveBeenCalledTimes(1);
+      });
+      expect(mockGoBack).not.toHaveBeenCalled();
     });
   });
 
@@ -333,7 +374,7 @@ describe('AddDeviceToWallet', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE,
           {
-            initialStep: 1,
+            initialStep: 2,
             qrSyncImport: true,
           },
           { pop: true },
@@ -352,12 +393,35 @@ describe('AddDeviceToWallet', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.ONBOARDING.IMPORT_FROM_SECRET_RECOVERY_PHRASE,
           {
-            initialStep: 1,
+            initialStep: 2,
             qrSyncImport: true,
           },
           { pop: true },
         );
       });
+    });
+
+    it('keeps QR sync secrets when the screen is removed for import', () => {
+      renderComponent({
+        provisioningStatus: QrSyncProvisioningStatuses.AWAITING_PASSWORD,
+        pendingSecretImports,
+      });
+
+      mockBeforeRemoveListeners.forEach((listener) => listener());
+
+      expect(mockResetState).not.toHaveBeenCalled();
+    });
+
+    it('keeps provisioning metadata when the screen is removed during Phase C', () => {
+      renderComponent({
+        provisioningStatus: QrSyncProvisioningStatuses.SECRETS_IMPORTED,
+        provisioningMetadata: pendingSecretImports,
+        pendingSecretImports: null,
+      });
+
+      mockBeforeRemoveListeners.forEach((listener) => listener());
+
+      expect(mockResetState).not.toHaveBeenCalled();
     });
 
     it('does not navigate to import when sync failed with stale secret data', async () => {

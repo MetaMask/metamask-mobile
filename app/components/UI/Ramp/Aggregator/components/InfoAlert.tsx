@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { Linking, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Modal from 'react-native-modal';
-import { QuoteResponse } from '@consensys/on-ramp-sdk';
+import { QuoteResponse } from '@metamask/money-mvmt-sdk';
 import IonicIcon from 'react-native-vector-icons/Ionicons';
 
 import Box from './Box';
@@ -27,7 +27,7 @@ const createStyles = (colors: Colors) =>
     },
     cancel: {
       alignSelf: 'flex-end',
-      marginBottom: -15,
+      marginBottom: -16,
       zIndex: 1,
     },
     modal: {

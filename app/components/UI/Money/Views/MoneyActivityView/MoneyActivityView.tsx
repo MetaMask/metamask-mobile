@@ -17,11 +17,11 @@ import {
   BoxJustifyContent,
   Button,
   ButtonBaseSize,
-  ButtonFilter,
   ButtonIconSize,
   ButtonIcon,
   ButtonSize,
   ButtonVariant,
+  FilterButton,
   IconName,
   Text,
   TextColor,
@@ -36,6 +36,7 @@ import { selectMoneyEnableActivityDetailsFlag } from '../../selectors/featureFla
 import MoneyActivityRow from '../../components/MoneyActivityRow/MoneyActivityRow';
 import MoneyActivityLoading from '../../components/MoneyActivityLoading/MoneyActivityLoading';
 import { useMoneyActivityItems } from '../../hooks/useMoneyActivityItems';
+import { useVbaTransactionRefresh } from '../../hooks/useVbaTransactionRefresh';
 import { type MoneyActivityItem } from '../../types/moneyActivity';
 import { MoneyActivityFilter } from '../../constants/moneyActivity';
 import { getMoneyActivityStatus } from '../../utils/classifyMoneyActivity';
@@ -88,6 +89,9 @@ function isPendingItem(item: MoneyActivityItem): boolean {
   }
   if (item.kind === 'neobank') {
     return isNeobankPendingStatus(item.tx.status);
+  }
+  if (item.kind === 'cashbackClaim') {
+    return item.claim.status === 'pending';
   }
   return false;
 }
@@ -160,6 +164,10 @@ const MoneyActivityView = () => {
 
   useMountEffect(trackScreenViewed);
 
+  // Same one-shot autoramp transaction read as Money Home. The controller
+  // dedupes, so opening this screen after Home fires no duplicate events.
+  useVbaTransactionRefresh();
+
   const {
     buckets,
     loadMore,
@@ -218,7 +226,7 @@ const MoneyActivityView = () => {
   const sections = useMemo(() => buildSections(filtered), [filtered]);
 
   const renderSectionHeader = ({ section }: { section: ActivitySection }) => (
-    <Box twClassName="px-4 pt-2 pb-1 bg-default">
+    <Box className="bg-default px-4 pb-1 pt-2">
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
@@ -271,7 +279,7 @@ const MoneyActivityView = () => {
     <Box
       paddingVertical={4}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-2"
+      className="gap-2"
       testID={MoneyActivityViewTestIds.LOAD_ERROR}
     >
       <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
@@ -280,6 +288,7 @@ const MoneyActivityView = () => {
       <Button
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Md}
+        className="self-center"
         onPress={refetch}
         testID={MoneyActivityViewTestIds.RETRY_BUTTON}
       >
@@ -303,7 +312,7 @@ const MoneyActivityView = () => {
         styles.safeArea,
         { paddingTop: insets.top, backgroundColor: colors.background.default },
       ]}
-      twClassName="flex-1 bg-default"
+      className="flex-1 bg-default"
       testID={MoneyActivityViewTestIds.CONTAINER}
     >
       <Box
@@ -311,7 +320,7 @@ const MoneyActivityView = () => {
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Start}
         paddingVertical={2}
-        twClassName="px-2"
+        className="px-2"
       >
         <ButtonIcon
           iconName={IconName.ArrowLeft}
@@ -337,8 +346,8 @@ const MoneyActivityView = () => {
         style={styles.filterScroll}
         contentContainerStyle={styles.filterRow}
       >
-        <ButtonFilter
-          isActive={isActive(MoneyActivityFilter.All)}
+        <FilterButton
+          isSelected={isActive(MoneyActivityFilter.All)}
           size={ButtonBaseSize.Md}
           onPress={() =>
             handleFilterPress(
@@ -350,9 +359,9 @@ const MoneyActivityView = () => {
           testID={MoneyActivityViewTestIds.FILTER_ALL}
         >
           {strings(FILTER_LABEL_KEYS.all)}
-        </ButtonFilter>
-        <ButtonFilter
-          isActive={isActive(MoneyActivityFilter.Deposits)}
+        </FilterButton>
+        <FilterButton
+          isSelected={isActive(MoneyActivityFilter.Deposits)}
           size={ButtonBaseSize.Md}
           onPress={() =>
             handleFilterPress(
@@ -364,9 +373,9 @@ const MoneyActivityView = () => {
           testID={MoneyActivityViewTestIds.FILTER_DEPOSITS}
         >
           {strings(FILTER_LABEL_KEYS.deposits)}
-        </ButtonFilter>
-        <ButtonFilter
-          isActive={isActive(MoneyActivityFilter.Transfers)}
+        </FilterButton>
+        <FilterButton
+          isSelected={isActive(MoneyActivityFilter.Transfers)}
           size={ButtonBaseSize.Md}
           onPress={() =>
             handleFilterPress(
@@ -378,9 +387,9 @@ const MoneyActivityView = () => {
           testID={MoneyActivityViewTestIds.FILTER_TRANSFERS}
         >
           {strings(FILTER_LABEL_KEYS.transfers)}
-        </ButtonFilter>
-        <ButtonFilter
-          isActive={isActive(MoneyActivityFilter.Purchases)}
+        </FilterButton>
+        <FilterButton
+          isSelected={isActive(MoneyActivityFilter.Purchases)}
           size={ButtonBaseSize.Md}
           onPress={() =>
             handleFilterPress(
@@ -392,7 +401,7 @@ const MoneyActivityView = () => {
           testID={MoneyActivityViewTestIds.FILTER_PURCHASES}
         >
           {strings(FILTER_LABEL_KEYS.purchases)}
-        </ButtonFilter>
+        </FilterButton>
       </ScrollView>
 
       {isSettling ? (
@@ -403,7 +412,7 @@ const MoneyActivityView = () => {
         <MoneyActivityLoading />
       ) : sections.length === 0 ? (
         <Box
-          twClassName="flex-1 items-center justify-center px-6 pb-32"
+          className="flex-1 items-center justify-center px-6 pb-32"
           testID={MoneyActivityViewTestIds.EMPTY_LIST}
         >
           <Text
@@ -420,7 +429,7 @@ const MoneyActivityView = () => {
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
-              twClassName="mt-4"
+              className="mt-4 self-center"
               onPress={refetch}
               testID={MoneyActivityViewTestIds.RETRY_BUTTON}
             >
@@ -439,6 +448,7 @@ const MoneyActivityView = () => {
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.5}
           ListFooterComponent={listFooter}
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
         />
       )}
     </Box>

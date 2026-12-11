@@ -13,10 +13,17 @@
 #   - "'onNewIntent' overrides nothing. Potential signatures for overriding:
 #      fun onNewIntent(intent: Intent): Unit"
 #
-# When @metamask/react-native-acm publishes an RN 0.81-compatible release, this
-# patch (and the resolution in package.json) can be removed.
+# The patch also adds a `disableLegacyFallback` sign-in option. When
+# Credential Manager fails, the module normally retries with legacy Google
+# Sign-In, which cannot send the OIDC nonce. MFA recovery binds a proof key into
+# that nonce, so a legacy ID token can never be key-bound. With the option set
+# the module rejects with `E_LEGACY_FALLBACK_DISABLED` and the app falls back to
+# the browser OAuth flow, which keeps the nonce.
+#
+# When @metamask/react-native-acm publishes an RN 0.81-compatible release with
+# that option, this patch (and the resolution in package.json) can be removed.
 diff --git a/android/src/main/java/com/googleacm/GoogleAcmModule.kt b/android/src/main/java/com/googleacm/GoogleAcmModule.kt
-index 395a46ebdcc45bc3afd596903e7926525ebe5874..0495944fb891b0999624b50801c11a313e8adee1 100644
+index 395a46e..2d25d54 100644
 --- a/android/src/main/java/com/googleacm/GoogleAcmModule.kt
 +++ b/android/src/main/java/com/googleacm/GoogleAcmModule.kt
 @@ -65,7 +65,7 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
@@ -28,7 +35,33 @@ index 395a46ebdcc45bc3afd596903e7926525ebe5874..0495944fb891b0999624b50801c11a31
      if (activity == null) {
        promise.reject("E_NO_ACTIVITY", "Current activity is null, cannot launch UI.")
        return
-@@ -133,7 +133,7 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
+@@ -77,6 +77,10 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
+     val serverClientId = requestObject.getString("serverClientId") ?: ""
+     val autoSelectEnabled = requestObject.getBoolean("autoSelectEnabled") ?: false
+     val filterByAuthorizedAccounts = requestObject.getBoolean("filterByAuthorizedAccounts") ?: false
++    // Legacy Google Sign-In cannot carry a nonce, so callers that bind one into
++    // the ID token opt out of it and fall back to their own flow instead.
++    val disableLegacyFallback =
++      requestObject.hasKey("disableLegacyFallback") && requestObject.getBoolean("disableLegacyFallback")
+ 
+     val googleIdOption = GetGoogleIdOption
+       .Builder()
+@@ -113,6 +117,14 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
+           return@launch
+         }
+ 
++        if (disableLegacyFallback) {
++          promise.reject(
++            "E_LEGACY_FALLBACK_DISABLED",
++            "Credential Manager failed and legacy sign-in is disabled: ${e.message}"
++          )
++          return@launch
++        }
++
+         Log.w("GoogleAcm", "Credential Manager failed, falling back to legacy sign-in", e)
+         try {
+           val data = tryLegacySignIn(serverClientId)
+@@ -133,7 +145,7 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
    }
  
    private suspend fun tryLegacySignIn(serverClientId: String): ReadableMap? {
@@ -37,7 +70,7 @@ index 395a46ebdcc45bc3afd596903e7926525ebe5874..0495944fb891b0999624b50801c11a31
        ?: throw Exception("No activity available for legacy sign-in")
  
      val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-@@ -188,7 +188,7 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
+@@ -188,7 +200,7 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
      }
    }
  
@@ -46,7 +79,7 @@ index 395a46ebdcc45bc3afd596903e7926525ebe5874..0495944fb891b0999624b50801c11a31
  
    private fun handleLegacySignInResult(resultCode: Int, data: Intent?): ReadableMap? {
      if (resultCode != Activity.RESULT_OK) {
-@@ -278,7 +278,7 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
+@@ -278,7 +290,7 @@ class GoogleAcmModule(reactContext: ReactApplicationContext) :
    }
  
    suspend fun handleSignOut() {
@@ -55,3 +88,29 @@ index 395a46ebdcc45bc3afd596903e7926525ebe5874..0495944fb891b0999624b50801c11a31
      if (activity == null) {
        throw Exception("Current activity is null, cannot sign out.")
      }
+diff --git a/lib/typescript/src/index.d.ts b/lib/typescript/src/index.d.ts
+index d4fddac..51a3e13 100644
+--- a/lib/typescript/src/index.d.ts
++++ b/lib/typescript/src/index.d.ts
+@@ -10,6 +10,8 @@ export type GoogleSignInParams = {
+     serverClientId: string;
+     autoSelectEnabled?: boolean;
+     filterByAuthorizedAccounts?: boolean;
++    /** Reject instead of retrying with legacy Google Sign-In, which drops `nonce`. */
++    disableLegacyFallback?: boolean;
+ };
+ export type GoogleCredential = {
+     type: 'google-signin';
+diff --git a/src/index.tsx b/src/index.tsx
+index cbc7720..ee17da5 100644
+--- a/src/index.tsx
++++ b/src/index.tsx
+@@ -40,6 +40,8 @@ export type GoogleSignInParams = {
+   serverClientId: string;
+   autoSelectEnabled?: boolean;
+   filterByAuthorizedAccounts?: boolean;
++  /** Reject instead of retrying with legacy Google Sign-In, which drops `nonce`. */
++  disableLegacyFallback?: boolean;
+ };
+ 
+ export type GoogleCredential = {

@@ -41,31 +41,21 @@ import {
 } from '../../../../Views/SocialLeaderboard/SocialPostComposerView';
 import PerpsSharePositionView from './PerpsSharePositionView';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from './PerpsSharePositionView.constants';
+import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
 
 const LINKED_ADDRESS = '0x0000000000000000000000000000000000000001';
 const MARKET_PRICE = '2900';
 
-const socialEthLong: SocialPosition = {
-  positionId: 'social-eth-long',
-  tokenSymbol: 'ETH',
-  tokenName: 'Ethereum',
-  tokenAddress: 'ETH',
-  chain: 'hyperliquid',
+const socialEthLong: SocialPosition = mockSocialOpenPosition({
   positionAmount: 2.5,
-  isOpen: true,
   boughtUsd: 5000,
-  soldUsd: 0,
-  realizedPnl: 0,
   costBasis: 500,
-  trades: [],
-  lastTradeAt: 1_700_000_000,
   currentValueUSD: 5100,
   pnlValueUsd: 100,
   pnlPercent: 20,
-  perpPositionType: 'long',
   perpLeverage: 10,
   positionAmountWithLeverage: 2.5,
-};
+});
 
 const profileOverrides: DeepPartial<RootState> = {
   engine: {
@@ -196,8 +186,8 @@ const renderSharePositionSheet = ({
           : createParamsProbe(Routes.SOCIAL.POST_COMPOSER),
       },
       {
-        name: Routes.SOCIAL.V1,
-        Component: createParamsProbe(Routes.SOCIAL.V1),
+        name: Routes.HOME_TABS,
+        Component: createParamsProbe(Routes.HOME_TABS),
       },
     ],
   });
@@ -258,7 +248,6 @@ describe('PerpsSharePositionView', () => {
     expect(routeParamsByName[Routes.SOCIAL.POST_COMPOSER]).toEqual({
       position: socialEthLong,
       entryPoint: 'perps',
-      openFeedAfterPost: true,
     });
     await waitFor(() =>
       expect(
@@ -295,7 +284,7 @@ describe('PerpsSharePositionView', () => {
     ).toBeEnabled();
   });
 
-  it('posts through the composer and lands on the Social feed', async () => {
+  it('posts through the composer and lands on the Trending feed', async () => {
     const swapComment: SwapCommentResponse = {
       uid: 'comment-1',
       transactionHash: '0xabc',
@@ -326,8 +315,12 @@ describe('PerpsSharePositionView', () => {
     );
 
     expect(
-      await screen.findByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
+      await screen.findByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
     ).toBeOnTheScreen();
+    expect(routeParamsByName[Routes.HOME_TABS]).toEqual({
+      screen: Routes.SOCIAL.TAB,
+      params: { initialTab: 'trending' },
+    });
     expect(messengerSpy).toHaveBeenCalledWith(
       'SocialService:createSwapComment',
       expect.objectContaining({ positionUid: socialEthLong.positionId }),

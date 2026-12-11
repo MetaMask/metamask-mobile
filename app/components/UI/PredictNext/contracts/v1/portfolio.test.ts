@@ -166,7 +166,7 @@ describe('Predict API canonical Positions parser', () => {
     ['second page', multiPageHoldings.secondPage],
     ['top Positions by value', multiPageHoldings.topByValue],
     ['missing-quote page', missingQuote.positions],
-  ])('parses the C1 %s fixture unchanged', (_name, input) => {
+  ])('parses the %s fixture unchanged', (_name, input) => {
     expect(parsePredictPositionsPage(input)).toEqual(input);
   });
 
@@ -198,6 +198,41 @@ describe('Predict API canonical Positions parser', () => {
 
     expect(parsePredictPositionsPage(input)).toEqual(input);
   });
+
+  it.each([
+    ['a Player and a line', ['Josh Jacobs', '60+']],
+    ['a line alone', ['60+']],
+  ])('parses a Position whose Market labels name %s', (_name, marketLabels) => {
+    const input = {
+      venueId: 'kalshi',
+      positions: [createPosition({ context: createContext({ marketLabels }) })],
+    };
+
+    expect(parsePredictPositionsPage(input)).toEqual(input);
+  });
+
+  it.each([
+    ['empty', []],
+    ['with a blank label', ['Josh Jacobs', ' ']],
+    ['with a non-string label', ['Josh Jacobs', 60]],
+    ['not an array', 'Josh Jacobs · 60+'],
+  ])(
+    'drops Market labels that are %s and keeps the Position',
+    (_name, marketLabels) => {
+      const position = createPosition({ context: createContext() });
+      const input = {
+        venueId: 'kalshi',
+        positions: [
+          { ...position, context: { ...position.context, marketLabels } },
+        ],
+      };
+
+      expect(parsePredictPositionsPage(input)).toEqual({
+        venueId: 'kalshi',
+        positions: [position],
+      });
+    },
+  );
 
   it('discards superseded and unknown fields', () => {
     const input = {
@@ -274,7 +309,7 @@ describe('Predict API canonical Portfolio Summary parser', () => {
   it.each([
     ['complete', multiPageHoldings.summary],
     ['missing-quote', missingQuote.summary],
-  ])('parses the C1 %s Summary fixture unchanged', (_name, input) => {
+  ])('parses the %s Summary fixture unchanged', (_name, input) => {
     expect(parsePredictPortfolioSummary(input)).toEqual(input);
   });
 
@@ -316,8 +351,23 @@ describe('Predict API canonical Portfolio Summary parser', () => {
 });
 
 describe('Predict API canonical Activity parser', () => {
-  it('parses the C1 sell, buy, and Settlement fixture unchanged', () => {
+  it('parses the sell, buy, and Settlement fixture unchanged', () => {
     const input = sellBuyAndSettlement.activity;
+
+    expect(parsePredictActivityPage(input)).toEqual(input);
+  });
+
+  it('preserves the buy debit and charged fee alongside the legacy Activity amounts', () => {
+    const input = pageOf([
+      createTrade({
+        action: 'buy',
+        realizedPnl: undefined,
+        amount: '2.00',
+        fee: '0.06',
+        actualDebit: '1.98',
+        chargedFee: '0.04',
+      }),
+    ]);
 
     expect(parsePredictActivityPage(input)).toEqual(input);
   });
@@ -344,6 +394,33 @@ describe('Predict API canonical Activity parser', () => {
 
     expect(parsePredictActivityPage(input)).toEqual(input);
   });
+
+  it('keeps empty scan pages nonterminal when an opaque cursor is present', () => {
+    const input = pageOf([], {
+      nextCursor: 'opaque-v2-scan-continuation',
+      settlementsCompleteFrom: '2026-08-27T00:00:00.000Z',
+    });
+
+    expect(parsePredictActivityPage(input)).toEqual(input);
+  });
+
+  it('preserves an explicit demo settlements permission degradation', () => {
+    const input = pageOf([createTrade()], {
+      settlementsDegradedReason: 'venue_permission_denied',
+      settlementsCompleteFrom: '2026-08-27T00:00:00.000Z',
+    });
+
+    expect(parsePredictActivityPage(input)).toEqual(input);
+  });
+
+  it.each(['upstream_failure', '', null, 403])(
+    'rejects an unsupported settlements degradation reason: %s',
+    (settlementsDegradedReason) => {
+      expect(() =>
+        parsePredictActivityPage(pageOf([], { settlementsDegradedReason })),
+      ).toThrow(INVALID_RESPONSE);
+    },
+  );
 
   it('accepts a trade before a Settlement at the same timestamp', () => {
     const timestamp = '2026-09-01T00:00:00.000Z';
@@ -427,6 +504,8 @@ describe('Predict API canonical Activity parser', () => {
     ['an out-of-range price', { price: '1.5' }],
     ['a missing timestamp', { timestamp: undefined }],
     ['a realized PnL on a buy', { action: 'buy' }],
+    ['a buy debit on a sell', { actualDebit: '1.98' }],
+    ['a buy charged fee on a sell', { chargedFee: '0.04' }],
   ])('rejects a trade with %s', (_name, overrides) => {
     expect(() =>
       parsePredictActivityPage(pageOf([createTrade(overrides)])),

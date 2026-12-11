@@ -204,15 +204,27 @@ jest.mock('../sdk', () => ({
   withCardSDK: (Component: React.ComponentType) => Component,
 }));
 
+const mockSwitchToLinkedCardAccount = jest.fn();
+jest.mock(
+  '../../../../core/DeeplinkManager/handlers/legacy/switchToLinkedCardAccount',
+  () => ({
+    switchToLinkedCardAccount: () => mockSwitchToLinkedCardAccount(),
+  }),
+);
+
 jest.mock('../../../../selectors/cardController', () => ({
   selectIsCardAuthenticated: (state: {
     card: { isAuthenticatedCard: boolean };
   }) => state.card.isAuthenticatedCard,
-  selectIsCardholder: (state: { card: { isCardholder: boolean } }) =>
-    state.card.isCardholder,
+  selectHasCard: (state: { card: { hasCard: boolean } }) => state.card.hasCard,
 }));
 
 jest.mock('../../../../constants/navigation/Routes', () => ({
+  HOME_TABS: 'Home',
+  MONEY: {
+    ROOT: 'MoneyScreens',
+    HOME: 'MoneyHome',
+  },
   CARD: {
     HOME: 'CardHome',
     APPLE_PAY_SPLASH: 'CardApplePaySplash',
@@ -256,12 +268,12 @@ jest.mock('../../../../constants/navigation/Routes', () => ({
   },
 }));
 
-const createMockStore = (isAuthenticated = false, isCardholder = false) =>
+const createMockStore = (isAuthenticated = false, hasCard = false) =>
   configureStore({
     reducer: {
       card: () => ({
         isAuthenticatedCard: isAuthenticated,
-        isCardholder,
+        hasCard,
       }),
     },
   });
@@ -328,24 +340,30 @@ describe('CardRoutes', () => {
   });
 
   describe('Initial route selection', () => {
-    it('navigates to Home when authenticated', () => {
-      const store = createMockStore(true, false);
+    const initialRouteNames = (store = createMockStore()) => {
       const { getAllByTestId } = renderWithProviders(<CardRoutes />, store);
+      return getAllByTestId('initial-route').map((el) => el.children[0]);
+    };
 
-      const initialRoutes = getAllByTestId('initial-route');
-      expect(initialRoutes.some((el) => el.children[0] === 'CardHome')).toBe(
-        true,
+    it('navigates to Home when authenticated', () => {
+      expect(initialRouteNames(createMockStore(true, true))).toContain(
+        'CardHome',
       );
+      expect(mockSwitchToLinkedCardAccount).not.toHaveBeenCalled();
     });
 
-    it('navigates to Home when is cardholder', () => {
-      const store = createMockStore(false, true);
-      const { getAllByTestId } = renderWithProviders(<CardRoutes />, store);
-
-      const initialRoutes = getAllByTestId('initial-route');
-      expect(initialRoutes.some((el) => el.children[0] === 'CardHome')).toBe(
-        true,
+    it('opens login and switches to the linked account when a logged-out user has a card', () => {
+      expect(initialRouteNames(createMockStore(false, true))).toContain(
+        'CardAuthentication',
       );
+      expect(mockSwitchToLinkedCardAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens Welcome without switching when a logged-out user has no card', () => {
+      expect(initialRouteNames(createMockStore(false, false))).toContain(
+        'CardWelcome',
+      );
+      expect(mockSwitchToLinkedCardAccount).not.toHaveBeenCalled();
     });
   });
 

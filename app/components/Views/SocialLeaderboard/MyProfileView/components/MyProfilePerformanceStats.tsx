@@ -7,8 +7,12 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React from 'react';
+import { TouchableOpacity } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
+import DottedUnderline from '../../../../UI/DottedUnderline';
+import { useTheme } from '../../../../../util/theme';
 import { MyProfileViewSelectorsIDs } from '../MyProfileView.testIds';
 import type {
   PerformanceCell,
@@ -20,8 +24,12 @@ const CELL_CONFIG: Record<
   { labelKey: string; testID: string }
 > = {
   pnl: {
-    labelKey: 'social_leaderboard.my_profile.pnl',
+    labelKey: 'social_leaderboard.my_profile.realized_pnl',
     testID: MyProfileViewSelectorsIDs.PERFORMANCE_PNL,
+  },
+  unrealizedPnl: {
+    labelKey: 'social_leaderboard.my_profile.unrealized_pnl',
+    testID: MyProfileViewSelectorsIDs.PERFORMANCE_UNREALIZED_PNL,
   },
   winRate: {
     labelKey: 'social_leaderboard.my_profile.win_rate',
@@ -43,6 +51,12 @@ const TONE_CLASS: Record<PerformanceCell['tone'], string | undefined> = {
   error: 'text-error-default',
 };
 
+/**
+ * Body Sm is 22pt tall. 11pt of slop above and below makes a 44pt target
+ * without growing the header.
+ */
+const UNCOUNTED_NOTE_HIT_SLOP = { top: 11, bottom: 11, left: 0, right: 0 };
+
 const chunkPairs = (cells: PerformanceCell[]): PerformanceCell[][] => {
   const rows: PerformanceCell[][] = [];
   for (let index = 0; index < cells.length; index += 2) {
@@ -53,26 +67,71 @@ const chunkPairs = (cells: PerformanceCell[]): PerformanceCell[][] => {
 
 interface MyProfilePerformanceStatsProps {
   cells: PerformanceCell[];
+  uncountedCount?: number;
+  /** Scrolls the profile to the pinned uncounted section. */
+  onUncountedPress?: () => void;
 }
 
 const MyProfilePerformanceStats: React.FC<MyProfilePerformanceStatsProps> = ({
   cells,
+  uncountedCount = 0,
+  onUncountedPress,
 }) => {
+  const { colors } = useTheme();
+  const tw = useTailwind();
   if (cells.length === 0) {
     return null;
   }
 
+  const hasPnlCell = cells.some((cell) => cell.id === 'pnl');
+  const uncountedNoteKey =
+    uncountedCount === 1
+      ? 'social_leaderboard.my_profile.not_counted_note_one'
+      : 'social_leaderboard.my_profile.not_counted_note_other';
+  const uncountedNote =
+    hasPnlCell && uncountedCount > 0
+      ? strings(uncountedNoteKey, { count: uncountedCount })
+      : null;
+
   return (
     <Box>
       <SectionDivider marginVertical={6} />
-      <Box
-        twClassName="px-4"
-        testID={MyProfileViewSelectorsIDs.PERFORMANCE_SECTION}
-      >
-        <Text variant={TextVariant.HeadingMd} fontWeight={FontWeight.Bold}>
-          {strings('social_leaderboard.my_profile.performance_30d')}
-        </Text>
-        <Box gap={2} twClassName="pt-3">
+      <Box testID={MyProfileViewSelectorsIDs.PERFORMANCE_SECTION}>
+        <Box className="flex-col gap-1 px-4 pt-3">
+          <Text variant={TextVariant.HeadingMd} fontWeight={FontWeight.Bold}>
+            {strings('social_leaderboard.my_profile.performance_30d')}
+          </Text>
+          {uncountedNote ? (
+            <Box className="w-full items-start">
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={uncountedNote}
+                accessibilityHint={strings(
+                  'social_leaderboard.my_profile.not_counted_note_hint',
+                )}
+                hitSlop={UNCOUNTED_NOTE_HIT_SLOP}
+                onPress={onUncountedPress}
+                style={tw.style('max-w-full self-start')}
+                testID={MyProfileViewSelectorsIDs.PERFORMANCE_PNL_UNCOUNTED}
+              >
+                <DottedUnderline
+                  color={colors.text.default}
+                  className="self-start"
+                >
+                  <Text
+                    variant={TextVariant.BodySm}
+                    fontWeight={FontWeight.Medium}
+                    color={TextColor.TextDefault}
+                    className="-mt-0.5"
+                  >
+                    {uncountedNote}
+                  </Text>
+                </DottedUnderline>
+              </TouchableOpacity>
+            </Box>
+          ) : null}
+        </Box>
+        <Box gap={2} className="px-4 py-3">
           {chunkPairs(cells).map((row) => (
             <Box
               key={row.map((cell) => cell.id).join('-')}
@@ -80,7 +139,7 @@ const MyProfilePerformanceStats: React.FC<MyProfilePerformanceStatsProps> = ({
               gap={4}
             >
               {row.map((cell) => (
-                <Box key={cell.id} twClassName="flex-1 min-w-0 gap-0.5">
+                <Box key={cell.id} className="min-w-0 flex-1 gap-0.5">
                   <Text
                     variant={TextVariant.BodySm}
                     fontWeight={FontWeight.Medium}
@@ -92,7 +151,7 @@ const MyProfilePerformanceStats: React.FC<MyProfilePerformanceStatsProps> = ({
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Medium}
-                    twClassName={TONE_CLASS[cell.tone]}
+                    className={TONE_CLASS[cell.tone]}
                     numberOfLines={1}
                     testID={CELL_CONFIG[cell.id].testID}
                   >
@@ -100,12 +159,12 @@ const MyProfilePerformanceStats: React.FC<MyProfilePerformanceStatsProps> = ({
                   </Text>
                 </Box>
               ))}
-              {row.length === 1 ? <Box twClassName="flex-1" /> : null}
+              {row.length === 1 ? <Box className="flex-1" /> : null}
             </Box>
           ))}
         </Box>
       </Box>
-      <SectionDivider marginVertical={0} twClassName="mt-6" />
+      <SectionDivider marginVertical={0} className="mt-6" />
     </Box>
   );
 };

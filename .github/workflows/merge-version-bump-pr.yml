@@ -2,6 +2,7 @@ name: Merge Version Bump PR
 
 on:
   # Trigger the workflow when a comment is created on an issue or pull request
+  # zizmor: ignore[dangerous-triggers] only MEMBER/OWNER commenters; no checkout, so PR code never runs; merge-approved-pr enforces the head/base branch pattern
   issue_comment:
     types: [created]
 
@@ -36,4 +37,5 @@ jobs:
           # Merge PRs from version-bump/X.Y.Z into main
           required-base-branch: 'main'
           head-branch-pattern: '^version-bump/[0-9]+\.[0-9]+\.[0-9]+$'
+          verify-version-bump: true
           github-token: ${{ steps.get-token.outputs.token }}

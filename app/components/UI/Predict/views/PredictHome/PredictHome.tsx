@@ -14,7 +14,12 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
+import {
+  Box,
+  Text,
+  TextVariant,
+  SectionDivider,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
@@ -39,8 +44,12 @@ import PredictFeedBanner from '../../components/PredictFeedBanner';
 import { PredictFeedBannerPosition } from '../../constants/feedBanner';
 import PredictOffline from '../../components/PredictOffline';
 import { usePredictTrendingSection } from './components/PredictTrendingSection/usePredictTrendingSection';
+import { usePredictLiveNowSection } from './components/PredictLiveNowSection/usePredictLiveNowSection';
+import { POPULAR_TODAY_FILTER_PARAMS } from './components/PredictPopularTodaySection/PredictPopularTodaySection';
+import { usePredictFilterOptions } from '../../hooks/usePredictFilterOptions';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 
 /**
@@ -72,9 +81,14 @@ const PredictHome: React.FC = () => {
     usePredictStackedHeader();
   const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   const isGlass = useIsGlassSurfaceEnabled(selectPredictBrandRefreshEnabled);
+  // Offline is local-only UI on every hardware tier, so the header drops its
+  // glass; LOW hardware already gets an opaque capsule from the glass
+  // material. An unknown network keeps the glass.
+  const isOffline = useNetworkTier() === 'NONE';
+  const isGlassHeader = isBrandRefresh && !isOffline;
   const safeAreaInsets = useSafeAreaInsets();
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
-    useHeaderGlassInset(isBrandRefresh, safeAreaInsets.top);
+    useHeaderGlassInset(isGlassHeader, safeAreaInsets.top);
 
   const handleSectionViewed = useCallback(
     (sectionId: string) => {
@@ -131,9 +145,7 @@ const PredictHome: React.FC = () => {
     if (navigation.canGoBack()) {
       navigation.goBack();
     } else {
-      navigation.navigate(Routes.WALLET.HOME, {
-        screen: Routes.WALLET_VIEW,
-      });
+      navigation.navigate(Routes.WALLET.HOME);
     }
   }, [navigation]);
 
@@ -152,6 +164,20 @@ const PredictHome: React.FC = () => {
     refetch: retryHome,
   } = usePredictTrendingSection();
   const showHomeError = Boolean(homeError) && homeMarkets.length === 0;
+
+  // Visibility signals for sections that can hide themselves (return null).
+  // Hoisting these lets us gate the surrounding dividers/padding/impression
+  // wrappers so hidden sections don't leave stray lines, empty gaps, or
+  // register phantom in-view impressions. Both sections call the same hooks
+  // internally and hit the same React Query cache keys, so there is exactly
+  // one underlying fetch shared between PredictHome and the section.
+  const { isEmpty: isLiveNowEmpty } = usePredictLiveNowSection();
+  const {
+    filterOptions: popularTodayFilterOptions,
+    isLoading: isPopularTodayLoading,
+  } = usePredictFilterOptions(POPULAR_TODAY_FILTER_PARAMS);
+  const isPopularTodayEmpty =
+    !isPopularTodayLoading && popularTodayFilterOptions.length === 0;
   const handleDepositWalletWithdrawPress = useCallback(() => {
     withdrawUnavailableSheetRef.current?.onOpenBottomSheet();
   }, []);
@@ -163,7 +189,7 @@ const PredictHome: React.FC = () => {
     >
       <Box
         testID={PredictHomeSelectorsIDs.CONTAINER}
-        twClassName="flex-1"
+        className="flex-1"
         style={{ backgroundColor: colors.background.default }}
       >
         {/* Mounted before the content so assistive tech reads the header first. */}
@@ -172,12 +198,12 @@ const PredictHome: React.FC = () => {
           titleSectionHeight={titleSectionHeight}
           onBack={handleBackPress}
           onSearchPress={handleShowSearch}
-          isGlass={isBrandRefresh}
-          onLayout={isBrandRefresh ? handleFloatingHeaderLayout : undefined}
+          isGlass={isGlassHeader}
+          onLayout={isGlassHeader ? handleFloatingHeaderLayout : undefined}
         />
 
         {showHomeError ? (
-          <Box twClassName="flex-1" style={{ paddingTop: floatingHeaderInset }}>
+          <Box className="flex-1" style={{ paddingTop: floatingHeaderInset }}>
             <PredictOffline onRetry={retryHome} />
           </Box>
         ) : (
@@ -196,7 +222,7 @@ const PredictHome: React.FC = () => {
             <Box
               testID={PredictHomeSelectorsIDs.TITLE_SECTION}
               onLayout={handleTitleLayout}
-              twClassName="pt-2 pb-2"
+              className="pb-1 pt-5"
             >
               <Text
                 testID={PredictHomeSelectorsIDs.TITLE}
@@ -206,55 +232,79 @@ const PredictHome: React.FC = () => {
               </Text>
             </Box>
 
-            <Box twClassName="gap-8">
+            <Box>
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.BeforePortfolio}
               />
-              <PredictPortfolioModule
-                isGlass={isGlass}
-                onDepositWalletWithdrawPress={handleDepositWalletWithdrawPress}
-              />
+              <Box className="pb-3">
+                <PredictPortfolioModule
+                  isGlass={isGlass}
+                  onDepositWalletWithdrawPress={
+                    handleDepositWalletWithdrawPress
+                  }
+                />
+              </Box>
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterPortfolio}
               />
-              <Box
-                testID={PredictHomeSelectorsIDs.LIVE_NOW_IMPRESSION}
-                onLayout={registerSection(
-                  PredictEventValues.SECTION_ID.LIVE_NOW,
-                )}
-              >
-                <PredictLiveNowSection />
+              <Box className="-mx-4">
+                <SectionDivider />
               </Box>
+              {!isLiveNowEmpty && (
+                <Box
+                  testID={PredictHomeSelectorsIDs.LIVE_NOW_IMPRESSION}
+                  onLayout={registerSection(
+                    PredictEventValues.SECTION_ID.LIVE_NOW,
+                  )}
+                  className="py-3"
+                >
+                  <PredictLiveNowSection />
+                </Box>
+              )}
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterLiveNow}
               />
+              <Box className="-mx-4">
+                <SectionDivider />
+              </Box>
               <Box
                 testID={PredictHomeSelectorsIDs.CATEGORIES_IMPRESSION}
                 onLayout={registerSection(
                   PredictEventValues.SECTION_ID.CATEGORIES,
                 )}
+                className="py-3"
               >
                 <PredictCategoriesSection />
               </Box>
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterCategories}
               />
-              <Box
-                testID={PredictHomeSelectorsIDs.POPULAR_TODAY_IMPRESSION}
-                onLayout={registerSection(
-                  PredictEventValues.SECTION_ID.POPULAR_TODAY,
-                )}
-              >
-                <PredictPopularTodaySection />
+              <Box className="-mx-4">
+                <SectionDivider />
               </Box>
+              {!isPopularTodayEmpty && (
+                <Box
+                  testID={PredictHomeSelectorsIDs.POPULAR_TODAY_IMPRESSION}
+                  onLayout={registerSection(
+                    PredictEventValues.SECTION_ID.POPULAR_TODAY,
+                  )}
+                  className="py-3"
+                >
+                  <PredictPopularTodaySection />
+                </Box>
+              )}
               <PredictFeedBanner
                 position={PredictFeedBannerPosition.AfterPopularToday}
               />
+              <Box className="-mx-4">
+                <SectionDivider />
+              </Box>
               <Box
                 testID={PredictHomeSelectorsIDs.TRENDING_IMPRESSION}
                 onLayout={registerSection(
                   PredictEventValues.SECTION_ID.TRENDING,
                 )}
+                className="pt-3"
               >
                 <PredictTrendingSection />
               </Box>
@@ -274,7 +324,7 @@ const PredictHome: React.FC = () => {
           entryPoint={entryPoint}
         />
       </Box>
-      <Box pointerEvents="box-none" twClassName="absolute inset-0 z-50">
+      <Box pointerEvents="box-none" className="absolute inset-0 z-50">
         <PredictWithdrawUnavailableSheet ref={withdrawUnavailableSheetRef} />
       </Box>
     </SafeAreaView>

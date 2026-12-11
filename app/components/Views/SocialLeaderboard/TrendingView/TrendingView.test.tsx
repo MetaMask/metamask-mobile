@@ -27,12 +27,14 @@ import { useTrendingHotTokens } from './hooks/useTrendingHotTokens';
 import TrendingView, {
   TRENDING_FEED_QUERY,
   TRENDING_POPULAR_TRADERS_INSERT_AFTER,
+  TRENDING_RAIL_IDLE_MS,
 } from './TrendingView';
 
 interface MockSocialFeedProps {
   scope: string;
   assetIds?: readonly string[];
   realtime?: boolean;
+  pendingPostsSurface?: string;
   location: string;
   analyticsSource?: string;
   scrollMode: string;
@@ -55,6 +57,7 @@ interface MockSocialFeedProps {
 
 const mockSocialFeed = jest.fn<null, [MockSocialFeedProps]>();
 const mockFeedScrollToOffset = jest.fn();
+const mockHotTokensCarousel = jest.fn();
 
 jest.mock('../../../UI/SocialFeed/components/SocialFeed', () => {
   const ReactActual = jest.requireActual('react') as typeof React;
@@ -100,16 +103,15 @@ jest.mock('../SocialV1View/feed/components', () => {
     '../SocialV1View/feed/components/HotTokensCarousel.testIds',
   );
   return {
-    HotTokensCarousel: ({
-      tokens = [],
-      selectedTokenId = null,
-      onTokenPress,
-    }: {
+    HotTokensCarousel: (props: {
       tokens?: SocialV1HotToken[];
       selectedTokenId?: string | null;
+      isActive?: boolean;
       onTokenPress?: (token: SocialV1HotToken) => void;
-    }) =>
-      ReactActual.createElement(
+    }) => {
+      mockHotTokensCarousel(props);
+      const { tokens = [], selectedTokenId = null, onTokenPress } = props;
+      return ReactActual.createElement(
         ReactActual.Fragment,
         null,
         tokens.map((token) =>
@@ -120,7 +122,8 @@ jest.mock('../SocialV1View/feed/components', () => {
             onPress: () => onTokenPress?.(token),
           }),
         ),
-      ),
+      );
+    },
   };
 });
 
@@ -221,6 +224,7 @@ describe('TrendingView', () => {
         scope: 'trending',
         assetIds: undefined,
         realtime: true,
+        pendingPostsSurface: 'trending',
         location: 'social_trending',
         analyticsSource: Source.NAV_TAB,
         scrollMode: 'virtualized',
@@ -360,6 +364,17 @@ describe('TrendingView', () => {
     expect(screen.queryByTestId(SOCIAL_V1_FEED_EMPTY_STATE_TEST_ID)).toBeNull();
   });
 
+  it('pins the viewer’s pending posts only while no chip is selected', () => {
+    renderWithProvider(<TrendingView />);
+
+    pressChip(BTC);
+    const whileChipSelected = lastFeedProps().pendingPostsSurface;
+    pressChip(BTC);
+
+    expect(whileChipSelected).toBeUndefined();
+    expect(lastFeedProps().pendingPostsSurface).toBe('trending');
+  });
+
   it('tracks a pull-to-refresh on the Trending screen', () => {
     renderWithProvider(<TrendingView source={Source.NAV_TAB} />);
 
@@ -449,5 +464,73 @@ describe('TrendingView', () => {
     });
 
     expect(mockFeedScrollToOffset).toHaveBeenCalledWith(24, true);
+  });
+
+  describe('rail crawl idle timeout', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const lastRailProps = () => {
+      const props = mockHotTokensCarousel.mock.lastCall?.[0];
+      if (!props) {
+        throw new Error('HotTokensCarousel was not rendered');
+      }
+      return props;
+    };
+
+    it('parks the rail crawl after the idle window with no touch', () => {
+      renderWithProvider(<TrendingView isActive />);
+      expect(lastRailProps().isActive).toBe(true);
+
+      act(() => {
+        jest.advanceTimersByTime(TRENDING_RAIL_IDLE_MS - 1);
+      });
+      expect(lastRailProps().isActive).toBe(true);
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(lastRailProps().isActive).toBe(false);
+    });
+
+    it('resumes the rail crawl on the next touch', () => {
+      renderWithProvider(<TrendingView isActive testID="trending-content" />);
+      act(() => {
+        jest.advanceTimersByTime(TRENDING_RAIL_IDLE_MS);
+      });
+      expect(lastRailProps().isActive).toBe(false);
+
+      fireEvent(screen.getByTestId('trending-content'), 'touchStart');
+
+      expect(lastRailProps().isActive).toBe(true);
+    });
+
+    it('keeps the rail still once the tab is left', () => {
+      const { rerender } = renderWithProvider(<TrendingView isActive />);
+      expect(lastRailProps().isActive).toBe(true);
+
+      rerender(<TrendingView isActive={false} />);
+
+      expect(lastRailProps().isActive).toBe(false);
+    });
+  });
+
+  it('forwards header insets to the virtualized feed', () => {
+    renderWithProvider(
+      <TrendingView contentTopInset={144} pendingPostsTopOffset={96} />,
+    );
+
+    expect(lastFeedProps()).toEqual(
+      expect.objectContaining({
+        contentTopInset: 144,
+        refreshProgressViewOffset: 144,
+        pendingPostsTopOffset: 96,
+      }),
+    );
   });
 });

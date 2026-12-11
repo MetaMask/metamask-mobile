@@ -10,6 +10,13 @@ const mockGoBack = jest.fn();
 const mockCanGoBack = jest.fn(() => true);
 const mockOnCloseBottomSheet = jest.fn();
 const mockOnNetworkSelect = jest.fn();
+const mockUseParams = jest.fn();
+const mockUseNetworkFilterOptions = jest.fn();
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
@@ -22,67 +29,56 @@ jest.mock('../../../../../util/navigation/navUtils', () => ({
   createNavigationDetails:
     (root: string, routeName: string) => (params?: unknown) =>
       [root, { screen: routeName, params }] as const,
-  useParams: () => ({
-    selectedNetwork: null,
-    onNetworkSelect: mockOnNetworkSelect,
-  }),
+  useParams: () => mockUseParams(),
 }));
 
 jest.mock('../../hooks/useNetworkFilterOptions', () => ({
-  useNetworkFilterOptions: () => [
-    {
-      id: 'eip155:59144',
-      name: 'Linea',
-      caipChainId: 'eip155:59144',
-      isSelected: false,
-      imageSource: { uri: 'linea' },
-    },
-  ],
+  useNetworkFilterOptions: (...args: unknown[]) =>
+    mockUseNetworkFilterOptions(...args),
 }));
-
-jest.mock(
-  '../../../../../component-library/components/BottomSheets/BottomSheet',
-  () => {
-    const { View } = jest.requireActual('react-native');
-    const ReactActual = jest.requireActual('react');
-    return {
-      __esModule: true,
-      default: ReactActual.forwardRef(
-        (
-          {
-            children,
-            testID,
-            onClose,
-            onOpen,
-          }: {
-            children?: React.ReactNode;
-            testID?: string;
-            onClose?: () => void;
-            onOpen?: () => void;
-          },
-          ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
-        ) => {
-          ReactActual.useEffect(() => {
-            onOpen?.();
-          }, [onOpen]);
-          ReactActual.useImperativeHandle(ref, () => ({
-            onCloseBottomSheet: (callback?: () => void) => {
-              mockOnCloseBottomSheet(callback);
-              mockGoBack();
-              onClose?.();
-              callback?.();
-            },
-          }));
-          return <View testID={testID}>{children}</View>;
-        },
-      ),
-    };
-  },
-);
 
 jest.mock('@metamask/design-system-react-native', () => {
   const { View, Text, TouchableOpacity } = jest.requireActual('react-native');
+  const ReactActual = jest.requireActual('react');
+  const actual = jest.requireActual('@metamask/design-system-react-native');
   return {
+    ButtonIconSize: actual.ButtonIconSize,
+    AvatarIconSize: actual.AvatarIconSize,
+    AvatarNetworkSize: actual.AvatarNetworkSize,
+    IconName: actual.IconName,
+    AvatarIcon: () => null,
+    AvatarNetwork: () => null,
+    BottomSheet: ReactActual.forwardRef(
+      (
+        {
+          children,
+          testID,
+          onClose,
+          onOpen,
+          goBack,
+        }: {
+          children?: React.ReactNode;
+          testID?: string;
+          onClose?: () => void;
+          onOpen?: () => void;
+          goBack?: () => void;
+        },
+        ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
+      ) => {
+        ReactActual.useEffect(() => {
+          onOpen?.();
+        }, [onOpen]);
+        ReactActual.useImperativeHandle(ref, () => ({
+          onCloseBottomSheet: (callback?: () => void) => {
+            mockOnCloseBottomSheet(callback);
+            goBack?.();
+            onClose?.();
+            callback?.();
+          },
+        }));
+        return <View testID={testID}>{children}</View>;
+      },
+    ),
     HeaderStandard: ({
       title,
       onClose,
@@ -95,43 +91,24 @@ jest.mock('@metamask/design-system-react-native', () => {
         <TouchableOpacity testID="close-button" onPress={onClose} />
       </View>
     ),
+    ListItemSelect: ({
+      title,
+      onPress,
+      testID,
+      startAccessory,
+    }: {
+      title?: string;
+      onPress?: () => void;
+      testID?: string;
+      startAccessory?: React.ReactNode;
+    }) => (
+      <TouchableOpacity testID={testID ?? `cell-${title}`} onPress={onPress}>
+        {startAccessory}
+        <Text>{title}</Text>
+      </TouchableOpacity>
+    ),
   };
 });
-
-jest.mock('../../../../../component-library/components/Cells/Cell', () => {
-  const { Text, TouchableOpacity } = jest.requireActual('react-native');
-  const CellVariant = { Select: 'Select' };
-  const Cell = ({
-    title,
-    onPress,
-    testID,
-    children,
-  }: {
-    title?: string;
-    onPress?: () => void;
-    testID?: string;
-    children?: React.ReactNode;
-  }) => (
-    <TouchableOpacity testID={testID ?? `cell-${title}`} onPress={onPress}>
-      <Text>{title}</Text>
-      {children}
-    </TouchableOpacity>
-  );
-  Cell.CellVariant = CellVariant;
-  return { __esModule: true, default: Cell, CellVariant };
-});
-
-jest.mock('../../../../../component-library/components/Icons/Icon', () => ({
-  __esModule: true,
-  default: () => null,
-  IconName: { Check: 'Check', Global: 'Global' },
-  IconSize: { Md: 'Md' },
-}));
-
-jest.mock('../../../../../component-library/components/Avatars/Avatar', () => ({
-  AvatarSize: { Sm: 'Sm' },
-  AvatarVariant: { Icon: 'Icon', Network: 'Network' },
-}));
 
 describe('ActivityNetworkFilterSheet', () => {
   beforeEach(() => {
@@ -139,6 +116,31 @@ describe('ActivityNetworkFilterSheet', () => {
     mockOnCloseBottomSheet.mockClear();
     mockOnNetworkSelect.mockClear();
     mockCanGoBack.mockReturnValue(true);
+    mockUseParams.mockReturnValue({
+      selectedNetwork: null,
+      onNetworkSelect: mockOnNetworkSelect,
+    });
+    mockUseNetworkFilterOptions.mockReturnValue([
+      {
+        id: 'eip155:59144',
+        name: 'Linea',
+        caipChainId: 'eip155:59144',
+        isSelected: false,
+        imageSource: { uri: 'linea' },
+      },
+    ]);
+  });
+  it('restricts the options to the enabledChainIds param', () => {
+    const enabledChainIds = ['eip155:1', 'eip155:59144'];
+    mockUseParams.mockReturnValue({
+      selectedNetwork: null,
+      onNetworkSelect: mockOnNetworkSelect,
+      enabledChainIds,
+    });
+
+    render(<ActivityNetworkFilterSheet />);
+
+    expect(mockUseNetworkFilterOptions).toHaveBeenCalledWith(enabledChainIds);
   });
   it('renders the network filter sheet', () => {
     render(<ActivityNetworkFilterSheet />);

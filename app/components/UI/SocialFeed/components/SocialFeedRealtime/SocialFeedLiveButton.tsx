@@ -15,7 +15,7 @@ import {
 import { SocialFeedRealtimeSelectorsIDs } from './SocialFeedRealtime.testIds';
 import { useSocialFeedRealtime } from './SocialFeedRealtimeContext';
 
-const PAUSED_COLOR_PROPS = { twClassName: TextColor.TextMuted };
+const PAUSED_COLOR_PROPS = { className: TextColor.TextMuted };
 
 export interface SocialFeedLiveButtonProps {
   /**
@@ -56,7 +56,7 @@ const SocialFeedLiveButton: React.FC<SocialFeedLiveButtonProps> = ({
   return (
     <Button
       variant={ButtonVariant.Secondary}
-      size={ButtonSize.Sm}
+      size={ButtonSize.Md}
       onPress={handlePress}
       testID={SocialFeedRealtimeSelectorsIDs.LIVE_BUTTON}
       accessibilityLabel={label}

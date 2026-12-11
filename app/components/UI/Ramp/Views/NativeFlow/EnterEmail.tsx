@@ -6,7 +6,6 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../hooks/useStyles';
 import styleSheet from './EnterEmail.styles';
@@ -24,6 +23,8 @@ import TextField from '../../../../../component-library/components/Form/TextFiel
 import { createV2OtpCodeNavDetails } from './OtpCode';
 import { validateEmail } from '../../utils/depositUtils';
 import DepositProgressBar from '../../components/DepositProgressBar/DepositProgressBar';
+import { useKycProgress } from '../../hooks/useKycProgress';
+import { KYC_STEP } from '../../utils/kycProgress';
 import PoweredByTransak from '../../components/PoweredByTransak';
 import Logger from '../../../../../util/Logger';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
@@ -32,6 +33,9 @@ import { useTransakController } from '../../hooks/useTransakController';
 import { parseUserFacingError } from '../../utils/parseUserFacingError';
 import { useHeadlessRampProps } from '../../headless/useHeadlessRampProps';
 import { EnterEmailSelectorsIDs } from './EnterEmail.testIds';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface V2EnterEmailParams {
   amount?: string;
@@ -49,6 +53,8 @@ export const createV2EnterEmailNavDetails =
   createNavigationDetails<V2EnterEmailParams>(Routes.RAMP.ENTER_EMAIL);
 
 const V2EnterEmail = () => {
+  const kycProgress = useKycProgress(KYC_STEP.EMAIL);
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const params = useParams<V2EnterEmailParams>();
   const [email, setEmail] = useState('');
@@ -157,14 +163,16 @@ const V2EnterEmail = () => {
   return (
     <ScreenLayout>
       <ScreenLayout.Body>
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={strings('deposit.enter_email.navbar_title')}
           onBack={handleHeaderBack}
           backButtonProps={{ testID: 'deposit-back-navbar-button' }}
           includesTopInset
         />
         <ScreenLayout.Content grow>
-          <DepositProgressBar steps={4} currentStep={0} />
+          <DepositProgressBar {...kycProgress} />
           <View style={styles.contentContainer}>
             <Text variant={TextVariant.HeadingLg} style={styles.title}>
               {strings('deposit.enter_email.title')}

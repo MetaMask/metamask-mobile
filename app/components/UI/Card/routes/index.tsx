@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   createNativeStackNavigator,
   NativeStackNavigationOptions,
@@ -17,8 +17,9 @@ import ReviewOrder from '../Views/ReviewOrder/ReviewOrder';
 import OnboardingNavigator from './OnboardingNavigator';
 import {
   selectIsCardAuthenticated,
-  selectIsCardholder,
+  selectHasCard,
 } from '../../../../selectors/cardController';
+import { switchToLinkedCardAccount } from '../../../../core/DeeplinkManager/handlers/legacy/switchToLinkedCardAccount';
 import { useSelector } from 'react-redux';
 import { withCardSDK } from '../sdk';
 import AddFundsBottomSheet from '../components/AddFundsBottomSheet/AddFundsBottomSheet';
@@ -32,7 +33,6 @@ import ViewPinBottomSheet from '../components/ViewPinBottomSheet';
 import SetCardPin, { ConfirmCardPin } from '../Views/SetCardPin';
 import SpendingLimitOptionsSheet from '../Views/SpendingLimit/components/SpendingLimitOptionsSheet';
 import WaitlistFormModal from '../components/WaitlistFormModal/WaitlistFormModal';
-import ImmersveKYCModal from '../components/ImmersveKYCModal/ImmersveKYCModal';
 import ForgotPasswordModal from '../components/ForgotPasswordModal/ForgotPasswordModal';
 import MoneyUnlinkCardSheet from '../components/MoneyUnlinkCardSheet';
 import ImmersveRevokeAllowanceSheet from '../components/ImmersveRevokeAllowanceSheet';
@@ -83,13 +83,27 @@ const spendingLimitScreenOptions = ({
 
 const MainRoutes = () => {
   const isAuthenticated = useSelector(selectIsCardAuthenticated);
-  const isCardholder = useSelector(selectIsCardholder);
+  const hasCard = useSelector(selectHasCard);
 
-  const initialRouteName = useMemo(
-    () =>
-      isAuthenticated || isCardholder ? Routes.CARD.HOME : Routes.CARD.WELCOME,
-    [isAuthenticated, isCardholder],
-  );
+  // A logged-out cardholder goes straight to login. Card Home is only for a
+  // signed-in session; everyone else starts on the welcome screen.
+  const initialRouteName = useMemo(() => {
+    if (isAuthenticated) {
+      return Routes.CARD.HOME;
+    }
+    if (hasCard) {
+      return Routes.CARD.AUTHENTICATION;
+    }
+    return Routes.CARD.WELCOME;
+  }, [isAuthenticated, hasCard]);
+
+  // The deep links already land on the linked account. Opening Card from the
+  // app should do the same once stored links say this profile has a card.
+  useEffect(() => {
+    if (!isAuthenticated && hasCard) {
+      switchToLinkedCardAccount();
+    }
+  }, [isAuthenticated, hasCard]);
 
   return (
     <ScreensStack.Navigator
@@ -217,10 +231,6 @@ const CardModalsRoutes = () => (
     <ModalsStack.Screen
       name={Routes.CARD.MODALS.WAITLIST_FORM}
       component={WaitlistFormModal}
-    />
-    <ModalsStack.Screen
-      name={Routes.CARD.MODALS.IMMERSVE_KYC}
-      component={ImmersveKYCModal}
     />
     <ModalsStack.Screen
       name={Routes.CARD.MODALS.FORGOT_PASSWORD}

@@ -14,9 +14,10 @@ import { getDecimalChainId } from '../../../../util/networks';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
 import { TabBarIconKey } from '../../../../component-library/components/Navigation/TabBar/TabBar.types';
 import { BOTTOM_NAV_NAME_BY_TAB_BAR_ICON_KEY } from '../../../../component-library/components/Navigation/TabBar/TabBar.constants';
-import { useMoneyNavigation } from '../../../UI/Money/hooks/useMoneyNavigation';
+import { useMoneyHomeNavigation } from '../../../UI/Money/hooks/useMoneyHomeNavigation';
 import TrendingFeedSessionManager from '../../../UI/Trending/services/TrendingFeedSessionManager';
 import { navigateToSocialTab } from '../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import { NATIVE_TAB_ICONS } from './homeTabs.icons';
 import { shouldHideRewardsTabBar } from './homeTabs.mappers';
 import type { HomeTabDefinition } from './homeTabs.types';
@@ -53,7 +54,7 @@ export const useHomeTabDefinitions = ({
   trackMoneyTabPress,
 }: UseHomeTabDefinitionsParams): UseHomeTabDefinitionsResult => {
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { navigateToMoneyHome } = useMoneyNavigation();
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
   const accountsLength = useSelector(selectAccountsLength);
   const chainId = useSelector(selectChainId);
 
@@ -160,6 +161,9 @@ export const useHomeTabDefinitions = ({
       nativeIcon: NATIVE_TAB_ICONS.social,
       freezeOnBlur: false,
       showNewBadge: showSocialTabNewBadge,
+      ...(isSocialV1Enabled
+        ? { initialParams: { source: SocialEvent.Source.NAV_TAB } }
+        : null),
     };
 
     if (isSocialV1Enabled) {
@@ -202,12 +206,13 @@ export const useHomeTabDefinitions = ({
           playImpact(ImpactMoment.TabChange);
           trackBottomNavPress(tab.iconKey);
           tab.onPress?.();
-          // UIKit already selected the tab; this mirrors the JS bars' nested navigation.
+          // User taps on a selectable tab have already selected it. Social V1
+          // opts out, so this listener is what selects that tab after the gate.
           switch (tab.rootScreenName) {
             case Routes.WALLET_VIEW:
-              navigation.navigate(Routes.WALLET.HOME, {
-                screen: Routes.WALLET_VIEW,
-              });
+              // Native tabs replay their captured route params after tabPress.
+              // Queue the bare home request so it remains the final action.
+              queueMicrotask(() => navigation.navigate(Routes.WALLET.HOME));
               break;
             case Routes.TRANSACTIONS_VIEW:
               navigation.navigate(Routes.TRANSACTIONS_VIEW, {
@@ -227,7 +232,23 @@ export const useHomeTabDefinitions = ({
               break;
           }
         },
-        ...(tab.onLeave ? { blur: tab.onLeave } : null),
+        ...(tab.onLeave || tab.initialParams
+          ? {
+              blur: () => {
+                tab.onLeave?.();
+                // A native tab tap re-sends the tab's current params after
+                // `tabPress`, so restore the tap defaults once another tab
+                // is selected.
+                if (!tab.initialParams) {
+                  return;
+                }
+                const state = navigation.getState();
+                if (state.routes[state.index]?.name !== tab.name) {
+                  navigation.setParams(tab.initialParams);
+                }
+              },
+            }
+          : null),
       }),
     [navigateToMoneyHome, trackBottomNavPress],
   );

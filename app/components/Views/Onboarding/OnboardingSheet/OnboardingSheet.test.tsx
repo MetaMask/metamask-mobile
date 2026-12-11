@@ -1,9 +1,9 @@
 import React, { ComponentType } from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { fireEvent } from '@testing-library/react-native';
 
-import { ThemeContext, mockTheme } from '../../../../util/theme';
-import { AppThemeKey } from '../../../../util/theme/models';
+import { mockTheme } from '../../../../util/theme';
+import { AppThemeKey, Theme } from '../../../../util/theme/models';
+import renderWithProvider from '../../../../util/test/renderWithProvider';
 import OnboardingSheet, { OnboardingSheetProps } from '.';
 import { OnboardingSheetSelectorIDs } from './OnboardingSheet.testIds';
 import { AuthConnection } from '../../../../core/OAuthService/OAuthInterface';
@@ -13,14 +13,20 @@ const asComponentType = (name: string) => name as unknown as ComponentType;
 jest.mock('@metamask/design-system-react-native', () => {
   const ReactNative = jest.requireActual('react-native');
   const actual = jest.requireActual('@metamask/design-system-react-native');
-  const { View } = ReactNative;
+  const { Pressable, View } = ReactNative;
 
   const BottomSheet = ({
     children,
+    goBack,
   }: {
     children: React.ReactNode;
     goBack?: () => void;
-  }) => <View testID="mock-bottom-sheet">{children}</View>;
+  }) => (
+    <View testID="mock-bottom-sheet">
+      {children}
+      <Pressable testID="mock-bottom-sheet-close" onPress={goBack} />
+    </View>
+  );
 
   return {
     ...actual,
@@ -28,23 +34,18 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({
-    navigate: jest.fn(),
-    goBack: jest.fn(),
-  }),
+jest.mock('../../../../selectors/featureFlagController/qrSync', () => ({
+  selectQrSyncEnabled: () => true,
 }));
 
 describe('OnboardingSheet', () => {
-  const renderSheet = (props: Partial<OnboardingSheetProps> = {}) =>
-    render(
-      <ThemeContext.Provider value={mockTheme}>
-        <NavigationContainer>
-          <OnboardingSheet onDismiss={jest.fn()} {...props} />
-        </NavigationContainer>
-      </ThemeContext.Provider>,
-    );
+  const renderSheet = (
+    props: Partial<OnboardingSheetProps> = {},
+    theme: Theme = mockTheme,
+  ) =>
+    renderWithProvider(<OnboardingSheet onDismiss={jest.fn()} {...props} />, {
+      theme,
+    });
 
   it('invokes Telegram login callback with createWallet true', () => {
     const onPressContinueWithTelegram = jest.fn();
@@ -85,14 +86,9 @@ describe('OnboardingSheet', () => {
   });
 
   it('renders the dark Apple icon when the theme is dark', () => {
-    const { getByTestId, UNSAFE_getAllByType } = render(
-      <ThemeContext.Provider
-        value={{ ...mockTheme, themeAppearance: AppThemeKey.dark }}
-      >
-        <NavigationContainer>
-          <OnboardingSheet onDismiss={jest.fn()} />
-        </NavigationContainer>
-      </ThemeContext.Provider>,
+    const { getByTestId, UNSAFE_getAllByType } = renderSheet(
+      {},
+      { ...mockTheme, themeAppearance: AppThemeKey.dark },
     );
 
     expect(
@@ -105,7 +101,7 @@ describe('OnboardingSheet', () => {
     ).toBe(true);
   });
 
-  it('disables Telegram and Apple while Google login is loading', () => {
+  it('disables sibling actions while Google login is loading', () => {
     const { getByTestId } = renderSheet({
       onPressContinueWithTelegram: jest.fn(),
       loadingProvider: AuthConnection.Google,
@@ -120,5 +116,70 @@ describe('OnboardingSheet', () => {
     expect(
       getByTestId(OnboardingSheetSelectorIDs.GOOGLE_LOGIN_BUTTON),
     ).toBeDisabled();
+  });
+
+  it('reveals import methods after pressing the single import action', () => {
+    const onPressImport = jest.fn();
+    const onPressImportFromExtension = jest.fn();
+    const { getByTestId, queryByTestId } = renderSheet({
+      createWallet: false,
+      onPressImport,
+      onPressImportFromExtension,
+    });
+
+    expect(
+      getByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON),
+    ).toBeNull();
+    expect(
+      queryByTestId(OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON),
+    ).toBeNull();
+
+    fireEvent.press(
+      getByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+    );
+
+    fireEvent.press(
+      getByTestId(OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON),
+    );
+    fireEvent.press(getByTestId(OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON));
+
+    expect(onPressImportFromExtension).toHaveBeenCalledTimes(1);
+    expect(onPressImport).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show a back button on the import methods sheet', () => {
+    const { getByTestId, queryByTestId } = renderSheet({
+      createWallet: false,
+      onPressImport: jest.fn(),
+      onPressImportFromExtension: jest.fn(),
+    });
+
+    fireEvent.press(
+      getByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+    );
+
+    expect(
+      queryByTestId('bottomsheetheader-back-button'),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('dismisses the sheet when closing from the import methods view', () => {
+    const onDismiss = jest.fn();
+    const { getByTestId } = renderSheet({
+      createWallet: false,
+      onDismiss,
+      onPressImport: jest.fn(),
+      onPressImportFromExtension: jest.fn(),
+    });
+
+    fireEvent.press(
+      getByTestId(OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON),
+    );
+    fireEvent.press(getByTestId('mock-bottom-sheet-close'));
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

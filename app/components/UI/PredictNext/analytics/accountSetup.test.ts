@@ -1,0 +1,135 @@
+import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import {
+  getKalshiBannerState,
+  type KalshiBannerState,
+} from '../../KYC/Kalshi/kalshiBannerState';
+import {
+  claimPredictBannerPrompt,
+  getPredictBannerState,
+  getPredictKycFlowId,
+  getPredictKycResult,
+  markPredictKycStarted,
+  PREDICT_BANNER_STATE,
+  resetPredictAccountSetupForTesting,
+  takePredictKycReturn,
+  type PredictKycResult,
+} from './accountSetup';
+import { resetPredictSessionForTesting } from './predictSession';
+
+describe('getPredictKycResult', () => {
+  it.each<[KycStep | null, KycStepStatus | null, PredictKycResult | undefined]>(
+    [
+      ['decision', 'approved', 'approved'],
+      ['decision', 'rejected', 'not_approved'],
+      ['decision', 'pending', 'pending'],
+      ['decision', 'none', 'pending'],
+      ['sumsub', 'retry', undefined],
+      ['sumsub', 'none', undefined],
+      ['kalshi_phone_link', 'none', undefined],
+      ['terms', 'none', undefined],
+      [null, null, undefined],
+    ],
+  )('step %s status %s is %s', (step, status, result) => {
+    expect(getPredictKycResult(step && { id: step }, status)).toBe(result);
+  });
+});
+
+describe('PREDICT_BANNER_STATE / getPredictBannerState', () => {
+  it.each<[KycStepStatus | null, string[] | undefined, string]>([
+    [null, undefined, 'get_started'],
+    ['none', undefined, 'need_more_info'],
+    ['retry', ['document_resubmit'], 'need_more_info'],
+    ['retry', ['edd_required'], 'need_more_info'],
+    ['retry', ['edd_required', 'poa_required'], 'step_up'],
+    ['retry', ['edd_required', 'edd_required'], 'need_more_info'],
+    ['pending', undefined, 'verifying'],
+    ['rejected', undefined, 'cant_verify'],
+    ['approved', undefined, 'verified'],
+  ])(
+    'names the card for status %s reasons %s as %s',
+    (status, reasons, name) => {
+      const { state } = getKalshiBannerState(status, reasons);
+      expect(getPredictBannerState(state, status, reasons)).toBe(name);
+    },
+  );
+
+  it('covers every card state', () => {
+    const states: KalshiBannerState[] = [
+      'getStarted',
+      'needMoreInfo',
+      'retryEdd',
+      'retryDocumentRequired',
+      'retrySelfieRequired',
+      'retryDocumentOrSelfieRequired',
+      'retryPoaRequired',
+      'retryDocumentResubmit',
+      'retrySelfieResubmit',
+      'retryPoaResubmit',
+      'retryInvalidPhone',
+      'retryInvalidAddress',
+      'retryOther',
+      'retryMultiple',
+      'verifying',
+      'cantVerify',
+      'verified',
+    ];
+    expect(Object.keys(PREDICT_BANNER_STATE).sort()).toEqual(states.sort());
+  });
+});
+
+describe('setup memory of a visit', () => {
+  beforeEach(() => {
+    resetPredictAccountSetupForTesting();
+    resetPredictSessionForTesting();
+  });
+
+  it('keeps one kyc_flow_id for the visit', () => {
+    expect(getPredictKycFlowId()).toBe(getPredictKycFlowId());
+  });
+
+  it('starts a new kyc_flow_id with a new visit', () => {
+    const first = getPredictKycFlowId();
+    resetPredictSessionForTesting();
+
+    expect(getPredictKycFlowId()).not.toBe(first);
+  });
+
+  it('claims each card state once per visit', () => {
+    expect(claimPredictBannerPrompt('get_started')).toBe(true);
+    expect(claimPredictBannerPrompt('get_started')).toBe(false);
+    expect(claimPredictBannerPrompt('verifying')).toBe(true);
+  });
+
+  it('prompts again in a new visit', () => {
+    claimPredictBannerPrompt('get_started');
+    resetPredictSessionForTesting();
+
+    expect(claimPredictBannerPrompt('get_started')).toBe(true);
+  });
+
+  it('gives the return once, and none without a start', () => {
+    expect(takePredictKycReturn()).toBeUndefined();
+
+    markPredictKycStarted('step_up', 'flow-1');
+
+    expect(takePredictKycReturn()).toEqual({
+      bannerState: 'step_up',
+      kycFlowId: 'flow-1',
+    });
+    expect(takePredictKycReturn()).toBeUndefined();
+  });
+
+  it('keeps the return and its kyc_flow_id when the visit ends while away', () => {
+    const flowId = getPredictKycFlowId();
+    markPredictKycStarted('get_started', flowId);
+
+    // 30 minutes in the background on the onboarding end the visit.
+    resetPredictSessionForTesting();
+
+    expect(getPredictKycFlowId()).not.toBe(flowId);
+    expect(takePredictKycReturn()).toEqual({
+      bannerState: 'get_started',
+      kycFlowId: flowId,
+    });
+  });
+});

@@ -5,9 +5,7 @@ import {
   Box,
   Button,
   ButtonVariant,
-  ButtonIcon,
   ButtonSize,
-  HeaderBase,
   IconName,
   Text,
   TextColor,
@@ -16,6 +14,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import { CancelMembershipTestIds } from '../CancelMembership.testIds';
+import HeaderBaseGlass from '../../../../../../component-library/components-temp/HeaderBaseGlass';
+import { useProHubDeviceProfile } from '../../../hooks/useProHubDeviceProfile';
 
 export interface CancelStepLayoutProps {
   title: string;
@@ -43,20 +43,21 @@ const CancelStepLayout = ({
   errorMessage,
 }: CancelStepLayoutProps) => {
   const tw = useTailwind();
+  const { isGlassHeader } = useProHubDeviceProfile();
 
   return (
     <>
-      <HeaderBase
-        twClassName="px-4"
-        startAccessory={
-          <ButtonIcon
-            iconName={IconName.ArrowLeft}
-            onPress={onBack}
-            accessibilityLabel={strings('navigation.back')}
-            testID={CancelMembershipTestIds.BACK_BUTTON}
-            isDisabled={isSubmitting}
-          />
-        }
+      <HeaderBaseGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        className="px-4"
+        startButtonIconProps={{
+          iconName: IconName.ArrowLeft,
+          onPress: onBack,
+          accessibilityLabel: strings('navigation.back'),
+          testID: CancelMembershipTestIds.BACK_BUTTON,
+          isDisabled: isSubmitting,
+        }}
       />
 
       <ScrollView
@@ -69,7 +70,7 @@ const CancelStepLayout = ({
           variant={TextVariant.HeadingLg}
           fontWeight={FontWeight.Bold}
           color={TextColor.TextDefault}
-          twClassName="mb-6"
+          className="mb-6"
           testID={titleTestId}
         >
           {title}
@@ -79,7 +80,7 @@ const CancelStepLayout = ({
       </ScrollView>
 
       {/* ── Bottom actions ─────────────────────────────────────────────────── */}
-      <Box twClassName="px-4 pb-2 gap-y-4 w-full">
+      <Box className="w-full gap-y-4 px-4 pb-2">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
@@ -105,7 +106,7 @@ const CancelStepLayout = ({
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.ErrorDefault}
-            twClassName="text-center"
+            className="text-center"
             testID={CancelMembershipTestIds.ERROR_MESSAGE}
           >
             {errorMessage}

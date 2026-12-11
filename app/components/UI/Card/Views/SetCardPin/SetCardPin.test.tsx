@@ -6,6 +6,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { SetCardPinSelectors } from './SetCardPin.testIds';
 import { clearPinDraft, getPinDraft } from './pinDraftStore';
 import { PIN_ERROR_RESET_DELAY_MS } from './constants';
+import { strings } from '../../../../../../locales/i18n';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -147,6 +148,9 @@ jest.mock('../../../../Base/Keypad', () => {
 jest.mock('@metamask/design-system-react-native', () => {
   const { View, Text, Pressable } = jest.requireActual('react-native');
   return {
+    // The glass header's ButtonIconGlass reads this enum at module load.
+    ButtonIconSize: jest.requireActual('@metamask/design-system-react-native')
+      .ButtonIconSize,
     Box: ({ children, ...props }: { children?: React.ReactNode }) => (
       <View {...props}>{children}</View>
     ),
@@ -249,7 +253,9 @@ describe('SetCardPin', () => {
     enterPin((id) => fireEvent.press(getByTestId(id)), '1111');
     fireEvent.press(getByTestId(SetCardPinSelectors.CONTINUE_BUTTON));
 
-    expect(getByTestId(SetCardPinSelectors.INLINE_ERROR)).toBeOnTheScreen();
+    expect(getByTestId(SetCardPinSelectors.INLINE_ERROR)).toHaveTextContent(
+      strings('card.set_pin.repeating_pin_error'),
+    );
     expect(mockNavigate).not.toHaveBeenCalled();
 
     await act(async () => {

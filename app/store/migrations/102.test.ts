@@ -3,7 +3,7 @@ import { cloneDeep } from 'lodash';
 import { IconName } from '../../component-library/components/Icons/Icon/index';
 import { brandColor } from '@metamask/design-tokens';
 import { DepositOrderType } from '../../components/UI/Ramp/types/legacyDeposit';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import migrate from './102';
 
 interface TestState {

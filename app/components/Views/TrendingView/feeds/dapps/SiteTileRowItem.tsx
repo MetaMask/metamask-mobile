@@ -69,12 +69,9 @@ const SiteTileRowItem: React.FC<SiteTileRowItemProps> = ({
   const onPress = () => {
     onCardPress?.();
     navigation.navigate(Routes.BROWSER.HOME, {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: site.url,
-        timestamp: Date.now(),
-        fromTrending: true,
-      },
+      newTabUrl: site.url,
+      timestamp: Date.now(),
+      fromTrending: true,
     });
   };
 
@@ -112,7 +109,7 @@ const SiteTileRowItem: React.FC<SiteTileRowItemProps> = ({
         color={TextColor.TextDefault}
         numberOfLines={1}
         fontWeight={FontWeight.Medium}
-        twClassName="pt-2"
+        className="pt-2"
       >
         {site.name}
       </Text>

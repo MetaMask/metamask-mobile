@@ -20,7 +20,6 @@ import {
   FeatureFlagType,
   isMinimumRequiredVersionSupported,
 } from '../../../util/feature-flags';
-import { ToastContext } from '../../../component-library/components/Toast';
 
 // Mock navigation
 jest.mock('@react-navigation/native', () => ({
@@ -132,12 +131,6 @@ const createMockStore = (
   });
 };
 
-// Mock Toast context
-const mockToastRef = {
-  current: { showToast: jest.fn(), closeToast: jest.fn() },
-};
-const mockToastContext = { toastRef: mockToastRef };
-
 // Test wrapper with all providers
 const createTestWrapper = (
   rawFlags: Record<string, unknown> = {},
@@ -153,9 +146,7 @@ const createTestWrapper = (
           insets: { top: 0, left: 0, right: 0, bottom: 0 },
         }}
       >
-        <ToastContext.Provider value={mockToastContext}>
-          <FeatureFlagOverrideProvider>{children}</FeatureFlagOverrideProvider>
-        </ToastContext.Provider>
+        <FeatureFlagOverrideProvider>{children}</FeatureFlagOverrideProvider>
       </SafeAreaProvider>
     </Provider>
   );

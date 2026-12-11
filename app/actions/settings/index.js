@@ -297,20 +297,6 @@ export function toggleBasicFunctionality(basicFunctionalityEnabled) {
   };
 }
 
-export function toggleDeviceNotification(deviceNotificationEnabled) {
-  return {
-    type: 'TOGGLE_DEVICE_NOTIFICATIONS',
-    deviceNotificationEnabled,
-  };
-}
-
-export function setTokenSortConfig(tokenSortConfig) {
-  return {
-    type: 'SET_TOKEN_SORT_CONFIG',
-    tokenSortConfig,
-  };
-}
-
 export function setDeepLinkModalDisabled(deepLinkModalDisabled) {
   return {
     type: 'SET_DEEP_LINK_MODAL_DISABLED',
@@ -332,6 +318,20 @@ export function setPerpsChartPreferredCandlePeriod(preferredCandlePeriod) {
   };
 }
 
+export function setPerpsChartIndicators(indicators) {
+  return {
+    type: 'SET_PERPS_CHART_INDICATORS',
+    indicators,
+  };
+}
+
+export function setPerpsChartShowFills(showFills) {
+  return {
+    type: 'SET_PERPS_CHART_SHOW_FILLS',
+    showFills,
+  };
+}
+
 export function setPerpsMarketListPreferences(preferences) {
   return {
     type: 'SET_PERPS_MARKET_LIST_PREFERENCES',
@@ -339,9 +339,9 @@ export function setPerpsMarketListPreferences(preferences) {
   };
 }
 
-export function setShowAccountOnLeaderboard(showAccountOnLeaderboard) {
+export function setPerpsCrossMarginConfirmed(address) {
   return {
-    type: 'SET_SHOW_ACCOUNT_ON_LEADERBOARD',
-    showAccountOnLeaderboard,
+    type: 'SET_PERPS_CROSS_MARGIN_CONFIRMED',
+    address,
   };
 }

@@ -14,7 +14,6 @@ import {
   BoxAlignItems,
   Card,
   FontWeight,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
@@ -40,6 +39,9 @@ import {
   ManageProfileFieldName,
   type ManageProfileFieldUpdate,
 } from './ManageProfileField.types';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const SECTION_TITLE_PROPS = {
   variant: TextVariant.BodySm,
@@ -80,6 +82,7 @@ const EMPTY_PROFILE: Profile = {
 };
 
 const ManageProfile = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<RouteProp<RootStackParamList, 'ManageProfile'>>();
@@ -141,7 +144,9 @@ const ManageProfile = () => {
       style={tw.style('flex-1 bg-default')}
       testID={ManageProfileSelectorsIDs.SAFE_AREA}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings('manage_profile.header')}
         onBack={handleBack}
         includesTopInset
@@ -154,10 +159,10 @@ const ManageProfile = () => {
         contentContainerStyle={tw.style('pb-8')}
         testID={ManageProfileSelectorsIDs.CONTENT}
       >
-        <Box alignItems={BoxAlignItems.Center} twClassName="py-4">
+        <Box alignItems={BoxAlignItems.Center} className="py-4">
           <ProfileAvatar
             src={profile.image}
-            twClassName="bg-default"
+            className="bg-default"
             imageProps={{ contentFit: 'contain' }}
             accessibilityLabel={
               profile.displayName ||
@@ -172,7 +177,7 @@ const ManageProfile = () => {
           titleProps={SECTION_TITLE_PROPS}
           testID={ManageProfileSelectorsIDs.ABOUT_SECTION}
         />
-        <Card twClassName="mx-4 overflow-hidden p-0">
+        <Card className="mx-4 overflow-hidden p-0">
           <ProfileRow
             title={strings('manage_profile.display_name')}
             value={valueOrPlaceholder(profile.displayName)}
@@ -218,7 +223,7 @@ const ManageProfile = () => {
           titleProps={SECTION_TITLE_PROPS}
           testID={ManageProfileSelectorsIDs.PRIVACY_SECTION}
         />
-        <Card twClassName="mx-4 overflow-hidden p-0">
+        <Card className="mx-4 overflow-hidden p-0">
           <ProfileRow
             title={strings('manage_profile.trading_activity')}
             value={

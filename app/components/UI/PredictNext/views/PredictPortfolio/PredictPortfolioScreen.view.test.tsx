@@ -1,106 +1,128 @@
 import '../../../../../../tests/component-view/mocks';
-import { renderPredictPortfolioScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  renderPredictPortfolioScreen,
+  waitForDepositSheetClosed,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
+import { AccessibilityInfo } from 'react-native';
+import Clipboard from '@react-native-clipboard/clipboard';
 import { fireEvent, waitFor, within, act } from '@testing-library/react-native';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import {
-  composePredictNextOrderService,
   composePredictNextPortfolioTrading,
+  configurePredictNextCatalog,
   configurePredictNextFeeds,
+  makePredictNextPlayerPropsEvent,
   makePredictNextPosition,
-  makePredictNextSellPreview,
-  makePredictNextSellReceipt,
   makePredictNextSettlement,
   makePredictNextSummary,
+  makePredictNextThresholdEntry,
   makePredictNextTrade,
   messengerCall,
   mockPredictNextMessenger,
+  resetPredictNextCatalog,
+  routePredictPortfolioServicesTo,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
-import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrderFlow.testIds';
+import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 // eslint-disable-next-line import-x/no-namespace -- spy on named `endTrace` export
 import * as Trace from '../../../../../util/trace';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
+import { PredictDepositScreenTestIds } from '../PredictDeposit/PredictDepositScreen.testIds';
 import { PredictPortfolioScreenTestIds } from './PredictPortfolioScreen.testIds';
-
-/**
- * Routes the renderer's UI query client to real Predict services: its
- * messenger adapter calls the Engine controller messenger, so point the
- * portfolio actions and cache events at the composition root the composed
- * services share. Every other action keeps the fixture answers.
- *
- * @param rootMessenger - The composition root the real services run on.
- * @returns A restore function for the caller's cleanup.
- */
-const routePredictPortfolioServicesTo = (
-  rootMessenger: ReturnType<
-    typeof composePredictNextPortfolioTrading
-  >['rootMessenger'],
-) => {
-  const controllerMessenger = Engine.controllerMessenger as unknown as {
-    call: (action: string, ...params: unknown[]) => Promise<unknown>;
-    subscribe: (event: string, callback: (...args: unknown[]) => void) => void;
-    unsubscribe: (
-      event: string,
-      callback: (...args: unknown[]) => void,
-    ) => void;
-  };
-  const originalCall = controllerMessenger.call;
-  const originalSubscribe = controllerMessenger.subscribe;
-  const originalUnsubscribe = controllerMessenger.unsubscribe;
-  // Direct property swap, not jest.spyOn: the mocked controllerMessenger's
-  // methods are already Jest mocks, and a spy here can re-enter itself when
-  // the fixture delegate is the same mock.
-  controllerMessenger.call = (action: string, ...params: unknown[]) => {
-    if (action.startsWith('PredictPortfolioService:')) {
-      // The composition root is a MockAnyNamespace messenger: it accepts any
-      // action the real services registered.
-      return (
-        rootMessenger.call as unknown as (
-          action: string,
-          ...params: unknown[]
-        ) => Promise<unknown>
-      )(action, ...params);
-    }
-    return originalCall(action, ...params);
-  };
-  controllerMessenger.subscribe = (event, callback) => {
-    if (event.startsWith('PredictPortfolioService:')) {
-      (
-        rootMessenger.subscribe as unknown as (
-          event: string,
-          callback: (...args: unknown[]) => void,
-        ) => void
-      )(event, callback);
-    }
-  };
-  controllerMessenger.unsubscribe = (event, callback) => {
-    if (event.startsWith('PredictPortfolioService:')) {
-      (
-        rootMessenger.unsubscribe as unknown as (
-          event: string,
-          callback: (...args: unknown[]) => void,
-        ) => void
-      )(event, callback);
-    }
-  };
-  return () => {
-    controllerMessenger.call = originalCall;
-    controllerMessenger.subscribe = originalSubscribe;
-    controllerMessenger.unsubscribe = originalUnsubscribe;
-  };
-};
+import awaitingTransferDeposit from '../../contracts/v1/fixtures/funding-contract/awaiting-transfer.json';
+import cancelledDeposit from '../../contracts/v1/fixtures/funding-contract/cancelled.json';
+import needsReviewDeposit from '../../contracts/v1/fixtures/funding-contract/needs-review.json';
+import transferReportedDeposit from '../../contracts/v1/fixtures/funding-contract/transfer-reported.json';
+import {
+  DEFAULT_DEPOSIT_TX_HASH,
+  makeDepositTransferTx,
+  makeFailedDeposit,
+} from '../../funding/deposit/testUtils';
+import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
+import {
+  clearAllSessionDepositTransfers,
+  recordSessionDepositTransfer,
+} from '../../funding';
+import type { PredictAmount, PredictHex, PredictTimestamp } from '../../types';
+import { strings } from '../../../../../../locales/i18n';
 
 describe('PredictPortfolioScreen', () => {
+  const activityTransportRestores: (() => void)[] = [];
+
+  /** Exercises the UI data-query messenger protocol through the real service:
+   * its cursor is a separate messenger argument, then an HTTP query field. */
+  const composeActivityTransport = (
+    activity: (url: string) => Promise<{ body: unknown; status?: number }>,
+  ) => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (input, init) => {
+      const url = String(input);
+      const parsed = new URL(url);
+      let status = 200;
+      let body: unknown;
+      if (parsed.pathname.endsWith('/activity')) {
+        if (!new Headers(init?.headers).has('venue-authorization')) {
+          body = {
+            kind: 'sign_required',
+            request: {
+              method: 'GET',
+              path: '/portfolio/fills',
+              query: 'limit=20',
+            },
+          };
+        } else {
+          const response = await activity(url);
+          status = response.status ?? 200;
+          body = response.body;
+        }
+      } else if (parsed.pathname.endsWith('/portfolio/summary')) {
+        body = makePredictNextSummary();
+      } else if (parsed.pathname.endsWith('/balance')) {
+        body = { venueId: 'kalshi', currency: 'USD', available: '123.13' };
+      } else if (parsed.pathname.endsWith('/positions')) {
+        body = { venueId: 'kalshi', positions: [] };
+      } else {
+        status = 404;
+        body = {};
+      }
+      const response = {
+        ok: status >= 200 && status < 300,
+        status,
+        json: async () => body,
+        clone: () => response,
+      } as Response;
+      return response;
+    }) as typeof fetch;
+    const composed = composePredictNextPortfolioTrading();
+    const restoreMessenger = routePredictPortfolioServicesTo(
+      composed.rootMessenger,
+    );
+    activityTransportRestores.push(() => {
+      restoreMessenger();
+      composed.destroy();
+      globalThis.fetch = originalFetch;
+    });
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     configurePredictNextFeeds();
   });
 
   afterEach(() => {
+    clearAllSessionDepositTransfers();
+    // The resume tests seed a matching submitted transaction straight into
+    // the controller state; drop it here like PredictHome does, or it leaks
+    // into later tests and suppresses the loading and unavailable copy.
+    Engine.context.TransactionController.state.transactions = [];
+    activityTransportRestores.splice(0).forEach((restore) => restore());
     jest.restoreAllMocks();
+    resetPredictNextCatalog();
     onlineManager.setOnline(true);
   });
 
@@ -120,24 +142,44 @@ describe('PredictPortfolioScreen', () => {
     });
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
+    const summaryCard = view.getByTestId(
+      PredictPortfolioScreenTestIds.SUMMARY_CARD,
+    );
     expect(
-      await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
-    ).toHaveTextContent('$153.50');
-
-    expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      await within(summaryCard).findByTestId(
+        PredictPortfolioScreenTestIds.BALANCE_VALUE,
+      ),
     ).toHaveTextContent('$120.50');
     expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.POSITIONS_VALUE),
-    ).toHaveTextContent('$33.00');
-    expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.UNREALIZED_PNL),
+      within(summaryCard).getByTestId(
+        PredictPortfolioScreenTestIds.UNREALIZED_PNL,
+      ),
     ).toHaveTextContent('+$0.64 (+2.32%)');
     expect(
-      view.queryByTestId(PredictPortfolioScreenTestIds.SUMMARY_INCOMPLETE),
+      within(summaryCard).queryByTestId(
+        PredictPortfolioScreenTestIds.SUMMARY_INCOMPLETE,
+      ),
     ).not.toBeOnTheScreen();
     expect(
-      view.queryByTestId(PredictPortfolioScreenTestIds.CLAIMABLE_VALUE),
+      within(summaryCard).queryByText(
+        strings('predict_next.portfolio.total_value'),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      within(summaryCard).queryByText(
+        strings('predict_next.portfolio.positions_value'),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      within(summaryCard).queryByText(
+        strings('predict_next.portfolio.claimable_value'),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByText(strings('predict_next.withdraw.title')),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByText(strings('predict_next.portfolio.add_funds')),
     ).not.toBeOnTheScreen();
     expect(messengerCall).toHaveBeenCalledWith(
       'PredictPortfolioService:getPortfolioSummary',
@@ -157,6 +199,34 @@ describe('PredictPortfolioScreen', () => {
     );
   });
 
+  it('sends Predict Balance Viewed once from the summary card when the balance loads', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    configurePredictNextFeeds({
+      positions: [makePredictNextPosition()],
+      summary: makePredictNextSummary({ availableBalance: '120.50' }),
+    });
+    const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
+    const balanceViews = () =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter(
+          (event) =>
+            event.name === MetaMetricsEvents.PREDICT_BALANCE_VIEWED.category,
+        )
+        .map((event) => event.properties);
+    await waitFor(() =>
+      expect(balanceViews()).toEqual([
+        expect.objectContaining({
+          balance_usd: 120.5,
+          has_open_positions: true,
+          predict_component: 'portfolio_summary_card',
+        }),
+      ]),
+    );
+  });
+
   it('flags an incomplete Summary instead of hiding or zeroing it', async () => {
     configurePredictNextFeeds({
       summary: makePredictNextSummary({
@@ -173,11 +243,14 @@ describe('PredictPortfolioScreen', () => {
     expect(
       await view.findByTestId(PredictPortfolioScreenTestIds.SUMMARY_INCOMPLETE),
     ).toHaveTextContent(
-      "Partial total: some positions couldn't be valued right now.",
+      "Partial P&L: some positions couldn't be valued right now.",
     );
     expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
-    ).toHaveTextContent('$74.40');
+      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+    ).toHaveTextContent('$50.00');
+    expect(
+      view.getByTestId(PredictPortfolioScreenTestIds.UNREALIZED_PNL),
+    ).toHaveTextContent('+$1.78 (+7.85%)');
   });
 
   it('renders a Summary PnL without a percent when the backend sends none', async () => {
@@ -203,9 +276,8 @@ describe('PredictPortfolioScreen', () => {
       true,
     );
 
-    await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE);
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
 
-    expect(view.queryByText('$168.13')).not.toBeOnTheScreen();
     expect(view.queryByText('$123.13')).not.toBeOnTheScreen();
     expect(view.queryByText('+$3.75 (+9.09%)')).not.toBeOnTheScreen();
   });
@@ -232,7 +304,7 @@ describe('PredictPortfolioScreen', () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
     await view.findByTestId(PredictPortfolioScreenTestIds.SUMMARY_ERROR);
     expect(
-      view.queryByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
+      view.queryByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
     ).not.toBeOnTheScreen();
 
     fails = false;
@@ -241,14 +313,14 @@ describe('PredictPortfolioScreen', () => {
     );
 
     expect(
-      await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
+      await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
     ).toHaveTextContent('$5.00');
   });
 
   it('keeps the cached Summary visible when a later refetch fails', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-    await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE);
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
 
     messengerCall.mockClear();
     mockPredictNextMessenger((action: string) =>
@@ -279,8 +351,8 @@ describe('PredictPortfolioScreen', () => {
     });
 
     expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
-    ).toHaveTextContent('$168.13');
+      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+    ).toHaveTextContent('$123.13');
     expect(
       view.queryByTestId(PredictPortfolioScreenTestIds.SUMMARY_ERROR),
     ).not.toBeOnTheScreen();
@@ -307,7 +379,7 @@ describe('PredictPortfolioScreen', () => {
 
   it('switches between mounted empty-state tabs', async () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-    await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE);
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
 
     fireEvent.press(
       view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB),
@@ -331,7 +403,7 @@ describe('PredictPortfolioScreen', () => {
       initialTab: 'activity',
     });
 
-    await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE);
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
 
     expect(
       view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB).props
@@ -341,10 +413,12 @@ describe('PredictPortfolioScreen', () => {
 
   it('returns to Home from the empty-state CTA', async () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-    await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE);
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
 
+    // The Positions panel swaps its loading placeholders for the empty state
+    // once its own read settles.
     fireEvent.press(
-      view.getByTestId(PredictPortfolioScreenTestIds.BROWSE_MARKETS),
+      await view.findByTestId(PredictPortfolioScreenTestIds.BROWSE_MARKETS),
     );
 
     expect(await view.findByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
@@ -411,7 +485,7 @@ describe('PredictPortfolioScreen', () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
     expect(
-      await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
+      await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
     ).toBeOnTheScreen();
     expect(
       view.getByTestId(PredictPortfolioScreenTestIds.POSITIONS_LOADING),
@@ -437,12 +511,21 @@ describe('PredictPortfolioScreen', () => {
           unrealizedPnl: '1.78',
           unrealizedPnlPercent: '55.28',
         }),
+        makePredictNextPosition({
+          marketId: 'KXNBAGAME-21MAY01-LALBOS-LAL',
+          status: 'claimable',
+          shares: '4',
+          costBasis: '2.00',
+          currentValue: '4.00',
+          unrealizedPnl: '2.00',
+          unrealizedPnlPercent: '100',
+        }),
       ],
     });
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
     await view.findByTestId(PredictPortfolioScreenTestIds.POSITIONS_LIST);
-    const [open, settled] = view.getAllByTestId(
+    const [open, settled, claimable] = view.getAllByTestId(
       PredictPortfolioScreenTestIds.POSITION_ROW,
     );
 
@@ -458,11 +541,6 @@ describe('PredictPortfolioScreen', () => {
       within(open).getByTestId(PredictPortfolioScreenTestIds.POSITION_ROW_PNL),
     ).toHaveTextContent('+$3.75 (+9.09%)');
     expect(
-      within(open).getByTestId(
-        PredictPortfolioScreenTestIds.POSITION_ROW_CASH_OUT,
-      ),
-    ).toBeOnTheScreen();
-    expect(
       within(settled).getByTestId(
         PredictPortfolioScreenTestIds.POSITION_ROW_STATUS,
       ),
@@ -473,14 +551,59 @@ describe('PredictPortfolioScreen', () => {
       ),
     ).toHaveTextContent('$5.00');
     expect(
-      within(settled).queryByTestId(
-        PredictPortfolioScreenTestIds.POSITION_ROW_CASH_OUT,
+      within(claimable).getByTestId(
+        PredictPortfolioScreenTestIds.POSITION_ROW_STATUS,
       ),
+    ).toHaveTextContent('Claimable');
+    expect(
+      view.queryByText(strings('predict_next.portfolio.cash_out')),
     ).not.toBeOnTheScreen();
     expect(messengerCall).toHaveBeenCalledWith(
       'PredictPortfolioService:getPositions',
       KALSHI_VENUE_ID,
       { limit: 20 },
+    );
+  });
+
+  it('names threshold Positions by their Market labels, so two Players in one Game read differently', async () => {
+    const event = makePredictNextPlayerPropsEvent();
+    configurePredictNextFeeds({
+      positions: [
+        makePredictNextPosition(
+          makePredictNextThresholdEntry(
+            event,
+            'Rhamondre Stevenson',
+            60,
+            'yes',
+          ),
+        ),
+        makePredictNextPosition(
+          makePredictNextThresholdEntry(event, 'Kenneth Walker', 50, 'yes'),
+        ),
+        makePredictNextPosition(),
+      ],
+    });
+    const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+    await view.findByTestId(PredictPortfolioScreenTestIds.POSITIONS_LIST);
+    const [stevenson, walker, lakers] = view.getAllByTestId(
+      PredictPortfolioScreenTestIds.POSITION_ROW,
+    );
+
+    expect(
+      await within(stevenson).findByText(
+        'Yes · Rhamondre Stevenson · 60+ · 75 shares',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      await within(walker).findByText('Yes · Kenneth Walker · 50+ · 75 shares'),
+    ).toBeOnTheScreen();
+    expect(within(lakers).getByText('Lakers · 75 shares')).toBeOnTheScreen();
+    // The entry context names the Market: no Event is read for it.
+    expect(messengerCall).not.toHaveBeenCalledWith(
+      'PredictMarketDataService:getEvent',
+      expect.anything(),
+      expect.anything(),
     );
   });
 
@@ -633,6 +756,43 @@ describe('PredictPortfolioScreen', () => {
       KALSHI_VENUE_ID,
       { limit: 20 },
     );
+  });
+
+  it('names threshold trades and Settlements by their Market labels', async () => {
+    const event = makePredictNextPlayerPropsEvent();
+    configurePredictNextFeeds({
+      activity: [
+        makePredictNextTrade(
+          makePredictNextThresholdEntry(
+            event,
+            'Rhamondre Stevenson',
+            60,
+            'yes',
+          ),
+        ),
+        makePredictNextSettlement(
+          makePredictNextThresholdEntry(event, 'Kenneth Walker', 50, 'no'),
+        ),
+      ],
+    });
+    const view = renderPredictPortfolioScreen({
+      venueId: KALSHI_VENUE_ID,
+      initialTab: 'activity',
+    });
+
+    await view.findByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LIST);
+    const [trade, settlement] = view.getAllByTestId(
+      PredictPortfolioScreenTestIds.ACTIVITY_ROW,
+    );
+
+    expect(
+      await within(trade).findByText('Sold Yes · Rhamondre Stevenson · 60+'),
+    ).toBeOnTheScreen();
+    expect(
+      await within(settlement).findByText(
+        'Settled · No · Kenneth Walker · 50+',
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('renders a losing Settlement without context as $0.00 with neutral copy', async () => {
@@ -791,7 +951,7 @@ describe('PredictPortfolioScreen', () => {
     });
 
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-    await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE);
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
     fireEvent.press(
       view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB),
     );
@@ -838,20 +998,268 @@ describe('PredictPortfolioScreen', () => {
     ).toBeOnTheScreen();
   });
 
+  it('loads one explicitly requested page at a time through empty Activity scan pages', async () => {
+    const activityRequests: string[] = [];
+    // The app targets ES2022, before Promise.withResolvers.
+    let resolveNextPage: (value: { body: unknown }) => void = () => undefined;
+    composeActivityTransport(async (url) => {
+      activityRequests.push(url);
+      if (activityRequests.length === 1) {
+        return {
+          body: {
+            venueId: 'kalshi',
+            activity: [],
+            nextCursor: 'opaque-v2-scan-2',
+            settlementsCompleteFrom: '2026-08-27T00:00:00.000Z',
+          },
+        };
+      }
+      if (activityRequests.length === 2) {
+        return new Promise((resolve) => {
+          resolveNextPage = resolve;
+        });
+      }
+      return {
+        body: { venueId: 'kalshi', activity: [makePredictNextTrade()] },
+      };
+    });
+    const view = renderPredictPortfolioScreen(
+      { venueId: KALSHI_VENUE_ID, initialTab: 'activity' },
+      true,
+    );
+
+    const loadMore = await view.findByTestId(
+      PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE,
+    );
+    expect(view.queryByText('No activity yet')).not.toBeOnTheScreen();
+    expect(activityRequests).toEqual([
+      'https://predict.example/v1/venues/kalshi/activity?limit=20',
+    ]);
+    expect(
+      view.getByTestId(
+        PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_HORIZON,
+      ),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(loadMore);
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+      ).toBeDisabled(),
+    );
+    fireEvent.press(
+      view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+    );
+    expect(activityRequests).toEqual([
+      'https://predict.example/v1/venues/kalshi/activity?limit=20',
+      'https://predict.example/v1/venues/kalshi/activity?limit=20&cursor=opaque-v2-scan-2',
+    ]);
+
+    await act(async () => {
+      resolveNextPage({
+        body: {
+          venueId: 'kalshi',
+          activity: [],
+          nextCursor: 'opaque-v2-scan-3',
+        },
+      });
+    });
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+      ).toBeEnabled(),
+    );
+    expect(activityRequests).toHaveLength(2);
+
+    fireEvent.press(
+      view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+    );
+    expect(
+      await view.findByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
+    ).toBeOnTheScreen();
+    expect(activityRequests).toEqual([
+      'https://predict.example/v1/venues/kalshi/activity?limit=20',
+      'https://predict.example/v1/venues/kalshi/activity?limit=20&cursor=opaque-v2-scan-2',
+      'https://predict.example/v1/venues/kalshi/activity?limit=20&cursor=opaque-v2-scan-3',
+    ]);
+    expect(
+      view.queryByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+    ).not.toBeOnTheScreen();
+    expect(view.queryByText('+$5.93')).not.toBeOnTheScreen();
+  });
+
+  it('stops scroll-driven loading after an empty page without discarding cached Activity', async () => {
+    let activityRequests = 0;
+    mockPredictNextMessenger((action) => {
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return Promise.resolve(makePredictNextSummary());
+      }
+      if (action === 'PredictPortfolioService:getPositions') {
+        return Promise.resolve({ venueId: 'kalshi', positions: [] });
+      }
+      if (action === 'PredictPortfolioService:getActivity') {
+        activityRequests += 1;
+        return Promise.resolve(
+          activityRequests === 1
+            ? {
+                venueId: 'kalshi',
+                activity: [makePredictNextTrade()],
+                nextCursor: 'scan-2',
+              }
+            : { venueId: 'kalshi', activity: [], nextCursor: 'scan-3' },
+        );
+      }
+      return Promise.resolve(undefined);
+    });
+    const view = renderPredictPortfolioScreen({
+      venueId: KALSHI_VENUE_ID,
+      initialTab: 'activity',
+    });
+    const list = await view.findByTestId(
+      PredictPortfolioScreenTestIds.ACTIVITY_LIST,
+    );
+    fireEvent(list, 'onEndReached');
+    await view.findByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE);
+    expect(activityRequests).toBe(2);
+    fireEvent(
+      view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LIST),
+      'onEndReached',
+    );
+    expect(activityRequests).toBe(2);
+    expect(
+      view.getAllByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
+    ).toHaveLength(1);
+    expect(view.queryByText('No activity yet')).not.toBeOnTheScreen();
+
+    fireEvent.press(
+      view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+    );
+    await waitFor(() => expect(activityRequests).toBe(3));
+  });
+
+  it('retries a failed empty-page continuation at the same cursor before showing an exhausted empty state', async () => {
+    const announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockReturnValue(undefined);
+    const activityRequests: string[] = [];
+    composeActivityTransport(async (url) => {
+      activityRequests.push(url);
+      if (activityRequests.length === 1) {
+        return {
+          body: {
+            venueId: 'kalshi',
+            activity: [],
+            nextCursor: 'opaque-v2-retry-cursor',
+          },
+        };
+      }
+      if (activityRequests.length === 2) {
+        return { status: 400, body: { code: 'invalid_request' } };
+      }
+      return { body: { venueId: 'kalshi', activity: [] } };
+    });
+    const view = renderPredictPortfolioScreen({
+      venueId: KALSHI_VENUE_ID,
+      initialTab: 'activity',
+    });
+
+    fireEvent.press(
+      await view.findByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+    );
+    await view.findByText("Couldn't load.");
+    expect(announceSpy).toHaveBeenCalledTimes(1);
+    expect(announceSpy).toHaveBeenCalledWith("Couldn't load.");
+    expect(activityRequests).toHaveLength(2);
+    expect(view.queryByText('No activity yet')).not.toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(
+      view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+    );
+    await view.findByText('No activity yet');
+    expect(activityRequests).toEqual([
+      'https://predict.example/v1/venues/kalshi/activity?limit=20',
+      'https://predict.example/v1/venues/kalshi/activity?limit=20&cursor=opaque-v2-retry-cursor',
+      'https://predict.example/v1/venues/kalshi/activity?limit=20&cursor=opaque-v2-retry-cursor',
+    ]);
+    expect(
+      view.queryByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOAD_MORE),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('names explicit demo settlement permission degradation while retaining archive and trade displays', async () => {
+    const horizon = '2026-08-27T00:00:00.000Z';
+    mockPredictNextMessenger((action) => {
+      if (action === 'PredictPortfolioService:getPortfolioSummary') {
+        return Promise.resolve(makePredictNextSummary());
+      }
+      if (action === 'PredictPortfolioService:getPositions') {
+        return Promise.resolve({ venueId: 'kalshi', positions: [] });
+      }
+      if (action === 'PredictPortfolioService:getActivity') {
+        return Promise.resolve({
+          venueId: 'kalshi',
+          activity: [makePredictNextTrade()],
+          settlementsCompleteFrom: horizon,
+          settlementsDegradedReason: 'venue_permission_denied',
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+    const view = renderPredictPortfolioScreen({
+      venueId: KALSHI_VENUE_ID,
+      initialTab: 'activity',
+    });
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(
+          PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_DEGRADED,
+        ),
+      ).toHaveTextContent(
+        'Settlements are unavailable in this demo environment. Your trades are still shown.',
+      ),
+    );
+    // The Balance section settles on its own Summary read.
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      view.getByTestId(
+        PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_HORIZON,
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ERROR),
+    ).not.toBeOnTheScreen();
+  });
+
   it('retries a failed Activity read independently of the Summary', async () => {
     configurePredictNextFeeds({
       activity: new Error('Activity failed'),
     });
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
-    await view.findByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE);
+    await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE);
     fireEvent.press(
       view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB),
     );
     await view.findByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ERROR);
+    expect(
+      view.queryByTestId(
+        PredictPortfolioScreenTestIds.ACTIVITY_SETTLEMENTS_DEGRADED,
+      ),
+    ).not.toBeOnTheScreen();
     // The Summary stays independently loaded.
     expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
+      view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
     ).toBeOnTheScreen();
 
     configurePredictNextFeeds({
@@ -900,24 +1308,48 @@ describe('PredictPortfolioScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders first-load skeletons for Positions and Activity', async () => {
-    // Never-resolving reads keep both panels in their loading state.
+  it('renders first-load placeholders for the Summary, Positions and Activity', async () => {
+    // Never-resolving reads keep every panel in its loading state.
     mockPredictNextMessenger(() => new Promise(() => undefined));
 
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
+    const summaryLoading = await view.findByTestId(
+      PredictPortfolioScreenTestIds.SUMMARY_LOADING,
+    );
     expect(
-      await view.findByTestId(PredictPortfolioScreenTestIds.SUMMARY_LOADING),
+      view.getAllByTestId(PredictPortfolioScreenTestIds.SUMMARY_LOADING),
+    ).toHaveLength(1);
+    expect(
+      within(summaryLoading).getByText('Available balance'),
     ).toBeOnTheScreen();
+    expect(
+      within(summaryLoading).getByText('Unrealized P&L'),
+    ).toBeOnTheScreen();
+    expect(
+      within(summaryLoading).queryByText(
+        strings('predict_next.portfolio.total_value'),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      within(summaryLoading).queryByText(
+        strings('predict_next.portfolio.positions_value'),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      view.queryByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+    ).not.toBeOnTheScreen();
     expect(
       view.getByTestId(PredictPortfolioScreenTestIds.POSITIONS_LOADING),
     ).toBeOnTheScreen();
+
     fireEvent.press(
       view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB),
     );
+
     expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOADING),
-    ).toBeOnTheScreen();
+      view.getAllByTestId(PredictPortfolioScreenTestIds.ACTIVITY_LOADING),
+    ).toHaveLength(1);
   });
 
   it('retries a failed Positions read independently of the Summary', async () => {
@@ -927,10 +1359,12 @@ describe('PredictPortfolioScreen', () => {
     const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
 
     await view.findByTestId(PredictPortfolioScreenTestIds.POSITIONS_ERROR);
-    // The Summary stays independently loaded.
-    expect(
-      view.getByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
-    ).toBeOnTheScreen();
+    // The Summary stays independently loaded; wait for its own read.
+    await waitFor(() =>
+      expect(
+        view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toBeOnTheScreen(),
+    );
 
     mockPredictNextMessenger((action: string) => {
       if (action === 'PredictPortfolioService:getPositions') {
@@ -1069,317 +1503,6 @@ describe('PredictPortfolioScreen', () => {
     expect(view.getByText('Settled · Lakers')).toBeOnTheScreen();
   });
 
-  describe('Cash Out', () => {
-    const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
-    /** Composed real services to destroy after each test. */
-    const composedServices: ReturnType<
-      typeof composePredictNextPortfolioTrading
-    >[] = [];
-    /** Engine boundary restorations registered by a test. */
-    const testRestores: (() => void)[] = [];
-
-    /** Stubs the sell (Cash Out) preview and commit routes. The preview
-     * echoes the requested contract count; the commit replies with the
-     * given receipt overrides. */
-    const stubCashOutFetch = (receiptOverrides: Record<string, unknown>) => {
-      fetchMock.mockImplementation(async (url, init) => {
-        const isCommit = String(url).endsWith('/orders/commit');
-        if (isCommit) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => makePredictNextSellReceipt(receiptOverrides),
-          } as Response;
-        }
-        // Echo the requested Market and contract count: the adapter binds
-        // the quote to the exact intent.
-        const body = JSON.parse(String(init?.body)) as {
-          marketId: string;
-          contracts: string;
-        };
-        return {
-          ok: true,
-          status: 200,
-          json: async () =>
-            makePredictNextSellPreview({
-              marketId: body.marketId,
-              requestedContracts: Number(body.contracts),
-            }),
-        } as Response;
-      });
-      globalThis.fetch = fetchMock as unknown as typeof fetch;
-    };
-
-    /** Renders a Portfolio with one open 75-share Position and drives the
-     * shared Order flow to a terminal receipt via the Max chip. */
-    const cashOutMax = async (receiptOverrides: Record<string, unknown>) => {
-      jest.spyOn(Date, 'now').mockReturnValue(1_000);
-      configurePredictNextFeeds({ positions: [makePredictNextPosition()] });
-      stubCashOutFetch(receiptOverrides);
-      (Engine.context as Record<string, unknown>).PredictOrderService =
-        composePredictNextOrderService();
-
-      const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-      fireEvent.press(
-        await view.findByTestId(
-          PredictPortfolioScreenTestIds.POSITION_ROW_CASH_OUT,
-        ),
-      );
-      await view.findByTestId(PredictOrderFlowTestIds.SHEET);
-
-      fireEvent.press(
-        view.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('max')),
-      );
-      await waitFor(() =>
-        expect(view.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-      );
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictOrderFlowTestIds.APPROVAL),
-        ).toBeOnTheScreen(),
-      );
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.APPROVE));
-      // Both filled and partially_filled receipts render the Done control.
-      await view.findByTestId(PredictOrderFlowTestIds.DONE);
-      return view;
-    };
-
-    /** Refocuses after the Position read went stale, forcing the refetch a
-     * real terminal receipt triggers through the portfolio invalidation. */
-    const refreshPositions = async () => {
-      (Date.now as jest.Mock).mockReturnValue(61_001);
-      await act(async () => {
-        focusManager.setFocused(false);
-        focusManager.setFocused(true);
-      });
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-    };
-
-    afterEach(() => {
-      testRestores.splice(0).forEach((restore) => restore());
-      composedServices.splice(0).forEach((composed) => composed.destroy());
-      delete (Engine.context as Record<string, unknown>).PredictOrderService;
-    });
-
-    it('opens the shared Order flow in sell mode with the Position as the bound', async () => {
-      configurePredictNextFeeds({ positions: [makePredictNextPosition()] });
-      (Engine.context as Record<string, unknown>).PredictOrderService =
-        composePredictNextOrderService();
-      globalThis.fetch = jest.fn() as unknown as typeof fetch;
-
-      const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-      fireEvent.press(
-        await view.findByTestId(
-          PredictPortfolioScreenTestIds.POSITION_ROW_CASH_OUT,
-        ),
-      );
-
-      expect(
-        await view.findByTestId(PredictOrderFlowTestIds.SHEET),
-      ).toBeOnTheScreen();
-      expect(
-        view.getByTestId(PredictOrderFlowTestIds.HELD_CONTRACTS),
-      ).toHaveTextContent('You hold 75 contracts');
-      expect(
-        view.getByTestId(PredictOrderFlowTestIds.OUTCOME_LABEL),
-      ).toHaveTextContent('Lakers');
-      expect(
-        view.queryByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toBeOnTheScreen();
-    });
-
-    it('leaves the reduced Position visible after a partial Cash Out', async () => {
-      const view = await cashOutMax({
-        status: 'partially_filled',
-        filledContracts: '42.00',
-        averageFillPrice: '0.4700',
-        fee: '0.20',
-        actualProceeds: '19.74',
-        netProceeds: '19.54',
-      });
-
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.DONE));
-
-      configurePredictNextFeeds({
-        positions: [makePredictNextPosition({ shares: '33.00' })],
-      });
-      await refreshPositions();
-
-      expect(view.getByText('Lakers · 33 shares')).toBeOnTheScreen();
-      expect(view.queryByText('Lakers · 75 shares')).not.toBeOnTheScreen();
-    });
-
-    it('removes the Position after a full Cash Out', async () => {
-      const view = await cashOutMax({});
-
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.DONE));
-
-      configurePredictNextFeeds({ positions: [] });
-      await refreshPositions();
-
-      expect(
-        view.getByTestId(PredictPortfolioScreenTestIds.EMPTY_STATE),
-      ).toBeOnTheScreen();
-      expect(view.queryByText('Lakers · 75 shares')).not.toBeOnTheScreen();
-    });
-
-    it('updates the mounted Position and Summary reads after a Cash Out', async () => {
-      // Real services over the stubbed transport: the reads the screen
-      // observes run through the real Portfolio service cache and its
-      // cacheUpdated events, the way the Engine composes them.
-      let positionsBody: unknown = {
-        venueId: 'kalshi',
-        positions: [makePredictNextPosition()],
-      };
-      let balanceBody: unknown = {
-        venueId: 'kalshi',
-        currency: 'USD',
-        available: '123.12',
-      };
-      let summaryBody: unknown = makePredictNextSummary({
-        availableBalance: '123.12',
-        totalValue: '168.12',
-      });
-      fetchMock.mockImplementation(async (url, init) => {
-        if (String(url).endsWith('/orders/commit')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => makePredictNextSellReceipt(),
-          } as Response;
-        }
-        if (String(url).endsWith('/orders/preview')) {
-          const body = JSON.parse(String(init?.body)) as {
-            marketId: string;
-            contracts: string;
-          };
-          return {
-            ok: true,
-            status: 200,
-            json: async () =>
-              makePredictNextSellPreview({
-                marketId: body.marketId,
-                requestedContracts: Number(body.contracts),
-              }),
-          } as Response;
-        }
-        if (String(url).includes('/venues/kalshi/positions')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => positionsBody,
-          } as Response;
-        }
-        if (String(url).includes('/venues/kalshi/balance')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => balanceBody,
-          } as Response;
-        }
-        if (String(url).includes('/venues/kalshi/portfolio/summary')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => summaryBody,
-          } as Response;
-        }
-        return { ok: false, status: 404, json: async () => ({}) } as Response;
-      });
-      globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-      const trading = composePredictNextPortfolioTrading();
-      composedServices.push(trading);
-      (Engine.context as Record<string, unknown>).PredictOrderService =
-        trading.orderService;
-
-      // The shared renderer's UI query client delegates its messenger
-      // adapter to the Engine controller messenger: route the Predict
-      // service actions and cache events to the real services' root. The
-      // remaining actions keep the fixture answers.
-      testRestores.push(routePredictPortfolioServicesTo(trading.rootMessenger));
-
-      const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
-
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
-        ).toHaveTextContent('$123.12'),
-      );
-      await waitFor(() =>
-        expect(view.getByText('Lakers · 75 shares')).toBeOnTheScreen(),
-      );
-
-      fireEvent.press(
-        view.getByTestId(PredictPortfolioScreenTestIds.POSITION_ROW_CASH_OUT),
-      );
-      await view.findByTestId(PredictOrderFlowTestIds.SHEET);
-      fireEvent.press(
-        view.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('max')),
-      );
-      await waitFor(() =>
-        expect(view.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
-      );
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.REVIEW));
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictOrderFlowTestIds.APPROVAL),
-        ).toBeOnTheScreen(),
-      );
-      // Real elapsed time between the pre-trade reads and the receipt, so
-      // the refreshed snapshot's dataUpdatedAt is strictly newer — the
-      // property the UI cache's hydration applies.
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      });
-
-      // The venue reports the post-trade reads while the sheet is up: the
-      // terminal receipt's invalidation must refresh them through the
-      // service without any focus or staleTime workaround.
-      positionsBody = {
-        venueId: 'kalshi',
-        positions: [
-          makePredictNextPosition({
-            shares: '33.00',
-            costBasis: '18.15',
-            currentValue: '19.80',
-            unrealizedPnl: '1.65',
-          }),
-        ],
-      };
-      balanceBody = {
-        venueId: 'kalshi',
-        currency: 'USD',
-        available: '153.75',
-      };
-      summaryBody = makePredictNextSummary({
-        availableBalance: '153.75',
-        positionsValue: '19.80',
-        totalValue: '173.55',
-        unrealizedPnl: '1.65',
-      });
-
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.APPROVE));
-      await view.findByTestId(PredictOrderFlowTestIds.DONE);
-      fireEvent.press(view.getByTestId(PredictOrderFlowTestIds.DONE));
-
-      await waitFor(() =>
-        expect(view.getByText('Lakers · 33 shares')).toBeOnTheScreen(),
-      );
-      await waitFor(() =>
-        expect(
-          view.getByTestId(PredictPortfolioScreenTestIds.TOTAL_VALUE),
-        ).toHaveTextContent('$173.55'),
-      );
-      expect(
-        view.getByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
-      ).toHaveTextContent('$153.75');
-    });
-  });
-
   describe('platform reset', () => {
     const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
     const composedServices: ReturnType<
@@ -1404,9 +1527,11 @@ describe('PredictPortfolioScreen', () => {
               positionsValue: '0',
               totalValue: balance,
             })
-          : String(url).includes('/positions')
-            ? { venueId: 'kalshi', positions: [] }
-            : { venueId: 'kalshi', activity: [] };
+          : String(url).includes('/balance')
+            ? { venueId: 'kalshi', currency: 'USD', available: balance }
+            : String(url).includes('/positions')
+              ? { venueId: 'kalshi', positions: [] }
+              : { venueId: 'kalshi', activity: [] };
         return {
           ok: true,
           status: 200,
@@ -1457,5 +1582,419 @@ describe('PredictPortfolioScreen', () => {
         ).toHaveTextContent('$500.00'),
       );
     });
+  });
+
+  describe('deposit status line', () => {
+    it('shows awaiting_transfer on the Portfolio summary card and opens DepositInProgressSheet on tap', async () => {
+      configurePredictNextFeeds({
+        summary: makePredictNextSummary({
+          availableBalance: '120.50',
+          totalValue: '153.50',
+        }),
+        depositStatus: awaitingTransferDeposit,
+      });
+      const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+      const statusLine = await view.findByTestId(
+        PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
+      );
+      expect(statusLine).toHaveTextContent('Deposit waiting for your transfer');
+      expect(statusLine).toHaveProp('hitSlop', { top: 11, bottom: 11 });
+      expect(
+        await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toHaveTextContent('$120.50');
+
+      // Re-query at press time: the summary card re-renders when the balance
+      // read lands, which can detach the captured status line.
+      fireEvent.press(
+        view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+      );
+
+      expect(
+        await view.findByTestId(PredictDepositScreenTestIds.IN_PROGRESS),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows Deposit processing without adding pending funds or writing a funding row to Activity', async () => {
+      configurePredictNextFeeds({
+        activity: [],
+        summary: makePredictNextSummary({
+          availableBalance: '120.50',
+          totalValue: '153.50',
+        }),
+        depositStatus: transferReportedDeposit,
+      });
+      const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+      expect(
+        await view.findByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+      ).toHaveTextContent('Deposit processing');
+      expect(
+        await view.findByTestId(PredictPortfolioScreenTestIds.BALANCE_VALUE),
+      ).toHaveTextContent('$120.50');
+
+      fireEvent.press(
+        view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB),
+      );
+      expect(
+        await view.findByTestId(PredictPortfolioScreenTestIds.EMPTY_STATE),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows Deposit under review with full supportReference, no retry button, and lets the user copy it', async () => {
+      configurePredictNextFeeds({ depositStatus: needsReviewDeposit });
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+      const statusLine = await view.findByTestId(
+        PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
+      );
+      expect(statusLine).toHaveTextContent(
+        `Deposit under review · Ref ${needsReviewDeposit.next.supportReference}`,
+      );
+      expect(view.queryByText(/retry|try again/iu)).not.toBeOnTheScreen();
+
+      // Re-query at press time (the summary card re-renders when reads land).
+      fireEvent.press(
+        view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+      );
+      // Flush microtasks and the next macrotask turn so an async sheet open would surface.
+      await act(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      });
+      expect(
+        view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PredictDepositScreenTestIds.RETRY),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+      ).not.toBeOnTheScreen();
+      expect(view.queryByText(/retry|try again/iu)).not.toBeOnTheScreen();
+
+      const copyButton = view.getByTestId(
+        `${PredictPortfolioScreenTestIds.DEPOSIT_STATUS}-copy`,
+      );
+      expect(copyButton).toHaveProp('hitSlop', {
+        top: 11,
+        bottom: 11,
+        left: 16,
+        right: 16,
+      });
+      fireEvent.press(copyButton);
+      expect(Clipboard.setString).toHaveBeenCalledWith(
+        needsReviewDeposit.next.supportReference,
+      );
+      expect(announce).toHaveBeenCalledWith('Support reference copied');
+    });
+
+    it.each([
+      ['failed', makeFailedDeposit(), 'Deposit failed'],
+      ['cancelled', cancelledDeposit, 'Deposit cancelled'],
+    ])(
+      'shows %s deposit status once and removes it on the next visit',
+      async (_label, fixture, expectedText) => {
+        configurePredictNextFeeds({ depositStatus: fixture });
+        const firstVisit = renderPredictPortfolioScreen({
+          venueId: KALSHI_VENUE_ID,
+        });
+
+        expect(
+          await firstVisit.findByTestId(
+            PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
+          ),
+        ).toHaveTextContent(expectedText);
+        await waitFor(() =>
+          expect(messengerCall).toHaveBeenCalledWith(
+            'PredictFundingService:acknowledgeDepositNotice',
+            'kalshi',
+            fixture.operationId,
+          ),
+        );
+        firstVisit.unmount();
+
+        const secondVisit = renderPredictPortfolioScreen({
+          venueId: KALSHI_VENUE_ID,
+        });
+        await secondVisit.findByTestId(
+          PredictPortfolioScreenTestIds.BALANCE_VALUE,
+        );
+        expect(
+          secondVisit.queryByTestId(
+            PredictPortfolioScreenTestIds.DEPOSIT_STATUS,
+          ),
+        ).not.toBeOnTheScreen();
+      },
+    );
+
+    it.each([
+      ['loading', 'pending' as const],
+      ['failed detail read', 'pending' as const],
+      ['unavailable', new Error('catalog failed')],
+      [
+        'missing_environment',
+        (() => {
+          const { environment: _omitted, ...legacyCatalog } =
+            KALSHI_STATIC_VENUE_CATALOG;
+          return legacyCatalog;
+        })(),
+      ],
+    ])(
+      'disables Continue while explaining the %s state and keeping Cancel enabled on the open sheet',
+      async (label, catalogState) => {
+        configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
+        configurePredictNextCatalog(catalogState);
+        const baseImplementation = messengerCall.getMockImplementation();
+        messengerCall.mockImplementation(
+          (action: string, ...args: unknown[]) => {
+            if (action === 'PredictFundingService:getDeposit') {
+              return label === 'failed detail read'
+                ? Promise.reject(new Error('detail unavailable'))
+                : Promise.resolve(awaitingTransferDeposit);
+            }
+            if (action === 'PredictFundingService:cancelDeposit') {
+              return Promise.resolve({
+                ...awaitingTransferDeposit,
+                status: 'cancelled',
+                next: null,
+              });
+            }
+            return baseImplementation?.(action, ...args);
+          },
+        );
+        const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+        await view.findByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS);
+        // Re-query at press time (the summary card re-renders when reads
+        // land under stress, which can detach the captured status line).
+        fireEvent.press(
+          view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+        );
+
+        // The sheet opens before the venue catalog read settles, so Continue
+        // appearing does not prove the availability copy has rendered yet.
+        if (label === 'loading' || label === 'failed detail read') {
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_LOADING),
+            ).toHaveTextContent(
+              strings('predict_next.deposit.in_progress.checking_availability'),
+            ),
+          );
+          expect(
+            view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
+          ).not.toBeOnTheScreen();
+        } else if (label === 'unavailable') {
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            ).toHaveTextContent(
+              strings('predict_next.deposit.unavailable_error'),
+            ),
+          );
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
+          ).toBeOnTheScreen();
+        } else {
+          await waitFor(() =>
+            expect(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+            ).toHaveTextContent(strings('predict_next.deposit.unavailable')),
+          );
+          expect(
+            view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
+          ).not.toBeOnTheScreen();
+        }
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+        ).toBeDisabled();
+        expect(
+          view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+        ).toBeEnabled();
+
+        await act(async () => {
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          );
+        });
+
+        if (label === 'failed detail read') {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.cancel_failed'),
+          );
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          ).toBeEnabled();
+        } else {
+          await waitForDepositSheetClosed(view);
+        }
+
+        const detail = 'PredictFundingService:getDeposit';
+        const cancel = 'PredictFundingService:cancelDeposit';
+        const expectedActions =
+          label === 'failed detail read' ? [detail, detail] : [detail, cancel];
+        expect(
+          messengerCall.mock.calls.filter(
+            ([action]) => action === detail || action === cancel,
+          ),
+        ).toEqual(
+          expectedActions.map((action) => [
+            action,
+            'kalshi',
+            awaitingTransferDeposit.operationId,
+          ]),
+        );
+      },
+    );
+
+    it.each([
+      ['catalog read error', new Error('catalog failed')],
+      [
+        'catalog omitting environment',
+        (() => {
+          const { environment: _omitted, ...legacyCatalog } =
+            KALSHI_STATIC_VENUE_CATALOG;
+          return legacyCatalog;
+        })(),
+      ],
+    ])(
+      'keeps Continue enabled, hides Cancel and unavailable copy, and reports a submitted transfer on %s',
+      async (_label, catalogState) => {
+        recordSessionDepositTransfer(
+          {
+            venueId: KALSHI_VENUE_ID,
+            operationId: awaitingTransferDeposit.operationId,
+            from: '0x0000000000000000000000000000000000000001',
+            plan: {
+              chainId: awaitingTransferDeposit.next.chainId,
+              tokenContract: awaitingTransferDeposit.next
+                .tokenContract as PredictHex,
+              amount: awaitingTransferDeposit.next.amount as PredictAmount,
+              depositAddress: awaitingTransferDeposit.next
+                .depositAddress as PredictHex,
+              planExpiresAt: awaitingTransferDeposit.next
+                .planExpiresAt as PredictTimestamp,
+            },
+          },
+          {
+            txHash: DEFAULT_DEPOSIT_TX_HASH,
+            chainId: awaitingTransferDeposit.chainId,
+            to: awaitingTransferDeposit.next.tokenContract,
+            data: encodeUsdcTransfer(
+              awaitingTransferDeposit.next.depositAddress,
+              awaitingTransferDeposit.next.amount as PredictAmount,
+            ),
+          },
+        );
+        configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
+        configurePredictNextCatalog(catalogState);
+        // The resume path reads the submitted transfer from the wallet's
+        // transactions, not only from the in-session record; seed it so the
+        // enable state and the report cannot be undone by a stray clear
+        // of the session record left by another test's pipeline.
+        Engine.context.TransactionController.state.transactions = [
+          makeDepositTransferTx(awaitingTransferDeposit, {
+            id: 'tx-submitted-match',
+            time: Date.parse(awaitingTransferDeposit.createdAt) - 300_000,
+            txParams: {
+              ...makeDepositTransferTx(awaitingTransferDeposit).txParams,
+              from: '0x0000000000000000000000000000000000000001',
+            },
+          }),
+        ];
+        const addTxSpy = jest.spyOn(
+          Engine.context.TransactionController,
+          'addTransaction',
+        );
+        const baseImplementation = messengerCall.getMockImplementation();
+        messengerCall.mockImplementation(
+          (action: string, ...args: unknown[]) => {
+            if (action === 'PredictFundingService:getDeposit') {
+              return Promise.resolve(awaitingTransferDeposit);
+            }
+            if (action === 'PredictFundingService:reportDepositTransfer') {
+              return Promise.resolve(transferReportedDeposit);
+            }
+            return baseImplementation?.(action, ...args);
+          },
+        );
+        const view = renderPredictPortfolioScreen({ venueId: KALSHI_VENUE_ID });
+
+        await view.findByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS);
+        // Re-query at press time (the summary card re-renders when reads
+        // land under stress, which can detach the captured status line).
+        fireEvent.press(
+          view.getByTestId(PredictPortfolioScreenTestIds.DEPOSIT_STATUS),
+        );
+
+        await view.findByTestId(
+          PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+        );
+        // Continue stays disabled while the Venue catalog read settles; the
+        // enabled state comes from the seeded wallet transaction.
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
+        );
+        expect(
+          view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+        ).not.toBeOnTheScreen();
+        expect(
+          view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_ALERT),
+        ).not.toBeOnTheScreen();
+        expect(
+          view.queryByTestId(PredictDepositScreenTestIds.IN_PROGRESS_RETRY),
+        ).not.toBeOnTheScreen();
+        expect(
+          view.getByText(
+            strings('predict_next.deposit.in_progress.processing', {
+              amount: '$25.50',
+            }),
+          ),
+        ).toBeOnTheScreen();
+
+        await act(async () => {
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          );
+        });
+
+        await waitFor(() =>
+          expect(messengerCall).toHaveBeenCalledWith(
+            'PredictFundingService:reportDepositTransfer',
+            'kalshi',
+            awaitingTransferDeposit.operationId,
+            {
+              txHash: DEFAULT_DEPOSIT_TX_HASH,
+              chainId: awaitingTransferDeposit.chainId,
+            },
+          ),
+        );
+        expect(addTxSpy).not.toHaveBeenCalled();
+        expect(messengerCall).not.toHaveBeenCalledWith(
+          'PredictFundingService:cancelDeposit',
+          expect.anything(),
+          expect.anything(),
+        );
+        await waitForDepositSheetClosed(view);
+      },
+    );
   });
 });

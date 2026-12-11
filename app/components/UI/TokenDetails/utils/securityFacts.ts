@@ -62,17 +62,14 @@ interface ContractCheck {
   otherwise: SecurityCheckOutcome;
   /**
    * `verdict` rows colour the value green on pass and red on fail, with a
-   * fail glyph only. `neutral` rows carry none and stay on the default text
-   * colour.
+   * fail glyph only. `inverted` rows wear the opposite presentation, because
+   * their pass word is the bad news.
    *
-   * `is_mintable` is the one neutral row, because it is the one check named as
-   * a question rather than as the desirable state. Its pass means the mint
-   * capability is *present*, so a green tick beside "Yes" would read as
-   * reassurance about the thing the reader is wary of, and a red cross on "No"
-   * would fail a token for being unable to mint. Martin's sheet types it
-   * `Info`, which is the same statement: neither answer is news.
+   * `is_mintable` is the one inverted row, because it is the one check named
+   * as a question rather than as the desirable state. Its pass means the mint
+   * capability is *present*.
    */
-  tone: 'verdict' | 'neutral';
+  tone: 'verdict' | 'inverted';
 }
 
 /**
@@ -138,13 +135,12 @@ export const CONTRACT_CHECKS: Readonly<
   },
   /**
    * Inverted versus its four neighbours: a pass means the capability is
-   * present. That inversion is why the row is `neutral` rather than why it is
-   * wrong — see `ContractCheck.tone`.
+   * present — see `ContractCheck.tone`.
    */
   [ContractCheckKey.IsMintable]: {
     passOn: ['IS_MINTABLE'],
     otherwise: 'fail',
-    tone: 'neutral',
+    tone: 'inverted',
   },
 };
 
@@ -517,6 +513,11 @@ export const resolveVerdict = (
 ): SecurityVerdict =>
   VERDICT_BY_RESULT_TYPE[securityData.resultType] ?? 'unscreened';
 
+export const getTopTenWalletHolders = (
+  holders: TokenSecurityFinancialStats['topHolders'] | undefined,
+): NonNullable<TokenSecurityFinancialStats['topHolders']> =>
+  (holders ?? []).filter((holder) => holder.label === 'wallet').slice(0, 10);
+
 /**
  * Sum of the top ten WALLET holders' share, capped because the API can
  * overshoot.
@@ -538,15 +539,14 @@ export const resolveVerdict = (
 export const sumTopTenPercentage = (
   financialStats: TokenSecurityFinancialStats | null | undefined,
 ): number | null => {
-  const walletHolders = financialStats?.topHolders?.filter(
-    (holder) => holder.label === 'wallet',
-  );
-  if (!walletHolders?.length) {
+  const walletHolders = getTopTenWalletHolders(financialStats?.topHolders);
+  if (!walletHolders.length) {
     return null;
   }
-  const total = walletHolders
-    .slice(0, 10)
-    .reduce((sum, holder) => sum + (holder.holdingPercentage ?? 0), 0);
+  const total = walletHolders.reduce(
+    (sum, holder) => sum + (holder.holdingPercentage ?? 0),
+    0,
+  );
   return Math.min(total, 100);
 };
 

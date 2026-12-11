@@ -1,15 +1,40 @@
-import React from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { View, Platform } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
+import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
 import { Box } from '@metamask/design-system-react-native';
-import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
 import AdvancedChart from '../../Charts/AdvancedChart/AdvancedChart';
-import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
+import {
+  ChartType,
+  type AvatarMarker,
+  type ChartLayoutSettledPayload,
+} from '../../Charts/AdvancedChart/AdvancedChart.types';
 import TimeRangeSelector from '../../Charts/AdvancedChart/TimeRangeSelector';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
-import LinePriceChart from '../PriceChart/PriceChart';
+import LinePriceChart, {
+  type PriceChartAvatarMarkers,
+} from '../PriceChart/PriceChart';
+import { useFollowingTokenCandleAvatarMarkers } from '../../Charts/socialMarkers';
+import {
+  buildMarkerTappedProperties,
+  type ChartSocialMarkersChartContext,
+} from '../../Charts/socialMarkers/analytics/chartSocialMarkersEvents';
+import { useChartSocialMarkersViewed } from '../../Charts/socialMarkers/analytics/useChartSocialMarkersViewed';
+import type { CandleAvatarMarkerEntry } from '../../Charts/socialMarkers/mapFollowingPositionsToCandleAvatarMarkers';
+import Routes from '../../../../constants/navigation/Routes';
+import type { AppNavigationProp } from '../../../../core/NavigationService/types';
+import { MetaMetricsEvents } from '../../../../core/Analytics';
+import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
+import { ImpactMoment, playImpact } from '../../../../util/haptics';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
-import { AMBIENT_NEGATIVE_COLOR } from '../../TokenDetails/components/abTestConfig';
 import type { TimePeriod } from '../../../../components/hooks/useTokenHistoricalPrices';
 import {
   LINE_CHART_TIME_RANGES,
@@ -17,8 +42,13 @@ import {
 } from './tokenOverviewChart.constants';
 import { usePriceChartContext } from './Price.context';
 
+const NO_MARKERS: AvatarMarker[] = [];
+
 export const PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID =
   'price-chart-indicator-bar-spacer';
+
+export const PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID =
+  'price-chart-basic-functionality-off';
 
 /** Interval selector in line mode, granularity selector in candle mode. */
 const IntervalBarRow = () => {
@@ -36,7 +66,7 @@ const IntervalBarRow = () => {
   return (
     <View style={styles.intervalBarContainer}>
       <View style={styles.timeRangeSelectorWrap}>
-        <Box twClassName="w-full">
+        <Box className="w-full">
           <IntervalBar
             intervals={isLineMode ? LINE_CHART_TIME_RANGES : undefined}
             selectedInterval={isLineMode ? timeRange : displayInterval}
@@ -75,12 +105,9 @@ const BottomChrome = ({
     handleMAPress,
     handleTimeRangeSelect,
     initialAmbientColor,
-    isInitialChartPending,
     isLineMode,
-    isLoading,
     isTechnicalIndicatorsEnabled,
     maLabel,
-    shouldShowTechnicalIndicators,
     showCandleEmptyState,
     styles,
     timeRange,
@@ -94,16 +121,16 @@ const BottomChrome = ({
     isTechnicalIndicatorsEnabled &&
     (isLineMode || showCandleEmptyState)
   ) {
-    return <Box twClassName="pb-4" />;
+    return <Box className="pb-4" />;
   }
 
   if (isLineMode) {
     if (isTechnicalIndicatorsEnabled) {
-      // Match the IndicatorBar / Skeleton height so switching modes doesn't shift buttons
+      // Match the IndicatorBar height so switching modes doesn't shift buttons
       return (
         <Box
           testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
-          twClassName="w-full mt-4 mb-6"
+          className="mb-6 mt-4 w-full"
           style={styles.indicatorBarSpacer}
         />
       );
@@ -112,7 +139,6 @@ const BottomChrome = ({
       <View style={styles.timeRangeContainer}>
         <View style={styles.timeRangeSelectorWrap}>
           <TimeRangeSelector
-            isChartLoading={isLoading}
             selected={timeRange}
             onSelect={handleLineTimeRangeSelect}
             chartType={chartType}
@@ -125,19 +151,19 @@ const BottomChrome = ({
   }
 
   if (showCandleEmptyState && isTechnicalIndicatorsEnabled) {
-    // Match the IndicatorBar / Skeleton height so switching modes doesn't shift buttons
+    // Match the IndicatorBar height so switching modes doesn't shift buttons
     return (
       <Box
         testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
-        twClassName="w-full mt-4 mb-6"
+        className="mb-6 mt-4 w-full"
         style={styles.indicatorBarSpacer}
       />
     );
   }
 
-  if (shouldShowTechnicalIndicators && chartType === ChartType.Candles) {
+  if (isTechnicalIndicatorsEnabled && chartType === ChartType.Candles) {
     return (
-      <Box twClassName={`w-full ${indicatorBarSpacing}`}>
+      <Box className={`w-full ${indicatorBarSpacing}`}>
         <IndicatorBar
           maLabel={maLabel}
           onMAPress={handleMAPress}
@@ -149,24 +175,11 @@ const BottomChrome = ({
     );
   }
 
-  if (
-    isTechnicalIndicatorsEnabled &&
-    chartType === ChartType.Candles &&
-    !shouldShowTechnicalIndicators
-  ) {
-    return (
-      <Box twClassName={`w-full px-4 ${indicatorBarSpacing}`}>
-        <Skeleton height={37} width="100%" />
-      </Box>
-    );
-  }
-
-  if (!shouldShowTechnicalIndicators && !isTechnicalIndicatorsEnabled) {
+  if (!isTechnicalIndicatorsEnabled) {
     return (
       <View style={styles.timeRangeContainer}>
         <View style={styles.timeRangeSelectorWrap}>
           <TimeRangeSelector
-            isChartLoading={isInitialChartPending}
             selected={timeRange}
             onSelect={handleTimeRangeSelect}
             chartType={chartType}
@@ -178,7 +191,7 @@ const BottomChrome = ({
     );
   }
 
-  return <Box twClassName="pb-4" />;
+  return <Box className="pb-4" />;
 };
 
 /**
@@ -202,12 +215,16 @@ export const PriceChartSection = ({
 }: PriceChartSectionProps) => {
   const {
     activeIndicators,
+    ambientErrorRed,
     ambientSuccessGreen,
+    assetChainId,
+    assetId,
     chartHeight,
     chartLoading,
     chartPresets,
     chartType,
     chartWebViewSessionKey,
+    displayInterval,
     distributedRealtimePrices,
     handleAdvancedChartError,
     handleAdvancedChartInitFailed,
@@ -221,7 +238,6 @@ export const PriceChartSection = ({
     hasInsufficientCoverage,
     indicatorsArray,
     initialAmbientColor,
-    isInitialChartPending,
     isLineMode,
     isLoading,
     isTechnicalIndicatorsEnabled,
@@ -230,17 +246,180 @@ export const PriceChartSection = ({
     ohlcvSeriesKey,
     priceDiff,
     realtimeBar,
-    selectedMAs,
-    shouldShowTechnicalIndicators,
     showCandleEmptyState,
     showChartIndicators,
     styles,
     theme,
     timeRange,
-    tokenDetailsLegendOverlay,
+    legendMode,
     visibleFromMs,
     visibleToMs,
   } = usePriceChartContext();
+
+  // Followed-trader avatar markers (ASSETS-4102), drawn on both the line and
+  // candlestick charts. Gated inside the hook on the Chart Social Markers flag
+  // + Social access.
+  const {
+    markers: avatarMarkers,
+    avatars: avatarImages,
+    byId: avatarMarkerLookup,
+    isLoading: areAvatarMarkersLoading,
+    hasLoadedMarkers,
+  } = useFollowingTokenCandleAvatarMarkers(assetId);
+
+  const isBasicFunctionalityEnabled = useSelector(
+    selectBasicFunctionalityEnabled,
+  );
+
+  // Chart mode + active timeframe selector, as Chart Interacted sends them:
+  // candles with the interval bar report the candle interval, every other
+  // chart the time range.
+  const markerChartContext = useMemo<ChartSocialMarkersChartContext>(
+    () =>
+      isLineMode
+        ? { chart_type: 'line', chart_timeframe: timeRange }
+        : isTechnicalIndicatorsEnabled
+          ? {
+              chart_type: 'candlestick',
+              chart_granularity: displayInterval.toLowerCase(),
+            }
+          : { chart_type: 'candlestick', chart_timeframe: timeRange },
+    [isLineMode, isTechnicalIndicatorsEnabled, timeRange, displayInterval],
+  );
+
+  // Candles: the bars on screen when the chart first lays out a series.
+  // The WebView sends them with CHART_LAYOUT_SETTLED (load and full data
+  // loads, never pan or zoom). Only the first one per series is kept: loading
+  // older bars on scroll-back also resends the data and settles again.
+  const [settledRange, setSettledRange] = useState<{
+    seriesKey: string;
+    range: ChartLayoutSettledPayload;
+  } | null>(null);
+  const seriesKeyRef = useRef(ohlcvSeriesKey);
+  seriesKeyRef.current = ohlcvSeriesKey;
+  const chartLoadingRef = useRef(chartLoading);
+  chartLoadingRef.current = chartLoading;
+  const handleLayoutSettled = useCallback(
+    (payload: ChartLayoutSettledPayload) => {
+      handleAdvancedChartLayoutSettled();
+      const seriesKey = seriesKeyRef.current;
+      // A settle while the next series loads still shows the previous one.
+      if (chartLoadingRef.current) return;
+      setSettledRange((prev) =>
+        prev?.seriesKey === seriesKey ? prev : { seriesKey, range: payload },
+      );
+    },
+    [handleAdvancedChartLayoutSettled],
+  );
+  const candleSettledRange =
+    settledRange?.seriesKey === ohlcvSeriesKey ? settledRange.range : undefined;
+
+  // Chart Social Markers Viewed: trades in the chart's load window vs every
+  // trade returned, once per chart type + timeframe (sent with 0 too).
+  // Scroll-back and zoom are not tracked.
+  // Line: the selected range ending now (PriceChart's x-domain).
+  // Candles: the bars on screen at first layout (above), which already
+  // reflect an anchored window when one is set. If TradingView can't report
+  // them, every loaded bar. An empty candle state shows no markers.
+  const isChartReady = isLineMode
+    ? !isLoading
+    : showCandleEmptyState ||
+      (!chartLoading && ohlcvData.length > 0 && Boolean(candleSettledRange));
+  const isMarkersViewReady = Boolean(isChartReady) && !areAvatarMarkersLoading;
+  const lineRangeMs =
+    TIME_PERIOD_MS[timeRange.toLowerCase() as TimePeriod] ?? undefined;
+  const firstBarTime = ohlcvData[0]?.time;
+  const markersViewWindow = useMemo(() => {
+    if (!isMarkersViewReady) return {};
+    if (isLineMode) {
+      return lineRangeMs === undefined
+        ? {}
+        : { fromMs: Date.now() - lineRangeMs };
+    }
+    return {
+      fromMs: candleSettledRange?.visibleFromMs ?? firstBarTime,
+      toMs: candleSettledRange?.visibleToMs,
+    };
+  }, [
+    isMarkersViewReady,
+    isLineMode,
+    lineRangeMs,
+    candleSettledRange,
+    firstBarTime,
+  ]);
+
+  // Token keys so the chart events join to Token Details Opened by token:
+  // Viewed can be sent before Token Details Opened.
+  const markerTokenContext = useMemo(
+    () => ({ chain_id: assetChainId, caip19: assetId }),
+    [assetChainId, assetId],
+  );
+  useChartSocialMarkersViewed({
+    markers: !isLineMode && showCandleEmptyState ? NO_MARKERS : avatarMarkers,
+    totalMarkerCount: avatarMarkers.length,
+    hasLoadedMarkers,
+    isReady: isMarkersViewReady,
+    timeWindow: markersViewWindow,
+    context: markerChartContext,
+    token: markerTokenContext,
+  });
+
+  // A marker tap sends the ids of every trade on that candle. Open the markers
+  // sheet listing them. The hook only yields markers when that route is
+  // registered (same gate: selectIsChartSocialMarkersAvailable).
+  const navigation = useNavigation<AppNavigationProp>();
+  const analytics = useAnalytics();
+  const handleAvatarMarkerPress = useCallback(
+    (ids: string[]) => {
+      const entries = ids
+        .map((id) => avatarMarkerLookup[id])
+        .filter((entry): entry is CandleAvatarMarkerEntry => Boolean(entry));
+      if (!entries.length) return;
+      playImpact(ImpactMoment.SecondaryCTA).catch(() => undefined);
+      analytics.trackEvent(
+        analytics
+          .createEventBuilder(MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED)
+          .addProperties(
+            buildMarkerTappedProperties(
+              entries,
+              avatarMarkers,
+              markerChartContext,
+              markerTokenContext,
+            ),
+          )
+          .build(),
+      );
+      navigation.navigate(Routes.SOCIAL.CHART_MARKERS_SHEET, { entries });
+    },
+    [
+      avatarMarkerLookup,
+      avatarMarkers,
+      markerChartContext,
+      markerTokenContext,
+      navigation,
+      analytics,
+    ],
+  );
+
+  const lineAvatarMarkers = useMemo<PriceChartAvatarMarkers | undefined>(
+    () =>
+      avatarMarkers.length
+        ? {
+            markers: avatarMarkers,
+            avatars: avatarImages,
+            successColor: ambientSuccessGreen,
+            errorColor: ambientErrorRed,
+            onPress: handleAvatarMarkerPress,
+          }
+        : undefined,
+    [
+      avatarMarkers,
+      avatarImages,
+      ambientSuccessGreen,
+      ambientErrorRed,
+      handleAvatarMarkerPress,
+    ],
+  );
 
   // The interval bar above the chart already adds 8px of bottom padding.
   let chartMarginTop = 'mt-3 ';
@@ -252,32 +431,33 @@ export const PriceChartSection = ({
     ? chartType === ChartType.Candles && activeIndicators.has('Volume')
     : chartType === ChartType.Candles;
 
+  // With Basic Functionality off, remote flags read as unset and the chart
+  // would fall back to its pre-indicators layout. Show the empty state instead
+  // of the chart and its controls.
+  if (!isBasicFunctionalityEnabled) {
+    return (
+      <Box
+        testID={PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID}
+        className={`${chartMarginTop}mb-4 w-full`}
+        style={{ height: chartHeight }}
+      >
+        <NoDataOverlay
+          chartHeight={chartHeight}
+          chartPlaceholderFill={theme.colors.border.muted}
+        />
+      </Box>
+    );
+  }
+
   return (
     <>
-      {/* ── Skeleton bar (flag ON, candle mode only) ───────────────────── */}
-      {isTechnicalIndicatorsEnabled &&
-        !isLineMode &&
-        !showCandleEmptyState &&
-        isInitialChartPending && (
-          <View style={styles.intervalBarContainer}>
-            <View style={styles.timeRangeSelectorWrap}>
-              <Box twClassName="w-full px-4">
-                <Skeleton height={29} width="100%" />
-              </Box>
-            </View>
-          </View>
-        )}
-
-      {/* ── IntervalBar (flag ON) ──────────────────────────────────────── */}
-      {isTechnicalIndicatorsEnabled &&
-        (isLineMode ||
-          shouldShowTechnicalIndicators ||
-          showCandleEmptyState) && <IntervalBarRow />}
+      {/* ── IntervalBar (flag ON). Stays visible while the chart skeleton shows. */}
+      {isTechnicalIndicatorsEnabled && <IntervalBarRow />}
 
       {/* ── Chart area ─────────────────────────────────────────────────── */}
       {isLineMode && (
         <Box
-          twClassName={`${chartMarginTop}w-full overflow-hidden`}
+          className={`${chartMarginTop}w-full overflow-hidden`}
           style={{ height: chartHeight }}
         >
           <LinePriceChart
@@ -290,6 +470,7 @@ export const PriceChartSection = ({
             timePeriodMs={
               TIME_PERIOD_MS[timeRange.toLowerCase() as TimePeriod] ?? undefined
             }
+            avatarMarkers={lineAvatarMarkers}
           />
         </Box>
       )}
@@ -297,7 +478,7 @@ export const PriceChartSection = ({
       {/* ── Candle empty state (no OHLCV data / chart error / init failed) ── */}
       {showCandleEmptyState && (
         <Box
-          twClassName={`${chartMarginTop}w-full`}
+          className={`${chartMarginTop}w-full`}
           style={{ height: chartHeight }}
         >
           <NoDataOverlay
@@ -309,7 +490,7 @@ export const PriceChartSection = ({
 
       {/* Keep AdvancedChart mounted but hidden in line mode or candle empty state */}
       <Box
-        twClassName={`${chartMarginTop}w-full`}
+        className={`${chartMarginTop}w-full`}
         style={
           isLineMode || showCandleEmptyState
             ? styles.hiddenChartContainer
@@ -334,8 +515,12 @@ export const PriceChartSection = ({
             showVolume={showVolume}
             volumeOverlay
             chartType={chartType}
+            // Passed in line mode too: the hidden chart keeps its faces laid
+            // out, so switching back to candles doesn't rebuild them mid-layout.
+            avatarMarkers={avatarMarkers}
+            avatarImages={avatarImages}
+            onAvatarMarkerPress={handleAvatarMarkerPress}
             indicators={showChartIndicators ? indicatorsArray : []}
-            selectedMAs={showChartIndicators ? selectedMAs : []}
             subPaneHeightRatio={chartPresets.subPaneHeightRatio}
             useSubscriptPriceFormat={chartPresets.useSubscriptPriceFormat}
             isLoading={
@@ -343,6 +528,7 @@ export const PriceChartSection = ({
                 ? !hasChartBeenRevealed && chartLoading
                 : chartLoading
             }
+            skeletonVariant="candles"
             ohlcvPagination={ohlcvPagination}
             visibleFromMs={visibleFromMs}
             visibleToMs={visibleToMs}
@@ -350,21 +536,13 @@ export const PriceChartSection = ({
             onChartInteracted={handleChartInteracted}
             onChartTradingViewClicked={handleChartTradingViewClicked}
             onSkeletonHidden={handleAdvancedChartSkeletonHidden}
-            onChartLayoutSettled={
-              isTechnicalIndicatorsEnabled
-                ? handleAdvancedChartLayoutSettled
-                : undefined
-            }
+            onChartLayoutSettled={handleLayoutSettled}
             onError={handleAdvancedChartError}
             onInitFailed={handleAdvancedChartInitFailed}
             lineColorOverride={initialAmbientColor}
-            successColorOverride={
-              initialAmbientColor ? ambientSuccessGreen : undefined
-            }
-            errorColorOverride={
-              initialAmbientColor ? AMBIENT_NEGATIVE_COLOR : undefined
-            }
-            legendOverlay={tokenDetailsLegendOverlay}
+            successColorOverride={ambientSuccessGreen}
+            errorColorOverride={ambientErrorRed}
+            legendMode={legendMode}
           />
         </View>
       </Box>

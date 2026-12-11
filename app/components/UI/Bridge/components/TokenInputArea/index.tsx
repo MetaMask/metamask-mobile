@@ -20,6 +20,7 @@ import { useStyles } from '../../../../../component-library/hooks';
 import { colors as importedColors } from '../../../../../styles/common';
 import { Box } from '../../../Box/Box';
 import Text, {
+  getFontFamily,
   TextColor,
   TextVariant,
 } from '../../../../../component-library/components/Texts/Text';
@@ -53,7 +54,6 @@ import {
   isNativeAddress,
   UnifiedSwapBridgeEventName,
 } from '@metamask/bridge-controller';
-import { Theme } from '../../../../../util/theme/models';
 import { useSwapsFeatureId } from '../../hooks/useSwapsFeatureId';
 import { useTokenAddress } from '../../hooks/useTokenAddress';
 import { useShouldRenderMaxOption } from '../../hooks/useShouldRenderMaxOption';
@@ -66,27 +66,39 @@ import { hasMissingTokenFiatRate } from '../../utils/hasMissingTokenFiatRate';
 import { formatSecondaryTokenAmount } from '../../utils/sourceAmountInputMode';
 import { normalizeTokenAddress } from '../../utils/tokenUtils';
 import Engine from '../../../../../core/Engine';
+import DottedUnderline from '../../../DottedUnderline';
+import { useTheme } from '../../../../../util/theme';
 
 export const MAX_INPUT_LENGTH = 36;
 
 const createStyles = ({
   vars,
-  theme,
 }: {
-  vars: { fontSize: number; hidden: boolean };
-  theme: Theme;
+  vars: { fontSize: number; hidden: boolean; hideAmount: boolean };
 }) =>
   StyleSheet.create({
-    content: {
-      paddingVertical: 0,
-    },
     row: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
+      padding: 0,
+      gap: 8,
+    },
+    columnLeft: {
+      flexDirection: 'column',
+      justifyContent: 'space-around',
+      gap: 4,
+      flex: 1,
+      height: vars.hideAmount ? undefined : 82,
+    },
+    columnRight: {
+      flexDirection: 'column',
+      justifyContent: 'space-around',
+      alignItems: 'flex-end',
+      gap: 4,
+      height: vars.hideAmount ? undefined : 82,
     },
     amountContainer: {
-      flex: 1,
+      height: 48,
     },
     amountInputWrapper: {
       flexDirection: 'row',
@@ -99,6 +111,7 @@ const createStyles = ({
       lineHeight: vars.fontSize * 1.25,
       height: vars.fontSize * 1.25,
       fontSize: vars.fontSize,
+      fontFamily: getFontFamily(TextVariant.BodyMD, '500'),
       paddingVertical: Platform.OS === 'ios' ? 2 : 1,
       backgroundColor: importedColors.transparent,
       flex: 1,
@@ -108,6 +121,7 @@ const createStyles = ({
       lineHeight: vars.fontSize * 1.25,
       height: vars.fontSize * 1.25,
       fontSize: vars.fontSize,
+      fontFamily: getFontFamily(TextVariant.BodyMD, '500'),
       paddingVertical: Platform.OS === 'ios' ? 2 : 1,
       transform: [{ translateY: -vars.fontSize * 0.08 }],
       ...(Platform.OS === 'android' && {
@@ -120,22 +134,7 @@ const createStyles = ({
     secondaryValueContainer: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 1,
-      alignSelf: 'flex-start',
-      paddingVertical: 4,
-      paddingHorizontal: 4,
-    },
-    destinationGasFeeLabel: {
-      backgroundColor: theme.colors.info.muted,
-      borderRadius: 6,
-      paddingHorizontal: 6,
-      marginLeft: 4,
-    },
-    currencyContainer: {
-      flex: 1,
-    },
-    maxButton: {
-      color: theme.colors.text.default,
+      gap: 4,
     },
     hidden: {
       opacity: vars.hidden ? 0 : 1,
@@ -167,6 +166,7 @@ interface TokenInputAreaProps {
   amount?: string;
   token?: BridgeToken;
   tokenBalance?: string;
+  tokenBalanceFiat?: string;
   networkImageSource?: ImageSourcePropType;
   networkName?: string;
   testID?: string;
@@ -185,6 +185,7 @@ interface TokenInputAreaProps {
   isQuoteSponsored?: boolean;
   inputPrefix?: string;
   secondaryValue?: string | null;
+  tokenFiatRate?: number;
   balanceCheckAmount?: string;
   onAmountTypeTogglePress?: () => void;
   amountTypeToggleTestID?: string;
@@ -208,7 +209,6 @@ interface TokenInputAreaProps {
    * Test ID for the `amountReplacementLabel` text.
    */
   amountReplacementLabelTestID?: string;
-  destinationGasFeeLabel?: string;
 }
 
 export const TokenInputArea = forwardRef<
@@ -220,6 +220,7 @@ export const TokenInputArea = forwardRef<
       amount,
       token,
       tokenBalance,
+      tokenBalanceFiat,
       networkImageSource,
       networkName,
       testID,
@@ -238,6 +239,7 @@ export const TokenInputArea = forwardRef<
       isQuoteSponsored = false,
       inputPrefix,
       secondaryValue,
+      tokenFiatRate: tokenFiatRateOverride,
       balanceCheckAmount,
       onAmountTypeTogglePress,
       amountTypeToggleTestID,
@@ -246,7 +248,6 @@ export const TokenInputArea = forwardRef<
       hideAmount = false,
       amountReplacementLabel,
       amountReplacementLabelTestID,
-      destinationGasFeeLabel,
     },
     ref,
   ) => {
@@ -312,8 +313,13 @@ export const TokenInputArea = forwardRef<
       latestAtomicBalance,
     });
 
-    const defaultCurrencyValue = useDisplayCurrencyValue(tokenAmount, token);
-    const tokenFiatRate = useTokenFiatRate(token);
+    const defaultCurrencyValue = useDisplayCurrencyValue(
+      tokenAmount,
+      token,
+      tokenFiatRateOverride,
+    );
+    const polledTokenFiatRate = useTokenFiatRate(token);
+    const tokenFiatRate = tokenFiatRateOverride ?? polledTokenFiatRate;
     // Without a rate the currency value is formatted as a bare "$0.00", which
     // reads as the token being worthless rather than unpriced.
     const shouldHideFiatValue =
@@ -351,16 +357,21 @@ export const TokenInputArea = forwardRef<
       tokenBalance,
       token,
     );
+    const { colors } = useTheme();
 
     const tokenAddress = useTokenAddress(token);
 
     const isNativeAsset = isNativeAddress(tokenAddress);
 
-    const shouldShowMaxButton = useShouldRenderMaxOption(
+    const shouldShowMaxOption = useShouldRenderMaxOption(
       token,
       tokenBalance,
       isQuoteSponsored,
     );
+    const shouldShowMaxButton =
+      shouldShowMaxOption &&
+      tokenType === TokenInputAreaType.Source &&
+      onMaxPress;
 
     const formattedAddress =
       tokenAddress && !isNativeAsset ? formatAddress(tokenAddress) : undefined;
@@ -376,10 +387,16 @@ export const TokenInputArea = forwardRef<
       [token],
     );
 
+    const sourceAssetSubtitle = token?.isMoneyToken
+      ? tokenBalanceFiat
+      : formattedBalance;
+    const destAssetSubtitle = token?.isMoneyToken
+      ? undefined
+      : formattedAddress;
     const subtitle =
       tokenType === TokenInputAreaType.Source
-        ? formattedBalance
-        : formattedAddress;
+        ? sourceAssetSubtitle
+        : destAssetSubtitle;
 
     const primaryAmountDisplayValue = useMemo(() => {
       if (shouldShowFiatAmountAsPrimary) {
@@ -406,7 +423,11 @@ export const TokenInputArea = forwardRef<
     const { fontSize, onContainerLayout } = useAutoSizingFont({
       text: `${inputPrefix ?? ''}${primaryAmountDisplayValue || '0'}`,
     });
-    const { styles } = useStyles(createStyles, { fontSize, hidden: !subtitle });
+    const { styles } = useStyles(createStyles, {
+      fontSize,
+      hidden: !subtitle,
+      hideAmount,
+    });
 
     let tokenButtonText = 'bridge.swap_to';
     if (isSourceToken) {
@@ -415,27 +436,31 @@ export const TokenInputArea = forwardRef<
 
     return (
       <Box style={style}>
-        <Box style={styles.content} gap={2}>
-          <Box style={styles.row}>
+        <Box style={styles.row}>
+          <Box style={styles.columnLeft}>
             <Box
               style={styles.amountContainer}
               onLayout={hideAmount ? undefined : onContainerLayout}
             >
-              {hideAmount ? (
-                <Text
-                  variant={TextVariant.BodySMMedium}
-                  color={TextColor.Alternative}
-                  testID={amountReplacementLabelTestID}
-                >
-                  {amountReplacementLabel}
-                </Text>
-              ) : isLoading ? (
-                <Skeleton width="50%" height="80%" style={styles.input} />
-              ) : (
+              {hideAmount && (
                 <Box style={styles.amountInputWrapper}>
-                  {inputPrefix ? (
+                  <Text
+                    variant={TextVariant.BodySMMedium}
+                    color={TextColor.Alternative}
+                    testID={amountReplacementLabelTestID}
+                  >
+                    {amountReplacementLabel}
+                  </Text>
+                </Box>
+              )}
+              {!hideAmount && isLoading && (
+                <Skeleton width="50%" height="80%" style={styles.input} />
+              )}
+              {!hideAmount && !isLoading && (
+                <Box style={styles.amountInputWrapper}>
+                  {inputPrefix && (
                     <Text style={styles.inputPrefix}>{inputPrefix}</Text>
-                  ) : null}
+                  )}
                   <Input
                     ref={inputRef}
                     value={primaryAmountDisplayValue}
@@ -477,6 +502,53 @@ export const TokenInputArea = forwardRef<
                 </Box>
               )}
             </Box>
+            {!token?.isMoneyToken && !hideAmount && isLoading && (
+              <Skeleton width={80} height={24} />
+            )}
+            {!token?.isMoneyToken && !hideAmount && !isLoading && (
+              <TouchableOpacity
+                style={styles.secondaryValueContainer}
+                onPress={onAmountTypeTogglePress}
+                disabled={!onAmountTypeTogglePress}
+                testID={
+                  onAmountTypeTogglePress ? amountTypeToggleTestID : undefined
+                }
+              >
+                {shouldShowSecondaryAmount && (
+                  <Text
+                    color={TextColor.Alternative}
+                    variant={TextVariant.BodySMMedium}
+                    numberOfLines={1}
+                  >
+                    {secondaryAmountDisplayValue}
+                  </Text>
+                )}
+                {onAmountTypeTogglePress && (
+                  <Icon
+                    name={IconName.SwapVertical}
+                    size={IconSize.Sm}
+                    color={IconColor.Alternative}
+                  />
+                )}
+              </TouchableOpacity>
+            )}
+            {token?.isMoneyToken && shouldShowSecondaryAmount && (
+              <Box style={styles.secondaryValueContainer}>
+                <DottedUnderline
+                  color={colors.success.default}
+                  testID="subtitle-underline"
+                >
+                  <Text
+                    color={colors.success.default}
+                    variant={TextVariant.BodySMMedium}
+                  >
+                    {secondaryAmountDisplayValue}
+                  </Text>
+                </DottedUnderline>
+              </Box>
+            )}
+          </Box>
+          <Box style={styles.columnRight}>
             {token ? (
               <TokenButton
                 symbol={token?.symbol}
@@ -486,6 +558,7 @@ export const TokenInputArea = forwardRef<
                 testID={testID}
                 onPress={handleTokenButtonPress}
                 securityBadgeAssetId={tokenSecurityBadgeAssetId}
+                isMoneyToken={token?.isMoneyToken}
               />
             ) : (
               <Button
@@ -496,92 +569,40 @@ export const TokenInputArea = forwardRef<
                 {strings(tokenButtonText)}
               </Button>
             )}
+            {!hideAmount && (subtitle || shouldShowMaxButton || onMaxPress) && (
+              <Box
+                flexDirection={
+                  shouldShowMaxButton && tokenBalance
+                    ? FlexDirection.Row
+                    : FlexDirection.Column
+                }
+                gap={4}
+                style={styles.hidden}
+              >
+                <Text
+                  color={
+                    isInsufficientBalance &&
+                    tokenType === TokenInputAreaType.Source
+                      ? TextColor.Error
+                      : TextColor.Alternative
+                  }
+                  variant={TextVariant.BodySMMedium}
+                >
+                  {subtitle}
+                </Text>
+                {shouldShowMaxButton && (
+                  <OldButton
+                    variant={OldButtonVariants.Link}
+                    label={strings('bridge.max')}
+                    onPress={onMaxPress}
+                    disabled={!subtitle}
+                    testID="token-input-area-max-button"
+                    labelTextVariant={TextVariant.BodySMMedium}
+                  />
+                )}
+              </Box>
+            )}
           </Box>
-          {hideAmount ? null : (
-            <Box style={styles.row}>
-              {isLoading ? (
-                <Skeleton width={80} height={24} />
-              ) : (
-                <>
-                  <Box style={styles.currencyContainer}>
-                    <TouchableOpacity
-                      style={styles.secondaryValueContainer}
-                      onPress={onAmountTypeTogglePress}
-                      disabled={!onAmountTypeTogglePress}
-                      testID={
-                        onAmountTypeTogglePress
-                          ? amountTypeToggleTestID
-                          : undefined
-                      }
-                    >
-                      {shouldShowSecondaryAmount ? (
-                        <>
-                          <Text color={TextColor.Alternative}>
-                            {secondaryAmountDisplayValue}
-                          </Text>
-                          {tokenType === TokenInputAreaType.Destination &&
-                          destinationGasFeeLabel ? (
-                            <Box
-                              style={styles.destinationGasFeeLabel}
-                              testID="destination-gas-fee-label"
-                            >
-                              <Text
-                                variant={TextVariant.BodyXS}
-                                color={TextColor.Primary}
-                              >
-                                {destinationGasFeeLabel}
-                              </Text>
-                            </Box>
-                          ) : null}
-                        </>
-                      ) : null}
-                      {onAmountTypeTogglePress ? (
-                        <Icon
-                          name={IconName.SwapVertical}
-                          size={IconSize.Sm}
-                          color={IconColor.Alternative}
-                        />
-                      ) : null}
-                    </TouchableOpacity>
-                  </Box>
-                  <Box
-                    flexDirection={
-                      tokenType === TokenInputAreaType.Source &&
-                      onMaxPress &&
-                      shouldShowMaxButton
-                        ? FlexDirection.Row
-                        : FlexDirection.Column
-                    }
-                    gap={4}
-                    style={styles.hidden}
-                  >
-                    <Text
-                      color={
-                        isInsufficientBalance &&
-                        tokenType === TokenInputAreaType.Source
-                          ? TextColor.Error
-                          : TextColor.Alternative
-                      }
-                    >
-                      {subtitle}
-                    </Text>
-                    {tokenType === TokenInputAreaType.Source &&
-                      tokenBalance &&
-                      onMaxPress &&
-                      shouldShowMaxButton && (
-                        <OldButton
-                          variant={OldButtonVariants.Link}
-                          label={strings('bridge.max')}
-                          onPress={onMaxPress}
-                          disabled={!subtitle}
-                          testID="token-input-area-max-button"
-                        />
-                      )}
-                  </Box>
-                </>
-              )}
-            </Box>
-          )}
         </Box>
       </Box>
     );

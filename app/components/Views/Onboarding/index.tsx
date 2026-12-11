@@ -14,14 +14,12 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { FullWindowOverlay } from 'react-native-screens';
 import { captureException } from '@sentry/react-native';
 import { colors as importedColors } from '../../../styles/common';
 import { strings } from '../../../../locales/i18n';
 import { useSelector, useDispatch } from 'react-redux';
 import FadeOutOverlay from '../../UI/FadeOutOverlay';
 import Device from '../../../util/device';
-import BaseNotification from '../../../component-library/components-temp/BaseNotification';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { loadingSet, loadingUnset } from '../../../actions/user';
 import {
@@ -93,6 +91,7 @@ import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { createLoginHandler } from '../../../core/OAuthService/OAuthLoginHandlers';
 import {
   isPreOAuthSocialLoginFailure,
+  isUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from '../../../core/OAuthService/socialLoginAnalytics';
@@ -100,6 +99,7 @@ import {
   detectOAuthProcessRestart,
   finalizeOAuthLifecycle,
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   getOAuthLifecycleAuthConnection,
   OAUTH_RESUME_OUTCOME,
   recordOAuthBackgrounded,
@@ -138,6 +138,8 @@ import {
   BoxAlignItems,
   BoxJustifyContent,
   ButtonSize,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -233,11 +235,6 @@ const scheduleIdleTask = (task: () => void): void => {
 };
 
 const styles = StyleSheet.create({
-  androidNotificationOverlay: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 999,
-    elevation: 999,
-  },
   loaderOverlay: {
     ...StyleSheet.absoluteFill,
     zIndex: 1000,
@@ -278,6 +275,10 @@ const Onboarding = () => {
   const [sheetMode, setSheetMode] = useState<'create' | 'import' | null>(null);
   const [sheetSocialProvider, setSheetSocialProvider] =
     useState<AuthConnection | null>(null);
+  const closeOnboardingSheet = useCallback(() => {
+    setSheetMode(null);
+    setSheetSocialProvider(null);
+  }, []);
   const beginSocialLoginLoading = useCallback(
     (provider: AuthConnection) => {
       if (activeSocialLoginSurfaceRef.current === 'sheet') {
@@ -334,9 +335,6 @@ const Onboarding = () => {
 
   const [onboardingContentReady, setOnboardingContentReady] =
     useState(hasTestOverrides);
-
-  const [onboardingNotificationVisible, setOnboardingNotificationVisible] =
-    useState(false);
 
   useOnboardingLoadingStallTracker({
     isLoading: loading || sheetSocialProvider !== null,
@@ -418,9 +416,26 @@ const Onboarding = () => {
   }, []);
 
   const showNotification = useCallback((): void => {
-    setOnboardingNotificationVisible(true);
+    const notificationData = route?.params?.showErrorReportSentToast
+      ? {
+          title: strings('wallet_creation_error.error_report_sent_title'),
+          description: strings(
+            'wallet_creation_error.error_report_sent_description',
+          ),
+        }
+      : {
+          title: strings('onboarding.success'),
+          description: strings('onboarding.your_wallet'),
+        };
+
+    toast({
+      ...notificationData,
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
     disableBackPress();
-  }, [disableBackPress]);
+  }, [disableBackPress, route?.params?.showErrorReportSentToast]);
 
   const updateNavBar = useCallback((): void => {
     navigation.setOptions({
@@ -525,6 +540,7 @@ const Onboarding = () => {
   );
 
   const onPressCreate = useCallback(async (): Promise<void> => {
+    closeOnboardingSheet();
     if (SEEDLESS_ONBOARDING_ENABLED) {
       OAuthLoginService.resetOauthState();
     }
@@ -564,6 +580,7 @@ const Onboarding = () => {
 
     void handleExistingUser(action);
   }, [
+    closeOnboardingSheet,
     metrics,
     navigation,
     track,
@@ -573,6 +590,7 @@ const Onboarding = () => {
   ]);
 
   const onPressImport = useCallback(async (): Promise<void> => {
+    closeOnboardingSheet();
     if (SEEDLESS_ONBOARDING_ENABLED) {
       OAuthLoginService.resetOauthState();
     }
@@ -613,6 +631,7 @@ const Onboarding = () => {
     };
     void handleExistingUser(action);
   }, [
+    closeOnboardingSheet,
     metrics,
     navigation,
     track,
@@ -643,6 +662,7 @@ const Onboarding = () => {
 
       const backgroundProperties = {
         ...getOAuthBackgroundAnalyticsProperties(),
+        ...getOAuthBrowserFallbackAnalyticsProperties(),
         resume_outcome: OAUTH_RESUME_OUTCOME.SUCCESS,
       };
       finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.SUCCESS).catch((error) => {
@@ -662,6 +682,8 @@ const Onboarding = () => {
       // Each destination below ends it via useNavigationPerformance.
       startOnboardingCtaNavigation(getSocialCtaId(provider));
 
+      // Create + existing always shows AccountAlreadyExists. Unlock wallet there
+      // navigates to OAuth rehydration, where highest enrolled MFA may start.
       if (createWallet) {
         if (result.existingUser) {
           navigation.navigate('AccountAlreadyExists', {
@@ -790,77 +812,24 @@ const Onboarding = () => {
             Platform.OS === 'android' &&
             socialConnectionType === 'google')
         ) {
-          // For Android Google, try browser fallback instead of showing error.
-          // Note: We intentionally call handleOAuthLoginError (not handleLoginError) in the
-          // fallback catch block to prevent nested fallback attempts. The browser-based
-          // fallback handler won't throw ACM-specific errors, but this pattern ensures
-          // we don't accidentally create infinite fallback loops if the code is refactored.
+          // The identifier-login provider already retried Android Google in the
+          // browser (social-identifier-auth-provider), so reaching here means
+          // that retry failed. Report it; do not start another native + browser
+          // round.
           if (
             shouldAttemptAndroidGoogleBrowserFallback(
               error,
               socialConnectionType,
             )
           ) {
-            try {
-              beginSocialLoginLoading(AuthConnection.Google);
-              const fallbackHandler = createLoginHandler(
-                Platform.OS,
-                AuthConnection.Google,
-                true, // Use browser fallback
-                undefined,
-              );
-              const result = await OAuthLoginService.handleOAuthLogin(
-                fallbackHandler,
-                !createWallet,
-                // Nest the retry's auth spans under the still-open social-login attempt.
-                socialLoginTraceCtx.current,
-              );
-              handlePostSocialLogin(
-                result as OAuthLoginResult,
-                createWallet,
-                socialConnectionType,
-              );
-
-              endSocialLoginLoading({ delayMs: 1000 });
-              return;
-            } catch (fallbackError) {
-              endSocialLoginLoading();
-              finalizeOAuthLifecycle(
-                getOAuthResumeOutcomeForLoginError(fallbackError),
-              ).catch((finalizeError) => {
-                Logger.error(
-                  finalizeError as Error,
-                  'Failed to finalize OAuth lifecycle after browser fallback error',
-                );
-              });
-              if (
-                fallbackError instanceof OAuthError &&
-                (fallbackError.code === OAuthErrorType.UserCancelled ||
-                  fallbackError.code === OAuthErrorType.UserDismissed)
-              ) {
-                endSocialLoginAttemptTrace(false, 'user_cancelled');
-                return;
-              }
-              // Handle both OAuthError and unexpected errors from browser fallback
-              if (fallbackError instanceof OAuthError) {
-                handleOAuthLoginError(
-                  fallbackError,
-                  socialConnectionType,
-                  true,
-                );
-              } else {
-                // Wrap unexpected errors as OAuthError to ensure they're properly handled
-                const wrappedError = new OAuthError(
-                  fallbackError instanceof Error
-                    ? fallbackError.message
-                    : 'Browser fallback failed with unknown error',
-                  OAuthErrorType.UnknownError,
-                );
-                handleOAuthLoginError(wrappedError, socialConnectionType, true);
-              }
-              endSocialLoginAttemptTrace(false, 'social_login_failed');
-              return;
-            }
+            handleOAuthLoginError(error, socialConnectionType, true);
+          }
+          endSocialLoginAttemptTrace(false, 'social_login_failed');
+          return;
+        }
+        if (isUnexpectedEmptySocialLoginResult(error)) {
+          if (metrics.isEnabled()) {
+            handleOAuthLoginError(error, socialConnectionType, false);
           }
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
@@ -934,14 +903,7 @@ const Onboarding = () => {
         },
       });
     },
-    [
-      navigation,
-      handleOAuthLoginError,
-      beginSocialLoginLoading,
-      endSocialLoginLoading,
-      handlePostSocialLogin,
-      endSocialLoginAttemptTrace,
-    ],
+    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace, metrics],
   );
 
   const onPressContinueWithSocialLogin = useCallback(
@@ -1186,16 +1148,14 @@ const Onboarding = () => {
             }
           } catch (error) {
             endSocialLoginLoading();
-            if (!shouldAttemptAndroidGoogleBrowserFallback(error, provider)) {
-              finalizeOAuthLifecycle(
-                getOAuthResumeOutcomeForLoginError(error),
-              ).catch((finalizeError) => {
-                Logger.error(
-                  finalizeError as Error,
-                  'Failed to finalize OAuth lifecycle after login error',
-                );
-              });
-            }
+            finalizeOAuthLifecycle(
+              getOAuthResumeOutcomeForLoginError(error),
+            ).catch((finalizeError) => {
+              Logger.error(
+                finalizeError as Error,
+                'Failed to finalize OAuth lifecycle after login error',
+              );
+            });
             await handleLoginError(error as Error, provider, createWallet);
           }
         } catch (error) {
@@ -1278,11 +1238,6 @@ const Onboarding = () => {
     [onPressContinueWithTelegram],
   );
 
-  const closeOnboardingSheet = useCallback(() => {
-    setSheetMode(null);
-    setSheetSocialProvider(null);
-  }, []);
-
   useEffect(() => {
     if (Platform.OS !== 'android' || sheetMode === null) {
       return undefined;
@@ -1306,6 +1261,11 @@ const Onboarding = () => {
 
     return () => subscription.remove();
   }, [navigation, sheetMode]);
+
+  const onPressImportFromExtension = useCallback(() => {
+    closeOnboardingSheet();
+    navigation.navigate(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET);
+  }, [closeOnboardingSheet, navigation]);
 
   const handleCtaActions = useCallback(
     async (actionType: string): Promise<void> => {
@@ -1338,7 +1298,7 @@ const Onboarding = () => {
       <Box
         justifyContent={BoxJustifyContent.Between}
         alignItems={BoxAlignItems.Center}
-        twClassName={`flex-1 w-full px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
+        className={`w-full flex-1 px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
       >
         <OnboardingAnimation
           startOnboardingAnimation={state.startOnboardingAnimation}
@@ -1346,7 +1306,7 @@ const Onboarding = () => {
           onInteractiveContentReady={handleOnboardingInteractiveContentReady}
         >
           <FooterGlass
-            twClassName="px-0"
+            className="px-0"
             primaryButtonProps={{
               children: strings('onboarding.start_exploring_now'),
               onPress: () => handleCtaActions('create'),
@@ -1372,71 +1332,6 @@ const Onboarding = () => {
       handleOnboardingInteractiveContentReady,
     ],
   );
-
-  const handleSimpleNotification =
-    useCallback((): React.ReactElement | null => {
-      if (!route?.params?.delete && !route?.params?.showErrorReportSentToast) {
-        return null;
-      }
-
-      if (!onboardingNotificationVisible) {
-        return null;
-      }
-
-      const notificationData = route?.params?.showErrorReportSentToast
-        ? {
-            title: strings('wallet_creation_error.error_report_sent_title'),
-            description: strings(
-              'wallet_creation_error.error_report_sent_description',
-            ),
-          }
-        : {
-            title: strings('onboarding.success'),
-            description: strings('onboarding.your_wallet'),
-          };
-
-      const notificationContent = (
-        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-          <BaseNotification
-            isVisible={onboardingNotificationVisible}
-            dismissDuration={4000}
-            onDismissComplete={() => setOnboardingNotificationVisible(false)}
-            status="success"
-            data={notificationData}
-          />
-        </View>
-      );
-
-      if (Platform.OS === 'ios') {
-        return (
-          <FullWindowOverlay>
-            {/*
-              iOS: portal to a UIWindow so top-anchored animation is not
-              affected by onboarding layout siblings lower in the tree.
-            */}
-            {notificationContent}
-          </FullWindowOverlay>
-        );
-      }
-
-      return (
-        <View
-          pointerEvents="box-none"
-          style={styles.androidNotificationOverlay}
-        >
-          {/*
-            Android: FullWindowOverlay stays in the normal view hierarchy, so
-            keep the toast as the last SafeAreaView child with absolute fill
-            and elevation to render above the ScrollView.
-          */}
-          {notificationContent}
-        </View>
-      );
-    }, [
-      route?.params?.delete,
-      route?.params?.showErrorReportSentToast,
-      onboardingNotificationVisible,
-    ]);
 
   useEffect(() => {
     if (hasInitializedOnboarding.current) {
@@ -1661,7 +1556,7 @@ const Onboarding = () => {
           inside the sheet instead of the Create and Import buttons behind it.
         */}
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           testID={OnboardingSelectorIDs.LANDING_CONTENT_ID}
           accessibilityElementsHidden={isOnboardingSheetOpen}
           importantForAccessibility={
@@ -1682,15 +1577,13 @@ const Onboarding = () => {
               <Box
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="flex-1 py-4"
+                className="flex-1 py-4"
               >
                 {renderContent()}
               </Box>
             </ScrollView>
 
             <FadeOutOverlay />
-
-            {handleSimpleNotification()}
           </SafeAreaView>
 
           {!hasTestOverrides && (
@@ -1724,6 +1617,7 @@ const Onboarding = () => {
             onPressContinueWithTelegram={
               isTelegramLoginEnabled ? onSheetContinueWithTelegram : undefined
             }
+            onPressImportFromExtension={onPressImportFromExtension}
             loadingProvider={sheetSocialProvider}
           />
         ) : null}

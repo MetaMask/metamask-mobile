@@ -7,7 +7,6 @@ import styleSheet from './styles';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   FontWeight,
-  HeaderBase,
   ButtonIconSize,
   Icon,
   IconColor,
@@ -39,7 +38,9 @@ import { useWalletInfo } from '../hooks/useWalletInfo';
 import Routes from '../../../../../constants/navigation/Routes';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import AccountCell from '../../../../../component-library/components-temp/MultichainAccounts/AccountCell/AccountCell';
+import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
 import { selectAccountGroupsByWallet } from '../../../../../selectors/multichainAccounts/accountTreeController';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { AddAccountItem } from './components/AddAccountItem';
 import Logger from '../../../../../util/Logger';
 import Engine from '../../../../../core/Engine';
@@ -55,12 +56,13 @@ export const BaseWalletDetails = ({
   children,
 }: BaseWalletDetailsProps) => {
   const navigation = useNavigation<AppNavigationProp>();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
   const [isLoading, setIsLoading] = useState(false);
   const accountGroupsFlashListRef =
     useRef<FlashListRef<AccountGroupListItem> | null>(null);
 
-  const { keyringId, isSRPBackedUp } = useWalletInfo(wallet);
+  const { keyringId, srpIndex, isSRPBackedUp } = useWalletInfo(wallet);
 
   const avatarAccountType = useSelector(selectAvatarAccountType);
 
@@ -84,17 +86,28 @@ export const BaseWalletDetails = ({
     if (keyringId) {
       navigation.navigate(Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL, {
         keyringId,
-        popToTopOnDone: true, // Return to wallet home and dismiss Accounts sheet + Wallet Details
+        returnToWalletHomeOnDone: true,
       });
     }
   }, [navigation, keyringId]);
 
   const handleBackupPressed = useCallback(() => {
+    // The primary SRP (index 1) keeps using the legacy global backup flag via
+    // the SetPasswordFlow. Additional (generated) SRPs are backed up per
+    // keyring id and return to the wallet when done.
+    if (srpIndex !== 1 && keyringId) {
+      navigation.navigate('ManualBackupStep1', {
+        isNewWallet: true,
+        keyringId,
+      });
+      return;
+    }
+
     navigation.navigate(Routes.SET_PASSWORD_FLOW.ROOT, {
       screen: Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1,
       params: { backupFlow: true },
     });
-  }, [navigation]);
+  }, [navigation, srpIndex, keyringId]);
 
   const handleCreateAccount = useCallback(async () => {
     try {
@@ -127,7 +140,7 @@ export const BaseWalletDetails = ({
     setIsLoading(true);
 
     // Create account immediately without delay
-    handleCreateAccount();
+    handleCreateAccount().catch(() => undefined);
   }, [handleCreateAccount]);
 
   // Render account group item
@@ -170,7 +183,9 @@ export const BaseWalletDetails = ({
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <HeaderBase
+      <HeaderBaseGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         testID={WalletDetailsIds.HEADER}
         style={styles.header}
         startButtonIconProps={{
@@ -182,7 +197,7 @@ export const BaseWalletDetails = ({
         }}
       >
         {wallet.metadata.name}
-      </HeaderBase>
+      </HeaderBaseGlass>
       <View
         style={styles.container}
         testID={WalletDetailsIds.WALLET_DETAILS_CONTAINER}

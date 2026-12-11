@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type RouteProp,
   useNavigation,
@@ -7,33 +7,46 @@ import {
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
-import { Box, HeaderStandard } from '@metamask/design-system-react-native';
+import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
+import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { TraceName } from '../../../../../util/trace';
 import { useActivity } from '../../hooks/useActivity';
 import { usePortfolioSummary } from '../../hooks/usePortfolioSummary';
 import { usePositions } from '../../hooks/usePositions';
+import { useHasOpenPositions } from '../../hooks/useHasOpenPositions';
+import { usePredictBalanceViewed } from '../../analytics/usePredictBalanceViewed';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
+import { usePredictAnalytics } from '../../analytics';
 import { PredictNextRoutes } from '../../navigation/routes';
 import { PORTFOLIO_PAGE_LIMIT } from '../../queries/portfolioQueries';
-import { usePredictOrderFlow } from '../PredictOrderFlow';
-import type { PredictEntityId, PredictPosition } from '../../types';
+import type { PredictEntityId } from '../../types';
 import type {
   PredictNextStackParamList,
   PredictPortfolioTab,
 } from '../../navigation/types';
 import { PortfolioActivityPanel } from './internal/PortfolioActivityPanel';
+import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { PortfolioPositionsPanel } from './internal/PortfolioPositionsPanel';
 import { PortfolioSummaryCard } from './internal/PortfolioSummaryCard';
+import { PortfolioRecoveryPanel } from './internal/PortfolioRecoveryPanel';
 import { PortfolioTabs } from './internal/PortfolioTabs';
-import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
+import {
+  buildActivityListViewedProperties,
+  buildPositionViewedProperties,
+  type PortfolioInteraction,
+} from './internal/portfolioAnalytics';
 import { PredictPortfolioScreenTestIds } from './PredictPortfolioScreen.testIds';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 
 const PAGE_PARAMS = { limit: PORTFOLIO_PAGE_LIMIT };
 
 export const PredictPortfolioScreen = () => {
+  const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const route =
@@ -42,6 +55,12 @@ export const PredictPortfolioScreen = () => {
   const privacyMode = useSelector(selectPrivacyMode);
   const venueId = route.params.venueId;
   const summaryQuery = usePortfolioSummary(venueId);
+  usePredictBalanceViewed({
+    availableBalance: summaryQuery.data?.availableBalance,
+    isFetching: summaryQuery.isFetching,
+    hasOpenPositions: useHasOpenPositions(venueId),
+    component: 'portfolio_summary_card',
+  });
   const [activeTab, setActiveTab] = useState<PredictPortfolioTab>(
     route.params.initialTab ?? 'positions',
   );
@@ -53,7 +72,6 @@ export const PredictPortfolioScreen = () => {
   const activityQuery = useActivity(venueId, PAGE_PARAMS, {
     enabled: activityActive,
   });
-  const { openOrderFlow } = usePredictOrderFlow();
   const activeListQuery = positionsActive ? positionsQuery : activityQuery;
 
   useEffect(() => {
@@ -70,13 +88,73 @@ export const PredictPortfolioScreen = () => {
     },
   });
 
+  const { trackEvent } = usePredictAnalytics();
+  const trackInteraction = useCallback(
+    (interaction: PortfolioInteraction) =>
+      trackEvent(MetaMetricsEvents.PREDICT_PORTFOLIO_INTERACTED, interaction),
+    [trackEvent],
+  );
+
+  // One view per opening and per tab change, sent once the tab's list and the
+  // summary have an answer the screen shows, so the values are the ones the
+  // user sees. Cached data counts only after its refetch lands, or a reopen
+  // would report the last visit's values. Offline, cached data counts (it is
+  // what the screen shows), but a first read paused with nothing to show
+  // waits for the connection, so the view is never sent from skeletons.
+  const viewedTabRef = useRef<PredictPortfolioTab | undefined>(undefined);
+  const isSettled = (query: {
+    isPending: boolean;
+    fetchStatus: 'fetching' | 'paused' | 'idle';
+  }) => !query.isPending && query.fetchStatus !== 'fetching';
+  const summarySettled = isSettled(summaryQuery);
+  const listSettled = isSettled(activeListQuery);
+  useEffect(() => {
+    if (!summarySettled || !listSettled || viewedTabRef.current === activeTab) {
+      return;
+    }
+    viewedTabRef.current = activeTab;
+    trackEvent(
+      MetaMetricsEvents.PREDICT_POSITION_VIEWED,
+      buildPositionViewedProperties({
+        tab: activeTab,
+        summary: summaryQuery.data,
+        positionsPages: positionsQuery.data?.pages,
+        recovery:
+          Engine.controllerMessenger.call(
+            'PredictOrderService:getRecovery',
+            venueId,
+          ) ?? [],
+      }),
+    );
+    if (activeTab === 'activity') {
+      trackEvent(
+        MetaMetricsEvents.PREDICT_ACTIVITY_VIEWED,
+        buildActivityListViewedProperties(
+          activityQuery.data?.pages,
+          activityQuery.isError,
+        ),
+      );
+    }
+  }, [
+    activeTab,
+    activityQuery.data,
+    activityQuery.isError,
+    listSettled,
+    positionsQuery.data,
+    summaryQuery.data,
+    summarySettled,
+    trackEvent,
+    venueId,
+  ]);
+
   const browseMarkets = useCallback(() => {
+    trackInteraction({ interaction_type: 'browse_markets_clicked' });
     if (navigation.canGoBack()) {
       navigation.popToTop();
       return;
     }
     navigation.navigate(PredictNextRoutes.HOME);
-  }, [navigation]);
+  }, [navigation, trackInteraction]);
 
   const openEvent = useCallback(
     (eventId: PredictEntityId, titleSnapshot: string) => {
@@ -89,23 +167,28 @@ export const PredictPortfolioScreen = () => {
     [navigation, venueId],
   );
 
-  /** Opens the shared Order flow as a Cash Out: a sell bounded by the
-   * Position's whole-contract size, labeled from its catalog context. */
-  const cashOut = useCallback(
-    (position: PredictPosition) => {
-      openOrderFlow({
-        action: 'sell',
-        eventId: position.context?.eventId,
-        venueId,
-        marketId: position.marketId,
-        side: position.side,
-        outcomeLabel: getOutcomeName(position.side, position.context),
-        eventTitle: getEntryTitle(position.context),
-        eventImageUrl: position.context?.imageUrl,
-        maxContracts: Math.floor(Number(position.shares)),
+  const openPositionEvent = useCallback(
+    (eventId: PredictEntityId, titleSnapshot: string, itemPosition: number) => {
+      trackInteraction({
+        interaction_type: 'position_clicked',
+        event_id: eventId,
+        item_position: itemPosition,
       });
+      openEvent(eventId, titleSnapshot);
     },
-    [openOrderFlow, venueId],
+    [openEvent, trackInteraction],
+  );
+
+  const openActivityEvent = useCallback(
+    (eventId: PredictEntityId, titleSnapshot: string, itemPosition: number) => {
+      trackInteraction({
+        interaction_type: 'activity_item_clicked',
+        event_id: eventId,
+        item_position: itemPosition,
+      });
+      openEvent(eventId, titleSnapshot);
+    },
+    [openEvent, trackInteraction],
   );
 
   return (
@@ -115,22 +198,36 @@ export const PredictPortfolioScreen = () => {
       testID={PredictPortfolioScreenTestIds.CONTAINER}
     >
       <Box testID={PredictPortfolioScreenTestIds.HEADER}>
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           includesTopInset
           title={strings('predict_next.portfolio.title')}
           onBack={() => navigation.goBack()}
           backButtonProps={{ testID: PredictPortfolioScreenTestIds.BACK }}
         />
       </Box>
-      <Box twClassName="flex-1 px-4">
+      <Box className="flex-1 px-4">
         <PortfolioSummaryCard
           summary={summaryQuery.data}
           isLoading={summaryQuery.isPending}
           isPrivacyMode={Boolean(privacyMode)}
           onRetry={() => summaryQuery.refetch()}
+          depositStatus={
+            <DepositStatusLine
+              venueId={venueId}
+              testID={PredictPortfolioScreenTestIds.DEPOSIT_STATUS}
+            />
+          }
+        />
+        <PortfolioRecoveryPanel
+          venueId={venueId}
+          onRefreshPress={() =>
+            trackInteraction({ interaction_type: 'recovery_refresh_clicked' })
+          }
         />
         <PortfolioTabs activeTab={activeTab} onTabPress={setActiveTab} />
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <Box
             accessibilityElementsHidden={!positionsActive}
             importantForAccessibility={
@@ -143,9 +240,8 @@ export const PredictPortfolioScreen = () => {
             <PortfolioPositionsPanel
               query={positionsQuery}
               isPrivacyMode={Boolean(privacyMode)}
-              onOpenEvent={openEvent}
+              onOpenEvent={openPositionEvent}
               onBrowseMarkets={browseMarkets}
-              onCashOut={cashOut}
             />
           </Box>
           <Box
@@ -160,8 +256,11 @@ export const PredictPortfolioScreen = () => {
             <PortfolioActivityPanel
               query={activityQuery}
               isPrivacyMode={Boolean(privacyMode)}
-              onOpenEvent={openEvent}
+              onOpenEvent={openActivityEvent}
               onBrowseMarkets={browseMarkets}
+              onLoadMore={() =>
+                trackInteraction({ interaction_type: 'activity_more_loaded' })
+              }
             />
           </Box>
         </Box>

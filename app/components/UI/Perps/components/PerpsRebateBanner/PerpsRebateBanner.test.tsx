@@ -35,7 +35,7 @@ describe('PerpsRebateBanner', () => {
     render(
       <PerpsRebateBanner
         coin="ETH"
-        containerTwClassName="px-4 mb-3"
+        containerClassName="px-4 mb-3"
         direction="long"
         notionalUsd="100"
       />,
@@ -66,7 +66,7 @@ describe('PerpsRebateBanner', () => {
       data,
     } as ReturnType<typeof usePerpsRebateQuote>);
 
-    render(<PerpsRebateBanner containerTwClassName="px-4 mb-3" />);
+    render(<PerpsRebateBanner containerClassName="px-4 mb-3" />);
 
     expect(
       screen.queryByTestId(PERPS_REBATE_BANNER_CONTAINER_TEST_ID),

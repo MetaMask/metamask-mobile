@@ -1,17 +1,15 @@
 import React from 'react';
-import { useRoute, type RouteProp } from '@react-navigation/native';
 import PredictNextStack from '../PredictNextStack';
 import { PredictImplementationSwitch } from '../../implementation';
+import { useReportResolvedVenueChange } from '../../analytics/useVenueEvents';
 import LegacyPredictScreenStack from '../../../Predict/routes';
-import type { RootStackParamList } from '../../../../../core/NavigationService/types';
-import { resolvePinnedVenue } from './laneResolution';
 
 const PredictRoot = () => {
-  const route = useRoute<RouteProp<RootStackParamList, 'Predict'>>();
-
+  // Legacy Predict has no visit, so a Venue the app picked on its own is
+  // reported here; PredictNext reports it from inside its visit.
+  useReportResolvedVenueChange('legacy');
   return (
     <PredictImplementationSwitch
-      pinnedVenue={resolvePinnedVenue(route.params)}
       legacy={<LegacyPredictScreenStack />}
       next={<PredictNextStack />}
       resolving={null}

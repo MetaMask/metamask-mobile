@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQueries, UseQueryResult } from '@tanstack/react-query';
 import { predictQueries } from '../queries';
-import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
 import {
   PredictPriceHistoryInterval,
   PredictPriceHistoryPoint,
@@ -98,7 +97,7 @@ export const usePredictPriceHistory = (
       const marketId = marketIds[i];
       if (q.error && marketId && !reportedErrorsRef.current.has(marketId)) {
         reportedErrorsRef.current.add(marketId);
-        Logger.error(ensureError(q.error), {
+        reportPredictError(q.error, {
           tags: {
             feature: PREDICT_CONSTANTS.FEATURE_NAME,
             component: 'usePredictPriceHistory',

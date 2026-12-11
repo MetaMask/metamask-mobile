@@ -12,9 +12,9 @@ const mockTrackBottomSheetViewed = jest.fn();
 const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
 const mockNavigate = jest.fn();
 
-const DEFAULT_TITLE = 'Money account is temporarily unavailable';
+const DEFAULT_TITLE = 'MetaMask Money is temporarily unavailable';
 const DEFAULT_DESCRIPTION =
-  "We're working on it. Money Account will be back up shortly — check back soon.";
+  "We're working on it. MetaMask Money will be back up shortly — check back soon.";
 
 jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
@@ -103,6 +103,34 @@ describe('MoneyDeeplinkModal', () => {
       ).toHaveTextContent(DEFAULT_DESCRIPTION);
     });
 
+    it('renders explicit content instead of route params', () => {
+      const title = 'Money account unavailable';
+      const description = 'Enable Money account access to continue.';
+
+      const { getByTestId } = renderWithProvider(
+        <MoneyDeeplinkModal content={{ title, description }} />,
+      );
+
+      expect(getByTestId(MoneyDeeplinkModalTestIds.TITLE)).toHaveTextContent(
+        title,
+      );
+      expect(
+        getByTestId(MoneyDeeplinkModalTestIds.DESCRIPTION),
+      ).toHaveTextContent(description);
+    });
+
+    it('does not combine explicit content with route params', () => {
+      const title = 'Money account unavailable';
+
+      const { getByTestId } = renderWithProvider(
+        <MoneyDeeplinkModal content={{ title }} />,
+      );
+
+      expect(
+        getByTestId(MoneyDeeplinkModalTestIds.DESCRIPTION),
+      ).toHaveTextContent('');
+    });
+
     it('renders an empty title when title param is undefined', () => {
       mockUseRoute.mockReturnValue({
         params: { description: DEFAULT_DESCRIPTION },
@@ -156,6 +184,18 @@ describe('MoneyDeeplinkModal', () => {
   });
 
   describe('navigation', () => {
+    it('uses the supplied dismiss behavior instead of navigating to wallet home', () => {
+      const onDismiss = jest.fn();
+      const { getByTestId } = renderWithProvider(
+        <MoneyDeeplinkModal onDismiss={onDismiss} />,
+      );
+
+      fireEvent.press(getByTestId(MoneyDeeplinkModalTestIds.CLOSE_BUTTON));
+
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
     it('closes sheet and navigates to wallet home when primary button is pressed', () => {
       const { getByTestId } = renderWithProvider(<MoneyDeeplinkModal />);
 

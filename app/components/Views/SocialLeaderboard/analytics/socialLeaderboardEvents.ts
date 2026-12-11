@@ -22,8 +22,8 @@ export const SocialLeaderboardEventProperties = {
   IS_FOLLOWING: 'is_following',
   IS_OPEN: 'is_open',
   NOTIFICATION_SUBTYPE: 'notification_subtype',
+  DEDUPLICATION_ID: 'deduplication_id',
   INTERACTION_TYPE: 'interaction_type',
-  NUX_STEP: 'nux_step',
   NOTIFICATION_TEMPLATE_VARIANT: 'notification_template_variant',
   PREVIOUS_CHAIN_FILTER: 'previous_chain_filter',
   PREVIOUS_FEED_TYPE_FILTER: 'previous_feed_type_filter',
@@ -74,20 +74,6 @@ export const SocialLeaderboardEventValues = {
     AUDIENCE_FILTER_CHANGED: 'audience_filter_changed',
     TYPE_FILTER_CHANGED: 'type_filter_changed',
   },
-  INTERACTION_TYPE: {
-    ALLOW_NOTIFICATIONS: 'allow_notifications',
-    BACK: 'back',
-    CONTINUE: 'continue',
-    DISMISSED: 'dismissed',
-    FOLLOW_TOP_TRADERS: 'follow_top_traders',
-    GOT_IT: 'got_it',
-    MAYBE_LATER: 'maybe_later',
-  },
-  NUX_STEP: {
-    STEP_1: 'step_1',
-    STEP_2: 'step_2',
-    STEP_3: 'step_3',
-  },
   TAB: {
     CLOSED: 'closed',
     FEED: 'tab_feed',
@@ -125,6 +111,7 @@ export type SocialLeaderboardSource =
   | 'home_carousel'
   | 'trending_carousel'
   | 'profiles_to_follow'
+  | 'trader_search'
   | 'leaderboard'
   | 'trader_profile'
   | 'trader_feed'
@@ -137,17 +124,8 @@ export type SocialLeaderboardSource =
   | 'explore_now'
   | 'explore_rwas'
   | 'explore_trending'
-  | 'explore_stocks';
-
-export type LeaderboardScreenViewedSource = Extract<
-  SocialLeaderboardSource,
-  | 'home_banner'
-  | 'nav_tab'
-  | 'nux'
-  | 'notification'
-  | 'deep_link'
-  | 'home_carousel'
->;
+  | 'explore_stocks'
+  | 'explore_perps';
 
 export type TraderProfileScreenViewedSource = Extract<
   SocialLeaderboardSource,
@@ -155,9 +133,12 @@ export type TraderProfileScreenViewedSource = Extract<
   | 'home_carousel'
   | 'trending_carousel'
   | 'profiles_to_follow'
+  | 'trader_search'
   | 'notification'
   | 'deep_link'
   | 'trader_feed'
+  | 'explore_perps'
+  | 'explore_crypto'
 >;
 
 export type TraderFollowInteractionSource = Extract<
@@ -167,8 +148,11 @@ export type TraderFollowInteractionSource = Extract<
   | 'home_carousel'
   | 'trending_carousel'
   | 'profiles_to_follow'
+  | 'trader_search'
   | 'nux'
   | 'trader_feed'
+  | 'explore_perps'
+  | 'explore_crypto'
 >;
 
 export type FollowTradingTokenSource = Extract<

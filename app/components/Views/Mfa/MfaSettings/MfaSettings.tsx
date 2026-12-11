@@ -1,11 +1,10 @@
-import React, { useContext, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
   ContentVariant,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
@@ -14,25 +13,26 @@ import {
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
-import { IconName as ToastIconName } from '../../../../component-library/components/Icons/Icon';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { isMfaDevBuild, useMfa } from '../../../../util/identity/mfa';
-import { useTheme } from '../../../../util/theme';
 import { selectSeedlessOnboardingLoginFlow } from '../../../../selectors/seedlessOnboardingController';
 import { selectMfaUiKitMethods } from '../../../../selectors/featureFlagController/mfaUiKit';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
-import type { MfaMethod } from '../../../../util/identity/mfa/engine/types';
+import type {
+  MfaMethod,
+  MfaReason,
+} from '../../../../util/identity/mfa/engine/types';
 import { getActiveCredentials, getActivePasskeys } from '../credentials';
 import { getMethodLabel } from '../labels';
 import { MfaSettingsSelectorsIDs } from '../Mfa.testIds';
 import MfaQaPresets from './MfaQaPresets';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const ROW_TEST_IDS: Record<MfaMethod, string> = {
   passkey: MfaSettingsSelectorsIDs.PASSKEY_ROW,
@@ -40,7 +40,7 @@ const ROW_TEST_IDS: Record<MfaMethod, string> = {
   totp: MfaSettingsSelectorsIDs.TOTP_ROW,
 };
 
-const ADD_OPERATIONS: Record<MfaMethod, string> = {
+const ADD_OPERATIONS: Record<MfaMethod, MfaReason['operation']> = {
   passkey: 'settings.addPasskey',
   email_otp: 'settings.addEmail',
   totp: 'settings.addAuthenticatorApp',
@@ -59,10 +59,9 @@ const ADD_SUCCESS_MESSAGE_KEYS: Record<MfaMethod, string> = {
  * second factor.
  */
 const MfaSettings = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
-  const theme = useTheme();
   const navigation = useNavigation();
-  const { toastRef } = useContext(ToastContext);
   const { credentials, enroll } = useMfa();
   const isSocialLogin = useSelector(selectSeedlessOnboardingLoginFlow);
   const methods = useSelector(selectMfaUiKitMethods);
@@ -83,12 +82,10 @@ const MfaSettings = () => {
       reason: { operation: ADD_OPERATIONS[method] },
     })
       .then(() => {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          labelOptions: [{ label: strings(ADD_SUCCESS_MESSAGE_KEYS[method]) }],
-          iconName: ToastIconName.Confirmation,
-          iconColor: theme.colors.success.default,
-          hasNoTimeout: false,
+        toast({
+          severity: ToastSeverity.Success,
+          title: strings(ADD_SUCCESS_MESSAGE_KEYS[method]),
+          showCloseButton: false,
         });
       })
       .catch(() => undefined);
@@ -115,6 +112,7 @@ const MfaSettings = () => {
       method: 'totp',
       label: getMethodLabel('totp'),
       isSetUp: activeTypes.has('totp'),
+      summary: strings('mfa.settings.on'),
     },
   ];
   const visibleRows = rows.filter(
@@ -139,17 +137,26 @@ const MfaSettings = () => {
       style={tw.style('flex-1 bg-default')}
       testID={MfaSettingsSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard onBack={() => navigation.goBack()} includesTopInset />
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        onBack={() => navigation.goBack()}
+        includesTopInset
+      />
       <ScrollView contentContainerStyle={tw.style('pb-4')}>
-        <Text variant={TextVariant.HeadingLg} twClassName="px-4 pb-2">
+        <Text variant={TextVariant.HeadingLg} className="px-4 pb-2">
           {strings('mfa.settings.title')}
         </Text>
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="px-4 pb-2"
+          className="px-4 pb-2"
         >
-          {strings('mfa.settings.notice')}
+          {strings(
+            isSocialLogin
+              ? 'mfa.settings.notice_social_login'
+              : 'mfa.settings.notice',
+          )}
         </Text>
         {visibleRows.map(({ method, label, isSetUp, summary }) => (
           <ListItem

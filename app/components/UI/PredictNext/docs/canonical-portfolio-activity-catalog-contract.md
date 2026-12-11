@@ -1,13 +1,12 @@
 # Canonical portfolio, Activity, and Venue catalog contract
 
-- **Status:** Proposed by PRED-1402. Rules marked _Proposed, needs product sign-off_ are recommended defaults, not agreements.
+- **Status:** Adopted in mobile (`types/`, `contracts/v1/portfolio.ts`, `PredictPortfolioService`, `portfolioQueries`, `usePortfolioSummary`, `contracts/v1/fixtures/portfolio-contract/`, and the Portfolio screen) and in the Kalshi Predict API. Rules marked _Proposed, needs product sign-off_ remain recommended defaults until product signs off.
 - **Scope:** Account-scoped Position, Portfolio Summary, and Activity reads, and the public Venue catalog.
-- **Venues:** Kalshi implements it in the Predict API now (PRED-1378, PRED-1380, PRED-1403). Polymarket implements the same contract in the Predict API under PRED-1356.
-- **Adoption:** PRED-1404 adopted it in mobile: `types/`, `contracts/v1/portfolio.ts`, `PredictPortfolioService` (including `getPortfolioSummary`), `portfolioQueries`, `usePortfolioSummary`, the fixtures in `contracts/v1/fixtures/portfolio-contract/`, and the Portfolio screen.
+- **Venues:** Kalshi implements this contract in the Predict API today. Polymarket implements the same contract in the Predict API under `PRED-1356`.
 
 ## Why
 
-The implemented portfolio types follow Kalshi's native model. `PredictFill` has no buy or sell direction. `PredictPosition` has `marketExposure` but no current value, cost basis, or unrealized PnL. Home position rows, the Home PnL row, BalanceBreakdown, the Portfolio screen, and Activity cannot reach parity with production Polymarket from those types.
+Prior to this contract, portfolio types followed Kalshi's native model with directionless fills and `marketExposure` instead of current value, cost basis, or unrealized PnL. Home position rows, the Home PnL row, BalanceBreakdown, the Portfolio screen, and Activity could not reach parity with production Polymarket from those types.
 
 This contract is shaped by those surfaces. Both Venues supply it from the Predict API. The backend absorbs each Venue's native model. Mobile never adopts a Venue's native semantics, and it never computes valuations or totals.
 
@@ -26,15 +25,15 @@ Legacy Polymarket is the parity target. PredictNext surfaces are listed where th
 
 | Surface                                | Code                                                                                                                                                                | Needs                                                                                                                                                        |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Home position rows                     | `Views/Homepage/Sections/Predictions/components/PredictPositionRow.tsx`                                                                                             | Title, outcome label, image, shares, cost basis (`initialValue`), current value, PnL percent, navigation target. The top Positions by value, not a page.     |
-| Home PnL row                           | `Views/Homepage/Sections/Predictions/PredictionsSection.tsx`, `utils/getPredictHomepageUnrealizedPnlRowState.ts`                                                    | Unrealized PnL amount and percent over all open Positions                                                                                                    |
+| Home position rows                     | `Predict/homeSection/components/PredictPositionRow.tsx`                                                                                                             | Title, outcome label, image, shares, cost basis (`initialValue`), current value, PnL percent, navigation target. The top Positions by value, not a page.     |
+| Home PnL row                           | `Predict/homeSection/PredictionsSection.tsx`, `utils/getPredictHomepageUnrealizedPnlRowState.ts`                                                                    | Unrealized PnL amount and percent over all open Positions                                                                                                    |
 | BalanceBreakdown slice                 | `Views/Homepage/BalanceBreakdown/hooks/slices/usePredictSlice.ts` via `UI/Predict/hooks/usePredictPortfolio.ts`                                                     | Portfolio value: available Balance + open Positions value + claimable value                                                                                  |
 | Legacy positions header and rows       | `UI/Predict/components/PredictPositionsViewHeader/`, `PredictPosition/`, `PredictPositionResolved/`, `PredictCryptoUpDownPositions/PredictCryptoUpDownPosition.tsx` | Available Balance, unrealized PnL amount and percent, open and resolved rows (current value, cost basis, PnL percent, won or lost), average price, Claim CTA |
-| PredictNext Portfolio screen           | `PredictNext/views/PredictPortfolio/internal/PortfolioSummaryCard.tsx`, `PortfolioPositionRow.tsx`, `PortfolioActivityRow.tsx`                                      | Balance, Position rows with Cash Out, Activity rows                                                                                                          |
+| PredictNext Portfolio screen           | `PredictNext/views/PredictPortfolio/internal/PortfolioSummaryCard.tsx`, `PortfolioPositionRow.tsx`, `PortfolioActivityRow.tsx`                                      | Available balance, Unrealized PnL, Position rows (tapping opens Event screen), Activity rows                                                                 |
 | Activity list rows                     | `PredictNext/activity/internal/legacy/usePredictActivityItems.ts`, `mapPredictActivity.ts`                                                                          | Shared kind, timestamp, USD amount and direction, Event title, image, stable identity                                                                        |
 | Activity details                       | `PredictNext/activity/internal/legacy/details/PredictProviderActivityDetails.tsx`                                                                                   | Title, outcome, image, amount, shares, price per share, net PnL on sells, payout and PnL on Settlements                                                      |
 | Rewards campaign rows                  | `UI/Rewards/components/Campaigns/PredictThePitchPositionRows.tsx`                                                                                                   | Data comes from the Rewards backend (`PredictThePitchPositionDto`). Only navigation to an Event couples to Predict.                                          |
-| Venue sections, tabs, and entry points | `PredictNext/navigation/feedScreens.ts`, `PredictNext/views/PredictHome/internal/PortfolioActions.tsx`, PRED-1376 mapping table                                     | Supported actions, discovery Feeds by semantic key, search support                                                                                           |
+| Venue sections, tabs, and entry points | `PredictNext/navigation/feedScreens.ts`, `PredictNext/views/PredictHome/internal/PortfolioActions.tsx`, PRED-1376 mapping table                                     | Supported actions, discovery Feeds by semantic key, search support, Feed Screens and their tabs                                                              |
 
 Paths are relative to `app/components/`, except `util/`, which is relative to `app/`.
 
@@ -60,16 +59,32 @@ interface PredictEntryContext {
   marketQuestion: string;
   outcomeLabel: string;
   imageUrl?: PredictHttpsUrl;
+  marketLabels?: string[];
 }
 ```
 
-| Field            | Rule                                                                                                                    | Needed by                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `eventId`        | Canonical Event ID for navigation to the Event Screen.                                                                  | Home rows `onPress`, Portfolio and Activity row navigation         |
-| `eventTitle`     | Event title.                                                                                                            | Home rows, Portfolio rows, Activity `eventTitle`, Activity details |
-| `marketQuestion` | Market question. Distinguishes Markets in multi-Market Events.                                                          | Portfolio rows, Activity rows and details                          |
-| `outcomeLabel`   | Label of the held or traded Outcome. Required, because a catalog Market always has both Outcomes.                       | Home rows ("on Yes"), Portfolio rows, Activity details             |
-| `imageUrl`       | Most specific approved image: the Market image, else the Event image. The backend chooses it. Replaces `eventImageUrl`. | Home rows, Portfolio rows, Activity `icon`                         |
+| Field            | Rule                                                                                                                    | Needed by                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `eventId`        | Canonical Event ID for navigation to the Event Screen.                                                                  | Home rows `onPress`, Portfolio and Activity row navigation                                       |
+| `eventTitle`     | Event title.                                                                                                            | Home rows, Portfolio rows, Activity `eventTitle`, Activity details                               |
+| `marketQuestion` | Market question. Distinguishes Markets in multi-Market Events.                                                          | Portfolio rows, Activity rows and details                                                        |
+| `outcomeLabel`   | Label of the held or traded Outcome. Required, because a catalog Market always has both Outcomes.                       | Home rows ("on Yes"), Portfolio rows, Activity details                                           |
+| `imageUrl`       | Most specific approved image: the Market image, else the Event image. The backend chooses it. Replaces `eventImageUrl`. | Home rows, Portfolio rows, Activity `icon`                                                       |
+| `marketLabels`   | Ordered, display-ready parts naming the Market beyond its Outcome. See below.                                           | Home, Portfolio and Activity rows, Activity details, Cash Out sheet, Event screen Position cards |
+
+An entry's name is `[outcomeLabel, ...marketLabels].join(' · ')`. The backend owns all per-group-type formatting and sends each part ready to show; mobile only joins them and never reads a group type. Today only threshold lines send `marketLabels`: their `outcomeLabel` is only "Yes" or "No", so without it two Players' Positions in one Game read the same.
+
+```json
+"context": {
+  "eventId": "KXNFLGAME-26NOV08NESEA",
+  "eventTitle": "Patriots at Seahawks",
+  "marketQuestion": "Josh Jacobs: 60+",
+  "outcomeLabel": "Yes",
+  "marketLabels": ["Josh Jacobs", "60+"]
+}
+```
+
+This context renders "Yes · Josh Jacobs · 60+". A line without a Player sends `["60+"]` ("Yes · 60+"). When there is nothing to add, `marketLabels` is absent and the entry shows `outcomeLabel` alone. When present it has at least one element, and every element is a non-blank string; mobile drops a malformed `marketLabels` and keeps the entry, so it falls back to `outcomeLabel` alone.
 
 When `context` is absent, mobile renders neutral fallback copy and the Outcome side. It never renders a raw Venue identifier as a title.
 
@@ -195,31 +210,99 @@ The Venue catalog is the backend-supplied part of PRED-1376's internal `PredictV
 type PredictVenueAction = 'buy' | 'sell' | 'claim' | 'deposit' | 'withdraw';
 
 /** Stable product key, kebab-case, for example "trending" or "nfl-games".
- * PRED-1376 owns the vocabulary and the surface-to-key mapping table. */
-type PredictFeedKey = string & { readonly __brand: 'PredictFeedKey' };
+ * The Predict API owns the vocabulary (PRED-1522). Mobile owns only its
+ * surface-to-key mapping table. */
+type PredictFeedKey = string;
+
+interface PredictVenueFeedScreen {
+  /** Kebab-case, unique. Deep links use it; a Category opens the screen
+   * whose `id` is its Feed key. */
+  id: string;
+  title: string;
+  subtitle?: string;
+  /** Optional (PRED-1606). A design-system icon name, kept as a string. */
+  icon?: string;
+  /** In display order, 1 to 8, ids unique within the screen. */
+  tabs: readonly { id: string; title: string; feed: PredictFeedKey }[];
+}
 
 interface PredictVenueCatalog {
   venueId: PredictVenueId;
+  /** Optional on legacy catalogs; required to enable deposits. */
+  environment?: PredictVenueEnvironment;
   actions: readonly PredictVenueAction[];
   feeds: Readonly<Record<PredictFeedKey, PredictFeedId>>;
+  /** Optional on the wire; parsed to [] when absent. */
+  categories: readonly PredictFeedKey[];
   searchSupported: boolean;
+  /** Optional on the wire; parsed to [] when absent. */
+  screens: readonly PredictVenueFeedScreen[];
+  /** Optional on the wire; undefined when absent or unusable. */
+  home?: { sections: readonly PredictHomeSection[] };
+  /** Optional on the wire (PRED-1686); parsed to [] when absent. */
+  restrictions: readonly PredictVenueRestriction[];
 }
+
+/** `country` is ISO 3166-1 alpha-2 and `region` ISO 3166-2 (`US-UT`),
+ * upper case; a `region` starts with its `country`. `categories` are Event
+ * Category IDs, on deny rules only. */
+type PredictVenueRestriction =
+  | { effect: 'allow'; country: string }
+  | {
+      effect: 'deny';
+      country: string;
+      region?: string;
+      categories?: readonly string[];
+    };
+
+/** In display order; at most 8. `screen` names a Feed Screen in `screens`.
+ * `title` and `limit` are optional (PRED-1606); `limit` is 1 to 10. */
+type PredictHomeSection =
+  | {
+      kind: 'trending';
+      sources: readonly PredictFeedKey[];
+      title?: string;
+      limit?: number;
+      screen?: string;
+    }
+  | {
+      kind: 'games-row';
+      id: string;
+      title: string;
+      feed: PredictFeedKey;
+      screen?: string;
+    }
+  | { kind: 'categories' }
+  | {
+      kind: 'feed-preview';
+      id: string;
+      title: string;
+      feed: PredictFeedKey;
+      limit?: number;
+      screen: string;
+    };
 ```
 
-| Field             | Rule                                                                                                                   | Needed by                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `actions`         | The product actions the Venue supports. Unknown strings are dropped. A missing or malformed catalog enables no action. | Buy and Cash Out buttons, Claim CTA, funding affordances |
-| `feeds`           | Discovery Feeds by semantic key. A section or tab renders only when its key is present. Unknown keys are ignored.      | Home slots, Trending tabs, Feed Screens                  |
-| `searchSupported` | Whether `GET /search` is served for the Venue.                                                                         | Search entry points                                      |
+| Field             | Rule                                                                                                                                                                                                      | Needed by                                                |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `environment`     | `'sandbox' \| 'production'`. Optional on legacy catalogs (omission is preserved and never defaulted); any other present value rejects the catalog. Required to enable deposits, respected in every build. | Deposit network (Base Sepolia vs Base) and transfer mode |
+| `actions`         | The product actions the Venue supports. Unknown strings are dropped. A missing or malformed catalog enables no action.                                                                                    | Buy and Cash Out buttons, Claim CTA, funding affordances |
+| `feeds`           | Discovery Feeds by semantic key. A section or tab renders only when its key is present. Unknown keys are ignored.                                                                                         | Home slots, Trending tabs, Feed Screens                  |
+| `searchSupported` | Whether `GET /search` is served for the Venue.                                                                                                                                                            | Search entry points                                      |
+| `categories`      | Home's Categories in display order, each a Feed key in `feeds`. A Category opens the Feed Screen whose `id` is its key.                                                                                   | Home's Category chips                                    |
+| `screens`         | The Feed Screens and their ordered tabs, each tab on a Feed key in `feeds`. Optional; absent means no Feed Screens.                                                                                       | Feed Screens, Category chips, Feed Screen deep links     |
+| `home`            | PredictNext Home's sections in display order, each reading Feed keys in `feeds`. Optional; absent means no Home sections.                                                                                 | PredictNext Home                                         |
+| `restrictions`    | Where the Venue can be traded, as allow and deny rules by country, optional region and, for deny rules, optional Event Categories. Optional; absent or empty means no location is blocked.                | Buy, Deposit and Account Setup guards, Home balance      |
 
-The catalog describes support only. It is distinct from rollout flags, Venue Status, eligibility, and Account Readiness. The backend still authorizes every write independently. Feed labels are localized client copy keyed by semantic key, so the catalog sends no display strings.
+Apart from `restrictions`, the catalog describes support only. It is distinct from rollout flags, Venue Status, eligibility, and Account Readiness. `restrictions` is the one location input: `venueRestrictions/` applies it to the Predict User's `GeolocationController` location before Buy, Deposit and Account Setup (PRED-1687). The backend still authorizes every write independently. Feed Screens carry server titles: mobile shows its localized copy for the screen and tab IDs it knows (`predict_next.feed_screens` in the locale files) and the server's `title` and `subtitle` for the rest, so a screen added on the server reads sensibly without a release.
 
 PRED-1376 implements the client side:
 
-- **Vocabulary.** `PREDICT_FEED_KEYS` in `types/index.ts`. Mobile types `PredictFeedKey` as that closed union rather than a branded string; the parser drops keys outside it, so the wire format is unchanged. Add a key there before the backend serves it.
-- **Mapping table.** `capabilities/surfaceFeedKeys.ts` maps Homepage slots, Explore tabs, Rewards campaign rows, and PredictNext Home sections and Feed Screen tabs to keys.
-- **Parsing.** `parsePredictVenueCatalog` (`contracts/v1/venueCatalog.ts`) drops unknown actions, Feed keys, and fields. A malformed known field, a known key without a Feed ID, or another Venue's `venueId` rejects the whole catalog.
-- **Sources.** Polymarket is static client config (`config/venueCatalogs.ts`) until PRED-1356. Kalshi is read through `PredictMarketDataService:getVenueCatalog`, whose adapter method serves the static Kalshi catalog until PRED-1403 swaps in this route.
+- **Vocabulary.** The Predict API owns the Feed-key vocabulary, as decided under PRED-1522. Since PRED-1526 mobile types `PredictFeedKey` as an open string and accepts any kebab-case key the API serves, so a Feed the API adds reaches mobile without a release. `PREDICT_VENUE_ACTIONS` stays a closed list: actions are not Feed keys.
+- **Mapping table.** `capabilities/surfaceFeedKeys.ts` maps Homepage slots and Explore tabs to keys. PredictNext Home is not in it: since PRED-1528 Home renders the parsed `home` sections in catalog order, each with its existing component, and each header opens the section's `screen` while `screens` has it. Feed Screens and their tabs are not in it: `navigation/feedScreens.ts` looks them up in the parsed `screens`, and a Feed Screen route or deep link names a screen ID the screen resolves against the catalog once it loads, showing its unavailable state when the catalog lacks it. A Rewards campaign's Venue is decided by `campaigns/campaignVenues.ts`, not by a Feed key.
+- **Parsing.** `parsePredictVenueCatalog` (`contracts/v1/venueCatalog.ts`) drops unknown actions and fields. A malformed `venueId`, `environment`, `actions`, `feeds` object or `searchSupported`, or another Venue's `venueId`, rejects the whole catalog; when `environment` is omitted on the wire, it remains `undefined` so browsing, trading, portfolio, and search stay available while deposits remain disabled until an explicit `environment` is served. Single entries never reject the catalog: each is dropped and logged (`Logger.log`) and the rest kept. That covers a `feeds` entry whose key is not kebab-case or that has no Feed ID; a Category that is not a string, not a Feed key in `feeds`, or a repeat (and a `categories` that is not an array); and a Feed Screen that is malformed, repeats an earlier ID, or has no usable tab, or a tab that is malformed, repeats an ID within its screen, or names a Feed key missing from `feeds` (and a `screens` that is not an array). Home is parsed the same way, because the API will add section kinds and fields after a build ships: a section that is malformed, of an unknown kind, reads a Feed key missing from `feeds`, repeats an earlier ID (or is a second Trending or Categories), comes after the eighth kept section, or would take Home past eight distinct Feed reads is dropped and logged; a Trending source missing from `feeds` or repeated is dropped and the section kept; a `screen` missing from `screens` is kept and the header opens nothing. An optional field that is unusable is dropped and logged, and its section or screen kept: a Trending `title`, or a Feed Screen `subtitle` or `icon`, that is not a non-empty string, or a Trending or preview `limit` that is not an integer. An integer `limit` outside 1 to 10 is clamped into that range. A `home` that is not an object with a `sections` array is dropped and logged, and Home then shows Balance, the Portfolio actions and its unavailable state. A restriction rule mobile can't read is dropped whole and logged and the other rules kept: an unknown `effect` or any field mobile doesn't know (every optional field narrows a deny rule, so a rule read without one would block more), a `country` or `region` that is not upper-case ISO, a `region` outside its `country`, a `region` or `categories` on an allow rule, or empty or non-string `categories` (and a `restrictions` that is not an array). When an allow rule is dropped, every allow rule is, because the others would shrink the allowed area; deny rules still apply. Dropping can only open the Venue wider; with no allow rule left, every location passes. The rules and these cases follow va-mmcx-predict-api `docs/VENUE_RESTRICTIONS.md`, and `venueRestrictionCases.test.ts` runs its shared `venue-restriction-cases.json` (copied to `contracts/v1/fixtures/`) through the parser and the evaluator.
+- **Location rules.** `evaluateVenueRestrictions` (`venueRestrictions/`) applies the rules to one location and one Event Category: with any allow rule, the location must match one or the whole Venue is blocked; a matching deny rule blocks the whole Venue, or only the Categories it lists; deny wins over allow. A rule matches when the countries are equal and, if it has a `region`, the regions are equal. The location comes from `GeolocationController`'s `country` and `region` (`UT` becomes `US-UT`), with its `location` code as a fallback. Like the legacy Polymarket eligibility check, it is fetched again, bypassing the cache, when the first rule reader mounts and whenever the app returns to the foreground, at most once a minute; the last known location stays while a fetch runs or fails. An unknown location, or a catalog that has not loaded, blocks nothing. The guards check the Venue being traded, not the one resolved by country. A whole-Venue block opens the unavailable sheet in place of Buy, Deposit and Account Setup, shows "Not available in your region" in place of Home's balance, and sends `Predict Blocked` once per attempt. A Category block opens the sheet in place of a Buy of an Event in that Category, naming the Category ("Crypto markets on Kalshi aren't available in your region"). Cash Out, Claim and Withdraw are never blocked.
+- **Sources.** Polymarket is static client config (`config/venueCatalogs.ts`) until PRED-1356. Kalshi is read through `PredictMarketDataService:getVenueCatalog`, whose adapter method calls `GET /v1/venues/{venueId}/catalog`; there is no bundled Kalshi catalog in production. The deployment's `actions` are authoritative, including `withdraw`, which the API advertises only while its withdrawals fence serves the route. `KALSHI_STATIC_VENUE_CATALOG` (`contracts/v1/fixtures/kalshiVenueCatalog.ts`) is a test fixture only.
 - **Failure.** `useVenueCapabilities` re-validates every catalog. A failed refresh keeps the last valid catalog. With no valid catalog, the result is `loading` or `unavailable` and enables no action, Feed, or search; there is no fallback to the bundled catalog or to another Venue. The Order flow refuses to open an action the Venue does not list.
 
 ## Invariants
@@ -250,7 +333,7 @@ GET /v1/venues/{venueId}/catalog
 ```
 
 - `200` with `PredictVenueCatalog`. `404` for an unknown Venue.
-- Not account-scoped. `Cache-Control: public, max-age=300`. Mobile stale time: 5 minutes. PRED-1376 owns the static fallback and failure behavior.
+- Not account-scoped. `Cache-Control: public, max-age=300`. Mobile stale time: 5 minutes. A failed read surfaces as an error and enables no action; mobile never falls back to a bundled catalog.
 
 ### Read the Portfolio Summary
 
@@ -326,7 +409,7 @@ Balance, Positions, Activity, Summary, and catalog fail independently on the bac
 
 ## OpenAPI diff
 
-Against the served dev contract (`https://predict-api.dev-api.cx.metamask.io/docs-json`, `v0.0.0`), which matches the backend source at `va-mmcx-predict-api@594bba7`. The patterns for `PredictAmount`, `PredictSignedAmount`, and `PredictDecimal` are unchanged. `PredictSignedPercent` reuses the signed-amount pattern.
+Summary of the OpenAPI changes relative to the pre-contract Predict API schema. `PredictAmount`, `PredictSignedAmount`, and `PredictDecimal` patterns are unchanged, and `PredictSignedPercent` reuses the signed-amount pattern.
 
 ```diff
  paths:
@@ -424,7 +507,7 @@ The backend's own records are the Venue Account's order ledger. A MetaMask ISV s
 ### Activity (PRED-1380)
 
 | Field                    | Derivation                                                                                                                                                                                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Trade source             | `OrderOperation` rows for the Venue Account with `filledContracts` > 0 (`filled`, `partially_filled`). Kalshi Fills (`GET /portfolio/fills`) only reconcile: a Fill whose `order_id` matches no operation is excluded and alerted on.                            |
 | `id`                     | `OrderOperation.id`.                                                                                                                                                                                                                                             |
 | `action`, `side`         | `OrderOperation.action` and `.side`, bound at preview and commit. Never `outcome_side` or the deprecated Fill `action` and `side`.                                                                                                                               |
@@ -432,7 +515,7 @@ The backend's own records are the Venue Account's order ledger. A MetaMask ISV s
 | `amount`                 | Buy: `actualSpend`. Sell: `netProceeds`.                                                                                                                                                                                                                         |
 | `realizedPnl` (sell)     | `netProceeds` − the average cost of the sold contracts from the same ledger as Positions. Always present, because the ledger covers every execution.                                                                                                             |
 | `timestamp`              | Time of the Order's last Fill. Needs a new persisted execution time, because `resolvedAt` is the backend's observation time.                                                                                                                                     |
-| Settlement source        | `GET /portfolio/settlements`. One entry per Market, for the net held side: `                                                                                                                                                                                     | yes_count_fp − no_count_fp | ` contracts, attributed to the side the counts favour. Both counts are lifetime acquisitions. Flat settlements are excluded. |
+| Settlement source        | `GET /portfolio/settlements`. One entry per Market, for the net held side: `abs(yes_count_fp - no_count_fp)` contracts, attributed to the side the counts favour. Both counts are lifetime acquisitions. Flat settlements are excluded.                          |
 | Settlement `id`          | Deterministic from `ticker`, side, and `settled_time`.                                                                                                                                                                                                           |
 | `result`, `proceeds`     | `market_result`. `revenue` in cents → dollars, attributed to the result side.                                                                                                                                                                                    |
 | Settlement `realizedPnl` | `proceeds` − the ledger cost basis of the settled contracts. `fee_cost` is the market's **trading** fees, already inside that cost basis, and is never subtracted again. Always present. `yes_total_cost_dollars` and `no_total_cost_dollars` are a cross-check. |
@@ -478,8 +561,9 @@ The Polymarket backend adapter supplies every field from upstream records, not f
 - `status` is `success`, because canonical Activity contains only executed Trades and completed Settlements.
 - `hash` carries the canonical `id`, not a transaction hash.
 - `predictionSettled` items also carry `outcomeLabel`, `marketQuestion`, `side`, `result`, `shares` and `realizedPnl` (when present) as plain decimal strings, so the details screen renders a Settlement without a lookup.
+- `predictionPlaced` and `predictionCashedOut` items from the canonical mapper also carry `outcomeLabel` and `marketQuestion` (absent when there is no catalog context), `side`, `price`, `shares`, and `realizedPnl` (sells, when present) as plain strings, so the Trade details template renders the item without its own Activity lookup. Because the Activity list passes only `chainId` and `txIdentifier` and the shared details resolver does not look at Predict rows, opening a Kalshi row still enables `useNextActivityEntry` and can trigger a refresh on the shared Activity query even with a warm cache. Legacy Polymarket rows omit those fields and keep their own details source. The fields are `PredictTradeExtras` in `app/util/activity-adapters/types.ts`.
 - Shared `ActivityItem` requires a CAIP-2 `chainId`. Kalshi has no chain, and a Polygon ID must not be fabricated. Kalshi items use the venue constant `KALSHI_VENUE_CHAIN_ID` (`kalshi:mainnet`) from `app/util/activity-adapters`, which only keys the details source. Rows hide the network badge for `prediction*` kinds, and only `eip155:` chains get a hex chain ID or a transaction fetch.
-- Mobile declares `predictionSettled` locally in `app/util/activity-adapters/types.ts` (PRED-1405) and upstreams it to `@metamask/client-utils` in parallel. The local entry is deleted when a client-utils bump brings the kind in.
+- `predictionSettled` comes from `@metamask/client-utils` (added in `3.1.0`, MetaMask/core#11169) with the same item shape as the other prediction kinds. Mobile declared it locally from PRED-1405 until PRED-1420 bumped client-utils and deleted the local entry. The settlement fields above (`PredictSettlementExtras`) and `KALSHI_VENUE_CHAIN_ID` stay mobile-only in `app/util/activity-adapters/types.ts`.
 
 ## Open decisions for product
 
@@ -499,7 +583,7 @@ Each default is _Proposed, needs product sign-off_. Implementation proceeds on t
 
 ## Examples
 
-These payloads are synthetic. PRED-1404 turns them into contract fixtures. Mobile parsers must accept them, and backend tests must produce them.
+These payloads are synthetic. Contract tests verify them through the fixtures in `contracts/v1/fixtures/portfolio-contract/`, and backend tests must produce matching shapes.
 
 ### Multi-page holdings with a complete Summary
 
@@ -763,19 +847,25 @@ The Predict User bought 50 contracts at 0.55 with a 0.78 fee, so the cost basis 
 
 ### Venue catalog
 
-The Kalshi V1 catalog PRED-1376 ships as static client config. `sports` is the Venue's general sports discovery Feed, which for V1 is NFL Games.
+The Kalshi V1 catalog is served by the Predict API (PRED-1403), including the Politics topic Feeds (PRED-1454), and mobile never falls back to bundled config. `actions` describe deployment support: a deployment adds `withdraw` only while its withdrawals fence serves the route. `sports` is the Venue's general sports discovery Feed, which for V1 is NFL Games, and `politics` is the Politics Category's default Feed, which for V1 is Trump. `categories` lists the Categories Home shows, in order.
 
 ```json
 {
   "venueId": "kalshi",
-  "actions": ["buy", "sell"],
+  "environment": "production",
+  "actions": ["buy", "sell", "deposit"],
   "feeds": {
     "sports": "sports-football-nfl-games",
     "nfl-games": "sports-football-nfl-games",
     "nfl-props": "sports-football-nfl-win-totals",
     "college-football-games": "sports-football-ncaa-games",
-    "college-football-props": "sports-football-ncaa-win-totals"
+    "college-football-props": "sports-football-ncaa-win-totals",
+    "politics": "politics-trump",
+    "politics-trump": "politics-trump",
+    "politics-congress": "politics-congress",
+    "politics-iran": "politics-iran"
   },
+  "categories": ["sports", "politics"],
   "searchSupported": true
 }
 ```

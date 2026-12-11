@@ -13,7 +13,10 @@ import {
   RecurringSwapStatus,
 } from '../../api/recurringOrders.types';
 import type { BridgeToken } from '../../types';
-import { formatRecurringTokenAmount } from '../../utils/recurringOrders';
+import {
+  formatRecurringTokenAmount,
+  getRecurringSwapSkipReasonLabel,
+} from '../../utils/recurringOrders';
 import { RecurringOrderDetailsViewSelectorsIDs } from './RecurringOrderDetailsView.testIds';
 
 interface RecurringSwapRowProps {
@@ -40,7 +43,7 @@ function getSkippedSwapLabel(swap: RecurringSwap) {
     return strings('bridge.recurring.failed');
   }
 
-  return strings(`bridge.recurring.${swap.skipReason}`);
+  return getRecurringSwapSkipReasonLabel(swap.skipReason);
 }
 
 function getSwapSubtitle(swap: RecurringSwap) {
@@ -89,6 +92,7 @@ export function RecurringSwapRow({
             name={IconName.Warning}
             color={IconColor.WarningDefault}
             size={IconSize.Sm}
+            accessibilityLabel={strings('bridge.recurring.skipped')}
           />
         ) : undefined
       }

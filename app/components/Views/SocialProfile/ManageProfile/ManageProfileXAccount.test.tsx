@@ -1,19 +1,23 @@
 import React from 'react';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
-import type { XProfile } from '@metamask/profile-controller';
+import { act, fireEvent, within } from '@testing-library/react-native';
+import {
+  ProfileApiErrorCode,
+  ProfileServiceError,
+  type XProfile,
+} from '@metamask/profile-controller';
 
 import ManageProfileXAccount from './ManageProfileXAccount';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { CommonSelectorsIDs } from '../../../../util/Common.testIds';
-import { BottomSheet } from '@metamask/design-system-react-native';
+import {
+  BottomSheet,
+  toast,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { ManageProfileSelectorsIDs } from './ManageProfile.testIds';
 import { useXAuth, type UseXAuth } from '../../../../hooks/useXAuth';
 import { XAuthError, XAuthErrorType } from '../../../../core/XAuthService';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 
 const mockGoBack = jest.fn();
 
@@ -33,11 +37,16 @@ const mockUseXAuth = jest.mocked(useXAuth);
 const mockConnect = jest.fn();
 const mockDisconnect = jest.fn();
 const mockRefresh = jest.fn();
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
 const mockTrackProfileEdited = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: jest.fn() },
-};
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 jest.mock('../../../../hooks/useManageProfileAnalytics', () => ({
   useManageProfileAnalytics: () => mockTrackProfileEdited,
@@ -77,11 +86,7 @@ const defaultXAuth = (): UseXAuth => ({
 describe('ManageProfileXAccount', () => {
   // A fresh element per render: reusing one element instance makes React bail
   // out of the re-render, so the hook mock would never be read again.
-  const renderTree = () => (
-    <ToastContext.Provider value={{ toastRef: mockToastRef }}>
-      <ManageProfileXAccount />
-    </ToastContext.Provider>
-  );
+  const renderTree = () => <ManageProfileXAccount />;
 
   const renderScreen = () => {
     const utils = renderWithProvider(renderTree());
@@ -161,7 +166,7 @@ describe('ManageProfileXAccount', () => {
     renderScreen();
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
     // Merely opening the screen while already disconnected is not an edit.
     expect(mockTrackProfileEdited).not.toHaveBeenCalled();
   });
@@ -243,25 +248,16 @@ describe('ManageProfileXAccount', () => {
       // The controller clears the X link, which is how success is observed.
       utils.updateXAuth({ isConnected: false, xProfile: undefined });
 
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
-      const toastOptions = mockShowToast.mock.calls[0][0];
-      expect(toastOptions).toEqual(
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: ToastVariants.Plain,
-          labelOptions: [
-            {
-              label: strings('manage_profile.x_account_disconnect_success'),
-              isBold: true,
-            },
-          ],
-          hasNoTimeout: false,
+          severity: ToastSeverity.Success,
+          title: strings('manage_profile.x_account_disconnect_success'),
+          iconAlertProps: {
+            testID: ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SUCCESS_ICON,
+          },
         }),
       );
-      expect(
-        render(<>{toastOptions.startAccessory}</>).getByTestId(
-          ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SUCCESS_ICON,
-        ),
-      ).toBeOnTheScreen();
       expect(mockGoBack).toHaveBeenCalledTimes(1);
       // A successful unlink is a Manage profile edit, so it reports the same
       // `profile_edited` event as the other editors.
@@ -291,12 +287,109 @@ describe('ManageProfileXAccount', () => {
       expect(
         utils.getByTestId(ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SHEET),
       ).toBeOnTheScreen();
+      // The failure carries no mapped code, so the screen must not blame the
+      // server: it keeps the generic disconnect copy.
       expect(
         utils.getByTestId(ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_ERROR),
       ).toHaveTextContent(strings('manage_profile.x_account_disconnect_error'));
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockGoBack).not.toHaveBeenCalled();
       expect(mockTrackProfileEdited).not.toHaveBeenCalled();
+    });
+
+    it('shows the connection copy, not the server copy, when the disconnect is offline', async () => {
+      const utils = renderScreen();
+      openSheet(utils);
+
+      await act(async () => {
+        fireEvent.press(
+          utils.getByTestId(
+            ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_CONFIRM,
+          ),
+        );
+      });
+
+      // A dropped connection is the user's to fix, so it must not read as a
+      // server fault.
+      utils.updateXAuth({
+        disconnectError: new XAuthError(
+          XAuthErrorType.NetworkFailure,
+          'offline',
+        ),
+      });
+
+      expect(
+        utils.getByTestId(ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_ERROR),
+      ).toHaveTextContent(strings('manage_profile.x_account_disconnect_error'));
+      expect(
+        utils.getByTestId(ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_ERROR),
+      ).not.toHaveTextContent(
+        strings('social_leaderboard.manage_profile.server_error'),
+      );
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('shows the server copy when the disconnect fails with a 5xx code', async () => {
+      const utils = renderScreen();
+      openSheet(utils);
+
+      await act(async () => {
+        fireEvent.press(
+          utils.getByTestId(
+            ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_CONFIRM,
+          ),
+        );
+      });
+
+      utils.updateXAuth({
+        disconnectError: new XAuthError(
+          XAuthErrorType.BackendError,
+          'backend down',
+          {
+            cause: new ProfileServiceError(500, 'internal error', {
+              code: ProfileApiErrorCode.InternalError,
+            }),
+          },
+        ),
+      });
+
+      expect(
+        utils.getByTestId(ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_ERROR),
+      ).toHaveTextContent(
+        strings('social_leaderboard.manage_profile.server_error'),
+      );
+    });
+
+    it('shows the session-expired copy when the disconnect fails with an auth code', async () => {
+      const utils = renderScreen();
+      openSheet(utils);
+
+      await act(async () => {
+        fireEvent.press(
+          utils.getByTestId(
+            ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_CONFIRM,
+          ),
+        );
+      });
+
+      utils.updateXAuth({
+        disconnectError: new XAuthError(
+          XAuthErrorType.BackendError,
+          'backend down',
+          {
+            cause: new ProfileServiceError(401, 'unauthorized', {
+              code: ProfileApiErrorCode.AuthTokenExpired,
+            }),
+          },
+        ),
+      });
+
+      expect(
+        utils.getByTestId(ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_ERROR),
+      ).toHaveTextContent(
+        strings('social_leaderboard.manage_profile.session_expired'),
+      );
     });
 
     it('toasts success and goes back once when the refresh failure lands after the link is cleared', async () => {
@@ -326,13 +419,10 @@ describe('ManageProfileXAccount', () => {
         ),
       });
 
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
-      expect(mockShowToast.mock.calls[0][0].labelOptions).toStrictEqual([
-        {
-          label: strings('manage_profile.x_account_disconnect_success'),
-          isBold: true,
-        },
-      ]);
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0].title).toBe(
+        strings('manage_profile.x_account_disconnect_success'),
+      );
       expect(mockGoBack).toHaveBeenCalledTimes(1);
       expect(mockTrackProfileEdited).toHaveBeenCalledTimes(1);
 
@@ -342,7 +432,7 @@ describe('ManageProfileXAccount', () => {
         refreshError: new XAuthError(XAuthErrorType.NetworkFailure, 'offline'),
       });
 
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
       expect(mockTrackProfileEdited).toHaveBeenCalledTimes(1);
     });
@@ -390,7 +480,7 @@ describe('ManageProfileXAccount', () => {
 
       utils.updateXAuth({ isConnected: false, xProfile: undefined });
 
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
 
       // `goBack` does not unmount this screen synchronously, so the settled
@@ -407,7 +497,7 @@ describe('ManageProfileXAccount', () => {
           ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SHEET,
         ),
       ).toBeNull();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
       expect(mockTrackProfileEdited).toHaveBeenCalledTimes(1);
     });
@@ -441,7 +531,7 @@ describe('ManageProfileXAccount', () => {
         isDisconnecting: false,
       });
 
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockGoBack).toHaveBeenCalledTimes(1);
       expect(mockTrackProfileEdited).toHaveBeenCalledTimes(1);
     });
@@ -477,7 +567,7 @@ describe('ManageProfileXAccount', () => {
           ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_ERROR,
         ),
       ).toBeNull();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockGoBack).not.toHaveBeenCalled();
     });
 
@@ -505,7 +595,7 @@ describe('ManageProfileXAccount', () => {
           ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_ERROR,
         ),
       ).toBeNull();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockGoBack).not.toHaveBeenCalled();
     });
   });

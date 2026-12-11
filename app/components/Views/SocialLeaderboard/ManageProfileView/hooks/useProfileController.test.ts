@@ -6,6 +6,12 @@ import {
 
 const mockUpdateProfile = jest.fn().mockResolvedValue(undefined);
 const mockCheckUsernameAvailability = jest.fn().mockResolvedValue({});
+const mockCheckDisplayNameValidity = jest
+  .fn()
+  .mockResolvedValue({ valid: true });
+const mockSearchProfiles = jest
+  .fn()
+  .mockResolvedValue({ results: [], next_cursor: null });
 const mockFetchAndUpdateProfile = jest.fn().mockResolvedValue({});
 const mockFetchAndUpdateXAccount = jest.fn().mockResolvedValue({});
 const mockDisconnectX = jest.fn().mockResolvedValue(undefined);
@@ -34,6 +40,11 @@ jest.mock('../../../../../core/Engine', () => ({
     },
     ProfileService: {
       invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
+      checkDisplayNameValidity: (...args: unknown[]) =>
+        mockCheckDisplayNameValidity(...args),
+      searchProfiles: (
+        ...args: unknown[]
+      ): ReturnType<typeof mockSearchProfiles> => mockSearchProfiles(...args),
     },
   },
 }));
@@ -52,12 +63,19 @@ describe('useProfileController', () => {
 
     await result.current.updateProfile({ username: 'bob' });
     await result.current.checkUsernameAvailability('bob');
+    await result.current.checkDisplayNameValidity('Bob');
+    await result.current.searchProfiles({ query: 'bob', cursor: 'abc' });
     await result.current.fetchAndUpdateProfile('profile-123');
     await result.current.fetchAndUpdateXAccount();
     await result.current.disconnectX('profile-123');
 
     expect(mockUpdateProfile).toHaveBeenCalledWith({ username: 'bob' });
     expect(mockCheckUsernameAvailability).toHaveBeenCalledWith('bob');
+    expect(mockCheckDisplayNameValidity).toHaveBeenCalledWith('Bob');
+    expect(mockSearchProfiles).toHaveBeenCalledWith({
+      query: 'bob',
+      cursor: 'abc',
+    });
     expect(mockFetchAndUpdateProfile).toHaveBeenCalledWith('profile-123');
     expect(mockFetchAndUpdateXAccount).toHaveBeenCalledTimes(1);
     expect(mockDisconnectX).toHaveBeenCalledWith('profile-123');

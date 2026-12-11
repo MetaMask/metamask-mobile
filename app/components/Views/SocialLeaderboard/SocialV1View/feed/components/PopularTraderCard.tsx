@@ -1,6 +1,7 @@
 import {
   Box,
   BoxAlignItems,
+  BoxFlexDirection,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -17,12 +18,14 @@ import { strings } from '../../../../../../../locales/i18n';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import type { TopTrader } from '../../../../Homepage/Sections/TopTraders/types';
 
+import ProfileVerifiedBadge from '../../../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import TraderAvatar from '../../../../../UI/SocialFeed/components/TraderAvatar';
 import { formatFollowerCountLabel } from '../../../../../UI/SocialFeed/utils/formatters';
 import {
   getPopularTraderCardAvatarTestId,
   getPopularTraderCardFollowTestId,
   getPopularTraderCardTestId,
+  getPopularTraderCardVerifiedBadgeTestId,
 } from './PopularTraderCard.testIds';
 
 export interface PopularTraderCardProps {
@@ -65,7 +68,7 @@ const PopularTraderCard: React.FC<PopularTraderCardProps> = ({
 
   return (
     <Card
-      twClassName={`${POPULAR_TRADER_CARD_SURFACE} items-center gap-3`}
+      className={`${POPULAR_TRADER_CARD_SURFACE} items-center gap-3`}
       testID={testID ?? getPopularTraderCardTestId(trader.id)}
     >
       <Pressable
@@ -87,20 +90,34 @@ const PopularTraderCard: React.FC<PopularTraderCardProps> = ({
         <Box alignItems={BoxAlignItems.Center} gap={3}>
           <TraderAvatar
             imageUrl={trader.avatarUri}
-            address={trader.id}
+            address={trader.address}
+            profileId={trader.id}
             size={AVATAR_SIZE}
             testID={getPopularTraderCardAvatarTestId(trader.id)}
           />
-          <Box alignItems={BoxAlignItems.Center} twClassName="w-full">
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={TextColor.TextDefault}
-              numberOfLines={1}
-              ellipsizeMode="tail"
+          <Box alignItems={BoxAlignItems.Center} className="w-full">
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              gap={1}
+              className="max-w-full"
             >
-              {trader.username}
-            </Text>
+              <Text
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                color={TextColor.TextDefault}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                className="shrink"
+              >
+                {trader.username}
+              </Text>
+              {trader.verified ? (
+                <ProfileVerifiedBadge
+                  testID={getPopularTraderCardVerifiedBadgeTestId(trader.id)}
+                />
+              ) : null}
+            </Box>
             <Text
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}

@@ -562,7 +562,7 @@ describe('EarnInputView', () => {
     });
   };
 
-  const renderTronComponent = () => {
+  const renderTronComponent = (balance = '100') => {
     const tronToken = {
       ...MOCK_ETH_MAINNET_ASSET,
       name: 'TRON',
@@ -573,11 +573,11 @@ describe('EarnInputView', () => {
       isETH: false,
       decimals: 6,
       address: 'TEFik7dGm6r5Y1Af9mGwnELuJLa1jXDDUB',
-      balance: '100',
-      balanceFiat: '$100',
-      balanceMinimalUnit: '100000000',
-      balanceFormatted: '100 TRX',
-      balanceFiatNumber: 100,
+      balance,
+      balanceFiat: `$${balance}`,
+      balanceMinimalUnit: new BigNumber(balance).shiftedBy(6).toFixed(0),
+      balanceFormatted: `${balance} TRX`,
+      balanceFiatNumber: Number(balance),
       tokenUsdExchangeRate: 1,
       experiences: [{ type: EARN_EXPERIENCES.TRX_STAKING, apr: '0' }],
       experience: { type: EARN_EXPERIENCES.TRX_STAKING, apr: '0' },
@@ -714,7 +714,7 @@ describe('EarnInputView', () => {
         })),
       });
 
-      const { getByText, getAllByText } = render(EarnInputView, {
+      const { getByText, getAllByText, queryByText } = render(EarnInputView, {
         params: {
           ...baseProps.route.params,
           token: MOCK_USDC_MAINNET_ASSET,
@@ -730,21 +730,20 @@ describe('EarnInputView', () => {
       expect(getAllByText('0').length).toBe(2);
       // "USDC" in the input display and in the token selector
       expect(getAllByText('USDC').length).toBe(2);
-      expect(getByText('$0')).toBeOnTheScreen();
+      expect(getByText('$0.00')).toBeOnTheScreen();
 
       // Token Selector should display USDC as selected token
       expect(getByText('2.5% APR')).toBeOnTheScreen();
       expect(getByText('100 USDC')).toBeOnTheScreen();
-
-      await act(async () => {
-        fireEvent.press(getByText('1'));
-      });
+      expect(getByText('Max')).toBeOnTheScreen();
 
       await act(async () => {
         fireEvent.press(getByText('Max'));
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
+      expect(getByText('Review')).toBeOnTheScreen();
+      expect(queryByText('Max')).not.toBeOnTheScreen();
     });
   });
 
@@ -760,7 +759,7 @@ describe('EarnInputView', () => {
       });
 
       await act(async () => {
-        fireEvent.press(getByText(strings('onboarding_success.done')));
+        fireEvent.press(getByText(strings('stake.review')));
       });
 
       expect(
@@ -779,7 +778,7 @@ describe('EarnInputView', () => {
       });
 
       await act(async () => {
-        fireEvent.press(getByText(strings('onboarding_success.done')));
+        fireEvent.press(getByText(strings('stake.review')));
       });
 
       expect(
@@ -800,7 +799,7 @@ describe('EarnInputView', () => {
       });
 
       await act(async () => {
-        fireEvent.press(getByText(strings('onboarding_success.done')));
+        fireEvent.press(getByText(strings('stake.review')));
       });
 
       expect(
@@ -822,7 +821,7 @@ describe('EarnInputView', () => {
       });
 
       await act(async () => {
-        fireEvent.press(getByText(strings('onboarding_success.done')));
+        fireEvent.press(getByText(strings('stake.review')));
       });
 
       expect(
@@ -924,7 +923,7 @@ describe('EarnInputView', () => {
       expect(getByTestId('resource-toggle-bandwidth')).toBeOnTheScreen();
     });
 
-    it('replaces Max button with Done when non-zero amount is entered', async () => {
+    it('replaces quick amounts with Review when a non-zero amount is entered', async () => {
       (selectTrxStakingEnabled as unknown as jest.Mock).mockReturnValue(true);
 
       const TRX_TOKEN = {
@@ -962,16 +961,29 @@ describe('EarnInputView', () => {
       });
 
       expect(getByText('Max')).toBeOnTheScreen();
-      expect(
-        queryByText(strings('onboarding_success.done')),
-      ).not.toBeOnTheScreen();
+      expect(queryByText(strings('stake.review'))).not.toBeOnTheScreen();
 
       await act(async () => {
         fireEvent.press(getByText('1'));
       });
 
       expect(queryByText('Max')).not.toBeOnTheScreen();
-      expect(getByText(strings('onboarding_success.done'))).toBeOnTheScreen();
+      expect(queryByText('25%')).not.toBeOnTheScreen();
+      expect(getByText(strings('stake.review'))).toBeOnTheScreen();
+    });
+
+    it('shows Not enough TRX in the button when the amount exceeds the balance', async () => {
+      const { getByRole, getByText } = renderTronComponent('0.5');
+
+      await act(async () => {
+        fireEvent.press(getByText('1'));
+      });
+
+      expect(
+        getByRole('button', {
+          name: strings('stake.not_enough_token', { ticker: 'TRX' }),
+        }),
+      ).toBeDisabled();
     });
 
     it('reopens keypad editing when the amount is pressed during preview', async () => {
@@ -982,17 +994,19 @@ describe('EarnInputView', () => {
       });
 
       await act(async () => {
-        fireEvent.press(getByText(strings('onboarding_success.done')));
+        fireEvent.press(getByText(strings('stake.review')));
       });
 
       expect(queryByText('25%')).not.toBeOnTheScreen();
+      expect(getByText(strings('stake.stake'))).toBeOnTheScreen();
 
       await act(async () => {
         fireEvent.press(getByRole('button', { name: '1 TRX' }));
       });
 
-      expect(getByText('25%')).toBeOnTheScreen();
-      expect(getByText(strings('onboarding_success.done'))).toBeOnTheScreen();
+      expect(queryByText('25%')).not.toBeOnTheScreen();
+      expect(getByText(strings('stake.review'))).toBeOnTheScreen();
+      expect(queryByText(strings('stake.stake'))).not.toBeOnTheScreen();
     });
 
     it('does not show MaxInputModal when Max button is pressed for TRX', async () => {
@@ -1108,7 +1122,7 @@ describe('EarnInputView', () => {
         fireEvent.press(getByText('2'));
       });
 
-      expect(getByText('4000 USD')).toBeOnTheScreen();
+      expect(getByText('$4,000.00')).toBeOnTheScreen();
     });
   });
 
@@ -1119,7 +1133,7 @@ describe('EarnInputView', () => {
       expect(getByText('ETH')).toBeOnTheScreen();
 
       await act(async () => {
-        fireEvent.press(getByText('0 USD'));
+        fireEvent.press(getByText('$0.00'));
       });
 
       expect(getByText('USD')).toBeOnTheScreen();
@@ -1127,17 +1141,21 @@ describe('EarnInputView', () => {
   });
 
   describe('stake button states', () => {
-    it('displays `Enter amount` if input is 0', () => {
-      const { getByText } = renderComponent();
+    it('hides the review button and keeps quick amounts when the amount is zero', () => {
+      const { getByText, queryByText } = renderComponent();
 
-      expect(getByText('Enter amount')).toBeOnTheScreen();
+      expect(queryByText('Enter amount')).not.toBeOnTheScreen();
+      expect(getByText('25%')).toBeOnTheScreen();
     });
 
-    it('displays `Review` on stake button if input is valid', () => {
-      const { getByText } = renderComponent();
+    it('replaces quick amounts with Review when the amount is greater than zero', () => {
+      const { getByText, queryByText } = renderComponent();
 
       fireEvent.press(getByText('1'));
+
       expect(getByText('Review')).toBeOnTheScreen();
+      expect(queryByText('25%')).not.toBeOnTheScreen();
+      expect(queryByText('Max')).not.toBeOnTheScreen();
     });
 
     it('disables pooled staking review button during service interruption', async () => {
@@ -1243,7 +1261,7 @@ describe('EarnInputView', () => {
       const { getByText, queryAllByText } = renderComponent();
 
       fireEvent.press(getByText('4'));
-      expect(queryAllByText('Not enough ETH')).toHaveLength(2);
+      expect(queryAllByText('Not enough ETH')).toHaveLength(1);
     });
   });
 
@@ -1287,7 +1305,7 @@ describe('EarnInputView', () => {
           amountFiat: '750',
           amountWei: '375000000000000000',
           annualRewardRate: '50%',
-          annualRewardsFiat: '375 USD',
+          annualRewardsFiat: '$375.00',
           annualRewardsToken: '0.1875 ETH',
           estimatedGasFee: '0.25',
           estimatedGasFeePercentage: '66%',
@@ -1296,7 +1314,7 @@ describe('EarnInputView', () => {
       });
     });
 
-    it('redesigned stake deposit confirmation view', async () => {
+    it('stake deposit confirmation view', async () => {
       const attemptDepositTransactionMock = jest.fn().mockResolvedValue({});
       // Override the mock value for this specific test
 
@@ -1316,7 +1334,7 @@ describe('EarnInputView', () => {
 
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenLastCalledWith('StakeScreens', {
-        screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+        screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
       });
 
       expect(attemptDepositTransactionMock).toHaveBeenCalledTimes(1);
@@ -1359,7 +1377,7 @@ describe('EarnInputView', () => {
 
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenLastCalledWith('StakeScreens', {
-        screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+        screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
       });
     });
 
@@ -1520,11 +1538,9 @@ describe('EarnInputView', () => {
       });
     });
 
-    it.skip('navigates to redesigned lending deposit confirmation', async () => {
+    it.skip('navigates to batch lending deposit confirmation', async () => {
       // Enable stablecoin lending feature flag
       selectStablecoinLendingEnabledFlagMock.mockReturnValue(true);
-
-      // Enable redesigned staking confirmations flag
 
       const getErc20SpendingLimitSpy = jest
         .spyOn(Engine.context.EarnController, 'getLendingTokenAllowance')
@@ -1623,9 +1639,9 @@ describe('EarnInputView', () => {
             requireApproval: true,
           });
 
-          // Should navigate to redesigned confirmations instead of legacy lending deposit confirmation
+          // Should navigate to confirmations instead of the lending deposit confirmation view
           expect(mockNavigate).toHaveBeenCalledWith('StakeScreens', {
-            screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           });
 
           // Should NOT navigate to legacy lending deposit confirmation
@@ -1939,7 +1955,7 @@ describe('EarnInputView', () => {
       mockTrackEvent.mockClear();
 
       await act(async () => {
-        fireEvent.press(getByText('$0'));
+        fireEvent.press(getByText('$0.00'));
       });
 
       expect(mockTrackEvent).toHaveBeenCalledWith(

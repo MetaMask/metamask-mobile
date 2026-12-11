@@ -22,6 +22,11 @@ const API_SHARE_URL = 'https://link.metamask.io/home?ref=VANITY';
 const mockTrackEvent = jest.fn();
 const mockCreateEventBuilder = jest.fn(() => createMockEventBuilder());
 
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
+
 jest.mock('../../../../hooks/useAnalytics/useAnalytics');
 
 // The design-system sheet is mocked globally without forwarding its props, so
@@ -75,7 +80,12 @@ jest.mock('@metamask/design-system-react-native', () => {
   );
   BottomSheet.displayName = 'BottomSheet';
 
-  return { ...actual, BottomSheet };
+  return {
+    ButtonIconSize: jest.requireActual('@metamask/design-system-react-native')
+      .ButtonIconSize,
+    ...actual,
+    BottomSheet,
+  };
 });
 
 jest.mock('react-native-qrcode-svg', () => {
@@ -637,6 +647,18 @@ describe('ShareCodeSheet', () => {
         });
       },
     );
+
+    it('tracks a hyphenated code without its hyphens', () => {
+      const { getByTestId } = renderSheet({ code: 'DATA-NERD' });
+
+      fireEvent.press(getByTestId(TEST_IDS.COPY_LINK));
+
+      const builder = mockCreateEventBuilder.mock.results.at(-1)?.value;
+      expect(builder.addProperties).toHaveBeenCalledWith({
+        referral_code: 'DATANERD',
+        share_method: 'copy_link',
+      });
+    });
 
     it('does not track a share when there is no resolved url', () => {
       const { queryByTestId } = renderSheet({ code: null, shareUrl: null });

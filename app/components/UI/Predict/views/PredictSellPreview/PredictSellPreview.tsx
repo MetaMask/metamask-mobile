@@ -68,7 +68,8 @@ import { PREDICT_SELL_PREVIEW_TEST_IDS } from './PredictSellPreview.testIds';
 const PredictSellPreview = (props: PredictSellPreviewProps) => {
   const tw = useTailwind();
   const { styles } = useStyles(styleSheet, {});
-  const { goBack, dispatch } = useNavigation<AppNavigationProp>();
+  const navigation = useNavigation<AppNavigationProp>();
+  const { goBack, dispatch } = navigation;
   const route =
     useRoute<RouteProp<PredictNavigationParamList, 'PredictSellPreview'>>();
 
@@ -191,6 +192,10 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     },
   });
 
+  // The sell went through; the screen is about to be dismissed. Keep the CTA
+  // in its loading state so it cannot be tapped again in the meantime.
+  const hasSold = result?.success === true;
+
   const errorMessage = isOrderNotFilled
     ? undefined
     : (previewError ?? placeOrderError);
@@ -214,11 +219,36 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     if (result?.success) {
       if (isSheetMode) {
         onClose?.();
-      } else {
-        dispatch(StackActions.pop());
+        return;
       }
+
+      // Workaround, not a guarantee that the result has mounted natively:
+      // popping inside the commit that carries `result` can make Fabric mount
+      // the removal of this screen and its re-render in one batch. On Android
+      // that batch can fail with "addViewAt: cannot insert view ... View
+      // already has a parent", which destroys the React host. Deferring the pop
+      // by one tick avoids it in practice (see PredictBuyPreview).
+      //
+      // The pop is aimed at this route in its own stack. A bare pop() acts on
+      // the stack's current index, so if Back already removed this screen, or
+      // another route was pushed meanwhile, it would pop the wrong screen. With
+      // `source` and `target` the router removes only this route, and does
+      // nothing if it is already gone.
+      // No stack state means there is nothing safe to target, so do not pop.
+      const stackKey = navigation.getState()?.key;
+      if (!stackKey) {
+        return;
+      }
+      const popTimer = setTimeout(() => {
+        dispatch({
+          ...StackActions.pop(),
+          source: route.key,
+          target: stackKey,
+        });
+      }, 0);
+      return () => clearTimeout(popTimer);
     }
-  }, [dispatch, result, isSheetMode, onClose]);
+  }, [dispatch, navigation, route.key, result, isSheetMode, onClose]);
 
   const [isFeeBreakdownVisible, setIsFeeBreakdownVisible] = useState(false);
 
@@ -278,8 +308,8 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
       variant={ButtonVariant.Primary}
       size={ButtonSize.Lg}
       isFullWidth
-      isDisabled={!preview || isLoading || isCheckingPrice}
-      isLoading={isLoading || isCheckingPrice}
+      isDisabled={!preview || isLoading || isCheckingPrice || hasSold}
+      isLoading={isLoading || isCheckingPrice || hasSold}
       loadingText={strings('predict.order.cashing_out_loading')}
       onPress={cashOut}
     >
@@ -308,7 +338,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
         {!isSheetMode && (
           <View style={styles.cashOutContainer}>
             {isPreviewLoading ? (
-              <Box twClassName="items-center gap-2">
+              <Box className="items-center gap-2">
                 <Skeleton
                   width={200}
                   height={74}
@@ -333,13 +363,13 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                 <Text
                   style={styles.currentValue}
                   variant={TextVariant.BodyMd}
-                  twClassName="font-medium"
+                  className="font-medium"
                 >
                   {formatPrice(currentValue, { maximumDecimals: 2 })}
                 </Text>
                 <Text
                   variant={TextVariant.BodyMd}
-                  twClassName="font-medium"
+                  className="font-medium"
                   color={TextColor.TextAlternative}
                 >
                   {strings('predict.at_price_per_share', {
@@ -352,7 +382,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                 </Text>
                 <Text
                   style={styles.percentPnl}
-                  twClassName="font-medium"
+                  className="font-medium"
                   color={
                     percentPnl > 0
                       ? TextColor.SuccessDefault
@@ -384,17 +414,17 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
             </Text>
           )}
           {!isSheetMode && (
-            <Box twClassName="flex-row items-center gap-4">
-              <Box twClassName="w-10 h-10 self-start mt-1">
+            <Box className="flex-row items-center gap-4">
+              <Box className="mt-1 size-10 self-start">
                 <Image source={{ uri: icon }} style={styles.positionIcon} />
               </Box>
-              <Box twClassName="flex-col gap-1 flex-1">
+              <Box className="flex-1 flex-col gap-1">
                 <Text variant={TextVariant.HeadingSm}>{outcomeTitle}</Text>
                 <Text
                   numberOfLines={1}
                   ellipsizeMode="tail"
                   variant={TextVariant.BodySm}
-                  twClassName="font-medium"
+                  className="font-medium"
                   color={TextColor.TextAlternative}
                 >
                   {getCashoutInfoText({
@@ -410,7 +440,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
           {isSheetMode && (
             // Fee summary below adds pt-4, so keep more space above than below
             // using spacing-scale tokens.
-            <Box twClassName="items-center gap-2 pt-6 pb-2">
+            <Box className="items-center gap-2 pb-2 pt-6">
               {isPreviewLoading ? (
                 <>
                   <Skeleton
@@ -439,7 +469,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                   </Text>
                   <Text
                     variant={TextVariant.BodyMd}
-                    twClassName="font-medium"
+                    className="font-medium"
                     color={TextColor.TextAlternative}
                   >
                     {strings('predict.at_price_per_share', {
@@ -452,7 +482,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                   </Text>
                   <Text
                     variant={TextVariant.BodyLg}
-                    twClassName="font-medium"
+                    className="font-medium"
                     color={
                       percentPnl > 0
                         ? TextColor.SuccessDefault
@@ -468,7 +498,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
             </Box>
           )}
           {/* Grouped so the container gap does not separate them, matching the buy sheet */}
-          <Box twClassName="w-full">
+          <Box className="w-full">
             {/* rewardsFeeAmountUsd intentionally omitted: sell orders do not earn rewards points */}
             <PredictFeeSummary
               disabled={!preview}

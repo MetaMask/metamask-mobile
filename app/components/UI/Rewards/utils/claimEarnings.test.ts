@@ -1,4 +1,8 @@
 import { ethers } from 'ethers';
+import { base58 } from 'ethers/lib/utils';
+import { SolScope } from '@metamask/keyring-api';
+import { KeyringTypes } from '@metamask/keyring-controller';
+import ExtendedKeyringTypes from '../../../../constants/keyringTypes';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
@@ -13,6 +17,7 @@ import type {
   LedgerEarningEntryDto,
 } from '../../../../core/Engine/controllers/rewards-money-controller/types';
 import Engine from '../../../../core/Engine';
+import { byAddressRowFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
 import { isMonadMainnetChainId } from '../../../../util/networks';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
@@ -24,27 +29,51 @@ import {
 import {
   buildReceiveWithAuthorizationData,
   canClaimEarnings,
+  cashbackMeetsClaimMinimum,
+  claimBlockedOnThisDevice,
+  claimHasUnsignableAddress,
+  claimWaitCaption,
+  claimWaitMinutesRemaining,
+  displayClaimTotals,
+  familyDisplayTotals,
+  claimRouteOptions,
+  showEarningsIndicator,
   claimRoutesForSummary,
+  routesSignableOnDevice,
+  selectClaimRoutes,
+  canSignEarningAddress,
   evmAddressFromEarningAddress,
   bitcoinAddressFromEarningAddress,
   bitcoinProofHex,
+  solanaAddressFromEarningAddress,
+  stellarAddressFromEarningAddress,
+  signSolanaClaimMessage,
+  signStellarClaimMessage,
   claimFailureReason,
   claimOutcomeIsPartial,
   claimToastKey,
   claimToastText,
   claimTypeForRoute,
   isClaimSubmittable,
+  isTaxDeterminationRefusal,
   isPendingClaimRow,
   mergeInFlightClaims,
   runEarningsClaim,
   submitClaimVoucher,
+  type ClaimRouteOutcome,
 } from './claimEarnings';
+
+jest.mock('@metamask/eth-snap-keyring/v2', () => ({
+  isSnapKeyring: (keyring: { submitRequest?: unknown }) =>
+    typeof keyring?.submitRequest === 'function',
+}));
 
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
       NetworkController: { findNetworkClientIdByChainId: jest.fn() },
+      KeyringController: { withKeyringV2: jest.fn(), state: { keyrings: [] } },
     },
     controllerMessenger: {
       subscribe: jest.fn(),
@@ -104,6 +133,7 @@ function summary(options: {
   claimable: string;
   cashback?: string;
   revShare?: string;
+  followTrade?: string;
   minimum?: string;
 }): EarningsSummaryDto {
   return {
@@ -144,10 +174,309 @@ function summary(options: {
           claimed: '0',
           voided: '0',
         },
+        SOCIAL_FOLLOW_TRADE: {
+          lifetime: '0',
+          claimable: options.followTrade,
+          pending: '0',
+          claimed: '0',
+          voided: '0',
+        },
       },
     },
   };
 }
+
+describe('cashbackMeetsClaimMinimum', () => {
+  it('is true at the summary minimum', () => {
+    expect(
+      cashbackMeetsClaimMinimum(
+        summary({ claimable: ONE_DOLLAR, cashback: ONE_DOLLAR }),
+      ),
+    ).toBe(true);
+  });
+
+  it('is false below the minimum', () => {
+    expect(
+      cashbackMeetsClaimMinimum(
+        summary({ claimable: UNDER_DOLLAR, cashback: UNDER_DOLLAR }),
+      ),
+    ).toBe(false);
+  });
+
+  it('is false when cashback is absent', () => {
+    expect(
+      cashbackMeetsClaimMinimum(summary({ claimable: '0', cashback: '0' })),
+    ).toBe(false);
+  });
+
+  it('is false when the summary is missing', () => {
+    expect(cashbackMeetsClaimMinimum(null)).toBe(false);
+    expect(cashbackMeetsClaimMinimum(undefined)).toBe(false);
+  });
+});
+
+describe('displayClaimTotals', () => {
+  it('keeps a route at the minimum available', () => {
+    expect(
+      displayClaimTotals(
+        summary({ claimable: ONE_DOLLAR, cashback: ONE_DOLLAR }),
+      ),
+    ).toEqual({ claimable: ONE_DOLLAR, pending: '0' });
+  });
+
+  it('moves a route under the minimum into pending', () => {
+    expect(
+      displayClaimTotals(
+        summary({ claimable: UNDER_DOLLAR, cashback: UNDER_DOLLAR }),
+      ),
+    ).toEqual({ claimable: '0', pending: UNDER_DOLLAR });
+  });
+
+  it('keeps cashback available and moves revenue share under the minimum', () => {
+    const mixed = summary({
+      claimable: '1400000',
+      cashback: ONE_DOLLAR,
+      revShare: '400000',
+    });
+    mixed.pending = '250000';
+
+    expect(displayClaimTotals(mixed)).toEqual({
+      claimable: ONE_DOLLAR,
+      pending: '650000',
+    });
+  });
+
+  it('adds delay pending to a route under the minimum', () => {
+    const below = summary({
+      claimable: UNDER_DOLLAR,
+      cashback: UNDER_DOLLAR,
+    });
+    below.pending = '100000';
+
+    expect(displayClaimTotals(below)).toEqual({
+      claimable: '0',
+      pending: '1099999',
+    });
+  });
+
+  it('leaves a route in claimable when the minimum is missing', () => {
+    const missing = summary({
+      claimable: UNDER_DOLLAR,
+      cashback: UNDER_DOLLAR,
+      minimum: '',
+    });
+
+    expect(displayClaimTotals(missing)).toEqual({
+      claimable: UNDER_DOLLAR,
+      pending: '0',
+    });
+  });
+
+  it('leaves a route in claimable when the minimum is unreadable', () => {
+    const unreadable = summary({
+      claimable: UNDER_DOLLAR,
+      cashback: UNDER_DOLLAR,
+      minimum: 'abc',
+    });
+
+    expect(displayClaimTotals(unreadable)).toEqual({
+      claimable: UNDER_DOLLAR,
+      pending: '0',
+    });
+  });
+
+  it('leaves a server-closed route in blocked and a tax hold in held', () => {
+    const closed = summary({
+      claimable: ONE_DOLLAR,
+      cashback: ONE_DOLLAR,
+      revShare: '0',
+    });
+    closed.held = '2000000';
+    closed.blocked = '400000';
+
+    expect(displayClaimTotals(closed)).toEqual({
+      claimable: ONE_DOLLAR,
+      pending: '0',
+    });
+    expect(closed.held).toBe('2000000');
+    expect(closed.blocked).toBe('400000');
+  });
+
+  it('keeps root claimable that no family accounts for', () => {
+    expect(
+      displayClaimTotals(summary({ claimable: '500000', cashback: '0' })),
+    ).toEqual({ claimable: '500000', pending: '0' });
+  });
+});
+
+describe('selectClaimRoutes', () => {
+  const routes = [
+    'referral-trade-fee-cashback',
+    'referral-rev-share',
+    'social-follow-trade',
+  ] as const;
+
+  it('keeps every route when tax does not narrow the press', () => {
+    expect(selectClaimRoutes([...routes])).toEqual([...routes]);
+  });
+
+  it('keeps cashback only', () => {
+    expect(selectClaimRoutes([...routes], { cashbackOnly: true })).toEqual([
+      'referral-trade-fee-cashback',
+    ]);
+  });
+
+  it('drops revenue share and follow-trade when income is omitted', () => {
+    expect(selectClaimRoutes([...routes], { omitIncome: true })).toEqual([
+      'referral-trade-fee-cashback',
+    ]);
+  });
+
+  it('returns no routes when income is omitted from an income-only list', () => {
+    expect(
+      selectClaimRoutes(['referral-rev-share', 'social-follow-trade'], {
+        omitIncome: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it('cashback-only wins when both flags are set', () => {
+    expect(
+      selectClaimRoutes([...routes], { cashbackOnly: true, omitIncome: true }),
+    ).toEqual(['referral-trade-fee-cashback']);
+  });
+});
+
+const ON_DEVICE = 'eip155:0x1111111111111111111111111111111111111111';
+const ELSEWHERE = 'eip155:0x3333333333333333333333333333333333333333';
+
+describe('claimWaitCaption', () => {
+  const text = {
+    claimFailureWaitMinutesToast: 'Try again in {minutes} minutes.',
+    claimFailureWaitToast: 'Try again later.',
+  };
+
+  it('counts whole minutes still left, and at least one while the wait is running', () => {
+    expect(claimWaitMinutesRemaining(90_000, 0)).toBe(2);
+    expect(claimWaitMinutesRemaining(1_000, 0)).toBe(1);
+    expect(claimWaitMinutesRemaining(0, 1)).toBe(0);
+  });
+
+  it('fills the minutes in the wait sentence', () => {
+    expect(claimWaitCaption(text, 120_000, 0)).toBe('Try again in 2 minutes.');
+  });
+
+  it('uses the later sentence when the template has no minutes placeholder', () => {
+    expect(
+      claimWaitCaption(
+        { ...text, claimFailureWaitMinutesToast: 'Wait a bit' },
+        120_000,
+        0,
+      ),
+    ).toBe('Try again later.');
+  });
+});
+
+describe('routesSignableOnDevice', () => {
+  const canSign = (address: string) => address === ON_DEVICE;
+
+  it('keeps a route whose claimable addresses are not listed', () => {
+    const cashback = summary({
+      claimable: ONE_DOLLAR,
+      cashback: ONE_DOLLAR,
+    });
+
+    expect(
+      routesSignableOnDevice(
+        cashback,
+        ['referral-trade-fee-cashback'],
+        canSign,
+      ),
+    ).toEqual(['referral-trade-fee-cashback']);
+    expect(claimBlockedOnThisDevice(cashback, undefined, canSign)).toBe(false);
+    expect(claimHasUnsignableAddress(cashback, undefined, canSign)).toBe(false);
+  });
+
+  it('drops a cashback or follow-trade route when none of its claimable addresses can be signed here', () => {
+    const cashback = summary({
+      claimable: ONE_DOLLAR,
+      cashback: ONE_DOLLAR,
+    });
+    cashback.self_earned.by_claim_family.REFERRAL_TRADE_FEE_CASHBACK.by_address =
+      [byAddressRowFixture(ELSEWHERE, ONE_DOLLAR)];
+    const follow = summary({
+      claimable: ONE_DOLLAR,
+      followTrade: ONE_DOLLAR,
+      cashback: '0',
+    });
+    follow.earned_by_others.by_claim_family.SOCIAL_FOLLOW_TRADE.by_address = [
+      byAddressRowFixture(ELSEWHERE, ONE_DOLLAR),
+    ];
+
+    expect(
+      routesSignableOnDevice(
+        cashback,
+        ['referral-trade-fee-cashback'],
+        canSign,
+      ),
+    ).toEqual([]);
+    expect(
+      routesSignableOnDevice(follow, ['social-follow-trade'], canSign),
+    ).toEqual([]);
+    expect(claimBlockedOnThisDevice(cashback, undefined, canSign)).toBe(true);
+    expect(claimHasUnsignableAddress(cashback, undefined, canSign)).toBe(true);
+    expect(
+      claimBlockedOnThisDevice(follow, { includeFollowTrade: true }, canSign),
+    ).toBe(true);
+    expect(
+      claimHasUnsignableAddress(follow, { includeFollowTrade: true }, canSign),
+    ).toBe(true);
+  });
+
+  it('keeps the route when one claimable address can be signed here', () => {
+    const cashback = summary({
+      claimable: ONE_DOLLAR,
+      cashback: ONE_DOLLAR,
+    });
+    cashback.self_earned.by_claim_family.REFERRAL_TRADE_FEE_CASHBACK.by_address =
+      [
+        byAddressRowFixture(ELSEWHERE, ONE_DOLLAR),
+        byAddressRowFixture(ON_DEVICE, ONE_DOLLAR),
+      ];
+
+    expect(
+      routesSignableOnDevice(
+        cashback,
+        ['referral-trade-fee-cashback'],
+        canSign,
+      ),
+    ).toEqual(['referral-trade-fee-cashback']);
+    expect(claimBlockedOnThisDevice(cashback, undefined, canSign)).toBe(false);
+    expect(claimHasUnsignableAddress(cashback, undefined, canSign)).toBe(true);
+  });
+
+  it('leaves revenue share alone, since it has no address list', () => {
+    const revShare = summary({
+      claimable: ONE_DOLLAR,
+      revShare: ONE_DOLLAR,
+      cashback: '0',
+    });
+
+    expect(
+      routesSignableOnDevice(revShare, ['referral-rev-share'], canSign),
+    ).toEqual(['referral-rev-share']);
+    expect(
+      claimBlockedOnThisDevice(revShare, { includeRevShare: true }, canSign),
+    ).toBe(false);
+  });
+
+  it('does not block a tax-only claim, which opens documentation rather than a proof', () => {
+    const held = summary({ claimable: '0', cashback: '0' });
+
+    expect(claimBlockedOnThisDevice(held, undefined, canSign)).toBe(false);
+    expect(claimHasUnsignableAddress(held, undefined, canSign)).toBe(false);
+  });
+});
 
 describe('claimRoutesForSummary', () => {
   it('posts cashback only when that family is at least $1', () => {
@@ -178,11 +507,11 @@ describe('claimRoutesForSummary', () => {
       cashback: '600000',
       revShare: '600000',
     });
-    expect(canClaimEarnings(split, 'referee')).toBe(false);
+    expect(canClaimEarnings(split)).toBe(false);
     expect(claimRoutesForSummary(split)).toEqual([]);
   });
 
-  it('treats exactly $1 of cashback as claimable for a referee', () => {
+  it('treats exactly $1 of cashback as claimable from the family balance', () => {
     const atMinimum = summary({
       claimable: ONE_DOLLAR,
       cashback: ONE_DOLLAR,
@@ -192,9 +521,43 @@ describe('claimRoutesForSummary', () => {
     expect(claimRoutesForSummary(atMinimum)).toEqual([
       'referral-trade-fee-cashback',
     ]);
-    expect(canClaimEarnings(atMinimum, 'referee')).toBe(true);
-    expect(canClaimEarnings(atMinimum, 'referrer')).toBe(false);
-    expect(canClaimEarnings(atMinimum, 'plain')).toBe(false);
+    expect(canClaimEarnings(atMinimum)).toBe(true);
+    expect(claimRoutesForSummary(atMinimum, { includeRevShare: true })).toEqual(
+      ['referral-trade-fee-cashback', 'referral-rev-share'],
+    );
+  });
+
+  it('lights the indicator when an open income route is held for tax', () => {
+    const held = summary({ claimable: '0', cashback: '0', revShare: '0' });
+    held.held = ONE_DOLLAR;
+    const revShare = held.earned_by_others.by_claim_family.REFERRAL_REV_SHARE;
+    if (revShare) {
+      revShare.held = ONE_DOLLAR;
+      revShare.blocking_reason = 'TAX_DETERMINATION_REQUIRED';
+    }
+
+    expect(showEarningsIndicator(held, { includeRevShare: true })).toBe(true);
+    expect(showEarningsIndicator(held)).toBe(false);
+    expect(
+      showEarningsIndicator(
+        { ...held, blocked: ONE_DOLLAR },
+        { includeRevShare: true },
+      ),
+    ).toBe(true);
+  });
+
+  it('leaves revenue share off while that claim route is closed', () => {
+    const revShare = summary({
+      claimable: ONE_DOLLAR,
+      cashback: '0',
+      revShare: ONE_DOLLAR,
+    });
+
+    expect(claimRoutesForSummary(revShare)).toEqual([]);
+    expect(canClaimEarnings(revShare)).toBe(false);
+    expect(claimRoutesForSummary(revShare, { includeRevShare: true })).toEqual([
+      'referral-rev-share',
+    ]);
   });
 
   it('uses the summary minimum instead of a fixed $1', () => {
@@ -203,7 +566,7 @@ describe('claimRoutesForSummary', () => {
       cashback: ONE_DOLLAR,
       minimum: '5000000',
     });
-    expect(canClaimEarnings(underRaisedMinimum, 'referee')).toBe(false);
+    expect(canClaimEarnings(underRaisedMinimum)).toBe(false);
     expect(claimRoutesForSummary(underRaisedMinimum)).toEqual([]);
 
     const aboveLoweredMinimum = summary({
@@ -211,10 +574,76 @@ describe('claimRoutesForSummary', () => {
       cashback: UNDER_DOLLAR,
       minimum: '500000',
     });
-    expect(canClaimEarnings(aboveLoweredMinimum, 'referee')).toBe(true);
+    expect(canClaimEarnings(aboveLoweredMinimum)).toBe(true);
     expect(claimRoutesForSummary(aboveLoweredMinimum)).toEqual([
       'referral-trade-fee-cashback',
     ]);
+  });
+
+  it('claims cashback then follow-trade when both families meet the minimum', () => {
+    const both = summary({
+      claimable: '2000000',
+      cashback: ONE_DOLLAR,
+      followTrade: ONE_DOLLAR,
+    });
+
+    expect(claimRoutesForSummary(both, { includeFollowTrade: true })).toEqual([
+      'referral-trade-fee-cashback',
+      'social-follow-trade',
+    ]);
+    expect(canClaimEarnings(both, { includeFollowTrade: true })).toBe(true);
+    expect(claimRoutesForSummary(both)).toEqual([
+      'referral-trade-fee-cashback',
+    ]);
+  });
+
+  it('claims only follow-trade when cashback is empty and revenue share is closed', () => {
+    const followTrade = summary({
+      claimable: ONE_DOLLAR,
+      cashback: '0',
+      revShare: ONE_DOLLAR,
+      followTrade: ONE_DOLLAR,
+    });
+
+    expect(
+      claimRoutesForSummary(followTrade, {
+        includeFollowTrade: true,
+      }),
+    ).toEqual(['social-follow-trade']);
+    expect(claimRoutesForSummary(followTrade)).toEqual([]);
+    expect(
+      claimRoutesForSummary(followTrade, {
+        includeFollowTrade: false,
+      }),
+    ).toEqual([]);
+    expect(canClaimEarnings(followTrade, { includeFollowTrade: false })).toBe(
+      false,
+    );
+    expect(canClaimEarnings(followTrade, { includeFollowTrade: true })).toBe(
+      true,
+    );
+    expect(canClaimEarnings(followTrade)).toBe(false);
+  });
+
+  it('leaves follow-trade off below the minimum or when the family is absent', () => {
+    const below = summary({
+      claimable: UNDER_DOLLAR,
+      followTrade: UNDER_DOLLAR,
+    });
+    const absent = summary({
+      claimable: ONE_DOLLAR,
+      cashback: ONE_DOLLAR,
+    });
+
+    expect(claimRoutesForSummary(below)).toEqual([]);
+    expect(claimRoutesForSummary(below, { includeFollowTrade: true })).toEqual(
+      [],
+    );
+    expect(canClaimEarnings(below)).toBe(false);
+    expect(claimRoutesForSummary(absent)).toEqual([
+      'referral-trade-fee-cashback',
+    ]);
+    expect(canClaimEarnings(absent)).toBe(true);
   });
 
   it('does not claim when the summary minimum is missing', () => {
@@ -223,8 +652,67 @@ describe('claimRoutesForSummary', () => {
       cashback: ONE_DOLLAR,
       minimum: '',
     });
-    expect(canClaimEarnings(noMinimum, 'referee')).toBe(false);
+    expect(canClaimEarnings(noMinimum)).toBe(false);
     expect(claimRoutesForSummary(null)).toEqual([]);
+  });
+
+  it('adds follow-trade only when the route is open and that family meets the minimum', () => {
+    const followTrade = summary({
+      claimable: '0',
+      followTrade: ONE_DOLLAR,
+    });
+    const open = { includeFollowTrade: true };
+
+    expect(claimRoutesForSummary(followTrade, open)).toEqual([
+      'social-follow-trade',
+    ]);
+    expect(claimRoutesForSummary(followTrade)).toEqual([]);
+    expect(canClaimEarnings(followTrade)).toBe(false);
+    expect(canClaimEarnings(followTrade, open)).toBe(true);
+    const formUrl = 'https://tax.example/form';
+    expect(claimRouteOptions(formUrl, true).includeFollowTrade).toBe(true);
+    expect(claimRouteOptions(formUrl, false).includeFollowTrade).toBe(false);
+    expect(claimRouteOptions(formUrl, undefined).includeFollowTrade).toBe(
+      false,
+    );
+    expect(claimRouteOptions('', true).includeFollowTrade).toBe(false);
+    expect(claimRouteOptions(undefined, true).includeFollowTrade).toBe(false);
+  });
+});
+
+describe('claimRouteOptions', () => {
+  const formUrl = 'https://tax.example/form';
+
+  it('includes follow-trade only when the tax form and claim route are both open', () => {
+    expect(claimRouteOptions(formUrl, true)).toEqual({
+      includeFollowTrade: true,
+      includeRevShare: false,
+    });
+    expect(claimRouteOptions(formUrl, false).includeFollowTrade).toBe(false);
+    expect(claimRouteOptions(formUrl, undefined).includeFollowTrade).toBe(
+      false,
+    );
+    expect(claimRouteOptions('', true).includeFollowTrade).toBe(false);
+    expect(claimRouteOptions(undefined, true).includeFollowTrade).toBe(false);
+  });
+
+  it('includes revenue share only when the tax form and claim route are both open', () => {
+    expect(claimRouteOptions(formUrl, false, true)).toEqual({
+      includeFollowTrade: false,
+      includeRevShare: true,
+    });
+    expect(claimRouteOptions(formUrl, true, true)).toEqual({
+      includeFollowTrade: true,
+      includeRevShare: true,
+    });
+    expect(claimRouteOptions(formUrl, true, false).includeRevShare).toBe(false);
+    expect(claimRouteOptions(formUrl, true, undefined).includeRevShare).toBe(
+      false,
+    );
+    expect(claimRouteOptions('', false, true).includeRevShare).toBe(false);
+    expect(claimRouteOptions(undefined, false, true).includeRevShare).toBe(
+      false,
+    );
   });
 });
 
@@ -464,6 +952,81 @@ describe('claimToastKey', () => {
   });
 });
 
+describe('isTaxDeterminationRefusal', () => {
+  it('is true only when nothing was submitted and a route needs tax documentation', () => {
+    expect(
+      isTaxDeterminationRefusal([
+        {
+          route: 'referral-trade-fee-cashback',
+          submitted: false,
+          opened: false,
+          reason: 'TAX_DETERMINATION_REQUIRED',
+        },
+      ]),
+    ).toBe(true);
+    expect(
+      isTaxDeterminationRefusal([
+        {
+          route: 'referral-trade-fee-cashback',
+          submitted: true,
+          opened: true,
+          reason: 'TAX_DETERMINATION_REQUIRED',
+        },
+      ]),
+    ).toBe(false);
+    expect(
+      isTaxDeterminationRefusal([
+        {
+          route: 'referral-trade-fee-cashback',
+          submitted: false,
+          opened: false,
+          reason: 'UNDER_REVIEW',
+        },
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe('canSignEarningAddress', () => {
+  const ACCOUNT = '0x1111111111111111111111111111111111111111';
+  const OTHER = '0x2222222222222222222222222222222222222222';
+  const setKeyrings = (keyrings: { type: string; accounts: string[] }[]) => {
+    (
+      Engine.context.KeyringController as unknown as {
+        state: { keyrings: unknown[] };
+      }
+    ).state = { keyrings };
+  };
+
+  afterEach(() => {
+    setKeyrings([]);
+  });
+
+  it('signs for an EVM software key this phone holds', () => {
+    setKeyrings([{ type: ExtendedKeyringTypes.hd, accounts: [ACCOUNT] }]);
+
+    expect(canSignEarningAddress(`eip155:${ACCOUNT}`)).toBe(true);
+  });
+
+  it('does not sign for a hardware account this phone lists', () => {
+    setKeyrings([{ type: ExtendedKeyringTypes.ledger, accounts: [ACCOUNT] }]);
+
+    expect(canSignEarningAddress(`eip155:${ACCOUNT}`)).toBe(false);
+  });
+
+  it('does not sign for a snap account this phone lists', () => {
+    setKeyrings([{ type: KeyringTypes.snap, accounts: [ACCOUNT] }]);
+
+    expect(canSignEarningAddress(`eip155:${ACCOUNT}`)).toBe(false);
+  });
+
+  it('does not sign for an address no keyring on this phone holds', () => {
+    setKeyrings([{ type: ExtendedKeyringTypes.hd, accounts: [OTHER] }]);
+
+    expect(canSignEarningAddress(`eip155:${ACCOUNT}`)).toBe(false);
+  });
+});
+
 describe('evmAddressFromEarningAddress', () => {
   it('reads the address after the first colon', () => {
     expect(
@@ -528,6 +1091,170 @@ describe('bitcoinProofHex', () => {
   });
 });
 
+const STELLAR_ADDRESS =
+  'GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57';
+const SOLANA_ADDRESS = 'So11111111111111111111111111111111111111112';
+
+describe('solanaAddressFromEarningAddress', () => {
+  it('keeps the base58 case', () => {
+    expect(solanaAddressFromEarningAddress(`solana:${SOLANA_ADDRESS}`)).toBe(
+      SOLANA_ADDRESS,
+    );
+    expect(
+      solanaAddressFromEarningAddress(`solana:${SOLANA_ADDRESS.toLowerCase()}`),
+    ).toBe(SOLANA_ADDRESS.toLowerCase());
+    expect(SOLANA_ADDRESS.toLowerCase()).not.toBe(SOLANA_ADDRESS);
+  });
+});
+
+describe('stellarAddressFromEarningAddress', () => {
+  it('keeps a G address and refuses a lowercase copy', () => {
+    expect(stellarAddressFromEarningAddress(`stellar:${STELLAR_ADDRESS}`)).toBe(
+      STELLAR_ADDRESS,
+    );
+    expect(
+      stellarAddressFromEarningAddress(
+        `stellar:${STELLAR_ADDRESS.toLowerCase()}`,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('signSolanaClaimMessage', () => {
+  const withKeyringV2 = Engine.context.KeyringController
+    .withKeyringV2 as jest.Mock;
+  const signatureBytes = Buffer.alloc(64, 7);
+
+  function keyringReturning(result: unknown) {
+    const submitRequest = jest.fn().mockResolvedValue(result);
+    withKeyringV2.mockImplementation(
+      async (
+        _filter: unknown,
+        operation: (args: {
+          keyring: { submitRequest: jest.Mock };
+        }) => Promise<unknown>,
+      ) => operation({ keyring: { submitRequest } }),
+    );
+    return submitRequest;
+  }
+
+  it('sends the base64 challenge and returns the base58 reply as 0x hex', async () => {
+    const submitRequest = keyringReturning({
+      signature: base58.encode(signatureBytes),
+    });
+
+    const signature = await signSolanaClaimMessage(
+      'sol-account',
+      SOLANA_ADDRESS,
+      'solana challenge',
+    );
+
+    expect(submitRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: SolScope.Mainnet,
+        account: 'sol-account',
+        request: {
+          method: 'signMessage',
+          params: {
+            account: { address: SOLANA_ADDRESS },
+            message: Buffer.from('solana challenge', 'utf8').toString('base64'),
+          },
+        },
+      }),
+    );
+    expect(signature).toBe(`0x${signatureBytes.toString('hex')}`);
+  });
+
+  it('fails with SIGN_FAILED when the reply is not a 64-byte signature', async () => {
+    keyringReturning({ signature: base58.encode(Buffer.from([1, 2, 3])) });
+
+    await expect(
+      signSolanaClaimMessage('sol-account', SOLANA_ADDRESS, 'challenge'),
+    ).rejects.toThrow('SIGN_FAILED');
+  });
+});
+
+describe('signStellarClaimMessage', () => {
+  const withKeyringV2 = Engine.context.KeyringController
+    .withKeyringV2 as jest.Mock;
+
+  it('sends the raw challenge and returns signedMessage as 0x hex', async () => {
+    const submitRequest = jest.fn().mockResolvedValue({
+      signedMessage: Buffer.from([1, 2, 3]).toString('base64'),
+      signerAddress: STELLAR_ADDRESS,
+    });
+    withKeyringV2.mockImplementation(
+      async (
+        _filter: unknown,
+        operation: (args: {
+          keyring: { submitRequest: jest.Mock };
+        }) => Promise<unknown>,
+      ) => operation({ keyring: { submitRequest } }),
+    );
+
+    const signature = await signStellarClaimMessage(
+      'xlm-account',
+      'sign the claim',
+    );
+
+    expect(submitRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: 'stellar:pubnet',
+        account: 'xlm-account',
+        request: {
+          method: 'signMessage',
+          params: { message: 'sign the claim' },
+        },
+      }),
+    );
+    expect(signature).toBe('0x010203');
+  });
+
+  it('fails with SIGN_FAILED when the snap returns signature instead of signedMessage', async () => {
+    withKeyringV2.mockImplementation(
+      async (
+        _filter: unknown,
+        operation: (args: {
+          keyring: { submitRequest: jest.Mock };
+        }) => Promise<unknown>,
+      ) =>
+        operation({
+          keyring: {
+            submitRequest: jest.fn().mockResolvedValue({
+              signature: Buffer.from([1, 2, 3]).toString('base64'),
+            }),
+          },
+        }),
+    );
+
+    await expect(
+      signStellarClaimMessage('xlm-account', 'challenge'),
+    ).rejects.toThrow('SIGN_FAILED');
+  });
+
+  it('fails with SIGN_FAILED when signedMessage is not base64', async () => {
+    withKeyringV2.mockImplementation(
+      async (
+        _filter: unknown,
+        operation: (args: {
+          keyring: { submitRequest: jest.Mock };
+        }) => Promise<unknown>,
+      ) =>
+        operation({
+          keyring: {
+            submitRequest: jest
+              .fn()
+              .mockResolvedValue({ signedMessage: '!!!' }),
+          },
+        }),
+    );
+
+    await expect(
+      signStellarClaimMessage('xlm-account', 'challenge'),
+    ).rejects.toThrow('SIGN_FAILED');
+  });
+});
+
 describe('runEarningsClaim', () => {
   it('signs a 428 and retries the same route with the proofs', async () => {
     const calls: unknown[] = [];
@@ -563,6 +1290,7 @@ describe('runEarningsClaim', () => {
       initiateClaim,
       canSignEarningAddress: () => true,
       signMessage,
+      getMoneyAccountAddress: () => undefined,
       submitVoucher,
     });
 
@@ -572,7 +1300,7 @@ describe('runEarningsClaim', () => {
       claim_intent_id: 'intent-1',
       proofs: [{ earning_address: 'eip155:0xabc', signature: '0xsig' }],
     });
-    expect(submitVoucher).toHaveBeenCalledWith(voucher);
+    expect(submitVoucher).toHaveBeenCalledWith(voucher, '0xmoney');
     expect(outcomes).toEqual([
       {
         route: 'referral-trade-fee-cashback',
@@ -594,6 +1322,7 @@ describe('runEarningsClaim', () => {
       initiateClaim: async () => ({ kind: 'authorized', body: partial }),
       canSignEarningAddress: () => true,
       signMessage: jest.fn(),
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn().mockResolvedValue(undefined),
     });
 
@@ -669,6 +1398,7 @@ describe('runEarningsClaim', () => {
       canSignEarningAddress: (earningAddress) =>
         earningAddress === 'eip155:0xabc',
       signMessage,
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn().mockResolvedValue(undefined),
     });
 
@@ -719,6 +1449,7 @@ describe('runEarningsClaim', () => {
       canSignEarningAddress: (earningAddress) =>
         evmAddressFromEarningAddress(earningAddress) !== null,
       signMessage,
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn(),
     });
 
@@ -766,6 +1497,7 @@ describe('runEarningsClaim', () => {
       initiateClaim,
       canSignEarningAddress: (earningAddress) => earningAddress === bitcoin,
       signMessage,
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn().mockResolvedValue(undefined),
     });
 
@@ -804,6 +1536,7 @@ describe('runEarningsClaim', () => {
       initiateClaim,
       canSignEarningAddress: () => false,
       signMessage,
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn(),
     });
 
@@ -826,6 +1559,7 @@ describe('runEarningsClaim', () => {
       },
       canSignEarningAddress: () => true,
       signMessage,
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn(),
     });
 
@@ -881,6 +1615,7 @@ describe('runEarningsClaim', () => {
       initiateClaim,
       canSignEarningAddress: () => true,
       signMessage: jest.fn(),
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn(),
     });
 
@@ -901,6 +1636,7 @@ describe('runEarningsClaim', () => {
       },
       canSignEarningAddress: () => true,
       signMessage: jest.fn(),
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn(),
     });
 
@@ -922,6 +1658,7 @@ describe('runEarningsClaim', () => {
       },
       canSignEarningAddress: () => true,
       signMessage: jest.fn(),
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: jest.fn(),
     });
 
@@ -949,6 +1686,7 @@ describe('runEarningsClaim', () => {
       initiateClaim: async () => ({ kind: 'authorized', body: opened() }),
       canSignEarningAddress: () => true,
       signMessage: jest.fn(),
+      getMoneyAccountAddress: () => undefined,
       submitVoucher: async () => {
         throw new Error('rejected');
       },
@@ -963,6 +1701,131 @@ describe('runEarningsClaim', () => {
       },
     ]);
     expect(claimToastKey(outcomes)).toBe('claimFailureRetryToast');
+  });
+});
+
+describe('PAYOUT_ADDRESS_MIGRATED', () => {
+  const migrated = () =>
+    new RewardsMoneyClaimRefusalError(422, 'PAYOUT_ADDRESS_MIGRATED');
+  const migratedOutcome: ClaimRouteOutcome = {
+    route: 'referral-trade-fee-cashback',
+    submitted: false,
+    opened: false,
+    reason: 'PAYOUT_ADDRESS_MIGRATED',
+  };
+
+  it('shows its own toast and reports its own failure bucket', () => {
+    expect(claimToastKey([migratedOutcome])).toBe(
+      'claimFailurePayoutMigratedToast',
+    );
+    expect(claimFailureReason('PAYOUT_ADDRESS_MIGRATED')).toBe(
+      'payout_migrated',
+    );
+  });
+
+  it('falls back to the generic sentence when the server does not send the key', () => {
+    const localizedText = {
+      claimFailureToast: 'Earnings could not be claimed.',
+    } as unknown as Parameters<typeof claimToastText>[0];
+
+    expect(claimToastText(localizedText, [migratedOutcome])).toBe(
+      'Earnings could not be claimed.',
+    );
+  });
+
+  it('retries the route once with the address the store now names', async () => {
+    const initiateClaim = jest.fn(
+      async (_route, body): Promise<InitiateClaimResult> => {
+        if (body.money_account_address === '0xold') {
+          throw migrated();
+        }
+        return { kind: 'authorized', body: opened() };
+      },
+    );
+    const submitVoucher = jest.fn().mockResolvedValue(undefined);
+
+    const outcomes = await runEarningsClaim({
+      moneyAccountAddress: '0xold',
+      routes: ['referral-trade-fee-cashback'],
+      initiateClaim,
+      canSignEarningAddress: () => true,
+      signMessage: jest.fn(),
+      getMoneyAccountAddress: () => '0xnew',
+      submitVoucher,
+    });
+
+    expect(initiateClaim).toHaveBeenCalledTimes(2);
+    expect(initiateClaim.mock.calls[1][1]).toEqual({
+      money_account_address: '0xnew',
+    });
+    expect(submitVoucher).toHaveBeenCalledWith(voucher, '0xnew');
+    expect(outcomes).toEqual([
+      {
+        route: 'referral-trade-fee-cashback',
+        submitted: true,
+        opened: true,
+      },
+    ]);
+  });
+
+  it('keeps the refusal when the store still names the same address', async () => {
+    const initiateClaim = jest.fn(async (): Promise<InitiateClaimResult> => {
+      throw migrated();
+    });
+    const submitVoucher = jest.fn();
+
+    const outcomes = await runEarningsClaim({
+      moneyAccountAddress: '0xOLD',
+      routes: ['referral-trade-fee-cashback'],
+      initiateClaim,
+      canSignEarningAddress: () => true,
+      signMessage: jest.fn(),
+      getMoneyAccountAddress: () => '0xold',
+      submitVoucher,
+    });
+
+    expect(initiateClaim).toHaveBeenCalledTimes(1);
+    expect(submitVoucher).not.toHaveBeenCalled();
+    expect(outcomes).toEqual([migratedOutcome]);
+  });
+
+  it('stops after one retry when the new address is refused too', async () => {
+    const initiateClaim = jest.fn(async (): Promise<InitiateClaimResult> => {
+      throw migrated();
+    });
+    const submitVoucher = jest.fn();
+
+    const outcomes = await runEarningsClaim({
+      moneyAccountAddress: '0xold',
+      routes: ['referral-trade-fee-cashback'],
+      initiateClaim,
+      canSignEarningAddress: () => true,
+      signMessage: jest.fn(),
+      getMoneyAccountAddress: () => '0xnew',
+      submitVoucher,
+    });
+
+    expect(initiateClaim).toHaveBeenCalledTimes(2);
+    expect(submitVoucher).not.toHaveBeenCalled();
+    expect(outcomes).toEqual([migratedOutcome]);
+  });
+
+  it('does not retry a route refused for another reason', async () => {
+    const initiateClaim = jest.fn(async (): Promise<InitiateClaimResult> => {
+      throw new RewardsMoneyClaimRefusalError(422, 'UNDER_REVIEW');
+    });
+
+    await runEarningsClaim({
+      moneyAccountAddress: '0xold',
+      routes: ['referral-trade-fee-cashback'],
+      initiateClaim,
+      canSignEarningAddress: () => true,
+      signMessage: jest.fn(),
+      getMoneyAccountAddress: () => '0xnew',
+      submitVoucher: jest.fn(),
+    });
+
+    expect(initiateClaim).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1382,5 +2245,89 @@ describe('isPendingClaimRow', () => {
         payout_method: 'VOUCHER',
       }),
     ).toBe(false);
+  });
+});
+
+describe('familyDisplayTotals', () => {
+  const familySummary = (
+    family: Record<string, string>,
+    minimum = ONE_DOLLAR,
+  ) =>
+    ({
+      minimum_musd_base_units: minimum,
+      self_earned: { by_claim_family: {} },
+      earned_by_others: {
+        by_claim_family: { REFERRAL_REV_SHARE: family },
+      },
+    }) as unknown as EarningsSummaryDto;
+
+  it('reads each field of the named family and branch', () => {
+    expect(
+      familyDisplayTotals(
+        familySummary({
+          claimable: '2000000',
+          pending: '300000',
+          held: '40',
+          blocked: '5',
+          voided: '6',
+          claimed: '7000000',
+        }),
+        'earned_by_others',
+        'REFERRAL_REV_SHARE',
+      ),
+    ).toEqual({
+      claimable: '2000000',
+      pending: '300000',
+      held: '40',
+      blocked: '5',
+      voided: '6',
+      claimed: '7000000',
+    });
+  });
+
+  it('moves a claimable under the minimum into pending', () => {
+    expect(
+      familyDisplayTotals(
+        familySummary({ claimable: UNDER_DOLLAR, pending: '100000' }),
+        'earned_by_others',
+        'REFERRAL_REV_SHARE',
+      ),
+    ).toMatchObject({ claimable: '0', pending: '1099999' });
+  });
+
+  it('keeps a claimable when the minimum is unknown', () => {
+    const summaryWithoutMinimum = familySummary({ claimable: UNDER_DOLLAR });
+    delete (summaryWithoutMinimum as Partial<EarningsSummaryDto>)
+      .minimum_musd_base_units;
+
+    expect(
+      familyDisplayTotals(
+        summaryWithoutMinimum,
+        'earned_by_others',
+        'REFERRAL_REV_SHARE',
+      ),
+    ).toMatchObject({ claimable: UNDER_DOLLAR, pending: '0' });
+  });
+
+  it('reads zero for a missing family or summary', () => {
+    const zero = {
+      claimable: '0',
+      pending: '0',
+      held: '0',
+      blocked: '0',
+      voided: '0',
+      claimed: '0',
+    };
+
+    expect(
+      familyDisplayTotals(
+        familySummary({}),
+        'self_earned',
+        'REFERRAL_TRADE_FEE_CASHBACK',
+      ),
+    ).toEqual(zero);
+    expect(
+      familyDisplayTotals(null, 'earned_by_others', 'SOCIAL_FOLLOW_TRADE'),
+    ).toEqual(zero);
   });
 });

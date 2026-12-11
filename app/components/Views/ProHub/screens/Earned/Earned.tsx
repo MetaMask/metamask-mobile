@@ -9,12 +9,10 @@ import {
   BoxFlexDirection,
   BoxJustifyContent,
   Button,
-  ButtonIcon,
   ButtonSize,
   ButtonVariant,
   FontFamily,
   FontWeight,
-  HeaderBase,
   IconName,
   SectionDivider,
   Text,
@@ -23,9 +21,13 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import { formatWholeUsd } from '../../ProHub.utils';
 import { MOCK_EARNED_DATA } from './Earned.constants';
 import { EarnedTestIds } from './Earned.testIds';
 import { useDigitTicker } from '../../hooks';
+import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
+import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 
 interface BreakdownRowProps {
   title: string;
@@ -44,10 +46,10 @@ const BreakdownRow = ({
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
-    twClassName="gap-x-4"
+    className="gap-x-4"
     testID={testID}
   >
-    <Box twClassName="flex-1 gap-y-1">
+    <Box className="flex-1 gap-y-1">
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Bold}
@@ -72,7 +74,10 @@ const BreakdownRow = ({
 const Earned = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
+  const { isGlassHeader } = useProHubDeviceProfile();
   const paidForItselfValue = useDigitTicker(MOCK_EARNED_DATA.paidForItself);
+  const { ratePercentFormatted: rate, ratePercent } =
+    useMoneyPremiumVaultRate();
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -88,23 +93,23 @@ const Earned = () => {
       edges={['top', 'bottom']}
       testID={EarnedTestIds.CONTAINER}
     >
-      <HeaderBase
-        twClassName="px-4"
-        startAccessory={
-          <ButtonIcon
-            iconName={IconName.ArrowLeft}
-            onPress={handleBack}
-            accessibilityLabel={strings('navigation.back')}
-            testID={EarnedTestIds.BACK_BUTTON}
-          />
-        }
+      <HeaderBaseGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        className="px-4"
+        startButtonIconProps={{
+          iconName: IconName.ArrowLeft,
+          onPress: handleBack,
+          accessibilityLabel: strings('navigation.back'),
+          testID: EarnedTestIds.BACK_BUTTON,
+        }}
       />
 
       <ScrollView
         contentContainerStyle={tw.style('px-4 pt-2 pb-10')}
         showsVerticalScrollIndicator={false}
       >
-        <Box twClassName="gap-y-2">
+        <Box className="gap-y-2">
           <Text
             variant={TextVariant.AmountDisplayLg}
             fontFamily={FontFamily.Hero}
@@ -124,10 +129,14 @@ const Earned = () => {
 
         <SectionDivider marginVertical={6} />
 
-        <Box twClassName="gap-y-6">
+        <Box className="gap-y-6">
           <BreakdownRow
             title={strings('pro_hub.earned.interest_title')}
-            subtitle={strings('pro_hub.earned.interest_subtitle')}
+            subtitle={
+              rate === undefined
+                ? strings('pro_hub.earned.interest_subtitle_unavailable')
+                : strings('pro_hub.earned.interest_subtitle', { rate })
+            }
             value={MOCK_EARNED_DATA.interest.amount}
             testID={EarnedTestIds.INTEREST_ROW}
           />
@@ -143,7 +152,7 @@ const Earned = () => {
 
         <SectionDivider marginVertical={6} />
 
-        <Box twClassName="gap-y-2">
+        <Box className="gap-y-2">
           <Text
             variant={TextVariant.HeadingLg}
             fontWeight={FontWeight.Bold}
@@ -157,7 +166,7 @@ const Earned = () => {
             fontFamily={FontFamily.Hero}
             color={TextColor.SuccessDefault}
             testID={EarnedTestIds.PAID_FOR_ITSELF_VALUE}
-            twClassName="tabular-nums"
+            className="tabular-nums"
           >
             {paidForItselfValue}
           </Text>
@@ -175,8 +184,8 @@ const Earned = () => {
 
         <SectionDivider marginVertical={6} />
 
-        <Box twClassName="gap-y-4">
-          <Box twClassName="gap-y-2">
+        <Box className="gap-y-4">
+          <Box className="gap-y-2">
             <Text
               variant={TextVariant.HeadingLg}
               fontWeight={FontWeight.Bold}
@@ -190,7 +199,12 @@ const Earned = () => {
               color={TextColor.TextAlternative}
               testID={EarnedTestIds.GROW_DESCRIPTION}
             >
-              {strings('pro_hub.earned.grow_description')}
+              {rate === undefined || ratePercent === undefined
+                ? strings('pro_hub.earned.grow_description_unavailable')
+                : strings('pro_hub.earned.grow_description', {
+                    rate,
+                    yearly: formatWholeUsd((ratePercent / 100) * 1000),
+                  })}
             </Text>
           </Box>
           <Button
@@ -198,7 +212,7 @@ const Earned = () => {
             size={ButtonSize.Lg}
             onPress={handleAddMoney}
             testID={EarnedTestIds.ADD_MONEY_BUTTON}
-            twClassName="w-max"
+            className="w-max"
           >
             {strings('pro_hub.earned.add_money')}
           </Button>

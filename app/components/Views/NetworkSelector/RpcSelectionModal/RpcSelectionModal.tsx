@@ -2,19 +2,17 @@ import React, { FC, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Hex } from '@metamask/utils';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import BottomSheet, {
-  BottomSheetRef,
-} from '../../../../component-library/components/BottomSheets/BottomSheet';
-import BottomSheetHeader from '../../../../component-library/components/BottomSheets/BottomSheetHeader';
-import { Text, TextVariant } from '@metamask/design-system-react-native';
-import Cell, {
-  CellVariant,
-} from '../../../../component-library/components/Cells/Cell';
-import ListItemSelect from '../../../../component-library/components/List/ListItemSelect';
 import {
-  AvatarSize,
-  AvatarVariant,
-} from '../../../../component-library/components/Avatars/Avatar';
+  AvatarNetwork,
+  AvatarNetworkSize,
+  BottomSheet,
+  type BottomSheetRef,
+  ListItem,
+  ListItemSelect,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import Networks, { getNetworkImageSource } from '../../../../util/networks';
 import { strings } from '../../../../../locales/i18n';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
@@ -35,6 +33,8 @@ import {
 } from '../../../hooks/useNetworksByNamespace/useNetworksByNamespace';
 import { useNetworkSelection } from '../../../hooks/useNetworkSelection/useNetworkSelection';
 import { POPULAR_NETWORK_CHAIN_IDS } from '../../../../constants/popular-networks';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 interface RpcSelectionModalProps {
   showMultiRpcSelectModal: {
@@ -62,6 +62,7 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
   networkConfigurations,
   styles,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const isAllNetwork = useSelector(selectIsAllNetworks);
   const { networks } = useNetworksByNamespace({
     networkType: NetworkType.Popular,
@@ -96,12 +97,9 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
       });
 
       // Set the active network
-      MultichainNetworkController.setActiveNetwork(clientId);
+      void MultichainNetworkController.setActiveNetwork(clientId);
       // Redirect to wallet page
-      navigate(Routes.WALLET.HOME, {
-        screen: Routes.WALLET.TAB_STACK_FLOW,
-        params: { screen: Routes.WALLET_VIEW },
-      });
+      navigate(Routes.WALLET.HOME);
     },
     [networkConfigurations, navigate],
   );
@@ -136,7 +134,7 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
 
   const handleRpcSelect = useCallback(
     (networkClientId: string, chainIdArg: `0x${string}`) => {
-      onRpcSelect(networkClientId, chainIdArg);
+      void onRpcSelect(networkClientId, chainIdArg);
       setTokenNetworkFilter(chainIdArg);
       selectNetwork(chainIdArg);
       closeRpcModal();
@@ -151,32 +149,25 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
     networkConfigurations[chainId as `0x${string}`]?.rpcEndpoints || [];
 
   return (
-    <BottomSheet
-      ref={rpcMenuSheetRef}
-      onClose={closeRpcModal}
-      shouldNavigateBack={false}
-    >
-      <BottomSheetHeader style={styles.baseHeader}>
+    <BottomSheet ref={rpcMenuSheetRef} onClose={closeRpcModal}>
+      <BottomSheetHeaderGlass isGlass={isGlassHeader} style={styles.baseHeader}>
         <Text variant={TextVariant.HeadingMd}>
           {strings('app_settings.select_rpc_url')}{' '}
         </Text>
-        <Cell
-          variant={CellVariant.Display}
+        <ListItem
           title={Networks.mainnet.name}
-          avatarProps={{
-            variant: AvatarVariant.Network,
-            name: showMultiRpcSelectModal.networkName,
-            imageSource,
-            size: AvatarSize.Sm,
-            style: { marginRight: 0 },
-          }}
+          startAccessory={
+            <AvatarNetwork
+              name={showMultiRpcSelectModal.networkName}
+              src={imageSource}
+              size={AvatarNetworkSize.Sm}
+            />
+          }
+          value={showMultiRpcSelectModal.networkName}
+          valueProps={{ color: TextColor.TextAlternative }}
           style={styles.cellBorder}
-        >
-          <Text style={styles.alternativeText} variant={TextVariant.BodyMd}>
-            {showMultiRpcSelectModal.networkName}
-          </Text>
-        </Cell>
-      </BottomSheetHeader>
+        />
+      </BottomSheetHeaderGlass>
       <View style={styles.rpcMenu}>
         {rpcEndpoints.map(
           ({
@@ -195,18 +186,12 @@ const RpcSelectionModal: FC<RpcSelectionModalProps> = ({
                     .defaultRpcEndpointIndex
                 ].networkClientId
               }
-              isDisabled={false}
-              gap={8}
+              title={hideKeyFromUrl(hideProtocolFromUrl(url))}
+              titleProps={{ style: styles.textCentred }}
               onPress={() =>
                 handleRpcSelect(networkClientId, chainId as `0x${string}`)
               }
-            >
-              <View style={styles.rpcText}>
-                <Text style={styles.textCentred}>
-                  {hideKeyFromUrl(hideProtocolFromUrl(url))}
-                </Text>
-              </View>
-            </ListItemSelect>
+            />
           ),
         )}
       </View>

@@ -195,9 +195,40 @@ const mockCachedEvmTransactions = new Map<
 jest.mock(
   '../../Views/ActivityList/hooks/activity/useCachedEvmTransaction',
   () => ({
-    useCachedEvmTransaction: ({ txHash }: { txHash?: string }) =>
-      (txHash && mockCachedEvmTransactions.get(txHash.toLowerCase())) ||
-      undefined,
+    useCachedEvmTransaction: ({
+      txHash,
+      chainId,
+    }: {
+      txHash?: string;
+      chainId?: string;
+    }) => {
+      const cached = txHash
+        ? mockCachedEvmTransactions.get(txHash.toLowerCase())
+        : undefined;
+      const transactionProtocol = cached?.transactionProtocol;
+      if (!transactionProtocol) {
+        return undefined;
+      }
+
+      return {
+        accountId: 'eip155:0:0x0000000000000000000000000000000000000001',
+        tx: {
+          id: txHash,
+          chainId: chainId ?? 'eip155:1',
+          status: 'confirmed',
+          timestamp: 1,
+          date: new Date(0).toISOString(),
+          from: '0xfrom',
+          to: '0xto',
+          blockNumber: '1',
+          blockHash: '0xblock',
+          value: '0',
+          transactionProtocol,
+        },
+        valueTransfers: [],
+        fee: null,
+      };
+    },
   }),
 );
 
@@ -715,7 +746,7 @@ describe('ActivityListItemRow — row content', () => {
     );
 
     expect(getByTestId('activity-title-0xabc').props.children).toBe(
-      'Deposited mUSD',
+      'Added mUSD',
     );
     expect(getByTestId('activity-subtitle-0xabc').props.children).toBe(
       `To: ${strings('transaction_details.label.money_account')}`,
@@ -725,7 +756,29 @@ describe('ActivityListItemRow — row content', () => {
     );
   });
 
-  it('uses deposit copy and hides amounts for a cancelled EOA transfer to Money', () => {
+  it('shows "Adding mUSD" for a pending EOA transfer to Money', () => {
+    const item = makeItem({
+      type: 'send',
+      status: 'pending',
+      from: OWNED_ACCOUNT_ADDRESS,
+      to: MOCK_MONEY_ACCOUNT_ADDRESS,
+      token: {
+        amount: '2500000',
+        decimals: 6,
+        direction: 'out',
+        symbol: 'mUSD',
+      },
+    });
+    const { getByTestId } = render(
+      <ActivityListItemRow item={item} index={0} />,
+    );
+
+    expect(getByTestId('activity-title-0xabc').props.children).toBe(
+      'Adding mUSD',
+    );
+  });
+
+  it('shows "Funding cancelled" and hides amounts for a cancelled EOA transfer to Money', () => {
     const item = makeItem({
       type: 'send',
       status: 'cancelled',
@@ -743,7 +796,7 @@ describe('ActivityListItemRow — row content', () => {
     );
 
     expect(getByTestId('activity-title-0xabc').props.children).toBe(
-      'Deposit cancelled',
+      'Funding cancelled',
     );
     expect(queryByTestId('activity-primary-amount-0xabc')).toBeNull();
     expect(queryByTestId('activity-secondary-amount-0xabc')).toBeNull();
@@ -1895,6 +1948,26 @@ describe('ActivityListItemRow — row content', () => {
 
     expect(getByTestId('activity-title-0xabc').props.children).toBe(
       'Bought NFT',
+    );
+    expect(queryByTestId('activity-primary-amount-0xabc')).toBeNull();
+  });
+
+  it('renders an NFT send without inventing a zero amount', () => {
+    const item = makeItem({
+      type: 'send',
+      status: 'success',
+      token: {
+        direction: 'out',
+        symbol: 'I Love FLUF',
+        assetType: 'erc1155',
+      },
+    });
+    const { getByTestId, queryByTestId } = render(
+      <ActivityListItemRow item={item} index={0} />,
+    );
+
+    expect(getByTestId('activity-title-0xabc').props.children).toBe(
+      'Sent I Love FLUF',
     );
     expect(queryByTestId('activity-primary-amount-0xabc')).toBeNull();
   });

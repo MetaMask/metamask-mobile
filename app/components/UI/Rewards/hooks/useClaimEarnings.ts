@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { BtcAccountType } from '@metamask/keyring-api';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import { Hex } from '@metamask/utils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
@@ -13,17 +12,11 @@ import {
   selectClaimLock,
   selectClaimWaitingUntil,
   selectReferralMeLocalizedText,
-  type MoneyDashboardPersona,
 } from '../../../../reducers/rewardsMoney/selectors';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../selectors/featureFlagController/gasFeesSponsored';
 import { isMonadMainnetChainId } from '../../../../util/networks';
-import {
-  getKeyringByAddress,
-  isHardwareAccount,
-  isSnapAccount,
-} from '../../../../util/address';
 import type {
   ClaimRouteSlug,
   ClaimVoucherDto,
@@ -37,41 +30,34 @@ import {
   queueClaimRewardsInPlaceOfSettledBanner,
   suppressSettledClaimBatchBanner,
 } from '../utils/claimBatchNotifications';
+import { useClaimMechanisms } from './useFollowTradeClaimOpen';
 import {
-  canClaimEarnings,
+  claimRouteOptions,
   claimFailureReason,
   claimOutcomeIsPartial,
   claimRoutesForSummary,
+  claimWaitCaption,
+  routesSignableOnDevice,
+  selectClaimRoutes,
   claimToastKey,
   claimToastText,
   claimTypeForRoute,
   isClaimsPausedRefusal,
+  isTaxDeterminationRefusal,
+  bitcoinAccountForEarningAddress,
+  canSignEarningAddress,
   evmAddressFromEarningAddress,
-  bitcoinAddressFromEarningAddress,
   isClaimSubmittable,
   runEarningsClaim,
   signBitcoinClaimMessage,
+  signSolanaClaimMessage,
+  signStellarClaimMessage,
+  solanaAccountForEarningAddress,
+  stellarAccountForEarningAddress,
   submitClaimVoucher,
   type ClaimRouteOutcome,
 } from '../utils/claimEarnings';
 import { reportRewardsMoneyReadFailure } from './reportRewardsMoneyReadFailure';
-
-/** A mainnet `bc1q` or `bc1p` account this phone can BIP-322 sign. */
-function bitcoinAccountForEarningAddress(earningAddress: string) {
-  const bitcoin = bitcoinAddressFromEarningAddress(earningAddress);
-  if (!bitcoin) {
-    return null;
-  }
-  const account =
-    Engine.context.AccountsController.getAccountByAddress(bitcoin);
-  if (!account || account.address.toLowerCase() !== bitcoin) {
-    return null;
-  }
-  const typeMatches =
-    (account.type === BtcAccountType.P2wpkh && bitcoin.startsWith('bc1q')) ||
-    (account.type === BtcAccountType.P2tr && bitcoin.startsWith('bc1p'));
-  return typeMatches ? { account, bitcoin } : null;
-}
 
 function branchClaimKey(
   branch:
@@ -110,6 +96,21 @@ export function earningsSummaryClaimKey(summary: EarningsSummaryDto): string {
   ].join('|');
 }
 
+export interface ClaimEarningsOptions {
+  /**
+   * Leave revenue share and follow-trade out. The tax sheet is already open
+   * and income is blocked, so submitting either comes back
+   * `TAX_DETERMINATION_REQUIRED` and would open that sheet again. Cashback
+   * still submits when it meets the minimum.
+   */
+  omitIncome?: boolean;
+  /**
+   * Submit cashback only. The payee is not cleared, and cashback meets the
+   * minimum, so income stays out of this press.
+   */
+  cashbackOnly?: boolean;
+}
+
 /**
  * Claims referee cashback that reaches the summary minimum, signs the
  * challenges, and submits the voucher. The claim stays on the current
@@ -120,19 +121,24 @@ export function earningsSummaryClaimKey(summary: EarningsSummaryDto): string {
 export function useClaimEarnings(
   profileId: string,
   {
-    persona,
     onOpened,
     onSubmitted,
     onClaimsPaused,
+    onTaxRequired,
     summary: liveSummary = null,
   }: {
-    persona?: MoneyDashboardPersona;
     onOpened?: () => void;
     /**
      * A whole-claim refusal that leaves money in `held` or `blocked`. The
      * caller opens the Claims paused sheet. No error toast.
      */
     onClaimsPaused?: () => void;
+    /**
+     * Nothing was submitted and a route refused with
+     * `TAX_DETERMINATION_REQUIRED`. The caller opens the tax flow. No
+     * paused sheet and no error toast.
+     */
+    onTaxRequired?: () => void;
     /**
      * Runs after a confirmed claim, before Claim is enabled again. A rejection
      * means the balance on screen is still the pre-claim one, so Claim stays
@@ -146,10 +152,18 @@ export function useClaimEarnings(
     summary?: EarningsSummaryDto | null;
   } = {},
 ): {
-  claim: (summary: EarningsSummaryDto) => Promise<void>;
+  claim: (
+    summary: EarningsSummaryDto,
+    options?: ClaimEarningsOptions,
+  ) => Promise<void>;
   isClaiming: boolean;
   /** True until a refusal's `Retry-After` elapses. Claim stays disabled. */
   isClaimWaiting: boolean;
+  /**
+   * The wait sentence for the time still left, or null when Claim is not
+   * waiting. `{minutes}` counts down while the tab stays open.
+   */
+  claimWaitCaption: string | null;
 } {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { showToast, RewardsToastOptions } = useRewardsToast();
@@ -166,6 +180,9 @@ export function useClaimEarnings(
   const claimLockRef = useRef(claimLock);
   claimLockRef.current = claimLock;
   const moneyAccount = useSelector(selectPrimaryMoneyAccount);
+  // The render-time `moneyAccount` can be stale after an await, so a retry
+  // reads the store directly.
+  const store = useStore<RootState>();
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const isSponsorshipEnabled = useSelector(getGasFeesSponsoredNetworkEnabled);
   const [isClaiming, setIsClaiming] = useState(false);
@@ -222,15 +239,60 @@ export function useClaimEarnings(
     return () => clearTimeout(timer);
   }, [waitUntil, dispatch, profileId]);
 
+  // Moves the caption to the next minute while the user stays on the tab.
+  // Reset when a wait starts so a tab that has been open does not count
+  // minutes from when it mounted.
+  const [captionNow, setCaptionNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (waitUntil === null) {
+      return undefined;
+    }
+    setCaptionNow(Date.now());
+    return undefined;
+  }, [waitUntil]);
+  useEffect(() => {
+    if (waitUntil === null) {
+      return undefined;
+    }
+    const remainingMs = waitUntil - Date.now();
+    if (remainingMs <= 0) {
+      return undefined;
+    }
+    const intoMinute = remainingMs % 60_000;
+    const delay = intoMinute === 0 ? 60_000 : intoMinute;
+    const timer = setTimeout(() => setCaptionNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [waitUntil, captionNow]);
+
+  const claimWaitCaptionText =
+    waitUntil !== null && localizedText
+      ? claimWaitCaption(localizedText, waitUntil, captionNow)
+      : null;
+
+  const { followTradeClaimOpen, revShareClaimOpen } =
+    useClaimMechanisms(profileId);
   const claim = useCallback(
-    async (summary: EarningsSummaryDto) => {
+    async (summary: EarningsSummaryDto, options?: ClaimEarningsOptions) => {
       const waitingUntil = claimWaitingUntilRef.current;
+      const routeOptions = claimRouteOptions(
+        localizedText?.taxFormUrl,
+        followTradeClaimOpen,
+        revShareClaimOpen,
+      );
+      const routes = routesSignableOnDevice(
+        summary,
+        selectClaimRoutes(
+          claimRoutesForSummary(summary, routeOptions),
+          options,
+        ),
+        canSignEarningAddress,
+      );
       if (
         !localizedText ||
         isClaimingRef.current ||
         claimLockRef.current != null ||
         (waitingUntil !== null && waitingUntil > Date.now()) ||
-        !canClaimEarnings(summary, persona)
+        routes.length === 0
       ) {
         return;
       }
@@ -244,7 +306,6 @@ export function useClaimEarnings(
       let lockArmed = false;
       let holdForFreshSummary = false;
       const startedAt = Date.now();
-      const routes = claimRoutesForSummary(summary);
       let tracked = false;
       const durationMs = () => Math.max(0, Date.now() - startedAt);
       const trackFailed = (route: ClaimRouteSlug, failureReason: string) => {
@@ -314,16 +375,7 @@ export function useClaimEarnings(
               route,
               body,
             ),
-          canSignEarningAddress: (earningAddress) => {
-            if (bitcoinAccountForEarningAddress(earningAddress)) {
-              return true;
-            }
-            const from = evmAddressFromEarningAddress(earningAddress);
-            if (!from || !getKeyringByAddress(from)) {
-              return false;
-            }
-            return !isHardwareAccount(from) && !isSnapAccount(from);
-          },
+          canSignEarningAddress,
           signMessage: async (message, earningAddress) => {
             const bitcoin = bitcoinAccountForEarningAddress(earningAddress);
             if (bitcoin) {
@@ -332,6 +384,18 @@ export function useClaimEarnings(
                 bitcoin.bitcoin,
                 message,
               );
+            }
+            const solana = solanaAccountForEarningAddress(earningAddress);
+            if (solana) {
+              return signSolanaClaimMessage(
+                solana.account.id,
+                solana.address,
+                message,
+              );
+            }
+            const stellar = stellarAccountForEarningAddress(earningAddress);
+            if (stellar) {
+              return signStellarClaimMessage(stellar.account.id, message);
             }
             const from = evmAddressFromEarningAddress(earningAddress);
             if (!from) {
@@ -350,11 +414,16 @@ export function useClaimEarnings(
               throw new Error('SIGN_FAILED');
             }
           },
-          submitVoucher: async (voucher: ClaimVoucherDto) => {
+          getMoneyAccountAddress: () =>
+            selectPrimaryMoneyAccount(store.getState())?.address,
+          submitVoucher: async (
+            voucher: ClaimVoucherDto,
+            voucherMoneyAccountAddress: string,
+          ) => {
             await submitClaimVoucher({
               voucher,
               vaultConfig,
-              moneyAccountAddress,
+              moneyAccountAddress: voucherMoneyAccountAddress,
               onBatchSubmitted: (batchId) => {
                 submittedBatchId = batchId;
               },
@@ -380,7 +449,9 @@ export function useClaimEarnings(
             outcome.reason === 'CONFIRMATION_FAILED' ||
             outcome.reason === 'CONFIRMATION_TIMEOUT',
         );
-        if (isClaimsPausedRefusal(outcomes)) {
+        if (isTaxDeterminationRefusal(outcomes)) {
+          onTaxRequired?.();
+        } else if (isClaimsPausedRefusal(outcomes)) {
           onClaimsPaused?.();
         } else if (
           key === 'claimSuccessToast' ||
@@ -480,13 +551,16 @@ export function useClaimEarnings(
     },
     [
       localizedText,
-      persona,
+      followTradeClaimOpen,
+      revShareClaimOpen,
       moneyAccount?.address,
+      store,
       vaultConfig,
       isSponsorshipEnabled,
       onOpened,
       onSubmitted,
       onClaimsPaused,
+      onTaxRequired,
       showToast,
       RewardsToastOptions,
       dispatch,
@@ -500,5 +574,6 @@ export function useClaimEarnings(
     claim,
     isClaiming: isClaiming || claimLock != null,
     isClaimWaiting: waitUntil !== null && waitUntil > Date.now(),
+    claimWaitCaption: claimWaitCaptionText,
   };
 }

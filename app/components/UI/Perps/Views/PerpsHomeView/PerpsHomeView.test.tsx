@@ -1,18 +1,16 @@
 import React from 'react';
-import {
-  act,
-  render,
-  fireEvent,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
+import { act, render, fireEvent, within } from '@testing-library/react-native';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import PerpsHomeView from './PerpsHomeView';
 import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
 import PerpsMarketBalanceActions from '../../components/PerpsMarketBalanceActions';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
-import { PERPS_EVENT_VALUE, PerpsMode } from '@metamask/perps-controller';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   FIXED_BOTTOM_CONTAINER_BASE_HEIGHT,
   FIXED_BOTTOM_CONTAINER_PADDING,
@@ -26,7 +24,6 @@ import {
   selectPerpsProModeEnabledFlag,
   selectPerpsServiceInterruptionBannerEnabledFlag,
 } from '../../selectors/featureFlags';
-import { selectIsFirstTimePerpsUser } from '../../selectors/perpsController';
 import { usePerpsCategories } from '../../hooks/usePerpsCategories';
 import { useHasNewMarkets } from '../../hooks/useHasNewMarkets';
 import { selectWhatsHappeningEnabled } from '../../../../../selectors/featureFlagController/whatsHappening';
@@ -36,6 +33,10 @@ import {
   PerpsHomeViewSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
 } from '../../Perps.testIds';
+import {
+  createPerpsCrossMarginSummaryMock,
+  defaultPerpsPositionMock,
+} from '../../__mocks__/perpsHooksMocks';
 import {
   HOME_SCREEN_CONFIG,
   SUPPORT_CONFIG,
@@ -64,7 +65,6 @@ jest.mock('react-native-worklets', () => ({
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockCanGoBack = jest.fn(() => true);
-const mockReset = jest.fn();
 let mockRouteParams: Record<string, unknown> = {
   source: 'main_action_button',
 };
@@ -74,7 +74,6 @@ jest.mock('@react-navigation/native', () => ({
     navigate: mockNavigate,
     goBack: mockGoBack,
     canGoBack: mockCanGoBack,
-    reset: mockReset,
   }),
   useRoute: () => ({
     params: mockRouteParams,
@@ -84,39 +83,6 @@ jest.mock('@react-navigation/native', () => ({
     callback();
   },
 }));
-
-const mockPerpsModeToggle = jest.fn();
-let mockPerpsModeValue = PerpsMode.Lite;
-
-// Stub the reusable Lite/Pro toggle so this view test focuses on header wiring
-// (its analytics/design-system internals are covered by its own unit tests).
-jest.mock('../../components/PerpsModeToggle', () => {
-  const ReactActual = jest.requireActual('react');
-  const { TouchableOpacity } = jest.requireActual('react-native');
-  const { PerpsModeToggleSelectorsIDs: SelectorsIDs } = jest.requireActual(
-    '../../Perps.testIds',
-  );
-  return {
-    __esModule: true,
-    default: ({
-      onChange,
-      variant,
-      enableHaptics,
-    }: {
-      onChange?: (mode: string) => void;
-      variant?: string;
-      enableHaptics?: boolean;
-    }) => {
-      mockPerpsModeToggle({ variant, enableHaptics });
-      return ReactActual.createElement(TouchableOpacity, {
-        testID: SelectorsIDs.CONTAINER,
-        // Simulate the user switching to Pro from the stubbed toggle.
-        onPress: () => onChange?.('pro'),
-      });
-    },
-    PerpsMode: { Lite: 'lite', Pro: 'pro' },
-  };
-});
 
 const mockIsGlassSurfaceEnabled = jest.fn(() => false);
 jest.mock('../../../../hooks/useIsGlassSurfaceEnabled', () => ({
@@ -171,7 +137,6 @@ const mockNavigateToMarketDetails = jest.fn();
 const mockHandleAddFunds = jest.fn();
 const mockHandleWithdraw = jest.fn();
 const mockCloseEligibilityModal = jest.fn();
-const mockSetPerpsMode = jest.fn();
 const mockUsePerpsHomeSectionTracking = jest.fn();
 jest.mock('../../hooks', () => ({
   useBottomSafeAreaInset: jest.fn(() => 0),
@@ -195,17 +160,6 @@ jest.mock('../../hooks', () => ({
     error: null,
   })),
   usePerpsHomeSectionTracking: () => mockUsePerpsHomeSectionTracking(),
-  usePerpsMode: jest.fn(() => ({
-    mode: mockPerpsModeValue,
-    setMode: mockSetPerpsMode,
-  })),
-}));
-
-const mockHasCompletedPerpsModeSelection = jest.fn(() =>
-  Promise.resolve(false),
-);
-jest.mock('../../utils/perpsModeSelectionStorage', () => ({
-  hasCompletedPerpsModeSelection: () => mockHasCompletedPerpsModeSelection(),
 }));
 
 // Mock direct import of usePerpsCategories (used for sections_displayed gating)
@@ -307,6 +261,19 @@ jest.mock('../../hooks/usePerpsProvider', () => ({
     isMultiProviderEnabled: false,
   })),
 }));
+
+const mockUsePerpsCrossMarginSummary = jest.fn(() =>
+  createPerpsCrossMarginSummaryMock(),
+);
+jest.mock('../../hooks/usePerpsCrossMarginSummary', () => ({
+  usePerpsCrossMarginSummary: () => mockUsePerpsCrossMarginSummary(),
+}));
+
+jest.mock('../../components/PerpsBalanceBottomSheet', () => {
+  const { View } = jest.requireActual('react-native');
+  return ({ isVisible }: { isVisible: boolean }) =>
+    isVisible ? <View testID="mock-perps-balance-bottom-sheet" /> : null;
+});
 
 // Use real BigNumber library - mocking it causes issues with module initialization
 
@@ -418,17 +385,24 @@ jest.mock('../../components/PerpsHomeSection', () => {
     title?: string;
     children?: React.ReactNode;
     isEmpty?: boolean;
+    isLoading?: boolean;
     showWhenEmpty?: boolean;
     onActionPress?: () => void;
+    renderSkeleton?: () => React.ReactNode;
   }
 
   return function MockPerpsHomeSection({
     title,
     children,
     isEmpty,
+    isLoading,
     showWhenEmpty,
     onActionPress,
+    renderSkeleton,
   }: MockPerpsHomeSectionProps) {
+    if (isLoading && renderSkeleton) {
+      return <View>{renderSkeleton()}</View>;
+    }
     if (isEmpty && !showWhenEmpty) return null;
     return (
       <View>
@@ -502,6 +476,22 @@ jest.mock(
   },
 );
 jest.mock('../../components/PerpsCard', () => 'PerpsCard');
+jest.mock('../../components/PerpsRowSkeleton', () => 'PerpsRowSkeleton');
+
+const mockGetHardwareTier = jest.fn<'LOW' | 'MID' | 'HIGH' | null, []>(
+  () => null,
+);
+jest.mock('../../../../../util/deviceCapability', () => ({
+  ...jest.requireActual('../../../../../util/deviceCapability'),
+  getHardwareTier: () => mockGetHardwareTier(),
+}));
+
+const mockUseNetworkTier = jest.fn<'NONE' | 'LOW' | 'MID' | 'HIGH' | null, []>(
+  () => null,
+);
+jest.mock('../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockUseNetworkTier(),
+}));
 jest.mock('../../components/PerpsMoreSection', () => {
   const { View, TouchableOpacity, Text } = jest.requireActual('react-native');
 
@@ -623,6 +613,9 @@ const mockScrollTracking = () => ({
 const mockUsePerpsLiveAccount = jest.requireMock('../../hooks/stream')
   .usePerpsLiveAccount as jest.Mock;
 
+const mockUsePerpsProvider = jest.requireMock('../../hooks/usePerpsProvider')
+  .usePerpsProvider as jest.Mock;
+
 const mockUseBottomSafeAreaInset = jest.requireMock('../../hooks')
   .useBottomSafeAreaInset as jest.Mock;
 
@@ -678,16 +671,16 @@ describe('PerpsHomeView', () => {
     // Pin the default inset so a mockReturnValue set by one test cannot leak
     // into later ones (clearAllMocks resets call state, not return values).
     mockUseBottomSafeAreaInset.mockReturnValue(0);
+    mockGetHardwareTier.mockReturnValue(null);
+    mockUseNetworkTier.mockReturnValue(null);
     mockUsePerpsOutreachCampaign.mockReturnValue({
       campaign: null,
       dismiss: jest.fn(),
     });
-    mockHasCompletedPerpsModeSelection.mockResolvedValue(false);
     mockNavigateBack.mockClear();
     mockNavigateToWallet.mockClear();
     mockNavigateToMarketList.mockClear();
     mockRouteParams = { source: 'main_action_button' };
-    mockPerpsModeValue = PerpsMode.Lite;
     mockUsePerpsHomeData.mockReturnValue(mockDefaultData);
     mockUsePerpsHomeExploreAbTest.mockReturnValue({
       showExploreTable: false,
@@ -711,6 +704,10 @@ describe('PerpsHomeView', () => {
         returnOnEquity: '0',
       },
       isInitialLoading: false,
+    });
+    mockUsePerpsProvider.mockReturnValue({
+      isMultiProviderEnabled: false,
+      activeProvider: 'hyperliquid',
     });
   });
 
@@ -808,140 +805,102 @@ describe('PerpsHomeView', () => {
     );
   });
 
-  it('enables mode-toggle haptics for the Lite mode header', () => {
+  it('does not render a Lite/Pro mode pill in the header when Pro mode is enabled', () => {
     // Arrange
     mockUseSelector.mockImplementation(
       (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
     );
-
-    // Act
-    const { getByTestId } = render(<PerpsHomeView />);
-
-    // Assert - back/search remain and the active-mode pill sits in endAccessory
-    expect(
-      getByTestId(PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON),
-    ).toBeTruthy();
-    expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
-    expect(
-      getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER),
-    ).toBeOnTheScreen();
-    expect(mockPerpsModeToggle).toHaveBeenCalledWith({
-      variant: 'active',
-      enableHaptics: true,
-    });
-  });
-
-  it('enables mode-toggle haptics for the Pro mode header', () => {
-    // Arrange
-    mockPerpsModeValue = PerpsMode.Pro;
-    mockUseSelector.mockImplementation(
-      (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
-    );
-
-    // Act
-    render(<PerpsHomeView />);
-
-    // Assert
-    expect(mockPerpsModeToggle).toHaveBeenCalledWith({
-      variant: 'active',
-      enableHaptics: true,
-    });
-  });
-
-  it('does not render the Lite/Pro toggle when the Pro mode flag is disabled', () => {
-    // Arrange
-    mockUseSelector.mockReturnValue(false);
 
     // Act
     const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
 
     // Assert
     expect(getByTestId(PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE)).toBeTruthy();
-    expect(queryByTestId(PerpsModeToggleSelectorsIDs.CONTAINER)).toBeNull();
+    expect(queryByTestId(PerpsModeToggleSelectorsIDs.LITE_SEGMENT)).toBeNull();
+    expect(queryByTestId(PerpsModeToggleSelectorsIDs.PRO_SEGMENT)).toBeNull();
   });
 
-  it('opens the mode selection sheet when the header toggle is pressed', async () => {
-    // Arrange
-    mockUseSelector.mockImplementation(
-      (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
-    );
-    const { getByTestId } = render(<PerpsHomeView />);
+  describe('settings gear with the multi-provider flag', () => {
+    it('shows the Settings gear when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
 
-    // Act
-    fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER));
+      // Act
+      const { getByTestId } = render(<PerpsHomeView />);
 
-    // Assert — chooser opens once while selection is incomplete
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
-        screen: Routes.PERPS.MODALS.MODE_SELECTION,
-        params: {
-          entry: 'home',
-          source: 'perps_home',
-        },
+      // Assert
+      expect(
+        getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('hides the Settings gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
+
+    it('opens perps settings when the gear is pressed', () => {
+      // Arrange
+      mockNavigate.mockClear();
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
+      });
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Act
+      fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON));
+
+      // Assert
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.SETTINGS,
       });
     });
-    expect(mockSetPerpsMode).not.toHaveBeenCalled();
-    expect(mockReset).not.toHaveBeenCalled();
-  });
 
-  it('does not open the mode selection sheet when the user has already completed it', async () => {
-    mockHasCompletedPerpsModeSelection.mockResolvedValue(true);
-    mockUseSelector.mockImplementation(
-      (selector: unknown) => selector === selectPerpsProModeEnabledFlag,
-    );
-    const { getByTestId } = render(<PerpsHomeView />);
-
-    fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER));
-
-    await waitFor(() => {
-      expect(mockSetPerpsMode).toHaveBeenCalledWith('pro');
-    });
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      Routes.PERPS.MODALS.ROOT,
-      expect.objectContaining({
-        screen: Routes.PERPS.MODALS.MODE_SELECTION,
-      }),
-    );
-    expect(mockReset).toHaveBeenCalledWith({
-      index: 0,
-      routes: [
-        expect.objectContaining({
-          name: Routes.PERPS.MARKET_DETAILS,
-          params: expect.objectContaining({
-            market: expect.objectContaining({ symbol: 'BTC' }),
-          }),
-        }),
-      ],
-    });
-  });
-
-  it('opens the mode selection sheet for first-time users from the header toggle', async () => {
-    // Arrange
-    mockUseSelector.mockImplementation(
-      (selector: unknown) =>
-        selector === selectPerpsProModeEnabledFlag ||
-        selector === selectIsFirstTimePerpsUser,
-    );
-    const { getByTestId } = render(<PerpsHomeView />);
-
-    // Act
-    fireEvent.press(getByTestId(PerpsModeToggleSelectorsIDs.CONTAINER));
-
-    // Assert — first-time tutorial continues from the chooser after select
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
-        screen: Routes.PERPS.MODALS.MODE_SELECTION,
-        params: {
-          entry: 'home',
-          source: 'perps_home',
-        },
+    it('hides the More section when multi-provider is enabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: true,
+        activeProvider: 'hyperliquid',
       });
+
+      // Act
+      const { queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(queryByTestId('perps-more-section')).toBeNull();
     });
-    expect(mockSetPerpsMode).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      Routes.PERPS.TUTORIAL,
-      expect.anything(),
-    );
+
+    it('keeps the More section and no gear when multi-provider is disabled', () => {
+      // Arrange
+      mockUsePerpsProvider.mockReturnValue({
+        isMultiProviderEnabled: false,
+        activeProvider: 'hyperliquid',
+      });
+
+      // Act
+      const { getByTestId, queryByTestId } = render(<PerpsHomeView />);
+
+      // Assert
+      expect(getByTestId('perps-more-section')).toBeOnTheScreen();
+      expect(
+        queryByTestId(PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeNull();
+    });
   });
 
   it('navigates to market list view with search enabled when search button is pressed', () => {
@@ -1678,6 +1637,62 @@ describe('PerpsHomeView', () => {
       expect(properties?.sections_displayed).not.toContain('explore_forex');
     });
 
+    it('records whats_happening between explore and top_movers in treatment', () => {
+      (usePerpsCategories as jest.Mock).mockReturnValue([
+        { id: 'crypto', label: 'Crypto' },
+      ]);
+      mockUsePerpsHomeExploreAbTest.mockReturnValue({
+        showExploreTable: true,
+        variantName: 'treatment',
+        isActive: true,
+      });
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        hasMarkets: true,
+        perpsMarkets: [{ symbol: 'BTC' }],
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) =>
+          selector === selectWhatsHappeningEnabled ||
+          selector === selectPerpsTopMoversEnabledFlag,
+      );
+      mockUsePerpsTopMovers.mockReturnValue({
+        data: [{ symbol: 'BTC' }],
+        isLoading: false,
+      });
+
+      render(<PerpsHomeView />);
+
+      const sections = getBaseEventProperties(
+        mockUsePerpsEventTracking.mock.calls,
+      )?.sections_displayed as string[];
+      expect(
+        sections.filter((name) =>
+          ['explore', 'whats_happening', 'top_movers'].includes(name),
+        ),
+      ).toEqual(['explore', 'whats_happening', 'top_movers']);
+    });
+
+    it('records whats_happening directly after explore_crypto in the stacked view', () => {
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        perpsMarkets: [{ symbol: 'BTC' }],
+        stocksMarkets: [{ symbol: 'AAPL' }],
+      });
+      mockUseSelector.mockImplementation(
+        (selector: unknown) => selector === selectWhatsHappeningEnabled,
+      );
+
+      render(<PerpsHomeView />);
+
+      const sections = getBaseEventProperties(
+        mockUsePerpsEventTracking.mock.calls,
+      )?.sections_displayed as string[];
+      expect(sections.indexOf('whats_happening')).toBe(
+        sections.indexOf('explore_crypto') + 1,
+      );
+    });
+
     it('includes watchlist_count and watchlist_markets from raw selector', () => {
       const mockWatchlist = ['BTC', 'ETH', 'SOL'];
       mockUseSelector.mockImplementation(() => mockWatchlist);
@@ -1996,6 +2011,76 @@ describe('PerpsHomeView', () => {
     });
   });
 
+  describe('Analytics: margin ratio alert', () => {
+    const mockUsePerpsEventTracking = jest.requireMock(
+      '../../hooks/usePerpsEventTracking',
+    ).usePerpsEventTracking as jest.Mock;
+    const mockUsePerpsLivePositions = jest.requireMock('../../hooks/stream')
+      .usePerpsLivePositions as jest.Mock;
+    const mockTrack = jest.fn();
+    const crossPosition = {
+      ...defaultPerpsPositionMock,
+      positionValue: '500',
+      leverage: { type: 'cross' as const, value: 10 },
+    };
+    const getAlertEvents = () =>
+      mockTrack.mock.calls.filter(
+        ([, properties]) =>
+          properties?.[PERPS_EVENT_PROPERTY.INTERACTION_TYPE] ===
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+      );
+
+    beforeEach(() => {
+      mockUsePerpsEventTracking.mockReturnValue({ track: mockTrack });
+      mockUsePerpsCrossMarginSummary.mockReturnValue(
+        createPerpsCrossMarginSummaryMock({
+          isCrossMarginEnabled: true,
+          hasCrossExposure: true,
+          accountRatio: 0.6,
+          tone: 'warning',
+        }),
+      );
+    });
+
+    afterEach(() => {
+      mockUsePerpsEventTracking.mockReturnValue({ track: jest.fn() });
+      mockUsePerpsCrossMarginSummary.mockReturnValue(
+        createPerpsCrossMarginSummaryMock(),
+      );
+      mockUsePerpsLivePositions.mockReturnValue({ positions: [] });
+    });
+
+    it('waits for positions to load before tracking the alert notionals', () => {
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [],
+        isInitialLoading: true,
+      });
+
+      const { rerender } = render(<PerpsHomeView />);
+
+      expect(getAlertEvents()).toStrictEqual([]);
+
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [crossPosition],
+        isInitialLoading: false,
+      });
+      rerender(<PerpsHomeView />);
+
+      expect(getAlertEvents()).toStrictEqual([
+        [
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          expect.objectContaining({
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_RATIO_ALERT_SHOWN,
+            [PERPS_EVENT_PROPERTY.TIER]: 'warning',
+            [PERPS_EVENT_PROPERTY.CROSS_NOTIONAL_USD]: 500,
+            [PERPS_EVENT_PROPERTY.ISOLATED_NOTIONAL_USD]: 0,
+          }),
+        ],
+      ]);
+    });
+  });
+
   describe('Recently Added header navigation', () => {
     it('navigates to the market list filtered to new markets when the header is pressed', () => {
       mockUseSelector.mockImplementation(
@@ -2109,6 +2194,69 @@ describe('PerpsHomeView', () => {
       expect(
         view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID),
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  // UX matrix (app/util/deviceCapability/README.md): home reads hardware and
+  // network tiers separately and never treats an unknown (`null`) tier as low-end
+  // or offline.
+  describe('positions loading skeleton by device capability', () => {
+    const renderLoadingPositions = () => {
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        isLoading: { ...mockDefaultData.isLoading, positions: true },
+      });
+      return render(<PerpsHomeView />);
+    };
+
+    it.each([
+      ['LOW', 1],
+      ['MID', 2],
+      ['HIGH', 2],
+      [null, 2],
+    ] as const)(
+      'renders the position skeleton with the right row count for hardware tier %s',
+      (hardwareTier, expectedRows) => {
+        mockGetHardwareTier.mockReturnValue(hardwareTier);
+
+        const { UNSAFE_getByType } = renderLoadingPositions();
+
+        expect(UNSAFE_getByType('PerpsRowSkeleton' as never).props.count).toBe(
+          expectedRows,
+        );
+      },
+    );
+
+    it('keeps the full skeleton when the network tier is unknown', () => {
+      mockUseNetworkTier.mockReturnValue(null);
+
+      const { UNSAFE_getByType } = renderLoadingPositions();
+
+      expect(UNSAFE_getByType('PerpsRowSkeleton' as never)).toBeTruthy();
+    });
+
+    it('hides the positions loading skeleton when the network tier is NONE', () => {
+      mockUseNetworkTier.mockReturnValue('NONE');
+
+      const { UNSAFE_queryByType } = renderLoadingPositions();
+
+      expect(UNSAFE_queryByType('PerpsRowSkeleton' as never)).toBeNull();
+    });
+
+    it('still shows positions already on the stream when the network tier is NONE', () => {
+      mockUseNetworkTier.mockReturnValue('NONE');
+      mockUsePerpsHomeData.mockReturnValue({
+        ...mockDefaultData,
+        positions: [{ symbol: 'ETH', providerId: 'hyperliquid' }],
+        isLoading: { ...mockDefaultData.isLoading, positions: true },
+      });
+
+      const { UNSAFE_getByType, UNSAFE_queryByType } = render(
+        <PerpsHomeView />,
+      );
+
+      expect(UNSAFE_getByType('PerpsCard' as never)).toBeTruthy();
+      expect(UNSAFE_queryByType('PerpsRowSkeleton' as never)).toBeNull();
     });
   });
 });

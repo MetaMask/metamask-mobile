@@ -18,6 +18,7 @@ import Logger from '../../../../../util/Logger';
 import { MyProfileViewSelectorsIDs } from '../MyProfileView.testIds';
 import EditableProfileAvatar from './EditableProfileAvatar';
 
+import ProfileVerifiedBadge from '../../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import TraderAvatar from '../../../../UI/SocialFeed/components/TraderAvatar';
 
 import type { MySocialProfile } from '../hooks/useMyProfile';
@@ -107,13 +108,14 @@ const MyProfileHeader: React.FC<MyProfileHeaderProps> = ({
           <TraderAvatar
             imageUrl={profile.imageUrl}
             address={profile.linkedAccountAddress ?? undefined}
+            profileId={profile.profileId}
             size={56}
             recyclingKey={profile.profileId}
             testID={MyProfileViewSelectorsIDs.AVATAR}
           />
         )}
 
-        <Box twClassName="flex-1 min-w-0" gap={1}>
+        <Box className="min-w-0 flex-1" gap={1}>
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
@@ -123,17 +125,22 @@ const MyProfileHeader: React.FC<MyProfileHeaderProps> = ({
               variant={TextVariant.HeadingLg}
               fontWeight={FontWeight.Bold}
               numberOfLines={1}
-              twClassName="flex-shrink"
+              className="flex-shrink"
               testID={MyProfileViewSelectorsIDs.DISPLAY_NAME}
             >
               {profile.displayName}
             </Text>
+            {profile.verified === true ? (
+              <ProfileVerifiedBadge
+                testID={MyProfileViewSelectorsIDs.VERIFIED_BADGE}
+              />
+            ) : null}
           </Box>
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
             numberOfLines={1}
-            twClassName="-mt-2"
+            className="-mt-2"
             testID={MyProfileViewSelectorsIDs.HANDLE}
           >
             @{profile.handle}
@@ -142,7 +149,7 @@ const MyProfileHeader: React.FC<MyProfileHeaderProps> = ({
       </Box>
 
       {thesis ? (
-        <Box twClassName="pt-[14px] pb-[10px]">
+        <Box className="pb-[10px] pt-[14px]">
           <Text
             variant={TextVariant.BodyMd}
             testID={MyProfileViewSelectorsIDs.BIO}

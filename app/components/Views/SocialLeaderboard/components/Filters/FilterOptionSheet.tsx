@@ -1,6 +1,5 @@
 import {
   BottomSheetDialog,
-  BottomSheetHeader,
   Box,
   ListItemSelect,
   ListItemVariant,
@@ -12,6 +11,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { playSelection } from '../../../../../util/haptics';
 import { useTheme } from '../../../../../util/theme';
 import { FilterOptionSheetSelectorsIDs } from './Filters.testIds';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const styles = StyleSheet.create({
   root: {
@@ -52,6 +54,7 @@ function FilterOptionSheetInner<T extends string>({
   backdropTestID,
   getOptionTestID,
 }: FilterOptionSheetInnerProps<T>) {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { colors } = useTheme();
 
   const handleSelect = useCallback(
@@ -89,7 +92,7 @@ function FilterOptionSheetInner<T extends string>({
       */}
       <SafeAreaProvider>
         <GestureHandlerRootView style={styles.root}>
-          <Box twClassName="absolute inset-0">
+          <Box className="absolute inset-0">
             <Pressable
               style={[
                 StyleSheet.absoluteFill,
@@ -101,15 +104,16 @@ function FilterOptionSheetInner<T extends string>({
             />
 
             <BottomSheetDialog onClose={onClose} testID={sheetTestID}>
-              <BottomSheetHeader
+              <BottomSheetHeaderGlass
+                isGlass={isGlassHeader}
                 onClose={onClose}
                 closeButtonProps={{
                   testID: FilterOptionSheetSelectorsIDs.CLOSE_BUTTON,
                 }}
               >
                 {title}
-              </BottomSheetHeader>
-              <Box twClassName="pb-4">
+              </BottomSheetHeaderGlass>
+              <Box className="pb-4">
                 {options.map((option) => {
                   const isSelected = option === value;
                   return (

@@ -25,31 +25,97 @@ import {
   selectDepositMinimumVersionFlag,
 } from '../../../../selectors/featureFlagController/deposit';
 import Routes from '../../../../constants/navigation/Routes';
-import {
-  AMBIENT_PRICE_COLOR_AB_KEY,
-  EARN_MONEY_DEPOSIT_FOOTER_CTA_VISIBILITY_AB_KEY,
-} from '../components/abTestConfig';
-
 import { TokenOverviewSelectorsIDs } from '../../AssetOverview/TokenOverview.testIds';
 import { useAddNetworkIfMissingQuery } from '../../../hooks/useAddNetworkIfMissing/useAddNetworkIfMissing';
 import { TraceName } from '../../../../util/trace';
-import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
+import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
+import { strings } from '../../../../../locales/i18n';
 import {
   selectBridgeLimitOrderFeatureFlags,
   selectBridgeRecurringBuyFeatureFlags,
 } from '../../../../selectors/bridge/featureFlags';
 import { selectTokenDetailsBrandRefreshEnabled } from '../../../../selectors/featureFlagController/tokenDetailsBrandRefresh';
 import { TokenDetailsTestIds } from './TokenDetails.testIds';
+import { ActivitiesViewSelectorsIDs } from '../../../Views/ActivityView/ActivitiesView.testIds';
 import {
   selectAssetsMemecoinTdpV1Enabled,
+  selectMemecoinTdpV1TabConfigOrder,
   selectMemecoinTdpV1PriceApiBaseUrl,
 } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { PRICE_API_BASE_URL } from '../../../../constants/urls';
 import { usePriceApiHost } from '../context/PriceApiHostContext';
+import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { TokenDetailsIds } from '../testIds';
+import type { TokenDetailsV1TabKey } from '../constants/constants';
+
+const mockIsUnsupportedPostTradeAsset = jest.fn(
+  (_tokenAddress: string, _chain: string) => false,
+);
+jest.mock(
+  '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens',
+  () => ({
+    isUnsupportedPostTradeAsset: (tokenAddress: string, chain: string) =>
+      mockIsUnsupportedPostTradeAsset(tokenAddress, chain),
+  }),
+);
+
+const mockUseTokenSecurityData = jest.fn(
+  (): {
+    securityData: {
+      financialStats?: { topHolders?: Record<string, unknown>[] };
+    } | null;
+    isLoading: boolean;
+    error: Error | null;
+  } => ({ securityData: null, isLoading: false, error: null }),
+);
+jest.mock('../hooks/useTokenSecurityData', () => ({
+  useTokenSecurityData: () => mockUseTokenSecurityData(),
+}));
+
+jest.mock('../components/tabs/FeedTab', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('../components/tabs/TokenSecurityHoldersTab', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 
 const mockUseSelector = jest.fn();
 const mockUseMoneyAssetOverviewCtas = jest.fn();
 const mockUseMostRecentOrder = jest.fn();
+const getSelectedAccountByScopeStub = (scope: string) =>
+  scope.startsWith('eip155:')
+    ? { address: '0x1234567890123456789012345678901234567890' }
+    : { address: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61' };
+
+// Shared default useSelector implementation used by the beforeEach and reused by
+// helpers that only need to override a single flag. Keeping a single source of
+// truth guarantees factory selectors (e.g. selectSelectedInternalAccountByScope
+// returns a function) and the bridge/deposit selectors stay handled everywhere.
+const defaultSelectorImpl = (selector: unknown): unknown => {
+  if (selector === selectNetworkConfigurationByChainId)
+    return { name: 'Ethereum' };
+  if (selector === selectNetworkConfigurations)
+    return { '0x1': { nativeCurrency: 'ETH' } };
+  if (selector === selectCurrencyRates)
+    // conversionRate === usdConversionRate → 1:1 ratio, fiat value = USD value
+    return { ETH: { conversionRate: 1, usdConversionRate: 1 } };
+  if (selector === selectMemecoinTdpV1TabConfigOrder)
+    return ['overview', 'security'];
+  if (selector === getRampNetworks) return [];
+  if (selector === selectDepositActiveFlag) return false;
+  if (selector === selectDepositMinimumVersionFlag) return null;
+  if (selector === selectSelectedInternalAccountByScope)
+    return getSelectedAccountByScopeStub;
+  if (selector === selectBridgeLimitOrderFeatureFlags)
+    return { enabled: true, enabledChainIds: ['eip155:1'] };
+  if (selector === selectBridgeRecurringBuyFeatureFlags)
+    return { enabled: true, enabledChainIds: ['eip155:1'] };
+  return undefined;
+};
 
 jest.mock('../../../../util/deviceCapability', () => ({
   getHardwareTier: () => 'HIGH',
@@ -151,9 +217,28 @@ jest.mock('../hooks/useTokenPrice', () => ({
   useTokenPrice: (...args: unknown[]) => mockUseTokenPrice(...(args as [])),
 }));
 
+const mockUseMarketStatsSubscription = jest.fn();
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useMarketStatsSubscription: (...args: unknown[]) =>
+    mockUseMarketStatsSubscription(...args),
+}));
+
 const mockUseTokenBalance = jest.fn();
 jest.mock('../hooks/useTokenBalance', () => ({
   useTokenBalance: () => mockUseTokenBalance(),
+}));
+
+const mockUseTraderPositionPnl = jest.fn(
+  (
+    _args?: unknown,
+  ): {
+    traderPositionPnl: Record<string, unknown> | undefined;
+  } => ({
+    traderPositionPnl: undefined,
+  }),
+);
+jest.mock('../TraderPositionPnl/useTraderPositionPnl', () => ({
+  useTraderPositionPnl: (args: unknown) => mockUseTraderPositionPnl(args),
 }));
 
 jest.mock('../../Assets/watchlist/components/WatchlistStarButton', () => {
@@ -169,7 +254,7 @@ jest.mock('../../Ramp/hooks/useTokenBuyability', () => ({
 }));
 
 const mockHandleStickySwapPress = jest.fn();
-const mockOnBuy = jest.fn();
+const mockOnBuy = jest.fn().mockResolvedValue(undefined);
 const mockOnSend = jest.fn();
 const mockOnReceive = jest.fn();
 const mockUseTokenActions = jest.fn();
@@ -252,8 +337,6 @@ jest.mock('../components/ShareTokenBottomSheet', () => {
   };
 });
 
-let mockLastUseAmbientColorProp: boolean | undefined;
-let mockLatestPriceDirectionChange: ((isPositive: boolean) => void) | undefined;
 let mockLatestOnBuy: (() => void) | undefined;
 let mockLatestOnSend: (() => Promise<void> | void) | undefined;
 let mockLatestOnMarketInsightsDisclaimerPress: (() => void) | undefined;
@@ -286,16 +369,21 @@ const triggerPerpsResolved = (result: {
 
 jest.mock('../components/AssetOverviewContent', () => {
   const ReactLib = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
   const AssetOverviewContentMock = ({
+    headerSpacer,
+    renderTabs,
     onMarketInsightsDisplayResolved,
     onPerpsMarketResolved,
-    onPriceDirectionChange,
     onBuy,
     onSend,
     onMarketInsightsDisclaimerPress,
     token,
-    useAmbientColor,
+    currentPrice,
+    priceDiff,
   }: {
+    headerSpacer?: React.ReactNode;
+    renderTabs?: (overview: React.ReactNode) => React.ReactNode;
     onMarketInsightsDisplayResolved?: (params: {
       isDisplayed: boolean;
       severity: string | undefined;
@@ -304,12 +392,12 @@ jest.mock('../components/AssetOverviewContent', () => {
       hasPerpsMarket: boolean;
       isLoading: boolean;
     }) => void;
-    onPriceDirectionChange?: (isPositive: boolean) => void;
     onBuy?: () => void;
     onSend?: () => Promise<void> | void;
     onMarketInsightsDisclaimerPress?: () => void;
     token?: { address?: string; chainId?: string; symbol?: string };
-    useAmbientColor?: boolean;
+    currentPrice?: number;
+    priceDiff?: number;
   }) => {
     const insightsTokenKey = `${token?.address ?? ''}:${token?.chainId ?? ''}:${token?.symbol ?? ''}`;
     // Capture the latest handlers in a deps-less effect (runs every render, no
@@ -322,8 +410,6 @@ jest.mock('../components/AssetOverviewContent', () => {
         onMarketInsightsDisclaimerPress;
     });
     ReactLib.useEffect(() => {
-      mockLastUseAmbientColorProp = useAmbientColor;
-      mockLatestPriceDirectionChange = onPriceDirectionChange;
       mockLatestMarketInsightsResolver = onMarketInsightsDisplayResolved;
       mockLatestPerpsResolver = onPerpsMarketResolved;
       if (mockAutoResolvePerps) {
@@ -339,12 +425,19 @@ jest.mock('../components/AssetOverviewContent', () => {
     }, [
       onMarketInsightsDisplayResolved,
       onPerpsMarketResolved,
-      onPriceDirectionChange,
-      useAmbientColor,
       insightsTokenKey,
     ]);
 
-    return null;
+    return (
+      <View>
+        <View
+          testID="token-details-quoted-price"
+          accessibilityLabel={`${currentPrice ?? ''}:${priceDiff ?? ''}`}
+        />
+        {headerSpacer}
+        {renderTabs?.(null)}
+      </View>
+    );
   };
 
   return {
@@ -353,34 +446,14 @@ jest.mock('../components/AssetOverviewContent', () => {
   };
 });
 
-jest.mock('../../../Views/Asset/ActivityHeader', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
-const mockTransactions = jest.fn((_props: Record<string, unknown>) => null);
-jest.mock('../../Transactions', () => ({
-  __esModule: true,
-  default: (props: { header?: React.ReactNode; loading?: boolean }) => {
-    mockTransactions(props);
-    // Mirrors Transactions, which shows only its loader while loading.
-    return props.loading ? null : (props.header ?? null);
-  },
-}));
-
-jest.mock(
-  '../../../Views/MultichainTransactionsView/MultichainTransactionsView',
-  () => ({
-    __esModule: true,
-    default: () => null,
-  }),
-);
+jest.mock('../components/sections/ActivitySection', () => () => null);
 
 jest.mock('../../../../selectors/networkController', () => ({
   selectNetworkConfigurationByChainId: jest.fn(() => ({ name: 'Ethereum' })),
   selectNetworkConfigurations: jest.fn(() => ({
     '0x1': { nativeCurrency: 'ETH' },
   })),
+  selectNetworkConfigurationsByCaipChainId: jest.fn(() => ({})),
 }));
 
 jest.mock('../../../../selectors/currencyRateController', () => ({
@@ -423,14 +496,6 @@ const mockBuild = jest.fn();
 const mockCreateEventBuilder = jest.fn();
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
-const mockShowToast = jest.fn();
-jest.mock('../../../../core/ToastService/ToastService', () => ({
-  __esModule: true,
-  default: {
-    showToast: (...args: unknown[]) => mockShowToast(...args),
-  },
-}));
-
 const mockIsTokenTradable = jest.fn().mockReturnValue(true);
 jest.mock('../../Bridge/hooks/useRWAToken', () => ({
   useRWAToken: () => ({
@@ -439,27 +504,11 @@ jest.mock('../../Bridge/hooks/useRWAToken', () => ({
   }),
 }));
 
-const defaultUseABTestImpl = (key: string) => {
-  if (key === AMBIENT_PRICE_COLOR_AB_KEY) {
-    return {
-      variant: { useAmbientPriceColor: false },
-      variantName: 'control',
-      isActive: false,
-    };
-  }
-  if (key === EARN_MONEY_DEPOSIT_FOOTER_CTA_VISIBILITY_AB_KEY) {
-    return {
-      variant: { showMoneyDepositFooterCta: false },
-      variantName: 'control',
-      isActive: false,
-    };
-  }
-  return {
-    variant: { swapLabelKey: 'asset_overview.swap' },
-    variantName: 'control',
-    isActive: false,
-  };
-};
+const defaultUseABTestImpl = (_key: string) => ({
+  variant: { swapLabelKey: 'asset_overview.swap' },
+  variantName: 'control',
+  isActive: false,
+});
 const mockUseABTest = jest.fn(defaultUseABTestImpl);
 jest.mock('../../../../hooks/useABTest', () => ({
   useABTest: (...args: unknown[]) => mockUseABTest(...(args as [string])),
@@ -468,6 +517,25 @@ jest.mock('../../../../hooks/useABTest', () => ({
 jest.mock('../hooks/useStickyFooterTracking', () => ({
   useStickyFooterTracking: jest.fn(() => jest.fn()),
 }));
+
+jest.mock('../hooks/useTokenDetailsFeedCopyTrade', () => ({
+  useTokenDetailsFeedCopyTrade: () => ({
+    handleFeedCopyTrade: jest.fn(),
+    feedCopyTradeSheet: null,
+  }),
+}));
+
+const mockUseQuoteTokensQuery = jest.fn(() => ({
+  data: undefined,
+  error: null,
+  isSuccess: false,
+}));
+jest.mock(
+  '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery',
+  () => ({
+    useQuoteTokensQuery: () => mockUseQuoteTokensQuery(),
+  }),
+);
 
 const mockAssetDetailsQuickBuy = jest.fn(
   (_props: Record<string, unknown>) => null,
@@ -522,14 +590,17 @@ describe('TokenDetails', () => {
       isError: false,
     });
     mockBeforeRemoveListener = undefined;
+    // clearAllMocks keeps mockReturnValue, so reset the default each test to
+    // stop a per-test position from leaking into later suites.
+    mockUseTraderPositionPnl.mockReturnValue({
+      traderPositionPnl: undefined,
+    });
     mockUseABTest.mockImplementation(defaultUseABTestImpl);
     mockRouteParams.mockReturnValue(defaultRouteParams);
     mockAutoResolveMarketInsights = true;
     mockAutoResolvePerps = true;
     mockLatestMarketInsightsResolver = undefined;
     mockLatestPerpsResolver = undefined;
-    mockLastUseAmbientColorProp = undefined;
-    mockLatestPriceDirectionChange = undefined;
     mockLatestOnBuy = undefined;
     mockLatestOnSend = undefined;
     mockLatestOnMarketInsightsDisclaimerPress = undefined;
@@ -571,24 +642,17 @@ describe('TokenDetails', () => {
       tokenFormattedBalance: '1.5 ETH',
     });
 
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectNetworkConfigurationByChainId)
-        return { name: 'Ethereum' };
-      if (selector === selectNetworkConfigurations)
-        return { '0x1': { nativeCurrency: 'ETH' } };
-      if (selector === selectCurrencyRates)
-        // conversionRate === usdConversionRate → 1:1 ratio, fiat value = USD value
-        return { ETH: { conversionRate: 1, usdConversionRate: 1 } };
-      if (selector === getRampNetworks) return [];
-      if (selector === selectDepositActiveFlag) return false;
-      if (selector === selectDepositMinimumVersionFlag) return null;
-      if (selector === selectSelectedInternalAccountFormattedAddress)
-        return '0x1234567890123456789012345678901234567890';
-      if (selector === selectBridgeLimitOrderFeatureFlags)
-        return { enabled: true, enabledChainIds: ['eip155:1'] };
-      if (selector === selectBridgeRecurringBuyFeatureFlags)
-        return { enabled: true, enabledChainIds: ['eip155:1'] };
-      return undefined;
+    mockUseSelector.mockImplementation(defaultSelectorImpl);
+    mockIsUnsupportedPostTradeAsset.mockReturnValue(false);
+    mockUseQuoteTokensQuery.mockReturnValue({
+      data: undefined,
+      error: null,
+      isSuccess: false,
+    });
+    mockUseTokenSecurityData.mockReturnValue({
+      securityData: null,
+      isLoading: false,
+      error: null,
     });
   });
 
@@ -613,6 +677,125 @@ describe('TokenDetails', () => {
     );
   });
 
+  describe('trader position P&L footer', () => {
+    const applySelectorsWithMemeFlag = (flagEnabled: boolean) => {
+      // Delegate to the default selector impl so factory selectors (e.g.
+      // selectSelectedInternalAccountByScope returns a function) and the
+      // bridge/deposit selectors stay handled; only override the meme flag.
+      mockUseSelector.mockImplementation((selector) =>
+        selector === selectAssetsMemecoinTdpV1Enabled
+          ? flagEnabled
+          : defaultSelectorImpl(selector),
+      );
+    };
+
+    it('never mounts the position hook when the flag is off', () => {
+      applySelectorsWithMemeFlag(false);
+
+      const { queryByTestId } = render(<TokenDetails />);
+
+      // Flag off renders the plain footer, so the trader-position machinery
+      // (open position, profile, share-to-feed) is never mounted.
+      expect(mockUseTraderPositionPnl).not.toHaveBeenCalled();
+      expect(queryByTestId('token-details-trader-position-pnl')).toBeNull();
+    });
+
+    it('mounts the position hook and shows the line when the flag is on', () => {
+      applySelectorsWithMemeFlag(true);
+      mockUseTraderPositionPnl.mockReturnValue({
+        traderPositionPnl: {
+          positionValue: '$103.31',
+          pnl: { amount: '+$15.01', percentage: '+16.99%', isProfit: true },
+        },
+      });
+
+      const { getByTestId } = render(<TokenDetails />);
+
+      expect(mockUseTraderPositionPnl).toHaveBeenCalledWith(
+        expect.objectContaining({ tokenKey: expect.any(String) }),
+      );
+      expect(
+        getByTestId('token-details-trader-position-pnl'),
+      ).toBeOnTheScreen();
+    });
+
+    it('still shows the footer buttons and omits the line until the position resolves', () => {
+      applySelectorsWithMemeFlag(true);
+      mockUseTraderPositionPnl.mockReturnValue({
+        traderPositionPnl: undefined,
+      });
+
+      const { queryByTestId } = render(<TokenDetails />);
+
+      // Append-when-loaded: the footer buttons render immediately, only the
+      // position line waits for the position to resolve.
+      expect(queryByTestId('bottomsheetfooter')).toBeOnTheScreen();
+      expect(queryByTestId('token-details-trader-position-pnl')).toBeNull();
+    });
+
+    // The dialog's KeyboardAvoidingView forwards onLayout after an await.
+    const layoutFooter = async (
+      getByTestId: ReturnType<typeof render>['getByTestId'],
+      height: number,
+    ) => {
+      await act(async () => {
+        fireEvent(getByTestId('token-details-sticky-footer'), 'layout', {
+          persist: jest.fn(),
+          nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+        });
+      });
+    };
+
+    it('reserves the floating footer height at the end of the activity list', async () => {
+      applySelectorsWithMemeFlag(true);
+      mockUseTraderPositionPnl.mockReturnValue({
+        traderPositionPnl: {
+          positionValue: '$7.92',
+          pnl: { amount: '+$0.10', percentage: '+1.28%', isProfit: true },
+        },
+      });
+
+      const { getByTestId } = render(<TokenDetails />);
+      await layoutFooter(getByTestId, 137);
+
+      await waitFor(() =>
+        expect(
+          getByTestId(ActivitiesViewSelectorsIDs.CONTAINER).props
+            .contentContainerStyle,
+        ).toStrictEqual({ paddingBottom: 137 }),
+      );
+    });
+
+    it('reserves the floating footer height at the end of the non-EVM activity list', async () => {
+      applySelectorsWithMemeFlag(true);
+      mockUseTokenTransactions.mockReturnValue({
+        ...defaultUseTokenTransactionsReturn,
+        isNonEvmAsset: true,
+      });
+
+      const { getByTestId } = render(<TokenDetails />);
+      await layoutFooter(getByTestId, 137);
+
+      await waitFor(() =>
+        expect(
+          getByTestId(ActivitiesViewSelectorsIDs.CONTAINER).props
+            .contentContainerStyle,
+        ).toStrictEqual({ paddingBottom: 137 }),
+      );
+    });
+
+    it('keeps the default list padding when the footer sits in the page flow', () => {
+      applySelectorsWithMemeFlag(false);
+
+      const { getByTestId } = render(<TokenDetails />);
+
+      expect(
+        getByTestId(ActivitiesViewSelectorsIDs.CONTAINER).props
+          .contentContainerStyle,
+      ).toStrictEqual({ paddingBottom: 0 });
+    });
+  });
+
   it('does not render a full-page loader when txLoading is true', () => {
     mockUseTokenTransactions.mockReturnValue({
       ...defaultUseTokenTransactionsReturn,
@@ -624,6 +807,28 @@ describe('TokenDetails', () => {
     // Content (and its own skeletons) mounts immediately instead of being
     // blocked behind a full-page spinner while transactions load.
     expect(UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+
+  it('keeps the polled price for the chart', () => {
+    const { getByTestId } = render(<TokenDetails />);
+
+    // The streamed quote reaches only the balance row and the candle header.
+    expect(getByTestId('token-details-quoted-price')).toHaveProp(
+      'accessibilityLabel',
+      `${defaultUseTokenPriceReturn.currentPrice}:${defaultUseTokenPriceReturn.priceDiff}`,
+    );
+  });
+
+  it('subscribes to market stats for the opened asset', () => {
+    const caipAssetId = 'eip155:8453/slip44:60';
+    mockRouteParams.mockReturnValue({
+      ...defaultRouteParams,
+      caipAssetId,
+    });
+
+    render(<TokenDetails />);
+
+    expect(mockUseMarketStatsSubscription).toHaveBeenCalledWith([caipAssetId]);
   });
 
   it('requests the auto-add of the network for the token chain', () => {
@@ -729,11 +934,13 @@ describe('TokenDetails', () => {
     });
   });
 
-  describe('Swap/Buy sticky buttons', () => {
-    it('does not render Money Earn CTA in the control variant', () => {
+  describe('Money deposit footer CTA', () => {
+    it('renders with the localized APY label when visible', () => {
       mockUseMoneyAssetOverviewCtas.mockReturnValue({
         apyPercent: 4,
-        footerLabelLocalized: 'Earn 4% APY',
+        footerLabelLocalized: strings('money.asset_overview.cta.earn_apy', {
+          apy: 4,
+        }),
         isBalanceCtaLoading: false,
         isBalanceCtaVisible: false,
         isFooterCtaEligible: true,
@@ -744,42 +951,16 @@ describe('TokenDetails', () => {
         projectedEarningsFormatted: '$4.00',
       });
 
-      const { queryByTestId } = render(<TokenDetails />);
-
-      expect(
-        queryByTestId('money-asset-overview-footer-cta'),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('renders Money Earn CTA in the treatment variant when eligible', () => {
-      mockUseABTest.mockImplementation((key: string) => {
-        if (key === EARN_MONEY_DEPOSIT_FOOTER_CTA_VISIBILITY_AB_KEY) {
-          return {
-            variant: { showMoneyDepositFooterCta: true },
-            variantName: 'treatment',
-            isActive: true,
-          };
-        }
-        return defaultUseABTestImpl(key);
-      });
-      mockUseMoneyAssetOverviewCtas.mockReturnValue({
-        apyPercent: 4,
-        footerLabelLocalized: 'Earn 4% APY',
-        isBalanceCtaLoading: false,
-        isBalanceCtaVisible: false,
-        isFooterCtaEligible: true,
-        isFooterCtaLoading: false,
-        isFooterCtaVisible: true,
-        onBalancePress: jest.fn(),
-        onFooterPress: jest.fn(),
-        projectedEarningsFormatted: '$4.00',
-      });
-
-      const { getByTestId } = render(<TokenDetails />);
+      const { getByTestId, getByText } = render(<TokenDetails />);
 
       expect(getByTestId('money-asset-overview-footer-cta')).toBeOnTheScreen();
+      expect(
+        getByText(strings('money.asset_overview.cta.earn_apy', { apy: 4 })),
+      ).toBeOnTheScreen();
     });
+  });
 
+  describe('Swap/Buy sticky buttons', () => {
     it('shows sticky buttons when token is loaded', () => {
       const { getByTestId, getByText, queryByTestId } = render(
         <TokenDetails />,
@@ -959,9 +1140,13 @@ describe('TokenDetails', () => {
         return { '0x1': { nativeCurrency: 'ETH' } };
       if (selector === selectCurrencyRates)
         return { ETH: { conversionRate: 1, usdConversionRate: 1 } };
+      if (selector === selectMemecoinTdpV1TabConfigOrder)
+        return ['overview', 'security'];
       if (selector === getRampNetworks) return [];
       if (selector === selectDepositActiveFlag) return false;
       if (selector === selectDepositMinimumVersionFlag) return null;
+      if (selector === selectSelectedInternalAccountByScope)
+        return getSelectedAccountByScopeStub;
       return undefined;
     });
 
@@ -1015,55 +1200,55 @@ describe('TokenDetails', () => {
     });
   });
 
-  describe('Ambient price color A/B test', () => {
-    const enableAmbientColor = () => {
-      mockUseABTest.mockImplementation((key: string) => {
-        if (key === AMBIENT_PRICE_COLOR_AB_KEY) {
-          return {
-            variant: { useAmbientPriceColor: true },
-            variantName: 'treatment',
-            isActive: true,
-          };
-        }
-        return {
-          variant: { swapLabelKey: 'asset_overview.swap' },
-          variantName: 'control',
-          isActive: false,
-        };
-      });
-    };
+  it('does not report the previous perps market on the next token', async () => {
+    mockAutoResolveMarketInsights = false;
+    mockAutoResolvePerps = false;
 
-    it('does not pass useAmbientColor in control variant', () => {
-      render(<TokenDetails />);
+    const { getByText, rerender } = render(<TokenDetails />);
 
-      expect(mockLastUseAmbientColorProp).toBeFalsy();
+    expect(getByText('Buy')).toBeOnTheScreen();
+
+    triggerPerpsResolved({ hasPerpsMarket: true, isLoading: false });
+
+    expect(mockTrackEvent).not.toHaveBeenCalled();
+
+    mockRouteParams.mockReturnValue({
+      address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+      chainId: '0x1',
+      symbol: 'USDC',
+      decimals: 18,
+      name: 'USD Coin',
+      image: 'https://example.com/usdc.png',
+      isETH: false,
+      isNative: false,
     });
 
-    it('passes useAmbientColor=true in treatment variant', () => {
-      enableAmbientColor();
+    rerender(<TokenDetails />);
 
-      render(<TokenDetails />);
-
-      expect(mockLastUseAmbientColorProp).toBe(true);
+    triggerMarketInsightsResolved({
+      isDisplayed: true,
+      severity: undefined,
     });
 
-    it('does not pass iconColor or useAmbientColor to the inline header', () => {
-      enableAmbientColor();
+    expect(mockTrackEvent).not.toHaveBeenCalled();
 
-      render(<TokenDetails />);
+    triggerPerpsResolved({ hasPerpsMarket: false, isLoading: false });
 
-      const headerProps = mockTokenDetailsInlineHeader.mock.calls.at(-1)?.[0];
-      expect(headerProps).not.toHaveProperty('iconColor');
-      expect(headerProps).not.toHaveProperty('useAmbientColor');
+    await waitFor(() => {
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockAddProperties).toHaveBeenCalledWith(
+        expect.objectContaining({
+          token_symbol: 'USDC',
+          has_perps_market: false,
+        }),
+      );
     });
+  });
 
-    it('always shows sticky footer regardless of chart direction', () => {
-      enableAmbientColor();
+  it('always shows sticky footer regardless of chart direction', () => {
+    const { queryByTestId } = render(<TokenDetails />);
 
-      const { queryByTestId } = render(<TokenDetails />);
-
-      expect(queryByTestId('bottomsheetfooter')).toBeTruthy();
-    });
+    expect(queryByTestId('bottomsheetfooter')).toBeTruthy();
   });
 
   describe('price alert button', () => {
@@ -1134,9 +1319,13 @@ describe('TokenDetails', () => {
         if (selector === selectNetworkConfigurations)
           return { '0x1': { nativeCurrency: 'ETH' } };
         if (selector === selectCurrencyRates) return {};
+        if (selector === selectMemecoinTdpV1TabConfigOrder)
+          return ['overview', 'security'];
         if (selector === getRampNetworks) return [];
         if (selector === selectDepositActiveFlag) return false;
         if (selector === selectDepositMinimumVersionFlag) return null;
+        if (selector === selectSelectedInternalAccountByScope)
+          return getSelectedAccountByScopeStub;
         return undefined;
       });
       mockUseTokenPrice.mockReturnValue({
@@ -1237,9 +1426,13 @@ describe('TokenDetails', () => {
           return { '0x1': { nativeCurrency: 'ETH' } };
         if (selector === selectCurrencyRates)
           return { ETH: { conversionRate: 2800, usdConversionRate: 3000 } };
+        if (selector === selectMemecoinTdpV1TabConfigOrder)
+          return ['overview', 'security'];
         if (selector === getRampNetworks) return [];
         if (selector === selectDepositActiveFlag) return false;
         if (selector === selectDepositMinimumVersionFlag) return null;
+        if (selector === selectSelectedInternalAccountByScope)
+          return getSelectedAccountByScopeStub;
         return undefined;
       });
       mockUseTokenPrice.mockReturnValue({
@@ -1478,32 +1671,6 @@ describe('TokenDetails', () => {
     });
   });
 
-  describe('non-EVM asset', () => {
-    it('renders without crashing and shows sticky footer for non-EVM assets', () => {
-      mockUseTokenTransactions.mockReturnValue({
-        ...defaultUseTokenTransactionsReturn,
-        isNonEvmAsset: true,
-      });
-
-      const { queryByTestId } = render(<TokenDetails />);
-
-      // Sticky footer is still rendered for non-EVM assets (not inside the EVM/non-EVM branch)
-      expect(queryByTestId('bottomsheetfooter')).toBeOnTheScreen();
-    });
-
-    it('does not render loader for non-EVM assets when not loading', () => {
-      mockUseTokenTransactions.mockReturnValue({
-        ...defaultUseTokenTransactionsReturn,
-        isNonEvmAsset: true,
-        loading: false,
-      });
-
-      const { UNSAFE_queryAllByType } = render(<TokenDetails />);
-
-      expect(UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
-    });
-  });
-
   describe('TOKEN_DETAILS_OPENED tracking details', () => {
     it('tags the legacy page with tdp_version v2 and token_category standard', async () => {
       mockRouteParams.mockReturnValue(defaultRouteParams);
@@ -1734,6 +1901,257 @@ describe('TokenDetails', () => {
     });
   });
 
+  describe('Holders and landing tab', () => {
+    const TAB_BUTTON_TEST_IDS =
+      /^token-details-v1-tab-(feed|holders|overview|security)$/;
+    const FULL_TAB_ORDER: TokenDetailsV1TabKey[] = [
+      'feed',
+      'holders',
+      'overview',
+      'security',
+    ];
+    const MAINNET_USDC = {
+      ...defaultRouteParams,
+      address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+      symbol: 'USDC',
+      name: 'USD Coin',
+      decimals: 6,
+    };
+    const MAINNET_USDT = {
+      ...MAINNET_USDC,
+      address: '0xdac17f958d2ee523a2206206994597c13d831ec7',
+      symbol: 'USDT',
+      name: 'Tether USD',
+    };
+    const MAINNET_JUP = {
+      ...defaultRouteParams,
+      address: '0x1111111111111111111111111111111111111111',
+      symbol: 'JUP',
+      name: 'Jupiter',
+    };
+    const MAINNET_ETH = {
+      ...defaultRouteParams,
+      address: '0x0000000000000000000000000000000000000000',
+      symbol: 'ETH',
+      name: 'Ether',
+      decimals: 18,
+      isETH: true,
+      isNative: true,
+    };
+    const POLYGON_USDC = { ...MAINNET_USDC, chainId: '0x89' };
+
+    const applyTabSelectors = ({
+      socialEnabled = true,
+    }: { socialEnabled?: boolean } = {}) => {
+      mockUseSelector.mockImplementation((selector) => {
+        if (selector === selectIsSocialV1Enabled) return socialEnabled;
+        if (selector === selectSocialLeaderboardEnabled) return socialEnabled;
+        if (selector === selectMemecoinTdpV1TabConfigOrder)
+          return FULL_TAB_ORDER;
+        return defaultSelectorImpl(selector);
+      });
+    };
+
+    const withTopHolders = () =>
+      mockUseTokenSecurityData.mockReturnValue({
+        securityData: {
+          financialStats: {
+            topHolders: [
+              { address: '0xholder', label: 'wallet', holdingPercentage: 5 },
+            ],
+          },
+        },
+        isLoading: false,
+        error: null,
+      });
+
+    const withLoadedQuoteList = (isQuoteAsset: boolean) => {
+      mockUseQuoteTokensQuery.mockReturnValue({
+        data: undefined,
+        error: null,
+        isSuccess: true,
+      });
+      mockIsUnsupportedPostTradeAsset.mockReturnValue(isQuoteAsset);
+    };
+
+    const getTabOrder = (
+      getAllByTestId: ReturnType<typeof render>['getAllByTestId'],
+    ) =>
+      getAllByTestId(TAB_BUTTON_TEST_IDS).map((tab) =>
+        String(tab.props.testID).replace('token-details-v1-tab-', ''),
+      );
+
+    it.each([
+      ['USDC', MAINNET_USDC],
+      ['USDT', MAINNET_USDT],
+    ])(
+      'hides Feed and Holders for %s and lands on Overview when the quote-token list is loaded',
+      (_, token) => {
+        mockRouteParams.mockReturnValue(token);
+        applyTabSelectors();
+        withTopHolders();
+        withLoadedQuoteList(true);
+
+        const { getAllByTestId, getByTestId, queryByTestId } = render(
+          <TokenDetails />,
+        );
+
+        expect(getTabOrder(getAllByTestId)).toStrictEqual([
+          'overview',
+          'security',
+        ]);
+        expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+        expect(queryByTestId(TokenDetailsIds.tabPage('feed'))).toBeNull();
+        expect(queryByTestId(TokenDetailsIds.tabPage('holders'))).toBeNull();
+      },
+    );
+
+    it.each([
+      ['USDC', MAINNET_USDC],
+      ['USDT', MAINNET_USDT],
+    ])(
+      'hides Holders and lands on Overview for %s while the quote-token list is not loaded',
+      (_, token) => {
+        mockRouteParams.mockReturnValue(token);
+        applyTabSelectors();
+        withTopHolders();
+
+        const { getAllByTestId, getByTestId } = render(<TokenDetails />);
+
+        expect(getTabOrder(getAllByTestId)).toStrictEqual([
+          'overview',
+          'security',
+        ]);
+        expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+      },
+    );
+
+    it('hides Holders for a stablecoin on a chain without the Feed check', () => {
+      mockRouteParams.mockReturnValue(POLYGON_USDC);
+      applyTabSelectors();
+      withTopHolders();
+
+      const { getAllByTestId } = render(<TokenDetails />);
+
+      expect(getTabOrder(getAllByTestId)).toStrictEqual([
+        'overview',
+        'security',
+      ]);
+    });
+
+    it('matches the stablecoin symbol regardless of case', () => {
+      mockRouteParams.mockReturnValue({ ...MAINNET_USDC, symbol: 'usdc' });
+      applyTabSelectors();
+      withTopHolders();
+
+      const { queryByTestId } = render(<TokenDetails />);
+
+      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
+    });
+
+    it('never shows Holders for a stablecoin before or after the quote-token list loads', () => {
+      mockRouteParams.mockReturnValue(MAINNET_USDC);
+      applyTabSelectors();
+      withTopHolders();
+
+      const { queryByTestId, getByTestId, rerender } = render(<TokenDetails />);
+
+      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
+      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+
+      withLoadedQuoteList(true);
+      rerender(<TokenDetails />);
+
+      expect(queryByTestId(TokenDetailsIds.tab('holders'))).toBeNull();
+      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+    });
+
+    it('keeps Feed first and Holders available for a Feed-eligible token', () => {
+      mockRouteParams.mockReturnValue(MAINNET_JUP);
+      applyTabSelectors();
+      withTopHolders();
+      withLoadedQuoteList(false);
+
+      const { getAllByTestId, getByTestId } = render(<TokenDetails />);
+
+      expect(getTabOrder(getAllByTestId)).toStrictEqual([
+        'feed',
+        'holders',
+        'overview',
+        'security',
+      ]);
+      expect(getByTestId(TokenDetailsIds.tabPage('feed'))).toBeVisible();
+      expect(
+        getByTestId(TokenDetailsIds.tabPage('overview'), {
+          includeHiddenElements: true,
+        }),
+      ).not.toBeVisible();
+
+      fireEvent.press(getByTestId(TokenDetailsIds.tab('holders')));
+
+      expect(getByTestId(TokenDetailsIds.tabPage('holders'))).toBeOnTheScreen();
+    });
+
+    it('keeps Holders for a non-stablecoin while the quote-token list is not loaded', () => {
+      mockRouteParams.mockReturnValue(MAINNET_JUP);
+      applyTabSelectors();
+      withTopHolders();
+
+      const { getAllByTestId, getByTestId } = render(<TokenDetails />);
+
+      expect(getTabOrder(getAllByTestId)).toStrictEqual([
+        'holders',
+        'overview',
+        'security',
+      ]);
+      expect(getByTestId(TokenDetailsIds.tabPage('holders'))).toBeOnTheScreen();
+    });
+
+    it('leaves a native quote asset unchanged', () => {
+      mockRouteParams.mockReturnValue(MAINNET_ETH);
+      applyTabSelectors();
+      withTopHolders();
+      withLoadedQuoteList(true);
+
+      const { getAllByTestId } = render(<TokenDetails />);
+
+      expect(getTabOrder(getAllByTestId)).toStrictEqual([
+        'holders',
+        'overview',
+        'security',
+      ]);
+    });
+
+    it('lands on Overview when the token has neither Feed nor Holders', () => {
+      mockRouteParams.mockReturnValue(MAINNET_JUP);
+      applyTabSelectors({ socialEnabled: false });
+
+      const { getAllByTestId, getByTestId } = render(<TokenDetails />);
+
+      expect(getTabOrder(getAllByTestId)).toStrictEqual([
+        'overview',
+        'security',
+      ]);
+      expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeVisible();
+    });
+
+    it('keeps a tab the user picked when the quote-token list resolves late', () => {
+      mockRouteParams.mockReturnValue(MAINNET_JUP);
+      applyTabSelectors();
+      withTopHolders();
+
+      const { getByTestId, rerender } = render(<TokenDetails />);
+      fireEvent.press(getByTestId(TokenDetailsIds.tab('security')));
+
+      withLoadedQuoteList(false);
+      rerender(<TokenDetails />);
+
+      expect(
+        getByTestId(TokenDetailsIds.tabPage('security')),
+      ).toBeOnTheScreen();
+    });
+  });
+
   describe('memecoin TDP V1 routing', () => {
     const applyBaselineSelectorsWithMemeFlag = (flagEnabled: boolean) => {
       mockUseSelector.mockImplementation((selector) => {
@@ -1744,11 +2162,13 @@ describe('TokenDetails', () => {
           return { '0x1': { nativeCurrency: 'ETH' } };
         if (selector === selectCurrencyRates)
           return { ETH: { conversionRate: 1, usdConversionRate: 1 } };
+        if (selector === selectMemecoinTdpV1TabConfigOrder)
+          return ['overview', 'security'];
         if (selector === getRampNetworks) return [];
         if (selector === selectDepositActiveFlag) return false;
         if (selector === selectDepositMinimumVersionFlag) return null;
-        if (selector === selectSelectedInternalAccountFormattedAddress)
-          return '0x1234567890123456789012345678901234567890';
+        if (selector === selectSelectedInternalAccountByScope)
+          return getSelectedAccountByScopeStub;
         if (selector === selectBridgeLimitOrderFeatureFlags)
           return { enabled: true, enabledChainIds: ['eip155:1'] };
         if (selector === selectBridgeRecurringBuyFeatureFlags)
@@ -1823,6 +2243,25 @@ describe('TokenDetails', () => {
       expect(mockTokenDetailsInlineHeader).not.toHaveBeenCalled();
     });
 
+    it('passes the fetched rwaData through on the token', () => {
+      applyBaselineSelectorsWithMemeFlag(true);
+      mockUseIsMemeToken.mockReturnValue({
+        isMeme: true,
+        isLoading: false,
+        isError: false,
+        query: {},
+        asset: { rwaData: { ticker: 'MSFT' } },
+      } as never);
+
+      render(<TokenDetailsRoute />);
+
+      expect(mockTokenDetailsV1).toHaveBeenCalledWith(
+        expect.objectContaining({
+          token: expect.objectContaining({ rwaData: { ticker: 'MSFT' } }),
+        }),
+      );
+    });
+
     it('does not run legacy page hooks when it renders TokenDetailsV1', () => {
       applyBaselineSelectorsWithMemeFlag(true);
       mockUseIsMemeToken.mockReturnValue({
@@ -1867,10 +2306,14 @@ describe('TokenDetails', () => {
   });
 
   describe('header live price on scroll', () => {
-    const getScrollHandler = () =>
-      (mockTransactions.mock.calls.at(-1)?.[0] ?? {}) as {
-        onScrollThroughContent?: (y: number) => void;
-      };
+    const scrollTo = (
+      getByTestId: (id: string) => Parameters<typeof fireEvent.scroll>[0],
+      y: number,
+    ) => {
+      fireEvent.scroll(getByTestId(ActivitiesViewSelectorsIDs.CONTAINER), {
+        nativeEvent: { contentOffset: { y } },
+      });
+    };
 
     it('shows the contract address (no description) before scrolling', () => {
       render(<TokenDetails />);
@@ -1881,19 +2324,15 @@ describe('TokenDetails', () => {
     });
 
     it('swaps the header subtitle to the live price once scrolled, and back when returning to top', () => {
-      render(<TokenDetails />);
+      const { getByTestId } = render(<TokenDetails />);
 
-      act(() => {
-        getScrollHandler().onScrollThroughContent?.(120);
-      });
+      scrollTo(getByTestId, 120);
 
       expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
         expect.objectContaining({ description: expect.anything() }),
       );
 
-      act(() => {
-        getScrollHandler().onScrollThroughContent?.(0);
-      });
+      scrollTo(getByTestId, 0);
 
       expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
         expect.objectContaining({ description: undefined }),
@@ -1906,11 +2345,9 @@ describe('TokenDetails', () => {
         currentPrice: 0,
       });
 
-      render(<TokenDetails />);
+      const { getByTestId } = render(<TokenDetails />);
 
-      act(() => {
-        getScrollHandler().onScrollThroughContent?.(120);
-      });
+      scrollTo(getByTestId, 120);
 
       expect(mockTokenDetailsInlineHeader).toHaveBeenLastCalledWith(
         expect.objectContaining({ description: undefined }),
@@ -1964,33 +2401,6 @@ describe('TokenDetails', () => {
       });
     });
 
-    it('keeps the transactions loader below the glass header', () => {
-      withBrandRefresh();
-      mockUseTokenTransactions.mockReturnValue({
-        ...defaultUseTokenTransactionsReturn,
-        transactionsUpdated: false,
-      });
-      const { getByTestId } = render(<TokenDetails />);
-
-      callProp(mockTokenDetailsInlineHeader, 'onLayout', {
-        nativeEvent: { layout: { height: 120 } },
-      });
-
-      expect(getByTestId(TokenDetailsTestIds.HEADER_SPACER)).toHaveStyle({
-        height: 120,
-      });
-    });
-
-    it('adds no spacer above the transactions loader with the plain header', () => {
-      mockUseTokenTransactions.mockReturnValue({
-        ...defaultUseTokenTransactionsReturn,
-        transactionsUpdated: false,
-      });
-      const { queryByTestId } = render(<TokenDetails />);
-
-      expect(queryByTestId(TokenDetailsTestIds.HEADER_SPACER)).toBeNull();
-    });
-
     it('renders the Quick Buy sheet above the glass header', () => {
       withBrandRefresh();
       const { getByTestId } = render(<TokenDetails />);
@@ -2018,9 +2428,11 @@ describe('TokenDetails', () => {
 
     it('fades the header backdrop with the list scroll', () => {
       withBrandRefresh();
-      render(<TokenDetails />);
+      const { getByTestId } = render(<TokenDetails />);
 
-      callProp(mockTransactions, 'onScrollThroughContent', 64);
+      fireEvent.scroll(getByTestId(ActivitiesViewSelectorsIDs.CONTAINER), {
+        nativeEvent: { contentOffset: { y: 64 } },
+      });
 
       expect(lastProps(mockTokenDetailsInlineHeader)).toEqual(
         expect.objectContaining({

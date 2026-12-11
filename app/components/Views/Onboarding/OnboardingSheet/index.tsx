@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
 import { AppThemeKey } from '../../../../util/theme/models';
@@ -8,6 +8,7 @@ import AppleIcon from 'images/apple.svg';
 import AppleWhiteIcon from 'images/apple-white.svg';
 import { OnboardingSheetSelectorIDs } from './OnboardingSheet.testIds';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { AuthConnection } from '../../../../core/OAuthService/OAuthInterface';
 import AppConstants from '../../../../core/AppConstants';
@@ -18,6 +19,9 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  AvatarIcon,
+  AvatarIconSeverity,
+  AvatarIconSize,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -31,12 +35,16 @@ import {
   TextColor,
   TextVariant,
   BottomSheet,
+  BottomSheetHeader,
   BottomSheetRef,
+  ListItem,
+  ListItemVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import ButtonGlass from '../../../../component-library/components-temp/ButtonGlass';
 import { OnboardingScreenIds } from '../../../../hooks/performance/onboardingPerformanceIds';
 import { useNavigationPerformance } from '../../../../hooks/performance/useNavigationPerformance';
+import { selectQrSyncEnabled } from '../../../../selectors/featureFlagController/qrSync';
 import { useScreenPerformance } from '../../../../hooks/performance/useScreenPerformance';
 
 export interface OnboardingSheetProps {
@@ -46,6 +54,7 @@ export interface OnboardingSheetProps {
   onPressContinueWithGoogle?: (createWallet: boolean) => void | Promise<void>;
   onPressContinueWithApple?: (createWallet: boolean) => void | Promise<void>;
   onPressContinueWithTelegram?: (createWallet: boolean) => void | Promise<void>;
+  onPressImportFromExtension?: () => void;
   createWallet?: boolean;
   loadingProvider?: AuthConnection | null;
 }
@@ -63,12 +72,15 @@ const OnboardingSheet = ({
   onPressContinueWithGoogle,
   onPressContinueWithApple,
   onPressContinueWithTelegram,
+  onPressImportFromExtension,
   createWallet = false,
   loadingProvider = null,
 }: OnboardingSheetProps) => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const isSocialLoading = loadingProvider !== null;
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
+  const [showImportOptions, setShowImportOptions] = useState(false);
   const { colors, themeAppearance } = useTheme();
   const tw = useTailwind();
 
@@ -98,11 +110,16 @@ const OnboardingSheet = ({
 
   const goTo = useCallback(
     (url: string, title: string) => {
-      navigation.navigate(Routes.WEBVIEW.SIMPLE, {
-        url,
-        title,
-        hideShareButton: true,
-        useGlassHeader: true,
+      // Onboarding lives under OnboardingRootNav, which only registers the
+      // parent `Webview` stack (not `SimpleWebview` at this level).
+      navigation.navigate(Routes.WEBVIEW.MAIN, {
+        screen: Routes.WEBVIEW.SIMPLE,
+        params: {
+          url,
+          title,
+          hideShareButton: true,
+          useGlassHeader: true,
+        },
       });
     },
     [navigation],
@@ -122,6 +139,70 @@ const OnboardingSheet = ({
   const socialButtonSpinnerProps = {
     color: IconColor.IconInverse,
   };
+  const hasMultipleImportMethods =
+    !createWallet &&
+    isQrSyncEnabled &&
+    onPressImportFromExtension !== undefined;
+
+  // Early return keeps the primary sheet body at main's indentation so the
+  // import-options UI does not re-indent the entire social/SRP block.
+  if (showImportOptions) {
+    return (
+      <BottomSheet goBack={onDismiss} ref={sheetRef}>
+        <BottomSheetHeader>
+          <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
+            {strings('onboarding.import_wallet_options_title')}
+          </Text>
+        </BottomSheetHeader>
+        <Box
+          flexDirection={BoxFlexDirection.Column}
+          alignItems={BoxAlignItems.Center}
+          className="pb-4"
+        >
+          <ListItem
+            isInteractive
+            variant={ListItemVariant.OneLine}
+            onPress={onPressImportFromExtension}
+            testID={OnboardingSheetSelectorIDs.IMPORT_FROM_EXTENSION_BUTTON}
+            avatar={
+              <AvatarIcon
+                iconName={IconName.Monitor}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={strings('onboarding.metamask_extension')}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                color={IconColor.IconAlternative}
+              />
+            }
+          />
+          <ListItem
+            isInteractive
+            variant={ListItemVariant.OneLine}
+            onPress={onPressImportAction}
+            testID={OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON}
+            avatar={
+              <AvatarIcon
+                iconName={IconName.Key}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={strings('onboarding.using_secret_recovery_phrase')}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                color={IconColor.IconAlternative}
+              />
+            }
+          />
+        </Box>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet goBack={onDismiss} ref={sheetRef}>
@@ -129,7 +210,7 @@ const OnboardingSheet = ({
         flexDirection={BoxFlexDirection.Column}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
-        twClassName="p-4 gap-y-4"
+        className="gap-y-4 p-4"
         testID={OnboardingSheetSelectorIDs.CONTAINER_ID}
       >
         <Button
@@ -151,7 +232,7 @@ const OnboardingSheet = ({
           isDisabled={
             isSocialLoading && loadingProvider !== AuthConnection.Google
           }
-          contentWrapperProps={{ twClassName: 'gap-3' }}
+          contentWrapperProps={{ className: 'gap-3' }}
           style={tw.style('border border-muted', {
             backgroundColor: colors.text.default,
           })}
@@ -189,7 +270,7 @@ const OnboardingSheet = ({
           isDisabled={
             isSocialLoading && loadingProvider !== AuthConnection.Apple
           }
-          contentWrapperProps={{ twClassName: 'gap-3' }}
+          contentWrapperProps={{ className: 'gap-3' }}
           style={tw.style('border border-muted', {
             backgroundColor: colors.text.default,
           })}
@@ -218,7 +299,7 @@ const OnboardingSheet = ({
             isDisabled={
               isSocialLoading && loadingProvider !== AuthConnection.Telegram
             }
-            contentWrapperProps={{ twClassName: 'gap-3' }}
+            contentWrapperProps={{ className: 'gap-3' }}
             style={tw.style('border border-muted', {
               backgroundColor: colors.text.default,
             })}
@@ -233,9 +314,9 @@ const OnboardingSheet = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-2.5"
+          className="gap-2.5"
         >
-          <Box twClassName="flex-1 h-px bg-border-muted" />
+          <Box className="h-px flex-1 bg-border-muted" />
           <Text
             variant={TextVariant.BodyLg}
             fontWeight={FontWeight.Medium}
@@ -244,13 +325,23 @@ const OnboardingSheet = ({
           >
             {strings('onboarding.or')}
           </Text>
-          <Box twClassName="flex-1 h-px bg-border-muted" />
+          <Box className="h-px flex-1 bg-border-muted" />
         </Box>
         <ButtonGlass
           isGlass={false}
           variant={ButtonVariant.Secondary}
-          onPress={createWallet ? onPressCreateAction : onPressImportAction}
-          testID={OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON}
+          onPress={
+            createWallet
+              ? onPressCreateAction
+              : hasMultipleImportMethods
+                ? () => setShowImportOptions(true)
+                : onPressImportAction
+          }
+          testID={
+            hasMultipleImportMethods
+              ? OnboardingSheetSelectorIDs.IMPORT_OPTIONS_BUTTON
+              : OnboardingSheetSelectorIDs.IMPORT_SEED_BUTTON
+          }
           isFullWidth
           size={ButtonSize.Lg}
           containerStyle={tw.style('self-stretch')}
@@ -258,13 +349,15 @@ const OnboardingSheet = ({
         >
           {createWallet
             ? strings('onboarding.continue_with_srp')
-            : strings('onboarding.import_srp')}
+            : hasMultipleImportMethods
+              ? strings('onboarding.import_existing_wallet')
+              : strings('onboarding.import_srp')}
         </ButtonGlass>
         <Text
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
           color={TextColor.TextAlternative}
-          twClassName="mt-6 text-center"
+          className="mt-6 text-center"
         >
           {strings('onboarding.by_continuing')}{' '}
           <TextButton

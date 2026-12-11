@@ -1,4 +1,5 @@
 import '../../../../tests/component-view/mocks';
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import Routes from '../../../constants/navigation/Routes';
 import Engine from '../../../core/Engine';
@@ -11,6 +12,7 @@ import {
 } from '../../../../tests/component-view/render';
 import {
   ActivityDetailsWithProviders,
+  renderActivityDetailsView,
   renderActivityScreenViewWithRoutes,
 } from '../../../../tests/component-view/renderers/activity';
 import {
@@ -21,12 +23,17 @@ import {
   initialStateActivityWithLocalTransactions,
 } from '../../../../tests/component-view/presets/activity';
 import {
+  makePredictNextPlayerPropsEvent,
   makePredictNextSettlement,
+  makePredictNextThresholdEntry,
   makePredictNextTrade,
   messengerCall,
   mockPredictNextMessenger,
 } from '../../../../tests/component-view/fixtures/predictNext';
-import { setupAccountsTransactionsApiMock } from '../../../../tests/component-view/api-mocking/accounts-transactions';
+import {
+  clearAccountsTransactionsApiMocks,
+  setupAccountsTransactionsApiMock,
+} from '../../../../tests/component-view/api-mocking/accounts-transactions';
 import { ActivityTypeFilter } from './types';
 
 // Details testIDs mirrored locally so this route suite does not import from
@@ -121,15 +128,24 @@ const canonicalActivityReads = () =>
 const legacyGetActivity = () =>
   Engine.context.PredictController.getActivity as jest.Mock;
 
-const renderPredictions = (predictConfig: unknown) => {
-  const state = initialStateActivityWithLocalTransactions([
-    buildConfirmedLocalPredictDepositTransaction(),
-  ])
+/** The Predict-enabled state both routes render from. */
+const buildPredictState = (
+  predictConfig: unknown,
+  transactions: Parameters<
+    typeof initialStateActivityWithLocalTransactions
+  >[0] = [],
+) =>
+  initialStateActivityWithLocalTransactions(transactions)
     .withRemoteFeatureFlags({
       ...activityPredictTradingEnabledFlag,
       predictConfig,
     })
     .build();
+
+const renderPredictions = (predictConfig: unknown) => {
+  const state = buildPredictState(predictConfig, [
+    buildConfirmedLocalPredictDepositTransaction(),
+  ]);
 
   return renderActivityScreenViewWithRoutes({
     state,
@@ -180,8 +196,10 @@ const expectPlaceAnotherPrediction = async (
   const params = await screen.findByTestId(
     getRouteParamsProbeTestId(Routes.PREDICT.ROOT),
   );
+  // The Home intent on the Kalshi (next) branch opens PredictNext Home.
   expect(JSON.parse(String(params.props.children))).toEqual({
-    screen: Routes.PREDICT.MARKET_LIST,
+    screen: 'PredictNextHome',
+    predictEntry: { attributionSource: 'organic' },
   });
 };
 
@@ -207,6 +225,10 @@ describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
   });
 
   afterEach(() => {
+    onlineManager.setOnline(true);
+    // Setup disables net connect; without teardown a later suite in the same
+    // Jest worker has its axios requests refused by this file's nock.
+    clearAccountsTransactionsApiMocks();
     messengerCall.mockImplementation(defaultMessengerCall);
     legacyGetActivity()
       .mockReset()
@@ -338,6 +360,51 @@ describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
     await expectPlaceAnotherPrediction(screen);
   });
 
+  describe('threshold lines', () => {
+    const event = makePredictNextPlayerPropsEvent();
+    const thresholdTrade = makePredictNextTrade({
+      ...makePredictNextThresholdEntry(event, 'Rhamondre Stevenson', 60, 'yes'),
+      id: BUY_ID,
+    });
+    const thresholdSettlement = makePredictNextSettlement(
+      makePredictNextThresholdEntry(event, 'Kenneth Walker', 50, 'no'),
+    );
+
+    beforeEach(() => {
+      mockPredictNextMessenger((action: string) => {
+        if (action === 'PredictPortfolioService:getActivity') {
+          return Promise.resolve({
+            venueId: 'kalshi',
+            activity: [thresholdTrade, thresholdSettlement],
+          });
+        }
+        return Promise.resolve(undefined);
+      });
+    });
+
+    it("names a threshold Trade's Outcome by its Market labels in its details", async () => {
+      const screen = renderPredictions(KALSHI_CONFIG);
+
+      fireEvent.press(await screen.findByTestId(rowTitle(BUY_ID)));
+
+      const details = await screen.findByTestId(DETAILS_SCREEN);
+      expect(
+        await within(details).findByText('Yes · Rhamondre Stevenson · 60+'),
+      ).toBeOnTheScreen();
+    });
+
+    it("names a threshold Settlement's Outcome by its Market labels in its details", async () => {
+      const screen = renderPredictions(KALSHI_CONFIG);
+
+      fireEvent.press(await screen.findByTestId(rowTitle(SETTLEMENT_ID)));
+
+      const details = await screen.findByTestId(DETAILS_SCREEN);
+      expect(
+        await within(details).findByText('No · Kenneth Walker · 50+'),
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('pages without repeating a row, and renders entries with absent fields with neutral copy', async () => {
     const screen = renderPredictions(KALSHI_CONFIG);
     await screen.findByTestId(rowTitle(SETTLEMENT_ID));
@@ -367,6 +434,60 @@ describeForPlatforms('ActivityScreen — PredictNext (Kalshi) Activity', () => {
     expect(
       within(details).queryByText(strings('predict.transactions.net_pnl')),
     ).toBeNull();
+  });
+
+  it('opens a bare Trade without catalog context using neutral copy and its Outcome side', async () => {
+    const screen = renderPredictions(KALSHI_CONFIG);
+    await screen.findByTestId(rowTitle(BARE_TRADE_ID));
+
+    fireEvent.press(screen.getByTestId(rowTitle(BARE_TRADE_ID)));
+
+    const details = await screen.findByTestId(DETAILS_SCREEN);
+    await within(details).findByText(
+      strings('predict_next.portfolio.unknown_market'),
+    );
+    expect(
+      within(details).getByText(
+        strings('predict_next.portfolio.outcome_side.yes'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      within(details).getByText(
+        strings('predict.transactions.predicted_amount'),
+      ),
+    ).toBeOnTheScreen();
+    expect(within(details).getByText('$5.93')).toBeOnTheScreen();
+    expect(
+      within(details).getByText(strings('predict.transactions.shares_bought')),
+    ).toBeOnTheScreen();
+    expect(within(details).getByText('10')).toBeOnTheScreen();
+    expect(within(details).getByText('$0.6100')).toBeOnTheScreen();
+    expect(
+      within(details).queryByText(strings('predict.transactions.net_pnl')),
+    ).toBeNull();
+  });
+
+  it('renders not found on a cold offline details route and loads the Trade when back online', async () => {
+    const state = buildPredictState(KALSHI_CONFIG);
+    onlineManager.setOnline(false);
+
+    const screen = renderActivityDetailsView({
+      state,
+      params: { chainId: 'kalshi:mainnet', txIdentifier: BUY_ID },
+    });
+
+    expect(await screen.findByTestId(DETAILS_NOT_FOUND)).toBeOnTheScreen();
+    expect(canonicalActivityReads()).toHaveLength(0);
+
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+
+    const details = await screen.findByTestId(DETAILS_SCREEN);
+    await within(details).findByText('Will the Lakers win?');
+    expect(within(details).getByText('50')).toBeOnTheScreen();
+    expect(within(details).getByText('$0.5500')).toBeOnTheScreen();
+    expect(screen.queryByTestId(DETAILS_NOT_FOUND)).toBeNull();
   });
 
   it('keeps Polymarket on the legacy branch, then swaps every row on a Venue change', async () => {
