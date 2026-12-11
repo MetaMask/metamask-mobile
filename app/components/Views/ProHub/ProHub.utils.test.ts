@@ -277,17 +277,17 @@ describe('canResumeMembership', () => {
     SUBSCRIPTION_STATUSES.unpaid,
     SUBSCRIPTION_STATUSES.awaitingFunds,
     SUBSCRIPTION_STATUSES.provisional,
-  ])('is false for a %s plan even when the period end is ahead', (status) => {
+  ])('is true for a %s plan when the period end is ahead', (status) => {
     const subscription = createSubscription({
       status,
       cancelAtPeriodEnd: true,
       currentPeriodEnd: '2027-07-20T00:00:00.000Z',
     });
 
-    expect(canResumeMembership(subscription, now)).toBe(false);
+    expect(canResumeMembership(subscription, now)).toBe(true);
   });
 
-  it('is false when the latest invoice failed', () => {
+  it('is true when the latest invoice failed', () => {
     const subscription = createSubscription({
       cancelAtPeriodEnd: true,
       currentPeriodEnd: '2027-07-20T00:00:00.000Z',
@@ -297,13 +297,13 @@ describe('canResumeMembership', () => {
       },
     });
 
-    expect(canResumeMembership(subscription, now)).toBe(false);
+    expect(canResumeMembership(subscription, now)).toBe(true);
   });
 
-  it('is false for a canceled subscription that is not pending period-end cancellation', () => {
+  it('is false for a canceled subscription even when cancelAtPeriodEnd is true', () => {
     const subscription = createSubscription({
       status: SUBSCRIPTION_STATUSES.canceled,
-      cancelAtPeriodEnd: false,
+      cancelAtPeriodEnd: true,
       currentPeriodEnd: '2027-07-20T00:00:00.000Z',
     });
 
@@ -340,7 +340,7 @@ describe('getMembershipManageAction', () => {
     );
   });
 
-  it('hides resume when a past-due plan is also scheduled to cancel', () => {
+  it('returns resume when a past-due plan is scheduled to cancel', () => {
     const subscription = createSubscription({
       status: SUBSCRIPTION_STATUSES.pastDue,
       cancelAtPeriodEnd: true,
@@ -348,7 +348,7 @@ describe('getMembershipManageAction', () => {
     });
 
     expect(getMembershipManageAction(subscription, now)).toBe(
-      MembershipManageAction.Hidden,
+      MembershipManageAction.Resume,
     );
   });
 

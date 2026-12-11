@@ -12,7 +12,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   FeatureId,
@@ -122,6 +122,7 @@ const BridgeLimitOrderViewContent = ({
   const tw = useTailwind();
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
+  const isScreenFocused = useIsFocused();
   const costTolerance = useSelector(selectLimitOrderCostTolerance);
   const defaultCostTolerance = useSelector(
     selectBridgeLimitOrderDefaultCostTolerance,
@@ -185,7 +186,7 @@ const BridgeLimitOrderViewContent = ({
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
   let ordersRefetchInterval: number | undefined = LIMIT_ORDERS_REFETCH_INTERVAL;
-  if (networkTier === 'NONE') {
+  if (networkTier === 'NONE' || !isScreenFocused) {
     ordersRefetchInterval = undefined;
   } else if (hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR') {
     ordersRefetchInterval = LIMIT_ORDERS_CONSTRAINED_REFETCH_INTERVAL;

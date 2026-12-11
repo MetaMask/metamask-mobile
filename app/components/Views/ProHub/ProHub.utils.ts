@@ -1,8 +1,8 @@
 import {
   CANCEL_TYPES,
-  INVOICE_PAYMENT_STATUSES,
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
+  SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
 import I18n from '../../../../locales/i18n';
@@ -10,14 +10,12 @@ import {
   getIntlDateTimeFormatter,
   getIntlNumberFormatter,
 } from '../../../util/intl';
-import { isConfirmedSubscriptionStatus } from '../../../util/subscription/moneyAccountPlusStatus';
 
 /**
  * Whether a period-end cancellation is still inside its end date.
  *
- * This is the date-row check. It does not ask whether Resume is offered, so
- * a past-due, paused, unpaid, or awaiting-funds plan that is still scheduled
- * to end keeps "Ends on".
+ * This is the date-row check and does not filter by subscription status, so
+ * any plan scheduled to end keeps "Ends on" while `currentPeriodEnd` is ahead.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -71,10 +69,9 @@ export const isMembershipPeriodEnded = (
 /**
  * Whether a pending period-end cancellation can still be reversed.
  *
- * Resume stays available only for an active or trialing plan whose latest
- * invoice has not failed, while the period-end cancellation is still open.
- * Past due, paused, unpaid, and awaiting-funds plans keep their payment
- * state. A missing or past period end means uncancel would fail.
+ * Resume stays available for any non-canceled plan while the period-end
+ * cancellation is still open. A missing or past period end means uncancel
+ * would fail.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -84,14 +81,7 @@ export const canResumeMembership = (
   subscription: Subscription | undefined,
   now: Date = new Date(),
 ): boolean => {
-  if (!subscription) {
-    return false;
-  }
-
-  if (
-    !isConfirmedSubscriptionStatus(subscription.status) ||
-    subscription.lastInvoice?.status === INVOICE_PAYMENT_STATUSES.FAILED
-  ) {
+  if (!subscription || subscription.status === SUBSCRIPTION_STATUSES.canceled) {
     return false;
   }
 
@@ -127,9 +117,9 @@ export type MembershipManageAction =
  * Which manage row the Membership screen should show.
  *
  * Resume while a period-end cancellation can still be reversed. Hide the row
- * once that window has closed, and while a payment problem blocks resume.
- * When the server refuses cancellation, show the Cancel row disabled.
- * Otherwise offer cancel.
+ * when `cancelAtPeriodEnd` is set but the window has closed or the plan is
+ * already `canceled`. When the server refuses cancellation, show the Cancel
+ * row disabled. Otherwise offer cancel.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.

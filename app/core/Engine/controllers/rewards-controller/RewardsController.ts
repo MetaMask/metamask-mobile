@@ -510,6 +510,73 @@ function deleteMatchingMapEntries<T>(
   });
 }
 
+interface OptInStatusEntry {
+  ois: boolean;
+  sid: string | null;
+  /**
+   * True when the address was invalidated (opt-in, reset, env switch, ...)
+   * after the request started, so the payload may predate newer state.
+   */
+  stale: boolean;
+}
+
+/**
+ * How many times `getOptInStatus` re-reads addresses whose in-flight read was
+ * invalidated before it settled.
+ */
+const MAX_OPT_IN_STATUS_STALE_RETRIES = 1;
+
+/**
+ * Per-address bookkeeping for `getOptInStatus`, following the
+ * `LatestReadTrackers` pattern in `RewardsMoneyController`:
+ * - Concurrent reads share one in-flight promise per normalized address.
+ * - Mutations bump `generation` and drop `inFlight` so an older read already in
+ * flight cannot overwrite newer opt-in / opt-out state when it settles.
+ */
+interface OptInStatusReadTrackers {
+  generation: Map<string, number>;
+  inFlight: Map<string, Promise<OptInStatusEntry>>;
+}
+
+const MAX_OPT_IN_STATUS_BATCH_SIZE = 500;
+
+function normalizeOptInStatusAddressKey(address: string): string {
+  return address.startsWith('0x') || address.startsWith('0X')
+    ? address.toLowerCase()
+    : address;
+}
+
+function bumpOptInStatusGeneration(
+  trackers: OptInStatusReadTrackers,
+  key: string,
+): number {
+  const generation = (trackers.generation.get(key) ?? 0) + 1;
+  trackers.generation.set(key, generation);
+  return generation;
+}
+
+function invalidateOptInStatusRead(
+  trackers: OptInStatusReadTrackers,
+  address: string,
+): void {
+  const key = normalizeOptInStatusAddressKey(address);
+  bumpOptInStatusGeneration(trackers, key);
+  trackers.inFlight.delete(key);
+}
+
+function invalidateAllOptInStatusReads(
+  trackers: OptInStatusReadTrackers,
+): void {
+  const keys = new Set([
+    ...trackers.generation.keys(),
+    ...trackers.inFlight.keys(),
+  ]);
+  keys.forEach((key) => {
+    bumpOptInStatusGeneration(trackers, key);
+  });
+  trackers.inFlight.clear();
+}
+
 /**
  * Get a value, from cache if exist
  */
@@ -679,6 +746,10 @@ export class RewardsController extends BaseController<
   #isDisabled: () => boolean;
   #isVipDisabled: () => boolean;
   #reauthPromises: Map<string, Promise<void>> = new Map();
+  readonly #optInStatusReads: OptInStatusReadTrackers = {
+    generation: new Map(),
+    inFlight: new Map(),
+  };
 
   // Deduplicates concurrent /vip/fees fetches for the same subscriptionId.
   // Cleared when the promise settles (success or failure).
@@ -968,6 +1039,7 @@ export class RewardsController extends BaseController<
    */
   resetState(): void {
     const { rewardsEnvUrl } = this.state;
+    invalidateAllOptInStatusReads(this.#optInStatusReads);
     this.#resetTradingFeeGrantCache();
     this.#participantOutcomeCache.clear();
     this.#perpsTradingParticipantOutcomeCache.clear();
@@ -1015,6 +1087,7 @@ export class RewardsController extends BaseController<
     if (!this.canChangeRewardsEnvUrl()) {
       return;
     }
+    invalidateAllOptInStatusReads(this.#optInStatusReads);
     this.#resetTradingFeeGrantCache();
     this.update((state) => {
       state.rewardsEnvUrl = url;
@@ -1367,13 +1440,66 @@ export class RewardsController extends BaseController<
       } else {
         const sortedAccounts = sortAccounts(accounts as InternalAccount[]);
 
-        let bulkOptInStatus: boolean[] | null = null;
+        let bulkOptInByAddress: Map<string, boolean> | null = null;
         try {
-          // Prefer to get opt in status in bulk for sorted accounts.
-          const bulkOptInStatusResult = await this.getOptInStatus({
-            addresses: sortedAccounts.map((account) => account.address),
-          });
-          bulkOptInStatus = bulkOptInStatusResult.ois ?? null;
+          const addressesToCheck: string[] = [];
+          const seenAddressKeys = new Set<string>();
+          const pushSupportedAddress = (candidate: InternalAccount): void => {
+            if (addressesToCheck.length >= MAX_OPT_IN_STATUS_BATCH_SIZE) {
+              return;
+            }
+            if (!this.isOptInSupported(candidate)) {
+              return;
+            }
+            const key = normalizeOptInStatusAddressKey(candidate.address);
+            if (seenAddressKeys.has(key)) {
+              return;
+            }
+            seenAddressKeys.add(key);
+            addressesToCheck.push(candidate.address);
+          };
+
+          for (const account of sortedAccounts) {
+            pushSupportedAddress(account);
+          }
+
+          // When no subscription is stored yet, HomeNav's candidate lookup
+          // (`getCandidateSubscriptionId`) immediately checks all supported
+          // accounts across groups. Including them in this first batch shares
+          // one `/public/rewards/ois` call across launch and caches every
+          // supported account for subsequent account switches.
+          const hasStoredSubscription =
+            Boolean(this.state.activeAccount?.subscriptionId) ||
+            Object.keys(this.state.subscriptions).length > 0;
+          if (!hasStoredSubscription) {
+            const allAccounts = this.messenger.call(
+              'AccountsController:listMultichainAccounts',
+            );
+            if (Array.isArray(allAccounts)) {
+              for (const account of allAccounts) {
+                pushSupportedAddress(account);
+              }
+            }
+          }
+
+          if (addressesToCheck.length > 0) {
+            // Prefer to get opt in status in bulk for supported accounts.
+            const bulkOptInStatusResult = await this.getOptInStatus({
+              addresses: addressesToCheck,
+            });
+            if (Array.isArray(bulkOptInStatusResult.ois)) {
+              bulkOptInByAddress = new Map();
+              for (let i = 0; i < addressesToCheck.length; i++) {
+                const status = bulkOptInStatusResult.ois[i];
+                if (typeof status === 'boolean') {
+                  bulkOptInByAddress.set(
+                    normalizeOptInStatusAddressKey(addressesToCheck[i]),
+                    status,
+                  );
+                }
+              }
+            }
+          }
         } catch {
           // Failed to get opt in status in bulk for sorted accounts, let silent auth do it individually
         }
@@ -1384,9 +1510,11 @@ export class RewardsController extends BaseController<
         // opted in. This avoids spamming mobile-login with guaranteed-401
         // requests for non-enrolled accounts on every account switch.
         let successAccount: InternalAccount | null = null;
-        for (let i = 0; i < sortedAccounts.length; i++) {
-          const account = sortedAccounts[i];
-          if (bulkOptInStatus && bulkOptInStatus[i] === false) {
+        for (const account of sortedAccounts) {
+          const optInStatus = bulkOptInByAddress?.get(
+            normalizeOptInStatusAddressKey(account.address),
+          );
+          if (optInStatus === false) {
             // Known not opted in — skip session mint for this account.
             const skippedCaip = this.convertInternalAccountToCaipAccountId(
               account as InternalAccount,
@@ -1734,6 +1862,12 @@ export class RewardsController extends BaseController<
         });
       }
     } finally {
+      if (account && !authUnexpectedError) {
+        invalidateOptInStatusRead(
+          this.#optInStatusReads,
+          internalAccount.address,
+        );
+      }
       // Update state
       this.update((state) => {
         if (!account) {
@@ -1843,6 +1977,13 @@ export class RewardsController extends BaseController<
    * @returns Promise<OptInStatusDto> - The opt-in status response
    */
   async getOptInStatus(params: OptInStatusInputDto): Promise<OptInStatusDto> {
+    return this.#readOptInStatus(params, MAX_OPT_IN_STATUS_STALE_RETRIES);
+  }
+
+  async #readOptInStatus(
+    params: OptInStatusInputDto,
+    staleRetriesLeft: number,
+  ): Promise<OptInStatusDto> {
     const rewardsEnabled = this.isRewardsFeatureEnabled();
     if (!rewardsEnabled) {
       // Return empty arrays when feature flag is disabled
@@ -1874,71 +2015,170 @@ export class RewardsController extends BaseController<
         addressToAccountMap,
       );
 
-      // Make fresh API call only for addresses without cached data
-      let freshOptInResults: boolean[] = [];
-      let freshSubscriptionIds: (string | null)[] = [];
+      // Resolve uncached addresses via shared in-flight promises or a single
+      // fresh batch request for the addresses not yet in flight.
+      let freshEntries: OptInStatusEntry[] = [];
       if (addressesNeedingFresh.length > 0) {
-        Logger.log(
-          'RewardsController: Making fresh opt-in status API call for addresses without cached data',
-          {
-            cachedCount: cachedOptInResults.filter((result) => result !== null)
-              .length,
-            needFreshCount: addressesNeedingFresh.length,
-          },
-        );
+        const trackers = this.#optInStatusReads;
+        const entryPromisesByKey = new Map<string, Promise<OptInStatusEntry>>();
+        const addressesToFetch: string[] = [];
+        const keysToFetch: string[] = [];
 
-        const freshResponse = await this.messenger.call(
-          'RewardsDataService:getOptInStatus',
-          { addresses: addressesNeedingFresh },
-        );
-        freshOptInResults = freshResponse.ois;
-        freshSubscriptionIds = freshResponse.sids;
+        addressesNeedingFresh.forEach((address) => {
+          const key = normalizeOptInStatusAddressKey(address);
+          if (entryPromisesByKey.has(key)) {
+            return;
+          }
+          const existingInFlight = trackers.inFlight.get(key);
+          if (existingInFlight) {
+            entryPromisesByKey.set(key, existingInFlight);
+            return;
+          }
+          entryPromisesByKey.set(
+            key,
+            Promise.resolve({ ois: false, sid: null, stale: false }),
+          );
+          addressesToFetch.push(address);
+          keysToFetch.push(key);
+        });
 
-        // Update state with fresh results for future caching
-        for (let i = 0; i < addressesNeedingFresh.length; i++) {
-          const address = addressesNeedingFresh[i];
-          const hasOptedIn = freshOptInResults[i];
-          const subscriptionId =
-            Array.isArray(freshSubscriptionIds) &&
-            i < freshSubscriptionIds.length
-              ? freshSubscriptionIds[i]
-              : null;
-          const internalAccount = addressToAccountMap.get(
-            address.toLowerCase(),
+        if (addressesToFetch.length > 0) {
+          const requestGenerations = new Map<string, number>();
+          keysToFetch.forEach((key) => {
+            requestGenerations.set(
+              key,
+              bumpOptInStatusGeneration(trackers, key),
+            );
+          });
+
+          Logger.log(
+            'RewardsController: Making fresh opt-in status API call for addresses without cached data',
+            {
+              cachedCount: cachedOptInResults.filter(
+                (result) => result !== null,
+              ).length,
+              needFreshCount: addressesToFetch.length,
+            },
           );
 
-          if (internalAccount) {
-            const caipAccount =
-              this.convertInternalAccountToCaipAccountId(internalAccount);
-            if (caipAccount) {
-              const lastFreshOptInStatusCheck = Date.now();
-              this.update((state) => {
-                // Update or create account state with fresh opt-in status and subscription ID
-                if (!state.accounts[caipAccount]) {
-                  state.accounts[caipAccount] = {
-                    account: caipAccount,
-                    hasOptedIn,
-                    subscriptionId,
-                    perpsFeeDiscount: null,
-                    lastPerpsDiscountRateFetched: null,
-                    lastFreshOptInStatusCheck,
-                  };
-                } else {
-                  state.accounts[caipAccount].hasOptedIn = hasOptedIn;
-                  state.accounts[caipAccount].subscriptionId = subscriptionId;
-                  state.accounts[caipAccount].lastFreshOptInStatusCheck =
-                    lastFreshOptInStatusCheck;
+          const batchPromise = this.messenger
+            .call('RewardsDataService:getOptInStatus', {
+              addresses: addressesToFetch,
+            })
+            .then((freshResponse) => {
+              const freshOptInResults = freshResponse.ois;
+              const freshSubscriptionIds = freshResponse.sids;
+
+              addressesToFetch.forEach((address, i) => {
+                const key = keysToFetch[i];
+                if (
+                  trackers.generation.get(key) !== requestGenerations.get(key)
+                ) {
+                  return;
                 }
 
-                if (state.activeAccount?.account === caipAccount) {
-                  state.activeAccount.hasOptedIn = hasOptedIn;
-                  state.activeAccount.subscriptionId = subscriptionId;
-                  state.activeAccount.lastFreshOptInStatusCheck =
-                    lastFreshOptInStatusCheck;
+                const hasOptedIn = freshOptInResults[i];
+                const subscriptionId =
+                  Array.isArray(freshSubscriptionIds) &&
+                  i < freshSubscriptionIds.length
+                    ? freshSubscriptionIds[i]
+                    : null;
+                const internalAccount = addressToAccountMap.get(
+                  address.toLowerCase(),
+                );
+
+                if (internalAccount) {
+                  const caipAccount =
+                    this.convertInternalAccountToCaipAccountId(internalAccount);
+                  if (caipAccount) {
+                    const lastFreshOptInStatusCheck = Date.now();
+                    this.update((state) => {
+                      // Update or create account state with fresh opt-in status and subscription ID
+                      if (!state.accounts[caipAccount]) {
+                        state.accounts[caipAccount] = {
+                          account: caipAccount,
+                          hasOptedIn,
+                          subscriptionId,
+                          perpsFeeDiscount: null,
+                          lastPerpsDiscountRateFetched: null,
+                          lastFreshOptInStatusCheck,
+                        };
+                      } else {
+                        state.accounts[caipAccount].hasOptedIn = hasOptedIn;
+                        state.accounts[caipAccount].subscriptionId =
+                          subscriptionId;
+                        state.accounts[caipAccount].lastFreshOptInStatusCheck =
+                          lastFreshOptInStatusCheck;
+                      }
+
+                      if (state.activeAccount?.account === caipAccount) {
+                        state.activeAccount.hasOptedIn = hasOptedIn;
+                        state.activeAccount.subscriptionId = subscriptionId;
+                        state.activeAccount.lastFreshOptInStatusCheck =
+                          lastFreshOptInStatusCheck;
+                      }
+                    });
+                  }
                 }
               });
-            }
-          }
+
+              return freshResponse;
+            });
+
+          keysToFetch.forEach((key, index) => {
+            const entryPromise: Promise<OptInStatusEntry> = batchPromise
+              .then((freshResponse) => ({
+                ois: freshResponse.ois[index],
+                sid:
+                  Array.isArray(freshResponse.sids) &&
+                  index < freshResponse.sids.length
+                    ? freshResponse.sids[index]
+                    : null,
+                stale:
+                  trackers.generation.get(key) !== requestGenerations.get(key),
+              }))
+              .finally(() => {
+                if (trackers.inFlight.get(key) === entryPromise) {
+                  trackers.inFlight.delete(key);
+                }
+              });
+            entryPromise.catch(() => undefined);
+            trackers.inFlight.set(key, entryPromise);
+            entryPromisesByKey.set(key, entryPromise);
+          });
+        }
+
+        freshEntries = await Promise.all(
+          addressesNeedingFresh.map(
+            async (address): Promise<OptInStatusEntry> =>
+              entryPromisesByKey.get(
+                normalizeOptInStatusAddressKey(address),
+              ) as Promise<OptInStatusEntry>,
+          ),
+        );
+
+        // A mutation (opt-in, reset, env switch, ...) landed while the shared
+        // read was in flight. The state write was already skipped; also avoid
+        // handing the outdated payload to callers that act on it.
+        const staleIndexes = freshEntries.flatMap((entry, index) =>
+          entry.stale ? [index] : [],
+        );
+        if (staleIndexes.length > 0 && staleRetriesLeft > 0) {
+          const reread = await this.#readOptInStatus(
+            {
+              addresses: staleIndexes.map(
+                (index) => addressesNeedingFresh[index],
+              ),
+            },
+            staleRetriesLeft - 1,
+          );
+          staleIndexes.forEach((entryIndex, rereadIndex) => {
+            freshEntries[entryIndex] = {
+              ois: reread.ois[rereadIndex],
+              sid: reread.sids[rereadIndex] ?? null,
+              stale: false,
+            };
+          });
         }
       }
 
@@ -1954,8 +2194,8 @@ export class RewardsController extends BaseController<
           finalSubscriptionIds[i] = cachedSubscriptionIds[i];
         } else {
           // Use fresh result
-          finalOptInResults[i] = freshOptInResults[freshIndex];
-          finalSubscriptionIds[i] = freshSubscriptionIds[freshIndex];
+          finalOptInResults[i] = freshEntries[freshIndex].ois;
+          finalSubscriptionIds[i] = freshEntries[freshIndex].sid;
           freshIndex++;
         }
       }
@@ -2896,6 +3136,23 @@ export class RewardsController extends BaseController<
   async invalidateSubscriptionAndAccounts(
     subscriptionId: string,
   ): Promise<void> {
+    Object.entries(this.state.accounts).forEach(
+      ([caipAccount, accountState]) => {
+        if (accountState.subscriptionId === subscriptionId) {
+          const [, , address] = caipAccount.split(':');
+          if (address) {
+            invalidateOptInStatusRead(this.#optInStatusReads, address);
+          }
+        }
+      },
+    );
+    if (this.state.activeAccount?.subscriptionId === subscriptionId) {
+      const [, , activeAddress] = this.state.activeAccount.account.split(':');
+      if (activeAddress) {
+        invalidateOptInStatusRead(this.#optInStatusReads, activeAddress);
+      }
+    }
+
     this.update((state) => {
       delete state.subscriptions[subscriptionId];
 
@@ -3180,6 +3437,7 @@ export class RewardsController extends BaseController<
           );
         });
       }
+      invalidateOptInStatusRead(this.#optInStatusReads, account.address);
       // Update state with opt-in response data
       this.update((state) => {
         const caipAccount: CaipAccountId | null =
@@ -3543,6 +3801,7 @@ export class RewardsController extends BaseController<
         signature,
       );
 
+      invalidateOptInStatusRead(this.#optInStatusReads, account.address);
       // Update store with accounts and subscriptions (but not activeAccount)
       this.update((state) => {
         // Update accounts state

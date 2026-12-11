@@ -663,7 +663,7 @@ describe('ProHub', () => {
 
         // 4.1% APY: break-even is $1,511. Balance is $948.86.
         expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-          'Your membership could pay for itself if you add +$562.14 to your Money account',
+          'Your membership could pay for itself if you add +$562.14 to MetaMask Money',
         );
         expect(
           getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),

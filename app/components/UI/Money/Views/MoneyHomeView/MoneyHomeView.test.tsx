@@ -179,6 +179,8 @@ const mockMoneyFormatUsd = moneyFormatUsd as jest.MockedFunction<
 let mockRouteParams: object | undefined;
 
 jest.mock('@react-navigation/native', () => ({
+  NavigationContext: jest.requireActual('@react-navigation/native')
+    .NavigationContext,
   NavigationContainer: (props: { children: unknown }) => props.children,
   useNavigation: () => ({
     goBack: mockGoBack,
@@ -1652,6 +1654,24 @@ describe('MoneyHomeView', () => {
       renderWithProvider(<MoneyHomeView />);
 
       expect(loadMore).not.toHaveBeenCalled();
+    });
+
+    it('keeps auto-filling while the preview is empty with historical valuations enabled', () => {
+      const loadMore = jest.fn();
+      mockSelectHistoricalValuationsEnabled.mockReturnValue(true);
+      mockUseMoneyAccountApiActivity.mockReturnValue(
+        apiActivityResult({
+          activity: [],
+          hasMore: true,
+          isComplete: false,
+          pageCount: 1,
+          loadMore,
+        }),
+      );
+
+      renderWithProvider(<MoneyHomeView />);
+
+      expect(loadMore).toHaveBeenCalled();
     });
 
     it('keeps the existing auto-fill when historical valuations are disabled', () => {

@@ -127,7 +127,7 @@
       "title": "无报价"
     },
     "pay_amount_too_low": {
-      "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
+      "message": "当前金额低于该交易路径的最低要求。请提高金额后继续。"
     },
     "account_no_funds": {
       "message": "无可用资金。请使用其他账户。",
@@ -377,7 +377,7 @@
     "sign_in_with_telegram": "使用 Telegram 登录",
     "your_wallet": "您已成功重设钱包。",
     "delete_current": "重设当前钱包",
-    "have_existing_wallet": "Use an existing wallet",
+    "have_existing_wallet": "使用现有钱包",
     "import_using_srp": "使用私钥助记词导入",
     "import_using_srp_social_login": "我已有一个钱包",
     "by_continuing": "继续即表示您同意 MetaMask 的 ",
@@ -385,8 +385,8 @@
     "privacy_notice": "隐私声明",
     "and": "与",
     "import_wallet_options_title": "导入钱包",
-    "metamask_extension": "From MetaMask extension",
-    "using_secret_recovery_phrase": "Using Secret Recovery Phrase"
+    "metamask_extension": "从 MetaMask 扩展程序导入",
+    "using_secret_recovery_phrase": "使用私钥助记词"
   },
   "onboarding_success": {
     "title": "请妥善保管您的私钥助记词！",
@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "加载中",
+    "splash": {
+      "title": "银行转账\n现已上线",
+      "description": "获取收款账户信息，即可直接从银行向 MetaMask Money 转入资金。",
+      "cta": "开始使用",
+      "dismiss": "暂时不"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "银行账户",
       "title": "通过银行转账存入资金",
@@ -1271,6 +1277,12 @@
         "description": "我们无法为您完成银行转账设置。请几分钟后重试。",
         "primary": "请重试",
         "secondary": "完成"
+      },
+      "unavailable": {
+        "title": "尚不支持您所在的地区",
+        "description": "您所在地区的居民暂时无法通过银行转账向 Money Account 存入资金。",
+        "primary": "已完成",
+        "secondary": "联系支持团队"
       }
     },
     "error": {
@@ -1334,7 +1346,7 @@
       "benefit_delete_title": "随时删除",
       "benefit_delete_description": "您可随时在设置中删除验证资料。",
       "agreement": "继续即表示我同意 MetaMask {{termsOfUse}}，确认 MetaMask {{privacyNotice}}，并同意 MetaMask 存储我的信息并将其传输给 idOS。",
-      "agreement_kalshi": "By continuing, I agree to the MetaMask {{termsOfUse}}, acknowledge the MetaMask {{privacyNotice}} and consent to MetaMask storing and transferring my information to idOS and Kalshi.",
+      "agreement_kalshi": "继续即表示我同意 MetaMask {{termsOfUse}}，确认已知悉 MetaMask {{privacyNotice}}，并同意 MetaMask 存储我的信息并将其传输给 idOS 和 Kalshi。",
       "agreement_terms_of_use": "使用条款",
       "agreement_privacy_notice": "隐私声明",
       "disclaimers_error": "无法加载条款与条件。",
@@ -1360,6 +1372,48 @@
       "scroll_to_continue_button": "滚动以继续",
       "agree_to_consent_above_button": "同意上述授权",
       "button": "同意并继续"
+    },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "条款和隐私",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "使用条款",
+      "socure_privacy_notice": "隐私声明",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "隐私政策"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "请输入有效的电子邮箱地址.",
+      "send_code": "发送验证码"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "发送验证码"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "取消",
+      "try_again": "请重试"
     },
     "kyc_email": {
       "error_title": "无法开始验证",
@@ -1403,44 +1457,42 @@
     },
     "kalshi_onboarding": {
       "back": "返回",
-      "check_again": "Check again",
+      "check_again": "重新检查",
       "try_again": "请重试",
       "generic_error": "出错了.",
-      "error_title": "Can’t finish setup",
-      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "error_title": "无法完成设置",
+      "error_body": "此步骤出现问题，请稍后再试。",
       "continue": "继续",
-      "confirm_with_metamask": "Confirm with MetaMask",
-      "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
-      "confirm_done_body": "MetaMask confirmed you. Continue to the terms.",
-      "mfa_email_unconfirmed": "MetaMask couldn’t confirm your email.",
-      "mfa_step_stuck": "MetaMask confirmed you, but setup didn’t move on. Try again.",
-      "kalshi_terms_title": "Kalshi terms",
-      "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
-      "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
-      "phone_title": "Your phone",
-      "phone_body": "Kalshi texts a code to this number.",
-      "phone_code_title": "Check your phone",
-      "phone_code_body": "Enter the code Kalshi texted you.",
+      "confirm_with_metamask": "通过 MetaMask 确认",
+      "confirm_body": "MetaMask 将确认是您本人，随后您可选择用于 Kalshi 的邮箱地址。",
+      "confirm_done_body": "MetaMask 已确认是您本人。请继续查看条款。",
+      "mfa_email_unconfirmed": "MetaMask 未能验证您的邮箱地址。",
+      "mfa_step_stuck": "MetaMask 已确认是您本人，但无法进入下一步。请重试。",
+      "kalshi_terms_title": "Kalshi 条款",
+      "kalshi_terms_body": "请查看 Kalshi 的相关协议以开通账户。",
+      "accept_and_submit": "接受并提交",
+      "phone_title": "您的手机号码",
+      "phone_body": "Kalshi 会向该号码发送短信验证码。",
+      "phone_code_title": "请查看手机短信",
+      "phone_code_body": "请输入 Kalshi 通过短信发送的验证码。",
       "send_code": "发送验证码",
-      "verify_phone": "Verify phone",
-      "use_another_number": "Use another number",
+      "verify_phone": "验证手机号码",
+      "use_another_number": "使用其他号码",
+      "sumsub_retry_title": "验证身份后继续交易",
+      "sumsub_retry_body": "Kalshi 需要确认您的身份，完成后方可继续。确认需要几分钟。",
+      "not_now": "暂时不",
       "errors": {
-        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
-        "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
-        "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
-        "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
-        "signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
-        "account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
-        "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
-        "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
-        "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"
+        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_expired": "That code has expired. Tap Resend code to get a new one.",
+        "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
+        "signed_request_rejected": "Kalshi 无法确认此请求，请重试。",
+        "signed_request_sub_mismatch": "此次 Kalshi 登录与您的 MetaMask 账户不匹配。请退出 MetaMask，重新登录后再试。",
+        "signed_request_email_mismatch": "Kalshi 必须关联您在 MetaMask 中验证过的邮箱。请输入该邮箱地址后重试。",
+        "signed_request_a2t_invalid": "MetaMask 未能验证您的 Kalshi 登录请求，请重试。",
+        "account_exists": "该手机号码已关联一个 Kalshi 账户，目前不支持关联现有账户。",
+        "relay_unavailable": "验证服务暂不可用，请稍后再试。",
+        "not_found": "Kalshi 找不到此次注册记录。请重试；如果问题仍然存在，请联系支持团队。（not_found）",
+        "unknown_code": "MetaMask 未能将此请求发送给 Kalshi，请重试。（{{code}}）"
       }
     }
   },
@@ -1450,11 +1502,12 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "暂不支持",
     "chart_markers_sheet": {
-      "title": "Trader activity",
-      "filter_buys": "Buys",
-      "filter_sells": "Sells",
-      "amount_at_price": "{{amount}} at {{price}}"
+      "title": "交易者动态",
+      "filter_buys": "买入",
+      "filter_sells": "卖出",
+      "amount_at_price": "{{amount}}，价格为 {{price}}"
     },
     "account_disabled": {
       "title": "您的账户已暂时停用",
@@ -1742,11 +1795,13 @@
       "retry": "请重试",
       "posting": "发布中…",
       "post_failed": "无法创建帖子。请重试。",
+      "toast_add_position": "请先添加仓位再发布",
+      "toast_add_words": "请先输入文字再发布",
       "linked_account_missing": "您关联的社交账户不在此钱包中。",
       "showing_linked_account": "显示来自 {{account}} 的仓位",
       "post_pending_index": "已发布。交易被索引后，将出现在动态中。",
       "private_description": "如果您将个人资料设为私密，就无法发布帖子。将其设为公开后即可开始发帖。",
-      "post_failed_announcement": "Couldn't post"
+      "post_failed_announcement": "发布失败"
     },
     "post_trade_share": {
       "trade_in_progress": "交易进行中",
@@ -1795,11 +1850,23 @@
           "network": "网络",
           "market_cap": "市值",
           "volume_24h": "24 小时交易量",
-          "positions": "头寸"
+          "positions": "头寸",
+          "win_rate": "Min win rate",
+          "position_size": "Min size"
         },
         "position_status": {
           "open": "未平仓",
           "closed": "已平仓"
+        },
+        "min_win_rate": {
+          "25": "25%",
+          "50": "50%",
+          "75": "75%"
+        },
+        "min_position_size": {
+          "100": "$100",
+          "1000": "$1K",
+          "10000": "$10K"
         },
         "type": {
           "all": "所有",
@@ -1842,26 +1909,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "像专业人士一样交易",
-        "description": "实时追踪他们兑换或交易永续合约、代币和现实世界资产的动态。"
-      },
-      "slide_follow": {
-        "title": "关注顶尖交易者",
-        "description": "点击关注本周收益最高的十大交易者。"
-      },
-      "slide_notify": {
-        "title": "绝不错过任何市场行情",
-        "description_followed": "当您关注的交易者进行操作时，您会收到通知。一键即可跟单。",
-        "description_default": "准备好后，关注一位交易者，即可在他们操作的第一时间收到通知。"
-      },
-      "next": "下一步",
-      "follow_top_ten": "关注十大顶尖交易者",
-      "maybe_later": "以后再说",
-      "got_it": "知道了",
-      "allow_notifications": "允许通知"
-    },
     "notification_preferences": {
       "title": "顶级交易员",
       "allow_push_notifications": "允许推送通知",
@@ -1886,6 +1933,14 @@
       "empty": "暂无可显示的交易者。",
       "error": "无法加载交易者",
       "retry": "请重试"
+    },
+    "trader_search": {
+      "open_search": "搜索交易者",
+      "placeholder": "搜索交易者",
+      "empty_title": "未找到交易者",
+      "empty_description": "请尝试其他用户名或显示名称。",
+      "results_announcement_one": "找到 1 位交易者",
+      "results_announcement_other": "找到 {{count}} 位交易者"
     },
     "win_rate_tag": "{{winRate}} 胜率",
     "mute": {
@@ -2091,7 +2146,44 @@
       "feed_awaits_description": "进行一笔交易，分享您的观点，并在有人复制您的交易时赚取 15% 的手续费。",
       "hi": "您好！",
       "lets_go": "立即开始",
-      "continue": "继续"
+      "continue": "继续",
+      "create_profile": "创建您的个人资料",
+      "create_profile_description": "其他交易者可通过您的用户名找到您并跟单。有人跟单时，您可获得对方该笔交易手续费的 15%。",
+      "or_divider": "或",
+      "use_x_profile": "Use your 𝕏 profile",
+      "use_x_profile_accessibility_label": "使用您的 X 个人资料",
+      "terms_footnote_before_link": "使用 MetaMask Social 即表示您接受并同意 ",
+      "terms_footnote_link": "《MetaMask Social 补充使用条款》",
+      "terms_footnote_privacy_before_link": "，并确认已知悉",
+      "terms_footnote_after_link": "。",
+      "privacy_notice_link": "《MetaMask 隐私声明》",
+      "intro_privacy_notice_before_link": "继续即表示您已知悉",
+      "intro_privacy_notice_after_link": "。",
+      "verifying_accounts": "正在验证您的账户……",
+      "verifying_accounts_description": "这可能需要几秒钟。",
+      "verification_failed": "无法验证您的账户",
+      "verification_error_timeout": "账户验证耗时比预期长，请重试。",
+      "verification_error_network": "无法连接到 MetaMask 以验证您的账户。请检查网络连接后重试。",
+      "verification_error_service": "验证服务暂不可用，请稍后再试。",
+      "verification_error_signing": "无法确认这些账户归您所有，请重试。",
+      "verification_error_unknown": "验证您的账户时出现问题，请重试。"
+    },
+    "profile_gate_sheet": {
+      "follow_title": "Follow @{{username}}",
+      "follow_title_generic": "Follow this trader",
+      "follow_description": "Create your Social profile to follow {{username}} and see their trades in your feed.",
+      "follow_description_generic": "Create your Social profile to follow traders and see their trades in your feed.",
+      "react_title": "React to @{{username}}’s post",
+      "react_title_generic": "React to this post",
+      "react_description": "Create your Social profile to react to posts and join the conversation.",
+      "copy_trade_title": "Copy @{{username}}’s trade",
+      "copy_trade_title_generic": "Copy this trade",
+      "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
+      "create_manually": "Create manually",
+      "continue_with_x": "Continue with 𝕏",
+      "continue_with_x_accessibility_label": "Continue with X"
     },
     "trading_activity_benefits": {
       "positions": "您的个人资料会显示此账户的所有仓位。",
@@ -3191,7 +3283,6 @@
       "failedToEstablishAllMids": "建立全局 allMids 订阅失败",
       "failedToEstablishMarketData": "为 {{symbol}} 建立市场数据订阅失败",
       "failed_to_toggle_network": "切换网络失败",
-      "failed_to_switch_provider": "切换服务商失败",
       "noAccountSelected": "未选择账户",
       "unsupportedMethod": "不支持的方法：{{method}}",
       "invalidAddressFormat": "无效地址格式：{{address}}",
@@ -3279,7 +3370,10 @@
       "batchCancelFailed": "部分订单无法取消。请重试。",
       "batchCloseFailed": "部分仓位无法平仓。请重试。",
       "batchIncomplete": "部分订单或仓位未能更新，请重试。",
+      "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
+      "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
       "ordersFailed": "无法加载您的订单，请重试。",
+      "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "这笔订单已不处于挂单状态，可能已全部成交或已取消。",
       "liquidationPriceUnavailable": "暂时无法获取强平价格，请重试。",
       "insufficientMargin": "保证金不足，无法执行此交易。请考虑追加资金或减仓。",
@@ -3702,6 +3796,9 @@
       "description": "探索如何交易永续合约与入门指南",
       "cta": "了解详情"
     },
+    "settings": {
+      "title": "设置"
+    },
     "support": {
       "title": "联系支持团队",
       "description": "联系 MetaMask 支持团队获取帮助"
@@ -3835,9 +3932,6 @@
       "clear": "清除",
       "reset": "重设"
     },
-    "provider_selector": {
-      "title": "选择提供商"
-    },
     "selection_sheet": {
       "save": "保存"
     },
@@ -3887,7 +3981,6 @@
     "mainnet": "主网",
     "developer_options": {
       "hyperliquid_network_toggle": "Hyperliquid 网络切换",
-      "provider_mode_toggle": "服务商模式",
       "simulate_connection_error": "模拟连接错误"
     },
     "transactions": {
@@ -4073,7 +4166,9 @@
     "balance_bottom_sheet": {
       "close_button": "关闭",
       "history_button": "查看活动",
-      "available": "可用"
+      "available": "可用",
+      "venue_pending": "加载中",
+      "venue_unavailable": "Couldn't load this balance"
     },
     "price_alerts": {
       "open": "打开价格提醒"
@@ -4119,6 +4214,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "设置"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "钱包",
+        "network_base": "基础",
+        "activate": "激活",
+        "not_now": "暂时不",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "已完成",
+        "close": "关闭",
+        "try_again": "请重试"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "可用余额",
     "home_section": {
       "position_info": "针对 {{outcome}}，下注 {{costBasis}} 以赢得 {{payout}}",
@@ -4130,6 +4253,12 @@
       "retry": "请重试"
     },
     "unavailable_in_region": "您所在区域不可用",
+    "venue_unavailable": {
+      "title": "您所在区域不可用",
+      "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
+      "button": "知道了"
+    },
     "home_title": "预测",
     "venue_selector": {
       "button_label": "选择一个预测市场",
@@ -4203,12 +4332,12 @@
       },
       "need_more_info": {
         "title": "完成身份验证",
-        "description": "Pick up where you left off. Kalshi still needs a few details from you.",
+        "description": "您可以从上次中断的地方继续。Kalshi 还需要您补充一些信息。",
         "action": "继续"
       },
       "step_up": {
-        "title": "Verify ID to keep trading",
-        "description": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+        "title": "验证身份后继续交易",
+        "description": "Kalshi 需要确认您的身份，完成后方可继续。确认需要几分钟。",
         "action": "继续"
       },
       "verifying": {
@@ -4217,60 +4346,60 @@
       },
       "cant_verify": {
         "title": "我们无法验证您的身份",
-        "description": "Prediction markets aren’t available to you right now.",
+        "description": "您目前无法使用预测市场。",
         "action": "了解更多。"
       },
       "verified": {
         "title": "身份已验证",
-        "description": "You’re all set. Start predicting what happens next."
+        "description": "设置完成。现在就可以开始预测了。"
       }
     },
     "up_down": {
       "section_title": "加密货币",
-      "card_title": "{{coin}} Up/Down - {{minutes}} min",
-      "delta_above_target": "+{{amount}} above target",
-      "delta_below_target": "-{{amount}} below target",
-      "delta_at_target": "At target",
-      "status_live_accessibility_label": "Live, {{time}}",
-      "status_stale_accessibility_label": "Price delayed, {{time}}",
-      "status_closing_accessibility_label": "Closing, {{time}}",
-      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
-      "status_paused_accessibility_label": "Paused, {{time}}",
-      "status_closed": "Round ended",
-      "time_left_minutes": "{{minutes}} minutes left",
-      "time_left_one_minute": "1 minute left",
-      "time_left_under_one_minute": "less than 1 minute left",
+      "card_title": "{{coin}} 涨跌 · {{minutes}} 分钟",
+      "delta_above_target": "相对基准价：+{{amount}}",
+      "delta_below_target": "相对基准价：-{{amount}}",
+      "delta_at_target": "与基准价持平",
+      "status_live_accessibility_label": "进行中，{{time}}",
+      "status_stale_accessibility_label": "价格更新延迟，{{time}}",
+      "status_closing_accessibility_label": "即将结束，{{time}}",
+      "status_closing_stale_accessibility_label": "即将结束，价格更新延迟，{{time}}",
+      "status_paused_accessibility_label": "已暂停，{{time}}",
+      "status_closed": "本轮已结束",
+      "time_left_minutes": "剩余 {{minutes}} 分钟",
+      "time_left_one_minute": "剩余 1 分钟",
+      "time_left_under_one_minute": "剩余不到 1 分钟",
       "time_minutes": "{{minutes}} 分钟",
-      "time_one_minute": "1 minute",
-      "time_under_one_minute": "less than 1 minute",
-      "side_up": "Up",
-      "side_down": "Down",
-      "chart_accessibility_label": "Price {{price}}, {{delta}}",
-      "chart_price_accessibility_label": "Price {{price}}",
-      "chart_loading_accessibility_label": "Loading price",
-      "chart_waiting": "Waiting for price",
-      "chart_setting_target": "Setting target price…",
-      "chart_paused": "Live price paused",
-      "chart_delayed": "Price delayed",
-      "price_to_beat": "Price to beat",
+      "time_one_minute": "1 分钟",
+      "time_under_one_minute": "不到 1 分钟",
+      "side_up": "上涨",
+      "side_down": "下跌",
+      "chart_accessibility_label": "价格 {{price}}，{{delta}}",
+      "chart_price_accessibility_label": "价格 {{price}}",
+      "chart_loading_accessibility_label": "正在加载价格",
+      "chart_waiting": "等待价格数据",
+      "chart_setting_target": "正在设定基准价……",
+      "chart_paused": "实时价格暂停更新",
+      "chart_delayed": "价格更新延迟",
+      "price_to_beat": "基准价",
       "settlement_info_accessibility_label": "了解此市场的结算方式",
       "settlement_close_accessibility_label": "关闭",
       "settlement_title": "此市场的结算方式",
-      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
-      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "settlement_description": "本市场按收盘前最后 {{seconds}} 秒内 {{coin}} 的平均价格结算，价格数据来自 {{index}} 指数。结算不以收盘瞬间的价格为准。",
+      "settlement_disclaimer": "此处信息可能不完整。市场规则由 Kalshi 制定，最终结果也由 Kalshi 判定。",
       "live": "进行中",
-      "opens_in": "Opens in",
-      "status_upcoming_accessibility_label": "Opens in {{time}}",
+      "opens_in": "距离开盘",
+      "status_upcoming_accessibility_label": "距开盘还有 {{time}}",
       "current_price": "当前价格",
-      "final_price": "Final price",
-      "chart_target": "Target",
-      "chart_disconnected": "There’s an issue connecting. Try again later.",
-      "chart_stale": "The live price is delayed.",
-      "awaiting_result": "Waiting for the result",
-      "result_won": "{{outcome}} won",
-      "result_disputed": "Result disputed",
-      "result_slow": "This is taking longer than usual. Pull down to check again.",
-      "next_round": "Go to the next round"
+      "final_price": "最终价格",
+      "chart_target": "基准价",
+      "chart_disconnected": "连接出现问题，请稍后再试。",
+      "chart_stale": "实时价格更新有延迟。",
+      "awaiting_result": "等待结果",
+      "result_won": "{{outcome}} 胜出",
+      "result_disputed": "结果存在争议",
+      "result_slow": "处理时间比平时长。请下拉刷新后再查看。",
+      "next_round": "前往下一轮"
     },
     "event": {
       "your_positions": "您的仓位",
@@ -4279,9 +4408,9 @@
       "categories": {
         "sports": "体育",
         "politics": "政治",
-        "financials": "Financials",
+        "financials": "金融",
         "entertainment": "娱乐",
-        "science_and_technology": "Science and technology",
+        "science_and_technology": "科技",
         "crypto": "加密货币"
       },
       "view_all_markets": "查看全部 {{count}} 个市场",
@@ -4312,12 +4441,12 @@
         "chance_to_win": "获胜概率 {{percent}}%",
         "buy": "买入 {{price}}",
         "buy_price_unavailable": "买入，价格不可用",
-        "trading_closed": "Trading closed",
+        "trading_closed": "交易已结束",
         "holding": "以 {{price}} 买入 {{shares}} 份",
         "holding_shares": "{{shares}} 份额",
-        "won": "Won {{amount}}",
-        "lost": "Lost {{amount}}",
-        "side_won": "{{outcome}} won"
+        "won": "赢得 {{amount}}",
+        "lost": "亏损 {{amount}}",
+        "side_won": "{{outcome}} 胜出"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}，{{price}}，买入",
@@ -4376,7 +4505,7 @@
       "positions_value": "头寸",
       "claimable_value": "可领取",
       "unrealized_pnl": "未实现盈亏",
-      "summary_incomplete": "Partial P&L: some positions couldn't be valued right now.",
+      "summary_incomplete": "盈亏数据不完整：暂时无法对部分仓位估值。",
       "summary_unavailable": "投资组合价值不可用",
       "value_unavailable": "无价格",
       "unknown_market": "市场详情不可用",
@@ -4399,11 +4528,11 @@
     },
     "order_preview": {
       "amount": "美元金额",
-      "contracts": "Share count",
+      "contracts": "合约份数",
       "minimum_amount": "请输入至少 ${{amount}}。",
-      "minimum_contracts": "Enter at least 1 share.",
-      "over_sell": "You can sell up to {{contracts}} shares.",
-      "held_contracts": "You hold {{contracts}} shares",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
+      "over_sell": "您最多可卖出 {{contracts}} 份合约。",
+      "held_contracts": "您持有 {{contracts}} 份合约",
       "proceeds": "收益",
       "net_proceeds": "净收益",
       "net_proceeds_line": "净收益 {{amount}}",
@@ -4411,15 +4540,15 @@
       "fee": "费用",
       "max_cost": "最高成本（含正负号）",
       "proceeds_if_fully_filled": "全部成交时的所得（含正负号）",
-      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
+      "partial_fill_proceeds_description": "此金额按全部合约成交估算。若仅部分成交，实际到账金额可能较低。若未成交，您不会收到任何款项，也不会卖出任何合约。",
       "to_win": "要赚取 {{amount}}",
       "outcome_at_odds": "{{outcome}}，价格为 {{odds}}",
       "pay_with": "支付方式：",
       "predictions_balance": "预测余额",
       "odds": "赔率",
-      "contracts_row": "Shares",
+      "contracts_row": "合约",
       "fees": "费用",
-      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
+      "prediction_order_description": "约 {{count}} 份合约，每份 {{price}}。实际成交数量可能因订单簿中可成交的挂单量而异。",
       "you_will_receive": "您将收到",
       "you_will_receive_value": "{{amount}}（均价 {{price}}）",
       "estimated_payout": "预计可得金额",
@@ -4439,12 +4568,12 @@
     "order_receipt": {
       "filled_title": "订单已成交",
       "partial_title": "订单部分成交",
-      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
-      "position_context": "You now own {{contracts}} {{outcome}} shares",
+      "partial_description": "{{quoted}} 份合约中已有 {{filled}} 份成交。剩余 {{remainder}} 份已取消，不会提交。",
+      "position_context": "您现在持有 {{contracts}} 份「{{outcome}}」合约",
       "sell_filled_title": "兑现完成",
       "sell_partial_title": "兑现部分成交",
-      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
-      "sold_context": "You sold {{contracts}} {{outcome}} shares",
+      "sell_partial_description": "{{quoted}} 份合约中已有 {{filled}} 份卖出。剩余 {{remainder}} 份仍保留在您的仓位中。",
+      "sold_context": "您已卖出 {{contracts}} 份「{{outcome}}」合约",
       "filled_contracts": "已成交",
       "average_fill_price": "平均成交价",
       "actual_spend": "已消费",
@@ -4458,6 +4587,8 @@
       "reconciling_title": "仍在确认您的订单",
       "reconciling_description": "我们仍在确认您的订单发生了什么。请继续在此查看，或之后在历史记录中查找结果。",
       "keep_checking": "继续查看",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "请重试",
       "needs_review_title": "无法确认该订单",
       "needs_review_description": "无法确认订单是否成功。请查看活动记录或联系客服。",
@@ -4466,6 +4597,10 @@
     "order_notification": {
       "not_placed_title": "订单未下达",
       "not_placed_description": "您的余额未发生任何变动。请获取最新报价后重试。"
+    },
+    "step_up": {
+      "title": "验证您的身份",
+      "body": "Kalshi needs to check your identity again before you continue. No funds moved."
     },
     "deposit": {
       "title": "存入预测资金",
@@ -4477,6 +4612,11 @@
       "simulated_sandbox": "模拟充值（沙盒）",
       "unavailable": "暂时无法充值。",
       "unavailable_error": "暂时无法充值，请稍后再试。",
+      "approval_timeout": "Couldn't open deposit",
+      "finish_approval": "Finish or dismiss your pending confirmation, then tap Add funds again.",
+      "base_required": "Add the Base network to your wallet, then go back and tap Add funds again.",
+      "wallet_required": "Switch to an account with an Ethereum address, then try again.",
+      "reopen_pay": "Go back and tap Add funds again to use MetaMask Pay.",
       "retry": "重试",
       "minimum": "最低 1 美元",
       "not_enough_usdc": "{{network}} 上的 USDC 余额不足",
@@ -4513,11 +4653,19 @@
         "cancelled": "充值已取消"
       },
       "notification": {
-        "completed_title": "存款完成",
-        "completed_description": "{{amount}} 已可用于交易。",
-        "pending_description": "Your funds are on their way",
-        "unknown_title": "Deposit not confirmed yet",
-        "unknown_description": "Track it before you add more funds"
+        "pending_description": "资金正在转入",
+        "unknown_title": "充值尚未确认",
+        "unknown_description": "请先查看这笔充值的状态，再继续充值"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4554,6 +4702,7 @@
         "title": "沙盒钱包",
         "body": "资金将转入您设置演示账户时登记的沙盒钱包，无法在此更改收款钱包。"
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "正在处理提取申请",
@@ -4585,8 +4734,6 @@
         "insufficient_balance_body": "提交提取申请前，您的余额已发生变化。资金未从您的账户转出。",
         "amount_below_minimum": "金额过低",
         "amount_below_minimum_body": "交易平台要求提取金额至少为 1.00 美元。资金未从您的账户转出。",
-        "step_up_verification_required": "需要进行验证",
-        "step_up_verification_required_body": "提取这笔资金需要额外验证，但应用暂不支持此操作。资金未从您的账户转出。",
         "venue_rejected": "提取申请被拒绝",
         "venue_rejected_body": "交易平台拒绝了这笔提取。资金未从您的账户转出。"
       },
@@ -5392,6 +5539,22 @@
       "progress_a11y": "第 {{current}} 步（共 {{total}} 步）",
       "balance_loading_a11y": "正在加载钱包余额"
     },
+    "home_funding_list": {
+      "title": "存入资金，开始使用",
+      "subtitle_prefix": "将资金划转至 Money Account，即可赚取收益（",
+      "subtitle_apy": "{{percentage}}% 年化收益率",
+      "subtitle_suffix": "）。",
+      "subtitle_no_apy": "将资金划转至 Money Account，即可赚取年化收益。",
+      "receive_title": "接收加密货币",
+      "receive_subtitle": "从其他钱包或交易平台转入",
+      "most_used_badge": "最常用",
+      "receive_badge": "最常用",
+      "receive_hint": "打开您的收款地址列表",
+      "buy_title": "购买加密货币",
+      "buy_subtitle": "使用银行卡、银行账户或其他方式",
+      "buy_hint": "打开加密货币购买页面",
+      "loading_a11y": "正在加载资金存入方式"
+    },
     "add_funds": "充值",
     "next": "下一步",
     "buy_asset": "买入 {{asset}}",
@@ -5782,41 +5945,82 @@
       "coming_soon": "即将推出"
     },
     "buy_sheet": {
-      "open_hint": "Opens the buy sheet for {{name}}",
+      "open_hint": "打开 {{name}} 的购买面板",
       "pack_count": {
-        "one": "{{count}} pack",
-        "other": "{{count}} packs"
+        "one": "{{count}} 个卡包",
+        "other": "{{count}} 个卡包"
       },
-      "quantity": "Number of packs",
+      "quantity": "卡包数量",
       "max": "最大值",
-      "auto_buyback": "Auto-buyback for Commons",
-      "skip_reveals": "Skip reveals",
+      "auto_buyback": "自动回购普通卡",
+      "skip_reveals": "跳过开包展示",
       "pay_with": "支付方式：",
-      "pay_with_balance": "{{symbol}} ({{balance}})",
-      "pay_with_hint": "Opens payment token selector",
+      "pay_with_balance": "{{symbol}}（{{balance}}）",
+      "pay_with_hint": "打开支付代币选择器",
       "total": "共计",
       "no_fees": "无手续费",
       "open_packs": {
-        "one": "Open {{count}} pack",
-        "other": "Open {{count}} packs"
+        "one": "打开 {{count}} 个卡包",
+        "other": "打开 {{count}} 个卡包"
       },
       "add_funds": "充值",
-      "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
-      "insufficient_funds": "Insufficient funds",
+      "add_funds_shortfall": "还需补充 {{amount}} 才能完成本次购买。",
+      "insufficient_funds": "资金不足",
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
-      "age_disclaimer": "You must be 18 or older to purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
+      "age_disclaimer": "年满 18 周岁方可购买",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
-      "price_details_title": "Price details",
-      "price_details_cta": "Got it",
-      "price_details_packs": "Packs",
-      "price_details_packs_detail": "{{count}} pack at {{price}} each",
-      "price_details_bridge_fee": "Bridge fee",
+      "price_details_title": "价格详情",
+      "price_details_cta": "知道了",
+      "price_details_packs": "卡包",
+      "price_details_packs_detail": "{{count}} 个卡包，每包 {{price}}",
+      "price_details_bridge_fee": "跨链桥费用",
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
-      "price_details_bridge_fee_free": "Free"
+      "price_details_bridge_fee_free": "免费"
+    },
+    "pack_detail": {
+      "stats": "Pack stats",
+      "buyback_rate": "Buyback rate",
+      "avg_card_value": "Avg. card value",
+      "top_card": "Top card",
+      "info_provided_by": "All information provided by"
+    },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "市值",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "请重试"
+    },
+    "sold_card": {
+      "sold": "Sold",
+      "received": "You received {{amount}} USDC",
+      "open_again": "Open again"
     },
     "packs": {
       "all": "所有",
       "categories": "卡包类别",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "{{count}} 个卡包",
+        "other": "{{count}} 个卡包"
+      },
       "all_prices": "不限价格",
       "lowest_price": "价格从低到高",
       "filter_sort": "{{filter}} · {{sort}}",
@@ -5828,20 +6032,25 @@
       "empty": "暂时没有可开的卡包"
     },
     "carousel": {
-      "category_tier": "{{category}} · Tier {{tier}}",
       "powered_by": "技术支持：",
       "provider": "Collector Crypt"
     },
     "epic_hunt": {
-      "info": "About Epic Hunt",
+      "info": "关于 Epic Hunt（史诗卡追踪）",
       "pulls_line": {
-        "one": "Epic {{odds}} · {{formattedCount}} pull since last Epic",
-        "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
+        "one": "史诗卡概率 {{odds}} · 自上次抽中史诗卡后已开 {{formattedCount}} 包",
+        "other": "史诗卡概率 {{odds}} · 自上次抽中史诗卡后已开 {{formattedCount}} 包"
       },
-      "gauge_label": "{{value}} pulls compared with the average per Epic",
-      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
-      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
-      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+      "gauge_label": "与抽中史诗卡所需的平均开包次数的差值：{{value}} 次",
+      "how_it_works": "如何运行",
+      "info_ranking": "卡包按实际开包次数与平均开包次数的差值排名。实际次数从上次抽中史诗卡后开始累计，平均次数则根据该卡包抽中史诗卡的概率计算。榜单上的数字就是这个差值。",
+      "info_independent": "同一款卡包每次开包抽中史诗卡的概率都相同。之前的结果不会影响下一次的概率。",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "知道了"
     }
   },
   "collectible": {
@@ -6163,6 +6372,8 @@
     "allow_notifications": "允许通知",
     "enable_push_notifications": "开启推送通知",
     "allow_notifications_desc": "选择您要接收通知的内容和方式。",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "打开设置",
     "notifications_opts": {
       "preferences_title": "偏好",
       "push_recommended": "推送",
@@ -6578,6 +6789,15 @@
         "description": "清除持久化的身份验证会话。在切换 MM_API_ENV 后请使用此功能——否则，生产环境签发的 JWT 会持续提交给开发 API 的使用方，直到其过期。当前 MM_API_ENV：{{env}}。",
         "clear_auth_session_button": "清除持久化的认证会话"
       },
+      "profile_metrics": {
+        "title": "个人资料指标",
+        "description": "同步待处理的账户，并重试尚未完成的所有权证明。仍会检查用户是否已同意、钱包是否已解锁。操作显示完成并不代表已通过后端验证。",
+        "status": "控制器状态：{{status}}",
+        "sync_now": "立即同步",
+        "pending": "正在同步个人资料指标",
+        "finished": "个人资料指标同步操作已结束",
+        "error": "同步意外失败。请检查控制器配置后重试。"
+      },
       "notifications": {
         "title": "通知",
         "description": "重设推送通知预提示标志，以便在下次符合条件的启动时重新触发提示页面。",
@@ -6585,11 +6805,16 @@
       },
       "social_leaderboard": {
         "title": "社交排行榜",
-        "description": "重设社交排行榜的新手引导，以便下次打开该功能时再次显示。",
-        "onboarding_seen": "新手引导已查看：{{seen}}",
-        "reset_onboarding": "重设新手引导",
         "terms_accepted": "社交使用条款已接受：{{accepted}}",
         "reset_terms": "重设社交使用条款"
+      },
+      "watch_only": {
+        "title": "Watch-only account",
+        "description": "Add any EVM address as a watch-only account to see the app as that account. It cannot sign or send.",
+        "address_placeholder": "0x... address to watch",
+        "add_button": "Add watch-only account",
+        "added": "Added {{name}}",
+        "add_error": "Could not add this address: {{message}}"
       },
       "new_wallet": {
         "title": "新钱包",
@@ -6658,15 +6883,15 @@
       "enter_verification_code_desc": "为了安全起见，请输入您设备上 MetaMask 应用中显示的验证码。",
       "add_device_to_wallet": "从 MetaMask 扩展程序导入",
       "points": {
-        "one_title": "Open MetaMask extension",
-        "one_description": "On your computer, open your unlocked wallet.",
-        "two_title": "Open extension on your computer",
-        "two_description_prefix": "In the MetaMask extension, go to",
-        "two_description_path": "Settings > Add to mobile.",
+        "one_title": "打开 MetaMask 扩展程序",
+        "one_description": "请在电脑上打开已解锁的钱包。",
+        "two_title": "在电脑上打开扩展程序",
+        "two_description_prefix": "在 MetaMask 扩展程序中，前往",
+        "two_description_path": "设置 > 添加到移动端。",
         "three_title": "扫描二维码",
         "three_description": "将此设备的摄像头对准代码。",
-        "four_title": "Enter the verification code",
-        "four_description": "Type it in your extension to confirm."
+        "four_title": "输入验证码",
+        "four_description": "请在扩展程序中输入验证码以确认。"
       },
       "scan_qr_code_button": "扫描二维码",
       "scanner": {
@@ -6684,38 +6909,38 @@
         "open_settings": "打开设置"
       },
       "enter_code_on_extension": "在扩展程序中输入代码",
-      "enter_code_on_extension_desc": "为了安全起见，请在您的 MetaMask 扩展程序中输入下方的验证码。",
+      "enter_code_on_extension_desc": "Enter this code in the MetaMask extension. Never share it with anyone.",
       "done": "已完成",
-      "waiting_for_extension": "Waiting for extension",
-      "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
-      "extension_cancelled_title": "Import canceled",
-      "extension_cancelled_description": "The account import was canceled. Try again.",
+      "waiting_for_extension": "正在等待扩展程序",
+      "waiting_for_extension_description": "请在电脑上完成账户选择。导入完成前，请勿返回或关闭 MetaMask。",
+      "extension_cancelled_title": "导入已取消",
+      "extension_cancelled_description": "账户导入已取消，请重试。",
       "extension_cancelled_button": "请重试",
-      "already_synced_title": "Account already imported",
-      "already_synced_description": "This account has already been imported to this device.",
+      "already_synced_title": "账户已导入",
+      "already_synced_description": "此账户已导入当前设备。",
       "already_synced_button": "关闭",
       "import_failed_title": "无法添加账户",
       "import_failed_description": "从您的扩展程序添加账户时出错。请重试。",
       "import_failed_button": "关闭",
       "verification_code_expires_in": "{{time}} 后过期",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired": "验证码已过期。请使用新的二维码重试。",
       "import_summary": {
-        "one_account_title": "1 account imported",
-        "accounts_title": "{{count}} accounts imported",
-        "one_wallet_description": "Your wallet is now on this device. Next, create a password to keep it secure.",
-        "wallets_description": "Your {{count}} wallets are now on this device. Next, create a password to keep them secure.",
-        "wallet_fallback": "Wallet {{count}}",
-        "wallet_one_account": "{{name}} (1 account)",
-        "wallet_accounts": "{{name}} ({{count}} accounts)",
-        "account_fallback": "Account {{count}}",
-        "create_password": "Create password",
-        "discard_title": "Discard these accounts",
-        "discard_description": "These accounts will be removed from this device. To import them again, start over from your extension.",
-        "discard_action": "Discard",
-        "discard_cancel": "Cancel"
+        "one_account_title": "已导入 1 个账户",
+        "accounts_title": "已导入 {{count}} 个账户",
+        "one_wallet_description": "您的钱包已导入此设备。接下来，请创建密码来保护钱包。",
+        "wallets_description": "您的 {{count}} 个钱包已导入此设备。接下来，请设置密码来保护这些钱包。",
+        "wallet_fallback": "钱包 {{count}}",
+        "wallet_one_account": "{{name}}（1 个账户）",
+        "wallet_accounts": "{{name}}（{{count}} 个账户）",
+        "account_fallback": "账户 {{count}}",
+        "create_password": "创建密码",
+        "discard_title": "放弃导入这些账户",
+        "discard_description": "这些账户将从此设备移除。如需再次导入，请从扩展程序重新开始。",
+        "discard_action": "放弃",
+        "discard_cancel": "取消"
       },
-      "connection_lost_title": "Connection lost",
-      "connection_lost_description": "We lost the connection to your extension. Open MetaMask on your computer and try again."
+      "connection_lost_title": "连接已中断",
+      "connection_lost_description": "与扩展程序的连接已中断。请在电脑上打开 MetaMask 后重试。"
     }
   },
   "aes_crypto_test_form": {
@@ -6758,7 +6983,7 @@
     "disconnect_all_accounts_desc": "如果断开所有账户与 {{dapp}} 的连接，则需要授予许可才能重新连接。",
     "disconnect_account_desc": "如果断开 {{account}} 与 {{dapp}} 的连接，则需要授予许可才能重新连接。",
     "disconnect_confirm": "断开连接",
-    "disconnect_failed": "Couldn't disconnect. Try again.",
+    "disconnect_failed": "无法断开连接，请重试。",
     "cancel": "取消"
   },
   "sdk_return_to_app_toast": {
@@ -6811,7 +7036,7 @@
     ],
     "private_key_explanation": "将它保存在安全、秘密的地方。",
     "private_key_warning": "这是当前选定账户的私钥：{{accountName}}。请勿泄露此密钥。任何得到您的私钥的人都可以完全控制您的账户，包括转走所有资金。",
-    "seed_phrase_warning_explanation": "确保没人窥视您的屏幕。MetaMask 支持团队绝不会索要此类信息。",
+    "seed_phrase_warning_explanation": "请确保没有其他人能看到您的屏幕。MetaMask 客服绝不会要求您提供助记词。登录任何网站都不需要提供私钥助记词。",
     "private_key_warning_explanation": "请勿泄露此密钥。任何得到您的私钥的人都可以完全控制您的账户，包括转账所有资金。",
     "reveal_srp_description": "您的私钥助记词可授予对您钱包的完全访问权限。切勿与任何人分享。",
     "reveal_credential_modal": [
@@ -7031,6 +7256,9 @@
       "all": "所有"
     },
     "ma_picker_title": "移动平均线",
+    "fills_toggle": "成交记录",
+    "fill_buy_label": "十亿",
+    "fill_sell_label": "秒",
     "done": "已完成",
     "no_chart_data": {
       "title": "无图表数据",
@@ -7916,7 +8144,7 @@
     "tx_details_free": "免费",
     "tx_details_not_available": "不可用",
     "smart_contract_interaction": "合约交互",
-    "money_account_deposit": "存入 Money Account",
+    "money_account_deposit": "Transfer to Money account",
     "money_account_withdraw": "从 Money Account 转出",
     "swaps_transaction": "兑换交易",
     "bridge_transaction": "桥接",
@@ -8180,6 +8408,10 @@
     "learn_more": "了解详情",
     "read_more": "了解更多"
   },
+  "watch_only": {
+    "blocked_title": "Watch-only account",
+    "blocked_message": "This account can't sign. Switch to an account you own to continue."
+  },
   "watch_asset_request": {
     "title": "添加建议代币",
     "cancel": "取消",
@@ -8262,6 +8494,7 @@
     "example": "例如：\n3a1076bf45ab87712ad64ccb3b10217737f7faacbf2872e88fdd9a537d8fe266",
     "error_title": "出错了......",
     "error_message": "无法导入该私钥。请确认输入正确。",
+    "error_duplicate_account": "This account is already in your wallet.",
     "error_empty_message": "您需要输入您的私钥。",
     "or_scan_a_qr_code": "或扫描二维码"
   },
@@ -8653,6 +8886,28 @@
       "cta": "开启"
     },
     "push_onboarding": {
+      "onboarding": {
+        "title": "Get instant updates",
+        "setup_error": "We couldn’t turn on notifications. Try again or skip for now.",
+        "body": "Get notifications about your transactions, prediction results, important news, and more based on how you use MetaMask.",
+        "enable": "开启通知",
+        "skip": "暂时跳过",
+        "preview_price": {
+          "time": "现在",
+          "title": "ETH 今日上涨 4.2%",
+          "message": "Now at $2,334.23, above your price alert"
+        },
+        "preview_transaction": {
+          "time": "2m ago",
+          "title": "已提交交易",
+          "message": "Swapping 0.01 ETH to USDT"
+        },
+        "preview_prediction": {
+          "time": "14m ago",
+          "title": "🎉 You won your prediction",
+          "message": "$52.23 paid out for Team A vs Team B"
+        }
+      },
       "new_user": {
         "title": "绝不错过任何市场行情",
         "body": "开启实时提醒，根据您的 MetaMask 使用习惯，一手掌握价格波动、交易确认、资产动态及奖励发放。",
@@ -9061,7 +9316,7 @@
     "maximum": "最高保证金为",
     "insufficient_balance": "此金额高于您的余额",
     "insufficient_native_balance": "您的 {{currency}} 余额不足以支付网络费用。",
-    "network_fee_unavailable": "We couldn't estimate the network fee. You'll review it before you send.",
+    "network_fee_unavailable": "无法估算网络费用。您可以在发送前查看这笔费用。",
     "enter_larger_amount": "输入更大的金额以继续",
     "enter_smaller_amount": "输入较小的金额以继续",
     "enter_lower_gas_fees": "请输入较低的金额以支付网络费用",
@@ -9174,8 +9429,8 @@
       "retry_validation": "请重试"
     },
     "snap_validation": {
-      "validation_unavailable": "Unable to verify this amount. Please try again.",
-      "insufficient_funds_max": "Insufficient funds. You can send up to {{amount}} {{symbol}}."
+      "validation_unavailable": "无法验证此金额，请重试。",
+      "insufficient_funds_max": "余额不足。您最多可发送 {{amount}} {{symbol}}。"
     },
     "notifications": {
       "purchase_failed_title": "购买 {{currency}} 失败，请稍后重试。",
@@ -9425,8 +9680,8 @@
   "deeplink": {
     "invalid": "深度链接无效",
     "not_supported": "不支持深度链接",
-    "site_not_connected_title": "Site not connected",
-    "site_not_connected_description": "Connect your account to this site before it can request a transaction.",
+    "site_not_connected_title": "未连接网站",
+    "site_not_connected_description": "请先将您的账户连接到此网站，网站才能发起交易请求。",
     "solana_pay_transaction_request_not_supported": "此 Solana Pay 二维码使用了尚不支持的交易请求。",
     "solana_pay_reference_not_supported": "此 Solana Pay 二维码包含尚不支持的付款参考信息。",
     "solana_pay_memo_not_supported": "此 Solana Pay 二维码包含尚不支持的备注。",
@@ -9532,7 +9787,7 @@
       "title": "设置两步验证",
       "description": "我们将设置几种方式来确认您的身份。如果您无法使用其中一种方式，则可以使用另一种。",
       "passkey_description": "使用您的设备或密码管理器确认",
-      "passkey_done": "Saved to your password manager.",
+      "passkey_done": "已保存到您的密码管理器。",
       "email_description": "获取发送到您收件箱的 6 位验证码",
       "totp_description": "从 Google Authenticator 等应用获取 6 位验证码",
       "totp_done": "在您的身份验证应用中设置",
@@ -9544,7 +9799,7 @@
       "email_otp": "获取验证码",
       "totp": "使用身份验证应用",
       "or": "或",
-      "passkey_failed": "Couldn't use your passkey. Try again or use another method."
+      "passkey_failed": "无法使用通行密钥。请重试或改用其他验证方式。"
     },
     "email_entry": {
       "title": "验证您的电子邮件",
@@ -9552,6 +9807,17 @@
       "placeholder": "电子邮件地址",
       "invalid": "请输入有效的电子邮箱地址.",
       "continue": "继续"
+    },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "请输入有效的电话号码.",
+      "continue": "继续",
+      "country_label": "国家/地区代码",
+      "country_picker_title": "选择电话号码所属国家/地区",
+      "country_search_placeholder": "按国家/地区搜索",
+      "country_no_results": "No countries found for “{{searchString}}”."
     },
     "otp": {
       "title": "输入您的验证码",
@@ -9644,7 +9910,7 @@
       "used_for_money": "正在验证 Money 交易",
       "used_for_wallet_recovery": "钱包恢复",
       "remove_passkey": "移除通行密钥",
-      "remove_passkey_description": "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
+      "remove_passkey_description": "您将无法在 MetaMask 中使用此通行密钥。如需彻底删除，请在密码管理工具中将其移除。",
       "remove_email": "移除电子邮件",
       "remove_email_description": "您将无法再通过接收电子邮件验证码来登录或验证交易。",
       "remove_totp": "移除身份验证应用",
@@ -9656,7 +9922,6 @@
       "last_email_description": "此邮箱是此账户唯一的安全方式。请在移除前添加第二种方式。",
       "last_totp_title": "无法移除身份验证应用",
       "last_totp_description": "此身份验证应用是此账户唯一的安全方式。请在移除前添加第二种方式。",
-      "only_passkeys_description": "通行密钥只能在通过另一种验证方式验证后去除。请先添加电子邮件或身份验证应用。",
       "got_it": "知道了",
       "passkey_added": "已添加通行密钥",
       "passkey_removed": "通行密钥已移除",
@@ -10415,7 +10680,7 @@
       }
     },
     "first_time_deposit": {
-      "title": "首次充值成功",
+      "title": "一切就绪",
       "content": "已在您的 Money Account 中——并已开始产生收益。",
       "button_text": "已完成"
     },
@@ -10477,56 +10742,60 @@
       "chart_bucket_accessibility_label": "{{date}}，{{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}，无可用数据",
       "add_funds": "充值",
-      "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
-      "cash_reserve": "Cash reserve",
+      "chart_allocation_accessibility_label": "{{label}}，{{percentage}}",
+      "vault_composition": "MetaMask Money 金库",
+      "vault_composition_position_one": "{{count}} 笔头寸",
+      "vault_composition_positions_other": "{{count}} 笔头寸",
+      "cash_reserve": "现金储备",
       "markets": "市场",
       "allocation": "分配",
-      "apy": "APY",
+      "apy": "年化收益率",
       "unavailable": "不可用",
-      "apy_average_title": "Average APY",
-      "apy_period_7d": "7 days",
-      "apy_period_30d": "30 days",
-      "apy_period_90d": "90 days",
-      "apy_period_180d": "180 days",
-      "apy_average_disclaimer": "Variable rate, paid in MetaMask USD. Past rates don’t guarantee future returns.",
-      "apy_current": "Current APY",
-      "apy_past": "Past APY",
+      "apy_average_title": "平均年化收益率",
+      "apy_period_7d": "7 天",
+      "apy_period_30d": "30 天",
+      "apy_period_90d": "90 天",
+      "apy_period_180d": "180 天",
+      "apy_average_disclaimer": "收益率会浮动，收益以 MetaMask USD 发放。历史收益率不保证未来回报。",
+      "apy_current": "当前年化收益率",
+      "apy_past": "历史年化收益率",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
-      "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
-      "apy_current_accessibility": "Current APY, {{percentage}}% APY",
-      "apy_chart_accessibility": "APY history chart",
-      "apy_range_selector_accessibility": "APY history range",
-      "apy_empty": "No APY data is available for this period.",
-      "apy_error": "We couldn't load APY data. Try again.",
+      "apy_point_accessibility": "{{date}} 的年化收益率为 {{percentage}}%",
+      "apy_current_accessibility": "当前年化收益率：{{percentage}}%",
+      "apy_chart_accessibility": "历史年化收益率图表",
+      "apy_range_selector_accessibility": "历史年化收益率的时间范围",
+      "apy_empty": "该时间段暂无年化收益率数据。",
+      "apy_error": "无法加载年化收益率数据，请重试。",
       "apy_retry": "请重试",
       "monad": "Monad",
-      "chart_empty": "No allocation data is available yet.",
-      "chart_invalid": "We couldn't display allocation data. Try again later.",
-      "allocation_loading": "Loading allocation data",
-      "allocation_error": "We couldn't load allocation data. Try again.",
+      "chart_empty": "暂无资金配置数据。",
+      "chart_invalid": "暂时无法显示资金配置数据，请稍后再试。",
+      "allocation_loading": "正在加载资金配置数据",
+      "allocation_error": "无法加载资金配置数据，请重试。",
       "allocation_retry": "请重试",
-      "allocation_empty": "No allocation data is available yet.",
-      "allocation_degraded": "Allocation data may be out of date.",
+      "allocation_empty": "暂无资金配置数据。",
+      "allocation_degraded": "资金配置数据可能不是最新的。",
       "allocation_details": {
         "title": "详情",
-        "vault": "Vault",
+        "vault": "金库",
         "vault_value": "MetaMask Money",
-        "base_asset": "Base asset",
-        "base_asset_value": "MetaMask USD (mUSD)",
-        "average_apy": "30-day average APY",
+        "base_asset": "基础资产",
+        "base_asset_value": "MetaMask USD（mUSD）",
+        "average_apy": "过去 30 天平均年化收益率",
         "average_apy_value": "{{value}}% 年化收益率",
         "average_apy_zero": "—",
-        "lockup_period": "Lockup period",
+        "lockup_period": "锁定期",
         "lockup_period_value": "无",
-        "managed_by": "Managed by",
+        "managed_by": "管理方",
         "managed_by_value": "Veda",
-        "monitored_by": "Monitored by",
+        "monitored_by": "监督方",
         "monitored_by_value": "Steakhouse Financial"
       },
       "risks_and_disclosures": {
         "title": "风险与披露",
-        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money account involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
+        "description": "MetaMask Money 并非银行账户、储蓄账户或受保险保障的存款产品。年化收益率会浮动，且不作保证。MetaMask Money Account 涉及智能合约、协议、流动性等风险，您可能损失部分或全部资金。本服务受地区限制，并适用相关条款。"
       },
       "error": "无法加载收益，请重试。",
       "retry": "重试",
@@ -10592,16 +10861,16 @@
       "update_pending_title": "正在更新您的支出限额",
       "update_success_title": "您的支出限额已更新",
       "update_error": "更新支出限额时出现错误",
-      "link_card_sheet_title": "Spend your crypto",
+      "link_card_sheet_title": "使用加密货币消费",
       "link_card_sheet_description_prefix": "关联卡片后，即可使用 Money 余额消费，余额还可继续赚取最高",
       "link_card_sheet_description_suffix": " （浮动）。",
       "link_card_sheet_description_no_apy": "关联卡片后，您就能在任何受理万事达卡的商户使用 Money 余额消费。",
       "link_card_sheet_cta": "关联卡",
-      "unlink_card_sheet_title_no_funding_source": "解除 Money Account 关联？",
+      "unlink_card_sheet_title_no_funding_source": "Unlink MetaMask Money?",
       "unlink_card_sheet_title_with_funding_source": "您确定吗？",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
-      "unlink_card_sheet_description_with_funding_source": "此卡将不再使用 Money 余额付款。之后的刷卡消费将从 {{fundingSource}} 扣款。您可随时重新关联 Money Account。",
-      "unlink_card_sheet_another_money_account": "其他 Money Account",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_another_money_account": "another MetaMask Money balance",
       "unlink_card_sheet_keep_linked": "保持关联",
       "unlink_card_sheet_unlink_account": "解除账户关联",
       "verification_pending": "您的身份验证信息正在审核。大多数申请通常都能在几小时内审核完毕。"
@@ -10635,45 +10904,44 @@
       "contact_support": "联系支持团队"
     },
     "mfa": {
-      "card_title": "Protect your Money account",
-      "card_description": "Add 2-step verification on transactions.",
+      "card_title": "保护您的 Money Account",
+      "card_description": "为交易启用两步验证。",
       "card_cta": "立即设置",
-      "intro_title": "Protect your account with a passkey",
-      "intro_description": "Get an extra layer of protection in case you lose your wallet or your login is compromised.",
-      "intro_benefit_login": "Log in without your password",
-      "intro_benefit_devices": "Use it across your devices",
-      "intro_benefit_approve": "Approve every Money transaction",
+      "intro_title": "使用通行密钥保护您的账户",
+      "intro_description": "为账户增加一层保护，以防钱包丢失或登录凭据泄露。",
+      "intro_benefit_login": "无需输入密码即可登录",
+      "intro_benefit_devices": "可在不同设备上使用",
+      "intro_benefit_approve": "确认每笔 Money Account 交易",
       "intro_cta": "添加通行密钥",
-      "intro_screen_title": "Protect your\nMoney account",
-      "intro_screen_description": "Confirm it’s you before money moves, adding protection even if your password or recovery phrase is compromised.",
+      "intro_screen_title": "保护您的\nMoney Account",
+      "intro_screen_description": "转移资金前先验证身份，即使您的密码或助记词泄露，也能多一层保护。",
       "intro_continue": "继续",
       "intro_not_now": "暂时不",
-      "setting_up_title": "Setting up 2-step verification",
-      "setting_up_description": "We're getting everything ready. This takes about a minute.",
-      "failed_title": "Couldn't turn on 2-step verification",
+      "setting_up_title": "正在设置两步验证",
+      "setting_up_description": "正在准备，大约需要 1 分钟。",
+      "failed_title": "无法开启两步验证",
       "failed_description": "出错了.",
       "failed_retry": "请重试",
-      "enabled_title": "2-step verification is on",
-      "enabled_description": "Passkeys are used to confirm every Money account transaction, protecting you from unauthorized transfers.",
+      "enabled_title": "两步验证已开启",
+      "enabled_description": "Money Account 的每笔交易都需通过通行密钥确认，防止未经授权的转账。",
       "got_it": "知道了",
-      "send_blocked_title": "Setting up verification",
-      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This takes about a minute.",
+      "send_blocked_title": "正在设置验证",
+      "send_blocked_description": "设置完成后即可使用 Money Account，大约需要 1 分钟。",
       "more_sheet_title": "两步验证",
-      "more_sheet_description": "Protect your Money transactions.",
-      "turn_off_title": "Turn off 2-step verification",
-      "turn_off_description": "Your Money account will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
+      "more_sheet_description": "为您的 Money Account 交易提供保护。",
+      "turn_off_title": "关闭两步验证",
+      "turn_off_description": "关闭后，您的 Money Account 将失去这层额外保护。如果其他验证方式遭到破解，未经授权的交易风险会更高。",
       "turn_off_cta": "关闭",
-      "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
+      "turn_off_verify_description": "请验证身份以关闭两步验证",
       "cancel": "取消",
-      "dismiss": "关闭",
-      "badge_label": "2-step verification is on",
-      "toast_on": "2-step verification is on",
-      "toast_off": "2-step verification is off",
-      "sign_in_verify_description": "Use your passkey or another method to access your Money account.",
-      "sign_in_toast": "Money account is ready",
-      "signing_in_title": "Signing in to your Money account",
-      "sign_in_failed_title": "Couldn't sign in to your Money account",
-      "sign_in_failed_description": "Your funds are safe. Try again to use your Money account on this device."
+      "badge_label": "两步验证已开启",
+      "toast_on": "两步验证已开启",
+      "toast_off": "两步验证已关闭",
+      "sign_in_verify_description": "请使用通行密钥或其他验证方式访问您的 Money Account。",
+      "sign_in_toast": "Money Account 已可使用",
+      "signing_in_title": "正在登录您的 Money Account",
+      "sign_in_failed_title": "无法登录您的 Money Account",
+      "sign_in_failed_description": "此次登录失败不影响您的资金安全。如需在此设备上使用 Money Account，请重试。"
     },
     "transfer_sheet": {
       "move_title": "转移资金",
@@ -10712,12 +10980,12 @@
       "in_progress_body": "这可能需要几分钟时间。",
       "deposit_in_progress_title_convert": "正在兑换加密货币",
       "deposit_in_progress_title_add_musd": "正在存入资金",
-      "deposit_in_progress_title_card": "正在存入",
+      "deposit_in_progress_title_card": "正在存入资金",
       "deposit_in_progress_body_card": "卡订单可能需要几分钟时间。",
       "success_title": "交易完成",
       "deposit_success_title_convert": "兑换完成",
       "deposit_success_title_add_musd": "已存入资金",
-      "deposit_success_title_card": "存款完成",
+      "deposit_success_title_card": "已存入资金",
       "deposit_success_body": "{{amount}} 已存入 Money Account。",
       "deposit_success_body_no_amount": "已存入 Money Account。",
       "withdraw_in_progress_title": "转账进行中",
@@ -10727,7 +10995,7 @@
       "withdraw_fallback_destination": "您的账户",
       "deposit_failed_title_convert": "兑换失败",
       "deposit_failed_title_add_musd": "存入资金失败",
-      "deposit_failed_title_card": "存款失败",
+      "deposit_failed_title_card": "存入资金失败",
       "deposit_failed_body_convert": "无法兑换。请重试。",
       "deposit_failed_body_add_musd": "无法存入资金。请重试。",
       "deposit_declined_title_card": "银行卡付款被拒绝",
@@ -10757,7 +11025,8 @@
       "where_it_comes_from_title": "收益来自哪里",
       "where_it_comes_from_body": "您的资金会存入 DeFi 金库，由金库在多个成熟的借贷市场出借。Veda 负责管理金库，Steakhouse Financial 负责监控金库风险。",
       "paragraph_3": "当您关联 MetaMask Card 后，消费金额将从此余额中扣除。",
-      "paragraph_4": "Money Account 由 Monad 提供支持。"
+      "paragraph_4": "Money Account 由 Monad 提供支持。",
+      "learn_more": "了解详情"
     },
     "estimated_balance_sheet": {
       "title": "您的 {{depositAmount}} 可能增长至 {{projectedAmount}}",
@@ -10795,7 +11064,7 @@
       "retry": "重试",
       "pending": "待定",
       "filter_all": "所有",
-      "filter_deposits": "保证金",
+      "filter_deposits": "Adds",
       "filter_sends": "发送",
       "filter_purchases": "购买"
     },
@@ -10805,7 +11074,7 @@
       "what_you_get_title": "查看您的权益"
     },
     "transaction": {
-      "deposited": "已存款",
+      "deposited": "已添加",
       "bank_transfer": "银行转账",
       "microdeposit": "验证保证金",
       "microdeposit_from": "来自 {{name}}",
@@ -10819,11 +11088,12 @@
       "refund": "退款",
       "musd_back": "mUSD 返现",
       "converted": "已兑换",
-      "depositing": "正在存入",
+      "depositing": "正在存入资金",
+      "adding": "Adding",
       "converting": "正在兑换",
       "sending": "发送中",
       "receiving": "正在接收",
-      "deposit_failed": "存款失败",
+      "deposit_failed": "存入资金失败",
       "conversion_failed": "兑换失败",
       "send_failed": "发送失败",
       "received_from": "来自：{{address}}",
@@ -10879,8 +11149,12 @@
       "faq_a1_no_apy": "该账户的年化收益率会浮动。您存入的资金会以 mUSD 的形式存放在账户中。mUSD 是 MetaMask 推出的、由美元支持的稳定币。您可随时使用或提取资金，不会产生罚金。您还可通过 MetaMask 卡，在全球超过 1.5 亿家受理万事达卡的商户消费。",
       "faq_q2": "MetaMask Money Account 安全吗？",
       "faq_a2": "是的，但和所有 DeFi 产品一样，它仍存在风险。这是一款自主托管钱包，您可以凭助记词完全掌控自己的账户。风险包括智能合约故障、协议漏洞被利用、流动性不足、第三方服务出现问题，以及法律或监管限制。Money Account 不受美国联邦存款保险公司（FDIC）或任何政府机构承保，资金可能遭受损失。",
-      "faq_q3": "我的 MetaMask Money Account 由谁控制？",
-      "faq_a3": "您的资金由您掌控。MetaMask 采用自主托管模式，因此无法访问、冻结或转移您的资金。这就是我们与银行及托管型加密货币平台的不同之处。您的资金不由任何第三方托管。您的 Money Account 与助记词绑定，请备份助记词并妥善保管。使用私钥导入账户无法恢复 Money Account。如果遗失助记词，您将无法再使用 Money Account 中的资金。",
+      "faq_q3": "我在 MetaMask Money 中的资金由谁掌控？",
+      "faq_a3": "由您自己掌控。MetaMask 采用自主托管模式，因此无法访问、冻结或转移您的资金。这就是我们与银行及托管型加密货币平台的区别。您的资金不由任何第三方托管。MetaMask Money 与您的主私钥助记词绑定，请备份这组助记词并妥善保管。使用私钥导入账户无法恢复 MetaMask Money。如果丢失主私钥助记词，您将无法再动用 MetaMask Money 中的资金。",
+      "faq_q11": "MetaMask Money 与哪组助记词绑定？",
+      "faq_a11": "MetaMask Money 与您的主私钥助记词绑定。主私钥助记词是钱包中的第一组助记词，也就是您初次设置 MetaMask 时创建的那组，或您最先导入的那组。即使从与其他私钥助记词关联的账户存入资金，这一绑定关系也不会改变。请备份主私钥助记词并妥善保管。如果丢失这组助记词，您将无法再动用 MetaMask Money 中的资金。",
+      "faq_q12": "我重装了 MetaMask，却看不到 MetaMask Money 的余额了。这是怎么回事？",
+      "faq_a12": "MetaMask Money 只会显示与您的主私钥助记词关联的资金。如果您在恢复钱包时先导入了另一组私钥助记词，看到的就是与那组私钥助记词对应的 MetaMask Money。要找回原有余额，请重新安装 MetaMask，并在恢复钱包时将您的主私钥助记词作为第一组导入。使用私钥导入账户无法恢复 MetaMask Money。",
       "faq_q4": "MetaMask Money Account 有哪些费用？",
       "faq_a4": "开通 Money Account 和存入稳定币均不收费。存入其他代币则会收取手续费。此外，使用 MetaMask 卡交易、通过 ATM 取现或将加密货币变现为当地法币，也会产生相应费用。 ",
       "faq_a4_link": "在此查看完整的卡费用明细。",
@@ -10993,6 +11267,10 @@
     },
     "stake_eth": "质押 ETH",
     "unstake_eth": "解除质押 ETH",
+    "end_of_service_banner": {
+      "description": "Pooled Staking ends January 31 2027. Unstake and claim now to get your ETH and rewards.",
+      "cta": "Unstake and claim now"
+    },
     "staked_balance": "质押余额",
     "staked_ethereum": "已质押以太坊",
     "unstake": "解除质押",
@@ -11187,7 +11465,7 @@
     "please_wait": "请稍候",
     "disconnect_you_from": "这将断开与 {{dappUrl}} 的连接",
     "disconnect": "断开连接",
-    "refreshing": "Refreshing",
+    "refreshing": "正在刷新",
     "updated": "已更新"
   },
   "tooltip_modal": {
@@ -11322,8 +11600,14 @@
       "perps_deposit": {
         "transaction_fee": "我们将在永续合约所用的 HyperCore 网络上将您的代币兑换为 USDC。兑换提供商可能收取费用，但 MetaMask 不另收费。"
       },
+      "perps_lighter_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
+      },
       "predict_deposit": {
         "transaction_fee": "我们将在预测所使用的 Polygon 网络上将您的代币兑换为 pUSD。兑换提供商可能收取费用，但 MetaMask 不收取费用。"
+      },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
       },
       "perps_withdraw": {
         "swap_to_token": "MetaMask 会为您兑换成您想要的代币。"
@@ -11703,6 +11987,7 @@
         "other": "{{count}} 次"
       },
       "percent_filled": "{{percent}}% 已成交",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "已完成",
       "cancelled": "已取消",
       "you_sent": "您已发送",
@@ -11795,7 +12080,6 @@
     "slippage": "滑点",
     "slippage_info": "如果价格在您下单和确认之间发生变化，称为“滑点”。如果滑点超过您在此设置的最大幅度，您的兑换将自动取消。",
     "network_fee": "网络费",
-    "stablecoin_account": "稳定币账户",
     "relayer_fee": "中继费",
     "gas_fees_sponsored": "由 MetaMask 支付",
     "included": "已包含",
@@ -11809,9 +12093,9 @@
     "quote_info_title": "费率",
     "network_fee_info_title": "网络费",
     "network_fee_info_content": "网络费用取决于网络的繁忙程度及交易的复杂程度。",
-    "network_fee_info_content_high_fee": "Network fees depend on how busy the network is and how complex your transaction is. This fee is {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
-    "network_fee_info_content_gasless": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. Network fees depend on how busy the network is and how complex your transaction is.",
-    "network_fee_info_content_gasless_high_fee": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. It's {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
+    "network_fee_info_content_high_fee": "网络费用取决于网络拥堵程度和交易复杂度。这笔费用占预计到账金额的 {{percent}}%。增加兑换金额可降低这一比例。",
+    "network_fee_info_content_gasless": "这笔网络费用以 {{feeToken}} 支付，直接从本次兑换中扣除。即使没有 {{networkToken}}，您也可以进行兑换。网络费用取决于网络拥堵程度和交易复杂度。",
+    "network_fee_info_content_gasless_high_fee": "这笔网络费用以 {{feeToken}} 支付，直接从本次兑换中扣除。即使没有 {{networkToken}}，您也可以进行兑换。这笔费用占预计到账金额的 {{percent}}%。增加兑换金额可降低这一比例。",
     "batch_sell_network_fee_info_content": "网络手续费取决于网络拥堵程度及交易复杂度。若您的余额不足以支付该费用，我们将从您兑换所得的目标代币中扣除。",
     "network_fee_info_content_sponsored": "这笔网络费用由 MetaMask 承担，因此即使您的账户中没有 {{nativeToken}}，您也可以进行交易。",
     "points": "预计积分",
@@ -11939,7 +12223,7 @@
     "submit": "提交",
     "default_slippage_description": "如果价格变化超过滑移百分比，您的交易将无法成功。",
     "cost_tolerance": "价格容差",
-    "cost_tolerance_tooltip_content": "Includes slippage, price impact, network fees, and MetaMask fee.",
+    "cost_tolerance_tooltip_content": "包括滑点、价格影响、网络费用和 MetaMask 手续费。",
     "default_cost_tolerance_description": "如果我们无法在显示输出金额的 {{costTolerance}}% 范围内执行，您的限价订单将不会成交。",
     "exceeding_lower_cost_tolerance_error": "Enter a price tolerance greater than {{value}}%",
     "exceeding_upper_cost_tolerance_error": "Enter a price tolerance lower than {{value}}%",
@@ -12170,13 +12454,13 @@
       "confirm_button": "确认"
     },
     "add_wallet": "添加钱包",
-    "add_wallet_srp_description": "Using your Secret Recovery Phrase",
-    "add_wallet_private_key_description": "Via a Private Key",
+    "add_wallet_srp_description": "使用您的助记词",
+    "add_wallet_private_key_description": "使用私钥",
     "add_wallet_hardware_description": "使用蓝牙或二维码",
     "add_hardware_wallet": "添加硬件钱包",
     "syncing": "同步中",
     "link_metamask_extension": "从 MetaMask 扩展程序导入",
-    "link_metamask_extension_description": "Scan the QR code in your extension",
+    "link_metamask_extension_description": "扫描 MetaMask 扩展程序中的二维码",
     "account_details": {
       "header_title": "账户详情",
       "account_name": "账户名称",
@@ -12202,7 +12486,7 @@
     "private_key_list": {
       "list_title": "私钥",
       "warning_title": "切勿分享您的私钥",
-      "warning_description": "此密钥授予您对关联链上账户的完全控制权。",
+      "warning_description": "持有此私钥即可完全控制您在对应网络上的账户。登录任何网站都不需要提供私钥。",
       "learn_more": "了解详情",
       "enter_password": "输入您的密码",
       "password_placeholder": "密码",
@@ -12293,8 +12577,8 @@
       "remove": "去除",
       "remove_wallet": "移除钱包"
     },
-    "create_wallet_description": "Generates a new Secret Recovery Phrase",
-    "import_wallet_description": "From MetaMask extension or Secret Recovery Phrase"
+    "create_wallet_description": "生成新的助记词",
+    "import_wallet_description": "通过 MetaMask 扩展程序或助记词导入"
   },
   "deep_link_modal": {
     "private_link": {
@@ -12556,7 +12840,7 @@
       "immersve_funding_approval": {
         "title": "设置卡充值",
         "description": "批准 MetaMask 卡使用您在 Base 上的 USDC 进行购买。",
-        "money_account_description": "授权 MetaMask 卡使用您的 Money Account 进行消费。",
+        "money_account_description": "Approve MetaMask Card to use your MetaMask Money balance for purchases.",
         "helper_text": "这通常只需几秒钟。请勿关闭应用。",
         "confirm_button": "批准充值",
         "retry_button": "请重试",
@@ -12873,7 +13157,7 @@
         "manage_spending_limit_description_restricted": "限额消费已开启",
         "manage_spending_limit_description_remaining": "剩余 {{remaining}} {{symbol}}，总额度 {{total}} {{symbol}}",
         "manage_spending_limit_description_full": "全部权限已开启",
-        "unlink_money_account": "解除 Money Account 关联",
+        "unlink_money_account": "Unlink MetaMask Money",
         "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "解除卡关联",
         "unlink_funding_account_description": "阻止来自 {{accountName}} 的未来购买",
@@ -12884,7 +13168,7 @@
         "order_metal_card": "金属卡",
         "order_metal_card_description": "立即订购您的实体金属卡",
         "cashback": "mUSD 返现",
-        "cashback_description": "View your balance",
+        "cashback_description": "查看您的余额",
         "freeze_card": "冻结卡",
         "unfreeze_card": "解冻卡",
         "freeze_card_description": "暂停卡所有消费",
@@ -12987,7 +13271,7 @@
       "report_email_body": "交易 ID：{{transactionId}}",
       "report_back": "取消",
       "you_withdrew": "您已提现",
-      "you_deposited": "您已存款",
+      "you_deposited": "You added",
       "you_received": "您已收到",
       "manage_entry_title": "交易历史",
       "manage_entry_description": "卡购买和活动"
@@ -13020,10 +13304,10 @@
       "on_linea": "在 Linea 上",
       "account_label": "账户",
       "token_label": "代币",
-      "money_account_label": "Money Account",
+      "money_account_label": "MetaMask Money",
       "money_account_token_symbol": "mUSD",
-      "use_money_account_cta": "使用 Money Account",
-      "spend_and_earn_title": "Spend your crypto",
+      "use_money_account_cta": "Use MetaMask Money",
+      "spend_and_earn_title": "使用加密货币消费",
       "spend_and_earn_description_prefix": "将余额关联到卡片，即可随处消费，还可赚取最高 ",
       "spend_and_earn_description_apy": "{{apy}}% 年化收益率",
       "spend_and_earn_description_suffix": " （浮动）。",
@@ -13039,19 +13323,20 @@
       "withdraw": "提取",
       "withdraw_unavailable": "提现不可用",
       "withdrawal_success": "提取已完成",
-      "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
+      "withdrawal_success_description": "资金可能需要几分钟才会显示在您的账户中。",
       "withdrawal_failed": "提现失败。请重试。",
       "no_cashback": "暂无可用 mUSD 返现",
-      "loading_error": "重新加载 mUSD 失败。请重试。",
+      "loading_error": "无法加载 mUSD 返还。",
+      "retry": "请重试",
       "funding_required": {
         "title": "设置 Linea 充值",
         "description": "在兑换 mUSD 返现之前，您需要在Linea上至少有一个经批准的充值来源。",
         "confirm_button_label": "设置充值"
       },
       "money_account_required": {
-        "title": "开通 Money Account",
-        "description": "领取 mUSD 返现前，您需要先关联 Money Account。",
-        "confirm_button_label": "开通 Money Account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your mUSD back.",
+        "confirm_button_label": "Set up MetaMask Money"
       }
     },
     "credit_screen": {
@@ -13061,38 +13346,39 @@
       "expected_to_receive": "预计收到",
       "to": "至",
       "withdraw": "转移资金",
-      "withdraw_to_money_account": "转入 Money Account",
+      "withdraw_to_money_account": "Move to MetaMask Money",
       "withdraw_unavailable": "赎回不可用",
       "withdrawal_success": "赎回成功",
       "withdrawal_failed": "赎回失败。请重试。",
-      "loading_error": "加载信用额度失败。请重试。",
+      "loading_error": "无法加载卡片退款余额。",
+      "retry": "请重试",
       "funding_required": {
         "title": "设置充值",
         "description": "在赎回信用额度之前，您需要至少有一个已获批的资金来源。",
         "confirm_button_label": "设置充值"
       },
       "money_account_required": {
-        "title": "开通 Money Account",
-        "description": "领取卡片退款余额前，您需要先关联 Money Account。",
-        "confirm_button_label": "开通 Money Account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your credit.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "refund_info": {
         "title": "退款余额",
-        "description": "该余额包含您已收到的所有退款。您的卡消费将优先从此余额中扣除。您可随时将其转入您的 Money Account。",
+        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
         "description_no_money_account": "该余额包含您已收到的所有退款。您的卡消费将优先从此余额中扣除。您可以随时将其赎回至您的钱包。"
       }
     },
     "credit_balance_tooltip": {
       "title": "可用余额",
-      "description": "您的余额由您的 Money Account 余额和已收到的退款构成。",
+      "description": "Your balance is made up of your MetaMask Money balance and any refunds you've received.",
       "description_no_money_account": "您的余额由您的钱包余额和已收到的退款构成。",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "wallet": "钱包",
       "refund_balance": "退款余额"
     },
     "credit_banner": {
       "title": "退款余额：{{amount}}",
-      "description": "使用此余额或将其转入您的 Money Account，即可持续赚取余额收益。",
+      "description": "Spend it or move it to MetaMask Money to keep earning on your balance.",
       "description_no_money_account": "消费该余额或将其赎回至您的钱包。",
       "confirm_button_label": "转移资金"
     },
@@ -13139,9 +13425,9 @@
       "request_email_code_button": "向我发送验证码",
       "login_button": "登录",
       "money_account_required": {
-        "title": "开通 Money Account",
-        "description": "您所在的国家/地区需先开通 Money Account，才能申请此卡。",
-        "confirm_button_label": "开通 Money Account"
+        "title": "Set up MetaMask Money",
+        "description": "You need MetaMask Money to get the card in your country.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "continue_button": "继续",
       "uk_login_button": "使用此账户登录",
@@ -13321,6 +13607,7 @@
     "report_submitted": "错误报告已提交。"
   },
   "pay_with_modal": {
+    "balance_too_low": "Balance too low",
     "modal_title": "选择代币",
     "no_gas": "无支付燃料所需的原生代币余额",
     "not_supported": "不支持",
@@ -14015,7 +14302,7 @@
       "predict_claim": "已领取收益",
       "predict_deposit": "预测账户已存入资金",
       "predict_withdraw": "提取",
-      "money_account_deposit": "存入 Money Account",
+      "money_account_deposit": "Transfer to Money account",
       "money_account_withdraw": "从 Money Account 转出",
       "default": "交易详情"
     },
@@ -14505,65 +14792,177 @@
     "also_included": {
       "title": "还包括",
       "transaction_protection": {
-        "title": "交易保护",
-        "badge": "浏览器扩展程序",
-        "subtitle": "链上交易保障最高可达 10,000 美元"
+        "title": "Transaction Protection"
       },
       "priority_support": {
-        "title": "优先支持",
-        "subtitle": "全天候真人客服支持"
+        "title": "优先支持"
       },
       "disclaimer": "各项限额会每月重置。APY 为浮动值，不作保证。权益和卡片的可用性因地区而异。"
     },
-    "membership_brand": "METAMASK",
-    "membership_label": "专业",
     "membership_status": {
       "active": "活跃",
-      "processing": "处理中",
       "free_trial": "免费试用",
       "overdue": "已逾期",
       "deactivated": "已停用",
       "cancelled": "已取消",
       "unavailable": "不可用"
     },
-    "lifetime_earnings": "累计收益",
-    "money_balance": "Money 余额享 {{apy}} 年化收益率",
-    "musd_back": "{{rate}} mUSD 返现",
+    "membership_value": "Membership value",
+    "details": {
+      "total_earned": "累计收益",
+      "member_since": "Member since {{date}}",
+      "maximize_title": "Put your membership to work",
+      "membership_so_far_title": "Your membership at work",
+      "no_fees_title": "No MetaMask fees",
+      "values_note": "Values based on entire membership period.",
+      "money_earnings": "Member rate",
+      "card_earnings": "mUSD 返现",
+      "swaps_earnings": "兑换",
+      "predict_earnings": "预测",
+      "perps_earnings": "永续合约",
+      "apy_title": "Up to {{rate}} APY",
+      "money_subtitle_filled": "On MetaMask Money",
+      "money_subtitle_empty": "Add funds to MetaMask Money",
+      "card_back_title": "3% mUSD 返现",
+      "card_subtitle_filled": "On eligible card purchases",
+      "card_subtitle_empty": "Spend with your MetaMask Orange Card",
+      "predictions_title": "预测",
+      "up_to_per_month": "Up to {{amount}}/mo",
+      "trades_per_month": "{{count}} per month",
+      "transaction_protection_subtitle": "Up to $10,000 on eligible transactions",
+      "priority_support_subtitle": "Faster help from a real person",
+      "orange_card_title": "MetaMask Orange Card",
+      "orange_card_subtitle": "Included with an annual plan",
+      "physical_card_title": "Physical MetaMask Card",
+      "physical_card_subtitle": "Coming soon for annual plans",
+      "go_to_money": "Go to MetaMask Money",
+      "go_to_card": "Go to MetaMask Card",
+      "get_orange_card": "Get MetaMask Orange Card",
+      "go_to_swaps": "开始兑换",
+      "go_to_predict": "做出预测",
+      "go_to_perps": "交易永续合约",
+      "contact_support": "联系支持团队",
+      "learn_more": "了解更多。",
+      "earned_with_orange": "Earned with Orange",
+      "saved_with_orange": "Saved with Orange",
+      "included_with_orange": "Included with Orange",
+      "money_offer_title": "You’re earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_unavailable": "You’re earning a higher rate on MetaMask Money",
+      "money_offer_title_empty": "You could be earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_empty_unavailable": "You could be earning a higher rate on MetaMask Money",
+      "money_offer_body_empty": "Your membership gives you a higher rate. Add funds to start earning.",
+      "money_cta_hint": "Want to earn even more? Add to MetaMask Money.",
+      "standard_rate": "Standard rate",
+      "your_rate": "Your rate",
+      "member_rate": "Member rate",
+      "earned_this_month": "本月赚取",
+      "apy_up_to": "Up to {{apy}} APY",
+      "money_risk": "APY is variable and isn't guaranteed. It moves with borrowing demand and with incentives, which can change or end. Rates come from third-party DeFi protocols. Risks apply, including a risk of loss.",
+      "card_offer_title": "You’re earning 3% mUSD back on card purchases",
+      "card_offer_title_empty": "You could be earning 3% mUSD back on card purchases",
+      "card_offer_body": "Paid to your MetaMask Money balance, where it earns up to {{apy}}.",
+      "card_offer_body_unavailable": "Paid to your MetaMask Money balance, where it starts earning.",
+      "monthly_members": "Monthly members",
+      "annual_members": "Annual members",
+      "up_to_a_month": "Up to {{amount}} a month",
+      "up_to_a_year": "Up to {{amount}} a year",
+      "left_on_eligible_spend": "Left on eligible spend",
+      "purchases_this_month": "Purchases this month",
+      "card_fees_title": "No added fees from MetaMask",
+      "card_fees_body": "No ATM or foreign transaction fees from MetaMask. Use your card at more than 150 million merchants worldwide, anywhere Mastercard is accepted. Other banks and ATMs may still charge their own fees.",
+      "card_region_note": "MetaMask Card availability varies by region.",
+      "swaps_empty_hint": "Make your first swap trade to start saving on MetaMask fees.",
+      "swaps_offer_title": "Swap with no MetaMask fee",
+      "swaps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Network and provider fees still apply.",
+      "amount_left": "还剩 {{amount}}",
+      "left_before_fees": "Left before fees apply",
+      "allowance_resets": "Resets",
+      "swaps_this_month": "Swaps this month",
+      "perps_empty_hint": "Make your first perps trade to start saving on MetaMask fees.",
+      "perps_offer_title": "Trade perps with no MetaMask fee",
+      "perps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Other trading fees still apply.",
+      "perps_offer_body_empty": "On up to {{allowance}} a month. Other trading fees still apply.",
+      "perps_this_month": "Perps this month",
+      "predict_empty_hint": "Make your first prediction to use your fee-free trade.",
+      "predict_offer_title": "Pay no MetaMask fee on one prediction each month",
+      "fee_free_trades": "Fee-free trades",
+      "trades_every_month": "{{count}} every month",
+      "left_this_month": "Left this month",
+      "trade_available": "{{count}} trade available",
+      "trades_available": "{{count}} trades available",
+      "predict_footnote": "Unused trades don't roll over. Network and provider fees still apply.",
+      "membership_id": "Membership ID",
+      "membership_id_hint": "Support may ask for it.",
+      "membership_id_copied": "Membership ID copied",
+      "protection_title": "最高 $10,000 保障",
+      "protection_body": "You're protected on eligible transactions in the MetaMask extension.",
+      "transactions": "交易",
+      "transactions_up_to": "Up to 100 a month",
+      "limit_resets": "Limit resets",
+      "whats_covered": "What's covered",
+      "covered_defi": "去中心化金融兑换",
+      "covered_nft": "NFT 铸币",
+      "covered_airdrop": "空投领取",
+      "protection_note": "You'll get an in-app alert whenever a transaction is covered. Losses that happen before or after a transaction aren't covered.",
+      "terms_apply": "Terms apply",
+      "extension_only_title": "Only in the MetaMask extension",
+      "extension_only_body": "Transaction Protection works for transactions in the MetaMask extension.",
+      "get_extension": "Get the extension",
+      "priority_support_body": "Get priority support anytime, any day. Your requests go to the priority queue."
+    },
+    "your_benefits": {
+      "title": "您的权益",
+      "money": "Money",
+      "card": "卡",
+      "apy": "{{apy}} APY",
+      "back": "{{rate}} back",
+      "earned": "{{amount}} earned"
+    },
+    "money_card": {
+      "start_earning": "开始赚取"
+    },
+    "money_upsell": {
+      "pay_for_itself_prefix": "Your membership could pay for itself if you add",
+      "pay_for_itself_suffix": "to your Money account",
+      "earn_more_prefix": "您可以",
+      "earn_more_suffix": "if you add your idle assets",
+      "add_funds": "Add funds to your Money account to start earning"
+    },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
-      "title": "交易会员优惠价",
       "allowance_currency": "${{amount}}",
-      "allowance_count_one": "{{count}} 笔交易",
-      "allowance_count_other": "{{count}} 笔交易",
+      "total_count_one": "{{count}} 笔交易",
+      "total_count_other": "{{count}} 笔交易",
+      "available_currency": "{{amount}} 可用",
+      "available_count_one": "{{count}} trade available",
+      "available_count_other": "{{count}} trades available",
       "swaps": {
-        "label": "兑换",
-        "footnote": "额度每月重置。超过 $500 将产生费用。"
+        "label": "兑换"
       },
       "perps": {
-        "label": "永续合约",
-        "footnote": "额度每月重置。超过 $1,000 将产生费用。"
+        "label": "永续合约"
       },
       "predict": {
-        "label": "预测",
-        "footnote": "每月一笔预测交易。未使用的交易次数无法累积。"
+        "label": "预测"
       },
-      "resets_on": "将于 {{date}} 重置",
       "load_error": "无法加载您的授权额度。",
       "pending_confirmation": "您的会员定价将在会员资格确认后激活。",
       "unavailable": "会员定价目前不可用。",
       "paused": "会员资格停用期间，您暂时无法享受会员价。",
       "retry": "请重试"
     },
-    "physical_card": {
-      "title": "申领免费的 MetaMask Card",
-      "description": "消费可获 3% mUSD 返现",
-      "trial_title": "Unlock {{rate}} mUSD back",
-      "trial_description": "Unlock card when you complete your free trial"
+    "unlock_more_value": {
+      "title": "Unlock more value",
+      "description": "Earn {{rate}} back on purchases with your free MetaMask Card",
+      "trial_description": "Unlock card when you complete your free trial",
+      "cta": "Get {{rate}} back"
     },
     "membership_alert": {
       "low_balance": {
         "title": "在 {{date}} 前添加资金",
+        "title_no_date": "Your Money account is low.",
         "description": "您的 Money Account 余额较低。请添加资金以保留您的会员资格。",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "请重试"
       },
       "renewal_failed": {
@@ -14583,43 +14982,48 @@
       },
       "cancelled": {
         "title": "您的会员资格已取消",
-        "description": "请在 {{date}} 前续期，以继续享受 7% APY、3% mUSD 返还等权益。",
+        "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "续订会员资格"
       },
       "pending_cancel": {
-        "description": "请在 {{date}} 前恢复订阅，即可继续享受 7% 的年化收益率、3% 的 mUSD 返还及其他权益。"
+        "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "恢复"
       }
     },
     "earned": {
       "total_label": "加入 Pro 以来的收益",
       "interest_title": "利息",
-      "interest_subtitle": "Money 余额最高 7% 年化收益率",
+      "interest_subtitle": "Up to {{rate}} APY on Money balance",
+      "interest_subtitle_unavailable": "A higher rate on Money balance",
       "card_cashback_title": "卡返现",
       "card_cashback_subtitle": "{{amount}} 的 3% mUSD 返现",
       "paid_for_itself_title": "Pro 已自付",
       "paid_for_itself_description": "自加入以来的收益 — {{multiplier}} 倍于您的 {{fee}} 会员费。",
       "grow_title": "让您的余额增长",
-      "grow_description": "您的 Money Account 中每 $1,000 按最高 7% 年化收益率计算，每年可赚取约 $70。",
+      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
       "add_money": "存入资金"
     },
     "membership": {
+      "header_title": "管理会员",
       "title": "您的计划",
       "plan": "计划",
-      "lifetime_earnings": "累计收益",
+      "membership_value": "Membership value",
       "payment_details": "付款详情",
       "total": "总额",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "支付方式",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "renews_on": "续订日期",
       "ends_on": "到期日期",
       "ended_on": "结束日期",
-      "months_on_us_one": "赠送您 {{count}} 个月",
-      "months_on_us_other": "赠送您 {{count}} 个月",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "管理计划",
-      "invoices": "发票",
-      "invoices_in_progress": "正在打开发票",
-      "invoices_failed": "无法打开发票，请重试。",
-      "contact_support": "联系支持团队",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "cancel_membership": "取消会员资格",
       "cancel_not_allowed": "暂时无法取消订阅。",
       "resume_membership": "恢复会员资格",
@@ -14650,9 +15054,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "{{monthlyPrice}}/月（年度会员 {{annualPrice}}）",
-    "description_monthly": "{{monthlyPrice}}/月",
-    "description_annual": "年度会员 {{annualPrice}}",
     "join_pro": "升级",
     "join_error": "未能开通 Orange 会员，请重试。",
     "join_error_geo_blocked": "您所在的地区暂不支持 MetaMask Orange，因此无法为您开通会员。",
@@ -14663,6 +15064,46 @@
     "insufficient_balance": "您的 Money Account 余额不足，无法开通 Orange 会员。",
     "enable_stripe_test_clocks": "启用 Stripe 测试时钟（仅用于开发和测试）",
     "pro": "Orange",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "关闭",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "优先支持",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "选择套餐",
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "加入 MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
+    },
     "pricing": {
       "loading": "正在加载计划……",
       "error": "我们无法加载计划价格。请重试。",
@@ -14703,7 +15144,7 @@
         "label": "年化",
         "price": "{{price}}",
         "sub_price": "（{{price}}/月）",
-        "badge": "免费 2 个月",
+        "badge": "Save {{amount}} a year",
         "cta": "以 {{price}}/月加入 Pro"
       },
       "monthly": {
@@ -14759,11 +15200,14 @@
       "view_membership": "查看会员资格",
       "failed_title": "付款失败",
       "failed_body": "将资金转入您的 Money Account，以继续享受您的权益。",
-      "try_again": "请重试"
+      "try_again": "请重试",
+      "ended_title": "Your membership didn’t start",
+      "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
+      "join_again": "Join again"
     },
     "success": {
-      "title": "[insert header]",
-      "description": "[insert subheader]",
+      "title": "欢迎使用 MetaMask Orange",
+      "description": "您现在即可使用会员功能。",
       "cta": "继续",
       "continue_error": "未能确认您的会员资格，请重试。"
     }

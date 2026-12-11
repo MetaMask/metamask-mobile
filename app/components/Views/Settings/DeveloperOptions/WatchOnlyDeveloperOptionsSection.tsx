@@ -79,14 +79,14 @@ const WatchOnlyDeveloperOptionsSection = () => {
       <Text
         color={TextColor.TextDefault}
         variant={TextVariant.HeadingLg}
-        twClassName="mt-4"
+        className="mt-4"
       >
         {strings('app_settings.developer_options.watch_only.title')}
       </Text>
       <Text
         color={TextColor.TextAlternative}
         variant={TextVariant.BodyMd}
-        twClassName="mt-2"
+        className="mt-2"
       >
         {strings('app_settings.developer_options.watch_only.description')}
       </Text>
@@ -100,7 +100,7 @@ const WatchOnlyDeveloperOptionsSection = () => {
           accessibilityLabel: placeholder,
           testID: DeveloperOptionsSelectorsIDs.WATCH_ONLY_ADDRESS_INPUT,
         }}
-        twClassName="mt-4"
+        className="mt-4"
       />
       <Button
         variant={ButtonVariant.Secondary}
@@ -111,7 +111,7 @@ const WatchOnlyDeveloperOptionsSection = () => {
         isDisabled={!address.trim() || isAdding}
         isLoading={isAdding}
         isFullWidth
-        twClassName="mt-4"
+        className="mt-4"
         testID={DeveloperOptionsSelectorsIDs.WATCH_ONLY_ADD_BUTTON}
       >
         {strings('app_settings.developer_options.watch_only.add_button')}
@@ -120,7 +120,7 @@ const WatchOnlyDeveloperOptionsSection = () => {
         <Text
           color={TextColor.TextAlternative}
           variant={TextVariant.BodyMd}
-          twClassName="mt-2"
+          className="mt-2"
           testID={DeveloperOptionsSelectorsIDs.WATCH_ONLY_ADD_RESULT}
         >
           {result}

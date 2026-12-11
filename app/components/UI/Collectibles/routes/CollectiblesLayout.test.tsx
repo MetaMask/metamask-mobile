@@ -75,6 +75,10 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
 }));
 
+jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
+  useCollectionCards: () => ({ data: [], isPending: false, isError: false }),
+}));
+
 interface MockPagerProps {
   children?: React.ReactNode;
   onPageSelected?: (e: { nativeEvent: { position: number } }) => void;
@@ -210,7 +214,9 @@ describe('CollectiblesLayout', () => {
       openFromEntry();
       const { formatCurrency } = getFormatters();
       const buyLink = strings('collectibles.packs.open_price', {
-        price: formatCurrency(mockPack.priceUsd, 'USD'),
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
       });
 
       fireEvent.press(await screen.findByRole('link', { name: buyLink }));
@@ -250,7 +256,9 @@ describe('CollectiblesLayout', () => {
       openFromEntry('open', mutationCache);
       const { formatCurrency } = getFormatters();
       const buyLink = strings('collectibles.packs.open_price', {
-        price: formatCurrency(mockPack.priceUsd, 'USD'),
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
       });
 
       fireEvent.press(await screen.findByRole('link', { name: buyLink }));

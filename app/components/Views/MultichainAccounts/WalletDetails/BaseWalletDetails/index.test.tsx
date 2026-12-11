@@ -533,6 +533,7 @@ describe('BaseWalletDetails', () => {
         mockUseWalletInfo.mockReturnValue({
           accounts: [mockAccount1, mockAccount2],
           keyringId: 'keyring:1',
+          srpIndex: 1,
           isSRPBackedUp: false,
         });
       });
@@ -583,6 +584,33 @@ describe('BaseWalletDetails', () => {
             returnToWalletHomeOnDone: true,
           },
         );
+      });
+    });
+
+    describe('when a secondary (generated) SRP is not backed up', () => {
+      beforeEach(() => {
+        mockUseWalletInfo.mockReturnValue({
+          accounts: [mockAccount1, mockAccount2],
+          keyringId: 'keyring:2',
+          srpIndex: 2,
+          isSRPBackedUp: false,
+        });
+      });
+
+      it('navigates to the manual backup flow for that SRP when backup text is pressed', () => {
+        const { getByText } = renderWithProvider(
+          <BaseWalletDetails wallet={mockWallet} />,
+          { state: mockInitialState },
+        );
+
+        const backupText = getByText('Back up');
+        fireEvent.press(backupText);
+
+        expect(mockNavigate).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith('ManualBackupStep1', {
+          isNewWallet: true,
+          keyringId: 'keyring:2',
+        });
       });
     });
 
