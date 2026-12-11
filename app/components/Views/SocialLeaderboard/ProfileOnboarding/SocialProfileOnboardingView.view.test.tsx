@@ -4850,6 +4850,60 @@ describe('SocialProfileOnboardingView', () => {
           ).toHaveBeenCalledTimes(1);
         });
       });
+
+      it('calls disconnectX when connectX resolves after the sheet is closed', async () => {
+        // Covers the race: user closes while ProfileController.connectX is
+        // in-flight, the abort signal fires, but the backend request completes
+        // anyway — leaving an orphaned x_profiles row. The post-abort branch
+        // must fire disconnectXAccount to clean it up.
+        signIn();
+
+        type ConnectXResult = Awaited<
+          ReturnType<typeof Engine.context.ProfileController.connectX>
+        >;
+        let resolveConnectX!: (value: ConnectXResult) => void;
+        jest
+          .mocked(Engine.context.ProfileController.connectX)
+          .mockReturnValueOnce(
+            new Promise<ConnectXResult>((resolve) => {
+              resolveConnectX = resolve;
+            }),
+          );
+
+        await renderFromSheet('x');
+        // Wait for the existing-profile check to settle and beginConnectX to
+        // fire, without waiting for connectX itself (which is deferred).
+        await waitFor(() =>
+          expect(
+            Engine.context.ProfileController.connectX,
+          ).toHaveBeenCalledTimes(1),
+        );
+
+        // Close the sheet while connectX is still in-flight — aborts the signal.
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        // Resolve connectX post-abort (backend link completed after cancellation).
+        await act(async () => {
+          resolveConnectX({
+            xUserId: 'x-user-1',
+            xProfileUrl: 'https://x.com/degangirl',
+            username: 'degangirl',
+            displayName: 'Degan Giri',
+            avatarUrl:
+              'https://pbs.twimg.com/profile_images/2079082606717779969/DcvmQxfE_400x400.jpg',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          });
+        });
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
     });
   });
 });

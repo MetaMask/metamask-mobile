@@ -766,6 +766,7 @@ const SocialProfileOnboardingView: React.FC = () => {
   /** The account step already reported its selected account to analytics. */
   const linkedAccountSelectionTrackedRef = useRef(false);
   const syncPromiseRef = useRef<Promise<void> | null>(null);
+  const pendingDisconnectRef = useRef<Promise<void> | null>(null);
   const startSyncRef = useRef<() => Promise<void>>(async () => undefined);
   const connectAbortRef = useRef<AbortController | null>(null);
   const draftRef = useRef(draft);
@@ -1008,7 +1009,9 @@ const SocialProfileOnboardingView: React.FC = () => {
       // clears draft.path so the later close/swipe-back check would miss it.
       if (xLinkedRef.current && !profileCreatedRef.current) {
         xLinkedRef.current = false;
-        disconnectXAccount().catch(() => undefined);
+        pendingDisconnectRef.current = disconnectXAccount().catch(
+          () => undefined,
+        );
       }
       setUsernameClaimError(null);
       setDraft((current) => startManualOnboarding(current));
@@ -1211,6 +1214,13 @@ const SocialProfileOnboardingView: React.FC = () => {
     setConnectXError(null);
     setIsConnectingX(true);
     const connect = async () => {
+      if (pendingDisconnectRef.current) {
+        await pendingDisconnectRef.current;
+        pendingDisconnectRef.current = null;
+      }
+      if (controller.signal.aborted) {
+        return;
+      }
       try {
         const xProfile = await connectX({ signal: controller.signal });
         if (controller.signal.aborted) {
@@ -1232,6 +1242,11 @@ const SocialProfileOnboardingView: React.FC = () => {
         setStep('x-identity');
       } catch (error) {
         if (controller.signal.aborted) {
+          // If the backend linked before the abort was detected, an x_profiles
+          // row exists but xLinkedRef is still false so the close-path cleanup
+          // won't run. A spurious disconnect when nothing was linked is safe —
+          // the 404 is swallowed by .catch.
+          disconnectXAccount().catch(() => undefined);
           return;
         }
         if (
@@ -1720,6 +1735,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     const isFirstPublish = !profileCreatedRef.current;
     saveLocalSocialProfile(buildOnboardedSocialProfile(current));
     profileCreatedRef.current = true;
+    xLinkedRef.current = false;
     setProfileCreated(true);
     setIsSubmitting(false);
     if (isFirstPublish) {
