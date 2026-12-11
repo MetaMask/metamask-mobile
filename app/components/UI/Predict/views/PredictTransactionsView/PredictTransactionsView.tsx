@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react';
+import React, { useMemo, useEffect, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +19,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import PredictActivity from '../../components/PredictActivity/PredictActivity';
 import {
@@ -225,6 +226,8 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   shouldTrackActivityViewed = true,
 }) => {
   const tw = useTailwind();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const {
     activity,
     error,
@@ -507,13 +510,32 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   const hasFooterError =
     Boolean(error) && hasContentSections && (!hasActivityItems || hasNextPage);
 
-  const handleRefresh = useCallback(async () => {
-    await Promise.all([refetchActivity(), onClaimPendingPositionsRefresh?.()]);
+  const refreshAll = useCallback(async (): Promise<boolean> => {
+    const [activityResult, claimResult] = await Promise.allSettled([
+      (async () => refetchActivity())(),
+      (async () => onClaimPendingPositionsRefresh?.())(),
+    ]);
+    return (
+      activityResult.status === 'rejected' ||
+      activityResult.value.isError ||
+      claimResult.status === 'rejected'
+    );
   }, [onClaimPendingPositionsRefresh, refetchActivity]);
 
+  const handleRefresh = useCallback(async () => {
+    setRefreshFailed(false);
+    setIsRefreshing(true);
+    try {
+      const failed = await refreshAll();
+      setRefreshFailed(failed);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refreshAll]);
+
   const handleRetry = useCallback(() => {
-    void handleRefresh();
-  }, [handleRefresh]);
+    void refreshAll();
+  }, [refreshAll]);
 
   const renderFooter = useCallback(() => {
     if (
@@ -568,8 +590,8 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
     (isLoading || (Boolean(error) && isFetching)) && !hasContentSections;
   const shouldShowErrorState = Boolean(error) && !hasContentSections;
 
-  const renderContent = shouldShowLoadingState ? (
-    <Box className="h-full items-center justify-center">
+  const listEmptyContent = shouldShowLoadingState ? (
+    <Box className="flex-1 items-center justify-center">
       <ActivityIndicator
         size="small"
         testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.ACTIVITY_INDICATOR}
@@ -580,7 +602,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       onRetry={handleRetry}
       testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.ERROR_STATE}
     />
-  ) : sections.length === 0 ? (
+  ) : !hasContentSections ? (
     (emptyState ?? (
       <Box className="items-center justify-center py-10">
         <TabEmptyState
@@ -588,30 +610,45 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
         />
       </Box>
     ))
-  ) : (
-    <SectionList<HistoryItem, ActivitySection>
-      sections={sections}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      renderSectionHeader={renderSectionHeader}
-      contentContainerStyle={tw.style('p-2', containerStyle)}
-      showsVerticalScrollIndicator={false}
-      style={tw.style('flex-1')}
-      stickySectionHeadersEnabled
-      refreshing={isRefetching}
-      onRefresh={() => {
-        void handleRefresh();
-      }}
-      onEndReached={handleEndReached}
-      onEndReachedThreshold={0.5}
-      ListFooterComponent={renderFooter}
-      maxToRenderPerBatch={20}
-      initialNumToRender={20}
-      windowSize={12}
-    />
-  );
+  ) : null;
 
-  return <Box className="flex-1">{renderContent}</Box>;
+  return (
+    <PullToRefresh
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
+      isActive={(isVisible ?? true) && (isRefreshing || hasContentSections)}
+      updatedAnnouncement={
+        refreshFailed ? strings('predict.error.description_short') : undefined
+      }
+    >
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <SectionList<HistoryItem, ActivitySection>
+          sections={sections}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          contentContainerStyle={
+            hasContentSections
+              ? tw.style('p-2', containerStyle)
+              : tw.style('grow')
+          }
+          showsVerticalScrollIndicator={false}
+          style={tw.style('flex-1')}
+          stickySectionHeadersEnabled
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
+          onEndReached={hasContentSections ? handleEndReached : undefined}
+          onEndReachedThreshold={0.5}
+          ListEmptyComponent={listEmptyContent}
+          ListFooterComponent={renderFooter}
+          maxToRenderPerBatch={20}
+          initialNumToRender={20}
+          windowSize={12}
+        />
+      )}
+    </PullToRefresh>
+  );
 };
 
 export default PredictTransactionsView;

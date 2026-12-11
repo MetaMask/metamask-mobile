@@ -12,7 +12,8 @@ import React from 'react';
 import '../../../../../../tests/component-view/mocks';
 import Engine from '../../../../../../app/core/Engine';
 import { useRoute } from '@react-navigation/native';
-import { Text } from 'react-native';
+import { AccessibilityInfo, Text } from 'react-native';
+import { strings } from '../../../../../../locales/i18n';
 import {
   renderPredictMarketDetailsView,
   renderPredictMarketDetailsViewWithRoutes,
@@ -1007,18 +1008,23 @@ describe('PredictMarketDetails', () => {
 
   describe('pull to refresh', () => {
     it('refetches the market, its price history and the positions', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
       const getMarketSpy = controllerMock('getMarket');
       const getPositionsSpy = controllerMock('getPositions');
       const getPriceHistorySpy = controllerMock('getPriceHistory');
 
-      const { findByTestId } = renderPredictMarketDetailsView({
+      const { getByTestId } = renderPredictMarketDetailsView({
         initialParams: { marketId: MARKET_ID },
       });
 
-      const scrollView = await findByTestId(
-        PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
-      );
+      const getControl = () =>
+        getByTestId(PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW).props
+          .refreshControl;
       await waitFor(() => {
+        const control = getControl();
+        expect(control && control.props.enabled !== false).toBe(true);
         expect(getPriceHistorySpy).toHaveBeenCalled();
       });
 
@@ -1027,7 +1033,7 @@ describe('PredictMarketDetails', () => {
       const priceHistoryCallsBefore = getPriceHistorySpy.mock.calls.length;
 
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        getControl().props.onRefresh();
       });
 
       await waitFor(() => {
@@ -1041,6 +1047,86 @@ describe('PredictMarketDetails', () => {
       expect(getPriceHistorySpy.mock.calls.length).toBeGreaterThan(
         priceHistoryCallsBefore,
       );
+    });
+
+    it.each([
+      {
+        variant: 'standard market',
+        market: MOCK_PREDICT_MARKET,
+        scrollId: PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+      },
+      {
+        variant: 'game market',
+        market: MOCK_PREDICT_LIVE_SPORT_MARKET,
+        scrollId: PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW,
+      },
+      {
+        variant: 'crypto market',
+        market: CRYPTO_UP_DOWN_MARKET,
+        scrollId: PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+        overrides: UP_DOWN_ENABLED,
+      },
+    ])(
+      'announces a failed $variant refresh',
+      async ({ market, scrollId, overrides }) => {
+        jest
+          .mocked(AccessibilityInfo.isScreenReaderEnabled)
+          .mockResolvedValueOnce(true);
+        const getMarket = givenMarket(market);
+        const view = renderPredictMarketDetailsView({
+          initialParams: { marketId: market.id },
+          overrides,
+        });
+        await view.findByText(market.title);
+        await waitFor(() =>
+          expect(
+            view.getByTestId(scrollId).props.refreshControl.props.enabled,
+          ).toBe(true),
+        );
+        getMarket.mockRejectedValueOnce(new Error('Market request timed out'));
+
+        await act(async () => {
+          view.getByTestId(scrollId).props.refreshControl.props.onRefresh();
+        });
+
+        await waitFor(() => {
+          expect(
+            AccessibilityInfo.announceForAccessibility,
+          ).toHaveBeenLastCalledWith(
+            strings('predict.error.description_short'),
+          );
+        });
+      },
+    );
+
+    it('announces a failed series refresh when opening details by series', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
+      const getSeries = controllerMock('getMarketSeries').mockResolvedValue([
+        MOCK_PREDICT_MARKET,
+      ]);
+      const scrollId = PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW;
+      const view = renderPredictMarketDetailsView({
+        initialParams: { seriesId: 'market-series', seriesRecurrence: '5m' },
+      });
+      await view.findByText(MOCK_PREDICT_MARKET.title);
+      await waitFor(() =>
+        expect(
+          view.getByTestId(scrollId).props.refreshControl.props.enabled,
+        ).toBe(true),
+      );
+      getSeries.mockRejectedValueOnce(new Error('Series request timed out'));
+
+      await act(async () => {
+        view.getByTestId(scrollId).props.refreshControl.props.onRefresh();
+      });
+
+      await waitFor(() => {
+        expect(
+          AccessibilityInfo.announceForAccessibility,
+        ).toHaveBeenLastCalledWith(strings('predict.error.description_short'));
+      });
     });
   });
 });

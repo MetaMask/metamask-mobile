@@ -10,19 +10,39 @@ import {
   renderPredictPositionsViewWithRoutes,
 } from '../../../../../../tests/component-view/renderers/predictPositions';
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, SectionList } from 'react-native';
+import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
+  getPredictPositionsHistoryListSelector,
   PredictPositionSelectorsIDs,
   PredictPositionsEmptySelectorsIDs,
   PredictPositionsViewSelectorsIDs,
 } from '../../Predict.testIds';
 import {
   PredictActivity,
+  type PredictActivityPage,
   PredictPosition,
   PredictPositionStatus,
 } from '../../types';
 import { PredictEventValues } from '../../constants/eventNames';
+import { PREDICT_TRANSACTIONS_VIEW_TEST_IDS } from '../PredictTransactionsView/PredictTransactionsView.testIds';
+
+const HISTORY_WITH_PORTFOLIO = {
+  initialParams: { initialTab: 'history' },
+  overrides: {
+    engine: {
+      backgroundState: {
+        RemoteFeatureFlagController: {
+          remoteFeatureFlags: {
+            predictPortfolio: { enabled: true, minimumVersion: '0.0.1' },
+          },
+        },
+      },
+    },
+  },
+};
 
 const createPosition = (
   id: string,
@@ -213,6 +233,85 @@ describe('PredictPositionsView component view', () => {
         predictFeedTab: PredictEventValues.PREDICT_FEED_TAB.HISTORY,
       });
     });
+  });
+
+  it('announces a refresh failure when the claim-pending positions cannot be refreshed', async () => {
+    jest
+      .mocked(AccessibilityInfo.isScreenReaderEnabled)
+      .mockResolvedValueOnce(true);
+    mockPredictData({ activity: [ACTIVITY], positions: [CLAIMABLE_POSITION] });
+    const view = renderPredictPositionsView(HISTORY_WITH_PORTFOLIO);
+    await view.findByTestId(
+      getPredictPositionsHistoryListSelector.claimPendingRow(
+        CLAIMABLE_POSITION.id,
+      ),
+    );
+    const getRefreshControl = () =>
+      view.UNSAFE_getByType(SectionList).props.refreshControl;
+    await waitFor(() => expect(getRefreshControl()?.props.enabled).toBe(true));
+    jest
+      .mocked(Engine.context.PredictController.getPositions)
+      .mockRejectedValueOnce(new Error('Positions request timed out'));
+
+    await act(async () => {
+      getRefreshControl().props.onRefresh();
+    });
+
+    await waitFor(() => {
+      expect(
+        AccessibilityInfo.announceForAccessibility,
+      ).toHaveBeenLastCalledWith(strings('predict.error.description_short'));
+    });
+  });
+
+  it('completes a History refresh when the last claim-pending row disappears first', async () => {
+    jest
+      .mocked(AccessibilityInfo.isScreenReaderEnabled)
+      .mockResolvedValueOnce(true);
+    mockPredictData({ positions: [CLAIMABLE_POSITION] });
+    const view = renderPredictPositionsView(HISTORY_WITH_PORTFOLIO);
+    const rowId = getPredictPositionsHistoryListSelector.claimPendingRow(
+      CLAIMABLE_POSITION.id,
+    );
+    await view.findByTestId(rowId);
+    const getRefreshControl = () =>
+      view.UNSAFE_getByType(SectionList).props.refreshControl;
+    await waitFor(() => {
+      expect(
+        view.queryByTestId(
+          PREDICT_TRANSACTIONS_VIEW_TEST_IDS.FOOTER_ACTIVITY_INDICATOR,
+        ),
+      ).not.toBeOnTheScreen();
+      expect(getRefreshControl()?.props.enabled).toBe(true);
+    });
+    // The app's ES2022 library target does not include Promise.withResolvers.
+    let finishActivity!: (page: PredictActivityPage) => void;
+    const activity = new Promise<PredictActivityPage>((resolve) => {
+      finishActivity = resolve;
+    });
+    jest
+      .mocked(Engine.context.PredictController.getActivity)
+      .mockReturnValueOnce(activity);
+    jest
+      .mocked(Engine.context.PredictController.getPositions)
+      .mockResolvedValueOnce([]);
+
+    await act(async () => {
+      getRefreshControl().props.onRefresh();
+    });
+    await waitFor(() => {
+      expect(view.queryByTestId(rowId)).not.toBeOnTheScreen();
+      expect(getRefreshControl().props.refreshing).toBe(true);
+    });
+
+    await act(async () => {
+      finishActivity({ activities: [], nextCursor: undefined });
+    });
+
+    expect(getRefreshControl().props.refreshing).toBe(false);
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(
+      strings('common.updated'),
+    );
   });
 
   it('uses the shared empty state for empty history and navigates to browse markets', async () => {
