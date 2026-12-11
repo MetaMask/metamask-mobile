@@ -39,6 +39,7 @@ import {
   MONEY_ACCOUNT_DEPOSIT_TYPES,
   MM_PAY_TRANSACTION_TYPES,
   PAY_TOKEN_REQUIRED_TRANSACTION_TYPES,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
   TRANSFER_TRANSACTION_TYPES,
 } from '../../constants/confirmations';
 import { PredictClaimFooter } from '../predict-confirmations/predict-claim-footer/predict-claim-footer';
@@ -64,6 +65,7 @@ const HIDE_FOOTER_BY_DEFAULT_TYPES = [
   TransactionType.predictDeposit,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
 ];
 
 export function Footer() {

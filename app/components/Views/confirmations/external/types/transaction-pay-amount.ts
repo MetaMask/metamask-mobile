@@ -10,7 +10,10 @@ import {
   updateMoneyAccountWithdrawTokenAmount,
 } from '../../../../UI/Money/utils/moneyAccountTransactions';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  NON_EVM_TARGET_TRANSACTION_TYPE,
+} from '../../constants/confirmations';
 import { getLighterUsdcDepositAmountCalls } from '../../temp-lighter/lighter-usdc-deposit';
 
 const DEPOSIT_ERROR_PREFIX = 'Money Account Deposit: ';
@@ -78,6 +81,12 @@ export async function getTransactionPayAmountCalls(
     } catch (error) {
       throw prefixError(error, WITHDRAW_ERROR_PREFIX);
     }
+  }
+
+  // Non-EVM target deposits only have a placeholder call, so the required asset amount
+  // is the only thing to update.
+  if (hasTransactionType(transactionMeta, [NON_EVM_TARGET_TRANSACTION_TYPE])) {
+    return [];
   }
 
   return undefined;

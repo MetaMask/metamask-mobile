@@ -43,6 +43,8 @@ import Logger from '../../../../../../util/Logger';
 import { selectMmPayDebugEnabled } from '../../../../../../reducers/experimentalSettings/selectors';
 import { setMmPayDebugEnabled } from '../../../../../../actions/experimental';
 import { isRc, isTestEnvironment } from '../../../../../../util/test/utils';
+import { DeveloperButton } from '../developer-button';
+import { NonEvmTargetOption } from '../non-evm-target';
 
 const POLYGON_USDCE_ADDRESS =
   '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174' as Hex;
@@ -91,6 +93,7 @@ export function ConfirmationsDeveloperOptions() {
           </>
         )}
         {isMoneyAccountWithdrawEnabled && <MoneyAccountWithdraw />}
+        <NonEvmTargetOption />
         <PerpsDeposit />
         <PerpsWithdraw />
         <PredictClaim />
@@ -503,27 +506,5 @@ function MmPayDebugToggle({
         {'Show a debug button on MMPay confirmations (dev/RC)'}
       </DSText>
     </>
-  );
-}
-
-function DeveloperButton({
-  label,
-  onPress,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  testID?: string;
-}) {
-  return (
-    <Button
-      variant={ButtonVariant.Secondary}
-      size={ButtonSize.Lg}
-      onPress={onPress}
-      testID={testID}
-      isFullWidth
-    >
-      {label}
-    </Button>
   );
 }
