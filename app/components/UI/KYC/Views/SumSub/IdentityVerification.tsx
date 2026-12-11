@@ -12,7 +12,9 @@ import {
 import VerifyIdentity from './VerifyIdentity';
 import PartnerTerms from './PartnerTerms';
 import KycSumSub from './SumSubKyc';
-import { useOpenVbaOnboarding } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import Logger from '../../../../../util/Logger';
+import { openAsOnlyOnboardingRoute } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import {
   VbaIdentityVerificationRoutes,
   type VbaIdentityVerificationParamList,
@@ -102,10 +104,29 @@ const PartnerTermsStep = () => {
   );
 };
 
+/**
+ * Opens KYC pending after SumSub reports a submission, with no status read.
+ * The controller has already stored the session as pending. KYC pending polls
+ * and moves on once UKYC decides. A status read here can run while auto-lock
+ * holds the wallet as the app returns from SumSub, and would fail.
+ */
+export const openSubmittedIdentityVerification = (
+  navigation: AppNavigationProp,
+): void => {
+  Logger.log('[vba-onboarding] resume', {
+    source: 'identity-verification-submitted',
+    destinationId: 'kycPending',
+  });
+  openAsOnlyOnboardingRoute(navigation, VbaOnboardingRoutes.KYC_PENDING);
+};
+
 const ProviderStep = () => {
-  const advance = useOpenVbaOnboarding('identity-verification-submitted');
+  const navigation = useNavigation<AppNavigationProp>();
   const onExit = useKycExit();
-  const handleSubmitted = useCallback(() => advance(), [advance]);
+  const handleSubmitted = useCallback(
+    () => openSubmittedIdentityVerification(navigation),
+    [navigation],
+  );
 
   return <KycSumSub onSubmitted={handleSubmitted} onExit={onExit} />;
 };

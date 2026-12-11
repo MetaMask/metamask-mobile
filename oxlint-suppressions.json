@@ -4834,11 +4834,6 @@
       "count": 1
     }
   },
-  "app/components/UI/KYC/Views/SumSub/IdentityVerification.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/KYC/Views/SumSub/PartnerTerms.tsx": {
     "typescript/no-misused-promises": {
       "count": 2
