@@ -5047,6 +5047,46 @@ describe('PerpsStreamManager', () => {
       expect(lateOnError).not.toHaveBeenCalled();
     });
 
+    it('does not replay a previous market error after the focus changes', () => {
+      const ethOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: ethOnError,
+      });
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('ETH dropped'));
+      expect(ethOnError).toHaveBeenCalledTimes(1);
+
+      const btcOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: btcOnError,
+      });
+
+      expect(btcOnError).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+    });
+
+    it('does not replay an error after the last subscriber leaves', () => {
+      const unsubscribe = testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: jest.fn(),
+      });
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('ETH dropped'));
+      unsubscribe();
+
+      const nextOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: nextOnError,
+      });
+
+      expect(nextOnError).not.toHaveBeenCalled();
+    });
+
     it('does not throw out of subscribeToSymbol when the controller subscription fails synchronously', () => {
       // Base StreamChannel.subscribe() registers the subscriber before calling
       // connect(), so a throw here would escape with the subscriber registered

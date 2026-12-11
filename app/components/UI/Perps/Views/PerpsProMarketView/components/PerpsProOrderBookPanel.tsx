@@ -38,6 +38,7 @@ import {
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -544,6 +545,10 @@ const PerpsProOrderBookPanel = ({
     hardwareTier: getHardwareTier(),
     networkTier,
   });
+  // RN Animated ignores the system Reduce Motion setting, so snap the depth
+  // bars ourselves when it is on.
+  const reduceMotion = useReducedMotion();
+  const animateDepth = bookCadence.animateDepth && !reduceMotion;
 
   // Raw, full-precision book — mid price + spread (shared controller socket).
   const { orderBook: rawOrderBook, dataSymbol: rawOrderBookSymbol } =
@@ -973,7 +978,7 @@ const PerpsProOrderBookPanel = ({
                   priceFormat={priceFormat}
                   onSelectPrice={rowSelectPrice}
                   layout={orderBookPosition}
-                  animateDepth={bookCadence.animateDepth}
+                  animateDepth={animateDepth}
                   testID={`${testID}-ask-row-${index}`}
                 />
               ))}
@@ -1022,7 +1027,7 @@ const PerpsProOrderBookPanel = ({
                   priceFormat={priceFormat}
                   onSelectPrice={rowSelectPrice}
                   layout={orderBookPosition}
-                  animateDepth={bookCadence.animateDepth}
+                  animateDepth={animateDepth}
                   testID={`${testID}-bid-row-${index}`}
                 />
               ))}
