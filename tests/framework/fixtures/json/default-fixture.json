@@ -240,6 +240,7 @@
         "MoneyAccountLifecycleController": {
           "addressRegistrations": {},
           "addressRetirements": {},
+          "bindingMigrations": null,
           "moneyAccounts": {}
         },
         "MoneyAccountUpgradeController": {
