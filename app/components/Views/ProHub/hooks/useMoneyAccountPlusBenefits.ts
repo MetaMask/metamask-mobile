@@ -136,6 +136,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     data,
     isPending,
     isFetching,
+    isPaused,
     isFetchedAfterMount,
     isError,
     error,
@@ -186,6 +187,8 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     error instanceof Error && error.name === 'StructError';
   const isIneligibleResponse =
     !isDeactivatedMembership &&
+    isSubscriptionsSettled &&
+    !isPaused &&
     !isFetching &&
     !isError &&
     data?.eligible === false;
@@ -202,7 +205,11 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     }
 
     Logger.error(
-      ensureError(error, 'useMoneyAccountPlusBenefits.getBenefits'),
+      ensureError(
+        error ??
+          new Error(SubscriptionControllerErrorMessage.UserNotSubscribed),
+        'useMoneyAccountPlusBenefits.getBenefits',
+      ),
       {
         tags: {
           feature: 'money_account_plus',
@@ -220,16 +227,19 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
 
   // Controller state only keeps eligible snapshots. Paused usage lives on the
   // service response, including when Redux still holds an older snapshot.
-  const pausedSnapshot =
-    isDeactivatedMembership && data
-      ? (toPausedBenefitsSnapshot(data) ?? undefined)
-      : undefined;
+  const pausedSnapshot = useMemo(
+    () =>
+      isDeactivatedMembership && data
+        ? (toPausedBenefitsSnapshot(data) ?? undefined)
+        : undefined,
+    [isDeactivatedMembership, data],
+  );
   const benefitsForDisplay = isDeactivatedMembership
     ? pausedSnapshot
     : benefits;
   const hasDisplay = benefitsForDisplay !== undefined;
   const isRefreshing =
-    canLoadBenefits && hasDisplay && canFetch && !isFetchedAfterMount;
+    hasDisplay && canFetch && isFetching && !isFetchedAfterMount;
 
   const items = useMemo(
     () => mapPlusBenefitsToTradeAllowances(benefitsForDisplay),
@@ -293,7 +303,12 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     };
   }
 
-  if (!hasDisplay && canFetch && !isError && (isPending || isFetching)) {
+  if (
+    !hasDisplay &&
+    canFetch &&
+    !isError &&
+    (isPending || isFetching || !isSubscriptionsSettled)
+  ) {
     return {
       status: MoneyAccountPlusBenefitsStatus.Loading,
       items: [],

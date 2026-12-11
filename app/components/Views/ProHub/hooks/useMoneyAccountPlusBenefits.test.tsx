@@ -1,7 +1,11 @@
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
 import {
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
@@ -539,6 +543,101 @@ describe('useMoneyAccountPlusBenefits', () => {
     expect(mockGetBenefits).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps isRefreshing false when mounted offline with cached benefits', () => {
+    onlineManager.setOnline(false);
+    let unmount: (() => void) | undefined;
+    try {
+      const rendered = renderBenefits(createState({ benefits: BENEFITS }));
+      unmount = rendered.unmount;
+
+      expect(rendered.result.current.status).toBe(
+        MoneyAccountPlusBenefitsStatus.Ready,
+      );
+      expect(rendered.result.current.isRefreshing).toBe(false);
+      expect(mockGetBenefits).not.toHaveBeenCalled();
+    } finally {
+      unmount?.();
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('keeps isRefreshing false when subscriptions settle after mount inside staleTime', async () => {
+    const queryClient = createQueryClient(5 * 60 * 1000);
+    const state = createState({ benefits: BENEFITS });
+    applyAuthFromState(state);
+    const store = configureStore(state);
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </Provider>
+    );
+
+    const first = renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(first.result.current.isRefreshing).toBe(false));
+    first.unmount();
+
+    mockAccess(MoneyAccountPlusAccess.Subscriber, false);
+    const second = renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    expect(second.result.current.isRefreshing).toBe(false);
+
+    mockAccess(MoneyAccountPlusAccess.Subscriber, true);
+    await act(async () => {
+      second.rerender(undefined);
+    });
+    expect(second.result.current.isRefreshing).toBe(false);
+  });
+
+  it('stays Loading and skips logging before subscriptions settle with cached eligible: false', async () => {
+    mockGetBenefits.mockResolvedValue({
+      ...PAUSED_BENEFITS_RESPONSE,
+      billingPeriodId: null,
+      benefitPeriodId: null,
+      benefitPeriodEnd: null,
+    });
+
+    const queryClient = createQueryClient(5 * 60 * 1000);
+    const state = createState();
+    state.engine.backgroundState.SubscriptionController.subscriptions = [
+      createPlusSubscription(SUBSCRIPTION_STATUSES.active),
+    ];
+    applyAuthFromState(state);
+    const store = configureStore(state);
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </Provider>
+    );
+
+    const first = renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() =>
+      expect(first.result.current.status).toBe(
+        MoneyAccountPlusBenefitsStatus.Unavailable,
+      ),
+    );
+    first.unmount();
+    (Logger.error as jest.Mock).mockClear();
+
+    mockAccess(MoneyAccountPlusAccess.Subscriber, false);
+    const second = renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    expect(second.result.current.status).toBe(
+      MoneyAccountPlusBenefitsStatus.Loading,
+    );
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
+
   it('returns Failed instead of Unavailable when a refetch fails after a cached ineligible response', async () => {
     mockGetBenefits
       .mockResolvedValueOnce({
@@ -635,6 +734,16 @@ describe('useMoneyAccountPlusBenefits', () => {
       );
       expect(result.current.isRefreshing).toBe(false);
       expect(Logger.error).toHaveBeenCalledTimes(1);
+      expect(Logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: SubscriptionControllerErrorMessage.UserNotSubscribed,
+        }),
+        expect.objectContaining({
+          tags: expect.objectContaining({
+            operation: 'benefits_not_eligible',
+          }),
+        }),
+      );
     },
   );
 
