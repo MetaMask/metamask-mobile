@@ -1,7 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
-import { collectiblesHomePacksOptions } from '../queries/homePacks';
+import { usePackTypes } from './collectibles-api/usePackTypes';
+import { featuredPackTypesRequest } from '../Collectibles.constants';
+import { homePackFrom, isPackAvailable } from '../utils/packTypes';
 
-/** Packs for the Home carousel. Served from mocks for now. */
-export function useHomePacks() {
-  return useQuery(collectiblesHomePacksOptions);
+interface Options {
+  availableOnly?: boolean;
+  limit?: number;
+}
+
+export function useHomePacks({ availableOnly, limit }: Options = {}) {
+  const query = usePackTypes(featuredPackTypesRequest);
+  const items = availableOnly
+    ? query.data?.items.filter(isPackAvailable)
+    : query.data?.items;
+
+  return { ...query, data: items?.slice(0, limit).map(homePackFrom) };
 }

@@ -402,6 +402,7 @@ export type PredictVenueRestriction =
  * catalog (`GET /v1/venues/{venueId}/catalog`). */
 export interface PredictVenueCatalog {
   venueId: PredictVenueId;
+  funding?: { deposit: PredictDepositAmountPolicy };
   /** Optional on legacy catalogs; required to enable deposits. */
   environment?: PredictVenueEnvironment;
   actions: readonly PredictVenueAction[];
@@ -418,6 +419,12 @@ export interface PredictVenueCatalog {
   /** Where the Venue can be traded, in catalog order. Empty when the
    * catalog serves none, and then no location is blocked. */
   restrictions: readonly PredictVenueRestriction[];
+}
+
+export interface PredictDepositAmountPolicy {
+  minimumAmount: string;
+  amountCurrency: 'USD';
+  amountDecimals: number;
 }
 
 export interface PredictBalance {
@@ -935,6 +942,9 @@ export type PredictDepositStatus =
 /** A `0x`-prefixed EVM address or transaction hash. */
 export type PredictHex = `0x${string}`;
 
+/** An unknown wire value is kept distinct from a missing signature type. */
+export type PredictDepositSignatureType = 'JWT' | 'unsupported';
+
 /**
  * The Funding Plan: send exactly `amount` of the token at `tokenContract` on
  * `chainId` to `depositAddress` before `planExpiresAt`. Typed fields only,
@@ -948,6 +958,11 @@ export interface PredictFundingPlan {
   amount: PredictAmount;
   depositAddress: PredictHex;
   planExpiresAt: PredictTimestamp;
+  /** The venue's deposit ID, not Predict's operation ID. */
+  venueDepositId?: string | null;
+  /** The compact JWS for this destination, unchanged from the venue. */
+  signature?: string | null;
+  signatureType?: PredictDepositSignatureType | null;
 }
 
 /**
@@ -970,7 +985,7 @@ export type PredictDepositNextStep =
   | PredictDepositSignRequest
   | ({ kind: 'wallet_transfer' } & PredictFundingPlan)
   /** The backend is working on it. Read the deposit again later. */
-  | { kind: 'wait' }
+  | { kind: 'wait'; reason?: string }
   | { kind: 'done' }
   /** Support has to look at it. Show the reference and never retry. */
   | { kind: 'review'; supportReference: string };
@@ -998,6 +1013,10 @@ export interface PredictDepositOperation {
   /** Set once the transfer hash is reported. */
   txHash: PredictHex | null;
   createdAt: PredictTimestamp;
+  actions?: { cancellable: boolean; resumable: boolean };
+  serverTime?: PredictTimestamp;
+  /** Local clock when this response was parsed, not when it was consumed. */
+  receivedAt?: number;
   /** Null once the deposit needs nothing more from the app: it failed or was
    * cancelled. */
   next: PredictDepositOperationStep | null;

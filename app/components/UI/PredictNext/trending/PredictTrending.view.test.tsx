@@ -42,6 +42,7 @@ import {
 } from '../../../../../tests/component-view/fixtures/predictNext';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictConfig } from '../config/predictConfig';
+import { EventCardTestIds } from '../events/cards';
 import type { PredictVenueControllerState } from '../implementation/PredictVenueController';
 import { PredictNextRoutes } from '../navigation/routes';
 import type {
@@ -475,6 +476,43 @@ describeForPlatforms('Explore prediction sections', () => {
           position: 0,
           item_clicked: NFL_1.id,
           ...kalshiEventProperties(NFL_1),
+        },
+      ]);
+    });
+
+    it('opens the Event from a Trending card outcome and tracks the Explore tap', async () => {
+      const event = makePredictNextMultiMarketEvent();
+      const [market] = event.markets;
+      kalshiFeed = [NFL_1, event];
+      const view = renderKalshiExplore();
+      await openKalshiSports(view);
+      const outcomeContent = await view.findByTestId(
+        EventCardTestIds.outcomeContent(
+          PredictHomeTestIds.marketOutcome(event.id, market.id),
+        ),
+      );
+      trackEvent.mockClear();
+
+      await userEvent.setup().press(outcomeContent);
+
+      expect(await predictRouteParams(view)).toEqual({
+        screen: PredictNextRoutes.EVENT,
+        params: {
+          venueId: 'kalshi',
+          eventId: event.id,
+          titleSnapshot: event.title,
+        },
+        predictEntry: EXPLORE_ENTRY,
+      });
+      expect(trackedProperties(trackEvent, EXPLORE_INTERACTED)).toEqual([
+        {
+          interaction_type: 'section_item_tapped',
+          tab_name: 'Sports',
+          section_name: 'predictions_sports',
+          asset_type: 'prediction',
+          position: 1,
+          item_clicked: event.id,
+          ...kalshiEventProperties(event),
         },
       ]);
     });

@@ -20,6 +20,11 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../../constants/polling';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../utils/moneyPolling';
 import { selectMoneyNoFeeDepositTokens } from '../../selectors/featureFlags';
 import { formatNoFeeTokenBullets } from '../../utils/depositFaqTokens';
 import AppConstants from '../../../../../core/AppConstants';
@@ -47,7 +52,19 @@ const MoneyHowItWorksView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
   const { colors: themeColors } = useTheme();
-  const { apyPercent } = useMoneyVaultApy();
+  const isFocused = useIsScreenFocused();
+  const isTabSelected = React.useContext(TabSelectionContext);
+  const networkTier = useNetworkTier();
+  const refetchInterval =
+    !isFocused || isTabSelected === false || networkTier === 'NONE'
+      ? false
+      : isTabSelected
+        ? MONEY_VAULT_POLL_DEADLINE
+        : MONEY_VAULT_POLL_INTERVAL_MS;
+  const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: refetchInterval,
+    positionsRefetchInterval: refetchInterval,
+  });
 
   const noFeeTokens = useSelector(selectMoneyNoFeeDepositTokens);
   const tokenBullets = formatNoFeeTokenBullets(noFeeTokens);

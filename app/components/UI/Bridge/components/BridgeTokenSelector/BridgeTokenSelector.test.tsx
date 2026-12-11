@@ -29,6 +29,7 @@ import {
 import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
 import Routes from '../../../../../constants/navigation/Routes';
 import { selectRWAEnabledFlag } from '../../../../../selectors/featureFlagController/rwa';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
 
 let mockBridgeFeatureFlags: {
   chainRanking?: { chainId: CaipChainId; name?: string }[];
@@ -65,7 +66,10 @@ interface MockBridgeAction {
 }
 
 // Create a Redux store with all the state needed by the component
-const createMockStore = (bridgeStateOverrides: Partial<MockBridgeState> = {}) =>
+const createMockStore = (
+  bridgeStateOverrides: Partial<MockBridgeState> = {},
+  remoteFeatureFlags: Record<string, unknown> = {},
+) =>
   configureStore({
     reducer: {
       user: () => ({ appTheme: 'light' }),
@@ -92,6 +96,10 @@ const createMockStore = (bridgeStateOverrides: Partial<MockBridgeState> = {}) =>
             bridgeState: {
               bridgeFeatureFlags: mockBridgeFeatureFlags,
             },
+          },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags,
+            cacheTimestamp: 0,
           },
         },
       }),
@@ -667,7 +675,7 @@ const mockUseMoneyToken = jest.fn(
 );
 
 jest.mock('../../hooks/useBridgeMoneyToken', () => ({
-  useMoneyToken: () => mockUseMoneyToken(),
+  useBridgeMoneyToken: () => mockUseMoneyToken(),
 }));
 
 jest.mock('../TokenSelectorMoneyItem', () => ({
@@ -1196,6 +1204,40 @@ describe('BridgeTokenSelector', () => {
         expect(dispatchedSourceToken?.chainId).toBe(
           dispatchedDestToken?.chainId,
         );
+      } finally {
+        restoreDefaultAllowedChainRankingMock();
+      }
+    });
+
+    it('re-anchors dest to the money token for A/B treatment when Ethereum is enabled', async () => {
+      const moneyToken = createMockToken({
+        symbol: 'MUSD',
+        name: 'MetaMask Money',
+        isMoneyToken: true,
+      });
+      mockUseMoneyToken.mockReturnValue(moneyToken);
+      mockRouteParams = {
+        type: 'source',
+        enabledChainIds: [MOCK_CHAIN_IDS.ethereum],
+      };
+
+      jest
+        .mocked(selectAllowedChainRanking)
+        .mockImplementation(() => [
+          { chainId: MOCK_CHAIN_IDS.ethereum, name: 'Ethereum' },
+        ]);
+
+      const store = createMockStore(
+        { tokenSelectorNetworkFilter: MOCK_CHAIN_IDS.polygon },
+        { [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: 'treatment' },
+      );
+
+      try {
+        renderWithReduxProvider(<BridgeTokenSelector />, store);
+
+        await waitFor(() => {
+          expect(setDestToken).toHaveBeenCalledWith(moneyToken);
+        });
       } finally {
         restoreDefaultAllowedChainRankingMock();
       }

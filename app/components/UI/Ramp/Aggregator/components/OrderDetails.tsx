@@ -6,8 +6,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Order, OrderStatusEnum } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import {
+  Order,
+  OrderStatusEnum,
+  OrderOrderTypeEnum,
+} from '@metamask/money-mvmt-sdk';
 import Feather from 'react-native-vector-icons/Feather';
 import Box from './Box';
 import { toDateFormat } from '../../../../../util/date';

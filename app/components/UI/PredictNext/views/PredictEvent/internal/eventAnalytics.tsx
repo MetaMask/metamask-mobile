@@ -6,6 +6,7 @@ import React, {
   useRef,
   type ReactNode,
 } from 'react';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { usePredictAnalytics } from '../../../analytics';
 import {
@@ -15,9 +16,19 @@ import {
   type PredictEventLayout,
 } from '../../../analytics/discovery';
 import { markPredictSessionView } from '../../../analytics/predictSession';
-import type { PredictEventOwnProperties } from '../../../analytics/sharedProperties';
+import {
+  PREDICT_TRADE_FUNNEL_PROPERTIES,
+  type PredictEventOwnProperties,
+} from '../../../analytics/sharedProperties';
 import { getEventGame } from '../../../events/game';
-import type { PredictEntityId, PredictEvent } from '../../../types';
+import { portfolioQueries } from '../../../queries/portfolioQueries';
+import type {
+  PredictEntityId,
+  PredictEvent,
+  PredictPositionsPage,
+} from '../../../types';
+import { dedupeLatestPositions } from '../../../utils/positions';
+import { EVENT_POSITIONS_PAGE_PARAMS } from './useEventPositions';
 
 /** How the Event screen lays out `event`. */
 export const getPredictEventLayout = (
@@ -46,6 +57,8 @@ interface EventScreenAnalytics {
     layout: PredictEventLayout,
     tabId?: string,
   ) => void;
+  /** Reports the first Event shown on this route, without counting tabs or rounds. */
+  reportAssetView: (event: PredictEvent) => void;
   /** Reports the Event screen's error state for `eventId`. */
   reportError: (eventId: PredictEntityId) => void;
   /** Sends Predict Event Interacted about the Event last reported viewed. */
@@ -57,8 +70,8 @@ const EventScreenAnalyticsContext = createContext<
 >(undefined);
 
 /**
- * Owns Predict Event Viewed and Predict Event Interacted for one Event route,
- * so a view is counted once whichever part of the screen reports it.
+ * Owns Event analytics for one route, so tab changes and in-place rounds
+ * do not count as new asset views.
  */
 export const EventScreenAnalyticsProvider = ({
   children,
@@ -66,7 +79,9 @@ export const EventScreenAnalyticsProvider = ({
   children: ReactNode;
 }) => {
   const { trackEvent } = usePredictAnalytics();
+  const queryClient = useQueryClient();
   const lastViewRef = useRef<string | undefined>(undefined);
+  const hasReportedAssetView = useRef(false);
   const eventRef = useRef<PredictEvent | undefined>(undefined);
 
   const value = useMemo<EventScreenAnalytics>(
@@ -84,6 +99,42 @@ export const EventScreenAnalyticsProvider = ({
           event_tab_id: tabId,
           view_state: 'content',
           is_session_start: markPredictSessionView(),
+        });
+      },
+      reportAssetView: (event) => {
+        if (hasReportedAssetView.current) {
+          return;
+        }
+        hasReportedAssetView.current = true;
+        const { queryKey } = portfolioQueries.getPositions(
+          event.venueId,
+          EVENT_POSITIONS_PAGE_PARAMS,
+        );
+        const pages =
+          queryClient.getQueryData<InfiniteData<PredictPositionsPage>>(
+            queryKey,
+          )?.pages;
+        const lastPage = pages?.at(-1);
+        // Count only complete cached results. Never wait for positions to load.
+        let openPositionsCount: number | undefined;
+        if (pages && lastPage && !lastPage.nextCursor) {
+          const marketIds = new Set(event.markets.map(({ id }) => id));
+          const eventPages = pages.map(({ positions }) => ({
+            positions: positions.filter(
+              ({ venueId, marketId }) =>
+                venueId === event.venueId && marketIds.has(marketId),
+            ),
+          }));
+          openPositionsCount = dedupeLatestPositions(eventPages).filter(
+            ({ status }) => status === 'open',
+          ).length;
+        }
+        trackEvent(MetaMetricsEvents.PREDICT_ASSET_VIEWED, {
+          ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+          event_id: event.id,
+          event_title: event.title,
+          category: event.category,
+          open_positions_count: openPositionsCount,
         });
       },
       reportError: (eventId) => {
@@ -110,7 +161,7 @@ export const EventScreenAnalyticsProvider = ({
         });
       },
     }),
-    [trackEvent],
+    [queryClient, trackEvent],
   );
 
   return (
@@ -123,6 +174,7 @@ export const EventScreenAnalyticsProvider = ({
 const noop = () => undefined;
 const NO_ANALYTICS: EventScreenAnalytics = {
   reportView: noop,
+  reportAssetView: noop,
   reportError: noop,
   trackInteraction: noop,
 };

@@ -1,4 +1,7 @@
 import type { Json } from '@metamask/utils';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { PREDICT_TRADE_FUNNEL_PROPERTIES } from '../../../analytics/sharedProperties';
+import type { PredictEventTracker } from '../../../analytics/usePredictAnalytics';
 import { PredictErrorCode } from '../../../errors';
 import { predictErrorRegistry } from '../../../errors/registry';
 import type {
@@ -182,15 +185,18 @@ export const getQuoteProperties = (
   };
 };
 
-/** A receipt's result properties. Fills only on filled and partially
- * filled; the total fee once reported, never a split. */
+// Sell receipts don't supply chargedFee yet. The legacy fee can overstate it.
+const getChargedFee = (receipt: PredictOrderReceipt): number | undefined =>
+  toNumber(receipt.action === 'buy' ? receipt.chargedFee : undefined);
+
+/** A receipt's result properties. The fee is the venue charge, when known. */
 export const getReceiptProperties = (
   receipt: PredictOrderReceipt,
 ): PredictOrderProperties => {
   const result: PredictOrderProperties = {
     operation_id: receipt.operationId,
     preview_id: receipt.previewId,
-    total_fee_usd: toNumber(receipt.fee),
+    total_fee_usd: getChargedFee(receipt),
   };
   if (receipt.status !== 'filled' && receipt.status !== 'partially_filled') {
     return result;
@@ -203,6 +209,37 @@ export const getReceiptProperties = (
       receipt.action === 'buy' ? receipt.actualSpend : receipt.netProceeds,
     ),
   };
+};
+
+/** Sends the order status and its matching trade-funnel event, if any. */
+export const trackOrderEvent = (
+  tracker: PredictEventTracker,
+  properties: PredictOrderProperties,
+  receipt?: PredictOrderReceipt,
+): void => {
+  tracker.trackEvent(MetaMetricsEvents.PREDICT_ORDER, {
+    ...ORDER_CONSTANT_PROPERTIES,
+    ...properties,
+  });
+  if (properties.status === 'sheet_opened') {
+    tracker.trackEvent(MetaMetricsEvents.PREDICT_TRADE_CONSIDERED, {
+      ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+      order_action: properties.order_action,
+      order_attempt_id: properties.order_attempt_id,
+    });
+  }
+  if (receipt?.status === 'filled' || receipt?.status === 'partially_filled') {
+    tracker.trackEvent(MetaMetricsEvents.PREDICT_TRADE_COMPLETED, {
+      ...PREDICT_TRADE_FUNNEL_PROPERTIES,
+      order_action: receipt.action,
+      operation_id: receipt.operationId,
+      preview_id: receipt.previewId,
+      usd_trade_value: toNumber(
+        receipt.action === 'buy' ? receipt.actualSpend : receipt.actualProceeds,
+      ),
+      total_fee_usd: getChargedFee(receipt),
+    });
+  }
 };
 
 const FAILURE_REASONS: Partial<Record<PredictErrorCode, string>> = {

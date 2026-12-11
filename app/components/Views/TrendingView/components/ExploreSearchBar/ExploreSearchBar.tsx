@@ -37,8 +37,6 @@ interface ExploreSearchBarButtonProps {
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
   rowClassName?: string;
-  /** @deprecated Use `rowClassName` instead. */
-  rowTwClassName?: string;
   /** Draws the search pill as a Liquid Glass capsule. */
   isGlass?: boolean;
 }
@@ -55,8 +53,6 @@ interface ExploreSearchBarInteractiveProps {
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
   rowClassName?: string;
-  /** @deprecated Use `rowClassName` instead. */
-  rowTwClassName?: string;
   /**
    * Focus the input. Defaults to `true`; flipping it from `false` to `true`
    * focuses the input then, so callers can hold the keyboard back until their
@@ -149,11 +145,10 @@ const ExploreSearchBarButton = ({
   onPastePress,
   clipboardButtonTestID,
   rowClassName,
-  rowTwClassName,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarButtonProps & ResolvedPlaceholder) => {
-  const resolvedRowClassName = rowClassName ?? rowTwClassName ?? 'flex-1 gap-2';
+  const resolvedRowClassName = rowClassName ?? 'flex-1 gap-2';
   const tw = useTailwind();
   const buttonPastePill =
     showPastePill && onPastePress ? (
@@ -237,13 +232,12 @@ const ExploreSearchBarInteractive = ({
   onPastePress,
   clipboardButtonTestID,
   rowClassName,
-  rowTwClassName,
   autoFocus = true,
   dismissVariant,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarInteractiveProps & ResolvedPlaceholder) => {
-  const resolvedRowClassName = rowClassName ?? rowTwClassName ?? 'gap-2';
+  const resolvedRowClassName = rowClassName ?? 'gap-2';
   const tw = useTailwind();
   const theme = useTheme();
   // Left unset, the input keeps the system keyboard, which stays light in dark mode.

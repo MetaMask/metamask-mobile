@@ -13,6 +13,39 @@ import * as bridgeSlice from '../../../../../core/redux/slices/bridge';
 // eslint-disable-next-line import-x/no-namespace
 import * as tokenUtils from '../../utils/tokenUtils';
 import { ARC_HEX_CHAIN_ID } from '../../../../../enablement/assets/arc';
+import { FeatureId } from '@metamask/bridge-controller';
+import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
+import { useSwapsFeatureId } from '../useSwapsFeatureId';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
+
+jest.mock('../useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
+}));
+
+jest.mock('../useSwapsFeatureId', () => ({
+  useSwapsFeatureId: jest.fn(),
+}));
+
+const mockUseMoneyToken = jest.mocked(useBridgeMoneyToken);
+const mockUseSwapsFeatureId = jest.mocked(useSwapsFeatureId);
+
+const withAbTestFlag = (variant: string) => ({
+  ...initialState,
+  engine: {
+    ...initialState.engine,
+    backgroundState: {
+      ...initialState.engine.backgroundState,
+      RemoteFeatureFlagController: {
+        ...initialState.engine.backgroundState.RemoteFeatureFlagController,
+        remoteFeatureFlags: {
+          ...initialState.engine.backgroundState.RemoteFeatureFlagController
+            .remoteFeatureFlags,
+          [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: variant,
+        },
+      },
+    },
+  },
+});
 
 describe('useAutoUpdateDestToken', () => {
   const mockEthToken: BridgeToken = {
@@ -55,8 +88,19 @@ describe('useAutoUpdateDestToken', () => {
     chainId: SolScope.Mainnet,
   };
 
+  const mockMoneyToken: BridgeToken = {
+    address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+    symbol: 'MUSD',
+    name: 'MetaMask USD',
+    decimals: 6,
+    chainId: ethChainId,
+    isMoneyToken: true,
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseSwapsFeatureId.mockReturnValue(FeatureId.UNIFIED_SWAP_BRIDGE);
+    mockUseMoneyToken.mockReturnValue(undefined);
   });
 
   afterEach(() => {
@@ -511,6 +555,82 @@ describe('useAutoUpdateDestToken', () => {
           chainId: ethChainId,
         }),
       );
+    });
+  });
+
+  describe('money as default destination A/B test', () => {
+    it('sets dest to the money token for treatment when source is not money', () => {
+      const setDestTokenSpy = jest.spyOn(bridgeSlice, 'setDestToken');
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      const { result } = renderHookWithProvider(
+        () => useAutoUpdateDestToken(),
+        {
+          state: {
+            ...withAbTestFlag('treatment'),
+            bridge: {
+              ...initialState.bridge,
+              destToken: mockEthToken,
+              isDestTokenManuallySet: false,
+            },
+          },
+        },
+      );
+
+      result.current.autoUpdateDestToken(mockOptimismToken);
+
+      expect(setDestTokenSpy).toHaveBeenCalledWith(mockMoneyToken);
+    });
+
+    it('keeps chain default dest for control when money token exists', () => {
+      const setDestTokenSpy = jest.spyOn(bridgeSlice, 'setDestToken');
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      const { result } = renderHookWithProvider(
+        () => useAutoUpdateDestToken(),
+        {
+          state: {
+            ...withAbTestFlag('control'),
+            bridge: {
+              ...initialState.bridge,
+              destToken: mockEthToken,
+              isDestTokenManuallySet: false,
+            },
+          },
+        },
+      );
+
+      result.current.autoUpdateDestToken(mockOptimismToken);
+
+      expect(setDestTokenSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          chainId: optimismChainId,
+        }),
+      );
+      expect(setDestTokenSpy).not.toHaveBeenCalledWith(mockMoneyToken);
+    });
+
+    it('does not set money dest when the new source is a money token', () => {
+      const setDestTokenSpy = jest.spyOn(bridgeSlice, 'setDestToken');
+      mockUseMoneyToken.mockReturnValue(mockMoneyToken);
+
+      const { result } = renderHookWithProvider(
+        () => useAutoUpdateDestToken(),
+        {
+          state: {
+            ...withAbTestFlag('treatment'),
+            bridge: {
+              ...initialState.bridge,
+              destToken: mockEthToken,
+              isDestTokenManuallySet: false,
+            },
+          },
+        },
+      );
+
+      result.current.autoUpdateDestToken(mockMoneyToken);
+
+      expect(setDestTokenSpy).not.toHaveBeenCalledWith(mockMoneyToken);
     });
   });
 });
