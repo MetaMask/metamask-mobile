@@ -13,6 +13,7 @@ import renderWithProvider, {
 } from '../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../reducers';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -1966,6 +1967,28 @@ describe('MoneyHomeView', () => {
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockRefetchInterest).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('allows pull-to-refresh only while the Money tab is selected', async () => {
+      const { getByTestId, rerender } = renderWithProvider(
+        <TabSelectionContext.Provider value={false}>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+
+      expect(
+        getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW).props.refreshControl.props
+          .enabled,
+      ).toBe(false);
+
+      rerender(
+        <TabSelectionContext.Provider value>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+      await triggerNativeRefresh(getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW));
+
+      expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
     });
 
     it('skips card home data when a logged-out cardholder pulls to refresh', async () => {

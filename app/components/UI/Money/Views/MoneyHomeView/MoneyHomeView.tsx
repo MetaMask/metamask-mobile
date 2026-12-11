@@ -14,11 +14,7 @@ import {
   useNativeHeaderScroll,
 } from '../../../../hooks/useNativeHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  useFocusEffect,
-  useIsFocused,
-  useNavigation,
-} from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import {
@@ -213,7 +209,6 @@ const MoneyHomeView = () => {
   const insets = useSafeAreaInsets();
   const { styles } = useStyles(styleSheet, {});
   const floatingTabBarInset = useFloatingTabBarInset();
-  const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const hasTrackedCardActionRowViewRef = useRef(false);
@@ -1551,7 +1546,7 @@ const MoneyHomeView = () => {
         refreshing={refreshing}
         onRefresh={handlePullRefresh}
         scrollY={scrollDistance}
-        isActive={isFocused}
+        isActive={isFocused && isTabSelected !== false}
         indicatorTopInset={refreshIndicatorTopInset}
         refreshControlTopInset={floatingHeaderInset}
         scrollViewProps={{
@@ -1572,8 +1567,8 @@ const MoneyHomeView = () => {
         }}
       >
         {/* Everything above the action buttons is measured as one block: the
-        header's compact title should only appear once the large title has
-        scrolled away, which the banner pushes further down when shown. */}
+            header's compact title should only appear once the large title has
+            scrolled away, which the banner pushes further down when shown. */}
         <Box
           testID={MoneyHomeViewTestIds.TITLE_SECTION}
           onLayout={isPushed ? handleTitleSectionLayout : undefined}
@@ -1653,7 +1648,7 @@ const MoneyHomeView = () => {
             }
             onDismiss={() => {
               if (devOverride?.card.type === 'vba') {
-                if (devOverride?.card.variant === 'kyc_decision') {
+                if (devOverride.card.variant === 'kyc_decision') {
                   setMoneyHomeCardDevOverride(
                     getKycDecisionDismissDevOverride(isMoneyAccountFunded),
                   );
