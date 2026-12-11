@@ -591,6 +591,90 @@ describe('parseAccountsApiActivity', () => {
       expect(result).toEqual([]);
     },
   );
+
+  it('parses a subscription payment row (outbound pvmUSD to treasury)', () => {
+    const treasury = '0x15dac0bc513d89d54dd14f476e4bcb4cd7eed2ea';
+    const response = {
+      data: [
+        {
+          hash: '0x018b2a3568976e0adfd8eb93087ef57b57a85976964c08f5c1f70c1568008287',
+          timestamp: '2026-12-10T06:51:43.000Z',
+          chainId: 143,
+          from: '0xb4827a2a066cd2ef88560efdf063dd05c6c41cc7',
+          to: '0xdb9b1e94b5b69df7e401ddbede43491141047db3',
+          transactionType: 'METAMASK_SUBSCRIPTION_PAYMENT',
+          valueTransfers: [
+            {
+              contractAddress: '0xbfec8c2b1ccea3931a1363e4cac27352c1c908b7',
+              symbol: 'pvmUSD',
+              decimal: 6,
+              from: MONEY_ADDRESS,
+              to: treasury,
+              amount: '4974563',
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseAccountsApiActivity(response, MONEY_ADDRESS)).toEqual([
+      {
+        kind: 'subscription',
+        hash: '0x018b2a3568976e0adfd8eb93087ef57b57a85976964c08f5c1f70c1568008287',
+        time: new Date('2026-12-10T06:51:43.000Z').getTime(),
+        chainId: '0x8f',
+        token: {
+          address: '0xbfec8c2b1ccea3931a1363e4cac27352c1c908b7',
+          symbol: 'pvmUSD',
+          decimals: 6,
+        },
+        amount: '4974563',
+        paidTo: treasury,
+      },
+    ]);
+  });
+
+  it('parses a subscription refund row (inbound mUSD from treasury)', () => {
+    const treasury = '0x15dac0bc513d89d54dd14f476e4bcb4cd7eed2ea';
+    const response = {
+      data: [
+        {
+          hash: '0x9999999999999999999999999999999999999999999999999999999999999999',
+          timestamp: '2026-12-10T07:00:00.000Z',
+          chainId: 143,
+          from: treasury,
+          to: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+          transactionType: 'METAMASK_SUBSCRIPTION_PAYMENT',
+          valueTransfers: [
+            {
+              contractAddress: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+              symbol: 'mUSD',
+              decimal: 6,
+              from: treasury,
+              to: MONEY_ADDRESS,
+              amount: '4990000',
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseAccountsApiActivity(response, MONEY_ADDRESS)).toEqual([
+      {
+        kind: 'subscription_refund',
+        hash: '0x9999999999999999999999999999999999999999999999999999999999999999',
+        time: new Date('2026-12-10T07:00:00.000Z').getTime(),
+        chainId: '0x8f',
+        token: {
+          address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+          symbol: 'mUSD',
+          decimals: 6,
+        },
+        amount: '4990000',
+        receivedFrom: treasury,
+      },
+    ]);
+  });
 });
 
 describe('oldestRawActivityTime', () => {
