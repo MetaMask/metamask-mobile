@@ -67,10 +67,8 @@ import {
   PerpsTradeLeverageScreen,
   PerpsTradePayWithScreen,
   PerpsTradeTPSLScreen,
-  type PerpsInlineInfoContentKey,
 } from '../../components/PerpsTradeBottomSheet/PerpsTradeNestedScreens';
 import {
-  PERFORMANCE_CONFIG,
   DECIMAL_PRECISION_CONFIG,
   PERPS_CONSTANTS,
   PERPS_DISPLAY_PRECISION,
