@@ -350,6 +350,36 @@ describe('SocialV1View copy trade', () => {
   });
 });
 
+describe('SocialV1View inline share', () => {
+  beforeEach(() => {
+    setupLeaderboardApiMock({ feedItems: [openPerpFeedItem] });
+    installComplianceController(false);
+  });
+
+  afterEach(() => {
+    clearLeaderboardApiMock();
+  });
+
+  it('shows Share on a published feed post next to the copies count', async () => {
+    renderSocialV1ViewWithRoutes([perpsModalsRoute], {
+      overrides: eligibleOverrides,
+    });
+
+    const trendingPage = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+    await trendingPage.findByTestId(
+      `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${OPEN_PERP_POST_ID}`,
+    );
+
+    expect(
+      trendingPage.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.SHARE}-${OPEN_PERP_POST_ID}`,
+      ),
+    ).toBeOnTheScreen();
+  });
+});
+
 describe('SocialV1View initial tab', () => {
   const feedPostTestId = `${SocialFeedPostShellSelectorsIDs.CONTAINER}-${OPEN_PERP_POST_ID}`;
 

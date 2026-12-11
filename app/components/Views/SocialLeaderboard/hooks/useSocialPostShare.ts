@@ -9,6 +9,7 @@ import { socialFeedPostSubject } from '../../../UI/SocialFeed/utils/socialPositi
 import {
   SocialEvent,
   type SocialEventSource,
+  type SocialScreenName,
   type SocialShareDestination,
 } from '../analytics/socialEvents';
 import { useSocialAnalytics } from '../analytics/useSocialV1Analytics';
@@ -33,6 +34,8 @@ import { fetchSpotTraderPositionPrices } from '../TraderPositionView/useSpotTrad
 export interface UseSocialPostShareOptions {
   post: SocialV1FeedPost | null | undefined;
   source: SocialEventSource;
+  /** Screen the share reports from. Defaults to the overflow sheet or the post page. */
+  screenName?: SocialScreenName;
 }
 
 export interface UseSocialPostShareResult {
@@ -111,6 +114,7 @@ const buildPostCard =
 export const useSocialPostShare = ({
   post,
   source,
+  screenName,
 }: UseSocialPostShareOptions): UseSocialPostShareResult => {
   const { trackInteraction } = useSocialAnalytics();
   const { isSharing, runShare } = useSocialShareInProgress();
@@ -126,16 +130,17 @@ export const useSocialPostShare = ({
         trackInteraction({
           interaction_type: SocialEvent.Interaction.POST_SHARED,
           screen_name:
-            source === SocialEvent.Source.FEED_OVERFLOW_MENU
+            screenName ??
+            (source === SocialEvent.Source.FEED_OVERFLOW_MENU
               ? SocialEvent.Screen.POST_OPTIONS_SHEET
-              : SocialEvent.Screen.POST_VIEWED,
+              : SocialEvent.Screen.POST_VIEWED),
           source,
           share_destination: shareDestination,
           ...socialFeedPostSubject(post),
         });
       }
     },
-    [post, source, trackInteraction],
+    [post, screenName, source, trackInteraction],
   );
 
   const share = useCallback(

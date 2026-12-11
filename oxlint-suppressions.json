@@ -20098,11 +20098,6 @@
       "count": 2
     }
   },
-  "app/core/DeeplinkManager/handlers/legacy/handleSocialTraderUrl.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/core/DeeplinkManager/handlers/legacy/socialNotificationDeeplink.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 5
@@ -24208,11 +24203,6 @@
       "count": 1
     }
   },
-  "tests/component-view/api-mocking/socialLeaderboard.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "tests/component-view/api-mocking/watchlist.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -24473,11 +24463,6 @@
   "tests/component-view/renderers/settings.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
-    }
-  },
-  "tests/component-view/renderers/socialLeaderboard.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 9
     }
   },
   "tests/component-view/renderers/tokenDetailsV1.tsx": {

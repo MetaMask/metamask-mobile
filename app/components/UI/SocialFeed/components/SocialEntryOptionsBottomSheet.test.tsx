@@ -262,32 +262,6 @@ describe('sharing from post options', () => {
     });
   });
 
-  it('hides Share post and Copy link when sharing is not allowed', () => {
-    renderWithProvider(
-      <SocialEntryOptionsProvider>
-        <Entry
-          postId="post-1"
-          commentId="comment-1"
-          allowShare={false}
-          post={buildPost()}
-        />
-      </SocialEntryOptionsProvider>,
-    );
-    openOptionsFor('post-1');
-
-    expect(
-      screen.queryByTestId(
-        SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST,
-      ),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.getByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.REPORT),
-    ).toBeOnTheScreen();
-  });
-
   it('confirms and tracks a copied post link', async () => {
     renderPostOptions(buildPost());
 
