@@ -246,8 +246,8 @@ const SectionHelpText: React.FC<{
 
 export interface PerpsTPSLViewProps {
   /**
-   * `screen` is the experiment control and must stay byte-for-byte the
-   * experience that shipped.
+   * `screen` is the full-screen variant, still used by the Lite order sheet
+   * to avoid stacking a sheet on a sheet.
    */
   variant?: 'screen' | 'sheet';
 }
