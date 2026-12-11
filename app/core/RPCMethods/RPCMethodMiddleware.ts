@@ -242,11 +242,17 @@ export const checkActiveAccountAndChainId = async ({
  * non-remote paths.
  */
 const withRemoteSessionId = (
-  analytics: { remote_session_id?: string } | undefined,
-): Partial<{ remote_session_id: string }> =>
-  analytics?.remote_session_id
+  analytics:
+    | { remote_session_id?: string; connection_session_id?: string }
+    | undefined,
+): Partial<{ remote_session_id: string; connection_session_id: string }> => ({
+  ...(analytics?.remote_session_id
     ? { remote_session_id: analytics.remote_session_id }
-    : {};
+    : {}),
+  ...(analytics?.connection_session_id
+    ? { connection_session_id: analytics.connection_session_id }
+    : {}),
+});
 
 const generateRawSignature = async ({
   version,

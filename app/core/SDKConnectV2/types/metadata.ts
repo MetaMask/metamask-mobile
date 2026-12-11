@@ -13,5 +13,6 @@ export interface Metadata {
   };
   analytics?: {
     remote_session_id: string;
+    connection_session_id?: string;
   };
 }
