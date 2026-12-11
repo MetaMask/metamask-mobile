@@ -404,7 +404,7 @@
     "@metamask/compliance-controller": "3.0.0",
     "@metamask/config-registry-controller": "^6.0.0",
     "@metamask/connectivity-controller": "^1.0.0",
-    "@metamask/controller-utils": "^13.0.0",
+    "@metamask/controller-utils": "^13.1.0",
     "@metamask/core-backend": "^15.0.0",
     "@metamask/cryptography": "^1.1.2",
     "@metamask/delegation-controller": "^4.0.0",
