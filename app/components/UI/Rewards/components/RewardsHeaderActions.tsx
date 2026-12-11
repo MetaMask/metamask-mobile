@@ -69,6 +69,25 @@ const ShareCodeHeaderButton: React.FC<{
   return <CapsuleGlass className="shrink-0">{button}</CapsuleGlass>;
 };
 
+const VipHeaderButton: React.FC<{
+  accessibilityLabel: string;
+  onPress: () => void;
+  testID: string;
+}> = ({ accessibilityLabel, onPress, testID }) => {
+  const tw = useTailwind();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={tw.style('h-10 w-10 items-center justify-center')}
+      testID={testID}
+    >
+      <VipIcon width={24} height={24} name="VipIcon" />
+    </Pressable>
+  );
+};
+
 export interface RewardsHeaderActionsProps {
   isGlass: boolean;
   showVipReferee: boolean;
@@ -76,10 +95,11 @@ export interface RewardsHeaderActionsProps {
   showVip: boolean;
   onVipPress: () => void;
   showShare: boolean;
-  shareLabel: string;
-  onSharePress: () => void;
+  shareLabel?: string;
+  onSharePress?: () => void;
   showSettings: boolean;
   onSettingsPress: () => void;
+  settingsTestID?: string;
 }
 
 /**
@@ -95,12 +115,12 @@ const RewardsHeaderActions: React.FC<RewardsHeaderActionsProps> = ({
   showVip,
   onVipPress,
   showShare,
-  shareLabel,
+  shareLabel = '',
   onSharePress,
   showSettings,
   onSettingsPress,
+  settingsTestID = REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON,
 }) => {
-  const tw = useTailwind();
   const hasVip = showVipReferee || showVip;
 
   if (!hasVip) {
@@ -113,7 +133,7 @@ const RewardsHeaderActions: React.FC<RewardsHeaderActionsProps> = ({
         alignItems={BoxAlignItems.Center}
         className="shrink-0 gap-2"
       >
-        {showShare ? (
+        {showShare && onSharePress ? (
           <ShareCodeHeaderButton
             isGlass={isGlass}
             label={shareLabel}
@@ -127,14 +147,12 @@ const RewardsHeaderActions: React.FC<RewardsHeaderActionsProps> = ({
             onPress={onSettingsPress}
             size={ButtonIconSize.Md}
             accessibilityLabel={strings('rewards.settings.title')}
-            testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON}
+            testID={settingsTestID}
           />
         ) : null}
       </Box>
     );
   }
-
-  const vipIconButtonStyle = tw.style('h-10 w-10 items-center justify-center');
 
   const row = (
     <Box
@@ -143,26 +161,20 @@ const RewardsHeaderActions: React.FC<RewardsHeaderActionsProps> = ({
       className="gap-2"
     >
       {showVipReferee ? (
-        <Pressable
-          accessibilityRole="button"
+        <VipHeaderButton
+          accessibilityLabel={strings('rewards.vip.referee_page_title')}
           onPress={onVipRefereePress}
-          style={vipIconButtonStyle}
           testID={REWARDS_VIEW_SELECTORS.VIP_REFEREE_BUTTON}
-        >
-          <VipIcon width={24} height={24} name="VipIcon" />
-        </Pressable>
+        />
       ) : null}
       {showVip ? (
-        <Pressable
-          accessibilityRole="button"
+        <VipHeaderButton
+          accessibilityLabel={strings('rewards.vip.dashboard_button_label')}
           onPress={onVipPress}
-          style={vipIconButtonStyle}
           testID={REWARDS_VIEW_SELECTORS.VIP_BUTTON}
-        >
-          <VipIcon width={24} height={24} name="VipIcon" />
-        </Pressable>
+        />
       ) : null}
-      {showShare ? (
+      {showShare && onSharePress ? (
         <ButtonIconGlass
           iconName={IconName.Share}
           onPress={onSharePress}
@@ -178,7 +190,7 @@ const RewardsHeaderActions: React.FC<RewardsHeaderActionsProps> = ({
           onPress={onSettingsPress}
           size={ButtonIconSize.Md}
           accessibilityLabel={strings('rewards.settings.title')}
-          testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON}
+          testID={settingsTestID}
           className={HEADER_ICON_CLASS}
         />
       ) : null}

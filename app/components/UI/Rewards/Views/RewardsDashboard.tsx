@@ -7,7 +7,6 @@ import {
   AvatarIconSeverity,
   AvatarIconSize,
   Box,
-  ButtonIconSize,
   ButtonSize,
   ButtonVariant,
   IconColor,
@@ -28,25 +27,15 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
-import ButtonIconGlass from '../../../../component-library/components-temp/ButtonIconGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import HeaderRootGlass from '../../../../component-library/components-temp/HeaderRootGlass';
-import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants';
 import Routes from '../../../../constants/navigation/Routes';
-import {
-  selectHasAcceptedVipInvite,
-  selectHasAcceptedVipRefereeInvite,
-  selectIsVipReferee,
-} from '../../../../reducers/rewards/selectors';
-import {
-  selectIsCurrentSubscriptionVipEnabled,
-  selectRewardsSubscriptionId,
-} from '../../../../selectors/rewards';
-import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
+import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import { useRewardsDashboardEffects } from '../hooks/useRewardsDashboardEffects';
-import { useVipTitleUnlock } from '../hooks/useVipTitleUnlock';
+import { useRewardsVipHeader } from '../hooks/useRewardsVipHeader';
+import RewardsHeaderActions from '../components/RewardsHeaderActions';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { selectSessionProfileId } from '../../../../selectors/identity';
 import type { RootState } from '../../../../reducers';
@@ -67,7 +56,6 @@ import BenefitsPreview from '../components/Benefits/BenefitsPreview.tsx';
 import RewardsOptInSection from '../components/Money/RewardsOptInSection';
 import { Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
-import VipIcon from '../../../../images/rewards/vip.svg';
 
 function selectRewardsDashboardReferralMe(state: RootState) {
   const profileId = selectSessionProfileId(state);
@@ -83,15 +71,13 @@ const RewardsDashboard: React.FC = () => {
     selectSettingsReferralAvailable,
   );
   const settingsDisabled = !subscriptionId && !settingsReferralAvailable;
-  const isVipProgramEnabled = useSelector(selectVipProgramEnabled);
-  const isVipEnabled = useSelector(selectIsCurrentSubscriptionVipEnabled);
-  const hasAcceptedVipInvite = useSelector(
-    selectHasAcceptedVipInvite(subscriptionId),
-  );
-  const isVipReferee = useSelector(selectIsVipReferee);
-  const hasAcceptedVipRefereeInvite = useSelector(
-    selectHasAcceptedVipRefereeInvite(subscriptionId),
-  );
+  const {
+    showVip,
+    showVipReferee,
+    onVipPress: handleVipPress,
+    onVipRefereePress: handleVipRefereePress,
+    onTitlePress: handleTitlePress,
+  } = useRewardsVipHeader(subscriptionId);
   const referralMe = useSelector(selectRewardsDashboardReferralMe);
   const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
   const { createEventBuilder } = useAnalytics();
@@ -111,8 +97,6 @@ const RewardsDashboard: React.FC = () => {
     navigation.goBack();
   }, [navigation]);
 
-  const handleTitlePress = useVipTitleUnlock({ subscriptionId, isVipEnabled });
-
   useEffect(() => {
     if (!hasTrackedDashboardViewed.current) {
       trackRewardsDashboardViewed(createEventBuilder, {
@@ -123,24 +107,6 @@ const RewardsDashboard: React.FC = () => {
       hasTrackedDashboardViewed.current = true;
     }
   }, [createEventBuilder, referralMe, subscriptionId]);
-
-  const handleVipPress = useCallback(() => {
-    navigateToRewardsRoute(
-      navigation,
-      hasAcceptedVipInvite
-        ? Routes.REWARDS_VIP_VIEW
-        : Routes.REWARDS_VIP_SPLASH_VIEW,
-    );
-  }, [hasAcceptedVipInvite, navigation]);
-
-  const handleVipRefereePress = useCallback(() => {
-    navigateToRewardsRoute(
-      navigation,
-      hasAcceptedVipRefereeInvite
-        ? Routes.REWARDS_VIP_REFEREE_VIEW
-        : Routes.REWARDS_VIP_REFEREE_SPLASH_VIEW,
-    );
-  }, [hasAcceptedVipRefereeInvite, navigation]);
 
   const { openComposer } = useOpenSocialPostComposer();
   const openComposerPress = useCallback(() => {
@@ -155,52 +121,20 @@ const RewardsDashboard: React.FC = () => {
       copyTradingText.copyTradingEmptyAction,
   );
 
-  const vipButtonStyle = isGlassHeader
-    ? undefined
-    : tw.style('h-8 w-8 items-center justify-center');
-  const vipIcon = isGlassHeader ? (
-    <CapsuleGlass className="w-10 justify-center">
-      <VipIcon width={24} height={24} name="VipIcon" />
-    </CapsuleGlass>
-  ) : (
-    <VipIcon width={24} height={24} name="VipIcon" />
-  );
-
   const headerEndAccessory = (
-    <Box className="flex-row gap-2">
-      {isVipProgramEnabled && isVipReferee && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleVipRefereePress}
-          style={vipButtonStyle}
-          testID={REWARDS_VIEW_SELECTORS.VIP_REFEREE_BUTTON}
-        >
-          {vipIcon}
-        </Pressable>
-      )}
-      {isVipProgramEnabled && isVipEnabled && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleVipPress}
-          style={vipButtonStyle}
-          testID={REWARDS_VIEW_SELECTORS.VIP_BUTTON}
-        >
-          {vipIcon}
-        </Pressable>
-      )}
-      {settingsDisabled ? null : (
-        <ButtonIconGlass
-          isCapsule={isGlassHeader}
-          iconName={IconName.Setting}
-          onPress={() =>
-            navigateToRewardsRoute(navigation, Routes.REWARDS_SETTINGS_VIEW)
-          }
-          size={ButtonIconSize.Md}
-          accessibilityLabel={strings('rewards.settings.title')}
-          testID={REWARDS_VIEW_SELECTORS.SETTINGS_BUTTON}
-        />
-      )}
-    </Box>
+    <RewardsHeaderActions
+      isGlass={isGlassHeader}
+      showVipReferee={showVipReferee}
+      onVipRefereePress={handleVipRefereePress}
+      showVip={showVip}
+      onVipPress={handleVipPress}
+      showShare={false}
+      showSettings={!settingsDisabled}
+      onSettingsPress={() =>
+        navigateToRewardsRoute(navigation, Routes.REWARDS_SETTINGS_VIEW)
+      }
+      settingsTestID={REWARDS_VIEW_SELECTORS.SETTINGS_BUTTON}
+    />
   );
 
   return (

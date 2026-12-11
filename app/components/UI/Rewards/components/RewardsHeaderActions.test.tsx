@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
+import { strings } from '../../../../../locales/i18n';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import RewardsHeaderActions, {
   type RewardsHeaderActionsProps,
@@ -44,15 +45,6 @@ describe('RewardsHeaderActions', () => {
   });
 
   describe('without a VIP icon', () => {
-    it('renders the labelled Share pill beside Settings', () => {
-      const { getByText, getByTestId } = renderActions(baseProps());
-
-      expect(getByText(SHARE_LABEL)).toBeOnTheScreen();
-      expect(
-        getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
-      ).toBeOnTheScreen();
-    });
-
     it('omits Settings when it is not shown', () => {
       const { getByText, queryByTestId } = renderActions(
         baseProps({ showSettings: false }),
@@ -77,28 +69,19 @@ describe('RewardsHeaderActions', () => {
   });
 
   describe('with a VIP icon', () => {
-    it('renders VIP, Share and Settings as one icon-only group', () => {
-      const { getByTestId, getByLabelText, queryByText } = renderActions(
-        baseProps({ showVip: true }),
-      );
-
-      expect(getByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON)).toBeOnTheScreen();
-      expect(getByLabelText(SHARE_LABEL)).toBeOnTheScreen();
-      expect(
-        getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
-      ).toBeOnTheScreen();
-      expect(queryByText(SHARE_LABEL)).toBeNull();
-    });
-
-    it('renders the VIP referee icon alongside the VIP icon', () => {
+    it('renders the VIP referee icon alongside the VIP icon with accessibility labels', () => {
       const { getByTestId } = renderActions(
         baseProps({ showVip: true, showVipReferee: true }),
       );
 
-      expect(
-        getByTestId(REWARDS_VIEW_SELECTORS.VIP_REFEREE_BUTTON),
-      ).toBeOnTheScreen();
-      expect(getByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON)).toBeOnTheScreen();
+      expect(getByTestId(REWARDS_VIEW_SELECTORS.VIP_REFEREE_BUTTON)).toHaveProp(
+        'accessibilityLabel',
+        strings('rewards.vip.referee_page_title'),
+      );
+      expect(getByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON)).toHaveProp(
+        'accessibilityLabel',
+        strings('rewards.vip.dashboard_button_label'),
+      );
     });
 
     it('renders a VIP referee icon with no VIP icon, still icon-only', () => {

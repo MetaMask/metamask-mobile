@@ -32,19 +32,10 @@ import { useFloatingTabBarInset } from '../../../../component-library/components
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../reducers';
-import {
-  selectCandidateSubscriptionId,
-  selectHasAcceptedVipInvite,
-  selectHasAcceptedVipRefereeInvite,
-  selectIsVipReferee,
-} from '../../../../reducers/rewards/selectors';
+import { selectCandidateSubscriptionId } from '../../../../reducers/rewards/selectors';
 import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
 import { selectSessionProfileId } from '../../../../selectors/identity';
-import {
-  selectIsCurrentSubscriptionVipEnabled,
-  selectRewardsSubscriptionId,
-} from '../../../../selectors/rewards';
-import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
+import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import {
   moneyDashboardPersona,
   selectEarningsSummaryEntry,
@@ -66,7 +57,7 @@ import WaysToEarnTab from '../components/Money/Tabs/WaysToEarnTab';
 import RewardsTabSkeleton from '../components/RewardsTabSkeleton/RewardsTabSkeleton';
 import { useReferralMe } from '../hooks/useReferralMe';
 import { useRewardsDashboardEffects } from '../hooks/useRewardsDashboardEffects';
-import { useVipTitleUnlock } from '../hooks/useVipTitleUnlock';
+import { useRewardsVipHeader } from '../hooks/useRewardsVipHeader';
 import RewardsHeaderActions from '../components/RewardsHeaderActions';
 import { navigateToRewardsRoute } from '../utils';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -327,36 +318,13 @@ const RewardsMoneyDashboard: React.FC = () => {
   const shareLabel =
     referralMe?.localized_text.shareCode ??
     strings('rewards.referral.actions.share_referral_link');
-  const isVipProgramEnabled = useSelector(selectVipProgramEnabled);
-  const isVipEnabled = useSelector(selectIsCurrentSubscriptionVipEnabled);
-  const isVipReferee = useSelector(selectIsVipReferee);
-  const hasAcceptedVipInvite = useSelector(
-    selectHasAcceptedVipInvite(subscriptionId),
-  );
-  const hasAcceptedVipRefereeInvite = useSelector(
-    selectHasAcceptedVipRefereeInvite(subscriptionId),
-  );
-  const showVip = isVipProgramEnabled && isVipEnabled;
-  const showVipReferee = isVipProgramEnabled && isVipReferee;
-  const handleTitlePress = useVipTitleUnlock({ subscriptionId, isVipEnabled });
-
-  const handleVipPress = useCallback(() => {
-    navigateToRewardsRoute(
-      navigation,
-      hasAcceptedVipInvite
-        ? Routes.REWARDS_VIP_VIEW
-        : Routes.REWARDS_VIP_SPLASH_VIEW,
-    );
-  }, [hasAcceptedVipInvite, navigation]);
-
-  const handleVipRefereePress = useCallback(() => {
-    navigateToRewardsRoute(
-      navigation,
-      hasAcceptedVipRefereeInvite
-        ? Routes.REWARDS_VIP_REFEREE_VIEW
-        : Routes.REWARDS_VIP_REFEREE_SPLASH_VIEW,
-    );
-  }, [hasAcceptedVipRefereeInvite, navigation]);
+  const {
+    showVip,
+    showVipReferee,
+    onVipPress: handleVipPress,
+    onVipRefereePress: handleVipRefereePress,
+    onTitlePress: handleTitlePress,
+  } = useRewardsVipHeader(subscriptionId);
 
   const showSettings = !settingsDisabled;
   const hasHeaderActions =
