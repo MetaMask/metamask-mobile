@@ -2,6 +2,8 @@ import React from 'react';
 import { Linking } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import { expectButtonContentWrapperNotCollapsable } from '../../../../../util/test/expectButtonContentWrapperNotCollapsable';
+import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
 import CreateVirtualBankAccount from './CreateVirtualBankAccount';
 import { CreateVirtualBankAccountSelectorsIDs } from './CreateVirtualBankAccount.testIds';
@@ -217,11 +219,12 @@ describe('CreateVirtualBankAccount', () => {
 
     // Loading toggles whether Fabric flattens the button content row. Pinning
     // that row stops the label moving during the Android removal transition.
-    expect(
+    expectButtonContentWrapperNotCollapsable(
       getByTestId(
         CreateVirtualBankAccountSelectorsIDs.AGREE_AND_CONTINUE_BUTTON,
-      ).findAllByProps({ collapsable: false }),
-    ).not.toHaveLength(0);
+      ),
+      strings('virtual_bank_account.create_virtual_bank_account.button'),
+    );
   });
 
   it('reenables the CTA when vendor terms are not accepted', async () => {

@@ -45,6 +45,12 @@ export const socialFeedTracksLocation = (
   location?: SocialSurfaceLocation,
 ): boolean => location != null && FEED_TRACKING[location] != null;
 
+/** The screen a feed location reports its interactions from, if it tracks. */
+export const socialFeedScreenFor = (
+  location?: SocialSurfaceLocation,
+): SocialScreenName | undefined =>
+  location != null ? FEED_TRACKING[location]?.screen : undefined;
+
 interface SocialFeedTracking {
   onCopyTradeInteraction?: (
     position: SocialCopyTradeAnalyticsProperties,

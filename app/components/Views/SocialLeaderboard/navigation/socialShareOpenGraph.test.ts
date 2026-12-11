@@ -1,5 +1,6 @@
 import {
   buildSocialPositionOpenGraph,
+  buildSocialPostOpenGraph,
   buildSocialProfileOpenGraph,
   readTraderShareName,
   SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL,
@@ -58,6 +59,41 @@ describe('buildSocialPositionOpenGraph', () => {
     ).toEqual({
       title: "Dip Spicy Maxi's trade",
       description: "See Dip Spicy Maxi's trades on MetaMask",
+      imageUrl: SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL,
+    });
+  });
+});
+
+describe('buildSocialPostOpenGraph', () => {
+  it('uses the post text for both preview fields', () => {
+    const preview = buildSocialPostOpenGraph({
+      traderName: 'Ada',
+      text: '  My   take on\nETH  ',
+    });
+
+    expect(preview).toEqual({
+      title: 'My take on ETH',
+      description: 'My take on ETH',
+      imageUrl: SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL,
+    });
+  });
+
+  it('bounds the post excerpt without splitting emoji', () => {
+    const preview = buildSocialPostOpenGraph({
+      traderName: 'Ada',
+      text: '📈'.repeat(200),
+    });
+
+    expect(preview.title).toBe('📈'.repeat(70));
+    expect(preview.description).toBe('📈'.repeat(180));
+  });
+
+  it('uses fallback copy for a post without text', () => {
+    const preview = buildSocialPostOpenGraph({ traderName: 'Ada', text: ' ' });
+
+    expect(preview).toEqual({
+      title: 'Ada’s post on MetaMask',
+      description: 'View the post on MetaMask.',
       imageUrl: SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL,
     });
   });

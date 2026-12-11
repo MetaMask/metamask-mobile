@@ -846,15 +846,32 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
   }, [pendingTermsOnly, trackInteraction]);
 
+  const resumePendingEntry = useCallback((): boolean => {
+    const openPendingEntry = takePendingSocialEntry();
+    if (!openPendingEntry) {
+      return false;
+    }
+    resumedTappedActionRef.current = true;
+    navigation.goBack();
+    openPendingEntry();
+    return true;
+  }, [navigation]);
+
+  const isDeeplinkEntry =
+    onboardingTrigger === SocialEvent.OnboardingTrigger.DEEPLINK;
+
   // An existing profile skips creation. An older accepted terms version still
   // has to be accepted again, so that case keeps only the terms sheet.
   const openExistingProfile = useCallback(() => {
     if (hasAcceptedSocialTerms()) {
+      if (isDeeplinkEntry && resumePendingEntry()) {
+        return;
+      }
       finishProfileOnboardingToSocialTab(navigation);
       return;
     }
     setPendingTermsOnly(true);
-  }, [navigation]);
+  }, [isDeeplinkEntry, navigation, resumePendingEntry]);
 
   useEffect(() => {
     if (
@@ -1408,6 +1425,9 @@ const SocialProfileOnboardingView: React.FC = () => {
       if (openPendingSocialPreviewTarget(navigation)) {
         return;
       }
+      if (isDeeplinkEntry && resumePendingEntry()) {
+        return;
+      }
       if (isTermsOnlyRoute) {
         const openPendingEntry = takePendingSocialEntry();
         resumedTappedActionRef.current = openPendingEntry !== undefined;
@@ -1427,11 +1447,13 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
   }, [
     beginConnectX,
+    isDeeplinkEntry,
     isTermsOnlyRoute,
     navigation,
     openPendingSocialPreviewTarget,
     pendingTermsOnly,
     pendingTermsPath,
+    resumePendingEntry,
     startManualPath,
     trackInteraction,
   ]);
@@ -1928,11 +1950,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     }
     // The tapped action resumes on either path, so the user lands where they
     // started (the copy trade sheet, the reaction menu) with an account.
-    const openPendingEntry = takePendingSocialEntry();
-    if (openPendingEntry) {
-      resumedTappedActionRef.current = true;
-      navigation.goBack();
-      openPendingEntry();
+    if (resumePendingEntry()) {
       return;
     }
     if (draft.path === 'x') {
@@ -1946,6 +1964,7 @@ const SocialProfileOnboardingView: React.FC = () => {
     draft.path,
     navigation,
     openPendingSocialPreviewTarget,
+    resumePendingEntry,
     trackInteraction,
   ]);
 

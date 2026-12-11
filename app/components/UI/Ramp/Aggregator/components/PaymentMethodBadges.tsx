@@ -1,6 +1,6 @@
 import React from 'react';
 import { ImageStyle, StyleProp } from 'react-native';
-import { Payment } from '@consensys/on-ramp-sdk';
+import { Payment } from '@metamask/money-mvmt-sdk';
 import { useTheme } from '../../../../../util/theme';
 import RemoteImage from '../../../../Base/RemoteImage';
 interface Props {

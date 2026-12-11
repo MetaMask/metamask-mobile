@@ -12,7 +12,6 @@ import {
   IconSize,
   SensitiveText,
   SensitiveTextLength,
-  Tag,
   Text,
   TextColor,
   TextVariant,
@@ -20,6 +19,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import DottedUnderline from '../../../DottedUnderline';
+import { MembershipMemberBadge } from '../../../shared/MembershipVipBadge';
 import TextShimmer from '../TextShimmer';
 import PendingSpinner from '../PendingSpinner/PendingSpinner';
 import { MoneyBalanceSummaryTestIds } from './MoneyBalanceSummary.testIds';
@@ -63,7 +63,7 @@ interface MoneyBalanceSummaryProps {
    */
   showTitle?: boolean;
   /**
-   * When true, shows a Premium tag next to the APY (funds in premium vault).
+   * When true, shows the Member badge next to the APY (funds in premium vault).
    */
   isPremium?: boolean;
   /**
@@ -161,9 +161,9 @@ const MoneyBalanceSummary = ({
               {strings('money.apy_currency_suffix')}
             </Text>
             {isPremium ? (
-              <Tag testID={MoneyBalanceSummaryTestIds.PREMIUM_TAG}>
-                {strings('money.apy_premium_tag')}
-              </Tag>
+              <MembershipMemberBadge
+                testID={MoneyBalanceSummaryTestIds.PREMIUM_TAG}
+              />
             ) : null}
           </Box>
         ) : null}

@@ -87,9 +87,11 @@ const paid = ({ resolve }: Result) => resolve(TX_HASH);
 const closed = ({ reject }: Result) =>
   reject(providerErrors.userRejectedRequest());
 const failed = ({ reject }: Result) => reject(new Error('Quote expired'));
-const withDeposit = () => updatePayDepositSession(ID, { deposit: PAY_DEPOSIT });
+const withDeposit = (ownsDeposit = true) =>
+  updatePayDepositSession(ID, { deposit: PAY_DEPOSIT, ownsDeposit });
 const { operationId } = PAY_DEPOSIT;
 const cancel = ['PredictFundingService:cancelDeposit', 'kalshi', operationId];
+const read = ['PredictFundingService:getDeposit', 'kalshi', operationId];
 const report = [
   'PredictFundingService:reportDepositTransfer',
   'kalshi',
@@ -177,7 +179,11 @@ describe('startPayDeposit', () => {
         }),
       };
     });
-    callMock.mockImplementation(async () => PAY_DEPOSIT);
+    callMock.mockImplementation(async (...[action]: [string, ...unknown[]]) =>
+      action === 'PredictFundingService:cancelDeposit'
+        ? { ...PAY_DEPOSIT, status: 'cancelled', next: null }
+        : PAY_DEPOSIT,
+    );
   });
 
   it('opens the screen, then adds a transfer of nothing to the Funding Wallet with an exact output', async () => {
@@ -234,7 +240,7 @@ describe('startPayDeposit', () => {
     expect(rejectMock.mock.invocationCallOrder[0]).toBeLessThan(
       addMock.mock.invocationCallOrder[1],
     );
-    expect(callMock.mock.calls).toStrictEqual([cancel]);
+    expect(callMock.mock.calls).toStrictEqual([read, cancel]);
     expect(listPayDepositSessions()).toMatchObject([
       { transactionId: SECOND_ID },
     ]);
@@ -365,14 +371,14 @@ describe('startPayDeposit', () => {
       expect(mockToast).not.toHaveBeenCalled();
     });
 
-    it('cancels a submitted transfer that does not pay the plan without showing pending', async () => {
+    it('does not cancel a submitted transfer that does not pay the plan', async () => {
       await start();
       withPlan();
 
       await settle([tx({ txParams: { from: FROM, data: '0x' } })], paid);
 
       expect(mockToast).not.toHaveBeenCalled();
-      expect(callMock.mock.calls).toStrictEqual([cancel]);
+      expect(callMock).not.toHaveBeenCalled();
     });
 
     it('shows pending on Relay source acceptance and does not repeat it at settlement', async () => {
@@ -611,7 +617,7 @@ describe('startPayDeposit', () => {
       await settle([parent, source, approve], closed);
 
       expect(mockToast).not.toHaveBeenCalled();
-      expect(callMock.mock.calls).toStrictEqual([cancel]);
+      expect(callMock.mock.calls).toStrictEqual([read, cancel]);
     });
 
     it('tracks a source hash learned at rejection after the wallet row is gone', async () => {
@@ -707,18 +713,23 @@ describe('startPayDeposit', () => {
   const failedTx = [tx({ status: TransactionStatus.failed, hash: undefined })];
   const relayed = makePayRouteTxs(PAY_DEPOSIT, { parent: { id: ID } });
   const untagged = [tx({ requestId: undefined })];
+  const withAdoptedPlan = () => {
+    withPlan();
+    updatePayDepositSession(ID, { ownsDeposit: false });
+  };
   it.each`
-    title                                                                          | press          | transactions   | outcome   | calls
-    ${'cancels the deposit when the submitted transfer does not pay the plan'}     | ${withPlan}    | ${unpaying}    | ${paid}   | ${[cancel]}
-    ${'cancels the deposit when the user closes the screen'}                       | ${withPlan}    | ${[]}          | ${closed} | ${[cancel]}
-    ${'cancels the deposit when the transfer fails before its route went out'}     | ${withPlan}    | ${failedTx}    | ${failed} | ${[cancel]}
-    ${'keeps the deposit when the transfer fails after its route went out'}        | ${withPlan}    | ${relayed}     | ${failed} | ${[]}
-    ${'keeps the deposit when the submitted transfer left the wallet'}             | ${withPlan}    | ${[]}          | ${paid}   | ${[]}
-    ${'cancels a deposit with no plan the transfer does not tag'}                  | ${withDeposit} | ${untagged}    | ${paid}   | ${[cancel]}
-    ${'cancels a deposit with no plan the tagged placeholder transfer never pays'} | ${withDeposit} | ${placeholder} | ${paid}   | ${[cancel]}
-    ${'reports a deposit with no plan the tagged transfer pays'}                   | ${withDeposit} | ${[tx()]}      | ${paid}   | ${[report]}
-    ${'cancels nothing when closed before Continue'}                               | ${jest.fn()}   | ${[]}          | ${closed} | ${[]}
-    ${'cancels nothing when submitted before Continue'}                            | ${jest.fn()}   | ${placeholder} | ${paid}   | ${[]}
+    title                                                                        | press              | transactions   | outcome   | calls
+    ${'keeps the deposit when the submitted transfer does not pay the plan'}     | ${withPlan}        | ${unpaying}    | ${paid}   | ${[]}
+    ${'cancels the deposit when the user closes the screen'}                     | ${withPlan}        | ${[]}          | ${closed} | ${[read, cancel]}
+    ${'keeps a deposit adopted from a conflict when the user closes the screen'} | ${withAdoptedPlan} | ${[]}          | ${closed} | ${[]}
+    ${'cancels the deposit when the transfer fails before its route went out'}   | ${withPlan}        | ${failedTx}    | ${failed} | ${[read, cancel]}
+    ${'keeps the deposit when the transfer fails after its route went out'}      | ${withPlan}        | ${relayed}     | ${failed} | ${[]}
+    ${'keeps the deposit when the submitted transfer left the wallet'}           | ${withPlan}        | ${[]}          | ${paid}   | ${[]}
+    ${'keeps a deposit with no plan when a submitted transfer lacks a tag'}      | ${withDeposit}     | ${untagged}    | ${paid}   | ${[]}
+    ${'keeps a deposit with no plan when a tagged placeholder was submitted'}    | ${withDeposit}     | ${placeholder} | ${paid}   | ${[]}
+    ${'reports a deposit with no plan the tagged transfer pays'}                 | ${withDeposit}     | ${[tx()]}      | ${paid}   | ${[report]}
+    ${'cancels nothing when closed before Continue'}                             | ${jest.fn()}       | ${[]}          | ${closed} | ${[]}
+    ${'cancels nothing when submitted before Continue'}                          | ${jest.fn()}       | ${placeholder} | ${paid}   | ${[]}
   `('$title', async ({ press, transactions, outcome, calls }) => {
     await start();
     press();

@@ -10592,7 +10592,6 @@
     "your_balance": "Bakiyeniz",
     "apy_label": "%{{percentage}} Yıllık Bileşik Getiri",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Premium APY'ye yükseltiliyor",
     "apy_downgrading_pill": "Standart APY'ye yükseltiliyor",
     "balance_unavailable": "Bakiye kullanılamıyor",
