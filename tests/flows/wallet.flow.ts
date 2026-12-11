@@ -149,11 +149,6 @@ const completeUnlockedWalletHome = async (
 };
 
 /**
- * Opens the account list when nested navigation (e.g. AddressList / AccountDetails)
- * may have hidden the tab bar or wallet chrome. Backs out until wallet home or
- * the list is reachable, then taps the identicon if needed.
- */
-/**
  * Navigate to TokensFullView via the homepage Tokens section header so the
  * network filter control bar becomes accessible.
  */
@@ -191,6 +186,11 @@ export const openNetworkManagerFromHomepage = async (): Promise<void> => {
   await NetworkManager.waitForNetworkManagerToLoad();
 };
 
+/**
+ * Opens the account list when nested navigation (e.g. AddressList / AccountDetails)
+ * may have hidden the tab bar or wallet chrome. Backs out until wallet home or
+ * the list is reachable, then taps the identicon if needed.
+ */
 export const ensureAccountListOpenPlaywright = async (
   timeout: number = resolveE2EWaitTimeoutMs(30_000),
 ): Promise<void> => {
