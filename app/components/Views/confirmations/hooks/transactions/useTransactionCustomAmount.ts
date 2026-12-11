@@ -192,6 +192,7 @@ export function useTransactionCustomAmount({
   const payTokenAsset = decodePaymentTokenAssetId(payToken);
 
   const applyMoneyAccountAtomic = useMoneyAccountDepositAtomic({
+    isNonEvmSource: Boolean(payToken) && !payTokenAsset,
     payTokenAsset,
     transactionMeta,
   });

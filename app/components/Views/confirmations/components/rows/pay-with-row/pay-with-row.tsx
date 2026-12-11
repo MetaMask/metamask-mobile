@@ -31,6 +31,7 @@ import {
 import { useStyles } from '../../../../../hooks/useStyles';
 import styleSheet from './pay-with-row.styles';
 import { BigNumber } from 'bignumber.js';
+import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { hasTransactionType } from '@metamask/transaction-controller';
@@ -63,7 +64,6 @@ import { getPerpsBalanceProvider } from '../../../utils/perps-balance-asset';
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
 import { PerpsProviderAvatar } from '../perps-select-row';
 import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
-import { isMoneyAccountFunding } from '../../../utils/transaction-pay';
 import { parseCaipAssetType } from '@metamask/utils';
 
 interface PayWithRouteParams {
@@ -89,16 +89,8 @@ function PayWithRowComponent({
     return null;
   }
 
-  // Explicit selection via controller — always honor it. A Money Account
-  // deposit funded from Solana keeps the override for its second leg but shows
-  // the Solana source.
-  if (
-    isMoneyAccountFunding({
-      paymentOverride,
-      payToken,
-      transactionMeta,
-    })
-  ) {
+  // Explicit selection via controller — always honor it.
+  if (paymentOverride === PaymentOverride.MoneyAccount) {
     return <PayWithRowMoneyAccount />;
   }
 
