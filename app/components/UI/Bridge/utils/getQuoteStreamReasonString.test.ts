@@ -24,6 +24,8 @@ const REASON_TO_LOCALE_KEY = {
     'bridge.quote_stream_complete_rwa_native_token_unsupported',
   [QuoteStreamCompleteReason.RWA_MARKET_UNAVAILABLE]:
     'bridge.quote_stream_complete_rwa_market_unavailable',
+  [QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION]:
+    'bridge.quote_stream_complete_retry',
 } as const satisfies Record<QuoteStreamCompleteReason, string>;
 
 describe('getQuoteStreamReasonString', () => {

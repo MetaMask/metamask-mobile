@@ -333,6 +333,7 @@ describe('BridgeController Init', () => {
         .calls[0][0] as unknown as Record<string, () => boolean>;
       expect(options.getShouldFetchFirstQuoteImmediately()).toBe(true);
       expect(options.getShouldYieldAfterFirstQuote()).toBe(false);
+      expect(options.getShouldWriteQuoteBeforeFees()).toBe(false);
     });
 
     it('handles trackMetaMetricsFn with no properties', () => {

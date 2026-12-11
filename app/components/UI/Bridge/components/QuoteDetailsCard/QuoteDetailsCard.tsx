@@ -61,6 +61,8 @@ import { usePriceImpactViewData } from '../../hooks/usePriceImpactViewData';
 import formatFiat from '../../../../../util/formatFiat';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';
+import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
+import { useIsNetworkFeePending } from '../../hooks/useIsNetworkFeeUnavailable';
 if (
   Platform.OS === 'android' &&
   UIManager.setLayoutAnimationEnabledExperimental
@@ -145,6 +147,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
     });
   };
 
+  const isNetworkFeePending = useIsNetworkFeePending(activeQuote);
   const isGasless = isGaslessQuote(activeQuote?.quote);
   const { isHighFee, tooltipContent: networkFeeTooltipContent } =
     getNetworkFeeTooltipData(
@@ -297,16 +300,24 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
                       : undefined
                   }
                 >
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    color={
-                      isHighFee
-                        ? TextColor.WarningDefault
-                        : TextColor.TextDefault
-                    }
-                  >
-                    {formattedQuoteData?.networkFee}
-                  </Text>
+                  {isNetworkFeePending ? (
+                    <Skeleton
+                      width={60}
+                      height={20}
+                      testID={BridgeViewSelectorsIDs.NETWORK_FEE_SKELETON}
+                    />
+                  ) : (
+                    <Text
+                      variant={TextVariant.BodyMd}
+                      color={
+                        isHighFee
+                          ? TextColor.WarningDefault
+                          : TextColor.TextDefault
+                      }
+                    >
+                      {formattedQuoteData?.networkFee}
+                    </Text>
+                  )}
                   {networkFeeAsset ? (
                     <Box
                       flexDirection={BoxFlexDirection.Row}
