@@ -36,6 +36,10 @@ describe('statBarFormat', () => {
     it('drops the decimal from whole-number taxes', () => {
       expect(formatTaxPair(0, 2.5)).toBe('0% / 2.5%');
     });
+
+    it('shows a tax too small to round as <0.1% so it never reads as fee-free', () => {
+      expect(formatTaxPair(0.04, 0.05)).toBe('<0.1% / 0.1%');
+    });
   });
 
   describe('in German', () => {
@@ -52,6 +56,7 @@ describe('statBarFormat', () => {
     it('puts a space before the percent sign', () => {
       expect(formatPercent(18.42, 1)).toBe('18,4 %');
       expect(formatTaxPair(0, 2.5)).toBe('0 % / 2,5 %');
+      expect(formatTaxPair(0.04, 0)).toBe('<0,1 % / 0 %');
     });
   });
 

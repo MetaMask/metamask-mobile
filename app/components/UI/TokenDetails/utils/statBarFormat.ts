@@ -109,15 +109,23 @@ export const formatPercent = (
   });
 };
 
+const FEE_FORMAT: Intl.NumberFormatOptions = {
+  style: 'percent',
+  maximumFractionDigits: 1,
+};
+
 /**
  * Trims a fee to the shortest honest form: whole percentages lose the decimal
- * so a fee-free token reads `0%` rather than `0.0%`.
+ * so a fee-free token reads `0%` rather than `0.0%`. A fee too small to show
+ * reads `<0.1%`, since `0%` would claim there is none.
  */
-const formatFee = (value: number): string =>
-  getFormatters().formatNumber(value / 100, {
-    style: 'percent',
-    maximumFractionDigits: 1,
-  });
+const formatFee = (value: number): string => {
+  const { formatNumber } = getFormatters();
+  if (value > 0 && value < 0.05) {
+    return `<${formatNumber(0.001, FEE_FORMAT)}`;
+  }
+  return formatNumber(value / 100, FEE_FORMAT);
+};
 
 /**
  * Buy and sell tax as one cell.

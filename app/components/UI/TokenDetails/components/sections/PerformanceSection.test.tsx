@@ -87,6 +87,30 @@ describe('PerformanceSection', () => {
         getByTestId('token-details-overview-tab-performance-value-5m'),
       ).toHaveTextContent('+12,3 Mio. %');
     });
+
+    it('puts the sign before a leading percent sign, like the smaller cells', () => {
+      I18n.locale = 'tr';
+
+      const { getByTestId } = render(
+        <PerformanceSection
+          performance={performance({
+            fiveMinute: 12345678.9,
+            oneHour: -12345678.9,
+            fourHour: 5.25,
+          })}
+        />,
+      );
+
+      expect(
+        getByTestId('token-details-overview-tab-performance-value-5m'),
+      ).toHaveTextContent('+%12,3 Mn');
+      expect(
+        getByTestId('token-details-overview-tab-performance-value-1h'),
+      ).toHaveTextContent('-%12,3 Mn');
+      expect(
+        getByTestId('token-details-overview-tab-performance-value-4h'),
+      ).toHaveTextContent('+%5,25');
+    });
   });
 
   it('keeps values just below the compact threshold in decimal form', () => {
