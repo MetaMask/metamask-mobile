@@ -54,7 +54,6 @@ import {
   TextColor as TextColorLegacy,
 } from '../../../../../component-library/components/Texts/Text';
 import KeyValueRow from '../../../../../component-library/components-temp/KeyValueRow';
-import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { PriceImpactModalType } from '../PriceImpactModal/constants';
 import { formatPriceImpact } from '../../utils/formatPriceImpact';
 import TooltipLabel from '../TooltipLabel';
@@ -73,7 +72,6 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
   hasInsufficientBalance,
   location,
   networkFeeAsset,
-  isNetworkFeeLoading,
 }) => {
   const tw = useTailwind();
   const theme = useTheme();
@@ -243,17 +241,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
             </Box>
           </TouchableOpacity>
         </Box>
-        {isNetworkFeeLoading ? (
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            justifyContent={BoxJustifyContent.Between}
-            alignItems={BoxAlignItems.Center}
-            testID="quote-details-network-fee-skeleton"
-          >
-            <Skeleton width="28%" height={18} />
-            <Skeleton width="24%" height={18} />
-          </Box>
-        ) : shouldShowGasSponsored ? (
+        {shouldShowGasSponsored ? (
           <KeyValueRow
             field={{
               label: (

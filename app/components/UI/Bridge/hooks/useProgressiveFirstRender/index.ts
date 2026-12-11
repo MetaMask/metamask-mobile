@@ -14,11 +14,11 @@ const selectIsProgressiveFirstRenderTreatment = (state: RootState): boolean =>
 /**
  * In the progressive first render treatment, returns true from the commit
  * where the first usable quote of a fetch appears until the next frame, so
- * the gas/balance checks, network fee and confirm button mount after the
- * quote paints.
+ * the gas/balance checks, rebate and confirm button mount after the quote
+ * paints.
  *
  * @param hasUsableQuote - Whether a quote for the current pair is available.
- * @returns Whether the checks, network fee and confirm button are deferred.
+ * @returns Whether the checks, rebate and confirm button are deferred.
  */
 export const useProgressiveFirstRender = (hasUsableQuote: boolean): boolean => {
   const isTreatment = useSelector(selectIsProgressiveFirstRenderTreatment);
