@@ -11,17 +11,26 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 
-import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  KALSHI_KYC_PROBE_NOT_NOW,
+  renderPredictNext,
+} from '../../../../../../tests/component-view/renderers/predictNext';
+import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import { strings } from '../../../../../../locales/i18n';
 import {
   composePredictNextFundingService,
   configurePredictNextCatalog,
+  makePredictNextSummary,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../../contracts/v1/fixtures/kalshiVenueCatalog';
 import type { PredictFundingService } from '../../services/PredictFundingService';
+import { PredictNextRoutes } from '../../navigation/routes';
+import { KalshiOnboardingTestIds } from '../../../KYC/Kalshi/KalshiOnboarding.testIds';
 import { PredictAmountEntryTestIds } from '../../components/PredictAmountEntry';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictWithdrawFlowTestIds } from './internal/PredictWithdrawFlow.testIds';
@@ -39,6 +48,10 @@ const FRESH_PREVIEW_ID = 'e7f8a9b0-2222-4333-8444-555566667777';
 const PREVIEW_URL = /\/withdrawals\/preview$/u;
 const COMMIT_URL = /\/withdrawals\/([^/]+)\/commit$/u;
 const OBSERVE_URL = /\/withdrawals\/[0-9a-f-]{36}$/u;
+
+/** Slow cellular doubles the first receipt-poll step, so the terminal status
+ * lands after the production 4s budget; this is the async boundary. */
+const SLOW_CELLULAR_SETTLE_TIMEOUT_MS = 6_000;
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
 
@@ -61,6 +74,16 @@ const previewOf = (overrides: Record<string, unknown> = {}) => ({
   expiresAt: new Date(Date.now() + 30_000).toISOString(),
   ...overrides,
 });
+
+const registeredPreviewOf = (overrides: Record<string, unknown> = {}) =>
+  previewOf({
+    destination: {
+      address: DESTINATION_ADDRESS,
+      network: 'base',
+      source: 'registered',
+    },
+    ...overrides,
+  });
 
 const receiptOf = (overrides: Record<string, unknown> = {}) => ({
   operationId: 'd4e5f6a7-1111-4222-8333-444455556666',
@@ -149,9 +172,20 @@ const commitPreviewIds = (): string[] =>
     .filter((match): match is RegExpExecArray => match !== null)
     .map((match) => match[1]);
 
+/** Every other read: Home's Feeds read empty, the rest undefined. */
+const answerOtherReads = async (action: string, feedId: string) => {
+  if (action === 'PredictMarketDataService:getFeed') {
+    return { venueId: 'kalshi', id: feedId, title: '', events: [] };
+  }
+  if (action === 'PredictPortfolioService:getPortfolioSummary') {
+    return makePredictNextSummary();
+  }
+  return undefined;
+};
+
 /** Home's Balance read, which is what the screen validates against. */
 const stubBalance = (available = '12.34') =>
-  mockPredictNextMessenger((action: string) => {
+  mockPredictNextMessenger((action: string, _venueId: never, feedId: never) => {
     if (action === 'PredictPortfolioService:getBalance') {
       return Promise.resolve({
         venueId: 'kalshi',
@@ -159,10 +193,7 @@ const stubBalance = (available = '12.34') =>
         available,
       });
     }
-    if (action === 'PredictPortfolioService:invalidateQueries') {
-      return Promise.resolve(undefined);
-    }
-    return Promise.resolve(undefined);
+    return answerOtherReads(action, feedId);
   });
 
 const openWithdrawFlow = async () => {
@@ -375,12 +406,43 @@ describe('PredictWithdrawFlow', () => {
     expect(
       screen.queryByTestId(PredictAmountEntryTestIds.DISPLAY),
     ).not.toBeOnTheScreen();
-    fireEvent.press(
-      screen.getByTestId(PredictWithdrawFlowTestIds.CONFIRM_BACK),
-    );
+  });
+
+  it('shows the registered destination notice without the sandbox notice', async () => {
+    stubWithdrawals({ preview: () => ({ body: registeredPreviewOf() }) });
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+
     expect(
-      screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE),
+      await screen.findByTestId(PredictWithdrawFlowTestIds.DESTINATION),
+    ).toHaveTextContent(DESTINATION_ADDRESS);
+    expect(
+      screen.getByTestId(
+        PredictWithdrawFlowTestIds.REGISTERED_DESTINATION_NOTICE,
+      ),
     ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictWithdrawFlowTestIds.SANDBOX_NOTICE),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the sandbox notice for the configured_demo destination', async () => {
+    stubWithdrawals();
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+
+    expect(
+      await screen.findByTestId(PredictWithdrawFlowTestIds.SANDBOX_NOTICE),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        PredictWithdrawFlowTestIds.REGISTERED_DESTINATION_NOTICE,
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('masks the available balance, confirmed amount, and destination in privacy mode', async () => {
@@ -421,12 +483,14 @@ describe('PredictWithdrawFlow', () => {
   });
 
   it('distinguishes an unreadable balance from a zero balance', async () => {
-    mockPredictNextMessenger((action: string) => {
-      if (action === 'PredictPortfolioService:getBalance') {
-        return Promise.reject(new Error('unreachable'));
-      }
-      return Promise.resolve(undefined);
-    });
+    mockPredictNextMessenger(
+      (action: string, _venueId: never, feedId: never) => {
+        if (action === 'PredictPortfolioService:getBalance') {
+          return Promise.reject(new Error('unreachable'));
+        }
+        return answerOtherReads(action, feedId);
+      },
+    );
 
     renderWithdrawFlow();
     await openWithdrawFlow();
@@ -486,15 +550,14 @@ describe('PredictWithdrawFlow', () => {
     // The screen hands its tier to the polling hook, which reads the receipt
     // back. The step length is a hook-level concern
     // (`useWithdrawReceipt.test.ts`); here the tier must simply not stop
-    // observation short of a terminal status. Slow cellular doubles the first
-    // step, so wait past the production 4s.
+    // observation short of a terminal status.
     expect(
       await screen.findByTestId(
         PredictWithdrawFlowTestIds.status('settled'),
         {},
         // The settled status arrives through the deposit polling backoff,
         // which can outlast the 5s default on a loaded CV shard.
-        { timeout: 6_000 },
+        { timeout: SLOW_CELLULAR_SETTLE_TIMEOUT_MS },
       ),
     ).toBeOnTheScreen();
     expect(
@@ -505,7 +568,7 @@ describe('PredictWithdrawFlow', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('explains a step-up verification rejection and invalidates nothing', async () => {
+  it('hands a step-up verification rejection to KYC and returns home', async () => {
     stubWithdrawals({
       commit: () => ({
         status: 201,
@@ -524,19 +587,123 @@ describe('PredictWithdrawFlow', () => {
     await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM);
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONFIRM));
 
-    expect(
-      await screen.findByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveTextContent('Verification required');
-    expect(
-      screen.getByTestId(PredictWithdrawFlowTestIds.STATUS_REJECTION),
-    ).toHaveProp('accessibilityRole', 'header');
-    expect(
-      screen.getByText(
-        strings(
-          'predict_next.withdraw.rejection.step_up_verification_required_body',
+    const stepUpProbe = getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP);
+    await waitFor(() =>
+      expect(screen.getByTestId(stepUpProbe)).toBeOnTheScreen(),
+    );
+    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+
+    const kycProbe = getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING);
+    await waitFor(() => expect(screen.getByTestId(kycProbe)).toBeOnTheScreen());
+    fireEvent.press(screen.getByTestId(KALSHI_KYC_PROBE_NOT_NOW));
+
+    // Back from KYC reveals Home above nothing: the refused Withdraw left the
+    // stack with the step-up page, so Not now cannot land on it again.
+    await waitFor(() => {
+      expect(screen.queryByTestId(kycProbe)).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
         ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictWithdrawFlowTestIds.SCREEN),
+      ).not.toBeOnTheScreen();
+      expect(screen.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
+    });
+  });
+
+  it('opens the step-up page when the preview is refused', async () => {
+    stubWithdrawals({
+      preview: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
+        ),
+      ).toBeOnTheScreen(),
+    );
+  });
+
+  it('keeps an unknown commit outcome when the recovery read also fails', async () => {
+    stubWithdrawals({
+      commit: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+      observe: () => {
+        throw new TypeError('Still offline');
+      },
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+    fireEvent.press(
+      await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+    );
+
+    // The Commit refused with a step-up, but the reply proves nothing about
+    // the Venue, and the read that would prove it failed: the withdrawal may
+    // have been placed, so its status stays on screen instead of a handoff.
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
       ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps an unknown commit outcome when the recovery read is refused', async () => {
+    stubWithdrawals({
+      // The reply never arrives, so the app must read back what happened.
+      commit: () => {
+        throw new TypeError('Connection lost after submission');
+      },
+      // That read is itself refused with a step-up, which says nothing about
+      // the Venue: the withdrawal may still have been placed.
+      observe: () => ({
+        status: 403,
+        body: { code: 'step_up_verification_required' },
+      }),
+    });
+
+    renderWithdrawFlow();
+    await openWithdrawFlow();
+    typeAmount('5.00');
+    fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+    fireEvent.press(
+      await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      screen.getByTestId(PredictWithdrawFlowTestIds.RETRY),
     ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(PredictNextRoutes.KALSHI_STEP_UP),
+      ),
+    ).not.toBeOnTheScreen();
   });
 
   it('explains an insufficient balance rejection', async () => {
@@ -773,9 +940,11 @@ describe('PredictWithdrawFlow', () => {
       await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
     );
 
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(screen.getByTestId(PredictWithdrawFlowTestIds.BACK)).toBeDisabled();
     const backListener = hardwareBack.mock.calls
       .filter(([event]) => event === 'hardwareBackPress')
@@ -795,9 +964,11 @@ describe('PredictWithdrawFlow', () => {
     ).not.toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.RETRY));
 
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(commitPreviewIds()).toEqual([PREVIEW_ID]);
     expect(previewBodies()).toEqual([{ amount: '5.00' }]);
   });
@@ -1023,9 +1194,11 @@ describe('PredictWithdrawFlow', () => {
     fireEvent.press(
       await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
     );
-    expect(
-      await screen.findByText(strings('predict_next.withdraw.outcome_unknown')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('predict_next.withdraw.outcome_unknown')),
+      ).toBeOnTheScreen(),
+    );
     expect(observe).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.RETRY));
     expect(
@@ -1071,5 +1244,169 @@ describe('PredictWithdrawFlow', () => {
     expect(
       screen.queryByTestId(PredictHomeTestIds.WITHDRAW),
     ).not.toBeOnTheScreen();
+  });
+  describe('analytics', () => {
+    const eventsNamed = (
+      trackEvent: jest.SpyInstance,
+      name: string,
+    ): Record<string, unknown>[] =>
+      trackEvent.mock.calls
+        .map(([event]) => event as { name: string; properties: object })
+        .filter((event) => event.name === name)
+        .map((event) => event.properties as Record<string, unknown>);
+    const withdrawEvents = (trackEvent: jest.SpyInstance) =>
+      eventsNamed(trackEvent, MetaMetricsEvents.PREDICT_WITHDRAW.category);
+
+    it('sends each step and the processing result, with no destination or ID', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubWithdrawals({
+        commit: () => ({
+          status: 201,
+          body: receiptOf({ needsManualReview: true }),
+        }),
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+      );
+      await screen.findByTestId(
+        PredictWithdrawFlowTestIds.status('processing'),
+      );
+
+      const events = withdrawEvents(trackEvent);
+      expect(events.map((event) => event.status)).toEqual([
+        'initiated',
+        'preview_requested',
+        'preview_viewed',
+        'submitted',
+        'processing',
+      ]);
+      expect(events[4]).toEqual(
+        expect.objectContaining({
+          amount_usd: 5,
+          withdraw_mode: 'fixed',
+          destination_network: 'base',
+          needs_manual_review: true,
+          venue: 'kalshi',
+        }),
+      );
+      const sent = JSON.stringify(trackEvent.mock.calls).toLowerCase();
+      for (const identifier of [
+        DESTINATION_ADDRESS,
+        PREVIEW_ID,
+        'd4e5f6a7-1111-4222-8333-444455556666',
+      ]) {
+        expect(sent).not.toContain(identifier.toLowerCase());
+      }
+    });
+
+    it('sends submit_result_unknown when the commit reply is lost, then the result', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubWithdrawals({
+        commit: () => {
+          throw new TypeError('Connection lost after submission');
+        },
+        observe: () => ({ body: receiptOf({ status: 'returned' }) }),
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+      );
+
+      await waitFor(() =>
+        expect(withdrawEvents(trackEvent).map((event) => event.status)).toEqual(
+          expect.arrayContaining(['submitted', 'returned']),
+        ),
+      );
+    });
+
+    it('sends preview_back and a preview_failed reason', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      let calls = 0;
+      stubWithdrawals({
+        preview: () => {
+          calls += 1;
+          return calls === 1
+            ? { body: previewOf() }
+            : { status: 503, body: { code: 'venue_unavailable' } };
+        },
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM_BACK),
+      );
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONTINUE),
+      );
+
+      await waitFor(() =>
+        expect(withdrawEvents(trackEvent)).toContainEqual(
+          expect.objectContaining({
+            status: 'preview_failed',
+            failure_reason: 'venue_unavailable',
+          }),
+        ),
+      );
+      expect(withdrawEvents(trackEvent).map((event) => event.status)).toContain(
+        'preview_back',
+      );
+    });
+
+    it('does not send settled, which no withdrawal reaches yet', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      stubWithdrawals({
+        commit: () => ({
+          status: 201,
+          body: receiptOf({ status: 'settled', withdrawnAmount: '5.00' }),
+        }),
+      });
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+      fireEvent.press(screen.getByTestId(PredictWithdrawFlowTestIds.CONTINUE));
+      fireEvent.press(
+        await screen.findByTestId(PredictWithdrawFlowTestIds.CONFIRM),
+      );
+      await screen.findByTestId(PredictWithdrawFlowTestIds.STATUS_AMOUNT);
+
+      expect(
+        withdrawEvents(trackEvent).map((event) => event.status),
+      ).not.toContain('settled');
+    });
+
+    it('sends Predict Balance Viewed once when the balance loads', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+
+      renderWithdrawFlow();
+      await openWithdrawFlow();
+      typeAmount('5.00');
+
+      await waitFor(() =>
+        expect(
+          eventsNamed(
+            trackEvent,
+            MetaMetricsEvents.PREDICT_BALANCE_VIEWED.category,
+          ),
+        ).toEqual([
+          expect.objectContaining({
+            balance_usd: 12.34,
+            has_open_positions: false,
+          }),
+        ]),
+      );
+    });
   });
 });

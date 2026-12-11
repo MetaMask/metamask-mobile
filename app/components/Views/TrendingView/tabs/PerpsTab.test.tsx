@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, RefreshControl } from 'react-native';
+import { Modal } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import type { TabProps } from '../hooks/useExploreRefresh';
@@ -48,6 +48,7 @@ jest.mock('../../../UI/Perps/components/PerpsMarketList', () => {
       onMarketPress,
       contentContainerStyle,
       refreshControl,
+      scrollProps,
       emptyComponent,
     }: {
       testID?: string;
@@ -57,6 +58,7 @@ jest.mock('../../../UI/Perps/components/PerpsMarketList', () => {
       onMarketPress: (market: { symbol: string }) => void;
       contentContainerStyle?: unknown;
       refreshControl?: React.ReactElement;
+      scrollProps?: Record<string, unknown>;
       emptyComponent?: React.ReactElement;
     }) =>
       MockReact.createElement(
@@ -65,6 +67,8 @@ jest.mock('../../../UI/Perps/components/PerpsMarketList', () => {
           testID,
           accessibilityLabel: `market-count-${m.length}`,
           style: contentContainerStyle,
+          ...scrollProps,
+          refreshControl,
         },
         refreshControl,
         ListHeaderComponent,
@@ -236,6 +240,7 @@ import {
   PerpsConnectionContext,
   type PerpsConnectionContextValue,
 } from '../../../UI/Perps/providers/PerpsConnectionProvider';
+import { ExploreActiveTabProvider } from '../ExploreActiveTabContext';
 import PerpsTab from './PerpsTab';
 
 const defaultTabProps: TabProps = {
@@ -247,7 +252,9 @@ const defaultTabProps: TabProps = {
 const renderPerpsTab = (props = defaultTabProps) =>
   render(
     <NavigationContainer>
-      <PerpsTab {...props} />
+      <ExploreActiveTabProvider activeTab="Perps">
+        <PerpsTab {...props} />
+      </ExploreActiveTabProvider>
     </NavigationContainer>,
   );
 
@@ -465,7 +472,9 @@ describe('PerpsTab', () => {
     });
     rerender(
       <NavigationContainer>
-        <PerpsTab {...defaultTabProps} />
+        <ExploreActiveTabProvider activeTab="Perps">
+          <PerpsTab {...defaultTabProps} />
+        </ExploreActiveTabProvider>
       </NavigationContainer>,
     );
 
@@ -475,14 +484,25 @@ describe('PerpsTab', () => {
     expect(getByTestId('perps-tab-filters')).toBeOnTheScreen();
   });
 
-  it('signals the shared refresh when pulled', () => {
+  it('signals the shared refresh when pulled', async () => {
     const onRefresh = jest.fn();
-    const { UNSAFE_getByType } = renderPerpsTab({
+    const { getByTestId } = renderPerpsTab({
       ...defaultTabProps,
       onRefresh,
     });
 
-    UNSAFE_getByType(RefreshControl).props.onRefresh();
+    const list = getByTestId('perps-tab-market-list');
+    const refreshControl = list.props.refreshControl;
+    await act(async () => {
+      if (refreshControl && refreshControl.props.enabled !== false) {
+        refreshControl.props.onRefresh();
+      } else {
+        list.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
+    });
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });

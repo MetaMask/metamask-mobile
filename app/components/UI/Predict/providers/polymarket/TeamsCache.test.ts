@@ -1,5 +1,7 @@
 import { TEST_HEX_COLORS } from '../../testUtils/mockColors';
+import Logger from '../../../../../util/Logger';
 import type { PredictSportsLeague } from '../../types';
+import { resetPolymarketEdgeBlockedForTesting } from './edgeBlock';
 import { TeamsCache } from './TeamsCache';
 import { PolymarketApiTeam } from './types';
 
@@ -55,8 +57,14 @@ const mockNflTeams: PolymarketApiTeam[] = [
 describe('TeamsCache', () => {
   beforeEach(() => {
     TeamsCache.resetInstance();
+    resetPolymarketEdgeBlockedForTesting();
     mockFetch.mockReset();
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
+    jest.restoreAllMocks();
   });
 
   describe('singleton pattern', () => {
@@ -182,6 +190,22 @@ describe('TeamsCache', () => {
       await cache.ensureLeagueLoaded('nfl');
 
       expect(cache.isLeagueLoaded('nfl')).toBe(false);
+    });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 451,
+      });
+      const cache = TeamsCache.getInstance();
+
+      await cache.ensureLeagueLoaded('nfl');
+
+      expect(cache.isLeagueLoaded('nfl')).toBe(false);
+      expect(loggerErrorSpy).not.toHaveBeenCalled();
     });
 
     it('handles invalid API response format', async () => {

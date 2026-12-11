@@ -1,10 +1,4 @@
-import {
-  formatUsdcAmount,
-  parseBaseUnits,
-  parseInsuredValue,
-  parseTimestamp,
-  parseUsdcAmount,
-} from './format';
+import { formatUsdcAmount, parseBaseUnits, parseUsdcAmount } from './format';
 
 describe('parseBaseUnits', () => {
   it.each([
@@ -66,56 +60,5 @@ describe('formatUsdcAmount', () => {
 
   it('returns zero for malformed input', () => {
     expect(formatUsdcAmount('12.5')).toBe('0.00');
-  });
-});
-
-describe('parseInsuredValue', () => {
-  it.each([
-    ['37', 37],
-    ['$45.00', 45],
-    [' $ 1,200.50 ', 1200.5],
-    ['.50', 0.5],
-    ['1,200', 1200],
-    [37, 37],
-    [0, 0],
-  ])('parses %p as %p', (raw, expected) => {
-    const result = parseInsuredValue(raw);
-
-    expect(result).toBe(expected);
-  });
-
-  it.each([
-    undefined,
-    null,
-    'n/a',
-    Number.NaN,
-    -5,
-    '-5',
-    '$-5',
-    '1e3',
-    '12.34.56',
-    '1,20',
-    'value 50',
-    {},
-  ])('returns undefined for %p', (raw) => {
-    const result = parseInsuredValue(raw);
-
-    expect(result).toBeUndefined();
-  });
-});
-
-describe('parseTimestamp', () => {
-  it('reads ISO dates in milliseconds', () => {
-    const timestamp = '2026-09-01T10:00:00.000Z';
-
-    const result = parseTimestamp(timestamp);
-
-    expect(result).toBe(Date.UTC(2026, 8, 1, 10));
-  });
-
-  it.each([undefined, null, 'not a date'])('rejects %p', (value) => {
-    const result = parseTimestamp(value);
-
-    expect(result).toBeUndefined();
   });
 });

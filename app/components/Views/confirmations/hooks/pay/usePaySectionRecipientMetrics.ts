@@ -3,7 +3,11 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { PayWithSectionId } from '../../components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet.types';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+} from '../../constants/confirmations';
 import { isTransactionPayWithdraw } from '../../utils/transaction';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
@@ -12,9 +16,9 @@ import { useSectionTracking } from './useSectionTracking';
 export type { SectionTrackingResult as PaySectionRecipientMetrics } from './useSectionTracking';
 
 const RECIPIENT_SUB_ACCOUNT_TYPES = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsLighterDeposit,
+  ...PERPS_DEPOSIT_TYPES,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
 ] as const;
 
 export function usePaySectionRecipientMetrics(
@@ -83,10 +87,8 @@ function getRecipientSectionId(
 
   if (
     hasTransactionType(transactionMeta, [
-      TransactionType.perpsDeposit,
-      TransactionType.perpsLighterDeposit,
-      TransactionType.perpsDepositAndOrder,
-      TransactionType.perpsLighterDepositAndOrder,
+      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_DEPOSIT_AND_ORDER_TYPES,
     ])
   ) {
     return 'perps';
@@ -96,6 +98,7 @@ function getRecipientSectionId(
     hasTransactionType(transactionMeta, [
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
     ])
   ) {
     return 'predict';

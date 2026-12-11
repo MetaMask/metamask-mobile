@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { apiClient } from '../../../../core/apiClient';
-import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectMoneyCardActivityCashbackMultisendContracts } from '../selectors/featureFlags';
 import { parseAccountsApiActivity } from '../utils/accountsApi';
 import {
@@ -37,6 +38,10 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: jest.fn(),
+}));
+
 jest.mock('../../../../core/apiClient', () => ({
   apiClient: {
     accounts: {
@@ -46,8 +51,8 @@ jest.mock('../../../../core/apiClient', () => ({
   },
 }));
 
-jest.mock('../../../../selectors/moneyAccountController', () => ({
-  selectPrimaryMoneyAccount: jest.fn(),
+jest.mock('../../../../selectors/moneyAccountLifecycleController', () => ({
+  selectMoneyAccountDisplayAddress: jest.fn(),
 }));
 jest.mock('../../../../util/trace', () => ({
   annotateTrace: jest.fn(),
@@ -72,6 +77,7 @@ jest.mock('../utils/accountsApi', () => ({
 }));
 
 const mockUseSelector = jest.mocked(useSelector);
+const mockUseIsFocused = jest.mocked(useIsFocused);
 const mockUseInfiniteQuery = jest.mocked(useInfiniteQuery);
 const mockUseMoneyActivityValuations = jest.mocked(useMoneyActivityValuations);
 const mockGetQueryOptions = jest.mocked(
@@ -118,8 +124,8 @@ function setupSelectors(
   // Distinguish "not provided" (default account) from an explicit `undefined`.
   const account = 'account' in opts ? opts.account : { address: ADDR_A };
   mockUseSelector.mockImplementation((selector) => {
-    if (selector === selectPrimaryMoneyAccount) {
-      return account;
+    if (selector === selectMoneyAccountDisplayAddress) {
+      return account?.address;
     }
     if (selector === selectMoneyCardActivityCashbackMultisendContracts) {
       return CASHBACK_MULTISEND_CONTRACTS;
@@ -146,6 +152,7 @@ function mockQueryResult(
 beforeEach(() => {
   jest.clearAllMocks();
   setupSelectors();
+  mockUseIsFocused.mockReturnValue(true);
   mockGetQueryOptions.mockReturnValue(
     QUERY_OPTIONS_MOCK as unknown as ReturnType<typeof mockGetQueryOptions>,
   );
@@ -179,6 +186,18 @@ describe('useMoneyAccountApiActivity', () => {
         staleTime: 5 * MINUTE,
         retry: false,
       }),
+    );
+  });
+
+  it('composes query options from the MFA address when the display address is the MFA account', () => {
+    const mfaAddress = '0x0000000000000000000000000000000000000002';
+    setupSelectors({ account: { address: mfaAddress } });
+
+    renderHook(() => useMoneyAccountApiActivity());
+
+    expect(mockGetQueryOptions).toHaveBeenCalledWith(
+      mfaAddress,
+      expect.anything(),
     );
   });
 
@@ -578,6 +597,38 @@ describe('useMoneyAccountApiActivity', () => {
         QUERY_OPTIONS_MOCK.queryKey,
         expect.any(Function),
       );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('pauses polling while the screen is not focused and resumes on focus', async () => {
+    jest.useFakeTimers();
+    mockUseIsFocused.mockReturnValue(false);
+    mockQueryResult({
+      data: { pages: [PAGE_MOCK], pageParams: [undefined] },
+    });
+    mockFetchV1AccountTransactions.mockResolvedValue(PAGE_MOCK);
+
+    try {
+      const { rerender } = renderHook(() =>
+        useMoneyAccountApiActivity({ refetchIntervalMs: 30_000 }),
+      );
+
+      await act(async () => {
+        jest.advanceTimersByTime(30_000);
+      });
+
+      expect(mockFetchV1AccountTransactions).not.toHaveBeenCalled();
+
+      mockUseIsFocused.mockReturnValue(true);
+      rerender({});
+
+      await act(async () => {
+        jest.advanceTimersByTime(30_000);
+      });
+
+      expect(mockFetchV1AccountTransactions).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();
     }

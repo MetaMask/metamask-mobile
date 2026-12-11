@@ -11,7 +11,7 @@
 import '../../../../../tests/component-view/mocks';
 
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import NetInfo from '@react-native-community/netinfo';
 import {
@@ -30,10 +30,20 @@ import {
   setupLeaderboardApiMock,
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import {
+  createRouteNameAndParamsProbe,
+  findRouteParams,
   getRouteProbeTestId,
   renderScreenWithRoutes,
 } from '../../../../../tests/component-view/render';
-import { initialStateSocialLeaderboard } from '../../../../../tests/component-view/presets/socialLeaderboard';
+import {
+  SOCIAL_ONBOARDING_AB_KEY,
+  SocialOnboardingVariant,
+} from '../ProfileOnboarding/abTestConfig';
+import { SocialEvent } from '../analytics/socialEvents';
+import {
+  CV_SOCIAL_PROFILE,
+  initialStateSocialLeaderboard,
+} from '../../../../../tests/component-view/presets/socialLeaderboard';
 import {
   initialStateQuickBuy,
   quickBuySellableUsdcOverrides,
@@ -41,11 +51,17 @@ import {
 import { DEFAULT_QUICK_BUY_TARGET } from '../../../../../tests/component-view/renderers/quickBuy';
 import type { DeepPartial } from '../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../reducers';
-import { renderSocialV1ViewWithRoutes } from '../../../../../tests/component-view/renderers/socialLeaderboard';
+import {
+  bindReduxServiceToStore,
+  renderSocialV1ViewWithRoutes,
+} from '../../../../../tests/component-view/renderers/socialLeaderboard';
 import { AccessRestrictedProvider } from '../../../UI/Compliance';
 import { mockPerpFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
 import { getSocialFeedPositionCardCopyTradeTestId } from '../../../UI/SocialFeed/components/SocialFeedPositionCard.testIds';
 import { SocialFeedPostShellSelectorsIDs } from '../../../UI/SocialFeed/components/SocialFeedPostShell.testIds';
+import { ReactionPickerBalloonSelectorsIDs } from '../../../UI/SocialFeed/components/ReactionPickerBalloon.testIds';
+import { clearPendingReactionResume } from '../../../UI/SocialFeed/reactionResume';
+import { updateBgState } from '../../../../core/redux/slices/engine';
 import { TopTradersViewSelectorsIDs } from '../TopTradersView/TopTradersView.testIds';
 import { QuickBuySheetSelectorsIDs } from '../../../UI/QuickBuy/QuickBuySheet.testIds';
 import type { QuickBuyTarget, QuickBuyTradeMode } from '../../../UI/QuickBuy';
@@ -60,7 +76,9 @@ import SocialV1View from './SocialV1View';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
 import {
   acceptSocialTerms,
+  hasPendingSocialEntry,
   resetSocialTermsAcceptance,
+  takePendingSocialEntry,
 } from '../terms/socialTermsAcceptance';
 
 const OPEN_PERP_POSITION_ID = 'cv-open-perp';
@@ -167,6 +185,7 @@ const installComplianceController = (blocked: boolean) => {
 };
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
+const engineWithState = Engine as unknown as { state: typeof Engine.state };
 
 // The tab feeds only fetch online, and the NetInfo mock starts offline.
 beforeEach(() => {
@@ -575,4 +594,208 @@ describe('SocialV1View post-trade Quick Buy reopen', () => {
       ),
     ).toBeNull();
   });
+});
+
+describe('SocialV1View reactions', () => {
+  const originalEngineState = engineWithState.state;
+  let measureInWindowSpy: jest.SpyInstance;
+  let restoreReduxStore: (() => void) | undefined;
+
+  beforeEach(() => {
+    setupLeaderboardApiMock({ feedItems: [openPerpFeedItem] });
+    installComplianceController(false);
+    measureInWindowSpy = jest
+      .spyOn(View.prototype, 'measureInWindow')
+      .mockImplementation((callback) => callback(20, 100, 40, 24));
+  });
+
+  afterEach(() => {
+    measureInWindowSpy.mockRestore();
+    restoreReduxStore?.();
+    restoreReduxStore = undefined;
+    engineWithState.state = originalEngineState;
+    clearLeaderboardApiMock();
+    clearPendingReactionResume();
+    takePendingSocialEntry();
+  });
+
+  it('opens the reaction picker when onboarding hands the tapped reaction back', async () => {
+    const finishOnboardingTestId = 'finish-onboarding';
+    // Mirrors the real onboarding finish: leave the screen, then run the
+    // action the user tapped.
+    const FinishOnboarding = () => {
+      const navigation = useNavigation();
+      return (
+        <Pressable
+          testID={finishOnboardingTestId}
+          onPress={() => {
+            navigation.goBack();
+            takePendingSocialEntry()?.();
+          }}
+        />
+      );
+    };
+    const { store } = renderSocialV1ViewWithRoutes(
+      [{ name: Routes.SOCIAL.PROFILE_ONBOARDING, Component: FinishOnboarding }],
+      { overrides: noLinkedWalletOverrides },
+    );
+    // A resumed action reads the linked wallet from the app store, as it does
+    // in the running app.
+    restoreReduxStore = bindReduxServiceToStore(store);
+    const reactionButtonTestId = `${SocialFeedPostShellSelectorsIDs.REACTIONS}-${OPEN_PERP_POST_ID}`;
+    const trendingPage = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+    await waitFor(() =>
+      expect(trendingPage.getByTestId(reactionButtonTestId)).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(trendingPage.getByTestId(reactionButtonTestId));
+    await waitFor(() =>
+      expect(screen.getByTestId(finishOnboardingTestId)).toBeOnTheScreen(),
+    );
+    await act(async () => {
+      engineWithState.state = {
+        ...Engine.state,
+        ProfileController: { profile: CV_SOCIAL_PROFILE },
+      };
+      store.dispatch(updateBgState({ key: 'ProfileController' }));
+    });
+    fireEvent.press(screen.getByTestId(finishOnboardingTestId));
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).toBeOnTheScreen(),
+    );
+  });
+});
+
+describe('SocialV1View contextual gate sheet (TSA-1925 Variant B)', () => {
+  const originalEngineState = engineWithState.state;
+  let restoreReduxStore: (() => void) | undefined;
+
+  const variantOverrides = (
+    variant = SocialOnboardingVariant.ContextualSheet,
+  ): DeepPartial<RootState> => ({
+    engine: {
+      backgroundState: {
+        ...noLinkedWalletOverrides.engine?.backgroundState,
+        RemoteFeatureFlagController: {
+          remoteFeatureFlags: { [SOCIAL_ONBOARDING_AB_KEY]: variant },
+        },
+      },
+    },
+  });
+
+  const renderVariantB = (variant?: SocialOnboardingVariant) => {
+    const result = renderSocialV1ViewWithRoutes(
+      [
+        perpsModalsRoute,
+        {
+          name: Routes.SOCIAL.PROFILE_ONBOARDING,
+          Component: createRouteNameAndParamsProbe(
+            Routes.SOCIAL.PROFILE_ONBOARDING,
+          ),
+        },
+        {
+          name: Routes.SOCIAL.PROFILE_GATE_SHEET,
+          Component: createRouteNameAndParamsProbe(
+            Routes.SOCIAL.PROFILE_GATE_SHEET,
+          ),
+        },
+      ],
+      {
+        overrides: variantOverrides(variant),
+      },
+    );
+    // The gates read the assigned variant from the app store at tap time.
+    restoreReduxStore = bindReduxServiceToStore(result.store);
+    return result;
+  };
+
+  beforeEach(() => {
+    setupLeaderboardApiMock({ feedItems: [openPerpFeedItem] });
+    installComplianceController(false);
+  });
+
+  afterEach(() => {
+    restoreReduxStore?.();
+    restoreReduxStore = undefined;
+    engineWithState.state = originalEngineState;
+    clearLeaderboardApiMock();
+    clearPendingReactionResume();
+    takePendingSocialEntry();
+  });
+
+  it('opens the sheet for Copy trade, naming the trader, instead of onboarding', async () => {
+    renderVariantB();
+
+    await pressCopyTrade();
+
+    expect(
+      await findRouteParams(
+        screen.findByTestId,
+        Routes.SOCIAL.PROFILE_GATE_SHEET,
+      ),
+    ).toEqual({
+      trigger: SocialEvent.OnboardingTrigger.COPY_TRADE,
+      targetUsername: expect.any(String),
+    });
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(getRouteProbeTestId(Routes.PERPS.MODALS.ROOT)),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('opens the sheet for a reaction and holds the tapped reaction for onboarding', async () => {
+    renderVariantB();
+    const reactionButtonTestId = `${SocialFeedPostShellSelectorsIDs.REACTIONS}-${OPEN_PERP_POST_ID}`;
+    const trendingPage = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+    await waitFor(() =>
+      expect(trendingPage.getByTestId(reactionButtonTestId)).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(trendingPage.getByTestId(reactionButtonTestId));
+
+    expect(
+      await findRouteParams(
+        screen.findByTestId,
+        Routes.SOCIAL.PROFILE_GATE_SHEET,
+      ),
+    ).toEqual({
+      trigger: SocialEvent.OnboardingTrigger.REACT,
+      targetUsername: expect.any(String),
+    });
+    expect(hasPendingSocialEntry()).toBe(true);
+  });
+
+  it.each([
+    ['control', SocialOnboardingVariant.Control],
+    ['treatment', SocialOnboardingVariant.Treatment],
+  ])(
+    'opens onboarding directly for Copy trade in %s',
+    async (_label, variant) => {
+      renderVariantB(variant);
+
+      await pressCopyTrade();
+
+      expect(
+        await screen.findByTestId(
+          getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getRouteProbeTestId(Routes.SOCIAL.PROFILE_GATE_SHEET),
+        ),
+      ).not.toBeOnTheScreen();
+    },
+  );
 });

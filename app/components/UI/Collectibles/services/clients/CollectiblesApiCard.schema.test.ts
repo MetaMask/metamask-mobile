@@ -1,0 +1,37 @@
+import { is } from '@metamask/superstruct';
+import { walletCardSnapshotStruct } from './CollectiblesApiCard.schema';
+import fixture from './fixtures/devnet.json';
+
+const snapshot = {
+  items: [fixture.card],
+  nextCursor: null,
+  totalInsuredValue: fixture.card.insuredValue,
+  asOf: '2026-11-26T12:00:00Z',
+};
+
+describe('walletCardSnapshotStruct', () => {
+  it('accepts a complete API snapshot without optional category mapping', () => {
+    const { categoryId: _categoryId, ...legacyCard } = fixture.card;
+
+    const valid = is(
+      { ...snapshot, items: [legacyCard] },
+      walletCardSnapshotStruct,
+    );
+
+    expect(valid).toBe(true);
+  });
+
+  it.each([
+    { cardId: ' ' },
+    { insuredValue: '-1' },
+    { insuredValue: '1.25' },
+    { nftStandard: 'unsupported' },
+    { buyback: { status: 'available', amount: '1.5' } },
+  ])('rejects incompatible stored card fields %j', (fields) => {
+    const invalid = { ...snapshot, items: [{ ...fixture.card, ...fields }] };
+
+    const valid = is(invalid, walletCardSnapshotStruct);
+
+    expect(valid).toBe(false);
+  });
+});

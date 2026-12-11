@@ -41,7 +41,8 @@ export interface StepProps<Name extends MfaFlowStep['name']> {
 }
 
 interface StepLayoutProps {
-  onAction: (action: MfaFlowAction) => void;
+  /** Sends the taps on the error's link to the flow; only needed with `error`. */
+  onAction?: (action: MfaFlowAction) => void;
   title: string;
   description?: string;
   error?: MfaFlowErrorCode;
@@ -118,15 +119,15 @@ export const StepHeader = ({
 }) => {
   const textAlign = isCentered ? 'text-center' : undefined;
   return (
-    <Box twClassName="gap-2">
-      <Text variant={TextVariant.HeadingLg} twClassName={textAlign}>
+    <Box className="gap-2">
+      <Text variant={TextVariant.HeadingLg} className={textAlign}>
         {title}
       </Text>
       {description ? (
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName={textAlign}
+          className={textAlign}
         >
           {description}
         </Text>
@@ -169,13 +170,12 @@ const StepLayout = ({
           isCentered={top !== undefined}
         />
         {children}
-        {error ? <StepError code={error} onAction={onAction} /> : null}
+        {error && onAction ? (
+          <StepError code={error} onAction={onAction} />
+        ) : null}
       </ScrollView>
       {footer ? (
-        <Box
-          twClassName="px-4 pt-4 gap-2"
-          style={{ paddingBottom: 8 + bottom }}
-        >
+        <Box className="gap-2 px-4 pt-4" style={{ paddingBottom: 8 + bottom }}>
           {footer}
         </Box>
       ) : null}

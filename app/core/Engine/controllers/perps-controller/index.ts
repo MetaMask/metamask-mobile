@@ -24,12 +24,18 @@ export const perpsControllerInit: MessengerClientInitFunction<
   const { controllerMessenger, persistedState } = request;
 
   const defaultState = getDefaultPerpsControllerState();
-  const perpsControllerState = persistedState.PerpsController ?? {
+  const baseState = persistedState.PerpsController ?? {
     ...defaultState,
     proLayoutPreferences: {
       ...defaultState.proLayoutPreferences,
       ...MOBILE_PRO_LAYOUT_DEFAULTS,
     },
+  };
+  // A provider picked in an older version must not block the controller's
+  // switch to aggregated mode once perpsMultiProviderModeEnabled is on.
+  const perpsControllerState = {
+    ...baseState,
+    hasExplicitProviderSelection: false,
   };
 
   const controller = new PerpsController({

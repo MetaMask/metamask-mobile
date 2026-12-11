@@ -90,10 +90,10 @@ jest.mock('@metamask/design-system-react-native', () => {
     Button: ({
       testID,
       children,
-      twClassName,
+      className,
       ...rest
     }: Record<string, unknown>) => (
-      <View testID={testID} twClassName={twClassName} {...rest}>
+      <View testID={testID} className={className} {...rest}>
         <Text>{children}</Text>
       </View>
     ),
@@ -217,7 +217,7 @@ describe('TokenDetailsStickyFooter', () => {
         ButtonVariant.Secondary,
       );
       expect(getByTestId('token-details-footer-quick-sell')).toHaveProp(
-        'twClassName',
+        'className',
         expect.stringContaining('bg-transparent'),
       );
     });
@@ -1054,7 +1054,7 @@ describe('TokenDetailsStickyFooter', () => {
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
 
     it('uses success (green) styles for Asian region users', () => {
@@ -1064,7 +1064,7 @@ describe('TokenDetailsStickyFooter', () => {
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
 
     it('uses success (green) styles when geolocation is undefined', () => {
@@ -1074,7 +1074,7 @@ describe('TokenDetailsStickyFooter', () => {
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
 
     it('uses success (green) styles for non-Asia country (GB)', () => {
@@ -1084,7 +1084,7 @@ describe('TokenDetailsStickyFooter', () => {
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
   });
 
@@ -1472,7 +1472,7 @@ describe('TokenDetailsStickyFooter', () => {
         ButtonVariant.Primary,
       );
       expect(
-        getByTestId('token-details-footer-quick-sell').props.twClassName,
+        getByTestId('token-details-footer-quick-sell').props.className,
       ).toBe('bg-error-default');
       fireEvent.press(getByTestId('token-details-footer-quick-sell'));
 

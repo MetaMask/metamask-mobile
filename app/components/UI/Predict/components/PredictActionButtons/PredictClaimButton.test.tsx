@@ -20,6 +20,7 @@ jest.mock('../../../../../component-library/hooks/useLiquidGlass', () => {
 });
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string, params?: Record<string, string>) => {
     if (key === 'predict.claim_amount_text' && params?.amount) {
       return `Claim $${params.amount}`;
@@ -79,12 +80,12 @@ describe('PredictClaimButton', () => {
       expect(screen.getByText('Claim $0.01')).toBeOnTheScreen();
     });
 
-    it('renders with large amount', () => {
+    it('renders a large amount with a thousands separator', () => {
       const props = createDefaultProps({ amount: 9999.99 });
 
       renderWithProvider(<PredictClaimButton {...props} />);
 
-      expect(screen.getByText('Claim $9999.99')).toBeOnTheScreen();
+      expect(screen.getByText('Claim $9,999.99')).toBeOnTheScreen();
     });
 
     it('rounds to two decimal places', () => {

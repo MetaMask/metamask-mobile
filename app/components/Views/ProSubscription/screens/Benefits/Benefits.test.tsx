@@ -1,31 +1,22 @@
 import React from 'react';
-import { Linking } from 'react-native';
-import {
-  act,
-  render,
-  fireEvent,
-  within,
-  waitFor,
-} from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import {
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
 } from '@metamask/subscription-controller';
+import { BottomSheet } from '@metamask/design-system-react-native';
+import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremiumVaultRate';
 import Benefits from './Benefits';
 import { BenefitsTestIds } from './Benefits.testIds';
-import {
-  BENEFITS,
-  BENEFIT_DETAILS,
-  PLANS,
-  type PlanId,
-} from './Benefits.constants';
+import { PLANS, SPLASH_BENEFITS, type PlanId } from './Benefits.constants';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { useSubscriptionPricing } from './hooks/useSubscriptionPricing';
 import { useMoneyAccountPlusTrialEligibility } from './hooks/useMoneyAccountPlusTrialEligibility';
 import { useStartProSubscription } from '../../hooks/useStartProSubscription';
 import { SUBSCRIPTION_ALREADY_STARTING_MESSAGE } from '../../hooks/isSubscriptionAlreadyStartingError';
 import { StartProSubscriptionOutcome } from '../../utils/proSubscriptionPaymentStatus';
-import { formatSubscriptionFiat } from './utils/formatSubscriptionFiat';
+import { formatSubscriptionFiat } from '../../../../../util/subscription/formatSubscriptionFiat';
 import type {
   MoneyAccountPlusPricingView,
   PlanPricingView,
@@ -33,6 +24,11 @@ import type {
 
 jest.mock('./hooks/useSubscriptionPricing', () => ({
   useSubscriptionPricing: jest.fn(),
+}));
+
+jest.mock('../../../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 
 jest.mock('./hooks/useMoneyAccountPlusTrialEligibility', () => ({
@@ -91,6 +87,7 @@ const mockOnSuccess = jest.fn();
 const mockOnProcessing = jest.fn();
 const mockOnCheckoutStart = jest.fn();
 const mockOnCheckoutError = jest.fn();
+const mockOnClose = jest.fn();
 
 const mockPricingState = ({
   isLoading = false,
@@ -135,14 +132,54 @@ const renderBenefits = (
       onCheckoutError={mockOnCheckoutError}
       onPlanChange={onPlanChange}
       initialPlan={initialPlan}
+      onClose={mockOnClose}
     />,
   );
 
+/** Renders Benefits and opens the plan sheet with the Join Orange button. */
+const renderBenefitsWithSheet = (
+  initialPlan?: PlanId,
+  onPlanChange?: (planId: PlanId) => void,
+) => {
+  const view = renderBenefits(initialPlan, onPlanChange);
+  fireEvent.press(view.getByTestId(BenefitsTestIds.CTA_BUTTON));
+  return view;
+};
+
 // ─── Suite ───────────────────────────────────────────────────────────────────
+
+const ANNUAL_CHECKOUT_PLAN = {
+  planId: 'annual',
+  product: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+  interval: RECURRING_INTERVALS.year,
+  currency: 'usd',
+  unitAmount: 4999,
+  unitDecimals: 2,
+  amount: 49.99,
+};
+
+const MONTHLY_CHECKOUT_PLAN = {
+  planId: 'monthly',
+  product: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+  interval: RECURRING_INTERVALS.month,
+  currency: 'usd',
+  unitAmount: 499,
+  unitDecimals: 2,
+  amount: 4.99,
+};
+
+const TRIAL_PRICING: MoneyAccountPlusPricingView = {
+  ...READY_PLUS_PRICING,
+  monthly: { ...MONTHLY_PLAN, trialPeriodDays: 7 },
+  annual: { ...ANNUAL_PLAN, trialPeriodDays: 7 },
+};
 
 describe('Benefits', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(useMoneyPremiumVaultRate).mockReturnValue({
+      ratePercentFormatted: '7.1%',
+    } as ReturnType<typeof useMoneyPremiumVaultRate>);
     mockIsProduction.mockReturnValue(false);
     mockStartSubscription.mockResolvedValue({
       outcome: StartProSubscriptionOutcome.Ready,
@@ -155,56 +192,152 @@ describe('Benefits', () => {
     mockStartSubscriptionState();
   });
 
-  // ── Rendering ──────────────────────────────────────────────────────────────
-
-  describe('Rendering', () => {
-    it('renders the container', () => {
+  describe('Splash', () => {
+    it('renders the container, hero, eyebrow, title and body', () => {
       const { getByTestId } = renderBenefits();
+
       expect(getByTestId(BenefitsTestIds.CONTAINER)).toBeOnTheScreen();
-    });
-
-    it('renders the title', () => {
-      const { getByTestId } = renderBenefits();
+      expect(getByTestId(BenefitsTestIds.HERO)).toBeOnTheScreen();
+      expect(getByTestId(BenefitsTestIds.EYEBROW)).toHaveTextContent(
+        strings('pro_subscription.splash.eyebrow'),
+      );
       expect(getByTestId(BenefitsTestIds.TITLE)).toHaveTextContent(
-        strings('pro_subscription.title'),
+        strings('pro_subscription.splash.title'),
+      );
+      expect(getByTestId(BenefitsTestIds.BODY)).toHaveTextContent(
+        strings('pro_subscription.splash.body'),
       );
     });
 
-    it('renders the price line from mapped Plus pricing', () => {
-      I18n.locale = 'en-US';
-
+    it('marks the splash title as a header for screen readers', () => {
       const { getByTestId } = renderBenefits();
 
-      expect(getByTestId(BenefitsTestIds.PRICE_LINE)).toHaveTextContent(
-        strings('pro_subscription.description', {
-          monthlyPrice: formatSubscriptionFiat(4.99, 'usd'),
-          annualPrice: formatSubscriptionFiat(49.99, 'usd'),
-        }),
+      expect(getByTestId(BenefitsTestIds.TITLE).props.accessibilityRole).toBe(
+        'header',
       );
     });
 
-    it('renders all six benefit rows', () => {
-      const { getByTestId } = renderBenefits();
-      expect(BENEFITS).toHaveLength(6);
-      BENEFITS.forEach((benefit) => {
+    it('shows the live premium rate in the member rate benefit', () => {
+      jest.mocked(useMoneyPremiumVaultRate).mockReturnValue({
+        ratePercentFormatted: '6.8%',
+      } as ReturnType<typeof useMoneyPremiumVaultRate>);
+      const { getByText } = renderBenefits();
+
+      expect(
+        getByText(
+          strings('pro_subscription.splash.benefits.rate.body', {
+            rate: '6.8%',
+          }),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the unavailable rate copy when no premium rate is loaded', () => {
+      jest.mocked(useMoneyPremiumVaultRate).mockReturnValue({
+        ratePercentFormatted: undefined,
+      } as ReturnType<typeof useMoneyPremiumVaultRate>);
+      const { getByText, queryByText } = renderBenefits();
+
+      expect(
+        getByText(
+          strings('pro_subscription.splash.benefits.rate.body_unavailable'),
+        ),
+      ).toBeOnTheScreen();
+      expect(queryByText(/APY on MetaMask Money/)).toBeNull();
+    });
+
+    it('renders all six benefit rows with title and body', () => {
+      const { getByTestId, getByText } = renderBenefits();
+
+      expect(SPLASH_BENEFITS).toHaveLength(6);
+      SPLASH_BENEFITS.forEach((benefit) => {
         expect(
           getByTestId(BenefitsTestIds.BENEFIT_ROW(benefit.id)),
         ).toBeOnTheScreen();
-      });
-    });
-
-    it('renders each benefit row title and subtitle from i18n', () => {
-      const { getByText } = renderBenefits();
-      BENEFITS.forEach((benefit) => {
         expect(getByText(strings(benefit.title))).toBeOnTheScreen();
-        expect(getByText(strings(benefit.subtitle))).toBeOnTheScreen();
+        const expectedBody =
+          benefit.id === 'rate'
+            ? strings(benefit.body, { rate: '7.1%' })
+            : strings(benefit.body);
+        expect(getByText(expectedBody)).toBeOnTheScreen();
       });
     });
 
-    it('renders both plan selector cards with mapped prices', () => {
+    it('renders the Join Orange button', () => {
+      const { getByTestId } = renderBenefits();
+
+      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
+        strings('pro_subscription.join_orange'),
+      );
+    });
+
+    it('calls onClose when the close button is pressed', () => {
+      const { getByTestId } = renderBenefits();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CLOSE_BUTTON));
+
+      expect(mockOnClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores the close button while the plan sheet is open', () => {
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CLOSE_BUTTON));
+
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('ignores the close button while checkout is submitting', () => {
+      mockStartSubscriptionState({ isSubmitting: true });
+      const { getByTestId } = renderBenefits();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CLOSE_BUTTON));
+
+      expect(mockOnClose).not.toHaveBeenCalled();
+    });
+
+    it('does not show the plan sheet until Join Orange is pressed', () => {
+      const { queryByTestId } = renderBenefits();
+
+      expect(queryByTestId(BenefitsTestIds.PLAN_SHEET)).toBeNull();
+      expect(queryByTestId(BenefitsTestIds.PLAN_CARD('annual'))).toBeNull();
+    });
+
+    it('does not start checkout when Join Orange is pressed', () => {
+      const { getByTestId } = renderBenefits();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+
+      expect(mockOnCheckoutStart).not.toHaveBeenCalled();
+      expect(mockStartSubscription).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Plan sheet', () => {
+    it('opens with the title and subtitle when Join Orange is pressed', () => {
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      expect(getByTestId(BenefitsTestIds.PLAN_SHEET)).toBeOnTheScreen();
+      expect(getByTestId(BenefitsTestIds.PLAN_SHEET_TITLE)).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.title'),
+      );
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
+    });
+
+    it('closes when the sheet fires onClose', () => {
+      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
+
+      fireEvent(getByTestId(BenefitsTestIds.PLAN_SHEET), 'close');
+
+      expect(queryByTestId(BenefitsTestIds.PLAN_SHEET)).toBeNull();
+    });
+
+    it('renders both plan cards with mapped prices and the savings badge', () => {
       I18n.locale = 'en-US';
 
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       PLANS.forEach((plan) => {
         expect(
@@ -227,22 +360,74 @@ describe('Benefits', () => {
       );
       expect(
         getByTestId(BenefitsTestIds.PLAN_CARD_SAVINGS_BADGE('annual')),
-      ).toHaveTextContent(strings('pro_subscription.plans.annual.badge'));
+      ).toHaveTextContent(
+        strings('pro_subscription.plans.annual.badge', {
+          amount: formatSubscriptionFiat(9.89, 'usd'),
+        }),
+      );
     });
 
-    it('renders the CTA button', () => {
-      const { getByTestId } = renderBenefits();
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toBeOnTheScreen();
+    it('selects Annual by default and shows the Continue label', () => {
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      expect(getByTestId(BenefitsTestIds.PLAN_CARD('annual'))).toBeChecked();
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_CARD('monthly')),
+      ).not.toBeChecked();
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
+    });
+
+    it('selects Monthly when its card is pressed and reports the change', () => {
+      const onPlanChange = jest.fn();
+      const { getByTestId } = renderBenefitsWithSheet(undefined, onPlanChange);
+
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
+
+      expect(getByTestId(BenefitsTestIds.PLAN_CARD('monthly'))).toBeChecked();
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_CARD('annual')),
+      ).not.toBeChecked();
+      expect(onPlanChange).toHaveBeenCalledWith('monthly');
+    });
+
+    it('pre-selects Monthly when initialPlan is "monthly"', () => {
+      const { getByTestId } = renderBenefitsWithSheet('monthly');
+
+      expect(getByTestId(BenefitsTestIds.PLAN_CARD('monthly'))).toBeChecked();
+    });
+
+    it('keeps the selected plan locked while the subscription is submitting', () => {
+      mockStartSubscriptionState({ isSubmitting: true });
+      const onPlanChange = jest.fn();
+      const { getByTestId } = renderBenefitsWithSheet(undefined, onPlanChange);
+
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
+
+      expect(getByTestId(BenefitsTestIds.PLAN_CARD('annual'))).toBeChecked();
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_CARD('monthly')),
+      ).not.toBeChecked();
+      expect(onPlanChange).not.toHaveBeenCalled();
+    });
+
+    it('shows the Continue button as busy while the subscription is submitting', () => {
+      mockStartSubscriptionState({ isSubmitting: true });
+
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      expect(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON)).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ busy: true, disabled: true }),
+      );
     });
   });
 
   describe('Stripe test clocks checkbox', () => {
     it('renders the checkbox unchecked in non-production', () => {
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
-      expect(
-        getByTestId(BenefitsTestIds.TEST_CLOCKS_CHECKBOX),
-      ).toBeOnTheScreen();
       expect(getByTestId(BenefitsTestIds.TEST_CLOCKS_CHECKBOX)).toHaveProp(
         'accessibilityState',
         expect.objectContaining({ checked: false }),
@@ -250,7 +435,7 @@ describe('Benefits', () => {
     });
 
     it('toggles selected state when pressed', () => {
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       fireEvent.press(getByTestId(BenefitsTestIds.TEST_CLOCKS_CHECKBOX));
 
@@ -263,88 +448,45 @@ describe('Benefits', () => {
     it('does not render the checkbox in production', () => {
       mockIsProduction.mockReturnValue(true);
 
-      const { queryByTestId } = renderBenefits();
+      const { queryByTestId } = renderBenefitsWithSheet();
 
-      expect(
-        queryByTestId(BenefitsTestIds.TEST_CLOCKS_CHECKBOX),
-      ).not.toBeOnTheScreen();
-    });
-  });
-
-  // ── Plan selection ─────────────────────────────────────────────────────────
-
-  describe('Plan selection', () => {
-    it('renders CTA button with join label by default', () => {
-      const { getByTestId } = renderBenefits();
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.join_orange'),
-      );
-    });
-
-    it('CTA button shows join label when Annual plan is selected', () => {
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('annual')));
-
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.join_orange'),
-      );
-    });
-
-    it('CTA button shows join label when Monthly plan is tapped', () => {
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
-
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.join_orange'),
-      );
-    });
-
-    it('CTA button shows join label after switching back to Annual', () => {
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
-      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('annual')));
-
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.join_orange'),
-      );
+      expect(queryByTestId(BenefitsTestIds.TEST_CLOCKS_CHECKBOX)).toBeNull();
     });
   });
 
   describe('Free trial', () => {
-    const trialPricing: MoneyAccountPlusPricingView = {
-      ...READY_PLUS_PRICING,
-      monthly: { ...MONTHLY_PLAN, trialPeriodDays: 7 },
-      annual: { ...ANNUAL_PLAN, trialPeriodDays: 7 },
-    };
-
-    it('shows trial copy when the controller reports the user is eligible', () => {
+    it('shows the trial banner only on the selected plan when the user is eligible', () => {
       mockUseMoneyAccountPlusTrialEligibility.mockReturnValue({
         isEligibleForTrial: true,
         isLoading: false,
       });
-      mockPricingState({ plusPricing: trialPricing });
+      mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
       ).toHaveTextContent(
-        strings('pro_subscription.plans.trial', { days: '7' }),
+        strings('pro_subscription.plan_sheet.subtitle_trial', { days: '7' }),
       );
       expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
       ).toHaveTextContent(
-        strings('pro_subscription.plans.trial', { days: '7' }),
+        strings('pro_subscription.plan_sheet.cta_trial', { days: '7' }),
       );
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.start_free_trial'),
+
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
+
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.subtitle_trial', { days: '7' }),
       );
       expect(
-        getByTestId(BenefitsTestIds.FREE_TRIAL_DESCRIPTION),
-      ).toHaveTextContent(strings('pro_subscription.free_trial_description'));
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.cta_trial', { days: '7' }),
+      );
     });
 
     it('keeps the plan cards hidden until the trial check has loaded', () => {
@@ -352,67 +494,56 @@ describe('Benefits', () => {
         isEligibleForTrial: true,
         isLoading: true,
       });
-      mockPricingState({ plusPricing: trialPricing });
+      mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { getByTestId, queryByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.PRICING_LOADING)).toBeOnTheScreen();
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).toBeNull();
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.pricing.loading'),
-      );
-      expect(queryByTestId(BenefitsTestIds.FREE_TRIAL_DESCRIPTION)).toBeNull();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.pricing.loading'));
     });
 
-    it('hides trial copy when the controller reports the user is not eligible', () => {
-      mockPricingState({ plusPricing: trialPricing });
+    it('hides trial copy when the user is not eligible', () => {
+      mockPricingState({ plusPricing: TRIAL_PRICING });
 
-      const { getByTestId, queryByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('annual')),
-      ).not.toBeOnTheScreen();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
       expect(
-        queryByTestId(BenefitsTestIds.PLAN_CARD_TRIAL('monthly')),
-      ).not.toBeOnTheScreen();
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.join_orange'),
-      );
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
+    });
+
+    it('hides trial subtitle and CTA when pricing has an error even with cached trial data', () => {
+      mockUseMoneyAccountPlusTrialEligibility.mockReturnValue({
+        isEligibleForTrial: true,
+        isLoading: false,
+      });
+      mockPricingState({ plusPricing: TRIAL_PRICING, hasError: true });
+
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      expect(getByTestId(BenefitsTestIds.PRICING_ERROR)).toBeOnTheScreen();
       expect(
-        queryByTestId(BenefitsTestIds.FREE_TRIAL_DESCRIPTION),
-      ).not.toBeOnTheScreen();
+        getByTestId(BenefitsTestIds.PLAN_SHEET_SUBTITLE),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.subtitle'));
+      expect(
+        getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON),
+      ).toHaveTextContent(strings('pro_subscription.plan_sheet.continue'));
     });
   });
 
-  // ── Callbacks ─────────────────────────────────────────────────────────────
-
-  describe('Callbacks', () => {
-    const ANNUAL_CHECKOUT_PLAN = {
-      planId: 'annual',
-      product: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
-      interval: RECURRING_INTERVALS.year,
-      currency: 'usd',
-      unitAmount: 4999,
-      unitDecimals: 2,
-      amount: 49.99,
-    };
-
-    const MONTHLY_CHECKOUT_PLAN = {
-      planId: 'monthly',
-      product: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
-      interval: RECURRING_INTERVALS.month,
-      currency: 'usd',
-      unitAmount: 499,
-      unitDecimals: 2,
-      amount: 4.99,
-    };
-
+  describe('Checkout', () => {
     it('calls onCheckoutStart before starting the subscription', () => {
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
 
       expect(mockOnCheckoutStart).toHaveBeenCalledTimes(1);
       expect(mockStartSubscription).toHaveBeenCalledTimes(1);
@@ -423,10 +554,12 @@ describe('Benefits', () => {
 
     it('calls onCheckoutError when the subscription fails to start', async () => {
       mockStartSubscription.mockRejectedValue(new Error('signing rejected'));
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
-      await Promise.resolve();
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
+      await act(async () => {
+        await Promise.resolve();
+      });
 
       expect(mockOnCheckoutError).toHaveBeenCalledTimes(1);
       expect(mockOnSuccess).not.toHaveBeenCalled();
@@ -446,8 +579,8 @@ describe('Benefits', () => {
         .mockRejectedValueOnce(
           new Error(SUBSCRIPTION_ALREADY_STARTING_MESSAGE),
         );
-      const { getByTestId } = renderBenefits();
-      const cta = getByTestId(BenefitsTestIds.CTA_BUTTON);
+      const { getByTestId } = renderBenefitsWithSheet();
+      const cta = getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON);
 
       fireEvent.press(cta);
       fireEvent.press(cta);
@@ -468,10 +601,10 @@ describe('Benefits', () => {
       expect(mockOnCheckoutError).not.toHaveBeenCalled();
     });
 
-    it('starts the subscription and calls onSuccess with the annual checkout plan by default', async () => {
-      const { getByTestId } = renderBenefits();
+    it('calls onSuccess with the annual checkout plan by default', async () => {
+      const { getByTestId } = renderBenefitsWithSheet();
 
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
 
       await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledTimes(1));
       expect(mockStartSubscription).toHaveBeenCalledWith(ANNUAL_CHECKOUT_PLAN, {
@@ -481,34 +614,31 @@ describe('Benefits', () => {
       expect(mockOnSuccess).toHaveBeenCalledWith(ANNUAL_CHECKOUT_PLAN);
     });
 
-    it('calls onProcessing and skips the success screen when funding is still in progress', async () => {
-      mockStartSubscription.mockResolvedValue({
-        outcome: StartProSubscriptionOutcome.Processing,
-      });
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
-
-      await waitFor(() => expect(mockOnProcessing).toHaveBeenCalledTimes(1));
-      expect(mockOnSuccess).not.toHaveBeenCalled();
-      expect(mockOnCheckoutError).not.toHaveBeenCalled();
-    });
-
-    it('starts the subscription and calls onSuccess with the monthly checkout plan after Monthly is selected', async () => {
-      const { getByTestId } = renderBenefits();
+    it('calls onSuccess with the monthly checkout plan after Monthly is selected', async () => {
+      const { getByTestId } = renderBenefitsWithSheet();
 
       fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
 
       await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledTimes(1));
       expect(mockStartSubscription).toHaveBeenCalledWith(
         MONTHLY_CHECKOUT_PLAN,
-        {
-          isTrial: false,
-          enableTestClocks: false,
-        },
+        { isTrial: false, enableTestClocks: false },
       );
       expect(mockOnSuccess).toHaveBeenCalledWith(MONTHLY_CHECKOUT_PLAN);
+    });
+
+    it('calls onProcessing and skips the success screen when funding is still in progress', async () => {
+      mockStartSubscription.mockResolvedValue({
+        outcome: StartProSubscriptionOutcome.Processing,
+      });
+      const { getByTestId } = renderBenefitsWithSheet();
+
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
+
+      await waitFor(() => expect(mockOnProcessing).toHaveBeenCalledTimes(1));
+      expect(mockOnSuccess).not.toHaveBeenCalled();
+      expect(mockOnCheckoutError).not.toHaveBeenCalled();
     });
 
     it('passes isTrial true when the selected plan offers a free trial', async () => {
@@ -516,50 +646,38 @@ describe('Benefits', () => {
         isEligibleForTrial: true,
         isLoading: false,
       });
-      mockPricingState({
-        plusPricing: {
-          ...READY_PLUS_PRICING,
-          monthly: { ...MONTHLY_PLAN, trialPeriodDays: 7 },
-          annual: { ...ANNUAL_PLAN, trialPeriodDays: 7 },
-        },
-      });
-      const { getByTestId } = renderBenefits();
+      mockPricingState({ plusPricing: TRIAL_PRICING });
+      const { getByTestId } = renderBenefitsWithSheet();
 
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
 
       await waitFor(() =>
         expect(mockStartSubscription).toHaveBeenCalledWith(
-          {
-            ...ANNUAL_CHECKOUT_PLAN,
-            trialPeriodDays: 7,
-          },
+          { ...ANNUAL_CHECKOUT_PLAN, trialPeriodDays: 7 },
           { isTrial: true, enableTestClocks: false },
         ),
       );
     });
 
     it('passes enableTestClocks when the Stripe test clocks checkbox is selected', async () => {
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       fireEvent.press(getByTestId(BenefitsTestIds.TEST_CLOCKS_CHECKBOX));
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
 
       await waitFor(() =>
         expect(mockStartSubscription).toHaveBeenCalledWith(
           ANNUAL_CHECKOUT_PLAN,
-          {
-            isTrial: false,
-            enableTestClocks: true,
-          },
+          { isTrial: false, enableTestClocks: true },
         ),
       );
     });
 
     it('does not call onSuccess when starting the subscription fails', async () => {
       mockStartSubscription.mockRejectedValue(new Error('start failed'));
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
 
       await waitFor(() =>
         expect(mockStartSubscription).toHaveBeenCalledTimes(1),
@@ -567,22 +685,71 @@ describe('Benefits', () => {
       expect(mockOnSuccess).not.toHaveBeenCalled();
     });
 
-    it('shows the join error banner when starting the subscription fails', () => {
+    it('reopens the plan sheet when checkout fails after the sheet was dismissed', async () => {
+      let rejectStart: (error: Error) => void = () => undefined;
+      mockStartSubscription.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          rejectStart = reject;
+        }),
+      );
+      const view = renderBenefitsWithSheet();
+      const { getByTestId, queryByTestId } = view;
+
+      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
+      act(() => {
+        view.UNSAFE_getByType(BottomSheet).props.onClose();
+      });
+
+      expect(queryByTestId(BenefitsTestIds.PLAN_SHEET)).toBeNull();
+
+      await act(async () => {
+        rejectStart(new Error('start failed'));
+      });
+
+      expect(getByTestId(BenefitsTestIds.PLAN_SHEET)).toBeOnTheScreen();
+      expect(mockOnCheckoutError).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the join error banner in the sheet when starting fails', () => {
       const errorMessage = strings('pro_subscription.join_error');
       mockStartSubscriptionState({ errorMessage });
 
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.JOIN_ERROR)).toHaveTextContent(
         errorMessage,
       );
     });
 
+    it('announces the join error to screen readers when the banner shows', () => {
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+      const errorMessage = strings('pro_subscription.join_error');
+      mockStartSubscriptionState({ errorMessage });
+
+      renderBenefitsWithSheet();
+
+      expect(announceSpy).toHaveBeenCalledWith(errorMessage);
+      announceSpy.mockRestore();
+    });
+
+    it('does not announce anything when there is no join error', () => {
+      const announceSpy = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+
+      renderBenefitsWithSheet();
+
+      expect(announceSpy).not.toHaveBeenCalled();
+      announceSpy.mockRestore();
+    });
+
     it('shows the insufficient balance message when the join fails on balance', () => {
       const errorMessage = strings('pro_subscription.insufficient_balance');
       mockStartSubscriptionState({ errorMessage });
 
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.JOIN_ERROR)).toHaveTextContent(
         errorMessage,
@@ -590,280 +757,18 @@ describe('Benefits', () => {
     });
 
     it('does not show the join error banner when there is no error', () => {
-      const { queryByTestId } = renderBenefits();
+      const { queryByTestId } = renderBenefitsWithSheet();
 
       expect(queryByTestId(BenefitsTestIds.JOIN_ERROR)).toBeNull();
     });
-
-    it('shows the CTA as busy while the subscription is submitting', () => {
-      mockStartSubscriptionState({ isSubmitting: true });
-      const { getByTestId } = renderBenefits();
-
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveProp(
-        'accessibilityState',
-        expect.objectContaining({ busy: true, disabled: true }),
-      );
-    });
-
-    it('keeps the selected plan locked while the subscription is submitting', () => {
-      mockStartSubscriptionState({ isSubmitting: true });
-      const onPlanChange = jest.fn();
-      const { getByTestId, getByText, queryByText } = renderBenefits(
-        undefined,
-        onPlanChange,
-      );
-
-      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
-
-      expect(getByTestId(BenefitsTestIds.PLAN_CARD('annual'))).toBeChecked();
-      expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD('monthly')),
-      ).not.toBeChecked();
-      expect(
-        getByText(strings('pro_subscription.benefits.atm_fees.subtitle')),
-      ).toBeOnTheScreen();
-      expect(
-        queryByText(
-          strings('pro_subscription.benefits.atm_fees.subtitle_monthly'),
-        ),
-      ).not.toBeOnTheScreen();
-      expect(onPlanChange).not.toHaveBeenCalled();
-    });
-
-    it('pressing a benefit row opens the detail sheet', () => {
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW(BENEFITS[0].id)));
-
-      expect(
-        getByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-      ).toBeOnTheScreen();
-    });
   });
-
-  // ── BenefitDetails bottom sheet ───────────────────────────────────────────
-
-  describe('BenefitDetails bottom sheet', () => {
-    it('is not visible by default', () => {
-      const { queryByTestId } = renderBenefits();
-
-      expect(
-        queryByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('opens when any benefit row is pressed', () => {
-      const { getByTestId } = renderBenefits();
-
-      BENEFITS.forEach((benefit) => {
-        fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW(benefit.id)));
-        expect(
-          getByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-        ).toBeOnTheScreen();
-        fireEvent(
-          getByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-          'close',
-        );
-      });
-    });
-
-    it('shows the description for the pressed benefit', () => {
-      const apyDetail = BENEFIT_DETAILS.find((d) => d.id === 'apy');
-      if (!apyDetail)
-        throw new Error('apy detail not found in BENEFIT_DETAILS');
-      const { getByTestId, getByText } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('apy')));
-
-      apyDetail.description.forEach((descriptionKey) => {
-        expect(getByText(strings(descriptionKey))).toBeOnTheScreen();
-      });
-    });
-
-    it('shows bullet points for a benefit that has points (cashback)', () => {
-      const cashbackDetail = BENEFIT_DETAILS.find((d) => d.id === 'cashback');
-      if (!cashbackDetail)
-        throw new Error('cashback detail not found in BENEFIT_DETAILS');
-      const { getByTestId, getByText } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('cashback')));
-
-      cashbackDetail.points?.forEach((pointKey) => {
-        expect(getByText(`\u2022 ${strings(pointKey)}`)).toBeOnTheScreen();
-      });
-    });
-
-    it('shows bullet points for a benefit that has points (member_pricing)', () => {
-      const memberPricingDetail = BENEFIT_DETAILS.find(
-        (d) => d.id === 'member_pricing',
-      );
-      if (!memberPricingDetail)
-        throw new Error('member_pricing detail not found in BENEFIT_DETAILS');
-      const { getByTestId, getByText } = renderBenefits();
-
-      fireEvent.press(
-        getByTestId(BenefitsTestIds.BENEFIT_ROW('member_pricing')),
-      );
-
-      memberPricingDetail.points?.forEach((pointKey) => {
-        expect(getByText(`\u2022 ${strings(pointKey)}`)).toBeOnTheScreen();
-      });
-    });
-
-    it('shows description paragraphs, link, and notes for the protection benefit', () => {
-      const protectionDetail = BENEFIT_DETAILS.find(
-        (d) => d.id === 'protection',
-      );
-      if (!protectionDetail)
-        throw new Error('protection detail not found in BENEFIT_DETAILS');
-      const { getByTestId, getByText } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('protection')));
-
-      if (!protectionDetail.link) throw new Error('protection.link missing');
-      if (!protectionDetail.notes) throw new Error('protection.notes missing');
-      protectionDetail.description.forEach((descriptionKey) => {
-        expect(getByText(strings(descriptionKey))).toBeOnTheScreen();
-      });
-      expect(getByText(strings(protectionDetail.link.label))).toBeOnTheScreen();
-      expect(getByText(strings(protectionDetail.notes))).toBeOnTheScreen();
-    });
-
-    it('opens the learn more URL when the link is pressed', () => {
-      const protectionDetail = BENEFIT_DETAILS.find(
-        (d) => d.id === 'protection',
-      );
-      if (!protectionDetail)
-        throw new Error('protection detail not found in BENEFIT_DETAILS');
-      if (!protectionDetail.link) throw new Error('protection.link missing');
-      const { getByTestId, getByText } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('protection')));
-      fireEvent.press(getByText(strings(protectionDetail.link.label)));
-
-      expect(Linking.openURL).toHaveBeenCalledWith(protectionDetail.link.url);
-    });
-
-    it('does not show points for benefits that have none (apy)', () => {
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('apy')));
-
-      const sheet = getByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER);
-      expect(sheet).toBeOnTheScreen();
-      expect(within(sheet).queryAllByText(/^\u2022/)).toHaveLength(0);
-    });
-
-    it('closes the sheet when onClose is fired', () => {
-      const { getByTestId, queryByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW(BENEFITS[0].id)));
-      expect(
-        getByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-      ).toBeOnTheScreen();
-
-      fireEvent(
-        getByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-        'close',
-      );
-
-      expect(
-        queryByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('shows different content when a different benefit row is pressed', () => {
-      const apyDetail = BENEFIT_DETAILS.find((d) => d.id === 'apy');
-      const supportDetail = BENEFIT_DETAILS.find((d) => d.id === 'support');
-      if (!apyDetail)
-        throw new Error('apy detail not found in BENEFIT_DETAILS');
-      if (!supportDetail)
-        throw new Error('support detail not found in BENEFIT_DETAILS');
-      const { getByTestId, getByText, queryByText } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('apy')));
-      apyDetail.description.forEach((descriptionKey) => {
-        expect(getByText(strings(descriptionKey))).toBeOnTheScreen();
-      });
-
-      fireEvent(
-        getByTestId(BenefitsTestIds.BENEFIT_DETAILS_CONTAINER),
-        'close',
-      );
-
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('support')));
-      expect(
-        getByText(strings(supportDetail.description[0])),
-      ).toBeOnTheScreen();
-      apyDetail.description.forEach((descriptionKey) => {
-        expect(queryByText(strings(descriptionKey))).not.toBeOnTheScreen();
-      });
-    });
-  });
-
-  // ── initialPlan prop ──────────────────────────────────────────────────────
-
-  describe('initialPlan prop', () => {
-    it('pre-selects the Monthly plan when initialPlan is "monthly"', () => {
-      const { getByTestId } = renderBenefits('monthly');
-
-      expect(
-        getByTestId(BenefitsTestIds.PLAN_CARD('monthly')),
-      ).toBeOnTheScreen();
-      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
-        strings('pro_subscription.join_orange'),
-      );
-    });
-  });
-
-  // ── Plan-specific content ──────────────────────────────────────────────────
-
-  describe('Plan-specific ATM fees content', () => {
-    it('shows monthly subtitle and description for atm_fees when monthly plan is selected', () => {
-      const { getByTestId, getByText, queryByText } = renderBenefits();
-
-      // Default is annual — verify annual subtitle is shown
-      expect(
-        getByText(strings('pro_subscription.benefits.atm_fees.subtitle')),
-      ).toBeOnTheScreen();
-
-      // Switch to monthly plan
-      fireEvent.press(getByTestId(BenefitsTestIds.PLAN_CARD('monthly')));
-
-      // Subtitle should now be the monthly variant
-      expect(
-        getByText(
-          strings('pro_subscription.benefits.atm_fees.subtitle_monthly'),
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        queryByText(strings('pro_subscription.benefits.atm_fees.subtitle')),
-      ).not.toBeOnTheScreen();
-
-      // Open ATM fees detail sheet — description should be monthly variant
-      fireEvent.press(getByTestId(BenefitsTestIds.BENEFIT_ROW('atm_fees')));
-      expect(
-        getByText(
-          strings(
-            'pro_subscription.benefits_description.atm_fees.description_monthly',
-          ),
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        queryByText(
-          strings('pro_subscription.benefits_description.atm_fees.description'),
-        ),
-      ).not.toBeOnTheScreen();
-    });
-  });
-
-  // ── Pricing fetch states ───────────────────────────────────────────────────
 
   describe('Pricing fetch states', () => {
-    it('shows a plan card skeleton per plan instead of plan cards while pricing is fetching', () => {
+    it('shows a plan card skeleton per plan while pricing is fetching', () => {
       mockPricingState({ isLoading: true });
 
-      const { getAllByTestId, getByTestId, queryByTestId } = renderBenefits();
+      const { getAllByTestId, getByTestId, queryByTestId } =
+        renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.PRICING_LOADING)).toBeOnTheScreen();
       expect(getAllByTestId(BenefitsTestIds.PLAN_CARD_SKELETON)).toHaveLength(
@@ -876,7 +781,7 @@ describe('Benefits', () => {
     it('shows an error and retry control when pricing fetch fails', () => {
       mockPricingState({ hasError: true });
 
-      const { getByTestId, queryByTestId } = renderBenefits();
+      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.PRICING_ERROR)).toBeOnTheScreen();
       expect(
@@ -888,42 +793,41 @@ describe('Benefits', () => {
     it('calls retry when the retry control is pressed', () => {
       mockPricingState({ hasError: true });
 
-      const { getByTestId } = renderBenefits();
+      const { getByTestId } = renderBenefitsWithSheet();
 
       fireEvent.press(getByTestId(BenefitsTestIds.PRICING_RETRY_BUTTON));
 
       expect(mockRetry).toHaveBeenCalledTimes(1);
     });
 
-    it('does not call onSuccess when the CTA is pressed while pricing is loading', () => {
-      mockPricingState({ isLoading: true });
+    it.each([
+      ['pricing is loading', { isLoading: true }],
+      ['pricing failed', { hasError: true }],
+      [
+        'Plus pricing is unavailable',
+        { plusPricing: { status: 'unavailable' } },
+      ],
+      ['Plus prices are malformed', { plusPricing: { status: 'malformed' } }],
+    ] as const)(
+      'does not start checkout when Continue is pressed and %s',
+      (_label, state) => {
+        mockPricingState(state);
 
-      const { getByTestId } = renderBenefits();
+        const { getByTestId } = renderBenefitsWithSheet();
 
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
+        fireEvent.press(getByTestId(BenefitsTestIds.PLAN_SHEET_CTA_BUTTON));
 
-      expect(mockOnSuccess).not.toHaveBeenCalled();
-    });
-
-    it('does not call onSuccess when the CTA is pressed after a pricing error', () => {
-      mockPricingState({ hasError: true });
-
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
-
-      expect(mockOnSuccess).not.toHaveBeenCalled();
-    });
+        expect(mockOnCheckoutStart).not.toHaveBeenCalled();
+        expect(mockOnSuccess).not.toHaveBeenCalled();
+      },
+    );
 
     it('hides the annual card when only monthly pricing is mapped', () => {
       mockPricingState({
-        plusPricing: {
-          status: 'ready',
-          monthly: READY_PLUS_PRICING.monthly,
-        },
+        plusPricing: { status: 'ready', monthly: READY_PLUS_PRICING.monthly },
       });
 
-      const { getByTestId, queryByTestId } = renderBenefits();
+      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
 
       expect(
         getByTestId(BenefitsTestIds.PLAN_CARD('monthly')),
@@ -943,7 +847,7 @@ describe('Benefits', () => {
         },
       });
 
-      const { queryByTestId } = renderBenefits();
+      const { queryByTestId } = renderBenefitsWithSheet();
 
       expect(
         queryByTestId(BenefitsTestIds.PLAN_CARD_SAVINGS_BADGE('annual')),
@@ -953,7 +857,7 @@ describe('Benefits', () => {
     it('shows unavailable copy when Plus pricing is missing', () => {
       mockPricingState({ plusPricing: { status: 'unavailable' } });
 
-      const { getByTestId, queryByTestId } = renderBenefits();
+      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
 
       expect(
         getByTestId(BenefitsTestIds.PRICING_UNAVAILABLE),
@@ -964,30 +868,10 @@ describe('Benefits', () => {
     it('shows malformed copy when Plus prices cannot be read', () => {
       mockPricingState({ plusPricing: { status: 'malformed' } });
 
-      const { getByTestId, queryByTestId } = renderBenefits();
+      const { getByTestId, queryByTestId } = renderBenefitsWithSheet();
 
       expect(getByTestId(BenefitsTestIds.PRICING_MALFORMED)).toBeOnTheScreen();
       expect(queryByTestId(BenefitsTestIds.PLAN_CARD('annual'))).toBeNull();
-    });
-
-    it('does not call onSuccess when Plus pricing is unavailable', () => {
-      mockPricingState({ plusPricing: { status: 'unavailable' } });
-
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
-
-      expect(mockOnSuccess).not.toHaveBeenCalled();
-    });
-
-    it('does not call onSuccess when Plus prices are malformed', () => {
-      mockPricingState({ plusPricing: { status: 'malformed' } });
-
-      const { getByTestId } = renderBenefits();
-
-      fireEvent.press(getByTestId(BenefitsTestIds.CTA_BUTTON));
-
-      expect(mockOnSuccess).not.toHaveBeenCalled();
     });
   });
 });

@@ -1189,6 +1189,38 @@ describe('usePayWithCryptoSection', () => {
       } as never);
     });
 
+    it('renders no-fee token row for membership subscription deposits', () => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        type: TransactionType.membershipSubscription,
+        txParams: {},
+      } as never);
+      const noFeeTokenMock = {
+        address: '0xnoFee' as Hex,
+        chainId: '0x1' as Hex,
+        symbol: 'USDT',
+        balanceUsd: '10',
+      };
+      isNoFeeTokenSharedMock.mockReturnValue(true);
+      usePayWithNoFeeTokenMock.mockReturnValue({
+        noFeeToken: noFeeTokenMock,
+        isNoFeeToken: isNoFeeTokenSharedMock,
+        renderNoFeeTag: jest.fn().mockReturnValue(null),
+        renderNoFeeTagForToken: renderNoFeeTagForTokenSharedMock,
+      });
+
+      const { result } = renderHook(() => usePayWithCryptoSection());
+
+      expect(
+        result.current?.rows.find((row) => row.id === 'crypto-no-fee-token'),
+      ).toEqual(
+        expect.objectContaining({
+          id: 'crypto-no-fee-token',
+          title: 'USDT',
+          testID: 'pay-with-crypto-section-no-fee-token-row',
+        }),
+      );
+    });
+
     it('renders no-fee token row when noFeeToken is available', () => {
       const noFeeTokenMock = {
         address: '0xnoFee' as Hex,

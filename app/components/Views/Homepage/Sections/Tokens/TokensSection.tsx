@@ -50,6 +50,8 @@ import { isMusdToken } from '../../../../UI/Earn/constants/musd';
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 import { selectMoneyHubEnabledFlag } from '../../../../UI/Money/selectors/featureFlags';
 import { useMoneyTokenListCta } from '../../../../UI/Money/hooks/useMoneyTokenListCta';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../../../UI/Money/utils/moneyPolling';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
 import { SCREEN_NAMES } from '../../../../UI/Money/constants/moneyEvents';
 import { useAssetsHaveLoaded } from '../../../../UI/Assets/hooks/useAssetsHaveLoaded';
 import { shouldShowAssetsLoadingSkeleton } from '../../../../UI/Assets/utils/shouldShowAssetsLoadingSkeleton';
@@ -117,8 +119,15 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
     const sortedTokenKeys = useSelector(selectSortedTokenKeys);
     const assetsByChain = useSelector(selectAssetsBySelectedAccountGroup);
     const privacyMode = useSelector(selectPrivacyMode);
-    const { tokenListItemCta } = useMoneyTokenListCta(SCREEN_NAMES.WALLET_HOME);
-    const popularTokensListRef = useRef<SectionRefreshHandle>(null);
+    const isFocused = useIsScreenFocused();
+    const refetchInterval =
+      isFocused && deviceCapability?.networkTier !== 'NONE'
+        ? MONEY_VAULT_POLL_DEADLINE
+        : false;
+    const { tokenListItemCta } = useMoneyTokenListCta(
+      SCREEN_NAMES.WALLET_HOME,
+      refetchInterval,
+    );
     const [hasTokensError, setHasTokensError] = useState(false);
 
     const {
@@ -156,7 +165,6 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
           .slice(0, MAX_TOKENS_DISPLAYED),
       [sortedTokenKeys, shouldExcludeMusd],
     );
-
     const showTokensError = hasTokensError;
     // Soft-gate like extension: keep skeletons for unsettled loads only when
     // the list is empty or still just zero native / mUSD placeholders. Real
@@ -170,16 +178,12 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
       });
 
     const refresh = useCallback(async () => {
-      if (isZeroBalanceAccount) {
-        await popularTokensListRef.current?.refresh();
-      } else {
-        try {
-          await refreshTokensForGroup();
-        } catch {
-          setHasTokensError(true);
-        }
+      try {
+        await refreshTokensForGroup();
+      } catch {
+        setHasTokensError(true);
       }
-    }, [isZeroBalanceAccount, refreshTokensForGroup]);
+    }, [refreshTokensForGroup]);
 
     useImperativeHandle(ref, () => ({ refresh }), [refresh]);
 
@@ -258,10 +262,7 @@ const TokensSection = forwardRef<SectionRefreshHandle, TokensSectionProps>(
             />
           ) : isZeroBalanceAccount ? (
             <SectionRow>
-              <PopularTokensList
-                ref={popularTokensListRef}
-                onError={setHasTokensError}
-              />
+              <PopularTokensList onError={setHasTokensError} />
             </SectionRow>
           ) : (
             <SectionRow>

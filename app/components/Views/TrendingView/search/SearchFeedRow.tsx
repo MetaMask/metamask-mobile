@@ -5,6 +5,7 @@ import type { PerpsMarketData } from '@metamask/perps-controller';
 import {
   PredictTrendingSearchRow,
   getPredictTrendingMarketAnalyticsProperties,
+  getPredictTrendingMarketVenueProperties,
   type PredictTrendingMarket,
 } from '../../../UI/PredictNext';
 import type { SiteData } from '../../../UI/Sites/components/SiteRowItem/SiteRowItem';
@@ -75,14 +76,23 @@ export const getPredictMarketProperties = (
   item: unknown,
 ): Pick<
   ExploreSearchInteractedProperties,
-  'market_id' | 'market_slug' | 'market_tags' | 'market_title'
+  | 'market_id'
+  | 'market_slug'
+  | 'market_tags'
+  | 'market_title'
+  | 'venue'
+  | 'predict_implementation'
+  | 'event_id'
+  | 'event_title'
 > => {
   if (feedId !== 'predictions') {
     return {};
   }
-  return getPredictTrendingMarketAnalyticsProperties(
-    item as PredictTrendingMarket,
-  );
+  const market = item as PredictTrendingMarket;
+  return {
+    ...getPredictTrendingMarketAnalyticsProperties(market),
+    ...getPredictTrendingMarketVenueProperties(market),
+  };
 };
 
 /** Renders a search-result row for any feed and tracks taps with analytics. */
@@ -134,7 +144,7 @@ const SearchFeedRow: React.FC<SearchFeedRowProps> = ({
         // ListItem owns its own px-4 for the pressed state, so cancel the list
         // container's px-4 to avoid indenting perps rows an extra 16px.
         return (
-          <Box twClassName="-mx-4" testID={PERPS_ROW_WRAPPER_TEST_ID}>
+          <Box className="-mx-4" testID={PERPS_ROW_WRAPPER_TEST_ID}>
             <PerpsRowItem
               market={item as PerpsMarketData}
               source={PERPS_ANALYTICS_SOURCE_EXPLORE_SEARCH}
@@ -149,7 +159,7 @@ const SearchFeedRow: React.FC<SearchFeedRowProps> = ({
         return <SiteRowItem site={item as SiteData} />;
       case 'earn':
         return (
-          <Box twClassName="-mx-4" testID={EARN_ROW_WRAPPER_TEST_ID}>
+          <Box className="-mx-4" testID={EARN_ROW_WRAPPER_TEST_ID}>
             <EarnSearchRow
               item={item as EarnSearchItem}
               position={index + 1}

@@ -80,6 +80,22 @@ describe('useMoneyNoFeeTokens', () => {
     expect(result.current).toEqual({ isMoneyNoFeeToken: false });
   });
 
+  it('returns true for a membership subscription deposit with a subsidized source', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      type: TransactionType.membershipSubscription,
+      txParams: { from: '0x123' },
+    } as never);
+    mockUseSelector.mockImplementation((selector) => {
+      if (selector === selectRelayFixedSpread) {
+        return configWithRoute('0x1', '0xabc');
+      }
+      return undefined;
+    });
+
+    const { result } = renderHook(() => useMoneyNoFeeTokens());
+    expect(result.current).toEqual({ isMoneyNoFeeToken: true });
+  });
+
   it('returns false when payToken is undefined', () => {
     mockUseTransactionPayToken.mockReturnValue({
       payToken: undefined,

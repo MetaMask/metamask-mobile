@@ -61,6 +61,12 @@ export type QrSyncControllerResetStateAction = {
 };
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type QrSyncControllerCancelSessionAction = {
+  type: `${typeof QR_SYNC_CONTROLLER_NAME}:cancelSession`;
+  handler: () => void;
+};
+
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type QrSyncControllerHandleScannedQrPayloadAction = {
   type: `${typeof QR_SYNC_CONTROLLER_NAME}:handleScannedQrPayload`;
   handler: (scannedQrData: string) => Promise<void>;
@@ -84,6 +90,7 @@ export type QrSyncControllerActions =
   | QrSyncControllerMarkProvisioningFailedAction
   | QrSyncControllerCompleteProvisioningAction
   | QrSyncControllerResetStateAction
+  | QrSyncControllerCancelSessionAction
   | QrSyncControllerHandleScannedQrPayloadAction
   | QrSyncControllerHasPendingSecretImportsAction;
 

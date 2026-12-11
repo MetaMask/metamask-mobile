@@ -184,7 +184,19 @@ const CardMessageBox = ({
         ),
         description: setupIncompleteDescription(values?.step),
         confirmButtonLabel: strings(
-          'card.card_home.messages.setup_incomplete.confirm_button_label',
+          values?.step === 'rejected'
+            ? 'card.card_home.messages.setup_incomplete.rejected_confirm_button_label'
+            : 'card.card_home.messages.setup_incomplete.confirm_button_label',
+        ),
+      },
+      [CardMessageBoxType.KycReverify]: {
+        variant: CardMessageBoxVariant.Warning,
+        title: strings('card.card_home.messages.kyc_reverify.title'),
+        description: strings(
+          'card.card_home.messages.kyc_reverify.description',
+        ),
+        confirmButtonLabel: strings(
+          'card.card_home.messages.kyc_reverify.confirm_button_label',
         ),
       },
     }),
@@ -206,7 +218,7 @@ const CardMessageBox = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           gap={2}
-          twClassName="mt-4"
+          className="mt-4"
           testID="card-message-box-actions"
         >
           {onDismiss && (

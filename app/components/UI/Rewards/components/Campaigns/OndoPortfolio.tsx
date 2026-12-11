@@ -57,6 +57,7 @@ import { VerticalAlignment } from '../../../../../component-library/components/L
 import AvatarAccount from '../../../../../component-library/components/Avatars/Avatar/variants/AvatarAccount';
 import { selectIconSeedAddressByAccountGroupId } from '../../../../../selectors/multichainAccounts/accounts';
 import Engine from '../../../../../core/Engine';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import RewardsNoPositionsImage from '../../../../../images/rewards/rewards-no-positions.svg';
 
 const styles = StyleSheet.create({
@@ -78,6 +79,11 @@ export const ONDO_PORTFOLIO_TEST_IDS = {
   ERROR: 'ondo-campaign-portfolio-error',
   EMPTY: 'ondo-campaign-portfolio-empty',
 } as const;
+
+const GROUP_BALANCE_DECIMALS = 6;
+
+const isNumericString = (value: string): value is `${number}` =>
+  Number.isFinite(Number(value));
 
 export interface AccountPickerConfig {
   row: OndoGmPortfolioPositionDto;
@@ -105,6 +111,7 @@ export const AccountGroupSelectRow: React.FC<AccountGroupSelectRowProps> = ({
     [group.id],
   );
   const evmAddress = useSelector(selectEvmAddress);
+  const { formatToken } = useFormatters();
 
   return (
     <ListItemSelect
@@ -118,7 +125,7 @@ export const AccountGroupSelectRow: React.FC<AccountGroupSelectRowProps> = ({
         type={AvatarAccountType.Blockies}
         size={AvatarSize.Md}
       />
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
@@ -128,7 +135,12 @@ export const AccountGroupSelectRow: React.FC<AccountGroupSelectRowProps> = ({
         </Text>
       </Box>
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-        {`${balance} ${tokenSymbol}`}
+        {isNumericString(balance)
+          ? formatToken(balance, tokenSymbol, {
+              minimumFractionDigits: GROUP_BALANCE_DECIMALS,
+              maximumFractionDigits: GROUP_BALANCE_DECIMALS,
+            })
+          : `${balance} ${tokenSymbol}`}
       </Text>
     </ListItemSelect>
   );
@@ -270,7 +282,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
           }
         }
       }
-      return total.toFixed(6);
+      return total.toFixed(GROUP_BALANCE_DECIMALS);
     },
     [accountToGroupMap, allTokenBalances],
   );
@@ -344,7 +356,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
 
   if (hasError && !portfolio) {
     return (
-      <Box twClassName="gap-3" testID={ONDO_PORTFOLIO_TEST_IDS.ERROR}>
+      <Box className="gap-3" testID={ONDO_PORTFOLIO_TEST_IDS.ERROR}>
         <RewardsErrorBanner
           title={strings('rewards.ondo_campaign_portfolio.error_loading')}
           description={strings(
@@ -359,7 +371,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
 
   if (showSkeleton) {
     return (
-      <Box twClassName="gap-3" testID={ONDO_PORTFOLIO_TEST_IDS.LOADING}>
+      <Box className="gap-3" testID={ONDO_PORTFOLIO_TEST_IDS.LOADING}>
         <Skeleton style={styles.skeletonLg} />
         <Skeleton style={styles.skeletonMd} />
         <Skeleton style={styles.skeletonMd} />
@@ -377,7 +389,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
         testID={ONDO_PORTFOLIO_TEST_IDS.EMPTY}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
-        twClassName="py-6 gap-3"
+        className="gap-3 py-6"
       >
         <RewardsNoPositionsImage
           name="rewards-no-positions"
@@ -387,7 +399,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
         >
           {strings('rewards.ondo_campaign_portfolio.empty')}
         </Text>
@@ -395,7 +407,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Bold}
-            twClassName="text-center"
+            className="text-center"
             onPress={() => {
               navigation.navigate(
                 Routes.REWARDS_ONDO_CAMPAIGN_RWA_ASSET_SELECTOR,
@@ -415,9 +427,9 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
   }
 
   return (
-    <Box twClassName="gap-3" testID={ONDO_PORTFOLIO_TEST_IDS.CONTAINER}>
+    <Box className="gap-3" testID={ONDO_PORTFOLIO_TEST_IDS.CONTAINER}>
       {/* Positions */}
-      <Box twClassName="gap-3">
+      <Box className="gap-3">
         {grouped.map((row) => {
           const rowPnlColor = isPnlNonNegative(row.unrealizedPnlPercent)
             ? TextColor.SuccessDefault
@@ -435,7 +447,7 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
-                twClassName="gap-3"
+                className="gap-3"
               >
                 <BadgeWrapper
                   position={BadgeWrapperPosition.BottomRight}
@@ -456,13 +468,13 @@ const OndoPortfolio: React.FC<OndoPortfolioProps> = ({
                     size={36}
                   />
                 </BadgeWrapper>
-                <Box twClassName="flex-1">
+                <Box className="flex-1">
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     justifyContent={BoxJustifyContent.Between}
                     alignItems={BoxAlignItems.Center}
                   >
-                    <Box twClassName="flex-1 min-w-0 pr-2">
+                    <Box className="min-w-0 flex-1 pr-2">
                       <Text
                         variant={TextVariant.BodyMd}
                         fontWeight={FontWeight.Medium}

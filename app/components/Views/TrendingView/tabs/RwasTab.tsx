@@ -1,6 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
+import {
+  useIsFocused,
+  useNavigation,
+  NavigationProp,
+} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import type { ListRenderItem } from '@shopify/flash-list';
 import type { TrendingAsset } from '@metamask/assets-controllers';
@@ -38,6 +42,7 @@ import { navigateToPerpsMarketList } from '../feeds/perps/perpsNavigation';
 import { navigateToExplorePredictionsList } from '../feeds/predictions/predictionsNavigation';
 import CardList from '../components/CardList';
 import ExploreScroll from '../components/ExploreScroll';
+import { useExploreActiveTab } from '../ExploreActiveTabContext';
 import ExploreSectionList, {
   type ExploreSectionItem,
 } from '../components/ExploreSectionList';
@@ -117,6 +122,8 @@ const RwasTabContent: React.FC<TabProps> = ({
   refreshing,
   onRefresh,
 }) => {
+  const isScreenFocused = useIsFocused();
+  const activeExploreTab = useExploreActiveTab();
   const appNavigation = useNavigation<AppNavigationProp>();
   const { openPredict } = usePredictEntryActions();
   const perpsNavigation =
@@ -258,6 +265,7 @@ const RwasTabContent: React.FC<TabProps> = ({
       <ExploreScroll
         refreshing={refreshing}
         onRefresh={onRefresh}
+        isActive={isScreenFocused && activeExploreTab === 'RWAs'}
         testID={TrendingViewSelectorsIDs.EXPLORE_RWAS_SCROLL_VIEW}
       >
         <ExploreSectionList sections={sections} />

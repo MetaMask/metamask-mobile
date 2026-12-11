@@ -14,7 +14,7 @@ describe('buildVipPrioritySupportUrl', () => {
   });
 
   it('uses ? as the separator when the base URL has no query string', () => {
-    const baseUrl = 'https://support.metamask.io/';
+    const baseUrl = 'https://support.metamask.com/';
 
     expect(buildVipPrioritySupportUrl('0xabc', baseUrl)).toBe(
       `${baseUrl}?priority=vip&address=0xabc`,
@@ -22,7 +22,7 @@ describe('buildVipPrioritySupportUrl', () => {
   });
 
   it('uses & as the separator when the base URL already has query params', () => {
-    const baseUrl = 'https://support.metamask.io/?utm_source=mobile_app';
+    const baseUrl = 'https://support.metamask.com/?utm_source=mobile_app';
 
     expect(buildVipPrioritySupportUrl('0xabc', baseUrl)).toBe(
       `${baseUrl}&priority=vip&address=0xabc`,
@@ -90,5 +90,35 @@ describe('buildCardSupportUrl', () => {
     ).toBe(
       `https://support.example.com?provider_user_id=${encodeURIComponent('user&id=1')}&provider_name=${encodeURIComponent('a b')}`,
     );
+  });
+
+  it('appends the card region after the provider identity', () => {
+    expect(
+      buildCardSupportUrl(
+        {
+          providerUserId: 'cardholder-1',
+          providerName: 'baanx',
+          cardRegion: 'GB',
+        },
+        'https://support.example.com',
+      ),
+    ).toBe(
+      'https://support.example.com?provider_user_id=cardholder-1&provider_name=baanx&card_region=GB',
+    );
+  });
+
+  it('omits the card region when it is unknown', () => {
+    expect(
+      buildCardSupportUrl(
+        { providerUserId: 'cardholder-1', cardRegion: null },
+        'https://support.example.com',
+      ),
+    ).toBe('https://support.example.com?provider_user_id=cardholder-1');
+  });
+
+  it('URL-encodes the card region', () => {
+    expect(
+      buildCardSupportUrl({ cardRegion: 'A&B' }, 'https://support.example.com'),
+    ).toBe('https://support.example.com?card_region=A%26B');
   });
 });

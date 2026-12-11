@@ -121,9 +121,12 @@ describe('TransactionDetailsToRow', () => {
     expect(getByText('Account 1 Perps')).toBeDefined();
   });
 
-  it('renders "Account 1 Predictions" label for predictDeposit', () => {
+  it.each([
+    TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
+  ])('renders "Account 1 Predictions" label for %s', (type) => {
     useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(TransactionType.predictDeposit),
+      transactionMeta: createTransactionMeta(type),
     });
 
     const { getByText } = render();

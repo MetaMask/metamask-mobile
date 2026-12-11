@@ -399,7 +399,7 @@ describe('PerpsProSizeInput', () => {
       height: 78,
     });
     expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
-      'twClassName',
+      'className',
       expect.stringContaining('h-8'),
     );
     expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(

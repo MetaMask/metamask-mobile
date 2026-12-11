@@ -7,8 +7,7 @@ import usePerpsToasts, {
 } from './usePerpsToasts';
 import Engine from '../../../../core/Engine';
 import type { RootState } from '../../../../reducers';
-import { ToastVariants } from '../../../../component-library/components/Toast/Toast.types';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import { NotificationMoment } from '../../../../util/haptics';
 
 jest.mock('react-redux', () => ({
@@ -64,34 +63,28 @@ describe('usePerpsWithdrawStatus', () => {
         },
         withdrawal: {
           withdrawalInProgress: {
-            variant: ToastVariants.Icon,
-            iconName: IconName.Loading,
+            severity: ToastSeverity.Default,
             hasNoTimeout: false,
-            labelOptions: [{ label: 'Withdrawal in progress', isBold: true }],
+            title: 'Withdrawal in progress',
             hapticsType: NotificationMoment.Warning,
-          } as PerpsToastOptions,
+          },
           withdrawalSuccess: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.CheckBold,
+            severity: ToastSeverity.Success,
             hasNoTimeout: false,
-            labelOptions: [{ label: 'Withdrawal successful', isBold: true }],
+            title: 'Withdrawal successful',
             hapticsType: NotificationMoment.Success,
           })),
           withdrawalFailed: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Danger,
             hasNoTimeout: false,
-            labelOptions: [{ label: 'Withdrawal failed', isBold: true }],
+            title: 'Withdrawal failed',
             hapticsType: NotificationMoment.Error,
           })),
           withdrawalStartFailed: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Danger,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Something went wrong', isBold: true },
-              { label: 'Your withdrawal was not started' },
-            ],
+            title: 'Something went wrong',
+            description: 'Your withdrawal was not started',
             hapticsType: NotificationMoment.Error,
           })),
         },

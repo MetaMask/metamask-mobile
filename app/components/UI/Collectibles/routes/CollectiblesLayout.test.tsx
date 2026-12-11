@@ -1,9 +1,15 @@
 import React from 'react';
 import { Button } from 'react-native';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
+import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import {
@@ -12,12 +18,65 @@ import {
 } from '#app/components/UI/Collectibles/routeNames';
 import { CollectiblesLayout } from './CollectiblesLayout';
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
-  usePacksCatalog: () => ({ packs: [], categories: [], isPending: true }),
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: undefined }),
 }));
 
+jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
+  usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
+}));
+
+const mockPack = {
+  code: 'fixture-pack',
+  name: 'Fixture pack',
+  priceUsd: 25,
+  openedCount: 123,
+  pullsOverAverage: 0,
+  ratio: 1,
+  subtitle: '',
+};
+let mockHasPack = false;
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => ({
+      data: {
+        packType: mockPack.code,
+        name: mockPack.name,
+        price: String(mockPack.priceUsd * 1e6),
+        instantBuybackPercent: 85,
+      },
+      isPending: false,
+    }),
+  }),
+);
+
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
-  useEpicHuntPacks: () => ({ data: [], isPending: true }),
+  useEpicHuntPacks: () => ({
+    data: mockHasPack ? [mockPack] : [],
+    isLoading: !mockHasPack,
+  }),
+}));
+
+jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
+  usePayWithTokens: () => ({
+    options: [
+      {
+        ...jest.requireActual('#app/components/UI/PayWith/constants')
+          .usdcSolana,
+        tokenFiatAmount: 10000,
+      },
+    ],
+  }),
+}));
+
+jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
+  PayWithSheet: () => null,
+}));
+
+jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
+  useCollectionCards: () => ({ data: [], isPending: false, isError: false }),
 }));
 
 interface MockPagerProps {
@@ -73,15 +132,24 @@ function EntryScreen() {
   );
 }
 
-function openFromEntry(button = 'open') {
+function openFromEntry(button = 'open', mutationCache?: MutationCache) {
+  const queryClient = new QueryClient({
+    mutationCache,
+    defaultOptions: {
+      queries: { gcTime: Infinity },
+      mutations: { gcTime: Infinity },
+    },
+  });
   renderWithProvider(
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Entry" component={EntryScreen} />
-      <Stack.Screen
-        name={collectiblesRoutes.root}
-        component={CollectiblesLayout}
-      />
-    </Stack.Navigator>,
+    <QueryClientProvider client={queryClient}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Entry" component={EntryScreen} />
+        <Stack.Screen
+          name={collectiblesRoutes.root}
+          component={CollectiblesLayout}
+        />
+      </Stack.Navigator>
+    </QueryClientProvider>,
   );
   fireEvent.press(screen.getByText(button));
 }
@@ -134,6 +202,82 @@ describe('CollectiblesLayout', () => {
     expect(
       await screen.findByTestId(collectiblesTestIds.collectionView),
     ).toBeOnTheScreen();
+  });
+
+  it('reveals a mock pull for a multi-pack purchase with dev mode off, then returns to Popular', async () => {
+    const devGlobal = globalThis as { __DEV__?: boolean };
+    const originalDev = devGlobal.__DEV__;
+    devGlobal.__DEV__ = false;
+    mockHasPack = true;
+
+    try {
+      openFromEntry();
+      const { formatCurrency } = getFormatters();
+      const buyLink = strings('collectibles.packs.open_price', {
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
+      });
+
+      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(
+        await screen.findByText(
+          strings('collectibles.buy_sheet.pack_count', { count: 5 }),
+        ),
+      );
+      const openPack = strings('collectibles.buy_sheet.open_packs', {
+        count: 5,
+      });
+      fireEvent.press(await screen.findByText(openPack));
+      await screen.findByTestId(collectiblesTestIds.revealedCard);
+      fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
+
+      expect(
+        await screen.findByRole('link', { name: buyLink }),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(collectiblesTestIds.buySheetClose),
+      ).toBeNull();
+    } finally {
+      mockHasPack = false;
+      devGlobal.__DEV__ = originalDev;
+    }
+  });
+
+  it('keeps the buy sheet open when the purchase mutation fails', async () => {
+    const mutationCache = new MutationCache({
+      onMutate: () => {
+        throw new Error('Purchase failed');
+      },
+    });
+    mockHasPack = true;
+
+    try {
+      openFromEntry('open', mutationCache);
+      const { formatCurrency } = getFormatters();
+      const buyLink = strings('collectibles.packs.open_price', {
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
+      });
+
+      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(
+        await screen.findByText(
+          strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+        ),
+      );
+
+      await waitFor(() =>
+        expect(mutationCache.getAll()[0]?.state.status).toBe('error'),
+      );
+      expect(
+        screen.getByTestId(collectiblesTestIds.buySheetClose),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
+    } finally {
+      mockHasPack = false;
+    }
   });
 
   it('leaves the experience on back, whatever tabs were visited', async () => {

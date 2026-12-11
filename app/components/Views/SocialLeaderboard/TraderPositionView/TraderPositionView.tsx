@@ -108,8 +108,10 @@ import {
   SocialLeaderboardEventValues,
   useSocialAnalytics,
   useSocialLeaderboardAnalytics,
+  useTrackSocialActionBlocked,
   type FollowTradingTokenSource,
 } from '../analytics';
+import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { resolvePerpsSocialOrderSource } from '../../../UI/Perps/utils/perpsAnalyticsAttribution';
 import { chainNameToId } from '../../../UI/SocialFeed/utils/chainMapping';
@@ -137,6 +139,12 @@ import {
   getEarliestTradeMs,
 } from '../navigation/socialOgImageCards';
 import { logSocialOgShare } from '../navigation/socialOgShareLog';
+
+/** The Trade CTA opens a perps market order. */
+const PERP_TRADE_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.POSITION_TRADE,
+  tradeType: SocialEvent.Trade.PERPS,
+};
 
 // Estimate (chart + vertical margins + time selector) so the spacer and the
 // sticky-header math are close before onLayout measures the real height — avoids
@@ -167,8 +175,13 @@ const TraderPositionView = () => {
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
   const hasSocialV1Access = useSelector(selectHasSocialV1Access);
-  const { ensureSocialTermsAccepted } = useSocialTermsGate();
-  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding();
+  const onBlocked = useTrackSocialActionBlocked(
+    SocialEvent.Screen.TRADER_POSITION,
+  );
+  const { ensureSocialTermsAccepted } = useSocialTermsGate({ onBlocked });
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    onBlocked,
+  });
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const ctaClickedRef = useRef(false);
@@ -568,10 +581,11 @@ const TraderPositionView = () => {
   // PerpsPositionTransactionView).
   const handlePerpTrade = useCallback(
     function perpTrade(targetSymbol: string): void {
+      const resume = () => perpTrade(targetSymbol);
       if (
         hasSocialV1Access &&
-        (!ensureSocialTermsAccepted(() => perpTrade(targetSymbol)) ||
-          !ensureSocialProfileOnboarding())
+        (!ensureSocialTermsAccepted(PERP_TRADE_GATE, resume) ||
+          !ensureSocialProfileOnboarding(PERP_TRADE_GATE, resume))
       ) {
         return;
       }
@@ -981,15 +995,15 @@ const TraderPositionView = () => {
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="pr-4"
+              className="pr-4"
             >
-              <Box twClassName="min-w-0 flex-1">
+              <Box className="min-w-0 flex-1">
                 {isPerp ? (
                   <CandlePeriodSelector
                     selectedPeriod={selectedCandlePeriod}
                     onPeriodChange={setSelectedCandlePeriod}
                     onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
-                    twClassName="px-4 pt-3 pb-3"
+                    className="px-4 py-3"
                   />
                 ) : (
                   <TraderTimePeriodSelector
@@ -1015,10 +1029,10 @@ const TraderPositionView = () => {
           {stickyTopDayLabel ? (
             <View pointerEvents="none">
               <Box
-                twClassName="bg-default px-4 pt-3"
+                className="bg-default px-4 pt-3"
                 testID={TraderPositionViewSelectorsIDs.STICKY_DAY_HEADER}
               >
-                <Box twClassName="self-start pb-2">
+                <Box className="self-start pb-2">
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Bold}
@@ -1027,7 +1041,7 @@ const TraderPositionView = () => {
                     {stickyTopDayLabel}
                   </Text>
                 </Box>
-                <Box twClassName="h-px bg-muted" />
+                <Box className="h-px bg-muted" />
               </Box>
             </View>
           ) : null}

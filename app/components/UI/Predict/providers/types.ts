@@ -143,6 +143,12 @@ export interface PublishClaimParams {
 
 export interface PublishClaimResult {
   transactionHash?: string;
+  /**
+   * How many relayer batches carried the claim. Above one, the transaction's
+   * own hash covers only the final batch, so its receipt is a fraction of what
+   * the claim paid out.
+   */
+  batchCount?: number;
 }
 
 export interface ClaimOrderResponse {
@@ -253,6 +259,11 @@ export interface PredictProvider {
     params: BeforeSignClaimParams,
   ): Promise<BeforeSignClaimResult | undefined>;
   publishClaim?(params: PublishClaimParams): Promise<PublishClaimResult>;
+  /** Redeem settled losers after a confirmed payout, returning confirmed IDs. */
+  sweepClaimLosers?(params: {
+    positions: PredictPosition[];
+    signer: Signer;
+  }): Promise<string[]>;
   confirmClaim?(params: { positions: PredictPosition[]; signer: Signer }): void;
 
   isEligible(): Promise<GeoBlockResponse>;

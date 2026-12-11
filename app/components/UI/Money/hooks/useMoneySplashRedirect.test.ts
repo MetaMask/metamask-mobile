@@ -4,13 +4,20 @@ import { useMoneyAccountDeposit } from './useMoneyAccount';
 import { useMoneyHomeNavigation } from './useMoneyHomeNavigation';
 import Routes from '../../../../constants/navigation/Routes';
 import { MoneyPostOnboardingRedirectType } from '../types/navigation';
+import type { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
 
 const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
+const mockCanGoBack = jest.fn();
 const mockInitiateDeposit = jest.fn();
 const mockNavigateToMoneyHome = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: mockGoBack,
+    canGoBack: mockCanGoBack,
+  }),
 }));
 
 jest.mock('./useMoneyAccount', () => ({
@@ -39,6 +46,38 @@ describe('useMoneySplashRedirect', () => {
       navigateToMoneyHome: mockNavigateToMoneyHome,
     });
     mockInitiateDeposit.mockResolvedValue(undefined);
+    mockCanGoBack.mockReturnValue(true);
+  });
+
+  it('returns to the previous screen after a BACK redirect', () => {
+    const { result } = renderHook(() =>
+      useMoneySplashRedirect({
+        type: MoneyPostOnboardingRedirectType.BACK,
+      }),
+    );
+
+    act(() => result.current.redirectAfterSplash());
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockInitiateDeposit).not.toHaveBeenCalled();
+    expect(mockNavigateToMoneyHome).not.toHaveBeenCalled();
+  });
+
+  it('goes to Money home after a BACK redirect when there is no previous screen', () => {
+    mockCanGoBack.mockReturnValue(false);
+    const { result } = renderHook(() =>
+      useMoneySplashRedirect({
+        type: MoneyPostOnboardingRedirectType.BACK,
+      }),
+    );
+
+    act(() => result.current.redirectAfterSplash());
+
+    expect(mockNavigateToMoneyHome).toHaveBeenCalledWith({
+      skipFtueRedirect: true,
+    });
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -73,11 +112,13 @@ describe('useMoneySplashRedirect', () => {
       address: '0xabc' as const,
       chainId: '0x1' as const,
     };
+    const launchedFrom = 'rewards' as ConfirmationLaunchSource;
     const { result } = renderHook(() =>
       useMoneySplashRedirect({
         type: MoneyPostOnboardingRedirectType.DEPOSIT,
         preferredPaymentToken,
         intent: 'convert',
+        launchedFrom,
       }),
     );
 
@@ -86,6 +127,7 @@ describe('useMoneySplashRedirect', () => {
     expect(mockInitiateDeposit).toHaveBeenCalledWith({
       preferredPaymentToken,
       intent: 'convert',
+      launchedFrom,
       replaceConfirmation: true,
       onDepositSetupFailure: expect.any(Function),
     });
@@ -98,6 +140,21 @@ describe('useMoneySplashRedirect', () => {
     expect(mockNavigateToMoneyHome).toHaveBeenCalledWith({
       skipFtueRedirect: true,
     });
+  });
+
+  it('resumes a deposit without a launch source when none was carried', () => {
+    const { result } = renderHook(() =>
+      useMoneySplashRedirect({
+        type: MoneyPostOnboardingRedirectType.DEPOSIT,
+        intent: 'convert',
+      }),
+    );
+
+    act(() => result.current.redirectAfterSplash());
+
+    expect(mockInitiateDeposit.mock.calls[0][0]).not.toHaveProperty(
+      'launchedFrom',
+    );
   });
 
   it('goes to Money home when there is no redirect', () => {

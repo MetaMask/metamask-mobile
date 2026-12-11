@@ -5,8 +5,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Modal, RefreshControl, View } from 'react-native';
+import { Modal, View } from 'react-native';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
@@ -52,7 +53,6 @@ import CryptoTokensSortBottomSheet, {
   CRYPTO_TOKENS_SORT_OPTIONS,
   type CryptoTokensSort,
 } from './CryptoTokensSortBottomSheet';
-import { useTheme } from '../../../../../util/theme';
 import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import {
   CRYPTO_WATCHLIST_PILL,
@@ -94,6 +94,7 @@ export interface CryptoTokensPillBlockProps {
   ListHeaderComponent?: React.ReactElement | null;
   refreshing: boolean;
   onRefresh: () => void;
+  isActive?: boolean;
   testID?: string;
 }
 
@@ -110,10 +111,10 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
   ListHeaderComponent,
   refreshing,
   onRefresh,
+  isActive = true,
   testID,
 }) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const floatingTabBarInset = useFloatingTabBarInset();
   const listRef = useRef<FlashListRef<CryptoTokensListRow>>(null);
   const navigation = useNavigation<AppNavigationProp>();
@@ -270,12 +271,12 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
     : strings('trending.sort_by');
 
   const stickyHeader = (
-    <Box twClassName="bg-default" testID={`${testIdPrefix}-sticky-header`}>
+    <Box className="bg-default" testID={`${testIdPrefix}-sticky-header`}>
       <FilterButtonGroup
         value={effectiveActiveKey}
         onChange={handleSelectPill}
         variant={FilterButtonVariant.Primary}
-        twClassName="px-4 pt-4 pb-2"
+        className="px-4 pb-2 pt-4"
         testID={`${testIdPrefix}-pills`}
       >
         {visiblePills.map(({ key, labelKey, iconName }) =>
@@ -287,7 +288,7 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
               accessibilityLabel={strings(labelKey)}
               testID={`${testIdPrefix}-pill-${key}`}
               contentWrapperProps={{ gap: 0 }}
-              twClassName="px-2"
+              className="px-2"
             >
               {null}
             </FilterButton>
@@ -304,7 +305,7 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
       </FilterButtonGroup>
       {isSortable && (
         <Box
-          twClassName="flex-row items-center justify-between py-1.5 pl-4 pr-1"
+          className="flex-row items-center justify-between py-1.5 pl-4 pr-1"
           testID={`${testIdPrefix}-sort-row`}
         >
           <Text
@@ -352,7 +353,7 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
     item.type === 'sticky' ? (
       stickyHeader
     ) : (
-      <Box twClassName="px-4">{renderTokenRow(item.token, item.index)}</Box>
+      <Box className="px-4">{renderTokenRow(item.token, item.index)}</Box>
     );
 
   const keyExtractor = useCallback(
@@ -387,7 +388,7 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
   let listFooter: React.ReactElement | null = null;
   if (isListLoading) {
     listFooter = (
-      <Box twClassName="px-4" testID="explore-card-list">
+      <Box className="px-4" testID="explore-card-list">
         {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
           <TrendingTokensSkeleton key={`${idPrefix}-skeleton-${i}`} />
         ))}
@@ -399,32 +400,36 @@ const CryptoTokensPillBlock: React.FC<CryptoTokensPillBlockProps> = ({
 
   return (
     <>
-      <FlashList
-        ref={listRef}
-        data={listData}
-        extraData={`${effectiveActiveKey}|${visiblePills.length}|${tokenCount}|${sort?.option}|${sort?.direction}`}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        getItemType={getItemType}
-        stickyHeaderIndices={STICKY_HEADER_INDICES}
-        ListHeaderComponent={listHeader}
-        ListFooterComponent={listFooter}
-        contentContainerStyle={tw.style(
-          `pt-3 pb-[${16 + floatingTabBarInset}px]`,
-        )}
-        keyboardShouldPersistTaps="handled"
-        maintainVisibleContentPosition={{ disabled: true }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.icon.default}
-            colors={[colors.primary.default]}
+      <PullToRefresh
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        isActive={isActive}
+        indicatorBottomInset={12}
+      >
+        {({ scrollProps, refreshControl, renderScrollComponent }) => (
+          <FlashList
+            ref={listRef}
+            data={listData}
+            extraData={`${effectiveActiveKey}|${visiblePills.length}|${tokenCount}|${sort?.option}|${sort?.direction}`}
+            renderItem={renderItem}
+            keyExtractor={keyExtractor}
+            getItemType={getItemType}
+            stickyHeaderIndices={STICKY_HEADER_INDICES}
+            ListHeaderComponent={listHeader}
+            ListFooterComponent={listFooter}
+            contentContainerStyle={tw.style(
+              `pt-3 pb-[${16 + floatingTabBarInset}px]`,
+            )}
+            keyboardShouldPersistTaps="handled"
+            maintainVisibleContentPosition={{ disabled: true }}
+            showsVerticalScrollIndicator={false}
+            {...scrollProps}
+            renderScrollComponent={renderScrollComponent}
+            refreshControl={refreshControl}
+            testID={testID ?? listTestId}
           />
-        }
-        testID={testID ?? listTestId}
-      />
+        )}
+      </PullToRefresh>
       {isSortSheetOpen && (
         // Android: <Modal> must sit inside a plain <View>.
         <View>

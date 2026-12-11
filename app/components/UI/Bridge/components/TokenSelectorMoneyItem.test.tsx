@@ -18,7 +18,6 @@ describe('TokenSelectorMoneyItem', () => {
     );
 
     expect(getByText('MetaMask Money')).toBeOnTheScreen();
-    expect(getByText('Stablecoin account')).toBeOnTheScreen();
     expect(getByText('6.2% APY')).toBeOnTheScreen();
     expect(getByTestId('money-token-icon')).toBeOnTheScreen();
     expect(getByTestId('money-token-text')).toHaveStyle({
@@ -65,7 +64,7 @@ describe('TokenSelectorMoneyItem', () => {
     expect(getByTestId('money-token-balance')).toHaveTextContent('$10.12');
     expect(getByTestId('money-token-apy')).toBeOnTheScreen();
     expect(getByTestId('money-token-text')).toHaveStyle({
-      alignItems: 'flex-start',
+      alignItems: 'center',
     });
 
     rerender(

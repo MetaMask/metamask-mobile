@@ -4,7 +4,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 
-import { SellOrderWithMemo, getEvmHexChainId } from '../../utils';
+import { getEvmHexChainId } from '../../utils';
+import { SellOrder } from '@metamask/money-mvmt-sdk';
 import { WalletDevice } from '@metamask/transaction-controller';
 import { CaipAssetType, isCaipChainId } from '@metamask/utils';
 
@@ -109,7 +110,7 @@ function SendTransaction() {
   const { styles, theme } = useStyles(styleSheet, {});
   const { colors, themeAppearance } = theme;
 
-  const orderData = order?.data as SellOrderWithMemo;
+  const orderData = order?.data as SellOrder;
 
   // Non-EVM (e.g. Solana) assets carry a CAIP-2 chain id (e.g. "solana:...").
   // Legacy EVM orders use a numeric chain id ("1"), so isCaipChainId is false.

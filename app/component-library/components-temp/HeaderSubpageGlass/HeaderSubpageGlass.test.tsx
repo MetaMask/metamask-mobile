@@ -23,7 +23,7 @@ describe('HeaderSubpageGlass', () => {
       <HeaderSubpageGlass
         testID="header"
         title="Event"
-        twClassName="min-h-14 h-auto bg-default justify-center"
+        className="h-auto min-h-14 justify-center bg-default"
       />,
     );
 
@@ -122,5 +122,25 @@ describe('HeaderSubpageGlass', () => {
     );
 
     expect(within(getByTestId('capsule')).getByTestId('close')).toBeTruthy();
+  });
+
+  describe('className', () => {
+    it('applies className', () => {
+      const { getByTestId } = render(
+        <HeaderSubpageGlass
+          title="Event"
+          testID="header"
+          className="h-auto min-h-14"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
+        expect.objectContaining({
+          paddingLeft: 16,
+          paddingRight: 16,
+          minHeight: 56,
+        }),
+      );
+    });
   });
 });

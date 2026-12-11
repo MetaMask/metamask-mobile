@@ -185,7 +185,9 @@ describe('PredictEventCard', () => {
       );
 
       expect(
-        screen.getByTestId('predict-next-outcome-routed-event-yes-avatar'),
+        screen.getByTestId('predict-next-outcome-routed-event-yes-avatar', {
+          includeHiddenElements: true,
+        }),
       ).toBeOnTheScreen();
       expect(
         screen.getByTestId('predict-next-outcome-routed-event-yes'),

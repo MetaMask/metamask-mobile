@@ -1,6 +1,8 @@
 import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Logger from '../../../../util/Logger';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { usePredictMarket } from './usePredictMarket';
 import { PredictMarket, Recurrence } from '../types';
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
@@ -9,7 +11,17 @@ jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: {
     error: jest.fn(),
+    log: jest.fn(),
   },
+}));
+
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => false) },
 }));
 
 const mockGetMarket = jest.fn();
@@ -185,6 +197,22 @@ describe('usePredictMarket', () => {
 
       expect(result.current.data).toBeUndefined();
       expect(result.current.error).toBe('String error');
+    });
+
+    it('does not log edge blocks to Logger.error', async () => {
+      const { Wrapper } = createWrapper();
+      mockGetMarket.mockRejectedValueOnce(new PolymarketEdgeBlockedError(451));
+
+      const { result } = renderHook(
+        () => usePredictMarket({ id: 'market-1' }),
+        { wrapper: Wrapper },
+      );
+
+      await waitFor(() => {
+        expect(result.current.error).toBeInstanceOf(PolymarketEdgeBlockedError);
+      });
+
+      expect(Logger.error).not.toHaveBeenCalled();
     });
   });
 

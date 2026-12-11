@@ -173,7 +173,7 @@ describe('HeaderSearch', () => {
   });
 
   describe('BoxProps forwarding', () => {
-    it('forwards twClassName to container for screen variant', () => {
+    it('forwards className to container for screen variant', () => {
       const onPressBackButton = jest.fn();
       const { getByTestId } = render(
         <HeaderSearch
@@ -181,14 +181,14 @@ describe('HeaderSearch', () => {
           onPressBackButton={onPressBackButton}
           textFieldSearchProps={mockTextFieldSearchProps}
           testID="container"
-          twClassName="bg-error-default"
+          className="bg-error-default"
         />,
       );
 
       expect(getByTestId('container')).toBeOnTheScreen();
     });
 
-    it('forwards twClassName to container for inline variant', () => {
+    it('forwards className to container for inline variant', () => {
       const onPressCancelButton = jest.fn();
       const { getByTestId } = render(
         <HeaderSearch
@@ -196,7 +196,7 @@ describe('HeaderSearch', () => {
           onPressCancelButton={onPressCancelButton}
           textFieldSearchProps={mockTextFieldSearchProps}
           testID="container"
-          twClassName="bg-error-default"
+          className="bg-error-default"
         />,
       );
 

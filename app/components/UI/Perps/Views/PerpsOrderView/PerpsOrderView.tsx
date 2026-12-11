@@ -35,13 +35,14 @@ import {
   IconColor,
   KeyValueRow,
   KeyValueRowVariant,
+  toast,
+  BannerBaseActionButtonLayout,
 } from '@metamask/design-system-react-native';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import { ButtonVariants } from '../../../../../component-library/components/Buttons/Button';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import useTooltipModal from '../../../../../components/hooks/useTooltipModal';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -231,7 +232,9 @@ import {
   resetPerpsPaymentTokenSelection,
 } from '../../utils/perpsPaymentTokenSelection';
 import { useNoPayTokenQuotesAlert } from '../../../../Views/confirmations/hooks/alerts/useNoPayTokenQuotesAlert';
+import { AlertKeys } from '../../../../Views/confirmations/constants/alerts';
 import { useInitPerpsPaymentToken } from './useInitPerpsPaymentToken';
+import { isVenueBalanceFunded } from '../../utils/venueFunding';
 import { useVipTier } from '../../../Rewards/hooks/useVipTier';
 import { isHardwareAccount } from '../../../../../util/address';
 import { getLimitPriceCrossingWarning } from '../../utils/triggerOrderValidation';
@@ -280,7 +283,6 @@ import {
   incrementShareSheetCount,
   markClaimSheetSeen,
 } from '../../../../../util/social/postTradePromptStorage';
-import ToastService from '../../../../../core/ToastService';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 // Navigation params interface
@@ -332,6 +334,21 @@ interface PerpsOrderViewContentProps {
   /** When the order view route mounted, for CUF spans when the form mounts later. */
   openStartTime?: number;
 }
+
+/**
+ * Venue the order goes to: the route, then the existing position being
+ * changed, then the routing default. Matches the PerpsOrderProvider venue.
+ */
+const useOrderVenueId = (): PerpsProviderType | undefined => {
+  const route = useRoute<RouteProp<{ params: OrderRouteParams }, 'params'>>();
+  const orderProvider = useSelector(selectPerpsOrderProvider);
+  return (
+    route.params?.providerId ??
+    route.params?.existingPosition?.providerId ??
+    orderProvider ??
+    undefined
+  );
+};
 
 /** Reports a rejected fire-and-forget promise from this view. */
 const logRejection = (operation: string) => (error: unknown) => {
@@ -400,14 +417,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const stayOnCurrentScreen = route.params?.stayOnCurrentScreen ?? false;
   const copyTradeOrigin = route.params?.copyTradeOrigin;
   const activePerpsProvider = useSelector(selectPerpsProvider);
-  const orderProvider = useSelector(selectPerpsOrderProvider);
-  // Same order as the PerpsOrderProvider venue: route, then the existing
-  // position being changed, then the routing default.
-  const orderVenueId =
-    route.params?.providerId ??
-    route.params?.existingPosition?.providerId ??
-    orderProvider ??
-    undefined;
+  const orderVenueId = useOrderVenueId();
+  // Venue-balance orders (Lighter) have no deposit transaction, so they own no
+  // approval and never use a pay token.
+  const isVenueBalanceOrder = isVenueBalanceFunded(orderVenueId);
   const getSelectedAccountByScope = useSelector(
     selectSelectedInternalAccountByScope,
   );
@@ -450,10 +463,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { onReject } = useConfirmActions();
   // The reject bound at mount (this view's own approval), held in state so the
   // unmount effect needs no lint disable.
-  const [rejectOnLeave] = useState(() => onReject);
+  const [rejectOnLeave] = useState(() =>
+    isVenueBalanceOrder ? undefined : onReject,
+  );
   useEffect(
     () => () => {
-      rejectOnLeave(undefined, true).catch(
+      rejectOnLeave?.(undefined, true).catch(
         logRejection('rejectConfirmationOnUnmount'),
       );
     },
@@ -480,7 +495,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { payToken } = useTransactionPayToken();
   const payTokenChainId = decodePaymentTokenAssetId(payToken)?.chainId;
   const { balanceUsd: payTokenBalanceUsd } = usePayTokenOrMoneyAccountBalance();
-  const isPayTokenPerpsBalance = useIsPerpsBalanceSelected();
+  const isPayTokenPerpsBalance =
+    useIsPerpsBalanceSelected() || isVenueBalanceOrder;
   const hasCustomTokenSelected = !isPayTokenPerpsBalance;
 
   const { track } = usePerpsEventTracking();
@@ -514,8 +530,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
 
-  // Check if there's an active transaction
-  const activeTransactionMeta = useTransactionMetadataRequest();
+  // Check if there's an active transaction. A venue-funded order has no deposit
+  // transaction of its own, so never bind whatever confirmation is pending.
+  const pendingTransactionMeta = useTransactionMetadataRequest();
+  const activeTransactionMeta = isVenueBalanceOrder
+    ? undefined
+    : pendingTransactionMeta;
   const paymentOverride = useSelector((state: RootState) =>
     selectPaymentOverrideByTransactionId(
       state,
@@ -689,7 +709,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   }, [orderForm.limitPrice, orderForm.type, updateOrderForm, useBottomSheet]);
 
   // Save pending trade config when user navigates away
-  usePerpsSavePendingConfig(orderForm);
+  usePerpsSavePendingConfig(orderForm, { providerId: orderVenueId });
 
   /**
    * PROTOCOL CONSTRAINT: Existing position leverage
@@ -716,6 +736,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   const { marketData, isLoading: isMarketDataLoading } = usePerpsMarketData({
     asset: isDataReady ? orderForm.asset : '', // Defer until UI renders
+    providerId: orderVenueId,
     showErrorToast: true,
   });
 
@@ -770,8 +791,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   // Find formatted market data for navigation
   const navigationMarketData = useMemo(
-    () => markets.find((market) => market.symbol === orderForm.asset),
-    [markets, orderForm.asset],
+    () =>
+      markets.find(
+        (market) =>
+          market.symbol === orderForm.asset &&
+          (!orderVenueId ||
+            !market.providerId ||
+            market.providerId === orderVenueId),
+      ),
+    [markets, orderForm.asset, orderVenueId],
   );
 
   // Update ref when orderType changes
@@ -967,6 +995,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       ? Number.parseFloat(currentTopOfBook.bestBid)
       : undefined,
     includeFeeRateBreakdown: feeDisplayMode === 'percentage',
+    providerId: orderVenueId,
   });
 
   // Size the max off the same resolved quote that drives the displayed fee.
@@ -1459,38 +1488,36 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             orderId && prompt?.kind === 'post_to_feed_toast'
               ? {
                   ...confirmedToast,
-                  // Link variant renders in the toast's trailing slot, on the right.
-                  closeButtonOptions: {
-                    variant: ButtonVariants.Link,
-                    label: strings(
-                      'social_leaderboard.post_trade_share.post_to_feed',
-                    ),
-                    onPress: () => {
-                      const shareId = `share:${orderId}`;
-                      ToastService.toastRef?.current?.closeToast();
-                      trackPostToFeedToast({
-                        composerEntry:
-                          SocialEvent.ComposerEntry.POST_TRADE_PERPS,
-                        source: shareAnalyticsSource,
-                        shareId,
+                  actionButtonLabel: strings(
+                    'social_leaderboard.post_trade_share.post_to_feed',
+                  ),
+                  actionButtonLayout: BannerBaseActionButtonLayout.End,
+                  actionButtonOnPress: () => {
+                    const shareId = `share:${orderId}`;
+                    toast.dismiss();
+                    trackPostToFeedToast({
+                      composerEntry: SocialEvent.ComposerEntry.POST_TRADE_PERPS,
+                      source: shareAnalyticsSource,
+                      tradeType: SocialEvent.Trade.PERPS,
+                      shareId,
+                      orderId,
+                    });
+                    openPostTradeComposer(
+                      buildPerpsPostTradeComposerParams({
                         orderId,
-                      });
-                      openPostTradeComposer(
-                        buildPerpsPostTradeComposerParams({
-                          orderId,
-                          preview: buildPerpsPostTradePreview({
-                            asset: orderForm.asset,
-                            direction: orderForm.direction,
-                            leverage: orderForm.leverage,
-                            amountUsd: orderForm.amount,
-                            entryPrice: result?.averagePrice,
-                            filledSize: result?.filledSize,
-                          }),
-                          analyticsSource: shareAnalyticsSource,
-                          shareId,
+                        preview: buildPerpsPostTradePreview({
+                          asset: orderForm.asset,
+                          direction: orderForm.direction,
+                          leverage: orderForm.leverage,
+                          amountUsd: orderForm.amount,
+                          entryPrice: result?.averagePrice,
+                          filledSize: result?.filledSize,
                         }),
-                      );
-                    },
+                        analyticsSource: shareAnalyticsSource,
+                        postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
+                        shareId,
+                      }),
+                    );
                   },
                 }
               : confirmedToast,
@@ -1547,8 +1574,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       leverage: orderForm.leverage,
       direction: orderForm.direction,
       asset: orderForm.asset,
+      providerId: orderVenueId,
     }),
-    [effectivePrice, orderForm.leverage, orderForm.direction, orderForm.asset],
+    [
+      effectivePrice,
+      orderForm.leverage,
+      orderForm.direction,
+      orderForm.asset,
+      orderVenueId,
+    ],
   );
 
   // Real-time liquidation price calculation
@@ -1642,6 +1676,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       isInputFocused || isLimitPriceFocused || isAvailableToTradeLoading,
     originalUsdAmount: orderForm.amount,
     maxLeverage: maxLeverage ?? undefined,
+    szDecimals: szDecimals ?? undefined,
+    providerId: orderVenueId,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)
@@ -1656,6 +1692,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { insufficientBalanceErrors } = orderValidation;
   const hasInsufficientFundsError =
     hasInsufficientPayTokenBalance || insufficientBalanceErrors.length > 0;
+
+  // The "Insufficient funds to cover the trade" banner already states this
+  // condition, so the matching pay-token alert must not repeat it. The alert
+  // still blocks submission through `hasBlockingPayAlerts`.
+  const displayedPayAlertMessage =
+    hasInsufficientFundsError &&
+    blockingPayAlerts[0]?.key === AlertKeys.InsufficientPayTokenBalance
+      ? undefined
+      : blockingPayAlertMessage;
 
   // The banner above already states the insufficient-funds condition, so drop
   // only those messages here — any other blocking error stays visible.
@@ -1962,6 +2007,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           symbol: orderForm.asset,
           name: orderForm.asset,
         },
+        // Return to the exchange the order went to, so its new position and
+        // orders are not filtered out by the saved default exchange.
+        ...(orderVenueId && { providerId: orderVenueId }),
         monitoringIntent: {
           asset: orderForm.asset,
           monitorOrders: true,
@@ -1970,7 +2018,13 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       },
       pop: true,
     });
-  }, [navigation, navigationMarketData, orderForm.asset, stayOnCurrentScreen]);
+  }, [
+    navigation,
+    navigationMarketData,
+    orderForm.asset,
+    orderVenueId,
+    stayOnCurrentScreen,
+  ]);
 
   // The post-deposit re-entry calls handlePlaceOrder again; a callback cannot
   // reference itself under React Compiler, so it goes through this ref.
@@ -2189,6 +2243,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
                       symbol: orderForm.asset,
                       name: orderForm.asset,
                     },
+                    ...(orderVenueId && { providerId: orderVenueId }),
                     monitoringIntent: {
                       asset: orderForm.asset,
                       monitorOrders: true,
@@ -2332,6 +2387,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           usdAmount: orderForm.amount,
           maxSlippageBps,
           limitPrice: orderForm.limitPrice,
+          // With several venues registered, an unrouted write is refused.
+          providerId: orderVenueId,
           takeProfitPrice: orderForm.takeProfitPrice,
           stopLossPrice: orderForm.stopLossPrice,
           trackingData: buildPerpsOrderTrackingData({
@@ -2370,7 +2427,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           // The deposit progress toast never times out and is normally replaced
           // by the submitted toast, which the share sheet suppresses. Close it
           // so it does not stay on screen next to the share sheet (TSA-1768).
-          ToastService.toastRef?.current?.closeToast();
+          toast.dismiss();
         }
 
         // Check if TP/SL should be handled separately (for new positions or position flips)
@@ -2394,6 +2451,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
           const tpslResult = await updatePositionTPSL({
             symbol: orderForm.asset,
+            providerId: orderVenueId,
             takeProfitPrice: orderForm.takeProfitPrice,
             stopLossPrice: orderForm.stopLossPrice,
           });
@@ -2462,6 +2520,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       navigation,
       navigationMarketData,
       navigateToMarketAfterOrder,
+      orderVenueId,
       currentMarketPosition,
       executeOrder,
       showToast,
@@ -2510,6 +2569,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   const { updatePendingAmount, amountHuman } = useTransactionCustomAmount({
     currency: PERPS_CURRENCY,
+    disableDepositPrefill: isVenueBalanceOrder,
   });
 
   // Get updateTokenAmountCallback directly for more control
@@ -2612,7 +2672,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     [setStopLossPrice, setTakeProfitPrice],
   );
 
-  useInitPerpsPaymentToken(orderForm.asset ?? '');
+  useInitPerpsPaymentToken(orderForm.asset ?? '', {
+    disabled: isVenueBalanceOrder,
+  });
 
   // Money Account is not reachable through this view's own pay-token
   // defaulting, so opt this flow into the shared money-account selection.
@@ -2624,6 +2686,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const isPerpsBalanceUnknown = perpsAvailableToTrade === undefined;
   useMoneyAccountDepositAndOrder({
     disable:
+      isVenueBalanceOrder ||
       !isOpenComplete ||
       isLoadingAccount ||
       isAvailableToTradeLoading ||
@@ -3004,13 +3067,13 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             message: error,
           }))
         : []),
-      ...(hasBlockingPayAlerts && blockingPayAlertMessage
+      ...(hasBlockingPayAlerts && displayedPayAlertMessage
         ? [
             {
               key:
                 blockingPayAlerts[0]?.key ??
-                `pay-alert-${String(blockingPayAlertMessage)}`,
-              message: blockingPayAlertMessage,
+                `pay-alert-${String(displayedPayAlertMessage)}`,
+              message: displayedPayAlertMessage,
             },
           ]
         : []),
@@ -3242,7 +3305,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           tokenSymbol={getPerpsDisplaySymbol(orderForm.asset)}
           hasError={spendableBalance > 0 && !!filteredErrors.length}
           isLoading={isLoadingAccount}
-          twClassName="pt-4"
+          className="pt-4"
         />
 
         {/* Amount Slider - Hide when keypad is active */}
@@ -3562,7 +3625,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.25)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               25%
             </Button>
@@ -3571,7 +3634,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={() => handlePercentagePress(0.5)}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               50%
             </Button>
@@ -3580,7 +3643,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleMaxPress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.max_button')}
             </Button>
@@ -3589,7 +3652,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSizeRNDesignSystem.Lg}
               onPress={handleDonePress}
-              twClassName="flex-1 min-w-0 h-12 rounded-xl"
+              className="h-12 min-w-0 flex-1 rounded-xl"
             >
               {strings('perps.deposit.done_button')}
             </Button>
@@ -3606,7 +3669,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       )}
       {/* OI Cap Warning - Shows when market is at capacity */}
       {!isInputFocused && isAtOICap && (
-        <Box twClassName="px-4 mb-4">
+        <Box className="mb-4 px-4">
           <PerpsOICapWarning symbol={orderForm.asset} variant="banner" />
         </Box>
       )}
@@ -3620,9 +3683,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
             coin={orderForm.asset}
             direction={orderForm.direction}
             notionalUsd={orderForm.amount}
-            twClassName="mb-3"
+            className="mb-3"
           />
-          <Box twClassName="-mx-4 mb-3 border-t border-muted" />
+          <Box className="-mx-4 mb-3 border-t border-muted" />
 
           {footerErrors.length > 0 &&
             !isLoadingMarketData &&
@@ -3640,10 +3703,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               </View>
             )}
 
-          {hasBlockingPayAlerts && !!blockingPayAlertMessage && (
+          {hasBlockingPayAlerts && !!displayedPayAlertMessage && (
             <View style={styles.validationContainer}>
               <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
-                {blockingPayAlertMessage}
+                {displayedPayAlertMessage}
               </Text>
             </View>
           )}
@@ -3843,10 +3906,12 @@ const PerpsOrderViewForm: React.FC<{ openStartTime?: number }> = ({
   openStartTime,
 }) => {
   const route = useRoute<RouteProp<{ params: OrderRouteParams }, 'params'>>();
-  const orderProvider = useSelector(selectPerpsOrderProvider);
+  const orderVenueId = useOrderVenueId();
   const { payToken } = useTransactionPayToken();
   const { balanceUsd: payTokenBalanceUsd } = usePayTokenOrMoneyAccountBalance();
-  const hasCustomTokenSelected = !useIsPerpsBalanceSelected();
+  const isPayTokenPerpsBalance = useIsPerpsBalanceSelected();
+  const hasCustomTokenSelected =
+    !isPayTokenPerpsBalance && !isVenueBalanceFunded(orderVenueId);
 
   // Get navigation params to pass to context provider
   const {
@@ -3878,12 +3943,7 @@ const PerpsOrderViewForm: React.FC<{ openStartTime?: number }> = ({
     <PerpsOrderProvider
       // Match the venue the rest of the order view uses; an existing
       // position's venue still wins over the routing default.
-      providerId={
-        route.params?.providerId ??
-        existingPosition?.providerId ??
-        orderProvider ??
-        undefined
-      }
+      providerId={orderVenueId}
       initialAsset={asset}
       initialDirection={direction}
       initialAmount={paramAmount}
@@ -3916,14 +3976,17 @@ const PerpsOrderSheet: React.FC = () => {
   const route = useRoute<RouteProp<{ params: OrderRouteParams }, 'params'>>();
   const fromTokenDetails = route.params?.fromTokenDetails ?? false;
   const { onReject } = useConfirmReject();
+  const isVenueBalanceOrder = isVenueBalanceFunded(useOrderVenueId());
   const onRejectRef = useRef(onReject);
+  const isVenueBalanceOrderRef = useRef(isVenueBalanceOrder);
   const isFormMountedRef = useRef(false);
   const formFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     onRejectRef.current = onReject;
     isFormMountedRef.current = isFormMounted;
-  }, [isFormMounted, onReject]);
+    isVenueBalanceOrderRef.current = isVenueBalanceOrder;
+  }, [isFormMounted, onReject, isVenueBalanceOrder]);
 
   // The form rejects the pending order approval when it unmounts. Leaving
   // before it mounted must still reject it.
@@ -3934,9 +3997,12 @@ const PerpsOrderSheet: React.FC = () => {
       }
       if (!isFormMountedRef.current) {
         failPerpsTradeSheetInteractiveTrace('dismissed_before_interactive');
-        onRejectRef
-          .current(undefined, true)
-          .catch(logRejection('rejectConfirmationBeforeFormMount'));
+        // A venue-balance order owns no approval; rejecting would hit another.
+        if (!isVenueBalanceOrderRef.current) {
+          onRejectRef
+            .current(undefined, true)
+            .catch(logRejection('rejectConfirmationBeforeFormMount'));
+        }
       }
     },
     [],

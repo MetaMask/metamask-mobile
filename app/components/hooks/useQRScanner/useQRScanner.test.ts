@@ -22,7 +22,10 @@ jest.mock('../useAnalytics/useAnalytics', () => ({
 }));
 
 jest.mock('../../../core', () => ({
-  Authentication: { importAccountFromPrivateKey: jest.fn() },
+  Authentication: {
+    importAccountFromPrivateKey: jest.fn(),
+    checkAndShowSeedlessPasswordOutdatedModal: jest.fn(),
+  },
 }));
 
 jest.mock('../../../core/DeeplinkManager/DeeplinkManager', () => ({
@@ -68,6 +71,9 @@ describe('useQRScanner', () => {
   });
 
   it('imports the private key when the user confirms', async () => {
+    jest
+      .mocked(Authentication.importAccountFromPrivateKey)
+      .mockResolvedValueOnce(true);
     const onScanSuccess = arrangeScan();
     onScanSuccess({ private_key: '0xdeadbeef' });
 
@@ -80,6 +86,38 @@ describe('useQRScanner', () => {
     expect(mockNavigate).toHaveBeenCalledWith('ImportPrivateKeyView', {
       screen: 'ImportPrivateKeySuccess',
     });
+  });
+
+  it('shows the password outdated modal when private key import returns false', async () => {
+    jest
+      .mocked(Authentication.importAccountFromPrivateKey)
+      .mockResolvedValueOnce(false);
+    const onScanSuccess = arrangeScan();
+    onScanSuccess({ private_key: '0xdeadbeef' });
+
+    const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
+    await Promise.resolve(buttons?.[1]?.onPress?.());
+
+    expect(
+      Authentication.checkAndShowSeedlessPasswordOutdatedModal,
+    ).toHaveBeenCalledWith(true);
+  });
+
+  it('does not navigate to success screen when private key import returns false', async () => {
+    jest
+      .mocked(Authentication.importAccountFromPrivateKey)
+      .mockResolvedValueOnce(false);
+    const onScanSuccess = arrangeScan();
+    onScanSuccess({ private_key: '0xdeadbeef' });
+    mockNavigate.mockClear();
+
+    const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
+    await Promise.resolve(buttons?.[1]?.onPress?.());
+
+    expect(Authentication.importAccountFromPrivateKey).toHaveBeenCalledWith(
+      '0xdeadbeef',
+    );
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('refuses a scanned seed phrase', () => {

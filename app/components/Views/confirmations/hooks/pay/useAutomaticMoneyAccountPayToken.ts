@@ -19,6 +19,10 @@ import {
   isHardwareAccount,
   isQRHardwareAccount,
 } from '../../../../../util/address';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+} from '../../constants/confirmations';
 import { getTransactionType } from '../../utils/transaction';
 import { applyMoneyAccountOverride } from '../../utils/transaction-pay';
 import { AssetType } from '../../types/token';
@@ -28,8 +32,8 @@ import { usePayMoneyAccountAvailable } from './usePayMoneyAccountAvailable';
 const log = createProjectLogger('transaction-pay');
 
 const MONEY_ACCOUNT_FALLBACK_DEPOSIT_TYPES: TransactionType[] = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
 ];

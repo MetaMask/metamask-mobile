@@ -11,10 +11,12 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import type { ListedPack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
+import { FlameCounter } from './FlameCounter';
 import { PackArt } from './PackArt';
-import { getOpensLabel } from './PackOpensBadge';
+import { trendingPackOpensThreshold } from '../Collectibles.constants';
 
 interface Props {
   pack: ListedPack;
@@ -23,8 +25,10 @@ interface Props {
 }
 
 export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
-  const { formatCurrency } = useFormatters();
-  const price = formatCurrency(pack.priceUsd, 'USD');
+  const { formatCurrency, formatNumber } = useFormatters();
+  const price = formatCurrency(pack.priceUsd, 'USD', {
+    maximumFractionDigits: 0,
+  });
 
   return (
     <View className="gap-2" testID={collectiblesTestIds.packsTile(pack.code)}>
@@ -32,7 +36,15 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
         accessibilityRole="button"
         accessibilityLabel={strings('collectibles.packs.tile_label', {
           name: pack.name,
-          opens: getOpensLabel(pack.openedCount),
+          opens: strings(
+            pack.openedCount >= trendingPackOpensThreshold
+              ? 'collectibles.home.opens_trending'
+              : 'collectibles.home.opens',
+            {
+              count: pack.openedCount,
+              formattedCount: formatNumber(pack.openedCount),
+            },
+          ),
         })}
         className="gap-2"
         pressedClassName="opacity-70"
@@ -41,9 +53,17 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
       >
         <PackArt
           code={pack.code}
-          openedCount={pack.openedCount}
           imageUrl={pack.imageUrl}
-          isBadgeAccessible={false}
+          badge={
+            <CapsuleGlass className="h-6 px-2">
+              <FlameCounter
+                compact
+                value={pack.openedCount}
+                thresholds={[trendingPackOpensThreshold]}
+                testID={collectiblesTestIds.flame(pack.code)}
+              />
+            </CapsuleGlass>
+          }
         />
         <Text
           variant={TextVariant.BodySm}

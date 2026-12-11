@@ -6,6 +6,7 @@ import SocialPostComposerViewScreen from './SocialPostComposerView/SocialPostCom
 import MyProfileViewScreen from './MyProfileView';
 import FollowConnectionsViewScreen from './FollowConnectionsView';
 import ProfilesToFollowViewScreen from './ProfilesToFollowView';
+import TraderSearchViewScreen from './TraderSearchView';
 import ManageProfileViewScreen, {
   ManageProfileTextEditorView as ManageProfileTextEditorViewScreen,
   ManageProfileTradingActivityView as ManageProfileTradingActivityViewScreen,
@@ -14,7 +15,6 @@ import ManageProfileViewScreen, {
 } from './ManageProfileView';
 import TraderProfileViewScreen from './TraderProfileView';
 import TraderPositionViewScreen from './TraderPositionView';
-import SocialLeaderboardOnboardingScreen from './Onboarding';
 import SocialProfileOnboardingViewScreen from './ProfileOnboarding';
 
 // Every social screen is gated: a viewer whose account the moderation team
@@ -31,6 +31,7 @@ export const FollowConnectionsView = withSocialAccountGate(
 export const ProfilesToFollowView = withSocialAccountGate(
   ProfilesToFollowViewScreen,
 );
+export const TraderSearchView = withSocialAccountGate(TraderSearchViewScreen);
 export const ManageProfileView = withSocialAccountGate(
   withPortfolioBalanceProviders(ManageProfileViewScreen),
 );
@@ -50,15 +51,17 @@ export const TraderProfileView = withSocialAccountGate(TraderProfileViewScreen);
 export const TraderPositionView = withSocialAccountGate(
   TraderPositionViewScreen,
 );
-export const SocialLeaderboardOnboarding = withSocialAccountGate(
-  SocialLeaderboardOnboardingScreen,
-);
 export const SocialProfileOnboardingView = withSocialAccountGate(
   SocialProfileOnboardingViewScreen,
 );
 
+// Not gated: a poster whose account is disabled still has to be able to read
+// why their post was removed and to appeal it.
+export { default as SocialPostDecisionView } from './SocialPostDecisionView';
+export { default as SocialPostAppealView } from './SocialPostAppealView';
 export { default as TopTradersView } from './TopTradersView';
 export { default as FeedView } from './FeedView';
 export { default as PositionDetailsSheet } from './PositionDetailsSheet';
 export { default as TradingSignalsSetupBottomSheet } from './components/TradingSignalsSetupBottomSheet';
 export { default as TraderPreviewSheet } from './TraderPreviewSheet';
+export { default as ProfileGateSheet } from './ProfileGateSheet';

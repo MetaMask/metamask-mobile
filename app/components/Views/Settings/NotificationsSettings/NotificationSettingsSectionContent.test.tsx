@@ -6,16 +6,24 @@ import { strings } from '../../../../../locales/i18n';
 import { NotificationSettingsSectionContent } from './NotificationSettingsSectionContent';
 import { NotificationSettingsViewSelectorsIDs } from './NotificationSettingsView.testIds';
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
+import { useOsPushPermissionMissing } from './hooks/useOsPushPermissionMissing';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
-import type { WalletActivityPreference } from '@metamask/authenticated-user-storage';
+import type {
+  PriceAlertPreference,
+  WalletActivityPreference,
+} from '@metamask/authenticated-user-storage';
 
 jest.mock('./hooks/useNotificationStoragePreferences');
+jest.mock('./hooks/useOsPushPermissionMissing', () => ({
+  useOsPushPermissionMissing: jest.fn(),
+}));
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
+jest.mock('./SocialAINotificationPreferencesContent', () => () => null);
 jest.mock('./AccountsList', () => {
   const MockView = jest.requireActual('react-native').View;
 
@@ -32,11 +40,13 @@ jest.mock('./AccountsList', () => {
     ),
   };
 });
+let mockHasEnabledAccount = true;
+
 jest.mock('./AccountsList.hooks', () => ({
   useWalletActivityAccountSelection: () => ({
     accountProps: {},
     notificationAccountListProps: {},
-    hasEnabledAccount: true,
+    hasEnabledAccount: mockHasEnabledAccount,
     hasNotificationAccounts: true,
     isUpdatingAllAccounts: false,
     toggleAllAccounts: jest.fn(),
@@ -50,6 +60,8 @@ const IN_APP_TOGGLE =
 
 const mockUpdateSectionChannel = jest.fn();
 const mockTrackEvent = jest.fn();
+const mockOpenPushPermissionSettings = jest.fn();
+let mockIsPushPermissionMissing = false;
 
 const arrangePreferences = ({
   hasPreferences = true,
@@ -58,17 +70,22 @@ const arrangePreferences = ({
     inAppNotificationsEnabled: true,
     accounts: [],
   },
+  priceAlerts = {
+    pushNotificationsEnabled: true,
+    inAppNotificationsEnabled: true,
+  },
 }: {
   hasPreferences?: boolean;
   walletActivity?: WalletActivityPreference;
+  priceAlerts?: PriceAlertPreference;
 } = {}) => {
   jest.mocked(useNotificationStoragePreferences).mockReturnValue({
     preferences: hasPreferences
       ? {
           walletActivity,
           marketing: {
-            pushNotificationsEnabled: false,
-            inAppNotificationsEnabled: false,
+            pushNotificationsEnabled: true,
+            inAppNotificationsEnabled: true,
           },
           perps: {
             pushNotificationsEnabled: true,
@@ -84,10 +101,7 @@ const arrangePreferences = ({
             pushNotificationsEnabled: true,
             inAppNotificationsEnabled: true,
           },
-          priceAlerts: {
-            pushNotificationsEnabled: true,
-            inAppNotificationsEnabled: true,
-          },
+          priceAlerts,
         }
       : undefined,
     hasNotificationPreferences: hasPreferences,
@@ -114,6 +128,12 @@ describe('NotificationSettingsSectionContent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUpdateSectionChannel.mockResolvedValue(undefined);
+    mockHasEnabledAccount = true;
+    mockIsPushPermissionMissing = false;
+    jest.mocked(useOsPushPermissionMissing).mockImplementation(() => ({
+      isMissing: mockIsPushPermissionMissing,
+      openPushPermissionSettings: mockOpenPushPermissionSettings,
+    }));
     arrangePreferences();
     jest.mocked(useAnalytics).mockReturnValue(
       createMockUseAnalyticsHook({
@@ -394,5 +414,81 @@ describe('NotificationSettingsSectionContent', () => {
         'By turning this on, you agree to receive product news and marketing updates from MetaMask.',
       ),
     ).not.toBeOnTheScreen();
+  });
+
+  describe('push permission warning', () => {
+    const warningID =
+      NotificationSettingsViewSelectorsIDs.PUSH_PERMISSION_WARNING;
+
+    it.each([
+      'perps',
+      'priceAlerts',
+      'agenticCli',
+      'marketing',
+      'socialAI',
+    ] as const)(
+      'shows on the %s section when its push channel is on and OS permission is missing',
+      (type) => {
+        mockIsPushPermissionMissing = true;
+
+        renderContent({ type });
+
+        expect(screen.getByTestId(warningID)).toBeOnTheScreen();
+      },
+    );
+
+    it('hides and re-shows the warning as the section push channel is toggled', async () => {
+      mockIsPushPermissionMissing = true;
+
+      renderContent();
+      expect(screen.getByTestId(warningID)).toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', false);
+      });
+      expect(screen.queryByTestId(warningID)).not.toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent(screen.getByTestId(PUSH_TOGGLE), 'onValueChange', true);
+      });
+      expect(screen.getByTestId(warningID)).toBeOnTheScreen();
+    });
+
+    it('hides when the section push channel is off', () => {
+      mockIsPushPermissionMissing = true;
+      arrangePreferences({
+        priceAlerts: {
+          pushNotificationsEnabled: false,
+          inAppNotificationsEnabled: true,
+        },
+      });
+
+      renderContent();
+
+      expect(screen.queryByTestId(warningID)).not.toBeOnTheScreen();
+    });
+
+    it('hides when OS push permission is granted', () => {
+      renderContent();
+
+      expect(screen.queryByTestId(warningID)).not.toBeOnTheScreen();
+    });
+
+    it('shows on wallet activity when at least one account is subscribed', () => {
+      mockIsPushPermissionMissing = true;
+
+      renderContent({ type: 'walletActivity' });
+
+      expect(screen.getByTestId(warningID)).toBeOnTheScreen();
+    });
+
+    it('hides on wallet activity when no account is subscribed', () => {
+      mockIsPushPermissionMissing = true;
+      mockHasEnabledAccount = false;
+
+      renderContent({ type: 'walletActivity' });
+
+      expect(screen.queryByTestId(warningID)).not.toBeOnTheScreen();
+    });
   });
 });

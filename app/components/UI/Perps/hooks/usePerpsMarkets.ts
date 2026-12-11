@@ -9,7 +9,6 @@ import {
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
-import { selectEffectivePerpsVenueFilter } from '../selectors/marketListPreferences';
 import { selectPerpsDefaultProvider } from '../selectors/perpsController';
 import {
   hasPreloadedData,
@@ -48,6 +47,11 @@ export interface UsePerpsMarketsResult {
    */
   markets: PerpsMarketRow[];
   /**
+   * Ungrouped channel rows. Saved watchlist and recently viewed entries
+   * resolve against this catalog.
+   */
+  catalog?: PerpsMarketData[];
+  /**
    * Loading state for initial data fetch
    */
   isLoading: boolean;
@@ -70,6 +74,10 @@ export interface UsePerpsMarketsResult {
 export interface UsePerpsMarketsOptions {
   /** Return every venue listing, independent of browsing preferences. */
   fullCatalog?: boolean;
+  /**
+   * Venue filter local to the markets list. Omit to include every venue.
+   */
+  selectedProviderIds?: PerpsProviderType[];
   /**
    * Enable automatic polling for live updates
    * @default false
@@ -197,15 +205,12 @@ export const usePerpsMarkets = (
     skipInitialFetch = false,
     showZeroVolume = __DEV__, // Show zero-volume markets in development mode
     showZeroOpenInterest = showZeroVolume,
+    selectedProviderIds,
   } = options;
 
   const streamManager = usePerpsStream();
   const { identityKey: marketIdentityKey, isReady: isMarketContextReady } =
     usePerpsMarketContext();
-  // TAT-4407: effective venue filter (saved selection ∩ available venues,
-  // at least one venue) and the routing default provider, both consumed by
-  // core's groupMarketsByMarketKey.
-  const selectedProviderIds = useSelector(selectEffectivePerpsVenueFilter);
   // Reactive (TAT-4407 fix): grouping must follow the live default provider,
   // not the value captured on first mount.
   const defaultProvider =
@@ -379,6 +384,7 @@ export const usePerpsMarkets = (
 
   return {
     markets,
+    catalog,
     isLoading,
     error,
     hasResolvedInitialData,

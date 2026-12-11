@@ -9,6 +9,7 @@ export const LoginViewSelectors = {
   REMEMBER_ME_SWITCH: 'login-with-remember-me-switch',
   BIOMETRIC_SWITCH: 'login-with-biometric-switch',
   PASSWORD_INPUT: 'login-password-input',
+  PASSWORD_FIELD: 'login-password-field',
   DEVICE_AUTHENTICATION_ICON: 'device-authentication-icon',
   OTHER_METHODS_BUTTON: 'other-methods-button',
   /** Long-press target for downloading state logs (dev diagnostics). */

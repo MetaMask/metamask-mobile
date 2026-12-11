@@ -2,6 +2,7 @@ import {
   MOCK_FEATURE_ANNOUNCEMENT_NOTIFICATIONS,
   MOCK_ON_CHAIN_NOTIFICATIONS,
 } from '../../../app/components/UI/Notification/__mocks__/mock_notifications';
+import notifee, { type AuthorizationStatus } from '@notifee/react-native';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import { AvatarAccountType } from '../../../app/component-library/components/Avatars/Avatar';
@@ -160,3 +161,13 @@ export function buildNotificationsState(
     } as unknown as DeepPartial<RootState>['engine'],
   };
 }
+
+export const mockNotifeeAuthorization = (
+  authorizationStatus: AuthorizationStatus,
+  method:
+    | 'getNotificationSettings'
+    | 'requestPermission' = 'getNotificationSettings',
+) =>
+  jest.mocked(notifee)[method].mockResolvedValue({
+    authorizationStatus,
+  } as Awaited<ReturnType<typeof notifee.getNotificationSettings>>);

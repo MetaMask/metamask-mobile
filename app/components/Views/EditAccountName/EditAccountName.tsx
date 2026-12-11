@@ -15,7 +15,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import { View } from 'react-native-animatable';
 import { strings } from '../../../../locales/i18n';
-import TextField from '../../../component-library/components/Form/TextField/TextField';
 import { formatAddress, getAddressAccountType } from '../../../util/address';
 import { EditAccountNameSelectorIDs } from './EditAccountName.testIds';
 
@@ -25,6 +24,7 @@ import {
   ButtonSize,
   FontWeight,
   Text,
+  TextField,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../component-library/hooks';
@@ -141,9 +141,11 @@ const EditAccountName = () => {
             {strings('address_book.name')}
           </Text>
           <TextField
-            value={accountName}
+            value={accountName ?? ''}
             onChangeText={onChangeName}
-            testID={EditAccountNameSelectorIDs.ACCOUNT_NAME_INPUT}
+            inputProps={{
+              testID: EditAccountNameSelectorIDs.ACCOUNT_NAME_INPUT,
+            }}
             autoFocus
           />
         </View>
@@ -153,10 +155,11 @@ const EditAccountName = () => {
           </Text>
           {selectedAccount?.address ? (
             <TextField
+              value=""
               isDisabled
               placeholder={formatAddress(selectedAccount?.address, 'mid')}
               autoFocus
-              testID="input"
+              inputProps={{ testID: 'input' }}
             />
           ) : null}
         </View>

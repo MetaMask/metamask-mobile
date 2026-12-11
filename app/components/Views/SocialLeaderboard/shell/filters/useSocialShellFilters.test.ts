@@ -221,6 +221,46 @@ describe('useSocialShellFilters', () => {
     expect(result.current.hasActiveFilters('leaderboard')).toBe(false);
   });
 
+  it.each([
+    ['trending', { minWinRate: '50' }],
+    ['following', { minPositionSize: '1000' }],
+    ['live', { minWinRate: '75' }],
+    ['live', { minPositionSize: '100' }],
+  ] as const)('lights %s when %o is applied', (tab, patch) => {
+    const { result } = renderHook(() => useSocialShellFilters());
+
+    act(() => {
+      result.current.openSheet(tab);
+    });
+    act(() => {
+      result.current.updateDraft(patch);
+    });
+
+    expect(result.current.hasDraftChanges).toBe(true);
+
+    act(() => {
+      result.current.applyFilters();
+    });
+
+    expect(result.current.hasActiveFilters(tab)).toBe(true);
+  });
+
+  it('does not treat leftover win rate or position size as active on Leaderboard', () => {
+    const { result } = renderHook(() => useSocialShellFilters());
+
+    act(() => {
+      result.current.openSheet('leaderboard');
+    });
+    act(() => {
+      result.current.updateDraft({ minWinRate: '75', minPositionSize: '100' });
+    });
+    act(() => {
+      result.current.applyFilters();
+    });
+
+    expect(result.current.hasActiveFilters('leaderboard')).toBe(false);
+  });
+
   it('resets the Trending draft without applying or clearing applied filters', () => {
     const { result } = renderHook(() => useSocialShellFilters());
 

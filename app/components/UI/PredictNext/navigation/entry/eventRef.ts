@@ -26,7 +26,7 @@ export type PredictNextVenue = Exclude<PredictConfiguredVenue, 'polymarket'>;
 /**
  * What a reference holds, by the implementation that serves its Venue. The
  * legacy shape is the one the legacy market details screen takes; it goes
- * with the legacy branch (PRED-1356).
+ * with the legacy branch.
  */
 export type PredictEventRefData =
   | {
@@ -49,7 +49,7 @@ const mint = <TVenue extends PredictConfiguredVenue>(
 /**
  * Mints a reference to a market that legacy Polymarket code produced, for a
  * caller that still receives legacy data (Browser autocomplete). Transitional:
- * it goes when those producers become Predict-owned (PRED-1356).
+ * it goes when those producers become Predict-owned.
  */
 export const createLegacyPredictEventRef = ({
   marketId,
@@ -65,7 +65,7 @@ export const createLegacyPredictEventRef = ({
  * campaign decides the Venue, so a campaign's identifier only ever becomes a
  * reference on that campaign's Venue, and the reference's type says which.
  * Every campaign runs on Polymarket, which the legacy implementation serves,
- * where the provider ID is the Venue ID. PRED-1356 changes the shape it mints.
+ * where the provider ID is the Venue ID.
  */
 export const createPredictCampaignEventRef = (
   campaign: PredictCampaign,

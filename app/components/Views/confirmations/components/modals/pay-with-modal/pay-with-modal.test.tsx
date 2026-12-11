@@ -354,31 +354,37 @@ describe('PayWithModal', () => {
       expect(mockClearPaymentOverride).not.toHaveBeenCalled();
     });
 
-    it('calls onPerpsPaymentTokenChange via close callback when type is perpsDepositAndOrder', async () => {
-      useTransactionMetadataRequestMock.mockReturnValue({
-        id: transactionIdMock,
-        chainId: CHAIN_ID_1_MOCK,
-        networkClientId: '',
-        status: TransactionStatus.unapproved,
-        time: 0,
-        txParams: { from: EMPTY_ADDRESS },
-        type: TransactionType.perpsDepositAndOrder,
-      });
+    it.each([
+      TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
+    ])(
+      'calls onPerpsPaymentTokenChange via close callback when type is %s',
+      async (type) => {
+        useTransactionMetadataRequestMock.mockReturnValue({
+          id: transactionIdMock,
+          chainId: CHAIN_ID_1_MOCK,
+          networkClientId: '',
+          status: TransactionStatus.unapproved,
+          time: 0,
+          txParams: { from: EMPTY_ADDRESS },
+          type,
+        });
 
-      const { findByText } = render();
+        const { findByText } = render();
 
-      fireEvent.press(await findByText('Test Token 1'));
+        fireEvent.press(await findByText('Test Token 1'));
 
-      expect(onPerpsPaymentTokenChangeMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          address: TOKENS_MOCK[1].address,
-          chainId: TOKENS_MOCK[1].chainId,
-        }),
-      );
-      // Selecting a Perps token via this nested picker must mark the selection
-      // so PerpsPayRow doesn't misread the sheet close as a dismissal.
-      expect(markPerpsPaymentTokenSelection).toHaveBeenCalled();
-    });
+        expect(onPerpsPaymentTokenChangeMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            address: TOKENS_MOCK[1].address,
+            chainId: TOKENS_MOCK[1].chainId,
+          }),
+        );
+        // Selecting a Perps token via this nested picker must mark the selection
+        // so PerpsPayRow doesn't misread the sheet close as a dismissal.
+        expect(markPerpsPaymentTokenSelection).toHaveBeenCalled();
+      },
+    );
 
     it('calls onPredictPaymentTokenChange via close callback when type is predictDepositAndOrder', async () => {
       useTransactionMetadataRequestMock.mockReturnValue({
@@ -422,6 +428,25 @@ describe('PayWithModal', () => {
     render();
 
     expect(perpsFilterFn).toHaveBeenCalledWith(TOKENS_MOCK);
+  });
+
+  it('does not use perpsBalanceTokenFilter when transaction type is perpsLighterDepositAndOrder', () => {
+    const perpsFilterFn = jest.fn((tokens: AssetType[]) => tokens);
+    usePerpsBalanceTokenFilterMock.mockReturnValue(perpsFilterFn);
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: transactionIdMock,
+      chainId: CHAIN_ID_1_MOCK,
+      networkClientId: '',
+      status: TransactionStatus.unapproved,
+      time: 0,
+      txParams: { from: EMPTY_ADDRESS },
+      type: TransactionType.perpsLighterDepositAndOrder,
+    });
+
+    render();
+
+    expect(perpsFilterFn).not.toHaveBeenCalled();
   });
 
   it('uses predictBalanceTokenFilter when transaction type is predictDepositAndOrder', () => {
@@ -640,8 +665,18 @@ describe('PayWithModal', () => {
       expect(mockRenderNoFeeTag).toHaveBeenCalled();
     });
 
+    it('renders no-fee tags for membership subscription deposits', async () => {
+      setFlow(TransactionType.membershipSubscription);
+
+      const { findByText } = render();
+
+      expect(await findByText('TST1')).toBeOnTheScreen();
+      expect(mockRenderNoFeeTag).toHaveBeenCalled();
+    });
+
     it.each([
       ['perps deposit', TransactionType.perpsDepositAndOrder],
+      ['lighter perps deposit', TransactionType.perpsLighterDepositAndOrder],
       ['predict deposit', TransactionType.predictDepositAndOrder],
     ])('does not render no-fee tags for %s', async (_label, type) => {
       setFlow(type);
@@ -664,6 +699,43 @@ describe('PayWithModal', () => {
 
       expect(getAvailableTokensMock).toHaveBeenCalledWith(
         expect.objectContaining({ fiatPayment: fiatPaymentMock }),
+      );
+    });
+  });
+
+  describe('minimumUsableTokenBalance', () => {
+    it('passes minimumUsableTokenBalance from feature flag to getAvailableTokens', () => {
+      renderScreen(
+        PayWithModal,
+        {
+          name: Routes.CONFIRMATION_PAY_WITH_MODAL,
+        },
+        {
+          state: merge(
+            {},
+            initialState,
+            transactionApprovalControllerMock,
+            simpleSendTransactionControllerMock,
+            otherControllersMock,
+            {
+              engine: {
+                backgroundState: {
+                  RemoteFeatureFlagController: {
+                    remoteFeatureFlags: {
+                      confirmations_pay_tokens: {
+                        minimumUsableTokenBalance: 0.01,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ),
+        },
+      );
+
+      expect(getAvailableTokensMock).toHaveBeenCalledWith(
+        expect.objectContaining({ minimumUsableTokenBalance: 0.01 }),
       );
     });
   });

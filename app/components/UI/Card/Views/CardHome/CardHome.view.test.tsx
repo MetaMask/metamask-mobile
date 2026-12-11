@@ -27,6 +27,7 @@ import { CashbackSelectors } from '../Cashback/Cashback.testIds';
 import { ChooseYourCardSelectors } from '../ChooseYourCard/ChooseYourCard.testIds';
 import { CardAuthenticationSelectors } from '../CardAuthentication/CardAuthentication.testIds';
 import { MoneyMetaMaskCardTestIds } from '../../../Money/components/MoneyMetaMaskCard/MoneyMetaMaskCard.testIds';
+import { deepMerge } from '../../../../../../tests/component-view/stateFixture';
 
 const mockGetCapabilities = jest.mocked(
   Engine.context.CardController.getCapabilities,
@@ -146,6 +147,24 @@ const immersveApplePayEnabled = {
               },
             },
           },
+        },
+      },
+    },
+  },
+} satisfies DeepPartial<RootState>;
+
+/**
+ * The Immersve flags above plus the remote list that marks NZ as a market
+ * without Apple Pay.
+ */
+const applePayUnavailableInNZ = {
+  engine: {
+    backgroundState: {
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          ...immersveApplePayEnabled.engine.backgroundState
+            .RemoteFeatureFlagController.remoteFeatureFlags,
+          cardApplePayUnavailableCountries: ['NZ'],
         },
       },
     },
@@ -324,6 +343,80 @@ describe('CardHome', () => {
           ),
         ).toBeOnTheScreen();
       });
+
+      itForPlatforms(
+        'adapts the wallet rows when Apple Pay is unavailable in the card region',
+        async ({ os }) => {
+          mockGetCapabilities.mockReturnValue({
+            ...defaultCapabilities,
+            pushProvisioning: { applePay: true, googlePay: true },
+          });
+
+          const {
+            findByTestId,
+            getByTestId,
+            queryByTestId,
+            getByText,
+            queryByText,
+          } = renderCardHomeView({
+            overrides: {
+              ...applePayUnavailableInNZ,
+              engine: {
+                backgroundState: {
+                  ...applePayUnavailableInNZ.engine.backgroundState,
+                  CardController: {
+                    ...immersveProvisioningCountry,
+                    // The card was provisioned for NZ, an Apple Pay-less
+                    // market, while the selected onboarding country is US.
+                    // The gate must follow the provisioning country.
+                    selectedCountry: 'US',
+                    activeProviderId: 'immersve',
+                    providerData: {
+                      immersve: { location: 'international' },
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+          await findByTestId(CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM);
+
+          if (os === 'ios') {
+            // No wallet to set up on iOS without Apple Pay. waitFor keeps
+            // re-checking after the sibling row mounts, so the hide
+            // assertion cannot pass while the manage tree is settling.
+            await waitFor(() => {
+              expect(
+                queryByTestId(
+                  CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM,
+                ),
+              ).not.toBeOnTheScreen();
+            });
+            return;
+          }
+
+          await waitFor(() => {
+            expect(
+              getByTestId(CardHomeSelectors.DIGITAL_WALLET_INSTRUCTIONS_ITEM),
+            ).toBeOnTheScreen();
+            expect(
+              getByText(
+                strings(
+                  'card.card_home.manage_card_options.add_to_digital_wallet_description_google_pay',
+                ),
+              ),
+            ).toBeOnTheScreen();
+            expect(
+              queryByText(
+                strings(
+                  'card.card_home.manage_card_options.add_to_digital_wallet_description',
+                ),
+              ),
+            ).not.toBeOnTheScreen();
+          });
+        },
+      );
 
       itForPlatforms(
         'hides digital wallet instructions for Immersve when Apple Pay provisioning is off',
@@ -666,6 +759,67 @@ describe('CardHome', () => {
       ).toBeOnTheScreen();
       expect(
         view.queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
+      ).toBeNull();
+    });
+
+    const moneyAccountFunding = {
+      symbol: 'mUSD',
+      name: 'Money account',
+      address: LINKABLE_VEDA_ADDRESS,
+      walletAddress: LINKABLE_MONEY_ACCOUNT_ADDRESS,
+      decimals: 6,
+      chainId: 'eip155:143',
+      spendableBalance: '100.000000',
+      spendingCap: '100.000000',
+      priority: 1,
+      status: 'active',
+      fundingSourceType: 'moneyAccount',
+    } as const;
+
+    const moneyOnlyImmersveOverrides = (
+      cardHomeData: Record<string, unknown> = {},
+    ) =>
+      deepMerge(deepMerge(linkableCardHomeOverrides, historyOverrides), {
+        engine: {
+          backgroundState: {
+            CardController: {
+              activeProviderId: 'immersve' as const,
+              cardHomeData: {
+                primaryFundingAsset: moneyAccountFunding,
+                fundingAssets: [moneyAccountFunding],
+                ...cardHomeData,
+              },
+            },
+          },
+        },
+      });
+
+    it('hides transaction history for an Immersve card funded only by the Money Account', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides(),
+      });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.CARD_ART),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
+      ).toBeNull();
+      expect(view.queryByTestId(CardHomeSelectors.HOME_SEGMENTS)).toBeNull();
+    });
+
+    it('hides transaction history while a Money-only Immersve card is still being set up', async () => {
+      const view = renderCardHomeView({
+        overrides: moneyOnlyImmersveOverrides({
+          actions: [{ type: 'enable_card' }],
+        }),
+      });
+
+      expect(
+        await view.findByTestId(CardHomeSelectors.ENABLE_CARD_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(CardHomeSelectors.TRANSACTION_HISTORY_ITEM),
       ).toBeNull();
     });
 

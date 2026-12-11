@@ -41,7 +41,9 @@ const styles = StyleSheet.create({
 });
 
 interface LinkedAccountPickerProps {
-  accounts: LinkableSocialAccount[];
+  accounts: readonly LinkableSocialAccount[];
+  /** Listed at the bottom of the sheet, dimmed, and not selectable. */
+  unsupportedAccounts?: readonly LinkableSocialAccount[];
   selectedAccountId: string | null;
   shareTradingActivity: boolean;
   onSelect: (account: LinkableSocialAccount) => void;
@@ -55,6 +57,7 @@ interface LinkedAccountPickerProps {
  */
 const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   accounts,
+  unsupportedAccounts = [],
   selectedAccountId,
   shareTradingActivity,
   onSelect,
@@ -93,9 +96,9 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
   );
 
   return (
-    <Box twClassName="flex-1">
+    <Box className="flex-1">
       <Box gap={3}>
-        <Box twClassName="bg-muted rounded-2xl overflow-hidden mb-3">
+        <Box className="mb-3 overflow-hidden rounded-2xl bg-muted">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${linkedAccountLabel}, ${selectedAccountName}`}
@@ -106,19 +109,19 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.Between}
-              twClassName="pl-4 pr-3 h-14"
+              className="h-14 pl-4 pr-3"
             >
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
-                twClassName="flex-1 mr-2"
+                className="mr-2 flex-1"
               >
                 {linkedAccountLabel}
               </Text>
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
-                twClassName="flex-shrink min-w-0"
+                className="min-w-0 flex-shrink"
                 gap={2}
               >
                 {selectedAccount ? (
@@ -132,7 +135,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextAlternative}
                   numberOfLines={1}
-                  twClassName="flex-shrink"
+                  className="flex-shrink"
                 >
                   {selectedAccountName}
                 </Text>
@@ -148,18 +151,18 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="border-t border-muted pl-4 pr-3 h-14"
+            className="h-14 border-t border-muted pl-4 pr-3"
           >
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
-              twClassName="flex-1 mr-2"
+              className="mr-2 flex-1"
             >
               {tradingActivityLabel}
             </Text>
             {/* The native switch draws at the top of a stretched frame. A 32px
                 slot matches the control, and the row centers that slot on the label. */}
-            <Box twClassName="h-8 items-center justify-center">
+            <Box className="h-8 items-center justify-center">
               <Switch
                 value={shareTradingActivity}
                 onValueChange={onShareTradingActivityChange}
@@ -183,7 +186,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
       <Text
         variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
-        twClassName="mt-auto text-center"
+        className="mt-auto text-center"
         testID={SocialProfileOnboardingSelectorsIDs.ACCOUNT_CHANGE_FOOTNOTE}
       >
         {strings(
@@ -201,7 +204,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
         >
           <SafeAreaProvider>
             <GestureHandlerRootView style={styles.root}>
-              <Box twClassName="absolute inset-0">
+              <Box className="absolute inset-0">
                 <Pressable
                   style={[
                     StyleSheet.absoluteFill,
@@ -237,6 +240,7 @@ const LinkedAccountPicker: React.FC<LinkedAccountPickerProps> = ({
                         SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW
                       }
                       selectedAccountId={selectedAccount?.id}
+                      unsupportedAccounts={unsupportedAccounts}
                     />
                   </ScrollView>
                 </BottomSheetDialog>

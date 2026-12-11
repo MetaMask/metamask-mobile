@@ -12,6 +12,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { BUY_FALLBACK_PAY_TYPES } from '../../../constants/confirmations';
 import { AlertMessage } from '../../alerts/alert-message';
 import { PayTokenAmount, PayTokenAmountSkeleton } from '../../pay-token-amount';
 import { BalanceProjection } from '../../../../../UI/Money/components/BalanceProjection';
@@ -80,6 +81,7 @@ import {
   getPerpsWithdrawType,
   perpsProviderSelectionForType,
 } from '../../../utils/perps-lighter-transaction-type';
+import { isPerpsVenueId } from '../../../../../UI/Perps/constants/venueIds';
 import { CustomAmountInfoTestIds } from './custom-amount-info.testIds';
 import {
   MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX,
@@ -112,9 +114,36 @@ const AMOUNT_UPDATE_ERROR_PREFIX = 'MetaMask Pay: Amount Update: ';
 
 export interface CustomAmountInfoProps {
   autoSelectFiatPayment?: boolean;
+  /**
+   * Runs when the user presses confirm, before the confirmation submits.
+   * Resolve `false` to stop the submit. See `CustomAmountConfirmButton`.
+   */
+  beforeConfirm?: () => Promise<boolean>;
   children?: ReactNode;
+  /**
+   * Writes the amount on Continue in place of the MetaMask Pay amount update,
+   * and is the only writer: amount prefetch and the first deposit clamp stay
+   * off. Resolve `true` when the amount was written, `false` when a later
+   * commit replaced this one. `Loading` holds while it runs, since it can do
+   * work even for an unchanged amount. See `useTransactionCustomAmount`.
+   */
+  commitAmount?: (amountHuman: string) => Promise<boolean>;
   currency?: string;
+  /**
+   * Turns deposit prefill off, so only the user's tap commits the amount.
+   */
+  disableDepositPrefill?: boolean;
   disablePay?: boolean;
+  /**
+   * Prefix for the amount update error toast. `null` shows the error as it
+   * is, for a flow whose errors are already the copy to show.
+   */
+  amountUpdateErrorPrefix?: string | null;
+  /**
+   * When the transaction asks for exact output, the amount entered is the
+   * token amount at par. See `useTransactionCustomAmount`.
+   */
+  exactOutputAtPar?: boolean;
   hasMax?: boolean;
   hideAccountSelector?: boolean;
   preferredToken?: SetPayTokenRequest;
@@ -140,9 +169,14 @@ export interface CustomAmountInfoProps {
 export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
   ({
     autoSelectFiatPayment,
+    amountUpdateErrorPrefix = AMOUNT_UPDATE_ERROR_PREFIX,
+    beforeConfirm,
     children,
+    commitAmount,
     currency,
     disableConfirm,
+    disableDepositPrefill = false,
+    exactOutputAtPar = false,
     disablePay,
     hasMax,
     hideAccountSelector,
@@ -196,7 +230,13 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       updateTokenAmount,
       isClampCommitPending,
       isClampCommitFailed,
-    } = useTransactionCustomAmount({ autoSelectFiatPayment, currency });
+    } = useTransactionCustomAmount({
+      autoSelectFiatPayment,
+      commitAmount,
+      currency,
+      disableDepositPrefill,
+      exactOutputAtPar,
+    });
 
     const { hasTokens: hasAvailableTokens } =
       useTransactionPayAvailableTokens();
@@ -217,12 +257,14 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const {
       isAmountUpdating,
       stage: amountStage,
+      runCommit,
       setStage,
     } = useCustomAmountStage({
-      amountFiat,
+      amountHuman,
       disablePay,
       hasAccountNoFunds,
       hasPrefetchedQuote,
+      holdLoadingDuringCommit: commitAmount !== undefined,
       isFullBalanceMoneyDeposit,
       isDepositPrefillEnabled,
       isDepositPrefillLoading,
@@ -235,13 +277,18 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         ? CustomAmountStage.NoQuote
         : amountStage;
 
-    const perpsProvider = perpsProviderSelectionForType(
+    const confirmationParams = useParams<ConfirmationParams>();
+    const perpsProviderFromType = perpsProviderSelectionForType(
       getPerpsWithdrawType(transactionMeta) ?? transactionMeta?.type,
     );
+    const requestedPerpsProvider = confirmationParams?.perpsProvider;
+    const initialPerpsProvider = isPerpsVenueId(requestedPerpsProvider)
+      ? requestedPerpsProvider
+      : perpsProviderFromType;
     const [perpsReceiveDestination, setPerpsReceiveDestination] =
-      useState<PerpsReceiveDestination>(perpsProvider);
+      useState<PerpsReceiveDestination>(initialPerpsProvider);
     const [perpsWithdrawSource, setPerpsWithdrawSource] =
-      useState<PerpsWithdrawSource>(perpsProvider);
+      useState<PerpsWithdrawSource>(initialPerpsProvider);
     useSyncPerpsLighterTransactionType({
       destination: perpsReceiveDestination,
       source: perpsWithdrawSource,
@@ -331,6 +378,8 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     }, [skipDepositPrefill]);
 
     const handleDone = useCallback(async () => {
+      // Back can reopen amount input during Continue, but it does not cancel
+      // the update. Wait for it to settle before accepting another Continue.
       if (isAmountUpdateInProgressRef.current) {
         return;
       }
@@ -340,7 +389,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       setStage(CustomAmountStage.Loading);
 
       try {
-        await updateTokenAmount();
+        await runCommit(amountHuman, updateTokenAmount);
 
         if (selectedFiatPaymentMethodId && transactionId) {
           Engine.context.TransactionPayController.updateFiatPayment({
@@ -364,9 +413,12 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         if (isConfirmationDismissed) {
           return;
         }
-        const prefixed = prefixError(error, AMOUNT_UPDATE_ERROR_PREFIX);
+        const shownError =
+          amountUpdateErrorPrefix === null
+            ? error
+            : prefixError(error, amountUpdateErrorPrefix);
         toast(
-          getAmountUpdateErrorToastOptions(prefixed, () => toast.dismiss()),
+          getAmountUpdateErrorToastOptions(shownError, () => toast.dismiss()),
         );
         // Reopen the keyboard so the user can retry; do not advance the flow.
         setStage(CustomAmountStage.AmountInput);
@@ -383,7 +435,10 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       onAmountSubmit?.();
     }, [
       amountFiat,
+      amountHuman,
+      amountUpdateErrorPrefix,
       onAmountSubmit,
+      runCommit,
       selectedFiatPaymentMethodId,
       setStage,
       trackAmountCommitted,
@@ -499,17 +554,15 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       Boolean(accountOverride) &&
       (hasAccountNoFunds || stage === CustomAmountStage.Loading);
 
-    // A skipped prefill means nothing can fund the deposit, so a Predict
-    // deposit falls back to Buy instead of an empty page (PRED-1533).
-    const isPredictDepositWithoutPrefill =
+    const showBuyForSkippedPrefill =
       skipDepositPrefill &&
-      hasTransactionType(transactionMeta, [TransactionType.predictDeposit]);
+      hasTransactionType(transactionMeta, BUY_FALLBACK_PAY_TYPES);
 
     const showBuyButton =
       (!hasPaymentOption || hasAccountNoFunds) &&
       !hideBuyForNoFunds &&
       !isPayAccountLoading &&
-      (!isDepositPrefillEnabled || isPredictDepositWithoutPrefill);
+      (!isDepositPrefillEnabled || showBuyForSkippedPrefill);
 
     const alertMessage =
       alertMessageBase ??
@@ -706,6 +759,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
           ) : (
             stage !== CustomAmountStage.AmountInput && (
               <CustomAmountConfirmButton
+                beforeConfirm={beforeConfirm}
                 isDisabled={
                   disableConfirm ||
                   isAccountSelectionNeeded ||
@@ -794,14 +848,14 @@ export function PrefillCustomAmountInfoSkeleton() {
         <View style={styles.skeletonRow}>
           <Skeleton height={18} width={100} />
           <View style={styles.skeletonRowRight}>
-            <Skeleton height={28} width={28} twClassName="rounded-full" />
+            <Skeleton height={28} width={28} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>
         <View style={styles.skeletonInfoRow}>
           <Skeleton height={18} width={100} />
           <View style={styles.skeletonRowRight}>
-            <Skeleton height={24} width={24} twClassName="rounded-full" />
+            <Skeleton height={24} width={24} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>

@@ -74,11 +74,11 @@ describe('TimeRangeSelector', () => {
 
       const lineButton = getByLabelText('Line chart');
       const lineIcon = lineButton.children[0] as ReactTestInstance;
-      expect(lineIcon.props.twClassName).toBe('text-icon-default');
+      expect(lineIcon.props.className).toBe('text-icon-default');
 
       const candleButton = getByLabelText('Candlestick chart');
       const candleIcon = candleButton.children[0] as ReactTestInstance;
-      expect(candleIcon.props.twClassName).toBe('text-icon-alternative');
+      expect(candleIcon.props.className).toBe('text-icon-alternative');
     });
 
     it('highlights candlestick icon when candles are active', () => {
@@ -92,11 +92,11 @@ describe('TimeRangeSelector', () => {
 
       const candleButton = getByLabelText('Candlestick chart');
       const candleIcon = candleButton.children[0] as ReactTestInstance;
-      expect(candleIcon.props.twClassName).toBe('text-icon-default');
+      expect(candleIcon.props.className).toBe('text-icon-default');
 
       const lineButton = getByLabelText('Line chart');
       const lineIcon = lineButton.children[0] as ReactTestInstance;
-      expect(lineIcon.props.twClassName).toBe('text-icon-alternative');
+      expect(lineIcon.props.className).toBe('text-icon-alternative');
     });
 
     it('calls onChartTypeSelect with the tapped chart type', () => {

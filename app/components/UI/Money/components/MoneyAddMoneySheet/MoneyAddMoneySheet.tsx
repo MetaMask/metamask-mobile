@@ -10,7 +10,7 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import BigNumber from 'bignumber.js';
-import { TransactionType } from '@metamask/transaction-controller';
+import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import { createProjectLogger } from '@metamask/utils';
 import {
   BottomSheet,
@@ -24,13 +24,19 @@ import { useStyles } from '../../../../../component-library/hooks';
 import { useQuickDepositStablecoins } from '../../hooks/useQuickDepositStablecoins';
 import type { QuickDepositStablecoinOption } from '../../utils/quickDepositStablecoins';
 import {
-  useMoneyAccountDeposit,
-  type InitiateDepositOptions,
-} from '../../hooks/useMoneyAccount';
+  useMoneyDepositNavigation,
+  type NavigateToMoneyDepositOptions,
+} from '../../hooks/useMoneyDepositNavigation';
 import { useMMPayFiatConfig } from '../../../../Views/confirmations/hooks/pay/useMMPayFiatConfig';
 import { useRegionHasFiatProvider } from '../../../Ramp/hooks/useRegionHasFiatProvider';
 import { useMoneyAccountDepositAssetId } from '../../hooks/useMoneyAccountDepositAssetId';
 import { selectHasUnapprovedTransactions } from '../../../../../selectors/transactionController';
+import { selectMfaAddressPendingRestore } from '../../../../../selectors/moneyAccountLifecycleController';
+import { selectAssetsBySelectedAccountGroup } from '../../../../../selectors/assets/assets-list';
+import { handleSendPageNavigation } from '../../../../Views/confirmations/utils/send';
+import { derivePredefinedRecipientParams } from '../../../../Views/confirmations/utils/address';
+import { InitSendLocation } from '../../../../Views/confirmations/constants/send';
+import type { AssetType } from '../../../../Views/confirmations/types/token';
 import { selectHasMoneyDepositAssetsMeetingMinimumBalance } from '../../selectors/depositTokens';
 import { selectUsableVbaAutoramp } from '../../../../../selectors/rampsController';
 import { openVbaEntry } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
@@ -57,23 +63,32 @@ import { moneyFormatUsd } from '../../utils/moneyFormatFiat';
 import { useMoneyAccountAccessRedirect } from '../../hooks/useMoneyAccountAvailability';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { selectRelayFixedSpread } from '../../../../../selectors/featureFlagController/confirmations';
+import { selectMoneyAccountVaultConfig } from '../../../../../selectors/featureFlagController/moneyAccount';
+import { NoFeeTag } from '../../../../Views/confirmations/components/UI/no-fee-tag/no-fee-tag';
+import { isMoneyDepositFeeSubsidized } from '../../utils/isMoneyDepositFeeSubsidized';
 
 const log = createProjectLogger('money-add-money-sheet');
 
 const MoneyAddMoneySheetContent: React.FC = () => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const { launchedFrom } = useParams<MoneyAddMoneySheetParams>();
   const { styles } = useStyles(styleSheet, {});
 
-  const quickDepositStablecoin = useQuickDepositStablecoins();
-  const { initiateDeposit } = useMoneyAccountDeposit();
+  const mfaAddressPendingRestore = useSelector(selectMfaAddressPendingRestore);
+  // Before restore only plain mUSD can go to the MFA account.
+  const quickDepositStablecoin = useQuickDepositStablecoins({
+    musdOnly: Boolean(mfaAddressPendingRestore),
+  });
+  const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
   const { enabledTransactionTypes } = useMMPayFiatConfig();
   const hasEligibleCryptoBalance = useSelector(
     selectHasMoneyDepositAssetsMeetingMinimumBalance,
   );
   const hasPendingTransaction = useSelector(selectHasUnapprovedTransactions);
+  const ownedAssets = useSelector(selectAssetsBySelectedAccountGroup);
   // Flag, min version, supported IP geolocation, and the dev bypass.
   const vbaEligibility = useVbaEligibility();
   const usableVbaAutoramp = useSelector(selectUsableVbaAutoramp);
@@ -84,6 +99,8 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   // Derive the deposit asset (CAIP-19) from the same vault config the deposit
   // flow uses, so the entry gate checks the exact asset the deposit targets.
   const depositAssetId = useMoneyAccountDepositAssetId();
+  const vaultChainId = useSelector(selectMoneyAccountVaultConfig)?.chainId;
+  const relayFixedSpread = useSelector(selectRelayFixedSpread);
   const regionHasFiatProvider = useRegionHasFiatProvider(depositAssetId);
   const isFiatDepositEnabled = useMemo(
     () => enabledTransactionTypes.includes(TransactionType.moneyAccountDeposit),
@@ -104,20 +121,19 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   // When a deposit is requested while a stale transaction is still pending, we
   // reject it and stash the requested options here until it clears — see the
   // effect below.
-  const [deferredDeposit, setDeferredDeposit] = useState<{
-    options?: InitiateDepositOptions;
-  } | null>(null);
+  const [deferredDeposit, setDeferredDeposit] =
+    useState<NavigateToMoneyDepositOptions | null>(null);
 
   // Close the sheet (which pops the modal) and kick off the deposit in one
   // atomic step, so the confirmation slides straight over the sheet rather than
   // flashing back to Money home in between.
   const closeAndStartDeposit = useCallback(
-    (options?: InitiateDepositOptions) => {
+    (options: NavigateToMoneyDepositOptions) => {
       sheetRef.current?.onCloseBottomSheet(() => {
-        initiateDeposit(options).catch(() => undefined);
+        navigateToMoneyDeposit(options).catch(() => undefined);
       });
     },
-    [initiateDeposit],
+    [navigateToMoneyDeposit],
   );
 
   // A leftover unapproved transaction would be picked up by the confirmation
@@ -126,7 +142,7 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   // pending we stay mounted and defer the close+navigate (see effect) instead of
   // letting it race the unmount.
   const startDeposit = useCallback(
-    (options?: InitiateDepositOptions) => {
+    (options: NavigateToMoneyDepositOptions) => {
       // Applied here rather than per row so every funding method inherits the
       // caller's launch source.
       const depositOptions = launchedFrom
@@ -135,7 +151,7 @@ const MoneyAddMoneySheetContent: React.FC = () => {
       if (hasPendingTransaction) {
         log('Rejecting pending transaction before starting deposit');
         rejectPendingTransactions();
-        setDeferredDeposit({ options: depositOptions });
+        setDeferredDeposit(depositOptions);
         return;
       }
       closeAndStartDeposit(depositOptions);
@@ -150,7 +166,7 @@ const MoneyAddMoneySheetContent: React.FC = () => {
     log('Pending transaction cleared; starting deposit');
     // `closeAndStartDeposit` is re-created once the pending transaction clears,
     // so this runs the up-to-date deposit/navigation, not a stale snapshot.
-    closeAndStartDeposit(deferredDeposit.options);
+    closeAndStartDeposit(deferredDeposit);
     setDeferredDeposit(null);
   }, [deferredDeposit, hasPendingTransaction, closeAndStartDeposit]);
 
@@ -159,12 +175,15 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   }, [navigation]);
 
   const handleConvertCrypto = useCallback(() => {
-    trackSurfaceClicked({
-      component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_CONVERT_CRYPTO,
-      redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
+    startDeposit({
+      intent: 'convert',
+      track: ({ redirect_target }) => {
+        trackSurfaceClicked({
+          component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_CONVERT_CRYPTO,
+          redirect_target,
+        });
+      },
     });
-
-    startDeposit({ intent: 'convert' });
   }, [startDeposit, trackSurfaceClicked]);
 
   const handleBankAccount = useCallback(() => {
@@ -183,37 +202,74 @@ const MoneyAddMoneySheetContent: React.FC = () => {
   }, [navigation, trackSurfaceClicked]);
 
   const handleDepositFunds = useCallback(() => {
-    trackSurfaceClicked({
-      component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_DEPOSIT_FUNDS,
-      redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
+    startDeposit({
+      autoSelectFiatPayment: true,
+      intent: 'card',
+      track: ({ redirect_target }) => {
+        trackSurfaceClicked({
+          component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_DEPOSIT_FUNDS,
+          redirect_target,
+        });
+      },
     });
-
-    startDeposit({ autoSelectFiatPayment: true, intent: 'card' });
   }, [startDeposit, trackSurfaceClicked]);
 
   const depositHeldStablecoin = useCallback(
     (option: QuickDepositStablecoinOption) => {
-      trackTokenSurfaceClicked({
+      const stablecoinTrackingProperties = {
         component_name: COMPONENT_NAMES.MONEY_ADD_MONEY_SHEET_MOVE_STABLECOIN,
-        redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
         token_symbol: option.symbol,
         token_position_in_list: 1,
         token_chain_id: option.preferredPaymentToken.chainId,
         tokens_in_list: 1,
         token_has_balance: true,
-      });
+      };
+
+      // The MFA account can't sign a vault deposit until it's restored, so send plain mUSD to it.
+      if (mfaAddressPendingRestore) {
+        trackTokenSurfaceClicked({
+          ...stablecoinTrackingProperties,
+          redirect_target: SCREEN_NAMES.MONEY_DEPOSIT,
+        });
+        const { address, chainId } = option.preferredPaymentToken;
+        const asset = ownedAssets[chainId]?.find(
+          ({ assetId }) => assetId.toLowerCase() === address.toLowerCase(),
+        ) as AssetType | undefined;
+        sheetRef.current?.onCloseBottomSheet(() => {
+          handleSendPageNavigation(navigation.navigate, {
+            location: InitSendLocation.MoneyAddSheet,
+            asset,
+            predefinedRecipient: derivePredefinedRecipientParams(
+              mfaAddressPendingRestore,
+            ),
+          });
+        });
+        return;
+      }
 
       startDeposit({
         intent: option.intent,
         preferredPaymentToken: option.preferredPaymentToken,
+        track: ({ redirect_target }) => {
+          trackTokenSurfaceClicked({
+            ...stablecoinTrackingProperties,
+            redirect_target,
+          });
+        },
       });
     },
-    [startDeposit, trackTokenSurfaceClicked],
+    [
+      startDeposit,
+      trackTokenSurfaceClicked,
+      mfaAddressPendingRestore,
+      ownedAssets,
+      navigation,
+    ],
   );
 
-  // Live row (eligible): promoted to the top. Coming-soon row (flag off):
-  // keeps its pre-flag position further down. Hidden (flag on but not
-  // eligible, or region still loading): omitted.
+  // Live (eligible) and coming-soon (flag off) rows both render last so the
+  // sheet leads with converting value the user already holds. Hidden (flag on
+  // but not eligible, or region still loading): omitted.
   const bankAccountBaseOption: Pick<
     MoneySheetOption,
     'label' | 'icon' | 'testID'
@@ -228,7 +284,7 @@ const MoneyAddMoneySheetContent: React.FC = () => {
           {
             ...bankAccountBaseOption,
             onPress: handleBankAccount,
-            newBadge: true,
+            labelBadge: <NoFeeTag />,
           },
         ]
       : [];
@@ -237,31 +293,36 @@ const MoneyAddMoneySheetContent: React.FC = () => {
       ? [{ ...bankAccountBaseOption, disabled: true, comingSoon: true }]
       : [];
 
-  const baseOptions: MoneySheetOption[] = [
-    ...enabledBankAccountOptions,
-    {
-      label: strings('money.add_money_sheet.convert_crypto'),
-      icon: IconName.Refresh,
-      onPress: handleConvertCrypto,
-      testID: MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
-      disabled: !hasEligibleCryptoBalance,
-    },
-    ...(canDepositFiat
-      ? [
-          {
-            label: strings(
-              Platform.OS === 'android'
-                ? 'fiat_on_ramp.debit_card'
-                : 'money.add_money_sheet.deposit_funds',
-            ),
-            icon: IconName.Card,
-            onPress: handleDepositFunds,
-            testID: MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
-          },
-        ]
-      : []),
-  ];
+  const convertCryptoOption: MoneySheetOption = {
+    label: strings('money.add_money_sheet.convert_crypto'),
+    icon: IconName.Refresh,
+    onPress: handleConvertCrypto,
+    testID: MoneyAddMoneySheetTestIds.CONVERT_CRYPTO_OPTION,
+    disabled: !hasEligibleCryptoBalance,
+  };
+  const cardOptions: MoneySheetOption[] = canDepositFiat
+    ? [
+        {
+          label: strings(
+            Platform.OS === 'android'
+              ? 'fiat_on_ramp.debit_card'
+              : 'money.add_money_sheet.deposit_funds',
+          ),
+          icon: IconName.Card,
+          onPress: handleDepositFunds,
+          testID: MoneyAddMoneySheetTestIds.DEPOSIT_FUNDS_OPTION,
+        },
+      ]
+    : [];
 
+  const stablecoinDepositIsSubsidized =
+    quickDepositStablecoin &&
+    !mfaAddressPendingRestore &&
+    vaultChainId === CHAIN_IDS.MONAD &&
+    isMoneyDepositFeeSubsidized(
+      relayFixedSpread,
+      quickDepositStablecoin.preferredPaymentToken,
+    );
   const stablecoinOptions: MoneySheetOption[] = quickDepositStablecoin
     ? [
         {
@@ -274,15 +335,20 @@ const MoneyAddMoneySheetContent: React.FC = () => {
           icon: IconName.Add,
           onPress: () => depositHeldStablecoin(quickDepositStablecoin),
           testID: MoneyAddMoneySheetTestIds.MOVE_STABLECOIN_OPTION,
+          labelBadge: stablecoinDepositIsSubsidized ? <NoFeeTag /> : undefined,
         },
       ]
     : [];
 
-  const options: MoneySheetOption[] = [
-    ...baseOptions,
-    ...stablecoinOptions,
-    ...comingSoonBankAccountOptions,
-  ];
+  const options = mfaAddressPendingRestore
+    ? stablecoinOptions
+    : [
+        convertCryptoOption,
+        ...stablecoinOptions,
+        ...cardOptions,
+        ...enabledBankAccountOptions,
+        ...comingSoonBankAccountOptions,
+      ];
 
   return (
     <BottomSheet

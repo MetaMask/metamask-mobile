@@ -1,14 +1,13 @@
-import type {
-  VaultCompositionComponent,
-  VaultCompositionResponse,
-} from '../../../../types/moneyVaultComposition';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import { createVaultCompositionComponent } from '../../../../__fixtures__/moneyVaultComposition';
-import { mockTheme } from '../../../../../../../util/theme';
 import {
+  buildVaultCompositionBarModel,
   buildVaultCompositionChartModel,
-  getVaultCompositionComponentColor,
+  getVaultCompositionComponentKeyAtPoint,
   getVaultCompositionComponentsInChartOrder,
 } from './MoneyVaultCompositionChart.utils';
+
+type VaultCompositionComponent = VaultCompositionResponse['components'][number];
 
 const createComponent = (
   overrides: Partial<VaultCompositionComponent> = {},
@@ -23,7 +22,7 @@ const createComponents = (
 ): VaultCompositionResponse['components'] => components;
 
 describe('buildVaultCompositionChartModel', () => {
-  it('builds one wedge for one positive component', () => {
+  it('builds one component for one positive allocation', () => {
     const result = buildVaultCompositionChartModel(
       createComponents([createComponent()]),
     );
@@ -33,9 +32,9 @@ describe('buildVaultCompositionChartModel', () => {
       return;
     }
 
-    expect(result.wedges).toHaveLength(1);
+    expect(result.components).toHaveLength(1);
     expect(result.defaultActiveKey).toBe('direct_idle_musd');
-    expect(result.wedges[0]).toEqual(
+    expect(result.components[0]).toEqual(
       expect.objectContaining({
         componentKey: 'direct_idle_musd',
         allocationFraction: '0.38',
@@ -43,7 +42,7 @@ describe('buildVaultCompositionChartModel', () => {
     );
   });
 
-  it('sorts wedges by true allocation descending, then component key', () => {
+  it('sorts components by true allocation descending, then component key', () => {
     const result = buildVaultCompositionChartModel(
       createComponents([
         createComponent({
@@ -70,14 +69,14 @@ describe('buildVaultCompositionChartModel', () => {
       return;
     }
 
-    expect(result.wedges.map(({ componentKey }) => componentKey)).toEqual([
+    expect(result.components.map(({ componentKey }) => componentKey)).toEqual([
       'direct_idle_usdc',
       'morpho_v2_musd',
       'direct_idle_musd',
     ]);
   });
 
-  it('normalizes fractions when their sum has rounding drift', () => {
+  it('keeps allocation parsing independent from measured width', () => {
     const result = buildVaultCompositionChartModel(
       createComponents([
         createComponent({
@@ -100,24 +99,13 @@ describe('buildVaultCompositionChartModel', () => {
       return;
     }
 
-    const paintedAngleTotal = result.wedges.reduce(
-      (total, wedge) => total + wedge.paintedAngleDegrees,
-      0,
-    );
-
-    expect(paintedAngleTotal).toBeCloseTo(354, 8);
-    expect(
-      result.wedges.map(({ paintedAngleDegrees }) => paintedAngleDegrees),
-    ).toEqual(
-      expect.arrayContaining([
-        expect.closeTo(118, 8),
-        expect.closeTo(118, 8),
-        expect.closeTo(118, 8),
-      ]),
-    );
+    expect(result.components).toHaveLength(3);
+    expect(buildVaultCompositionBarModel(result, null)).toEqual({
+      status: 'unmeasured',
+    });
   });
 
-  it('clamps tiny positive allocations to the minimum painted angle after gaps', () => {
+  it('clamps tiny positive allocations to the minimum segment width', () => {
     const result = buildVaultCompositionChartModel(
       createComponents([
         createComponent({
@@ -136,17 +124,18 @@ describe('buildVaultCompositionChartModel', () => {
       return;
     }
 
-    const tinyWedge = result.wedges.find(
+    const bar = buildVaultCompositionBarModel(result, 100);
+
+    expect(bar.status).toBe('ready');
+    if (bar.status !== 'ready') {
+      return;
+    }
+
+    const tinySegment = bar.segments.find(
       ({ componentKey }) => componentKey === 'direct_idle_musd',
     );
 
-    expect(tinyWedge?.paintedAngleDegrees).toBeGreaterThanOrEqual(2);
-    expect(
-      result.wedges.reduce(
-        (total, wedge) => total + wedge.paintedAngleDegrees,
-        0,
-      ),
-    ).toBeCloseTo(356, 8);
+    expect(tinySegment?.width).toBeGreaterThanOrEqual(4);
   });
 
   it('returns empty when all allocations are zero', () => {
@@ -179,18 +168,161 @@ describe('buildVaultCompositionChartModel', () => {
     ).toEqual(expect.objectContaining({ status: 'invalid' }));
   });
 
-  it('returns invalid when positive minimums and separators cannot fit', () => {
+  it('returns invalid bar geometry when positive minimums and gaps cannot fit', () => {
     const components = Array.from({ length: 91 }, (_, index) =>
       createComponent({
-        component_key:
-          `runtime_component_${index}` as VaultCompositionComponent['component_key'],
+        component_key: `runtime_component_${index}`,
         allocation_fraction: '1',
       }),
     );
 
+    const model = buildVaultCompositionChartModel(createComponents(components));
+
+    expect(model.status).toBe('ready');
+    expect(buildVaultCompositionBarModel(model, 500)).toEqual({
+      status: 'invalid',
+      reason: 'infeasible_geometry',
+    });
+  });
+});
+
+describe('buildVaultCompositionBarModel', () => {
+  it.each([null, 0, -10])('treats width %s as unmeasured', (width) => {
+    const model = buildVaultCompositionChartModel(
+      createComponents([createComponent()]),
+    );
+
+    expect(buildVaultCompositionBarModel(model, width)).toEqual({
+      status: 'unmeasured',
+    });
+  });
+
+  it('returns empty without geometry for empty data', () => {
+    expect(buildVaultCompositionBarModel({ status: 'empty' }, 100)).toEqual({
+      status: 'empty',
+    });
+  });
+
+  it('returns invalid data without geometry for invalid data', () => {
     expect(
-      buildVaultCompositionChartModel(createComponents(components)),
-    ).toEqual(expect.objectContaining({ status: 'invalid' }));
+      buildVaultCompositionBarModel(
+        { status: 'invalid', reason: 'invalid_allocation_fraction' },
+        100,
+      ),
+    ).toEqual({ status: 'invalid', reason: 'invalid_data' });
+  });
+
+  it('assigns exact-fit widths and gaps across one or more segments', () => {
+    const model = buildVaultCompositionChartModel(
+      createComponents([
+        createComponent({ allocation_fraction: '0.5' }),
+        createComponent({
+          component_key: 'direct_idle_usdc',
+          allocation_fraction: '0.5',
+        }),
+      ]),
+    );
+
+    const bar = buildVaultCompositionBarModel(model, 100);
+
+    expect(bar).toEqual(
+      expect.objectContaining({
+        status: 'ready',
+        width: 100,
+      }),
+    );
+    if (bar.status !== 'ready') {
+      return;
+    }
+
+    expect(bar.segments.map(({ width }) => width)).toEqual([48, 48]);
+    expect(bar.segments.map(({ startX, endX }) => [startX, endX])).toEqual([
+      [0, 48],
+      [52, 100],
+    ]);
+  });
+
+  it('uses full measured width for a single segment without gaps', () => {
+    const model = buildVaultCompositionChartModel(
+      createComponents([createComponent()]),
+    );
+    const bar = buildVaultCompositionBarModel(model, 198);
+
+    expect(bar).toEqual(
+      expect.objectContaining({
+        status: 'ready',
+        width: 198,
+      }),
+    );
+    if (bar.status !== 'ready') {
+      return;
+    }
+
+    expect(bar.segments[0]).toEqual(
+      expect.objectContaining({
+        startX: 0,
+        endX: 198,
+        width: 198,
+      }),
+    );
+  });
+
+  it('assigns final-pixel remainder to the final segment', () => {
+    const model = buildVaultCompositionChartModel(
+      createComponents([
+        createComponent({ allocation_fraction: '1' }),
+        createComponent({
+          component_key: 'direct_idle_usdc',
+          allocation_fraction: '2',
+        }),
+        createComponent({
+          component_key: 'aave_v3_musd',
+          allocation_fraction: '3',
+        }),
+      ]),
+    );
+
+    const bar = buildVaultCompositionBarModel(model, 101);
+
+    expect(bar.status).toBe('ready');
+    if (bar.status !== 'ready') {
+      return;
+    }
+
+    expect(bar.segments.at(-1)?.endX).toBe(101);
+    expect(
+      bar.segments.reduce((total, { width }) => total + width, 0) + 2 * 4,
+    ).toBe(101);
+  });
+
+  it('selects painted regions and ignores gaps and outside bounds', () => {
+    const model = buildVaultCompositionChartModel(
+      createComponents([
+        createComponent({ allocation_fraction: '0.5' }),
+        createComponent({
+          component_key: 'direct_idle_usdc',
+          allocation_fraction: '0.5',
+        }),
+      ]),
+    );
+    const bar = buildVaultCompositionBarModel(model, 100);
+
+    expect(bar.status).toBe('ready');
+    if (bar.status !== 'ready') {
+      return;
+    }
+
+    expect(getVaultCompositionComponentKeyAtPoint(10, bar.segments)).toBe(
+      'direct_idle_musd',
+    );
+    expect(getVaultCompositionComponentKeyAtPoint(50, bar.segments)).toBeNull();
+    expect(getVaultCompositionComponentKeyAtPoint(60, bar.segments)).toBe(
+      'direct_idle_usdc',
+    );
+    expect(getVaultCompositionComponentKeyAtPoint(-1, bar.segments)).toBeNull();
+    expect(
+      getVaultCompositionComponentKeyAtPoint(101, bar.segments),
+    ).toBeNull();
   });
 });
 
@@ -226,29 +358,5 @@ describe('getVaultCompositionComponentsInChartOrder', () => {
     );
 
     expect(result).toEqual([]);
-  });
-});
-
-describe('getVaultCompositionComponentColor', () => {
-  it('uses the shared theme color for known component keys', () => {
-    const result = getVaultCompositionComponentColor(
-      'aave_v3_musd',
-      mockTheme.colors,
-    );
-
-    expect(result).toBe(mockTheme.colors.info.default);
-  });
-
-  it('keeps fallback colors stable for unknown component keys', () => {
-    const firstResult = getVaultCompositionComponentColor(
-      'future_component',
-      mockTheme.colors,
-    );
-    const secondResult = getVaultCompositionComponentColor(
-      'future_component',
-      mockTheme.colors,
-    );
-
-    expect(secondResult).toBe(firstResult);
   });
 });

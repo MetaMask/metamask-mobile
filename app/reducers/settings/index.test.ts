@@ -8,6 +8,8 @@ import {
   setHasLinkedSocialLoginProfile,
   setLockTime,
   setPerpsCrossMarginConfirmed,
+  setPerpsChartIndicators,
+  setPerpsChartShowFills,
 } from '../../actions/settings';
 
 const getInitialState = () =>
@@ -97,6 +99,35 @@ describe('settingsReducer', () => {
 
       expect(state.basicFunctionalityEnabled).toBe(false);
       expect(state.lockTime).toBe(30000);
+    });
+  });
+
+  describe('perps chart indicators', () => {
+    it('stores the indicators without touching the candle period', () => {
+      const state = settingsReducer(
+        undefined,
+        setPerpsChartIndicators(['RSI', 'MA20']),
+      );
+
+      expect(state.perpsChartPreferences).toEqual(
+        expect.objectContaining({
+          indicators: ['RSI', 'MA20'],
+          preferredCandlePeriod: '15m',
+        }),
+      );
+    });
+  });
+
+  describe('perps chart fills', () => {
+    it('stores the fills choice without touching the other preferences', () => {
+      const state = settingsReducer(undefined, setPerpsChartShowFills(false));
+
+      expect(state.perpsChartPreferences).toEqual(
+        expect.objectContaining({
+          showFills: false,
+          preferredCandlePeriod: '15m',
+        }),
+      );
     });
   });
 });

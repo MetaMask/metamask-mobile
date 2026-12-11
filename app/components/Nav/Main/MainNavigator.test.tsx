@@ -35,6 +35,11 @@ jest.mock('../../../hooks/useNetworkTier', () => ({
   useNetworkTier: jest.fn(() => 'WIFI'),
 }));
 
+jest.mock('../../../contexts/TabSelectionContext', () => ({
+  ...jest.requireActual('../../../contexts/TabSelectionContext'),
+  useIsTabRouteSelected: jest.fn(() => true),
+}));
+
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackNavigator: jest.fn().mockReturnValue({
     Navigator: 'Navigator',
@@ -84,10 +89,6 @@ jest.mock('@react-navigation/bottom-tabs/unstable', () => {
 let mockIsNativeTabBar = false;
 jest.mock('./HomeTabs/useIsNativeTabBar', () => ({
   useIsNativeTabBar: () => mockIsNativeTabBar,
-}));
-
-jest.mock('./HomeTabs/useCanOpenSocialTabDirectly', () => ({
-  useCanOpenSocialTabDirectly: () => false,
 }));
 
 const mockUseSocialTabNewBadge = jest.fn(() => ({
@@ -929,6 +930,10 @@ describe('MainNavigator', () => {
                   enabled: true,
                   minimumVersion: '0.0.1',
                 },
+                aiSocialPostAppealEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
                 socialAiTSA1122AbtestSocialBundleV1: 'treatment',
               },
             },
@@ -945,10 +950,13 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.V1,
         Routes.SOCIAL.POST_COMPOSER,
+        Routes.SOCIAL.POST_DECISION,
+        Routes.SOCIAL.POST_APPEAL,
         Routes.SOCIAL.MY_PROFILE,
         Routes.SOCIAL.V1_PROFILE,
         Routes.SOCIAL.FOLLOW_CONNECTIONS,
         Routes.SOCIAL.PROFILES_TO_FOLLOW,
+        Routes.SOCIAL.TRADER_SEARCH,
         Routes.SOCIAL.MANAGE_PROFILE,
         Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR,
         Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
@@ -965,6 +973,44 @@ describe('MainNavigator', () => {
       expect(v1Screen?.props?.options?.freezeOnBlur).toBe(false);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.PROFILE);
+    });
+
+    it('leaves the decision and appeal screens out while the appeal flag is off', () => {
+      const stateWithoutAppealFlag = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+                socialAiTSA1122AbtestSocialBundleV1: 'treatment',
+              },
+            },
+          },
+        },
+      };
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: stateWithoutAppealFlag,
+      });
+
+      const group = findGroupContaining(root, Routes.SOCIAL.V1);
+
+      expect(groupedScreenNames(group)).toContain(Routes.SOCIAL.V1);
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_DECISION,
+      );
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_APPEAL,
+      );
     });
 
     const stateWithSocialArm = (variant: string) => ({
@@ -1023,7 +1069,6 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.PROFILE,
         Routes.SOCIAL.POSITION,
-        Routes.SOCIAL.ONBOARDING,
       ]);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
@@ -1044,6 +1089,7 @@ describe('MainNavigator', () => {
       expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
       expect(groupedScreenNames(group)).toEqual([
         Routes.MONEY.ROOT,
+        Routes.MONEY.ACTIVITY,
         Routes.MONEY.CONFIRMATIONS_ROOT,
         Routes.MONEY.POTENTIAL_EARNINGS,
         Routes.MONEY.EARNINGS,
@@ -2055,6 +2101,15 @@ describe('MainNavigator', () => {
       'withSocialAccountGate(ProfilesToFollowView)',
     );
 
+    const traderSearchScreen = screenProps?.find(
+      (screen) => screen?.name === Routes.SOCIAL.TRADER_SEARCH,
+    );
+
+    expect(traderSearchScreen).toBeDefined();
+    expect(traderSearchScreen?.component.displayName).toBe(
+      'withSocialAccountGate(TraderSearchView)',
+    );
+
     const postComposerScreen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.POST_COMPOSER,
     );
@@ -2116,6 +2171,7 @@ describe('MainNavigator', () => {
     expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
     expect(screenNames).not.toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
+    expect(screenNames).not.toContain(Routes.SOCIAL.TRADER_SEARCH);
     expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
     expect(screenNames).not.toContain(
@@ -2272,9 +2328,6 @@ describe('MainNavigator', () => {
         Routes.MONEY.ROOT,
         Routes.SOCIAL.TAB,
       ]);
-      expect(rootStackScreenNames(container)).toContain(
-        Routes.SOCIAL.ONBOARDING,
-      );
       expect(
         renderedTabBar(renderHomeTabs(container, state)).props.trailingAction,
       ).toBe('trade');

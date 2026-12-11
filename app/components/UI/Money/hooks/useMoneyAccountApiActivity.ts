@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
   useInfiniteQuery,
@@ -14,7 +15,7 @@ import {
   TraceName,
   TraceOperation,
 } from '../../../../util/trace';
-import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import {
   selectMoneyAccountPremiumVaultConfig,
   selectMoneyAccountVaultConfig,
@@ -94,7 +95,7 @@ export function useMoneyAccountApiActivity({
   enabled: callerEnabled = true,
   refetchIntervalMs = false,
 }: UseMoneyAccountApiActivityOptions = {}): UseMoneyAccountApiActivityResult {
-  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const rawAddress = useSelector(selectMoneyAccountDisplayAddress);
   const cashbackMultisendContracts = useSelector(
     selectMoneyCardActivityCashbackMultisendContracts,
   );
@@ -123,9 +124,9 @@ export function useMoneyAccountApiActivity({
     }
     return tokens;
   }, [historicalValuationsEnabled, premiumVault, standardVault]);
-  const rawAddress = primaryMoneyAccount?.address;
   const moneyAddress = rawAddress ? toChecksumHexAddress(rawAddress) : '';
   const enabled = moneyAddress !== '' && callerEnabled;
+  const isFocused = useIsFocused();
 
   // Reuse the client's query key (cursor-free) so all pages share one cache
   // entry and the home preview and full list don't refetch each other's pages.
@@ -199,7 +200,9 @@ export function useMoneyAccountApiActivity({
   });
 
   useEffect(() => {
-    if (!enabled || !refetchIntervalMs) {
+    // Only poll while the activity surface is on screen; a background poll would
+    // keep writing the cache and query state for a list nobody is looking at.
+    if (!enabled || !refetchIntervalMs || !isFocused) {
       return undefined;
     }
     const pollFirstPage = async () => {
@@ -247,7 +250,7 @@ export function useMoneyAccountApiActivity({
       void pollFirstPage();
     }, refetchIntervalMs);
     return () => clearInterval(intervalId);
-  }, [enabled, moneyAddress, queryClient, refetchIntervalMs]);
+  }, [enabled, isFocused, moneyAddress, queryClient, refetchIntervalMs]);
 
   const pages = query.data?.pages ?? EMPTY_PAGES;
 

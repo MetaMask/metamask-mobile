@@ -86,6 +86,7 @@ jest.mock(
 );
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: (key: string, params?: Record<string, unknown>) => {
     const map: Record<string, string> = {
       'predict.order.market_busy_title': 'Market busy',
@@ -127,6 +128,7 @@ jest.mock('../../utils/format', () => ({
   formatCents: (value: number) => `${Math.round(value * 100)}¢`,
   formatPrice: (value: number) => `$${value.toFixed(2)}`,
   formatPositionSize: (value: number) => value.toFixed(2),
+  formatPercentage: jest.requireActual('../../utils/format').formatPercentage,
 }));
 
 function createMockPreview(overrides?: Partial<OrderPreview>): OrderPreview {

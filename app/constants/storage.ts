@@ -88,8 +88,6 @@ export const ROBINHOOD_EXPLORE_BANNER_DISMISSED = `${prefix}robinhoodExploreBann
 
 export const SLOW_NETWORK_BANNER_DISMISSED_AT = `${prefix}slowNetworkBannerDismissedAt`;
 
-export const SOCIAL_LEADERBOARD_ONBOARDING_SHOWN = `${prefix}socialLeaderboardOnboardingShown`;
-
 export const SOCIAL_TERMS_ACCEPTED = `${prefix}socialTermsAccepted`;
 
 export const SOCIAL_TAB_VISITED = `${prefix}socialTabVisited`;
@@ -109,3 +107,6 @@ export const OPTIN_META_METRICS_UI_SEEN = `${prefix}OptinMetaMetricsUISeen`;
 
 /** Persisted while an OAuth round trip is in flight (Android process-death detection). */
 export const OAUTH_IN_PROGRESS = `${prefix}oauthInProgress`;
+
+/** Epoch ms of an in-app JS reload, so the next startup is not measured as a process start. */
+export const STARTUP_JS_RELOAD = `${prefix}startupJsReload`;

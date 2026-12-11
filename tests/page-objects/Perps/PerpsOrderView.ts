@@ -323,12 +323,34 @@ class PerpsOrderView {
     );
   }
 
-  /** Real driver tap on the amount keypad Done button. */
+  /**
+   * Real driver tap on the amount keypad Done button, then waits for the
+   * keypad to close so callers cannot read the amount before the slider
+   * remount and amount commit have happened.
+   */
   async tapAmountKeypadDone(surface: PerpsOrderSurface): Promise<void> {
     await Gestures.waitAndTap(this.amountKeypadDoneButton(surface), {
       elemDescription: 'Amount keypad Done',
       checkForDisplayed: true,
     });
+    await this.waitForAmountKeypadClosed(surface);
+  }
+
+  /**
+   * Waits until the amount keypad has closed after Done. The keypad's Done
+   * button is only rendered while the keypad is open, so its disappearance is
+   * the point where the slider remount and amount commit have happened.
+   */
+  private async waitForAmountKeypadClosed(
+    surface: PerpsOrderSurface,
+  ): Promise<void> {
+    await Assertions.expectElementToNotBeVisible(
+      this.amountKeypadDoneButton(surface),
+      {
+        timeout: 10_000,
+        description: 'Amount keypad closed after Done',
+      },
+    );
   }
 
   /** Current USD amount without thousands separators, e.g. "$5970". */
@@ -368,12 +390,29 @@ class PerpsOrderView {
     );
   }
 
+  /**
+   * Asserts the amount slider accessibility percent is greater than 0.
+   *
+   * After a label tap or keypad Done, Android can briefly still expose `0%`
+   * before the remounted slider commits the new accessibility value. Poll with
+   * fresh queries (same shape as `expectAmountUsd`) instead of a one-shot read.
+   */
   async expectAmountSliderNotAtZero(surface: PerpsOrderSurface): Promise<void> {
-    await this.waitForAmountSlider(surface);
-    const percent = await this.getAmountSliderPercent(surface);
-    if (!(percent > 0)) {
-      throw new Error(`Amount slider is at ${percent}% after keypad Done`);
-    }
+    await Utilities.executeWithRetry(
+      async () => {
+        await this.waitForAmountSlider(surface);
+        const percent = await this.getAmountSliderPercent(surface);
+        if (!(percent > 0)) {
+          throw new Error(
+            `Amount slider is at ${percent}% (expected > 0 after size update)`,
+          );
+        }
+      },
+      {
+        description: 'Amount slider percent > 0 after size update',
+        timeout: 10_000,
+      },
+    );
   }
 
   // Required for next test

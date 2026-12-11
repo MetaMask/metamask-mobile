@@ -19,7 +19,7 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -38,6 +38,10 @@ const LENS_ABI = [
 export const TELLER_ABI = [
   'function deposit(address depositAsset, uint256 depositAmount, uint256 minimumMint, address referralAddress) payable returns (uint256 shares)',
   'function withdraw(address withdrawAsset, uint256 shareAmount, uint256 minimumAssets, address to) returns (uint256 assetsOut)',
+];
+
+const PREMIUM_TELLER_ABI = [
+  'function deposit((address depositAsset, uint256 depositAmount, uint256 minimumMint) params, address to, address referralAddress, (uint256 deadline, bytes signature) compliance) payable returns (uint256 shares)',
 ];
 
 const ACCOUNTANT_ABI = ['function getRate() view returns (uint256 rate)'];
@@ -61,6 +65,12 @@ export function applySlippage(value: bigint): bigint {
 }
 
 // -- Shared types ----------------------------------------------------------
+
+export interface MoneyAccountPremiumDepositAuthorization {
+  recipient: Hex;
+  signature: Hex;
+  deadline: number;
+}
 
 export interface MoneyAccountTxParams {
   params: {
@@ -125,7 +135,19 @@ function buildDepositData(
   musdAddress: string,
   amount: bigint,
   minimumMint: bigint,
+  premiumAuthorization?: MoneyAccountPremiumDepositAuthorization,
 ): Hex {
+  if (premiumAuthorization) {
+    const { recipient, deadline, signature } = premiumAuthorization;
+    const iface = new ethers.utils.Interface(PREMIUM_TELLER_ABI);
+    return iface.encodeFunctionData('deposit', [
+      [musdAddress, amount.toString(), minimumMint.toString()],
+      recipient,
+      AppConstants.ZERO_ADDRESS,
+      [deadline, signature],
+    ]) as Hex;
+  }
+
   const iface = new ethers.utils.Interface(TELLER_ABI);
   return iface.encodeFunctionData('deposit', [
     musdAddress,
@@ -175,7 +197,7 @@ export type MoneyAccountDepositBatchResult = MoneyAccountBatchResult<
  * 1. Calls `previewDeposit` on the lens contract to get expected vault shares.
  * 2. Applies a 0.2% slippage tolerance to derive `minimumMint`.
  * 3. Encodes ERC-20 `approve(boringVault, amount)` on the mUSD token.
- * 4. Encodes `deposit(mUSD, amount, minimumMint, 0x0)` on the teller contract.
+ * 4. Encodes the teller deposit, including the compliance signature for premium deposits.
  */
 export async function buildMoneyAccountDepositBatch({
   amount,
@@ -186,6 +208,7 @@ export async function buildMoneyAccountDepositBatch({
   lensAddress,
   provider,
   initialiseWithoutData = false,
+  premiumAuthorization,
 }: {
   amount: bigint;
   chainId: Hex;
@@ -195,6 +218,7 @@ export async function buildMoneyAccountDepositBatch({
   lensAddress: string;
   provider: ethers.providers.Provider;
   initialiseWithoutData?: boolean;
+  premiumAuthorization?: MoneyAccountPremiumDepositAuthorization;
 }): Promise<MoneyAccountDepositBatchResult> {
   const musdAddress = getMoneyAccountDepositAssetAddress(chainId);
 
@@ -218,7 +242,7 @@ export async function buildMoneyAccountDepositBatch({
     : buildApproveData(boringVault, amount);
   const depositData = initialiseWithoutData
     ? undefined
-    : buildDepositData(musdAddress, amount, minimumMint);
+    : buildDepositData(musdAddress, amount, minimumMint, premiumAuthorization);
 
   return {
     approveTx: {
@@ -368,7 +392,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
+  const recipient =
+    recipientOverride ??
+    selectSelectedAccountGroupEvmInternalAccount(state)?.address;
   if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const chainIdHex = transactionMeta.chainId as Hex;
@@ -456,8 +482,8 @@ export async function getMoneyAccountDepositTransactionsData(
  * @param chainId - Chain ID in hex
  * @param amountHuman - Human-readable withdrawal amount (e.g. "10.5")
  * @param recipientOverride - Optional EVM address to receive the withdrawn USDC.
- * When omitted, defaults to the currently selected EVM account.
- * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config or provider is unavailable
+ * When omitted, defaults to the EVM account in the selected account group.
+ * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config, the money account, the recipient or the provider is unavailable
  */
 export async function getMoneyAccountWithdrawTransactionsData(
   chainId: Hex,
@@ -467,8 +493,10 @@ export async function getMoneyAccountWithdrawTransactionsData(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
-  if (!vaultConfig || !primaryMoneyAccount?.address) return [];
+  const recipient =
+    recipientOverride ??
+    selectSelectedAccountGroupEvmInternalAccount(state)?.address;
+  if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const provider = getProviderByChainId(chainId);
   if (!provider) return [];

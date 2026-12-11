@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Circle, G, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../../../../util/theme';
+import { formatPercentage } from '../../utils/format';
 import { EndpointDotsProps } from './PredictGameChart.types';
 import {
   LABEL_OFFSET_X,
@@ -96,7 +97,7 @@ const EndpointDots: React.FC<EndpointDotsProps> = ({
               fontSize={FONT_SIZE_VALUE}
               fontWeight="700"
             >
-              {`${pos.value.toFixed(0)}%`}
+              {formatPercentage(Number(pos.value.toFixed(0)))}
             </SvgText>
           </G>
         );

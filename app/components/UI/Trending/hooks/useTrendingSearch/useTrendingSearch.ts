@@ -10,6 +10,7 @@ import {
   TimeOption,
 } from '../../components/TrendingTokensBottomSheet';
 import { isEqual } from 'lodash';
+import { filterArcExcludedSearchAssets } from '../../../../../enablement/assets/arc';
 import type { SearchRequestPerformance } from '../../../../../util/searchPerformance';
 
 const useStableReference = <T>(value: T) => {
@@ -111,7 +112,7 @@ export const useTrendingSearch = (opts?: {
   const data = useMemo(() => {
     if (!searchRequestQuery) {
       return sortTrendingTokens(
-        trendingResults,
+        filterArcExcludedSearchAssets(trendingResults),
         sortTrendingTokensOptions.option,
         sortTrendingTokensOptions.direction,
         sortTrendingTokensOptions.timeOption,
@@ -119,7 +120,7 @@ export const useTrendingSearch = (opts?: {
     }
 
     const seen = new Set<string>();
-    return searchResults
+    return filterArcExcludedSearchAssets(searchResults)
       .filter((item) => {
         if (seen.has(item.assetId)) {
           return false;

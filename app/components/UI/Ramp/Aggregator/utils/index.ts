@@ -3,21 +3,19 @@ import {
   QuoteError,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
-import {
   AggregatorNetwork,
   CryptoCurrency,
   OrderOrderTypeEnum,
   QuoteSortMetadata,
   SellOrder,
-} from '@consensys/on-ramp-sdk/dist/API';
+  QuoteSortBy,
+} from '@metamask/money-mvmt-sdk';
 import { renderNumber } from '../../../../../util/number/bigint';
 import { RampType } from '../types';
 import { FiatOrder } from '../../../../../reducers/fiatOrders';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { getDecimalChainId } from '../../../../../util/networks';
-import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
 import { getIntlNumberFormatter } from '../../../../../util/intl';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
@@ -225,18 +223,10 @@ export function isSellOrder(order: Order): order is SellOrder {
   return order.orderType === OrderOrderTypeEnum.Sell;
 }
 
-/**
- * Sell order as returned by the Ramps API. `providerWalletAddressTag` (the
- * memo/tag to send with the deposit, e.g. a Stellar memo) isn't in the SDK
- * typings yet.
- */
-export type SellOrderWithMemo = SellOrder & {
-  providerWalletAddressTag?: string;
-};
-
 export function isSellFiatOrder(order: FiatOrder): order is FiatOrder {
   return order.orderType === OrderOrderTypeEnum.Sell;
 }
+
 export function sortQuotes<
   T extends QuoteResponse | QuoteError | SellQuoteResponse,
 >(
