@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { StyleSheet, View } from 'react-native';
-import StyledButton from '../../StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
 
@@ -35,13 +35,24 @@ const createStyles = (theme) =>
       flexDirection: 'row',
       alignItems: 'center',
     },
-    button: {
-      margin: 8,
-    },
-    buttonHorizontal: {
-      flex: 1,
-    },
   });
+
+const PRIMARY_MODES = ['confirm', 'blue', 'sign'];
+const TERTIARY_MODES = ['transparent', 'transparent-blue', 'warning-empty'];
+const DANGER_MODES = ['danger', 'warning'];
+
+const getButtonProps = (mode) => {
+  if (DANGER_MODES.includes(mode)) {
+    return { variant: ButtonVariant.Primary, isDanger: true };
+  }
+  if (PRIMARY_MODES.includes(mode)) {
+    return { variant: ButtonVariant.Primary };
+  }
+  if (TERTIARY_MODES.includes(mode)) {
+    return { variant: ButtonVariant.Tertiary };
+  }
+  return { variant: ButtonVariant.Secondary };
+};
 
 /**
  * View that renders the content of an action modal
@@ -70,6 +81,7 @@ export default function ActionContent({
 }) {
   const theme = useTheme();
   const styles = createStyles(theme);
+  const buttonClassName = verticalButtons ? 'm-2' : 'm-2 flex-1';
 
   return (
     <View style={[styles.viewWrapper, viewWrapperStyle]}>
@@ -86,32 +98,26 @@ export default function ActionContent({
           ]}
         >
           {displayCancelButton && (
-            <StyledButton
-              disabled={cancelButtonDisabled}
+            <Button
+              {...getButtonProps(cancelButtonMode)}
+              isDisabled={cancelButtonDisabled}
               testID={cancelTestID}
-              type={cancelButtonMode}
               onPress={onCancelPress}
-              containerStyle={[
-                styles.button,
-                !verticalButtons && styles.buttonHorizontal,
-              ]}
+              className={buttonClassName}
             >
               {cancelText}
-            </StyledButton>
+            </Button>
           )}
           {displayConfirmButton && (
-            <StyledButton
+            <Button
+              {...getButtonProps(confirmButtonMode)}
+              isDisabled={confirmDisabled}
               testID={confirmTestID}
-              type={confirmButtonMode}
               onPress={onConfirmPress}
-              containerStyle={[
-                styles.button,
-                !verticalButtons && styles.buttonHorizontal,
-              ]}
-              disabled={confirmDisabled}
+              className={buttonClassName}
             >
               {confirmText}
-            </StyledButton>
+            </Button>
           )}
         </View>
       </View>
