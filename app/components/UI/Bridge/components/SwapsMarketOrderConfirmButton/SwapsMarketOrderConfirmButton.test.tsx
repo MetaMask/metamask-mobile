@@ -2486,4 +2486,22 @@ describe('SwapsMarketOrderConfirmButton', () => {
       });
     });
   });
+
+  describe('isDeferred', () => {
+    it('renders a disabled confirm button without running its checks', () => {
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          isDeferred
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={jest.fn()}
+        />,
+        { state: {} },
+      );
+
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON).props
+          .accessibilityState?.disabled,
+      ).toBe(true);
+    });
+  });
 });

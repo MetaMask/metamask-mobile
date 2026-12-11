@@ -211,6 +211,54 @@ describe('useBridgeQuoteEvents', () => {
     },
   );
 
+  it('waits for deferred quote details before publishing QuotesReceived, without delaying the trace', () => {
+    const testState = createBridgeTestState({
+      bridgeControllerOverrides: {
+        quotesLoadingStatus: null,
+        quoteFetchError: null,
+        quotes: [mockQuoteWithMetadata],
+        quotesRefreshCount: 1,
+      },
+    });
+    let isQuoteDetailsDeferred = true;
+    const { rerender } = renderHookWithProvider(
+      () =>
+        useBridgeQuoteEvents({
+          enabled: true,
+          eventName: UnifiedSwapBridgeEventName.QuotesReceived,
+          hasNoQuotesAvailable: false,
+          hasInsufficientBalance: false,
+          hasInsufficientGas: isQuoteDetailsDeferred,
+          isNetworkFeeUnavailable: false,
+          hasTxAlert: false,
+          isSubmitDisabled: isQuoteDetailsDeferred,
+          isPriceImpactWarningVisible: false,
+          hasInsufficientNativeReserveError: false,
+          hasDestAssetRequireActivate: false,
+          isQuoteDetailsDeferred,
+        }),
+      { state: testState },
+    );
+
+    expect(mockFinishQuoteTrace).toHaveBeenCalledWith('success');
+    expect(
+      Engine.context.BridgeController.trackUnifiedSwapBridgeEvent,
+    ).not.toHaveBeenCalled();
+
+    isQuoteDetailsDeferred = false;
+    rerender(undefined);
+
+    expect(
+      Engine.context.BridgeController.trackUnifiedSwapBridgeEvent,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      Engine.context.BridgeController.trackUnifiedSwapBridgeEvent,
+    ).toHaveBeenCalledWith('Unified SwapBridge Quotes Received', {
+      ...expectedQuotesReceivedProperties,
+      warnings: [],
+    });
+  });
+
   it('includes a money deposit action on QuotesReceived', () => {
     const testState = createBridgeTestState({
       bridgeControllerOverrides: {

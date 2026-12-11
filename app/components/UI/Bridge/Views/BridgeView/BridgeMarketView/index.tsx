@@ -134,6 +134,7 @@ import { getNetworkFeeAsset } from '../../../utils/getNetworkFeeAsset';
 import { isGaslessQuote } from '../../../utils/isGaslessQuote';
 import { useShouldRenderGasSponsoredBanner } from '../../../hooks/useShouldRenderGasSponsoredBanner';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { useProgressiveFirstRender } from '../../../hooks/useProgressiveFirstRender';
 import { BridgeTabKey } from '../BridgeView.constants';
 
 const SCROLL_NEAR_BOTTOM_PX = 160;
@@ -283,7 +284,12 @@ const BridgeMarketViewContent = ({
     isActiveQuoteForCurrentTokenPair,
   } = useBridgeQuoteDataContext();
 
-  const rebatePercent = useSwapsRebate(activeQuote?.quote);
+  const isFirstQuoteFrame = useProgressiveFirstRender(
+    Boolean(activeQuote && isActiveQuoteForCurrentTokenPair),
+  );
+  const detailsQuote = isFirstQuoteFrame ? undefined : activeQuote;
+
+  const rebatePercent = useSwapsRebate(detailsQuote?.quote);
 
   useInitialSlippage(
     activeQuote?.quote.slippage,
@@ -360,8 +366,8 @@ const BridgeMarketViewContent = ({
     // Destination address is only needed for EVM <> Non-EVM bridges, or Non-EVM <> Non-EVM bridges (when different)
     (!hasDestinationPicker || (hasDestinationPicker && Boolean(destAddress)));
 
-  const isNetworkFeeUnavailable = useIsNetworkFeeUnavailable(activeQuote);
-  const hasSufficientGas = useHasSufficientGas({ quote: activeQuote });
+  const isNetworkFeeUnavailable = useIsNetworkFeeUnavailable(detailsQuote);
+  const hasSufficientGas = useHasSufficientGas({ quote: detailsQuote });
   const hasInsufficientGas = !isNetworkFeeUnavailable && !hasSufficientGas;
   const hasInsufficientBalance = useIsInsufficientBalance({
     amount: sourceAmount,
@@ -374,7 +380,7 @@ const BridgeMarketViewContent = ({
     token: sourceToken,
     latestAtomicBalance: latestSourceBalance?.atomicBalance,
     walletAddress,
-    activeQuote,
+    activeQuote: detailsQuote,
   });
 
   const isGasFeesSponsoredNetworkEnabled = useSelector(
@@ -437,6 +443,7 @@ const BridgeMarketViewContent = ({
     isPriceImpactWarningVisible: shouldShowPriceImpactWarning,
     hasDestAssetRequireActivate: isDestAssetRequireActivate,
     hasUsableQuote: Boolean(activeQuote && isActiveQuoteForCurrentTokenPair),
+    isQuoteDetailsDeferred: isFirstQuoteFrame,
   });
 
   const isZeroState = !sourceAmount || !(Number(sourceAmount) > 0);
@@ -728,6 +735,7 @@ const BridgeMarketViewContent = ({
           transactionActiveAbTests={transactionActiveAbTests}
           rebatePercent={rebatePercent}
           onGetNewQuote={handleGetNewQuote}
+          isFirstQuoteFrame={isFirstQuoteFrame}
         />
       </Box>
 
@@ -753,6 +761,7 @@ const BridgeMarketViewContent = ({
               transactionActiveAbTests={transactionActiveAbTests}
               testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
               onGetNewQuote={handleGetNewQuote}
+              isDeferred={isFirstQuoteFrame}
             />
           </>
         ) : (

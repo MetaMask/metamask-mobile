@@ -43,6 +43,7 @@ interface Props {
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
   rebatePercent?: number | null;
   onGetNewQuote: () => void;
+  isFirstQuoteFrame?: boolean;
 }
 
 export const BridgeMarketViewFooter = ({
@@ -50,6 +51,7 @@ export const BridgeMarketViewFooter = ({
   transactionActiveAbTests,
   rebatePercent,
   onGetNewQuote,
+  isFirstQuoteFrame,
 }: Props) => {
   const { styles } = useStyles(createStyles);
   const { colors } = useTheme();
@@ -109,6 +111,7 @@ export const BridgeMarketViewFooter = ({
           location={location}
           transactionActiveAbTests={transactionActiveAbTests}
           onGetNewQuote={onGetNewQuote}
+          isDeferred={isFirstQuoteFrame}
         />
         <Box flexDirection={BoxFlexDirection.Column} gap={2}>
           <Box
