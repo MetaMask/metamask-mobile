@@ -32,8 +32,8 @@ jest.mock('@react-navigation/native', () => {
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 
-jest.mock('../utils/runAfterInteractions', () => ({
-  runAfterInteractions: (task: () => void) => {
+jest.mock('../utils/runAfterFocusedTransition', () => ({
+  runAfterFocusedTransition: (_navigation: unknown, task: () => void) => {
     task();
     return { cancel: jest.fn() };
   },

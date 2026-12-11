@@ -13,7 +13,10 @@ import { useBulkLinkState } from './useBulkLinkState';
 import { useResumePendingMasSeriesOptIn } from './useMoneyAccountSweepstakesOptIn';
 import { useReferralDetails } from './useReferralDetails';
 import { useRewardsCampaignOutcomeToasts } from './useRewardsCampaignOutcomeToasts';
-import { runAfterInteractions } from '../utils/runAfterInteractions';
+import {
+  runAfterFocusedTransition,
+  type FocusedTransitionNavigation,
+} from '../utils/runAfterFocusedTransition';
 import {
   hasShownNotSupportedSheet,
   markNotSupportedSheetShown,
@@ -27,6 +30,9 @@ import {
  */
 export function useRewardsDashboardEffects(): void {
   const navigation = useNavigation<AppNavigationProp>();
+  const transitionNavigation = useNavigation<FocusedTransitionNavigation>();
+  const navigationRef = useRef(transitionNavigation);
+  navigationRef.current = transitionNavigation;
 
   useRewardsCampaignOutcomeToasts();
 
@@ -70,26 +76,24 @@ export function useRewardsDashboardEffects(): void {
   // Auto-resume interrupted bulk link process when screen comes into focus.
   // This handles the case where the app was closed during a bulk opt-in process.
   // The saga is idempotent - it re-fetches opt-in status to skip already-linked accounts.
+  // The saga yields between accounts, so resume dispatches on the focus turn.
   useFocusEffect(
     useCallback(() => {
-      const handle = runAfterInteractions(() => {
-        if (wasInterrupted && !isRunning) {
-          resumeBulkLink();
-        }
-      });
-      return () => handle.cancel();
+      if (wasInterrupted && !isRunning) {
+        resumeBulkLink();
+      }
     }, [wasInterrupted, isRunning, resumeBulkLink]),
   );
 
   // The opt-in summary fetches on mount. Later visits no longer remount the
-  // tab, so refresh when it is focused again, after the shell has painted.
+  // tab, so refresh when it is focused again, after that visit's transition.
   useFocusEffect(
     useCallback(() => {
       if (skipNextOptInFocusRefresh.current) {
         skipNextOptInFocusRefresh.current = false;
         return undefined;
       }
-      const handle = runAfterInteractions(() => {
+      const handle = runAfterFocusedTransition(navigationRef.current, () => {
         void refreshOptInSummaryRef.current();
       });
       return () => handle.cancel();
