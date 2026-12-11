@@ -212,7 +212,7 @@ const SocialFeedPostFooter = ({
           {onShare ? (
             <ButtonBase
               size={ButtonBaseSize.Sm}
-              className={`${REACTION_PILL_TW_CLASS} w-8 border-muted px-0`}
+              className="w-8 bg-transparent px-0"
               accessibilityLabel={strings(
                 'social_leaderboard.entry_options.share_post',
               )}
