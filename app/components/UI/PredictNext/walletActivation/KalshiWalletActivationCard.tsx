@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import {
@@ -126,13 +126,13 @@ const ActivationCardContent = ({
   );
 };
 
-type SetupGuard = Pick<VenueActionGuard, 'isBlocked' | 'isSettled' | 'guard'>;
+type SetupGuard = Pick<VenueActionGuard, 'guard'>;
 
 interface KalshiWalletActivationCardProps {
   venueId: PredictVenueId;
   /** Wallet activation is Account Setup: where the Venue is blocked, the
-   * card's action shows the unavailable sheet and the sheet never opens on
-   * its own. It opens on its own only once the block is settled. */
+   * card's action shows the unavailable sheet instead. Entering Home never
+   * opens the sheet; it opens only from the card's action. */
   setupGuard: SetupGuard;
 }
 
@@ -149,7 +149,6 @@ const KalshiCard = ({
   const networkTier = useNetworkTier();
   const hardwareTier = getHardwareTier();
   const [open, setOpen] = useState(false);
-  const prompted = useRef(false);
   const account = accounts.find(
     (item) => item.address.toLowerCase() === selectedAddress?.toLowerCase(),
   );
@@ -172,20 +171,6 @@ const KalshiCard = ({
     [enabled],
   );
   const status = useKalshiActivationStatus({ client, enabled });
-  // Prompt once per Home mount. After "Not now" the card remains as the
-  // entry point, so returning to Home does not reopen the sheet.
-  const { isBlocked, isSettled, guard } = setupGuard;
-  useEffect(() => {
-    if (
-      status.status !== 'approved' ||
-      prompted.current ||
-      !isSettled ||
-      isBlocked
-    )
-      return;
-    prompted.current = true;
-    setOpen(true);
-  }, [isBlocked, isSettled, status.status]);
   if (!client || !walletAddress || !mode || status.status !== 'approved')
     return null;
   return (
@@ -198,7 +183,7 @@ const KalshiCard = ({
       }
       open={open}
       setOpen={setOpen}
-      onOpenPress={() => guard('setup', () => setOpen(true))}
+      onOpenPress={() => setupGuard.guard('setup', () => setOpen(true))}
       networkTier={networkTier}
       hardwareTier={hardwareTier}
       refresh={status.refresh}
