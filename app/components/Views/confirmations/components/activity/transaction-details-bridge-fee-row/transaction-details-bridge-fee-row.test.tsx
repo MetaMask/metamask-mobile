@@ -43,6 +43,7 @@ describe('TransactionDetailsBridgeFeeRow', () => {
   it.each([
     ['predict', TransactionType.predictWithdraw],
     ['perps', TransactionType.perpsWithdraw],
+    ['perps lighter', TransactionType.perpsLighterWithdraw],
     ['money account', TransactionType.moneyAccountWithdraw],
   ])('renders "Provider fee" label for %s withdrawals', (_label, type) => {
     useTransactionDetailsMock.mockReturnValue({

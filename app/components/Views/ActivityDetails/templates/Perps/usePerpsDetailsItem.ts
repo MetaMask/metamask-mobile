@@ -7,6 +7,7 @@ import {
 import { type CaipChainId } from '@metamask/utils';
 import { selectSelectedAccountCaipId } from '../../../../../selectors/activity';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
+import { selectPerpsNetwork } from '../../../../UI/Perps/selectors/perpsController';
 import {
   getPerpsActivityMappingIds,
   isPerpsActivityKind,
@@ -49,17 +50,21 @@ export function usePerpsDetailsItem(
   // deposit/withdraw rows all resolve through this same feed.
   const kindAllowsPerps =
     activityKind === undefined || isPerpsActivityKind(activityKind);
+  const isPerpsFundsKind =
+    activityKind === 'perpsAddFunds' || activityKind === 'perpsWithdraw';
+  const isArbitrumPerpsChain =
+    chainId === arbitrumMainnetCaipChainId ||
+    chainId === arbitrumTestnetCaipChainId;
   const shouldResolve =
     Boolean(identifier) &&
     isPerpsEnabled &&
     kindAllowsPerps &&
-    (chainId === arbitrumMainnetCaipChainId ||
-      chainId === arbitrumTestnetCaipChainId);
-  const { collateralAssetId } = getPerpsActivityMappingIds(
-    chainId === arbitrumTestnetCaipChainId,
-  );
+    (isArbitrumPerpsChain || isPerpsFundsKind);
+  const isPerpsTestnet = useSelector(selectPerpsNetwork) === 'testnet';
+  const { chainId: perpsChainId, collateralAssetId } =
+    getPerpsActivityMappingIds(isPerpsTestnet);
   const accountId = useSelector((state: RootState) =>
-    selectSelectedAccountCaipId(state, chainId),
+    selectSelectedAccountCaipId(state, perpsChainId),
   );
   const isQueryEnabled = shouldResolve && Boolean(accountId);
   const { isFetching, transactions } = usePerpsActivityQuery(
@@ -89,12 +94,12 @@ export function usePerpsDetailsItem(
     }
     return (
       mapPerpsTransaction({
-        transaction,
-        chainId,
+        chainId: perpsChainId,
         collateralAssetId,
+        transaction,
       }) ?? undefined
     );
-  }, [chainId, collateralAssetId, transaction]);
+  }, [collateralAssetId, perpsChainId, transaction]);
 
   return {
     item,

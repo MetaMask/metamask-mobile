@@ -219,6 +219,7 @@ export function mapPerpsTransaction({
   collateralAssetId,
 }: MapPerpsTransactionArgs): ActivityListItem | null {
   const { id, timestamp } = transaction;
+  const resolvedChainId = transaction.chainId ?? chainId;
 
   if (transaction.type === 'deposit' || transaction.type === 'withdrawal') {
     const dw = transaction.depositWithdrawal;
@@ -228,7 +229,7 @@ export function mapPerpsTransaction({
     const isDeposit = transaction.type === 'deposit';
     return {
       type: isDeposit ? 'perpsAddFunds' : 'perpsWithdraw',
-      chainId,
+      chainId: resolvedChainId,
       status: mapDepositWithdrawalStatus(dw.status),
       timestamp,
       hash: dw.txHash || id,
@@ -239,7 +240,7 @@ export function mapPerpsTransaction({
             dw.asset,
             isDeposit ? 'in' : 'out',
           ),
-          assetId: collateralAssetId,
+          assetId: resolvedChainId === chainId ? collateralAssetId : undefined,
         },
       },
     };

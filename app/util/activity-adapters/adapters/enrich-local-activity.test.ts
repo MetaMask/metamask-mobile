@@ -755,4 +755,109 @@ describe('local activity call-site mapping', () => {
 
     expect(item.type).toBe('claim');
   });
+
+  it('classifies batch-wrapped perpsLighterWithdraw as perpsWithdraw', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.batch,
+        nestedTransactions: [
+          {
+            type: TransactionType.perpsLighterWithdraw,
+            to,
+            data: '0x',
+          },
+        ],
+      }),
+    );
+
+    expect(item.type).toBe('perpsWithdraw');
+  });
+
+  it.each([
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+  ])('classifies batch-wrapped %s as perpsAddFunds', (nestedType) => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.batch,
+        nestedTransactions: [
+          {
+            type: nestedType,
+            to,
+            data: '0x',
+          },
+        ],
+      }),
+    );
+
+    expect(item.type).toBe('perpsAddFunds');
+  });
+
+  it.each([
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsLighterDepositAndOrder,
+  ])('classifies top-level %s as perpsAddFunds', (txType) => {
+    const fees = [
+      {
+        type: 'base' as const,
+        amount: '21000000000000',
+        decimals: 18,
+        symbol: 'ETH',
+      },
+    ];
+    const item = mapLocalActivity(
+      buildGroup(
+        {
+          type: txType,
+          txParams: { from, to, value: '0x0', data: '0x' },
+        },
+        { fees },
+      ),
+    );
+
+    expect(item).toMatchObject({
+      type: 'perpsAddFunds',
+      data: { fees, from },
+    });
+  });
+
+  it('classifies top-level perpsLighterWithdraw as perpsWithdraw', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.perpsLighterWithdraw,
+        txParams: { from, to, value: '0x0', data: '0x' },
+      }),
+    );
+
+    expect(item).toMatchObject({
+      type: 'perpsWithdraw',
+      data: { from },
+    });
+  });
+
+  it('keeps token and fiat on top-level perpsDeposit', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        type: TransactionType.perpsDeposit,
+        metamaskPay: {
+          targetFiat: '25.00',
+          networkFeeFiat: '0.10',
+        },
+        txParams: { from, to, value: '0x0', data: '0x' },
+      }),
+    );
+
+    expect(item).toMatchObject({
+      type: 'perpsAddFunds',
+      data: {
+        fiat: { amount: '25.00' },
+        from,
+        networkFee: { amount: '0.10' },
+        token: {
+          assetId: `eip155:1/erc20:${to}`,
+          direction: 'out',
+        },
+      },
+    });
+  });
 });

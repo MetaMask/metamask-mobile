@@ -126,13 +126,18 @@ describe('TransactionDetailsSummary', () => {
     expect(getByText('ApprovalSummaryLine')).toBeDefined();
   });
 
-  it('routes receive types to ReceiveSummaryLine', () => {
+  it.each([
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsWithdraw,
+    TransactionType.perpsLighterWithdraw,
+  ])('routes %s to ReceiveSummaryLine', (type) => {
     const { getByText } = render({
       transactions: [
         {
           id: transactionIdMock,
           chainId: '0x1',
-          type: TransactionType.perpsDeposit,
+          type,
         },
       ],
     });

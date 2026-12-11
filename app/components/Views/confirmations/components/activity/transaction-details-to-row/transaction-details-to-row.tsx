@@ -17,6 +17,10 @@ import { useIsMoneyAccountContext } from '../../../hooks/activity/useIsMoneyAcco
 import { parseStandardTokenTransactionData } from '../../../utils/transaction';
 import { TransactionDetailsRow } from '../transaction-details-row/transaction-details-row';
 import { getTokenTransferData } from '../../../utils/transaction-pay';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 import MoneyIcon from '../../../../../../images/money.png';
 import { Text } from '@metamask/design-system-react-native';
 
@@ -34,8 +38,8 @@ const iconStyles = StyleSheet.create({
 
 const SEND_TYPES: TransactionType[] = [
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
@@ -133,14 +137,14 @@ function getToLabel(
   if (
     isMoneyContext &&
     hasTransactionType(asTxMeta, [
-      TransactionType.perpsWithdraw,
+      ...PERPS_WITHDRAW_TYPES,
       TransactionType.predictWithdraw,
     ])
   ) {
     return strings('transaction_details.label.money_account');
   }
 
-  if (hasTransactionType(asTxMeta, [TransactionType.perpsDeposit])) {
+  if (hasTransactionType(asTxMeta, PERPS_DEPOSIT_TYPES)) {
     return strings('transaction_details.label.perps_account');
   }
   if (

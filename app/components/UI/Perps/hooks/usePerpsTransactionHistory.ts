@@ -4,7 +4,6 @@ import usePrevious from '../../../hooks/usePrevious';
 import { BigNumber } from 'bignumber.js';
 import {
   TransactionMeta,
-  TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { type OrderFill } from '@metamask/perps-controller';
@@ -13,6 +12,10 @@ import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import type { CaipAccountId } from '@metamask/utils';
 import { areAddressesEqual } from '../../../../util/address';
+import {
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
 import { selectNonReplacedTransactions } from '../../../../selectors/transactionController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
@@ -128,14 +131,9 @@ export const usePerpsTransactionHistory = ({
         if (!areAddressesEqual(tx.txParams?.from ?? '', selectedAddress)) {
           continue;
         }
-        if (
-          hasTransactionType(tx, [
-            TransactionType.perpsDeposit,
-            TransactionType.perpsDepositAndOrder,
-          ])
-        ) {
+        if (hasTransactionType(tx, PERPS_ALL_DEPOSIT_TYPES)) {
           deposits.push(tx);
-        } else if (hasTransactionType(tx, [TransactionType.perpsWithdraw])) {
+        } else if (hasTransactionType(tx, PERPS_WITHDRAW_TYPES)) {
           withdrawals.push(tx);
         }
       }
@@ -364,7 +362,7 @@ export const usePerpsTransactionHistory = ({
       // the screen was closed. Force a fresh fetch on mount / reconnect;
       // rate-limit burst absorption comes from the market-switch hooks, not
       // from activity-screen opens.
-      runFetch({ force: true });
+      void runFetch({ force: true });
     }
   }, [skipInitialFetch, prevSkipInitialFetch, runFetch]);
 

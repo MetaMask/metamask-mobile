@@ -20,6 +20,7 @@ import {
 } from '@metamask/transaction-controller';
 import { endTrace, trace, TraceName } from '../util/trace';
 import { hasTransactionType } from '../components/Views/confirmations/utils/transaction';
+import { PERPS_TRANSACTION_TYPES } from '../util/transactions/perps';
 import TransactionTypes from './TransactionTypes';
 import { getNotificationSkipPredicates } from './notificationSkipPredicates';
 
@@ -29,9 +30,7 @@ export const SKIP_NOTIFICATION_TRANSACTION_TYPES = [
   TransactionType.membershipSubscription,
   TransactionType.musdClaim,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
+  ...PERPS_TRANSACTION_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
   TransactionType.predictKalshiDeposit,

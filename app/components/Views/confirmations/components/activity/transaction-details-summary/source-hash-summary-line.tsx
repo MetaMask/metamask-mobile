@@ -12,6 +12,7 @@ import { TransactionSummaryLine } from './transaction-summary-line';
 import { POLYGON_PUSD } from '../../../constants/predict';
 import { ARBITRUM_USDC } from '../../../constants/perps';
 import { getTokenDisplaySymbol } from '../../../../../UI/Earn/constants/musd';
+import { PERPS_WITHDRAW_TYPES } from '../../../../../../util/transactions/perps';
 
 export function SourceHashSummaryLine({
   parentTransaction,
@@ -36,9 +37,10 @@ export function SourceHashSummaryLine({
     TransactionType.predictWithdraw,
   ]);
 
-  const isPerpsWithdraw = hasTransactionType(parentTransaction, [
-    TransactionType.perpsWithdraw,
-  ]);
+  const isPerpsWithdraw = hasTransactionType(
+    parentTransaction,
+    PERPS_WITHDRAW_TYPES,
+  );
 
   const chainId =
     isPredictWithdraw || isPerpsWithdraw ? targetChainId : sourceTokenChainId;

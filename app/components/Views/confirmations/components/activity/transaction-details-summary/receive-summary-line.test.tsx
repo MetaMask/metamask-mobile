@@ -100,6 +100,29 @@ describe('ReceiveSummaryLine', () => {
     ).toBeDefined();
   });
 
+  it('renders Lighter perps deposit receive title and uses target chain explorer', () => {
+    const { getByText } = render({
+      id: 'tx-id',
+      chainId: '0x1',
+      hash: '0x123',
+      submittedTime: 1755719285723,
+      type: TransactionType.perpsLighterDeposit,
+    });
+
+    expect(
+      getByText(
+        strings('transaction_details.summary_title.bridge_receive', {
+          targetSymbol: 'USDC',
+          targetChain: 'Lighter',
+        }),
+      ),
+    ).toBeDefined();
+    expect(useMultichainBlockExplorerTxUrlMock).toHaveBeenCalledWith({
+      chainId: 1,
+      txHash: '0x123',
+    });
+  });
+
   it('renders no block explorer button when mUSD conversion hash is 0x0', () => {
     useMultichainBlockExplorerTxUrlMock.mockReturnValue(undefined);
 
@@ -242,7 +265,10 @@ describe('ReceiveSummaryLine', () => {
     ).toBeNull();
   });
 
-  it('renders perps withdraw title with mUSD and destination network', () => {
+  it.each([
+    TransactionType.perpsWithdraw,
+    TransactionType.perpsLighterWithdraw,
+  ])('renders %s title with mUSD and destination network', (type) => {
     useNetworkNameMock.mockImplementation((chainId?: Hex) =>
       chainId === '0xmonad' ? 'Monad' : 'Arbitrum',
     );
@@ -252,7 +278,7 @@ describe('ReceiveSummaryLine', () => {
       chainId: '0xa4b1' as Hex,
       hash: '0x123',
       submittedTime: 1755719285723,
-      type: TransactionType.perpsWithdraw,
+      type,
       metamaskPay: {
         chainId: '0xmonad' as Hex,
         tokenAddress: '0xmusd' as Hex,

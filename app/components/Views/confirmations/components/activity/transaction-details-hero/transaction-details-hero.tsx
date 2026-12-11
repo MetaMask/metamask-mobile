@@ -21,6 +21,7 @@ import styleSheet from './transaction-details-hero.styles';
 import { getTokenTransferData } from '../../../utils/transaction-pay';
 import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { usePayFiatFormatter } from '../../../hooks/pay/usePayFiatFormatter';
+import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
 import { PERPS_CURRENCY, ARBITRUM_USDC } from '../../../constants/perps';
 import { POLYGON_PUSD } from '../../../constants/predict';
 import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
@@ -56,6 +57,10 @@ import {
 } from '../../../constants/confirmations';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { strings } from '../../../../../../../locales/i18n';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 import MoneyIcon from '../../../../../../images/money.png';
 import {
   FontFamily,
@@ -73,8 +78,8 @@ const SUPPORTED_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
@@ -90,8 +95,8 @@ const TWO_ASSET_HERO_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictWithdraw,
 ];
@@ -335,6 +340,11 @@ const RECEIVED_OVERRIDE: Partial<
     address: ARBITRUM_USDC.address,
     chainId: CHAIN_IDS.ARBITRUM as Hex,
   },
+  [TransactionType.perpsLighterDeposit]: {
+    symbol: ARBITRUM_USDC.symbol,
+    address: LIGHTER_BRIDGE_CONFIG.mainnet.usdcContract,
+    chainId: CHAIN_IDS.MAINNET,
+  },
   [TransactionType.predictDeposit]: {
     symbol: POLYGON_PUSD.symbol,
     address: POLYGON_PUSD.address,
@@ -354,6 +364,11 @@ const SENT_OVERRIDE: Partial<
     symbol: ARBITRUM_USDC.symbol,
     address: ARBITRUM_USDC.address,
     chainId: CHAIN_IDS.ARBITRUM as Hex,
+  },
+  [TransactionType.perpsLighterWithdraw]: {
+    symbol: ARBITRUM_USDC.symbol,
+    address: LIGHTER_BRIDGE_CONFIG.mainnet.usdcContract,
+    chainId: CHAIN_IDS.MAINNET,
   },
   [TransactionType.predictWithdraw]: {
     symbol: POLYGON_PUSD.symbol,
