@@ -75,8 +75,8 @@ export interface UseMoneyVaultStateResult {
  * hardware, 30s otherwise while migrating, and 5 minutes when settled.
  *
  * Loading stays true until every rate that status displays has settled.
- * Standard and upgrading users, and a split downgrade, wait on the base vault
- * APY. Premium-only states do not. A settled query that returns no rate is
+ * Standard and upgrading users wait on the base vault APY. Premium and
+ * downgrading users do not. A settled query that returns no rate is
  * not loading, so Money home can record that miss.
  *
  * @returns Vault status, current vault kind, effective APY, and loading flag.
@@ -115,15 +115,23 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   }) as UseQueryResult<PositionResponse>;
 
   const positions = positionsQuery.data?.positions;
+  const hasBasePosition =
+    positions?.some(
+      (position) =>
+        matchesVault(position, baseVaultAddress, 'standard') &&
+        hasPositiveUsd(position.current_value_usd),
+    ) ?? false;
   const hasPremiumPosition =
     positions?.some(
       (position) =>
         matchesVault(position, premiumVaultAddress, 'premium') &&
         hasPositiveUsd(position.current_value_usd),
     ) ?? false;
+  const needsPremiumRate =
+    isEntitled || (hasPremiumPosition && !hasBasePosition);
 
   const { rate, vaultRateQuery } = useMoneyPremiumVaultRate({
-    enabled: isEntitled || hasPremiumPosition,
+    enabled: needsPremiumRate,
     vaultAddress: premiumVaultAddress,
     // positionsQuery above is the only timer for this shared query key.
     refetchInterval: false,
@@ -175,7 +183,7 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   const isLoading =
     positionsQuery.isLoading ||
     (usesBaseApy && isBaseApyLoading) ||
-    ((isEntitled || hasPremiumPosition) &&
+    (needsPremiumRate &&
       vaultRateQuery.isLoading &&
       premiumApyDecimal === undefined);
 

@@ -174,7 +174,7 @@ describe('getMoneyVaultState', () => {
       });
     });
 
-    it('returns a weighted APY when funds are split during downgrade', () => {
+    it('returns base with the base APY when funds are in both vaults', () => {
       expect(
         getMoneyVaultState({
           isEntitled: false,
@@ -196,14 +196,14 @@ describe('getMoneyVaultState', () => {
           premiumApyDecimal: 0.08,
         }),
       ).toEqual({
-        status: 'downgrading',
-        currentVault: 'premium',
-        effectiveApyDecimal: 0.07,
+        status: 'base',
+        currentVault: 'base',
+        effectiveApyDecimal: 0.04,
         usesBaseApy: true,
       });
     });
 
-    it('leaves the effective APY unset when a split downgrade is missing the base rate', () => {
+    it('returns the base APY when funds are in both vaults and the premium rate is missing', () => {
       expect(
         getMoneyVaultState({
           isEntitled: false,
@@ -221,13 +221,13 @@ describe('getMoneyVaultState', () => {
           ],
           baseVaultAddress: BASE_VAULT,
           premiumVaultAddress: PREMIUM_VAULT,
-          baseApyDecimal: undefined,
-          premiumApyDecimal: 0.08,
+          baseApyDecimal: 0.04,
+          premiumApyDecimal: undefined,
         }),
       ).toEqual({
-        status: 'downgrading',
-        currentVault: 'premium',
-        effectiveApyDecimal: undefined,
+        status: 'base',
+        currentVault: 'base',
+        effectiveApyDecimal: 0.04,
         usesBaseApy: true,
       });
     });
