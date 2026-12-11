@@ -54,7 +54,7 @@ interface Props {
   onGetNewQuote: () => void;
 }
 
-export const SwapsMarketOrderConfirmButton = ({
+const ConfirmButton = ({
   testID,
   location,
   transactionActiveAbTests,
@@ -318,18 +318,22 @@ export const SwapsMarketOrderConfirmButton = ({
   );
 };
 
-/** Disabled stand-in with the loading button's size, without its checks. */
-export const SwapsMarketOrderConfirmButtonPlaceholder = ({
-  testID,
-}: Pick<Props, 'testID'>): React.JSX.Element => (
-  <Button
-    variant={ButtonVariant.Primary}
-    size={ButtonBaseSize.Lg}
-    isLoading
-    isFullWidth
-    testID={testID ?? BridgeViewSelectorsIDs.CONFIRM_BUTTON}
-    isDisabled
-  >
-    {strings('bridge.confirm_swap')}
-  </Button>
-);
+/** While `isDeferred`, a disabled loading button that runs none of the checks. */
+export const SwapsMarketOrderConfirmButton = ({
+  isDeferred,
+  ...props
+}: Props & { isDeferred?: boolean }) =>
+  isDeferred ? (
+    <Button
+      variant={ButtonVariant.Primary}
+      size={ButtonBaseSize.Lg}
+      isLoading
+      isFullWidth
+      testID={props.testID ?? BridgeViewSelectorsIDs.CONFIRM_BUTTON}
+      isDisabled
+    >
+      {strings('bridge.confirm_swap')}
+    </Button>
+  ) : (
+    <ConfirmButton {...props} />
+  );

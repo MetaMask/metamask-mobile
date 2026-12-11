@@ -89,10 +89,7 @@ import { useRefreshSmartTransactionsLiveness } from '../../../../../hooks/useRef
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
 import { SwapsKeypadRef } from '../../../components/SwapsKeypad/types.ts';
 import { GaslessQuickPickOptions } from '../../../components/GaslessQuickPickOptions/index.tsx';
-import {
-  SwapsMarketOrderConfirmButton,
-  SwapsMarketOrderConfirmButtonPlaceholder,
-} from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
+import { SwapsMarketOrderConfirmButton } from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
 import { useBridgeViewOnFocus } from '../../../hooks/useBridgeViewOnFocus/index.ts';
 import { type BridgeRouteParams } from '../../../hooks/useSwapBridgeNavigation/index.ts';
 import SwapDiscoveryFeed from '../../../components/SwapDiscoveryFeed/SwapDiscoveryFeed';
@@ -759,18 +756,13 @@ const BridgeMarketViewContent = ({
                 className="-mt-3"
               />
             ) : null}
-            {isFirstQuoteFrame ? (
-              <SwapsMarketOrderConfirmButtonPlaceholder
-                testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
-              />
-            ) : (
-              <SwapsMarketOrderConfirmButton
-                location={location}
-                transactionActiveAbTests={transactionActiveAbTests}
-                testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
-                onGetNewQuote={handleGetNewQuote}
-              />
-            )}
+            <SwapsMarketOrderConfirmButton
+              location={location}
+              transactionActiveAbTests={transactionActiveAbTests}
+              testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
+              onGetNewQuote={handleGetNewQuote}
+              isDeferred={isFirstQuoteFrame}
+            />
           </>
         ) : (
           <GaslessQuickPickOptions

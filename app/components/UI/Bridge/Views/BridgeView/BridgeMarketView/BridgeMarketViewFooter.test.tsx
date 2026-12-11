@@ -64,9 +64,20 @@ jest.mock('../../../../../../util/address', () => ({
 jest.mock(
   '../../../components/SwapsMarketOrderConfirmButton/index.tsx',
   () => ({
-    SwapsMarketOrderConfirmButton: ({ testID }: { testID?: string }) => {
+    SwapsMarketOrderConfirmButton: ({
+      testID,
+      isDeferred,
+    }: {
+      testID?: string;
+      isDeferred?: boolean;
+    }) => {
       const MockReact = jest.requireActual('react');
       const { View } = jest.requireActual('react-native');
+      if (isDeferred) {
+        return MockReact.createElement(View, {
+          testID: 'mock-confirm-button-deferred',
+        });
+      }
       const { useBridgeQuoteDataContext: getBridgeQuoteData } =
         jest.requireMock(
           '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext',
@@ -86,13 +97,6 @@ jest.mock(
           disabled: isLoadingWithoutActiveQuote,
           busy: isLoadingWithoutActiveQuote,
         },
-      });
-    },
-    SwapsMarketOrderConfirmButtonPlaceholder: () => {
-      const MockReact = jest.requireActual('react');
-      const { View } = jest.requireActual('react-native');
-      return MockReact.createElement(View, {
-        testID: 'mock-confirm-button-placeholder',
       });
     },
   }),
@@ -247,13 +251,13 @@ describe('BridgeMarketViewFooter', () => {
       });
     });
 
-    it('renders the confirm button placeholder on the first quote frame', () => {
+    it('defers the confirm button on the first quote frame', () => {
       const { getByTestId, queryByTestId } = renderFooter(
         buildActiveQuoteState(),
         { isFirstQuoteFrame: true },
       );
 
-      expect(getByTestId('mock-confirm-button-placeholder')).toBeTruthy();
+      expect(getByTestId('mock-confirm-button-deferred')).toBeTruthy();
       expect(queryByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON)).toBeNull();
     });
 

@@ -15,10 +15,7 @@ import {
   DiscountType,
   MetaMetricsSwapsEventSource,
 } from '@metamask/bridge-controller';
-import {
-  SwapsMarketOrderConfirmButton,
-  SwapsMarketOrderConfirmButtonPlaceholder,
-} from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
+import { SwapsMarketOrderConfirmButton } from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
 import { useStyles } from '../../../../../../component-library/hooks/useStyles.ts';
 import { createStyles } from './BridgeMarketView.styles.ts';
 import {
@@ -110,15 +107,12 @@ export const BridgeMarketViewFooter = ({
             testID={SWAPS_REBATE_BANNER_TEST_ID}
           />
         ) : null}
-        {isFirstQuoteFrame ? (
-          <SwapsMarketOrderConfirmButtonPlaceholder />
-        ) : (
-          <SwapsMarketOrderConfirmButton
-            location={location}
-            transactionActiveAbTests={transactionActiveAbTests}
-            onGetNewQuote={onGetNewQuote}
-          />
-        )}
+        <SwapsMarketOrderConfirmButton
+          location={location}
+          transactionActiveAbTests={transactionActiveAbTests}
+          onGetNewQuote={onGetNewQuote}
+          isDeferred={isFirstQuoteFrame}
+        />
         <Box flexDirection={BoxFlexDirection.Column} gap={2}>
           <Box
             flexDirection={BoxFlexDirection.Row}

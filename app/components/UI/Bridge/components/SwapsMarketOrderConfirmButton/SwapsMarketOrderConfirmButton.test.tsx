@@ -3,10 +3,7 @@ import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import renderWithProvider, {
   DeepPartial,
 } from '../../../../../util/test/renderWithProvider';
-import {
-  SwapsMarketOrderConfirmButton,
-  SwapsMarketOrderConfirmButtonPlaceholder,
-} from './index';
+import { SwapsMarketOrderConfirmButton } from './index';
 import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -2490,10 +2487,14 @@ describe('SwapsMarketOrderConfirmButton', () => {
     });
   });
 
-  describe('SwapsMarketOrderConfirmButtonPlaceholder', () => {
-    it('renders a disabled confirm button', () => {
+  describe('isDeferred', () => {
+    it('renders a disabled confirm button without running its checks', () => {
       const { getByTestId } = renderWithProvider(
-        <SwapsMarketOrderConfirmButtonPlaceholder />,
+        <SwapsMarketOrderConfirmButton
+          isDeferred
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={jest.fn()}
+        />,
         { state: {} },
       );
 
