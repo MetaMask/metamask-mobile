@@ -43,6 +43,7 @@ interface PlanSelectionSheetProps {
   canSelectPlans: boolean;
   isSubmitting: boolean;
   isContinueDisabled: boolean;
+  subtitle: string;
   continueLabel: string;
   errorMessage?: string;
   enableTestClocks: boolean;
@@ -98,6 +99,7 @@ const PlanSelectionSheet = ({
   canSelectPlans,
   isSubmitting,
   isContinueDisabled,
+  subtitle,
   continueLabel,
   errorMessage,
   enableTestClocks,
@@ -145,7 +147,7 @@ const PlanSelectionSheet = ({
           className="mt-2"
           testID={BenefitsTestIds.PLAN_SHEET_SUBTITLE}
         >
-          {strings('pro_subscription.plan_sheet.subtitle')}
+          {subtitle}
         </Text>
 
         <Box className="mt-6 flex flex-col gap-y-3">

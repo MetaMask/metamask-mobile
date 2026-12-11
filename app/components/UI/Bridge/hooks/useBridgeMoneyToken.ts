@@ -12,7 +12,6 @@ import {
   selectSwapFromMoneyEnabled,
 } from '../../../../selectors/bridge/featureFlags';
 import { selectIsMoneyAccountVisible } from '../../Money/selectors/visibility';
-import { useSwapsFeatureId } from './useSwapsFeatureId';
 import { FeatureId, formatChainIdToHex } from '@metamask/bridge-controller';
 
 /**
@@ -23,7 +22,13 @@ import { FeatureId, formatChainIdToHex } from '@metamask/bridge-controller';
  * @param {TokenSelectorType} param0.type - source or destination token selector type
  * @returns
  */
-export const useMoneyToken = ({ type }: { type: TokenSelectorType }) => {
+export const useBridgeMoneyToken = ({
+  type,
+  featureId,
+}: {
+  type: TokenSelectorType;
+  featureId: FeatureId;
+}) => {
   const { apyPercent } = useMoneyVaultApy();
   const moneyAccountBalance = useBridgeMoneyAccountBalance();
 
@@ -34,8 +39,6 @@ export const useMoneyToken = ({ type }: { type: TokenSelectorType }) => {
   const toMoneySwapEnabled = useSelector(selectSwapToMoneyEnabled);
   const fromMoneySwapEnabled = useSelector(selectSwapFromMoneyEnabled);
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
-
-  const featureId = useSwapsFeatureId();
 
   return useMemo((): BridgeToken | undefined => {
     if (

@@ -1,6 +1,8 @@
 import { MoneyActionButtonRowTestIds } from '../../../app/components/UI/Money/components/MoneyActionButtonRow/MoneyActionButtonRow.testIds';
 import { MoneyActivityListTestIds } from '../../../app/components/UI/Money/components/MoneyActivityList/MoneyActivityList.testIds';
+import { MoneyActivityLoadingTestIds } from '../../../app/components/UI/Money/components/MoneyActivityLoading/MoneyActivityLoading.testIds';
 import { MoneyBalanceSummaryTestIds } from '../../../app/components/UI/Money/components/MoneyBalanceSummary/MoneyBalanceSummary.testIds';
+import { MoneyCondensedInfoCardsTestIds } from '../../../app/components/UI/Money/components/MoneyCondensedInfoCards/MoneyCondensedInfoCards.testIds';
 import { MoneyEarningsTestIds } from '../../../app/components/UI/Money/components/MoneyEarnings/MoneyEarnings.testIds';
 import { MoneyOnboardingCardTestIds } from '../../../app/components/UI/Money/components/MoneyOnboardingCard/MoneyOnboardingCard.testIds';
 import { MoneyHomeViewTestIds } from '../../../app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.testIds';
@@ -8,15 +10,41 @@ import Assertions from '../../framework/Assertions';
 import type { AppiumElement } from '../../framework/AppiumElement';
 import Gestures from '../../framework/Gestures';
 import Matchers from '../../framework/Matchers';
+import { PlatformDetector } from '../../framework/PlatformLocator';
 import type { ScrollContainer } from '../../framework/types';
 import Utilities from '../../framework/Utilities';
 
 const MONEY_HOME_LOAD_TIMEOUT_MS = 60_000;
+const BALANCE_TEXT_POLL_INTERVAL_MS = 200;
+
+export function parseMoneyBalance(balanceText: string): number {
+  const normalized = balanceText.replace(/[^0-9.,-]/gu, '');
+  if (!/\d/u.test(normalized)) {
+    throw new Error(
+      `Unable to parse Money Home balance text "${balanceText}".`,
+    );
+  }
+  const numericValue = Number(normalized.replace(/,/gu, ''));
+
+  if (!Number.isFinite(numericValue)) {
+    throw new Error(
+      `Unable to parse Money Home balance text "${balanceText}".`,
+    );
+  }
+
+  return numericValue;
+}
 
 class MoneyHomeView {
   // Balance summary elements
   get balance(): Promise<AppiumElement> {
     return Matchers.getElementByID(MoneyBalanceSummaryTestIds.BALANCE);
+  }
+
+  get balancePressable(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE,
+    );
   }
 
   get apy(): Promise<AppiumElement> {
@@ -118,8 +146,20 @@ class MoneyHomeView {
     return Matchers.scrollContainer(MoneyHomeViewTestIds.SCROLL_VIEW);
   }
 
+  get scrollViewElement(): Promise<AppiumElement> {
+    return Matchers.getElementByID(MoneyHomeViewTestIds.SCROLL_VIEW);
+  }
+
   get activityList(): Promise<AppiumElement> {
     return Matchers.getElementByID(MoneyActivityListTestIds.CONTAINER);
+  }
+
+  get activityLoading(): Promise<AppiumElement> {
+    return Matchers.getElementByID(MoneyActivityLoadingTestIds.CONTAINER);
+  }
+
+  get condensedInfoCards(): Promise<AppiumElement> {
+    return Matchers.getElementByID(MoneyCondensedInfoCardsTestIds.CONTAINER);
   }
 
   async scrollToActivitySection(): Promise<void> {
@@ -127,6 +167,15 @@ class MoneyHomeView {
       elemDescription: 'Money home activity section',
       direction: 'down',
     });
+  }
+
+  async scrollToTop(maxSwipes = 3): Promise<void> {
+    for (let swipe = 0; swipe < maxSwipes; swipe += 1) {
+      if (await this.isElementDisplayed(this.balance)) {
+        return;
+      }
+      await Gestures.swipe(this.scrollViewElement, 'down', { percentage: 0.8 });
+    }
   }
 
   async verifyActivityItemLabelAndAmount(
@@ -209,6 +258,85 @@ class MoneyHomeView {
     });
   }
 
+  async waitForActivityLoaded(
+    timeout = MONEY_HOME_LOAD_TIMEOUT_MS,
+  ): Promise<boolean> {
+    if (await this.isElementExisting(this.activityList)) {
+      return false;
+    }
+
+    // On Android UiAutomator2, MoneyOnboardingCard pushes the activity slot
+    // below the viewport in Animated.ScrollView, so it may be clipped from the
+    // accessibility hierarchy until scrolled into view. Also, MoneyHomeView
+    // omits MoneyActivityList entirely when settled with 0 items, leaving
+    // MoneyCondensedInfoCards directly below MoneyEarnings.
+    let scrollsPerformed = 0;
+    const maxScrolls = 2;
+
+    await Utilities.executeWithRetry(
+      async () => {
+        if (await this.isElementExisting(this.activityList)) {
+          return;
+        }
+        const isSettling = await this.isElementExisting(this.activityLoading);
+        if (isSettling) {
+          throw new Error('Money Home activity list is still settling');
+        }
+        if (
+          scrollsPerformed > 0 &&
+          (await this.isElementExisting(this.condensedInfoCards))
+        ) {
+          return;
+        }
+        if (scrollsPerformed < maxScrolls) {
+          await Gestures.swipe(this.scrollViewElement, 'up', {
+            percentage: 0.6,
+          });
+          scrollsPerformed += 1;
+        }
+        if (await this.isElementExisting(this.activityList)) {
+          return;
+        }
+        if (
+          !(await this.isElementExisting(this.activityLoading)) &&
+          (await this.isElementExisting(this.condensedInfoCards))
+        ) {
+          return;
+        }
+        throw new Error('Money Home activity section not settled yet');
+      },
+      {
+        timeout,
+        interval: 300,
+        description: 'Money Home activity list should be populated or settled',
+      },
+    );
+
+    return scrollsPerformed > 0;
+  }
+
+  private async isElementExisting(
+    elem: Promise<AppiumElement>,
+  ): Promise<boolean> {
+    try {
+      const resolved = await elem;
+      return await resolved.unwrap().isExisting();
+    } catch {
+      return false;
+    }
+  }
+
+  private async isElementDisplayed(
+    elem: Promise<AppiumElement>,
+  ): Promise<boolean> {
+    try {
+      const resolved = await elem;
+      return await resolved.isVisible();
+    } catch {
+      return false;
+    }
+  }
+
   // Post-load state assertions
   async expectEarningsSectionVisible(
     timeout = MONEY_HOME_LOAD_TIMEOUT_MS,
@@ -267,6 +395,7 @@ class MoneyHomeView {
 
   // Balance resolution helpers
   private async waitForBalanceText(timeout: number): Promise<string> {
+    const startedAt = Date.now();
     try {
       await Assertions.expectElementToBeVisible(this.balance, {
         description: 'Money Home fresh balance should be visible',
@@ -277,7 +406,70 @@ class MoneyHomeView {
       throw error;
     }
 
-    return Utilities.getElementText(this.balance);
+    const remainingTimeout = Math.max(
+      1_000,
+      timeout - (Date.now() - startedAt),
+    );
+    return Utilities.executeWithRetry(
+      async () => {
+        const text = await this.readResolvedBalanceText();
+        if (!text) {
+          throw new Error('Money Home balance text is still empty');
+        }
+        return text;
+      },
+      {
+        timeout: remainingTimeout,
+        interval: BALANCE_TEXT_POLL_INTERVAL_MS,
+        description: 'Money Home balance text to resolve',
+      },
+    );
+  }
+
+  /**
+   * AnimatedBalanceText renders under `BALANCE` with `accessible={false}` when
+   * wrapped in `BALANCE_PRESSABLE`, moving the formatted balance string to
+   * `BALANCE_PRESSABLE`'s accessibilityLabel (`content-desc` on Android,
+   * `label` on iOS). Check `BALANCE_PRESSABLE` first, then fall back to the
+   * `BALANCE` element itself for non-animated/non-pressable renders.
+   */
+  private async readResolvedBalanceText(): Promise<string> {
+    const labelAttr = PlatformDetector.isAndroid() ? 'content-desc' : 'label';
+
+    const pressableLabel = await this.readElementAttribute(
+      this.balancePressable,
+      labelAttr,
+    );
+    if (pressableLabel) {
+      return pressableLabel;
+    }
+
+    const balanceText = await this.readElementText(this.balance);
+    if (balanceText) {
+      return balanceText;
+    }
+
+    return this.readElementAttribute(this.balance, labelAttr);
+  }
+
+  private async readElementAttribute(
+    elem: Promise<AppiumElement>,
+    attribute: string,
+  ): Promise<string> {
+    try {
+      const el = await elem;
+      return (await el.getAttribute(attribute))?.trim() ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private async readElementText(elem: Promise<AppiumElement>): Promise<string> {
+    try {
+      return (await Utilities.getElementText(elem)).trim();
+    } catch {
+      return '';
+    }
   }
 
   private async throwIfBalanceUnavailable(): Promise<void> {
@@ -298,16 +490,7 @@ class MoneyHomeView {
   }
 
   private parseBalance(balanceText: string): number {
-    const normalized = balanceText.replace(/[^0-9.,-]/gu, '');
-    const numericValue = Number(normalized.replace(/,/gu, ''));
-
-    if (!Number.isFinite(numericValue)) {
-      throw new Error(
-        `Unable to parse Money Home balance text "${balanceText}".`,
-      );
-    }
-
-    return numericValue;
+    return parseMoneyBalance(balanceText);
   }
 }
 

@@ -32,10 +32,9 @@ const HeaderStandardAnimatedGlass = ({
   isFloating,
   onLayout,
   className,
-  twClassName,
   ...props
 }: HeaderStandardAnimatedGlassProps) => {
-  const headerClassName = glassHeaderClassName(twClassName, className);
+  const headerClassName = glassHeaderClassName(className);
 
   if (!isGlass) {
     return (

@@ -266,7 +266,7 @@ const HotTokenPill: React.FC<HotTokenPillProps> = ({
     <Animated.View style={[styles.pill, pillStyle]} onLayout={handleLayout}>
       <ExplorePill
         testID={getSocialV1HotTokenChipTestId(chipId)}
-        twClassName="pl-2"
+        className="pl-2"
         accessibilityState={{ selected: false }}
         leading={
           <Box className="mr-1">

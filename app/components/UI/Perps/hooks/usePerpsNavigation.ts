@@ -5,7 +5,10 @@ import { AnimationDuration } from '@metamask/design-tokens';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import Routes from '../../../../constants/navigation/Routes';
-import type { PerpsNavigationParamList } from '../types/navigation';
+import type {
+  PerpsEventSource,
+  PerpsNavigationParamList,
+} from '../types/navigation';
 import {
   PERPS_CONSTANTS,
   PERPS_EVENT_PROPERTY,
@@ -16,7 +19,10 @@ import {
   type Order,
 } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import {
+  selectPerpsOrderProvider,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -32,11 +38,8 @@ import {
   claimPrewarmedDepositOrder,
   resolveDepositOrderProvider,
 } from '../utils/prewarmedDepositOrder';
+import { isVenueBalanceFunded } from '../utils/venueFunding';
 import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
-import {
-  CONFIRMATION_HEADER_CONFIG,
-  PROVIDER_CONFIG,
-} from '../constants/perpsConfig';
 import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
@@ -46,6 +49,29 @@ import {
   resetToPerpsHomeTarget,
   useGetPerpsHomeNavigationTarget,
 } from '../utils/perpsModeSwitch';
+
+/**
+ * The parts of a navigation object needed to walk up the navigator tree.
+ * `getState()` may return undefined when the navigator is not mounted
+ * (see `AppNavigationProp`), so it is typed that way here.
+ */
+interface RouteLookupNavigation {
+  getState(): { routeNames?: readonly string[] } | undefined;
+  getParent(id?: string): RouteLookupNavigation | undefined;
+}
+
+/** Whether `routeName` is registered in this navigator or one above it. */
+function canReachRoute(
+  navigation: RouteLookupNavigation,
+  routeName: string,
+): boolean {
+  let current: RouteLookupNavigation | undefined = navigation;
+  while (current) {
+    if (current.getState()?.routeNames?.includes(routeName)) return true;
+    current = current.getParent();
+  }
+  return false;
+}
 
 /**
  * Navigation handler result interface
@@ -78,18 +104,27 @@ export interface PerpsNavigationHandlers {
   navigateToMarketListFromHeader: (
     params?: PerpsNavigationParamList['PerpsMarketListView'],
   ) => void;
-  navigateToOrder: (params: PerpsNavigationParamList['PerpsOrder']) => void;
+  navigateToOrder: (
+    params: PerpsNavigationParamList['PerpsOrder'],
+    options?: {
+      /**
+       * Called once the order screen opened (`true`) or the order could not
+       * be prepared (`false`, after the error toast).
+       */
+      onSettled?: (opened: boolean) => void;
+    },
+  ) => void;
   navigateToTutorial: (
     params?: PerpsNavigationParamList['PerpsTutorial'],
   ) => void;
   navigateToAdjustMargin: (
     position: Position,
     mode: 'add' | 'remove',
-    options?: { enableHaptics?: boolean; useBottomSheet?: boolean },
+    options?: { enableHaptics?: boolean },
   ) => void;
   navigateToClosePosition: (
     position: Position,
-    source?: string,
+    source?: PerpsEventSource,
     entry?: {
       buttonClicked?: string;
       buttonLocation?: string;
@@ -267,14 +302,17 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
 
   const { depositWithOrder } = usePerpsTrading();
   const activeProvider = useSelector(selectPerpsProvider);
+  const defaultOrderProvider = useSelector(selectPerpsOrderProvider);
   const selectedAccountAddress = useSelector(selectPerpsSelectedAccountAddress);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { track } = usePerpsEventTracking();
 
-  const navigateToOrder = useCallback(
-    (params: PerpsNavigationParamList['PerpsOrder']) => {
-      const useBottomSheet = Boolean(params.useBottomSheet);
-      const orderProvider = params.providerId ?? activeProvider;
+  const navigateToOrder = useCallback<
+    PerpsNavigationHandlers['navigateToOrder']
+  >(
+    (params, options) => {
+      const onSettled = options?.onSettled;
+      const orderProvider = params.providerId ?? defaultOrderProvider;
       const handleOrderError = (error: unknown) => {
         const err = ensureError(error, 'usePerpsNavigation.navigateToOrder');
         Logger.error(err, {
@@ -294,8 +332,22 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
         );
       };
       // Lighter has no deposit-with-order route; it trades from its own balance.
-      if (orderProvider === PROVIDER_CONFIG.LighterProvider) {
-        navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
+      if (isVenueBalanceFunded(orderProvider)) {
+        startPerpsTradeSheetInteractiveTrace(
+          params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+        );
+        const balanceOrderParams = { ...params, providerId: orderProvider };
+        // The order screen only lives in the Perps stack, which is not above
+        // the transparent Perps modal stack (e.g. the modify sheet from Social).
+        if (canReachRoute(navigation, Routes.PERPS.BALANCE_ORDER)) {
+          navigation.navigate(Routes.PERPS.BALANCE_ORDER, balanceOrderParams);
+        } else {
+          navigation.navigate(Routes.PERPS.ROOT, {
+            screen: Routes.PERPS.BALANCE_ORDER,
+            params: balanceOrderParams,
+          });
+        }
+        onSettled?.(true);
         return;
       }
       const depositProvider = resolveDepositOrderProvider(activeProvider);
@@ -304,11 +356,9 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
           providerId: (params.providerId ??
             depositProvider) as PerpsProviderType,
         });
-      if (useBottomSheet) {
-        startPerpsTradeSheetInteractiveTrace(
-          params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
-        );
-      }
+      startPerpsTradeSheetInteractiveTrace(
+        params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+      );
       // The market screen may already have prepared this transaction. Claiming it
       // skips both creation and approval queueing; the criteria encode the
       // provider, so a market needing a switch never matches and falls through.
@@ -344,25 +394,22 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
         .then(() => {
           navigation.navigate(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS, {
             ...params,
-            ...(useBottomSheet
-              ? { useBottomSheet: true, forceBottomSheet: true }
-              : {}),
-            showPerpsHeader: useBottomSheet
-              ? false
-              : CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
+            useBottomSheet: true,
+            forceBottomSheet: true,
           });
+          onSettled?.(true);
         })
         .catch((error: unknown) => {
-          if (useBottomSheet) {
-            failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
-          }
+          failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
           handleOrderError(error);
+          onSettled?.(false);
         });
     },
     [
       navigation,
       depositWithOrder,
       activeProvider,
+      defaultOrderProvider,
       selectedAccountAddress,
       showToast,
       PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
@@ -381,13 +428,12 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
     (
       position: Position,
       mode: 'add' | 'remove',
-      options?: { enableHaptics?: boolean; useBottomSheet?: boolean },
+      options?: { enableHaptics?: boolean },
     ) => {
       navigation.navigate(Routes.PERPS.ADJUST_MARGIN, {
         position,
         mode,
         enableHaptics: options?.enableHaptics,
-        ...(options?.useBottomSheet ? { useBottomSheet: true } : {}),
       });
     },
     [navigation],
@@ -396,7 +442,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   const navigateToClosePosition = useCallback(
     (
       position: Position,
-      source?: string,
+      source?: PerpsEventSource,
       entry?: {
         buttonClicked?: string;
         buttonLocation?: string;

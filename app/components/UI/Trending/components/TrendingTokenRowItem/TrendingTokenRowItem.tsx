@@ -99,8 +99,6 @@ interface TrendingTokenRowItemProps {
   endAction?: QuickActionButton;
   /** Optional utility classes applied to the interactive row root. */
   className?: string;
-  /** @deprecated Use `className` instead. */
-  twClassName?: string;
   /**
    * Subtitle layout. `marketStats` is market cap and volume.
    * `search` is the token symbol and market cap.
@@ -171,7 +169,6 @@ const TrendingTokenRowItem = ({
   testIdInstanceKey,
   endAction,
   className,
-  twClassName,
   subtitle: subtitleVariant = 'marketStats',
 }: TrendingTokenRowItemProps) => {
   const { styles } = useStyles(styleSheet, {});
@@ -230,7 +227,7 @@ const TrendingTokenRowItem = ({
     await defaultOnPress();
   }, [onPress, onCardPress, token, defaultOnPress]);
 
-  const rowClassName = [twClassName, className].filter(Boolean).join(' ');
+  const rowClassName = className ?? '';
 
   const rowTestId = testIdInstanceKey
     ? getTrendingTokenRowItemTestId(`${testIdInstanceKey}-${token.assetId}`)

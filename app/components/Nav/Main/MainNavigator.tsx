@@ -13,8 +13,6 @@ import {
 } from '@react-navigation/native-stack';
 import {
   getFocusedRouteNameFromRoute,
-  NavigationRouteContext,
-  type NavigationProp,
   type ParamListBase,
   type RouteProp,
 } from '@react-navigation/native';
@@ -133,7 +131,10 @@ import { useNativeSystemSlotTab } from './HomeTabs/useNativeSystemSlotTab';
 import { useIsNativeTabBar } from './HomeTabs/useIsNativeTabBar';
 import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
-import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
+import {
+  TabSelectionContext,
+  useIsTabRouteSelected,
+} from '../../../contexts/TabSelectionContext';
 import {
   TAB_BAR_VISIBLE_STYLE,
   toJsTabOptions,
@@ -219,6 +220,7 @@ import {
   SocialV0View,
   SocialV1View,
   SocialPostComposerView,
+  SocialPostPage,
   SocialPostDecisionView,
   SocialPostAppealView,
   MyProfileView,
@@ -236,6 +238,7 @@ import {
   SocialProfileOnboardingView,
   TradingSignalsSetupBottomSheet,
   TraderPreviewSheet,
+  ProfileGateSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsChartSocialMarkersAvailable } from '../../../selectors/featureFlagController/chartSocialMarkers';
@@ -282,8 +285,6 @@ import MoneyDepositDeeplinkBridge from '../../UI/Money/components/MoneyDepositDe
 const NativeStack = createNativeStackNavigator();
 const JsTab = createBottomTabNavigator();
 const NativeTab = createNativeBottomTabNavigator();
-const EMPTY_HOME_TAB_COMPAT_PARAMS = Object.freeze({});
-
 const WalletWithMessenger = withRouteMessenger(Wallet, {
   capabilities: WALLET_ROUTE_ALLOWED_CAPABILITIES,
 });
@@ -313,10 +314,6 @@ const useDefaultStackScreenOptions = (): NativeStackNavigationOptions => {
  */
 interface ForwardedParamsHostProps {
   route: RouteProp<ParamListBase, string>;
-}
-
-interface HomeTabHostProps extends ForwardedParamsHostProps {
-  navigation: NavigationProp<ParamListBase>;
 }
 
 /** `Routes.CARD.ROOT` takes an animation override beside its nested params. */
@@ -366,33 +363,27 @@ const AssetStackFlow = (props: ForwardedParamsHostProps) => (
   </NativeStack.Navigator>
 );
 
-const WalletTabStackFlow = () => {
-  const defaultScreenOptions = useDefaultStackScreenOptions();
+const WalletTabScreen = (
+  props: React.ComponentProps<typeof WalletWithMessenger>,
+): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(props.route.key);
   return (
-    <NativeStack.Navigator
-      initialRouteName={'WalletView'}
-      screenOptions={defaultScreenOptions}
-    >
-      <NativeStack.Screen
-        name="WalletView"
-        component={WalletWithMessenger}
-        options={{ animation: 'none' }}
-      />
-    </NativeStack.Navigator>
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <WalletWithMessenger {...props} />
+    </TabSelectionContext.Provider>
   );
 };
 
-const WalletTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
-  const { normalizedRoute } = useHomeTabFlatParamsBridge({
-    route,
-    navigation,
-    targetChild: Routes.WALLET_VIEW,
-  });
-
+const MoneyTabHomeHost = ({
+  route,
+}: {
+  route: { key: string };
+}): React.JSX.Element => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
   return (
-    <NavigationRouteContext.Provider value={normalizedRoute}>
-      <WalletTabStackFlow />
-    </NavigationRouteContext.Provider>
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <MoneyTabScreenStack />
+    </TabSelectionContext.Provider>
   );
 };
 
@@ -530,53 +521,6 @@ const RewardsHome = () => {
         options={slideFromRightNativeOptions}
       />
     </NativeStack.Navigator>
-  );
-};
-
-const BrowserFlow = (props: ForwardedParamsHostProps) => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      initialRouteName={Routes.BROWSER.VIEW}
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-    >
-      <NativeStack.Screen
-        name={Routes.BROWSER.VIEW}
-        component={Browser}
-        options={{ headerShown: false }}
-      />
-      <NativeStack.Screen
-        name={Routes.BROWSER.ASSET_LOADER}
-        component={AssetLoader as ScreenComponent}
-        options={{
-          headerShown: false,
-          animation: 'none',
-          presentation: 'modal',
-        }}
-      />
-      <NativeStack.Screen
-        name={Routes.BROWSER.ASSET_VIEW}
-        component={TokenDetails}
-        initialParams={props.route.params}
-        options={{ presentation: 'modal' }}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-const BrowserRootHomeHost = ({ route, navigation }: HomeTabHostProps) => {
-  const { normalizedRoute, sourceRoute } = useHomeTabFlatParamsBridge({
-    route,
-    navigation,
-    targetChild: Routes.BROWSER_VIEW,
-  });
-
-  return (
-    <NavigationRouteContext.Provider value={normalizedRoute}>
-      <BrowserFlow route={sourceRoute} />
-    </NavigationRouteContext.Provider>
   );
 };
 
@@ -736,31 +680,17 @@ const SettingsFlow = () => {
 };
 
 // Replaces `unmountOnBlur` (removed in React Navigation v7).
-const BrowserFlowUnmountOnTabBlur = withUnmountOnTabBlur(BrowserFlow);
+const BrowserUnmountOnTabBlur = withUnmountOnTabBlur(Browser);
 const TransactionsHomeUnmountOnTabBlur = withUnmountOnTabBlur(TransactionsHome);
-
-const BrowserTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
-  const { normalizedRoute, sourceRoute } = useHomeTabFlatParamsBridge({
-    route,
-    navigation,
-    targetChild: Routes.BROWSER_VIEW,
-  });
-
-  return (
-    <NavigationRouteContext.Provider value={normalizedRoute}>
-      <BrowserFlowUnmountOnTabBlur route={sourceRoute} />
-    </NavigationRouteContext.Provider>
-  );
-};
 
 // `satisfies` keeps each component's own type for `JsTab.Screen` while still
 // requiring an entry for every static tab. Social is chosen at runtime.
 const HOME_TAB_COMPONENTS = {
-  home: WalletTabHomeHost,
+  home: WalletTabScreen,
   explore: ExploreFeed,
-  browser: BrowserTabHomeHost,
+  browser: BrowserUnmountOnTabBlur,
   activity: TransactionsHomeUnmountOnTabBlur,
-  money: MoneyTabScreenStack,
+  money: MoneyTabHomeHost,
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
   // every return rebuilt the screen. Data refreshes on focus instead.
   rewards: RewardsHome,
@@ -842,6 +772,7 @@ const HomeTabs = () => {
   const tradeOptions: ExtendedBottomTabNavigationOptions = {
     tabBarIconKey: TabBarIconKey.Trade,
     rootScreenName: Routes.MODAL.TRADE_WALLET_ACTIONS,
+    sceneStyle: { backgroundColor: colors.background.default },
   };
 
   useEffect(() => {
@@ -924,17 +855,18 @@ const HomeTabs = () => {
     <JsTab.Screen
       key={tab.name}
       name={tab.name}
-      options={toJsTabOptions(
-        tab,
-        // `TabBar` fires the Navigation Drawer event itself.
-        isFloatingTabBar ? { trackBottomNavPress } : undefined,
-      )}
+      options={{
+        ...toJsTabOptions(
+          tab,
+          // `TabBar` fires the Navigation Drawer event itself.
+          isFloatingTabBar ? { trackBottomNavPress } : undefined,
+        ),
+        ...((tab.key === 'home' || tab.key === 'browser') && {
+          sceneStyle: { backgroundColor: colors.background.default },
+        }),
+      }}
       component={tabComponentFor(tab)}
-      initialParams={
-        tab.key === 'home' || tab.key === 'browser'
-          ? EMPTY_HOME_TAB_COMPAT_PARAMS
-          : tab.initialParams
-      }
+      initialParams={tab.initialParams}
     />
   );
 
@@ -949,9 +881,7 @@ const HomeTabs = () => {
           : toNativeTabOptions(tab)
       }
       listeners={getNativeTabListeners(tab)}
-      initialParams={
-        tab.key === 'home' ? EMPTY_HOME_TAB_COMPAT_PARAMS : tab.initialParams
-      }
+      initialParams={tab.initialParams}
       component={tabComponentFor(tab)}
     />
   );
@@ -1022,7 +952,7 @@ const HomeTabs = () => {
             <JsTab.Screen
               name={Routes.MODAL.TRADE_WALLET_ACTIONS}
               options={tradeOptions}
-              component={WalletTabStackFlow}
+              component={WalletTabScreen}
             />
           )}
 
@@ -1617,6 +1547,10 @@ const MainNavigator = () => {
             name={Routes.SOCIAL.POST_COMPOSER}
             component={SocialPostComposerView}
           />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_PAGE}
+            component={SocialPostPage}
+          />
           {isSocialPostAppealEnabled && (
             <NativeStack.Screen
               name={Routes.SOCIAL.POST_DECISION}
@@ -1683,11 +1617,18 @@ const MainNavigator = () => {
         </NativeStack.Group>
       )}
       {isSocialV1Enabled && (
-        <NativeStack.Screen
-          name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
-          component={TraderPreviewSheet}
-          options={transparentModalStackOptions}
-        />
+        <>
+          <NativeStack.Screen
+            name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
+            component={TraderPreviewSheet}
+            options={transparentModalStackOptions}
+          />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.PROFILE_GATE_SHEET}
+            component={ProfileGateSheet}
+            options={transparentModalStackOptions}
+          />
+        </>
       )}
       {isSocialExperienceEnabled && (
         <>
@@ -1751,9 +1692,22 @@ const MainNavigator = () => {
       </NativeStack.Group>
       <NativeStack.Screen
         name={Routes.BROWSER.HOME}
-        component={BrowserRootHomeHost}
-        initialParams={EMPTY_HOME_TAB_COMPAT_PARAMS}
-        options={slideFromRightNativeOptions}
+        component={Browser}
+        options={{ ...slideFromRightNativeOptions, headerShown: false }}
+      />
+      <NativeStack.Screen
+        name={Routes.BROWSER.ASSET_LOADER}
+        component={AssetLoader as ScreenComponent}
+        options={{
+          headerShown: false,
+          animation: 'none',
+          presentation: 'modal',
+        }}
+      />
+      <NativeStack.Screen
+        name={Routes.BROWSER.ASSET_VIEW}
+        component={TokenDetails}
+        options={{ headerShown: true, presentation: 'modal' }}
       />
       <NativeStack.Screen name="SetPasswordFlow" component={SetPasswordFlow} />
       {/* TODO: This is added to support slide 4 in the carousel - once changed this can be safely removed*/}

@@ -158,7 +158,7 @@ describe('TermsStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    flow.submitTerms.mockResolvedValue('kalshi_email_link');
+    flow.submitTerms.mockResolvedValue({ id: 'kalshi_email_link' });
     kycController.state = { geoCountry: 'USA' };
     service.getGeoCountry.mockResolvedValue('USA');
     kycController.fetchSessionDisclaimers.mockResolvedValue(catalog());

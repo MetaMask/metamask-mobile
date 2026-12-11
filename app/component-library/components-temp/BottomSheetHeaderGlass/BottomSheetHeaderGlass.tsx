@@ -30,7 +30,6 @@ const BottomSheetHeaderGlass = ({
   closeButtonProps,
   style,
   className,
-  twClassName,
   ...props
 }: BottomSheetHeaderGlassProps) => {
   const tw = useTailwind();
@@ -44,9 +43,7 @@ const BottomSheetHeaderGlass = ({
         onClose={onClose}
         closeButtonProps={closeButtonProps}
         style={style}
-        className={
-          [twClassName, className].filter(Boolean).join(' ') || undefined
-        }
+        className={className}
       />
     );
   }
@@ -55,7 +52,7 @@ const BottomSheetHeaderGlass = ({
     <HeaderBaseGlass
       {...props}
       isFloating={false}
-      style={[tw.style('px-4', twClassName, className), style]}
+      style={[tw.style('px-4', className), style]}
       startButtonIconProps={
         onBack
           ? {

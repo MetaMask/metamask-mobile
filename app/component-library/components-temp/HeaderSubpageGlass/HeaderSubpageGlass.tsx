@@ -32,10 +32,9 @@ const HeaderSubpageGlass = ({
   scrollY,
   onLayout,
   className,
-  twClassName,
   ...props
 }: HeaderSubpageGlassProps) => {
-  const headerClassName = glassHeaderClassName(twClassName, className);
+  const headerClassName = glassHeaderClassName(className);
 
   if (!isGlass) {
     return (

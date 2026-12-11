@@ -37,7 +37,6 @@ const SPACING_RULES = [
 // existing, so the spacing wiring checks pin no real repo file.
 const SPACING_FILE = 'app/components/UI/example.ts';
 const SPACING_TEST_FILE = 'app/components/UI/example.test.tsx';
-const SPACING_STORY_FILE = 'app/components/UI/example.stories.tsx';
 const REPO_ROOT = path.join(__dirname, '..');
 const VIEW_TEST_FILE =
   'app/components/UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView.view.test.tsx';
@@ -226,7 +225,6 @@ const { syntax: resolvedRules, plugin: resolvedPluginRules } = loadResolvedRules
     'app/core/Engine/Engine.ts',
     SPACING_FILE,
     SPACING_TEST_FILE,
-    SPACING_STORY_FILE,
     'tests/component-view/platform.ts',
   ],
 );
@@ -496,14 +494,13 @@ describe('design-system spacing grid wiring', () => {
     expect(Array.isArray(rule) ? rule[0] : rule).toBe(2);
   });
 
-  it.each([SPACING_TEST_FILE, SPACING_STORY_FILE])(
-    'leaves %s unwired',
-    (file) => {
-      for (const ruleId of SPACING_RULES) {
-        expect(resolvedPluginRules[file]?.[ruleId] ?? null).toBeNull();
-      }
-    },
-  );
+  it('leaves test files unwired', () => {
+    for (const ruleId of SPACING_RULES) {
+      expect(
+        resolvedPluginRules[SPACING_TEST_FILE]?.[ruleId] ?? null,
+      ).toBeNull();
+    }
+  });
 
   it('keeps the base no-restricted-syntax bans on app source', () => {
     const selectors = selectorsOf(resolvedRules[SPACING_FILE]);

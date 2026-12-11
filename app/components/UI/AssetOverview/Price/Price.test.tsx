@@ -4,7 +4,11 @@ import { useSelector } from 'react-redux';
 import { render } from '@testing-library/react-native';
 import Price from './Price';
 import { usePriceChartContext } from './Price.context';
-import { PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID } from './Price.Chart';
+import {
+  PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID,
+  PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID,
+} from './Price.Chart';
+import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
 import type { TokenI } from '../../Tokens/types';
 import { PriceChartProvider } from '../PriceChart/PriceChart.context';
 import {
@@ -170,6 +174,9 @@ describe('Price Component', () => {
       }
       if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
         return false;
+      }
+      if (selector === selectBasicFunctionalityEnabled) {
+        return true;
       }
       return undefined;
     });
@@ -358,6 +365,9 @@ describe('Price Component', () => {
           if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
             return true;
           }
+          if (selector === selectBasicFunctionalityEnabled) {
+            return true;
+          }
           return undefined;
         });
         mockUseOHLCVChart.mockReturnValue({
@@ -397,6 +407,71 @@ describe('Price Component', () => {
           queryByTestId(PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID),
         ).not.toBeOnTheScreen();
       });
+    });
+
+    describe('when Basic Functionality is off', () => {
+      beforeEach(() => {
+        mockUseSelector.mockImplementation((selector: unknown) => {
+          if (selector === selectBasicFunctionalityEnabled) {
+            return false;
+          }
+          if (selector === selectTokenOverviewChartType) {
+            return ChartType.Line;
+          }
+          if (selector === selectTokenIndicators) {
+            return [];
+          }
+          return false;
+        });
+      });
+
+      it('shows the no chart data overlay instead of the chart and its controls', () => {
+        const { getByTestId, queryByTestId, getByText, queryByText } =
+          renderWithProviders(
+            <Price.Provider {...unifiedProps}>
+              <Price.Header />
+              <Price.Chart uniformSpacing />
+            </Price.Provider>,
+          );
+
+        expect(
+          getByTestId(PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID),
+        ).toBeOnTheScreen();
+        expect(getByText('No chart data')).toBeOnTheScreen();
+        expect(queryByTestId('mock-advanced-chart')).not.toBeOnTheScreen();
+        expect(queryByTestId('mock-legacy-price-chart')).not.toBeOnTheScreen();
+        // Neither the time-range row (1H…1Y) nor the interval bar renders
+        expect(queryByText('1W')).not.toBeOnTheScreen();
+        expect(queryByTestId('interval-bar-scroll')).not.toBeOnTheScreen();
+      });
+    });
+
+    it('renders the chart when Basic Functionality is on', () => {
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectBasicFunctionalityEnabled) {
+          return true;
+        }
+        if (selector === selectTokenOverviewChartType) {
+          return ChartType.Candles;
+        }
+        if (selector === selectTokenIndicators) {
+          return [];
+        }
+        return false;
+      });
+
+      const { getByTestId, queryByTestId, getByText } = renderWithProviders(
+        <Price.Provider {...unifiedProps}>
+          <Price.Chart />
+        </Price.Provider>,
+      );
+
+      expect(getByTestId('mock-advanced-chart')).toBeOnTheScreen();
+      // Indicators flag off here, so the time-range row renders below the chart
+      expect(getByText('1W')).toBeOnTheScreen();
+      expect(
+        queryByTestId(PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID),
+      ).not.toBeOnTheScreen();
     });
 
     it('renders a single chart when the parts share one provider', () => {

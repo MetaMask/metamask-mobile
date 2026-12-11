@@ -1,13 +1,9 @@
 import {
   useNavigation,
   useRoute,
-  CommonActions,
   type RouteProp,
 } from '@react-navigation/native';
-import type {
-  AppNavigationProp,
-  AppStackNavigationProp,
-} from '../../../../../core/NavigationService/types';
+import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
 import React, {
   useCallback,
@@ -17,39 +13,19 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ScrollView, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { PerpsOrderViewSelectorsIDs } from '../../Perps.testIds';
-import {
-  Box,
-  Button,
-  ButtonBaseSize,
-  ButtonVariant,
-  ButtonSize as ButtonSizeRNDesignSystem,
-  TextVariant,
-  TextColor,
-  Text,
-  Icon,
-  IconName,
-  IconSize,
-  IconColor,
-  KeyValueRow,
-  KeyValueRowVariant,
-  toast,
-  BannerBaseActionButtonLayout,
-} from '@metamask/design-system-react-native';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { BigNumber } from 'bignumber.js';
+import {
+  toast,
+  BannerBaseActionButtonLayout,
+} from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
-import useTooltipModal from '../../../../../components/hooks/useTooltipModal';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
-import { useTheme } from '../../../../../util/theme';
 import { getPerformanceTimestamp, TraceName } from '../../../../../util/trace';
 import Logger from '../../../../../util/Logger';
 import { ensureError } from '../../../../../util/errorUtils';
@@ -57,8 +33,6 @@ import {
   completePerpsTradeSheetInteractiveTrace,
   failPerpsTradeSheetInteractiveTrace,
 } from '../../utils/perpsTradeSheetInteractiveTrace';
-import Keypad from '../../../../Base/Keypad';
-import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   ARBITRUM_USDC,
@@ -81,23 +55,7 @@ import { useAddToken } from '../../../../Views/confirmations/hooks/tokens/useAdd
 import { useTransactionConfirm } from '../../../../Views/confirmations/hooks/transactions/useTransactionConfirm';
 import { useTransactionCustomAmount } from '../../../../Views/confirmations/hooks/transactions/useTransactionCustomAmount';
 import { useTransactionMetadataRequest } from '../../../../Views/confirmations/hooks/transactions/useTransactionMetadataRequest';
-import AddRewardsAccount from '../../../Rewards/components/AddRewardsAccount/AddRewardsAccount';
-import RewardsAnimations, {
-  RewardAnimationState,
-} from '../../../Rewards/components/RewardPointsAnimation';
 import TrendingFeedSessionManager from '../../../Trending/services/TrendingFeedSessionManager';
-import PerpsAmountDisplay from '../../components/PerpsAmountDisplay';
-import PerpsBottomSheetTooltip from '../../components/PerpsBottomSheetTooltip';
-import { PerpsTooltipContentKey } from '../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
-import PerpsFeesDisplay from '../../components/PerpsFeesDisplay';
-import PerpsRebateBanner from '../../components/PerpsRebateBanner';
-import PerpsLeverageBottomSheet from '../../components/PerpsLeverageBottomSheet';
-import PerpsLimitPriceBottomSheet from '../../components/PerpsLimitPriceBottomSheet';
-import PerpsSlippageBottomSheet from '../../components/PerpsSlippageBottomSheet';
-import PerpsOICapWarning from '../../components/PerpsOICapWarning';
-import PerpsOrderHeader from '../../components/PerpsOrderHeader';
-import PerpsOrderTypeBottomSheet from '../../components/PerpsOrderTypeBottomSheet';
-import PerpsSlider from '../../components/PerpsSlider';
 import PerpsTradeBottomSheet, {
   type PerpsTradeSheetScreen,
   PerpsTradeSheetFrame,
@@ -196,7 +154,6 @@ import {
   getCachedPerpsHeaderQuote,
   type CachedPerpsHeaderQuote,
 } from '../../utils/cachedPerpsHeaderQuote';
-import PerpsDirectionButton from '../../components/PerpsDirectionButton';
 import {
   formatLiquidationDistance,
   formatPerpsFiat,
@@ -221,8 +178,7 @@ import {
   buildPerpsOrderParams,
   buildPerpsOrderTrackingData,
 } from '../../utils/orderParams';
-import createStyles from './PerpsOrderView.styles';
-import { PerpsPayRow, PerpsPayTokenIcon } from './PerpsPayRow';
+import { PerpsPayTokenIcon } from './PerpsPayRow';
 import { useUpdateTokenAmount } from '../../../../Views/confirmations/hooks/transactions/useUpdateTokenAmount';
 import { useConfirmActions } from '../../../../Views/confirmations/hooks/useConfirmActions';
 import { useConfirmReject } from '../../../../Views/confirmations/hooks/useConfirmReject';
@@ -234,6 +190,7 @@ import {
 import { useNoPayTokenQuotesAlert } from '../../../../Views/confirmations/hooks/alerts/useNoPayTokenQuotesAlert';
 import { AlertKeys } from '../../../../Views/confirmations/constants/alerts';
 import { useInitPerpsPaymentToken } from './useInitPerpsPaymentToken';
+import { isVenueBalanceFunded } from '../../utils/venueFunding';
 import { useVipTier } from '../../../Rewards/hooks/useVipTier';
 import { isHardwareAccount } from '../../../../../util/address';
 import { getLimitPriceCrossingWarning } from '../../utils/triggerOrderValidation';
@@ -302,8 +259,6 @@ interface OrderRouteParams {
   limitPriceUpdate?: string;
   // Hide TP/SL when modifying existing position
   hideTPSL?: boolean;
-  /** When true, the order was initiated from the token details screen */
-  fromTokenDetails?: boolean;
   /**
    * After submit, dismiss back to the presenting screen instead of opening
    * market details. The order still places and the same toasts still fire.
@@ -322,17 +277,30 @@ interface OrderRouteParams {
   defaultMaxLeverage?: number;
   /** Provider whose same-symbol position locks this order's margin mode. */
   providerId?: PerpsProviderType;
-  useBottomSheet?: boolean;
 }
 
 interface PerpsOrderViewContentProps {
   hideTPSL?: boolean;
   defaultSzDecimals?: number;
   defaultMaxLeverage?: number;
-  useBottomSheet?: boolean;
   /** When the order view route mounted, for CUF spans when the form mounts later. */
   openStartTime?: number;
 }
+
+/**
+ * Venue the order goes to: the route, then the existing position being
+ * changed, then the routing default. Matches the PerpsOrderProvider venue.
+ */
+const useOrderVenueId = (): PerpsProviderType | undefined => {
+  const route = useRoute<RouteProp<{ params: OrderRouteParams }, 'params'>>();
+  const orderProvider = useSelector(selectPerpsOrderProvider);
+  return (
+    route.params?.providerId ??
+    route.params?.existingPosition?.providerId ??
+    orderProvider ??
+    undefined
+  );
+};
 
 /** Reports a rejected fire-and-forget promise from this view. */
 const logRejection = (operation: string) => (error: unknown) => {
@@ -374,7 +342,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   hideTPSL = false,
   defaultSzDecimals,
   defaultMaxLeverage,
-  useBottomSheet = false,
   openStartTime,
 }) => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -397,46 +364,20 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const stream = usePerpsStream();
   const chartLibrary =
     route.params?.chartLibrary ?? getPerpsChartLibrary(isAdvancedChartEnabled);
-  const fromTokenDetails = route.params?.fromTokenDetails ?? false;
   const stayOnCurrentScreen = route.params?.stayOnCurrentScreen ?? false;
   const copyTradeOrigin = route.params?.copyTradeOrigin;
   const activePerpsProvider = useSelector(selectPerpsProvider);
-  const orderProvider = useSelector(selectPerpsOrderProvider);
-  // Same order as the PerpsOrderProvider venue: route, then the existing
-  // position being changed, then the routing default.
-  const orderVenueId =
-    route.params?.providerId ??
-    route.params?.existingPosition?.providerId ??
-    orderProvider ??
-    undefined;
+  const orderVenueId = useOrderVenueId();
+  // Venue-balance orders (Lighter) have no deposit transaction, so they own no
+  // approval and never use a pay token.
+  const isVenueBalanceOrder = isVenueBalanceFunded(orderVenueId);
   const getSelectedAccountByScope = useSelector(
     selectSelectedInternalAccountByScope,
   );
-  const { colors } = useTheme();
   // Work that is not needed to draw the form (Money account setup,
   // condition-based analytics) waits until the open animation or push
   // transition has finished, so it runs outside the open frame.
   const [isSheetOpened, setIsSheetOpened] = useState(false);
-  const stackNavigation = useNavigation<AppStackNavigationProp>();
-  const [isScreenTransitionComplete, setIsScreenTransitionComplete] =
-    useState(false);
-  useLayoutEffect(() => {
-    if (useBottomSheet) {
-      return undefined;
-    }
-    // The native stack emits transitionEnd from the screen's onAppear, which
-    // fires for every presentation (animated, `animation: 'none'`, initial
-    // route), so completion needs no timer. A layout effect subscribes before
-    // the screen can appear.
-    return stackNavigation.addListener('transitionEnd', (event) => {
-      if (!event.data.closing) {
-        setIsScreenTransitionComplete(true);
-      }
-    });
-  }, [stackNavigation, useBottomSheet]);
-  const isOpenComplete = useBottomSheet
-    ? isSheetOpened
-    : isScreenTransitionComplete;
   const handleTradeSheetOpen = useCallback(() => setIsSheetOpened(true), []);
 
   useAddToken({
@@ -451,10 +392,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { onReject } = useConfirmActions();
   // The reject bound at mount (this view's own approval), held in state so the
   // unmount effect needs no lint disable.
-  const [rejectOnLeave] = useState(() => onReject);
+  const [rejectOnLeave] = useState(() =>
+    isVenueBalanceOrder ? undefined : onReject,
+  );
   useEffect(
     () => () => {
-      rejectOnLeave(undefined, true).catch(
+      rejectOnLeave?.(undefined, true).catch(
         logRejection('rejectConfirmationOnUnmount'),
       );
     },
@@ -463,8 +406,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   useTransactionPayMetrics();
   const { setConfirmationMetric } = useConfirmationMetricEvents();
-
-  const styles = createStyles(colors);
 
   // Deferred loading: Load non-critical data after UI renders
   const [isDataReady, setIsDataReady] = useState(false);
@@ -475,13 +416,11 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     });
   }, []);
 
-  const [selectedTooltip, setSelectedTooltip] =
-    useState<PerpsTooltipContentKey | null>(null);
-
   const { payToken } = useTransactionPayToken();
   const payTokenChainId = decodePaymentTokenAssetId(payToken)?.chainId;
   const { balanceUsd: payTokenBalanceUsd } = usePayTokenOrMoneyAccountBalance();
-  const isPayTokenPerpsBalance = useIsPerpsBalanceSelected();
+  const isPayTokenPerpsBalance =
+    useIsPerpsBalanceSelected() || isVenueBalanceOrder;
   const hasCustomTokenSelected = !isPayTokenPerpsBalance;
 
   const { track } = usePerpsEventTracking();
@@ -498,13 +437,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // Set when a saved coin unit is still shown in USD and the user types.
   // Cleared when the keypad closes, matching PerpsTradeScreen.
   const holdUsdSizeEditRef = useRef(false);
-  // Full-screen Lite has no coin toggle. Read the arm at event time so a
-  // saved coin unit is not reported for a USD entry.
-  const useBottomSheetRef = useRef(useBottomSheet);
-  useLayoutEffect(() => {
-    useBottomSheetRef.current = useBottomSheet;
-  }, [useBottomSheet]);
-  const { openTooltipModal } = useTooltipModal();
 
   // Feature flags
   const isTradeWithAnyTokenEnabled = useSelector(
@@ -515,8 +447,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
 
-  // Check if there's an active transaction
-  const activeTransactionMeta = useTransactionMetadataRequest();
+  // Check if there's an active transaction. A venue-funded order has no deposit
+  // transaction of its own, so never bind whatever confirmation is pending.
+  const pendingTransactionMeta = useTransactionMetadataRequest();
+  const activeTransactionMeta = isVenueBalanceOrder
+    ? undefined
+    : pendingTransactionMeta;
   const paymentOverride = useSelector((state: RootState) =>
     selectPaymentOverrideByTransactionId(
       state,
@@ -667,18 +603,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // this never fires, the very next keypad/percentage/max/leverage edit (or
   // the place-order guard below) self-heals the stuck flag instead of
   // leaving it wedged indefinitely.
-  const handleSliderDragCancel = useCallback(() => {
-    if (isDraggingSlider) {
-      commitAmount(liveDragAmount);
-    }
-  }, [commitAmount, isDraggingSlider, liveDragAmount]);
-
   // The compact Trade sheet exposes market and limit orders only.
   useEffect(() => {
-    if (!useBottomSheet) {
-      return;
-    }
-
     if (orderForm.type === 'market' && orderForm.limitPrice) {
       updateOrderForm({ type: 'market', limitPrice: undefined });
     } else if (orderForm.type !== 'market' && orderForm.type !== 'limit') {
@@ -687,10 +613,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
         limitPrice: undefined,
       });
     }
-  }, [orderForm.limitPrice, orderForm.type, updateOrderForm, useBottomSheet]);
+  }, [orderForm.limitPrice, orderForm.type, updateOrderForm]);
 
   // Save pending trade config when user navigates away
-  usePerpsSavePendingConfig(orderForm);
+  usePerpsSavePendingConfig(orderForm, { providerId: orderVenueId });
 
   /**
    * PROTOCOL CONSTRAINT: Existing position leverage
@@ -717,6 +643,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   const { marketData, isLoading: isMarketDataLoading } = usePerpsMarketData({
     asset: isDataReady ? orderForm.asset : '', // Defer until UI renders
+    providerId: orderVenueId,
     showErrorToast: true,
   });
 
@@ -771,8 +698,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   // Find formatted market data for navigation
   const navigationMarketData = useMemo(
-    () => markets.find((market) => market.symbol === orderForm.asset),
-    [markets, orderForm.asset],
+    () =>
+      markets.find(
+        (market) =>
+          market.symbol === orderForm.asset &&
+          (!orderVenueId ||
+            !market.providerId ||
+            market.providerId === orderVenueId),
+      ),
+    [markets, orderForm.asset, orderVenueId],
   );
 
   // Update ref when orderType changes
@@ -780,10 +714,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     orderTypeRef.current = orderForm.type;
   }, [orderForm.type]);
 
-  const [isLeverageVisible, setIsLeverageVisible] = useState(false);
-  const [isLimitPriceVisible, setIsLimitPriceVisible] = useState(false);
-  const [isOrderTypeVisible, setIsOrderTypeVisible] = useState(false);
-  const [isSlippageVisible, setIsSlippageVisible] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
   useLayoutEffect(() => {
     if (!isInputFocused) {
@@ -791,14 +721,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     }
   }, [isInputFocused]);
   const [isLimitPriceFocused, setIsLimitPriceFocused] = useState(false);
-  const [shouldOpenLimitPrice, setShouldOpenLimitPrice] = useState(false);
 
   // Max slippage from persisted controller state via hook so the component
   // never reaches into PerpsController directly (perps anti-pattern rule).
   // The hook also exposes the source (default vs user-configured) for
   // MetaMetrics and a setter that refreshes the read on save.
-  const { maxSlippageBps, maxSlippageSource, setMaxSlippage } =
-    usePerpsMaxSlippage();
+  const { maxSlippageBps, maxSlippageSource } = usePerpsMaxSlippage();
 
   const isPayRowVisible = Boolean(
     isTradeWithAnyTokenEnabled && activeTransactionMeta,
@@ -823,14 +751,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       });
     }
   }, [payToken?.symbol, payTokenIdentity, track]);
-
-  // Handle opening limit price modal after order type modal closes
-  useEffect(() => {
-    if (!isOrderTypeVisible && shouldOpenLimitPrice) {
-      setIsLimitPriceVisible(true);
-      setShouldOpenLimitPrice(false);
-    }
-  }, [isOrderTypeVisible, shouldOpenLimitPrice]);
 
   // Track trading screen viewed event using unified declarative API (main's event name)
   const perpsScreenViewedProps = {
@@ -968,12 +888,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       ? Number.parseFloat(currentTopOfBook.bestBid)
       : undefined,
     includeFeeRateBreakdown: feeDisplayMode === 'percentage',
+    providerId: orderVenueId,
   });
 
   // Size the max off the same resolved quote that drives the displayed fee.
   usePerpsQuotedFeeReservation(feeResults.totalFeeRate);
   const estimatedFees = feeResults.totalFee;
-  const undiscountedEstimatedFees = feeResults.undiscountedTotalFee;
   // Deposit/bridge fees from transaction pay (when paying with custom token)
   const payTotals = useTransactionPayTotals();
   const isPayTotalsLoading = useIsTransactionPayQuoteLoading();
@@ -987,16 +907,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       .plus(targetNetwork?.usd ?? 0)
       .toNumber();
   }, [hasCustomTokenSelected, payTotals]);
-
-  const combinedFees = useMemo(
-    () => estimatedFees + depositFeeUsd,
-    [estimatedFees, depositFeeUsd],
-  );
-
-  const feesToDisplay = hasCustomTokenSelected ? combinedFees : estimatedFees;
-  const undiscountedFeesToDisplay = hasCustomTokenSelected
-    ? undiscountedEstimatedFees + depositFeeUsd
-    : undiscountedEstimatedFees;
 
   // Mirror the publish guard: while the deposit transaction exists but has no
   // executable quote and no validated direct or fiat route, a tap would be
@@ -1047,25 +957,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       ? estimatedSlippageBps === null
         ? strings('perps.slippage.insufficient_depth')
         : canFillWithinSlippage === false
-          ? strings(
-              useBottomSheet
-                ? 'perps.slippage.cannot_fill_reduce_size'
-                : 'perps.slippage.cannot_fill',
-            )
+          ? strings('perps.slippage.cannot_fill_reduce_size')
           : undefined
       : undefined;
-  const estimatedSlippagePct: number | null = useMemo(
-    () =>
-      typeof estimatedSlippageBps === 'number'
-        ? bpsToPercent(estimatedSlippageBps)
-        : null,
-    [estimatedSlippageBps],
-  );
-  const estimatedSlippagePctDisplay: string | null = useMemo(
-    () =>
-      estimatedSlippagePct === null ? null : estimatedSlippagePct.toFixed(2),
-    [estimatedSlippagePct],
-  );
   const exceedsMaxSlippage =
     isMarketOrder &&
     typeof estimatedSlippageBps === 'number' &&
@@ -1085,7 +979,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   usePerpsEventTracking({
     eventName: MetaMetricsEvents.PERPS_UI_INTERACTION,
     conditions: [
-      isOpenComplete,
+      isSheetOpened,
       !!(orderForm.amount && parseFloat(orderForm.amount) > 0),
     ],
     properties: {
@@ -1189,7 +1083,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   usePerpsEventTracking({
     eventName: MetaMetricsEvents.PERPS_ERROR,
     conditions: [
-      isOpenComplete,
+      isSheetOpened,
       hasBlockingPayAlerts,
       blockingPayAlerts.length > 0,
     ],
@@ -1211,7 +1105,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   usePerpsEventTracking({
     eventName: MetaMetricsEvents.PERPS_ERROR,
-    conditions: [isOpenComplete, hasInsufficientPayTokenBalance],
+    conditions: [isSheetOpened, hasInsufficientPayTokenBalance],
     resetConditions: [!hasInsufficientPayTokenBalance],
     properties: {
       [PERPS_EVENT_PROPERTY.ERROR_TYPE]: PERPS_EVENT_VALUE.ERROR_TYPE.WARNING,
@@ -1235,15 +1129,13 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   // Same decision as the Trade sheet: saved coin stays `usd` until a positive
   // price can project it, and while a pre-price USD edit is still open.
-  // Full-screen Lite has no coin toggle. Reads refs at fire time so a price
-  // tick or a unit toggle does not restart the considered debounce.
+  // Reads refs at fire time so a price tick or a unit toggle does not restart
+  // the considered debounce.
   const readShownSizeUnit = useCallback(
     (): 'usd' | 'coin' =>
       toPerpsSizeUnitAnalyticsValue(
         resolveShownPerpsSizeDenomination({
-          saved: useBottomSheetRef.current
-            ? sizeDenominationRef.current
-            : 'usd',
+          saved: sizeDenominationRef.current,
           price: sizePriceRef.current,
           holdUsdEdit: holdUsdSizeEditRef.current,
         }),
@@ -1546,8 +1438,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       leverage: orderForm.leverage,
       direction: orderForm.direction,
       asset: orderForm.asset,
+      providerId: orderVenueId,
     }),
-    [effectivePrice, orderForm.leverage, orderForm.direction, orderForm.asset],
+    [
+      effectivePrice,
+      orderForm.leverage,
+      orderForm.direction,
+      orderForm.asset,
+      orderVenueId,
+    ],
   );
 
   // Real-time liquidation price calculation
@@ -1642,6 +1541,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     originalUsdAmount: orderForm.amount,
     maxLeverage: maxLeverage ?? undefined,
     szDecimals: szDecimals ?? undefined,
+    providerId: orderVenueId,
   });
 
   // Filter out specific validation error(s) from display (similar to ClosePositionView pattern)
@@ -1680,55 +1580,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   }, [filteredErrors, insufficientBalanceErrors, liquidityError]);
 
   // Handlers
-  const handleTPSLPress = useCallback(() => {
-    if (orderForm.type === 'limit' && !orderForm.limitPrice) {
-      // We need to set a limit price for limit orders before TP/SL can be set
-      showToast(PerpsToastOptions.formValidation.orderForm.limitPriceRequired);
-      return;
-    }
-
-    navigation.navigate(Routes.PERPS.TPSL, {
-      asset: orderForm.asset,
-      currentPrice: assetData.price,
-      direction: orderForm.direction,
-      leverage: orderForm.leverage,
-      orderType: orderForm.type,
-      limitPrice: orderForm.limitPrice,
-      initialTakeProfitPrice: orderForm.takeProfitPrice,
-      initialStopLossPrice: orderForm.stopLossPrice,
-      amount: orderForm.amount,
-      szDecimals: szDecimals ?? undefined,
-      onConfirm: async (
-        _position?: Position,
-        takeProfitPrice?: string,
-        stopLossPrice?: string,
-      ) => {
-        // Order flow: no position; just persist TP/SL in form state
-        const tpToSet = takeProfitPrice || undefined;
-        const slToSet = stopLossPrice || undefined;
-
-        setTakeProfitPrice(tpToSet);
-        setStopLossPrice(slToSet);
-      },
-    });
-  }, [
-    PerpsToastOptions.formValidation.orderForm.limitPriceRequired,
-    orderForm.limitPrice,
-    orderForm.type,
-    orderForm.asset,
-    orderForm.direction,
-    orderForm.leverage,
-    orderForm.takeProfitPrice,
-    orderForm.stopLossPrice,
-    orderForm.amount,
-    assetData.price,
-    showToast,
-    navigation,
-    setTakeProfitPrice,
-    setStopLossPrice,
-    szDecimals,
-  ]);
-
   const handleAmountPress = () => {
     setIsLimitPriceFocused(false);
     setIsInputFocused(true);
@@ -1746,11 +1597,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       inputMethodRef.current = 'keypad';
       // A saved coin unit shown in USD (no price yet) must stay in USD for the
       // rest of this keypad session. Coin entries set isAssetAmount.
-      if (
-        !isAssetAmount &&
-        useBottomSheetRef.current &&
-        sizeDenominationRef.current === 'asset'
-      ) {
+      if (!isAssetAmount && sizeDenominationRef.current === 'asset') {
         holdUsdSizeEditRef.current = true;
       }
       // The digit cap applies to what the user typed. A coin entry is already
@@ -2057,15 +1904,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
         // the order size is the only remedy there.
         showToast(
           PerpsToastOptions.formValidation.orderForm.validationError(
-            strings(
-              useBottomSheet
-                ? 'perps.slippage.exceeds_max_reduce_size'
-                : 'perps.slippage.exceeds_max',
-              {
-                est: estPct.toFixed(2),
-                max: maxPct.toFixed(2),
-              },
-            ),
+            strings('perps.slippage.exceeds_max_reduce_size', {
+              est: estPct.toFixed(2),
+              max: maxPct.toFixed(2),
+            }),
           ),
         );
         track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
@@ -2079,7 +1921,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
         return;
       }
 
-      if (useBottomSheet && !forceTrade) {
+      if (!forceTrade) {
         fireImpact(ImpactMoment.PrimaryCTA);
       }
 
@@ -2195,35 +2037,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           // approval also sets it, and that user still needs to leave.
           return;
         }
-        if (fromTokenDetails) {
-          navigation.dispatch(
-            CommonActions.reset({
-              index: 0,
-              routes: [
-                {
-                  name: Routes.PERPS.MARKET_DETAILS,
-                  params: {
-                    market: navigationMarketData ?? {
-                      symbol: orderForm.asset,
-                      name: orderForm.asset,
-                    },
-                    ...(orderVenueId && { providerId: orderVenueId }),
-                    monitoringIntent: {
-                      asset: orderForm.asset,
-                      monitorOrders: true,
-                      monitorPositions: true,
-                    },
-                  },
-                },
-              ],
-            }),
-          );
-        } else {
-          if (stayOnCurrentScreen) {
-            hasDismissedAfterSubmitRef.current = true;
-          }
-          navigation.goBack();
+        if (stayOnCurrentScreen) {
+          hasDismissedAfterSubmitRef.current = true;
         }
+        navigation.goBack();
         return;
       }
 
@@ -2351,6 +2168,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           usdAmount: orderForm.amount,
           maxSlippageBps,
           limitPrice: orderForm.limitPrice,
+          // With several venues registered, an unrouted write is refused.
+          providerId: orderVenueId,
           takeProfitPrice: orderForm.takeProfitPrice,
           stopLossPrice: orderForm.stopLossPrice,
           trackingData: buildPerpsOrderTrackingData({
@@ -2413,6 +2232,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
           const tpslResult = await updatePositionTPSL({
             symbol: orderForm.asset,
+            providerId: orderVenueId,
             takeProfitPrice: orderForm.takeProfitPrice,
             stopLossPrice: orderForm.stopLossPrice,
           });
@@ -2479,7 +2299,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       effectivePrice,
       assetData.price,
       navigation,
-      navigationMarketData,
       navigateToMarketAfterOrder,
       orderVenueId,
       currentMarketPosition,
@@ -2506,7 +2325,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       payTokenChainId,
       onDepositConfirm,
       handleDepositConfirm,
-      fromTokenDetails,
       stayOnCurrentScreen,
       maxSlippageBps,
       maxSlippageSource,
@@ -2514,7 +2332,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       exceedsMaxSlippage,
       liquidityError,
       vipTier,
-      useBottomSheet,
       readShownSizeUnit,
       fireImpact,
     ],
@@ -2530,6 +2347,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   const { updatePendingAmount, amountHuman } = useTransactionCustomAmount({
     currency: PERPS_CURRENCY,
+    disableDepositPrefill: isVenueBalanceOrder,
   });
 
   // Get updateTokenAmountCallback directly for more control
@@ -2562,33 +2380,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     updateTokenAmountCallback,
   ]);
 
-  // Memoize the tooltip handlers to prevent recreating them on every render
-  const handleTooltipPress = useCallback(
-    (contentKey: PerpsTooltipContentKey) => {
-      setSelectedTooltip(contentKey);
-    },
-    [],
-  );
-
-  const handleTooltipClose = useCallback(() => {
-    setSelectedTooltip(null);
-  }, []);
-
-  const trackSlippageConfigOpened = useCallback(() => {
-    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-        PERPS_EVENT_VALUE.INTERACTION_TYPE.SLIPPAGE_CONFIG_OPENED,
-      [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
-      [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_PCT]: bpsToPercent(maxSlippageBps),
-      [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_SOURCE]: maxSlippageSource,
-    });
-  }, [track, orderForm.asset, maxSlippageBps, maxSlippageSource]);
-
-  const handleSlippageEditPress = useCallback(() => {
-    setIsSlippageVisible(true);
-    trackSlippageConfigOpened();
-  }, [trackSlippageConfigOpened]);
-
   const handlePayWithPress = useCallback(() => {
     if (isPayWithDisabled) {
       return;
@@ -2607,23 +2398,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     resetPerpsPaymentTokenSelection();
   }, [isPayWithDisabled, payTokenIdentity, setConfirmationMetric, track]);
 
-  const handleSlippageSave = useCallback(
-    (valueBps: number) => {
-      setMaxSlippage(valueBps);
-      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-          PERPS_EVENT_VALUE.INTERACTION_TYPE.SLIPPAGE_CONFIG_CHANGED,
-        [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
-        [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_PCT]: bpsToPercent(valueBps),
-        [PERPS_EVENT_PROPERTY.MAX_SLIPPAGE_SOURCE]:
-          PERPS_EVENT_VALUE.MAX_SLIPPAGE_SOURCE.USER_CONFIGURED,
-        [PERPS_EVENT_PROPERTY.SETTING_TYPE]:
-          PERPS_EVENT_VALUE.SETTING_TYPE.SLIPPAGE,
-      });
-    },
-    [orderForm.asset, setMaxSlippage, track],
-  );
-
   const handleTradeTPSLSave = useCallback(
     (takeProfitPrice?: string, stopLossPrice?: string) => {
       setTakeProfitPrice(takeProfitPrice);
@@ -2632,7 +2406,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     [setStopLossPrice, setTakeProfitPrice],
   );
 
-  useInitPerpsPaymentToken(orderForm.asset ?? '');
+  useInitPerpsPaymentToken(orderForm.asset ?? '', {
+    disabled: isVenueBalanceOrder,
+  });
 
   // Money Account is not reachable through this view's own pay-token
   // defaulting, so opt this flow into the shared money-account selection.
@@ -2644,7 +2420,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const isPerpsBalanceUnknown = perpsAvailableToTrade === undefined;
   useMoneyAccountDepositAndOrder({
     disable:
-      !isOpenComplete ||
+      isVenueBalanceOrder ||
+      !isSheetOpened ||
       isLoadingAccount ||
       isAvailableToTradeLoading ||
       isPerpsBalanceUnknown ||
@@ -2737,13 +2514,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     shouldBlockBecauseOfFeesLoading ||
     hasBlockingPayAlerts;
 
-  let rewardAnimationState = RewardAnimationState.Idle;
-  if (rewardsState.isLoading) {
-    rewardAnimationState = RewardAnimationState.Loading;
-  } else if (rewardsState.hasError) {
-    rewardAnimationState = RewardAnimationState.ErrorState;
-  }
-
   const handleLeverageConfirm = useCallback(
     (leverage: number, inputMethod?: 'slider' | 'preset') => {
       setLeverage(leverage);
@@ -2758,8 +2528,6 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       } else if (isDraggingSlider) {
         commitAmount(effectiveAmount);
       }
-
-      setIsLeverageVisible(false);
 
       const eventProperties: Record<string, string | number> = {
         [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
@@ -2810,15 +2578,8 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     if (hasDismissedAfterSubmitRef.current) {
       return;
     }
-    if (fromTokenDetails) {
-      const parentNavigation = navigation.getParent();
-      if (parentNavigation?.canGoBack()) {
-        parentNavigation.goBack();
-        return;
-      }
-    }
     navigation.goBack();
-  }, [fromTokenDetails, navigation]);
+  }, [navigation]);
 
   // Add funds closes the sheet first: iOS would present Ramp from the bottom
   // over a modal, so Ramp opens as a normal page once the sheet is gone.
@@ -2858,989 +2619,362 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     failPerpsTradeSheetInteractiveTrace('dismissed_before_interactive');
   }, []);
 
-  if (useBottomSheet) {
-    const feePercentage = formatCombinedFeePercentage(
-      feeResults.protocolFeeRate,
-      feeResults.metamaskFeeRate,
-    );
-    const originalFeePercentage = formatOriginalCombinedFeePercentage(
-      feeResults.protocolFeeRate,
-      feeResults.metamaskFeeRate,
-      feeResults.originalMetamaskFeeRate,
-    );
-    // Same formatter as the full-screen fees tooltip. Perps balance and the
-    // Money Account have no bridge, and a missing or zero quote stays on the
-    // trade-fee line.
-    const bridgeFee =
-      hasCustomTokenSelected && !isMoneyAccountSelected && depositFeeUsd > 0
-        ? formatPerpsFiat(depositFeeUsd, {
-            ranges: PRICE_RANGES_MINIMAL_VIEW,
-          })
-        : undefined;
-    let payWithName = payToken?.symbol ?? '';
-    if (isPayTokenPerpsBalance) {
-      payWithName = strings('perps.adjust_margin.perps_balance');
-    }
-    if (isMoneyAccountSelected) {
-      payWithName = strings('confirm.pay_with_bottom_sheet.money_account');
-    }
-    // Perps balance on the order form is the venue's available to trade for
-    // this market and side. While that figure is unknown, show the
-    // placeholder instead of a zero.
-    // Withdraw surfaces keep the venue withdrawable amount.
-    const payWithBalanceUsd = isPayTokenPerpsBalance
-      ? perpsAvailableToTrade
-      : payTokenBalanceUsd;
-    const payWithBalance =
-      payWithBalanceUsd === undefined
-        ? PERPS_CONSTANTS.FallbackPriceDisplay
-        : formatPerpsFiat(payWithBalanceUsd, {
-            ranges: PRICE_RANGES_MINIMAL_VIEW,
-          });
-    const marginDisplay =
-      marginRequired !== undefined && marginRequired !== null
-        ? formatPerpsFiat(marginRequired, {
-            ranges: PRICE_RANGES_MINIMAL_VIEW,
-          })
-        : PERPS_CONSTANTS.FallbackDataDisplay;
-    const tradeSheetOrderType = orderForm.type === 'limit' ? 'limit' : 'market';
-    const limitPriceWarning = getLimitPriceCrossingWarning({
-      orderType: tradeSheetOrderType,
-      direction: orderForm.direction,
-      limitPrice: orderForm.limitPrice,
-      midPrice: assetData.price,
-      szDecimals: szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals,
-    });
-    const rawPercentChange = Number.parseFloat(
-      currentPrice?.percentChange24h ?? '',
-    );
-    const tradeSheetPercentChange = Number.isFinite(rawPercentChange)
-      ? rawPercentChange
-      : null;
-    // Until this sheet's own subscription delivers, seed the header from what
-    // the asset screen already has in memory so the first frame shows that
-    // price instead of a skeleton. Once a live mid exists the header follows
-    // it, matching the price the order math validates against. The cache
-    // reads are skipped on live renders so keystrokes and ticks stay cheap.
-    const hasLiveHeaderPrice = Boolean(currentPrice) && assetData.price > 0;
-    let cachedHeaderQuote: CachedPerpsHeaderQuote | null = null;
-    if (!hasLiveHeaderPrice) {
-      // The Advanced Chart renders TradingView's own bar close, which is not
-      // in the candle cache, so only the Lite chart close can seed the header.
-      const cachedChart =
-        chartLibrary === PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED
-          ? null
-          : stream.candles.getCachedData(orderForm.asset, selectedCandlePeriod);
-      cachedHeaderQuote = getCachedPerpsHeaderQuote({
-        asset: orderForm.asset,
-        candleData:
-          cachedChart && stream.candles.isChartCacheFresh(cachedChart)
-            ? cachedChart
-            : null,
-        focusedPrice: stream.focusedPrice.getSnapshot() ?? null,
-        cachedPrice: stream.prices.getSnapshotForSymbol(
-          orderForm.asset,
-          orderVenueId,
-        ),
-      });
-    }
-    const tradeSheetHeaderPrice = hasLiveHeaderPrice
-      ? assetData.price
-      : (cachedHeaderQuote?.price ?? 0);
-    const tradeSheetHeaderChange = hasLiveHeaderPrice
-      ? tradeSheetPercentChange
-      : (cachedHeaderQuote?.percentChange24h ?? null);
-    const isTradeSheetHeaderLoading = tradeSheetHeaderPrice <= 0;
-    // Keep the selected pay token visible while its quote refreshes after form
-    // changes. The token and balance are still valid during that refetch.
-    const isTradeSheetPayWithLoading =
-      isLoadingAccount || (isPayTokenPerpsBalance && isAvailableToTradeLoading);
-    const isTradeSheetMarginLoading =
-      isLoadingMarketData || (hasValidAmount && marginRequired == null);
-    const parsedLiquidationPrice =
-      liquidationPrice === undefined
-        ? undefined
-        : Number.parseFloat(liquidationPrice);
-    const hasLiquidationPrice =
-      !isCrossOrder &&
-      hasValidAmount &&
-      parsedLiquidationPrice !== undefined &&
-      Number.isFinite(parsedLiquidationPrice) &&
-      parsedLiquidationPrice > 0;
-    // Keep the last valid price visible during a refetch. The liquidation
-    // hooks retain it while calculating; only the initial unresolved request
-    // needs a skeleton.
-    const isTradeSheetLiquidationLoading = isCrossOrder
-      ? orderLiquidation.isCrossEstimateLoading
-      : isLoadingMarketData ||
-        (hasValidAmount &&
-          isCalculatingLiquidationPrice &&
-          !hasLiquidationPrice);
-    const tradeSheetLiquidationPrice = orderLiquidation.display;
-    const tradeSheetLiquidationDistance =
-      orderLiquidation.distancePrice === undefined
-        ? undefined
-        : formatLiquidationDistance(
-            effectivePrice,
-            orderLiquidation.distancePrice,
-          );
-    // No funds to trade with: the submit button becomes an Add funds CTA.
-    // Wait for the live available-to-trade balance so it can't flash early,
-    // and never swap the button while an order is being placed.
-    const isAddFundsMode =
-      !isLoadingAccount &&
-      !isAvailableToTradeLoading &&
-      !isPlacingOrder &&
-      (spendableBalance === 0 || hasInsufficientFundsError);
-    const submitDisabled =
-      !isAddFundsMode &&
-      (isOrderSubmissionBlocked ||
-        isLoadingAccount ||
-        isLoadingMarketData ||
-        isMarketDataUnavailable ||
-        isFeesLoading);
-    const bottomSheetErrors = [
-      ...(isMarketDataUnavailable && !isMarketDataLoading
-        ? [
-            {
-              key: 'market-data-unavailable',
-              message: strings('perps.failed_to_load_market_data'),
-            },
-          ]
-        : []),
-      ...(hasInsufficientFundsError
-        ? [
-            {
-              key: 'insufficient-funds',
-              message: strings(
-                'perps.order.validation.insufficient_funds_to_cover_trade',
-              ),
-            },
-          ]
-        : []),
-      ...(!isLoadingMarketData && currentPrice != null
-        ? footerErrors.map((error) => ({
-            key: `validation-${error}`,
-            message: error,
-          }))
-        : []),
-      ...(hasBlockingPayAlerts && displayedPayAlertMessage
-        ? [
-            {
-              key:
-                blockingPayAlerts[0]?.key ??
-                `pay-alert-${String(displayedPayAlertMessage)}`,
-              message: displayedPayAlertMessage,
-            },
-          ]
-        : []),
-      ...(!hideTPSL && doesStopLossRiskLiquidation
-        ? [
-            {
-              key: 'stop-loss-liquidation',
-              message: strings('perps.tpsl.stop_loss_order_view_warning', {
-                direction:
-                  orderForm.direction === 'long'
-                    ? strings('perps.tpsl.below')
-                    : strings('perps.tpsl.above'),
-              }),
-            },
-          ]
-        : []),
-      ...(!hideTPSL && isTakeProfitPriceInvalid
-        ? [
-            {
-              key: 'take-profit-invalid',
-              message: strings('perps.tpsl.take_profit_wrong_side_warning', {
-                direction:
-                  orderForm.direction === 'long'
-                    ? strings('perps.tpsl.above')
-                    : strings('perps.tpsl.below'),
-                priceType: tpslPriceType,
-              }),
-            },
-          ]
-        : []),
-      ...(!hideTPSL && isStopLossPriceInvalid
-        ? [
-            {
-              key: 'stop-loss-invalid',
-              message: strings('perps.tpsl.stop_loss_wrong_side_warning', {
-                direction:
-                  orderForm.direction === 'long'
-                    ? strings('perps.tpsl.below')
-                    : strings('perps.tpsl.above'),
-                priceType: tpslPriceType,
-              }),
-            },
-          ]
-        : []),
-    ];
-
-    return (
-      <>
-        <PerpsTradeBottomSheet<PerpsTradeSheetScreen>
-          onClose={handleTradeSheetClosed}
-          onOpen={handleTradeSheetOpen}
-          onInteractive={handleTradeSheetInteractive}
-          onCancelBeforeInteractive={handleTradeSheetCancelBeforeInteractive}
-          rootScreen="trade"
-          screenDepth={TRADE_SHEET_SCREEN_DEPTH}
-          contentSizedScreens={TRADE_SHEET_CONTENT_SIZED_SCREENS}
-          screens={{
-            trade: (
-              <PerpsTradeScreen
-                asset={getPerpsDisplaySymbol(orderForm.asset)}
-                oiCapSymbol={orderForm.asset}
-                oiCapProviderId={orderVenueId}
-                direction={orderForm.direction}
-                leverage={orderForm.leverage}
-                maxLeverage={maxLeverage}
-                currentPrice={tradeSheetHeaderPrice}
-                percentChange24h={tradeSheetHeaderChange}
-                orderType={tradeSheetOrderType}
-                limitPrice={orderForm.limitPrice}
-                limitPriceWarning={limitPriceWarning}
-                autoCloseText={tpSlDisplayText}
-                showAutoClose={!hideTPSL}
-                margin={marginDisplay}
-                marginMode={
-                  isCurrentPositionLoading
-                    ? undefined
-                    : isCrossMarginEnabled &&
-                        currentMarketPosition?.leverage?.type === 'cross'
-                      ? 'cross'
-                      : 'isolated'
-                }
-                liquidationPrice={tradeSheetLiquidationPrice}
-                liquidationDistance={tradeSheetLiquidationDistance}
-                amount={displayAmount}
-                tokenAmount={livePositionSize}
-                amountPrice={effectivePrice}
-                sizeDecimals={
-                  szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals
-                }
-                sliderMaximum={maxPossibleAmount}
-                isAmountDisabled={isAmountDisabled}
-                isAmountLoading={isLoadingAccount || isLoadingMarketData}
-                isHeaderLoading={isTradeSheetHeaderLoading}
-                isPayWithLoading={isTradeSheetPayWithLoading}
-                isMarginLoading={isTradeSheetMarginLoading}
-                isLiquidationLoading={isTradeSheetLiquidationLoading}
-                isFeeLoading={isFeesLoading}
-                isOrderTypeDisabled={isMarketDataUnavailable || isPlacingOrder}
-                areLimitPricePresetsDisabled={assetData.price <= 0}
-                hasAmountError={
-                  spendableBalance > 0 && filteredErrors.length > 0
-                }
-                showAmountWarning={
-                  !isLoadingAccount &&
-                  !isAvailableToTradeLoading &&
-                  spendableBalance === 0
-                }
-                isInputFocused={isInputFocused}
-                isLimitPriceFocused={isLimitPriceFocused}
-                payWithName={payWithName}
-                payWithBalance={payWithBalance}
-                payWithIcon={<PerpsPayTokenIcon />}
-                showPayWith={isPayRowVisible}
-                isPayWithDisabled={isPayWithDisabled}
-                feePercentage={feePercentage}
-                originalFeePercentage={originalFeePercentage}
-                bridgeFee={bridgeFee}
-                feeDiscountPercentage={rewardsState.feeDiscountPercentage}
-                feeDiscountKind={rewardsState.feeDiscountKind}
-                isSubmitting={isPlacingOrder}
-                isSubmitDisabled={submitDisabled}
-                submitLabel={
-                  isAddFundsMode ? strings('perps.add_funds') : placeOrderLabel
-                }
-                errorMessages={bottomSheetErrors}
-                isAtOICap={isAtOICap}
-                showServiceInterruptionBanner={
-                  isServiceInterruptionBannerEnabled
-                }
-                onAmountPress={handleAmountPress}
-                onSliderValueChange={handleSliderValueChange}
-                onSliderDragEnd={handleSliderDragEnd}
-                onKeypadChange={handleKeypadChange}
-                onPercentagePress={handlePercentagePress}
-                onMaxPress={handleMaxPress}
-                onDonePress={handleDonePress}
-                onOrderTypeToggle={handleTradeSheetOrderTypeToggle}
-                onLimitPricePress={handleTradeSheetLimitPricePress}
-                onLimitPriceKeypadChange={handleTradeSheetLimitPriceChange}
-                onLimitPricePresetPress={handleTradeSheetLimitPricePreset}
-                onLimitPriceDonePress={handleTradeSheetLimitPriceDone}
-                onPayWithPress={handlePayWithPress}
-                closesSheetOnSubmit={isAddFundsMode}
-                onSubmit={
-                  isAddFundsMode
-                    ? handleAddFundsPress
-                    : () => handlePlaceOrder()
-                }
-              />
-            ),
-            leverage: (
-              <PerpsTradeLeverageScreen
-                providerId={orderVenueId}
-                onConfirm={handleLeverageConfirm}
-                leverage={orderForm.leverage}
-                minLeverage={1}
-                maxLeverage={maxLeverage ?? defaultMaxLeverage ?? 40}
-                currentPrice={assetData.price}
-                direction={orderForm.direction}
-                asset={orderForm.asset}
-                limitPrice={orderForm.limitPrice}
-                orderType={orderForm.type}
-              />
-            ),
-            tpsl: (
-              <PerpsTradeTPSLScreen
-                asset={orderForm.asset}
-                amount={orderForm.amount}
-                currentPrice={assetData.price}
-                direction={orderForm.direction}
-                initialTakeProfitPrice={orderForm.takeProfitPrice}
-                initialStopLossPrice={orderForm.stopLossPrice}
-                leverage={orderForm.leverage}
-                limitPrice={orderForm.limitPrice}
-                liquidationPrice={liquidationPriceForTpSl || undefined}
-                orderType={tradeSheetOrderType}
-                szDecimals={szDecimals ?? undefined}
-                onSave={handleTradeTPSLSave}
-              />
-            ),
-            payWith: (
-              <PerpsTradePayWithScreen
-                onDismiss={handleTradeSheetPayWithDismiss}
-              />
-            ),
-            marginInfo: <PerpsTradeInfoScreen contentKey="margin" />,
-            liquidationInfo: (
-              <PerpsTradeInfoScreen contentKey={liquidationInfoContentKey} />
-            ),
-          }}
-        />
-      </>
-    );
+  const feePercentage = formatCombinedFeePercentage(
+    feeResults.protocolFeeRate,
+    feeResults.metamaskFeeRate,
+  );
+  const originalFeePercentage = formatOriginalCombinedFeePercentage(
+    feeResults.protocolFeeRate,
+    feeResults.metamaskFeeRate,
+    feeResults.originalMetamaskFeeRate,
+  );
+  // Same formatter as the full-screen fees tooltip. Perps balance and the
+  // Money Account have no bridge, and a missing or zero quote stays on the
+  // trade-fee line.
+  const bridgeFee =
+    hasCustomTokenSelected && !isMoneyAccountSelected && depositFeeUsd > 0
+      ? formatPerpsFiat(depositFeeUsd, {
+          ranges: PRICE_RANGES_MINIMAL_VIEW,
+        })
+      : undefined;
+  let payWithName = payToken?.symbol ?? '';
+  if (isPayTokenPerpsBalance) {
+    payWithName = strings('perps.adjust_margin.perps_balance');
   }
+  if (isMoneyAccountSelected) {
+    payWithName = strings('confirm.pay_with_bottom_sheet.money_account');
+  }
+  // Perps balance on the order form is the venue's available to trade for
+  // this market and side. While that figure is unknown, show the
+  // placeholder instead of a zero.
+  // Withdraw surfaces keep the venue withdrawable amount.
+  const payWithBalanceUsd = isPayTokenPerpsBalance
+    ? perpsAvailableToTrade
+    : payTokenBalanceUsd;
+  const payWithBalance =
+    payWithBalanceUsd === undefined
+      ? PERPS_CONSTANTS.FallbackPriceDisplay
+      : formatPerpsFiat(payWithBalanceUsd, {
+          ranges: PRICE_RANGES_MINIMAL_VIEW,
+        });
+  const marginDisplay =
+    marginRequired !== undefined && marginRequired !== null
+      ? formatPerpsFiat(marginRequired, {
+          ranges: PRICE_RANGES_MINIMAL_VIEW,
+        })
+      : PERPS_CONSTANTS.FallbackDataDisplay;
+  const tradeSheetOrderType = orderForm.type === 'limit' ? 'limit' : 'market';
+  const limitPriceWarning = getLimitPriceCrossingWarning({
+    orderType: tradeSheetOrderType,
+    direction: orderForm.direction,
+    limitPrice: orderForm.limitPrice,
+    midPrice: assetData.price,
+    szDecimals: szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals,
+  });
+  const rawPercentChange = Number.parseFloat(
+    currentPrice?.percentChange24h ?? '',
+  );
+  const tradeSheetPercentChange = Number.isFinite(rawPercentChange)
+    ? rawPercentChange
+    : null;
+  // Until this sheet's own subscription delivers, seed the header from what
+  // the asset screen already has in memory so the first frame shows that
+  // price instead of a skeleton. Once a live mid exists the header follows
+  // it, matching the price the order math validates against. The cache
+  // reads are skipped on live renders so keystrokes and ticks stay cheap.
+  const hasLiveHeaderPrice = Boolean(currentPrice) && assetData.price > 0;
+  let cachedHeaderQuote: CachedPerpsHeaderQuote | null = null;
+  if (!hasLiveHeaderPrice) {
+    // The Advanced Chart renders TradingView's own bar close, which is not
+    // in the candle cache, so only the Lite chart close can seed the header.
+    const cachedChart =
+      chartLibrary === PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED
+        ? null
+        : stream.candles.getCachedData(orderForm.asset, selectedCandlePeriod);
+    cachedHeaderQuote = getCachedPerpsHeaderQuote({
+      asset: orderForm.asset,
+      candleData:
+        cachedChart && stream.candles.isChartCacheFresh(cachedChart)
+          ? cachedChart
+          : null,
+      focusedPrice: stream.focusedPrice.getSnapshot() ?? null,
+      cachedPrice: stream.prices.getSnapshotForSymbol(
+        orderForm.asset,
+        orderVenueId,
+      ),
+    });
+  }
+  const tradeSheetHeaderPrice = hasLiveHeaderPrice
+    ? assetData.price
+    : (cachedHeaderQuote?.price ?? 0);
+  const tradeSheetHeaderChange = hasLiveHeaderPrice
+    ? tradeSheetPercentChange
+    : (cachedHeaderQuote?.percentChange24h ?? null);
+  const isTradeSheetHeaderLoading = tradeSheetHeaderPrice <= 0;
+  // Keep the selected pay token visible while its quote refreshes after form
+  // changes. The token and balance are still valid during that refetch.
+  const isTradeSheetPayWithLoading =
+    isLoadingAccount || (isPayTokenPerpsBalance && isAvailableToTradeLoading);
+  const isTradeSheetMarginLoading =
+    isLoadingMarketData || (hasValidAmount && marginRequired == null);
+  const parsedLiquidationPrice =
+    liquidationPrice === undefined
+      ? undefined
+      : Number.parseFloat(liquidationPrice);
+  const hasLiquidationPrice =
+    !isCrossOrder &&
+    hasValidAmount &&
+    parsedLiquidationPrice !== undefined &&
+    Number.isFinite(parsedLiquidationPrice) &&
+    parsedLiquidationPrice > 0;
+  // Keep the last valid price visible during a refetch. The liquidation
+  // hooks retain it while calculating; only the initial unresolved request
+  // needs a skeleton.
+  const isTradeSheetLiquidationLoading = isCrossOrder
+    ? orderLiquidation.isCrossEstimateLoading
+    : isLoadingMarketData ||
+      (hasValidAmount && isCalculatingLiquidationPrice && !hasLiquidationPrice);
+  const tradeSheetLiquidationPrice = orderLiquidation.display;
+  const tradeSheetLiquidationDistance =
+    orderLiquidation.distancePrice === undefined
+      ? undefined
+      : formatLiquidationDistance(
+          effectivePrice,
+          orderLiquidation.distancePrice,
+        );
+  // No funds to trade with: the submit button becomes an Add funds CTA.
+  // Wait for the live available-to-trade balance so it can't flash early,
+  // and never swap the button while an order is being placed.
+  const isAddFundsMode =
+    !isLoadingAccount &&
+    !isAvailableToTradeLoading &&
+    !isPlacingOrder &&
+    (spendableBalance === 0 || hasInsufficientFundsError);
+  const submitDisabled =
+    !isAddFundsMode &&
+    (isOrderSubmissionBlocked ||
+      isLoadingAccount ||
+      isLoadingMarketData ||
+      isMarketDataUnavailable ||
+      isFeesLoading);
+  const bottomSheetErrors = [
+    ...(isMarketDataUnavailable && !isMarketDataLoading
+      ? [
+          {
+            key: 'market-data-unavailable',
+            message: strings('perps.failed_to_load_market_data'),
+          },
+        ]
+      : []),
+    ...(hasInsufficientFundsError
+      ? [
+          {
+            key: 'insufficient-funds',
+            message: strings(
+              'perps.order.validation.insufficient_funds_to_cover_trade',
+            ),
+          },
+        ]
+      : []),
+    ...(!isLoadingMarketData && currentPrice != null
+      ? footerErrors.map((error) => ({
+          key: `validation-${error}`,
+          message: error,
+        }))
+      : []),
+    ...(hasBlockingPayAlerts && displayedPayAlertMessage
+      ? [
+          {
+            key:
+              blockingPayAlerts[0]?.key ??
+              `pay-alert-${String(displayedPayAlertMessage)}`,
+            message: displayedPayAlertMessage,
+          },
+        ]
+      : []),
+    ...(!hideTPSL && doesStopLossRiskLiquidation
+      ? [
+          {
+            key: 'stop-loss-liquidation',
+            message: strings('perps.tpsl.stop_loss_order_view_warning', {
+              direction:
+                orderForm.direction === 'long'
+                  ? strings('perps.tpsl.below')
+                  : strings('perps.tpsl.above'),
+            }),
+          },
+        ]
+      : []),
+    ...(!hideTPSL && isTakeProfitPriceInvalid
+      ? [
+          {
+            key: 'take-profit-invalid',
+            message: strings('perps.tpsl.take_profit_wrong_side_warning', {
+              direction:
+                orderForm.direction === 'long'
+                  ? strings('perps.tpsl.above')
+                  : strings('perps.tpsl.below'),
+              priceType: tpslPriceType,
+            }),
+          },
+        ]
+      : []),
+    ...(!hideTPSL && isStopLossPriceInvalid
+      ? [
+          {
+            key: 'stop-loss-invalid',
+            message: strings('perps.tpsl.stop_loss_wrong_side_warning', {
+              direction:
+                orderForm.direction === 'long'
+                  ? strings('perps.tpsl.below')
+                  : strings('perps.tpsl.above'),
+              priceType: tpslPriceType,
+            }),
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
-      {/* Header */}
-      <PerpsOrderHeader
-        providerId={orderVenueId}
-        asset={orderForm.asset}
-        price={assetData.price}
-        orderType={orderForm.type}
-        direction={orderForm.direction}
-        onOrderTypePress={() => setIsOrderTypeVisible(true)}
-        onBack={() => navigation.goBack()}
-      />
-      <ScrollView
-        style={styles.scrollView}
-        testID={PerpsOrderViewSelectorsIDs.SCROLL_VIEW}
-        contentContainerStyle={
-          isInputFocused
-            ? styles.scrollViewContentKeypad
-            : styles.scrollViewContent
-        }
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Amount Display */}
-        <PerpsAmountDisplay
-          amount={displayAmount}
-          showWarning={
-            !isLoadingAccount &&
-            !isAvailableToTradeLoading &&
-            spendableBalance === 0
-          }
-          onPress={handleAmountPress}
-          isActive={isInputFocused}
-          tokenAmount={livePositionSize}
-          tokenSymbol={getPerpsDisplaySymbol(orderForm.asset)}
-          hasError={spendableBalance > 0 && !!filteredErrors.length}
-          isLoading={isLoadingAccount}
-          className="pt-4"
-        />
-
-        {/* Amount Slider - Hide when keypad is active */}
-        {!isInputFocused && (
-          <View
-            style={styles.sliderSection}
-            onTouchCancel={handleSliderDragCancel}
-          >
-            <PerpsSlider
-              value={parseFloat(displayAmount || '0')}
-              onValueChange={handleSliderValueChange}
-              onDragEnd={handleSliderDragEnd}
-              minimumValue={0}
-              maximumValue={maxPossibleAmount}
-              step={1}
-              showPercentageLabels
-              disabled={isAmountDisabled}
-              testID={PerpsOrderViewSelectorsIDs.AMOUNT_SLIDER}
-              ignoreUntilLayout
-              layoutTestID={PerpsOrderViewSelectorsIDs.AMOUNT_SLIDER_LAYOUT}
-            />
-          </View>
-        )}
-
-        {/* Order Details */}
-        {!isInputFocused && (
-          <View style={styles.detailsWrapper}>
-            <View style={styles.inputGroupContainer}>
-              <TouchableOpacity
-                testID={PerpsOrderViewSelectorsIDs.LEVERAGE_ROW}
-                onPress={() => setIsLeverageVisible(true)}
-              >
-                <KeyValueRow
-                  variant={KeyValueRowVariant.Input}
-                  keyLabel={strings('perps.order.leverage')}
-                  keyEndButtonIconProps={{
-                    iconName: IconName.Info,
-                    onPress: () => handleTooltipPress('leverage'),
-                    testID: PerpsOrderViewSelectorsIDs.LEVERAGE_INFO_ICON,
-                  }}
-                  value={isLoadingMarketData ? '...' : `${orderForm.leverage}x`}
-                />
-              </TouchableOpacity>
-
-              {orderForm.type === 'limit' && (
-                <TouchableOpacity
-                  testID={PerpsOrderViewSelectorsIDs.LIMIT_PRICE_ROW}
-                  onPress={() => setIsLimitPriceVisible(true)}
-                >
-                  <KeyValueRow
-                    variant={KeyValueRowVariant.Input}
-                    keyLabel={strings('perps.order.limit_price')}
-                    value={
-                      orderForm.limitPrice !== undefined &&
-                      orderForm.limitPrice !== null
-                        ? formatPerpsFiat(orderForm.limitPrice, {
-                            ranges: PRICE_RANGES_UNIVERSAL,
-                          })
-                        : strings('perps.order.set_price')
-                    }
-                  />
-                </TouchableOpacity>
-              )}
-
-              {!hideTPSL && (
-                <TouchableOpacity
-                  onPress={handleTPSLPress}
-                  testID={PerpsOrderViewSelectorsIDs.STOP_LOSS_BUTTON}
-                >
-                  <KeyValueRow
-                    variant={KeyValueRowVariant.Input}
-                    keyLabel={strings('perps.order.tp_sl')}
-                    keyEndButtonIconProps={{
-                      iconName: IconName.Info,
-                      onPress: () => handleTooltipPress('tp_sl'),
-                      testID: PerpsOrderViewSelectorsIDs.TP_SL_INFO_ICON,
-                    }}
-                    value={tpSlDisplayText}
-                  />
-                </TouchableOpacity>
-              )}
-
-              {isPayRowVisible && (
-                <PerpsPayRow
-                  onPayWithInfoPress={() => handleTooltipPress('pay_with')}
-                />
-              )}
-            </View>
-            {hasInsufficientFundsError && (
-              <View style={styles.insufficientPayTokenWarning}>
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.ErrorDefault}
-                >
-                  {strings(
-                    'perps.order.validation.insufficient_funds_to_cover_trade',
-                  )}
-                </Text>
-              </View>
-            )}
-            {!hideTPSL && doesStopLossRiskLiquidation && (
-              <View style={styles.stopLossLiquidationWarning}>
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.ErrorDefault}
-                >
-                  {strings('perps.tpsl.stop_loss_order_view_warning', {
-                    direction:
-                      orderForm.direction === 'long'
-                        ? strings('perps.tpsl.below')
-                        : strings('perps.tpsl.above'),
-                  })}
-                </Text>
-              </View>
-            )}
-            {!hideTPSL && isTakeProfitPriceInvalid && (
-              <View style={styles.stopLossLiquidationWarning}>
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.ErrorDefault}
-                >
-                  {strings('perps.tpsl.take_profit_wrong_side_warning', {
-                    direction:
-                      orderForm.direction === 'long'
-                        ? strings('perps.tpsl.above')
-                        : strings('perps.tpsl.below'),
-                    priceType: tpslPriceType,
-                  })}
-                </Text>
-              </View>
-            )}
-            {!hideTPSL && isStopLossPriceInvalid && (
-              <View style={styles.stopLossLiquidationWarning}>
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.ErrorDefault}
-                >
-                  {strings('perps.tpsl.stop_loss_wrong_side_warning', {
-                    direction:
-                      orderForm.direction === 'long'
-                        ? strings('perps.tpsl.below')
-                        : strings('perps.tpsl.above'),
-                    priceType: tpslPriceType,
-                  })}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Spacer pushes the info section to the bottom of the scroll view */}
-        {!isInputFocused && <View style={styles.infoSectionSpacer} />}
-
-        {/* Info Section */}
-        <View
-          style={[
-            styles.infoSection,
-            // eslint-disable-next-line react-native/no-inline-styles
-            { marginBottom: orderValidation.errors.length > 0 ? 8 : 0 },
-            // eslint-disable-next-line react-native/no-inline-styles
-            { marginTop: isInputFocused ? 8 : 0 },
-          ]}
-        >
-          <KeyValueRow
-            variant={KeyValueRowVariant.Summary}
-            keyLabel={strings('perps.order.margin')}
-            keyEndButtonIconProps={{
-              iconName: IconName.Info,
-              onPress: () => handleTooltipPress('margin'),
-              testID: PerpsOrderViewSelectorsIDs.MARGIN_INFO_ICON,
-            }}
-            value={
-              marginRequired !== undefined && marginRequired !== null
-                ? formatPerpsFiat(marginRequired, {
-                    ranges: PRICE_RANGES_MINIMAL_VIEW,
-                  })
-                : PERPS_CONSTANTS.FallbackDataDisplay
-            }
-            valueTextProps={{
-              testID: PerpsOrderViewSelectorsIDs.MARGIN_VALUE,
-            }}
-          />
-
-          <KeyValueRow
-            variant={KeyValueRowVariant.Summary}
-            keyLabel={strings('perps.order.liquidation_price')}
-            keyEndButtonIconProps={{
-              iconName: IconName.Info,
-              onPress: () => handleTooltipPress(liquidationInfoContentKey),
-              testID: PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_INFO_ICON,
-            }}
-            value={orderLiquidation.display}
-            valueTextProps={{
-              testID: PerpsOrderViewSelectorsIDs.LIQUIDATION_PRICE_VALUE,
-            }}
-          />
-
-          {isMarketOrder && (
-            <KeyValueRow
-              testID={PerpsOrderViewSelectorsIDs.SLIPPAGE_ROW}
-              variant={KeyValueRowVariant.Summary}
-              keyLabel={strings('perps.slippage.slippage')}
-              value={
-                estimatedSlippagePctDisplay === null
-                  ? strings('perps.slippage.row_format_pending', {
-                      value: bpsToPercent(maxSlippageBps),
-                    })
-                  : strings('perps.slippage.row_format', {
-                      est: estimatedSlippagePctDisplay,
-                      value: bpsToPercent(maxSlippageBps),
-                    })
+    <>
+      <PerpsTradeBottomSheet<PerpsTradeSheetScreen>
+        onClose={handleTradeSheetClosed}
+        onOpen={handleTradeSheetOpen}
+        onInteractive={handleTradeSheetInteractive}
+        onCancelBeforeInteractive={handleTradeSheetCancelBeforeInteractive}
+        rootScreen="trade"
+        screenDepth={TRADE_SHEET_SCREEN_DEPTH}
+        contentSizedScreens={TRADE_SHEET_CONTENT_SIZED_SCREENS}
+        screens={{
+          trade: (
+            <PerpsTradeScreen
+              asset={getPerpsDisplaySymbol(orderForm.asset)}
+              oiCapSymbol={orderForm.asset}
+              oiCapProviderId={orderVenueId}
+              direction={orderForm.direction}
+              leverage={orderForm.leverage}
+              maxLeverage={maxLeverage}
+              currentPrice={tradeSheetHeaderPrice}
+              percentChange24h={tradeSheetHeaderChange}
+              orderType={tradeSheetOrderType}
+              limitPrice={orderForm.limitPrice}
+              limitPriceWarning={limitPriceWarning}
+              autoCloseText={tpSlDisplayText}
+              showAutoClose={!hideTPSL}
+              margin={marginDisplay}
+              marginMode={
+                isCurrentPositionLoading
+                  ? undefined
+                  : isCrossMarginEnabled &&
+                      currentMarketPosition?.leverage?.type === 'cross'
+                    ? 'cross'
+                    : 'isolated'
               }
-              valueTextProps={{
-                testID: PerpsOrderViewSelectorsIDs.SLIPPAGE_VALUE,
-                ...(exceedsMaxSlippage && {
-                  color: TextColor.ErrorDefault,
-                }),
-              }}
-              valueEndButtonIconProps={{
-                iconName: IconName.Edit,
-                onPress: handleSlippageEditPress,
-              }}
+              liquidationPrice={tradeSheetLiquidationPrice}
+              liquidationDistance={tradeSheetLiquidationDistance}
+              amount={displayAmount}
+              tokenAmount={livePositionSize}
+              amountPrice={effectivePrice}
+              sizeDecimals={
+                szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals
+              }
+              sliderMaximum={maxPossibleAmount}
+              isAmountDisabled={isAmountDisabled}
+              isAmountLoading={isLoadingAccount || isLoadingMarketData}
+              isHeaderLoading={isTradeSheetHeaderLoading}
+              isPayWithLoading={isTradeSheetPayWithLoading}
+              isMarginLoading={isTradeSheetMarginLoading}
+              isLiquidationLoading={isTradeSheetLiquidationLoading}
+              isFeeLoading={isFeesLoading}
+              isOrderTypeDisabled={isMarketDataUnavailable || isPlacingOrder}
+              areLimitPricePresetsDisabled={assetData.price <= 0}
+              hasAmountError={spendableBalance > 0 && filteredErrors.length > 0}
+              showAmountWarning={
+                !isLoadingAccount &&
+                !isAvailableToTradeLoading &&
+                spendableBalance === 0
+              }
+              isInputFocused={isInputFocused}
+              isLimitPriceFocused={isLimitPriceFocused}
+              payWithName={payWithName}
+              payWithBalance={payWithBalance}
+              payWithIcon={<PerpsPayTokenIcon />}
+              showPayWith={isPayRowVisible}
+              isPayWithDisabled={isPayWithDisabled}
+              feePercentage={feePercentage}
+              originalFeePercentage={originalFeePercentage}
+              bridgeFee={bridgeFee}
+              feeDiscountPercentage={rewardsState.feeDiscountPercentage}
+              feeDiscountKind={rewardsState.feeDiscountKind}
+              isSubmitting={isPlacingOrder}
+              isSubmitDisabled={submitDisabled}
+              submitLabel={
+                isAddFundsMode ? strings('perps.add_funds') : placeOrderLabel
+              }
+              errorMessages={bottomSheetErrors}
+              isAtOICap={isAtOICap}
+              showServiceInterruptionBanner={isServiceInterruptionBannerEnabled}
+              onAmountPress={handleAmountPress}
+              onSliderValueChange={handleSliderValueChange}
+              onSliderDragEnd={handleSliderDragEnd}
+              onKeypadChange={handleKeypadChange}
+              onPercentagePress={handlePercentagePress}
+              onMaxPress={handleMaxPress}
+              onDonePress={handleDonePress}
+              onOrderTypeToggle={handleTradeSheetOrderTypeToggle}
+              onLimitPricePress={handleTradeSheetLimitPricePress}
+              onLimitPriceKeypadChange={handleTradeSheetLimitPriceChange}
+              onLimitPricePresetPress={handleTradeSheetLimitPricePreset}
+              onLimitPriceDonePress={handleTradeSheetLimitPriceDone}
+              onPayWithPress={handlePayWithPress}
+              closesSheetOnSubmit={isAddFundsMode}
+              onSubmit={
+                isAddFundsMode ? handleAddFundsPress : () => handlePlaceOrder()
+              }
             />
-          )}
-
-          <KeyValueRow
-            variant={KeyValueRowVariant.Summary}
-            keyLabel={strings('perps.order.fees')}
-            keyEndButtonIconProps={{
-              iconName: IconName.Info,
-              onPress: () => handleTooltipPress('fees'),
-              testID: PerpsOrderViewSelectorsIDs.FEES_INFO_ICON,
-            }}
-            value={
-              isFeesLoading ? (
-                <Skeleton height={16} width={60} />
-              ) : (
-                <PerpsFeesDisplay
-                  feeDiscountPercentage={rewardsState.feeDiscountPercentage}
-                  feeDiscountKind={rewardsState.feeDiscountKind}
-                  fee={hasValidAmount ? feesToDisplay : undefined}
-                  originalFee={
-                    hasValidAmount ? undiscountedFeesToDisplay : undefined
-                  }
-                  placeholder={PERPS_CONSTANTS.FallbackDataDisplay}
-                  testID={PerpsOrderViewSelectorsIDs.FEES_VALUE}
-                  feeDisplayMode={feeDisplayMode}
-                  takerFeeRate={
-                    hasValidAmount ? feeResults.takerFeeRate : undefined
-                  }
-                  makerFeeRate={
-                    hasValidAmount ? feeResults.makerFeeRate : undefined
-                  }
-                />
-              )
-            }
-          />
-
-          {/* Rewards Points Estimation */}
-          {rewardsState.shouldShowRewardsRow &&
-            rewardsState.estimatedPoints !== undefined &&
-            (rewardsState.accountOptedIn ||
-              (rewardsState.accountOptedIn === false &&
-                rewardsState.account !== undefined)) && (
-              <View style={styles.infoRow}>
-                <View style={styles.detailLeft}>
-                  <Text
-                    variant={TextVariant.BodySm}
-                    color={TextColor.TextAlternative}
-                  >
-                    {strings('perps.estimated_points')}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => handleTooltipPress('points')}
-                    style={styles.infoIcon}
-                  >
-                    <Icon
-                      name={IconName.Info}
-                      size={IconSize.Sm}
-                      color={IconColor.IconAlternative}
-                    />
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.pointsRightContainer}>
-                  {rewardsState.accountOptedIn ? (
-                    <RewardsAnimations
-                      value={rewardsState.estimatedPoints ?? 0}
-                      bonusBips={rewardsState.bonusBips}
-                      shouldShow={rewardsState.shouldShowRewardsRow}
-                      infoOnPress={() =>
-                        openTooltipModal(
-                          strings('perps.points_error'),
-                          strings('perps.points_error_content'),
-                        )
-                      }
-                      state={rewardAnimationState}
-                    />
-                  ) : (
-                    <AddRewardsAccount
-                      account={rewardsState.account ?? undefined}
-                    />
-                  )}
-                </View>
-              </View>
-            )}
-        </View>
-      </ScrollView>
-      {/* Keypad Section - Show when input is focused */}
-      {isInputFocused && (
-        <View
-          style={styles.bottomSection}
-          testID={PerpsOrderViewSelectorsIDs.KEYPAD}
-        >
-          <View style={styles.percentageButtonsContainer}>
-            <Button
-              testID={PerpsOrderViewSelectorsIDs.KEYPAD_25_PCT}
-              variant={ButtonVariant.Secondary}
-              size={ButtonSizeRNDesignSystem.Lg}
-              onPress={() => handlePercentagePress(0.25)}
-              className="h-12 min-w-0 flex-1 rounded-xl"
-            >
-              25%
-            </Button>
-            <Button
-              testID={PerpsOrderViewSelectorsIDs.KEYPAD_50_PCT}
-              variant={ButtonVariant.Secondary}
-              size={ButtonSizeRNDesignSystem.Lg}
-              onPress={() => handlePercentagePress(0.5)}
-              className="h-12 min-w-0 flex-1 rounded-xl"
-            >
-              50%
-            </Button>
-            <Button
-              testID={PerpsOrderViewSelectorsIDs.KEYPAD_MAX}
-              variant={ButtonVariant.Secondary}
-              size={ButtonSizeRNDesignSystem.Lg}
-              onPress={handleMaxPress}
-              className="h-12 min-w-0 flex-1 rounded-xl"
-            >
-              {strings('perps.deposit.max_button')}
-            </Button>
-            <Button
-              testID={PerpsOrderViewSelectorsIDs.KEYPAD_DONE}
-              variant={ButtonVariant.Secondary}
-              size={ButtonSizeRNDesignSystem.Lg}
-              onPress={handleDonePress}
-              className="h-12 min-w-0 flex-1 rounded-xl"
-            >
-              {strings('perps.deposit.done_button')}
-            </Button>
-          </View>
-
-          <Keypad
-            value={orderForm.amount}
-            onChange={handleKeypadChange}
-            currency="USD"
-            decimals={0}
-            style={styles.keypad}
-          />
-        </View>
-      )}
-      {/* OI Cap Warning - Shows when market is at capacity */}
-      {!isInputFocused && isAtOICap && (
-        <Box className="mb-4 px-4">
-          <PerpsOICapWarning symbol={orderForm.asset} variant="banner" />
-        </Box>
-      )}
-      {/* Fixed Place Order Button - Hide when keypad is active or at OI cap */}
-      {!isInputFocused && !isAtOICap && (
-        <View
-          style={styles.fixedBottomContainer}
-          testID={PerpsOrderViewSelectorsIDs.FOOTER}
-        >
-          <PerpsRebateBanner
-            coin={orderForm.asset}
-            direction={orderForm.direction}
-            notionalUsd={orderForm.amount}
-            className="mb-3"
-          />
-          <Box className="-mx-4 mb-3 border-t border-muted" />
-
-          {footerErrors.length > 0 &&
-            !isLoadingMarketData &&
-            currentPrice != null && (
-              <View style={styles.validationContainer}>
-                {footerErrors.map((error) => (
-                  <Text
-                    key={error}
-                    variant={TextVariant.BodySm}
-                    color={TextColor.ErrorDefault}
-                  >
-                    {error}
-                  </Text>
-                ))}
-              </View>
-            )}
-
-          {hasBlockingPayAlerts && !!displayedPayAlertMessage && (
-            <View style={styles.validationContainer}>
-              <Text variant={TextVariant.BodySm} color={TextColor.ErrorDefault}>
-                {displayedPayAlertMessage}
-              </Text>
-            </View>
-          )}
-
-          {/* Service Interruption Banner */}
-          <PerpsServiceInterruptionBanner
-            testID={PerpsOrderViewSelectorsIDs.SERVICE_INTERRUPTION_BANNER}
-          />
-
-          <PerpsDirectionButton
-            direction={orderForm.direction}
-            onPress={() => handlePlaceOrder()}
-            isFullWidth
-            size={ButtonBaseSize.Lg}
-            isDisabled={isOrderSubmissionBlocked}
-            isLoading={isPlacingOrder}
-            testID={PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON}
-          >
-            {placeOrderLabel}
-          </PerpsDirectionButton>
-        </View>
-      )}
-      {/* Child sheets mount only while open: closed, they still ran their
-          mount and reset effects inside the open frame. */}
-      {/* Leverage Selector */}
-      {isLeverageVisible && (
-        <PerpsLeverageBottomSheet
-          providerId={orderVenueId}
-          isVisible={isLeverageVisible}
-          onClose={() => setIsLeverageVisible(false)}
-          onConfirm={(leverage, inputMethod) => {
-            setLeverage(leverage);
-
-            // Resolve the amount to clamp against: flush a possibly-stuck live
-            // drag value forward (matching handleSliderDragCancel and the
-            // place-order guard above) instead of discarding it back to the
-            // stale, pre-drag orderForm.amount — a plain setIsDraggingSlider(false)
-            // here would silently drop whatever the user last dragged to.
-            const effectiveAmount = isDraggingSlider
-              ? liveDragAmount
-              : orderForm.amount;
-
-            // Check if current amount exceeds new maximum value and adjust if needed
-            const currentAmount = parseFloat(effectiveAmount || '0');
-            const newMaxAmount = spendableBalance * leverage;
-            if (!isAvailableToTradeLoading && currentAmount > newMaxAmount) {
-              commitAmount(Math.floor(newMaxAmount).toString());
-            } else if (isDraggingSlider) {
-              commitAmount(effectiveAmount);
-            }
-
-            setIsLeverageVisible(false);
-
-            // Track leverage change (consolidated here to avoid duplicate tracking)
-            const eventProperties: Record<string, string | number> = {
-              [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
-              [PERPS_EVENT_PROPERTY.DIRECTION]:
-                orderForm.direction === 'long'
-                  ? PERPS_EVENT_VALUE.DIRECTION.LONG
-                  : PERPS_EVENT_VALUE.DIRECTION.SHORT,
-              [PERPS_EVENT_PROPERTY.LEVERAGE_USED]: leverage,
-              [PERPS_ANALYTICS_PREVIOUS_LEVERAGE]: orderForm.leverage,
-            };
-
-            // Add input method if provided
-            if (inputMethod) {
-              eventProperties[PERPS_EVENT_PROPERTY.INPUT_METHOD] =
-                inputMethod === 'slider'
-                  ? PERPS_EVENT_VALUE.INPUT_METHOD.SLIDER
-                  : PERPS_EVENT_VALUE.INPUT_METHOD.PRESET;
-            }
-
-            track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-              ...eventProperties,
-              [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-                PERPS_EVENT_VALUE.INTERACTION_TYPE.LEVERAGE_CHANGED,
-              [PERPS_EVENT_PROPERTY.SETTING_TYPE]:
-                PERPS_EVENT_VALUE.SETTING_TYPE.LEVERAGE,
-            });
-          }}
-          leverage={orderForm.leverage}
-          minLeverage={1}
-          maxLeverage={maxLeverage || PERPS_CONSTANTS.DefaultMaxLeverage}
-          currentPrice={assetData.price}
-          direction={orderForm.direction}
-          asset={orderForm.asset}
-          limitPrice={orderForm.limitPrice}
-          orderType={orderForm.type}
-        />
-      )}
-      {/* Limit Price Bottom Sheet */}
-      {isLimitPriceVisible && (
-        <PerpsLimitPriceBottomSheet
-          providerId={orderVenueId}
-          isVisible={isLimitPriceVisible}
-          onClose={() => {
-            setIsLimitPriceVisible(false);
-            // If user dismisses without entering a price, revert order type to market (parity with close position view)
-            if (orderForm.type === 'limit' && !orderForm.limitPrice) {
-              setOrderType('market');
-              // Use existing toast option used in close position view for consistency
-              // Path: PerpsToastOptions.positionManagement.closePosition.limitClose.partial.switchToMarketOrderMissingLimitPrice
-              const revertToast =
-                PerpsToastOptions.positionManagement.closePosition.limitClose
-                  .partial.switchToMarketOrderMissingLimitPrice;
-              showToast(revertToast);
-            }
-          }}
-          onConfirm={(limitPrice) => {
-            setLimitPrice(limitPrice);
-            setIsLimitPriceVisible(false);
-          }}
-          asset={orderForm.asset}
-          limitPrice={orderForm.limitPrice}
-          currentPrice={assetData.price}
-          direction={orderForm.direction}
-        />
-      )}
-      {/* Order Type Bottom Sheet */}
-      {isOrderTypeVisible && (
-        <PerpsOrderTypeBottomSheet
-          isVisible={isOrderTypeVisible}
-          onClose={() => setIsOrderTypeVisible(false)}
-          onSelect={(type) => {
-            setOrderType(type);
-            // Clear limit price when switching to market order
-            if (type === 'market') {
-              setLimitPrice(undefined);
-            } else if (type === 'limit' && !orderForm.limitPrice) {
-              // Flag to open limit price modal after this modal closes
-              setShouldOpenLimitPrice(true);
-            }
-            setIsOrderTypeVisible(false);
-          }}
-          currentOrderType={orderForm.type}
-          asset={orderForm.asset}
-          direction={orderForm.direction}
-        />
-      )}
-      {/* Slippage Config Bottom Sheet */}
-      {isSlippageVisible && (
-        <PerpsSlippageBottomSheet
-          isVisible={isSlippageVisible}
-          currentValueBps={maxSlippageBps}
-          onClose={() => setIsSlippageVisible(false)}
-          onSave={handleSlippageSave}
-        />
-      )}
-
-      {selectedTooltip && (
-        <PerpsBottomSheetTooltip
-          isVisible
-          onClose={handleTooltipClose}
-          contentKey={selectedTooltip}
-          testID={PerpsOrderViewSelectorsIDs.BOTTOM_SHEET_TOOLTIP}
-          key={selectedTooltip}
-          buttonLocation={PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_ASSET_SCREEN}
-          data={
-            selectedTooltip === 'fees'
-              ? {
-                  metamaskFeeRate: feeResults.metamaskFeeRate,
-                  protocolFeeRate: feeResults.protocolFeeRate,
-                  originalMetamaskFeeRate: feeResults.originalMetamaskFeeRate,
-                  feeDiscountPercentage: feeResults.feeDiscountPercentage,
-                  feeDiscountKind: feeResults.feeDiscountKind,
-                  ...(hasCustomTokenSelected &&
-                    depositFeeUsd > 0 && {
-                      bridgeFeeFormatted: formatPerpsFiat(depositFeeUsd, {
-                        ranges: PRICE_RANGES_MINIMAL_VIEW,
-                      }),
-                    }),
-                }
-              : undefined
-          }
-        />
-      )}
-    </SafeAreaView>
+          ),
+          leverage: (
+            <PerpsTradeLeverageScreen
+              providerId={orderVenueId}
+              onConfirm={handleLeverageConfirm}
+              leverage={orderForm.leverage}
+              minLeverage={1}
+              maxLeverage={maxLeverage ?? defaultMaxLeverage ?? 40}
+              currentPrice={assetData.price}
+              direction={orderForm.direction}
+              asset={orderForm.asset}
+              limitPrice={orderForm.limitPrice}
+              orderType={orderForm.type}
+            />
+          ),
+          tpsl: (
+            <PerpsTradeTPSLScreen
+              asset={orderForm.asset}
+              amount={orderForm.amount}
+              currentPrice={assetData.price}
+              direction={orderForm.direction}
+              initialTakeProfitPrice={orderForm.takeProfitPrice}
+              initialStopLossPrice={orderForm.stopLossPrice}
+              leverage={orderForm.leverage}
+              limitPrice={orderForm.limitPrice}
+              liquidationPrice={liquidationPriceForTpSl || undefined}
+              orderType={tradeSheetOrderType}
+              szDecimals={szDecimals ?? undefined}
+              onSave={handleTradeTPSLSave}
+            />
+          ),
+          payWith: (
+            <PerpsTradePayWithScreen
+              onDismiss={handleTradeSheetPayWithDismiss}
+            />
+          ),
+          marginInfo: <PerpsTradeInfoScreen contentKey="margin" />,
+          liquidationInfo: (
+            <PerpsTradeInfoScreen contentKey={liquidationInfoContentKey} />
+          ),
+        }}
+      />
+    </>
   );
 };
 
@@ -3863,10 +2997,12 @@ const PerpsOrderViewForm: React.FC<{ openStartTime?: number }> = ({
   openStartTime,
 }) => {
   const route = useRoute<RouteProp<{ params: OrderRouteParams }, 'params'>>();
-  const orderProvider = useSelector(selectPerpsOrderProvider);
+  const orderVenueId = useOrderVenueId();
   const { payToken } = useTransactionPayToken();
   const { balanceUsd: payTokenBalanceUsd } = usePayTokenOrMoneyAccountBalance();
-  const hasCustomTokenSelected = !useIsPerpsBalanceSelected();
+  const isPayTokenPerpsBalance = useIsPerpsBalanceSelected();
+  const hasCustomTokenSelected =
+    !isPayTokenPerpsBalance && !isVenueBalanceFunded(orderVenueId);
 
   // Get navigation params to pass to context provider
   const {
@@ -3878,7 +3014,6 @@ const PerpsOrderViewForm: React.FC<{ openStartTime?: number }> = ({
     hideTPSL = false,
     defaultSzDecimals,
     defaultMaxLeverage,
-    useBottomSheet = false,
   } = route.params || {};
 
   // `payToken.balanceUsd` is a one-time controller snapshot taken when the
@@ -3898,12 +3033,7 @@ const PerpsOrderViewForm: React.FC<{ openStartTime?: number }> = ({
     <PerpsOrderProvider
       // Match the venue the rest of the order view uses; an existing
       // position's venue still wins over the routing default.
-      providerId={
-        route.params?.providerId ??
-        existingPosition?.providerId ??
-        orderProvider ??
-        undefined
-      }
+      providerId={orderVenueId}
       initialAsset={asset}
       initialDirection={direction}
       initialAmount={paramAmount}
@@ -3916,7 +3046,6 @@ const PerpsOrderViewForm: React.FC<{ openStartTime?: number }> = ({
         hideTPSL={hideTPSL}
         defaultSzDecimals={defaultSzDecimals}
         defaultMaxLeverage={defaultMaxLeverage}
-        useBottomSheet={useBottomSheet}
         openStartTime={openStartTime}
       />
     </PerpsOrderProvider>
@@ -3933,17 +3062,18 @@ const PerpsOrderSheet: React.FC = () => {
   const [openStartTime] = useState(getPerformanceTimestamp);
   const [isFormMounted, setIsFormMounted] = useState(false);
   const navigation = useNavigation();
-  const route = useRoute<RouteProp<{ params: OrderRouteParams }, 'params'>>();
-  const fromTokenDetails = route.params?.fromTokenDetails ?? false;
   const { onReject } = useConfirmReject();
+  const isVenueBalanceOrder = isVenueBalanceFunded(useOrderVenueId());
   const onRejectRef = useRef(onReject);
+  const isVenueBalanceOrderRef = useRef(isVenueBalanceOrder);
   const isFormMountedRef = useRef(false);
   const formFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     onRejectRef.current = onReject;
     isFormMountedRef.current = isFormMounted;
-  }, [isFormMounted, onReject]);
+    isVenueBalanceOrderRef.current = isVenueBalanceOrder;
+  }, [isFormMounted, onReject, isVenueBalanceOrder]);
 
   // The form rejects the pending order approval when it unmounts. Leaving
   // before it mounted must still reject it.
@@ -3954,9 +3084,12 @@ const PerpsOrderSheet: React.FC = () => {
       }
       if (!isFormMountedRef.current) {
         failPerpsTradeSheetInteractiveTrace('dismissed_before_interactive');
-        onRejectRef
-          .current(undefined, true)
-          .catch(logRejection('rejectConfirmationBeforeFormMount'));
+        // A venue-balance order owns no approval; rejecting would hit another.
+        if (!isVenueBalanceOrderRef.current) {
+          onRejectRef
+            .current(undefined, true)
+            .catch(logRejection('rejectConfirmationBeforeFormMount'));
+        }
       }
     },
     [],
@@ -3974,15 +3107,8 @@ const PerpsOrderSheet: React.FC = () => {
   }, []);
 
   const handleCloseBeforeForm = useCallback(() => {
-    if (fromTokenDetails) {
-      const parentNavigation = navigation.getParent();
-      if (parentNavigation?.canGoBack()) {
-        parentNavigation.goBack();
-        return;
-      }
-    }
     navigation.goBack();
-  }, [fromTokenDetails, navigation]);
+  }, [navigation]);
 
   return (
     <PerpsTradeSheetFrame onCloseBeforeContent={handleCloseBeforeForm}>
@@ -3995,12 +3121,6 @@ const PerpsOrderSheet: React.FC = () => {
   );
 };
 
-const PerpsOrderView: React.FC = () => {
-  const route = useRoute<RouteProp<{ params: OrderRouteParams }, 'params'>>();
-  if (route.params?.useBottomSheet) {
-    return <PerpsOrderSheet />;
-  }
-  return <PerpsOrderViewForm />;
-};
+const PerpsOrderView: React.FC = () => <PerpsOrderSheet />;
 
 export default PerpsOrderView;

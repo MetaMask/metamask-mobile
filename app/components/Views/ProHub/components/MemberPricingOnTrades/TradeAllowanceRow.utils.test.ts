@@ -6,6 +6,7 @@ import {
   formatUsedValue,
   getShownUsed,
   getUsed,
+  toProgressPercent,
 } from './TradeAllowanceRow.utils';
 import { countItem, currencyItem } from './TradeAllowanceRow.testUtils';
 
@@ -101,5 +102,26 @@ describe('calculateProgressPercent', () => {
 
   it('stops at 99 just under the allowance', () => {
     expect(calculateProgressPercent(currencyItem({ used: 499.9 }))).toBe(99);
+  });
+});
+
+describe('toProgressPercent', () => {
+  it('gives the same bar for the same used and allowance on any screen', () => {
+    expect(toProgressPercent(1, 1000)).toBe(
+      calculateProgressPercent(currencyItem({ used: 1 })),
+    );
+    expect(toProgressPercent(499.99, 500)).toBe(
+      calculateProgressPercent(currencyItem({ used: 499.99 })),
+    );
+  });
+
+  it('shows at least 1% when some is used, and stops at 99% below the allowance', () => {
+    expect(toProgressPercent(1, 1000)).toBe(1);
+    expect(toProgressPercent(499.99, 500)).toBe(99);
+  });
+
+  it('returns 0 for no allowance and 100 when used reaches the allowance', () => {
+    expect(toProgressPercent(10, 0)).toBe(0);
+    expect(toProgressPercent(500, 500)).toBe(100);
   });
 });

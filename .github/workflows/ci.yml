@@ -469,7 +469,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: yarn
+          package-manager-cache: false
       - name: Install Yarn dependencies with retry
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
         with:
@@ -1097,6 +1097,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      pages: write
     uses: ./.github/workflows/deploy-platform-api-docs.yml
 
   # Warms the Namespace cache volume before test shards run. On non-Namespace

@@ -54,9 +54,8 @@ export interface PerpsCloseTotalsProps {
 }
 
 /**
- * Receive and P&L rows for the close sheet. Deliberately shorter than
- * `PerpsCloseSummary`, which the full-screen close flow uses: the sheet drops
- * the fees and rewards rows, and shows margin only when `showMargin` is set.
+ * Receive and P&L rows for the close sheet. Shows margin only when
+ * `showMargin` is set.
  */
 const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
   pnl,

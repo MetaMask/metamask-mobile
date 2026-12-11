@@ -94,18 +94,62 @@ function isBenefitsPlanListLoading(
 }
 
 /**
+ * Subtitle for the plan sheet. Shows the trial duration when the selected plan
+ * offers a trial; otherwise falls back to the no-commitment copy.
+ *
+ * @param isPlansLoading - True while plan cards are still hidden.
+ * @param trialDays - Free-trial length in days for the selected plan, if any.
+ * @returns The localized sheet subtitle.
+ */
+function getSheetSubtitle(
+  isPlansLoading: boolean,
+  trialDays: number | undefined,
+): string {
+  if (!isPlansLoading && trialDays !== undefined) {
+    return strings('pro_subscription.plan_sheet.subtitle_trial', {
+      days: String(trialDays),
+    });
+  }
+  return strings('pro_subscription.plan_sheet.subtitle');
+}
+
+/**
  * Label for the plan sheet button. Loading copy is shown until the trial
  * check finishes.
  *
  * @param isPlansLoading - True while plan cards are still hidden.
+ * @param trialDays - Free-trial length in days for the selected plan, if any.
  * @returns The localized button label.
  */
-function getContinueLabel(isPlansLoading: boolean): string {
-  return strings(
-    isPlansLoading
-      ? 'pro_subscription.pricing.loading'
-      : 'pro_subscription.plan_sheet.continue',
-  );
+function getContinueLabel(
+  isPlansLoading: boolean,
+  trialDays: number | undefined,
+): string {
+  if (isPlansLoading) {
+    return strings('pro_subscription.pricing.loading');
+  }
+  if (trialDays !== undefined) {
+    return strings('pro_subscription.plan_sheet.cta_trial', {
+      days: String(trialDays),
+    });
+  }
+  return strings('pro_subscription.plan_sheet.continue');
+}
+
+/**
+ * Label for the splash CTA. Shows the trial length when the user can start a
+ * trial on the default plan; otherwise shows the join copy.
+ *
+ * @param trialDays - Free-trial length in days for the splash plan, if any.
+ * @returns The localized button label.
+ */
+function getSplashCtaLabel(trialDays: number | undefined): string {
+  if (trialDays !== undefined) {
+    return strings('pro_subscription.plan_sheet.cta_trial', {
+      days: String(trialDays),
+    });
+  }
+  return strings('pro_subscription.join_orange');
 }
 
 /**
@@ -172,9 +216,11 @@ const Benefits = ({
     [plusPricing, isEligibleForTrial],
   );
 
-  const selectedPlanOffersTrial = visiblePlans.some(
-    ({ plan, copy }) => plan.id === resolvedPlan && Boolean(copy.trialLabel),
-  );
+  const selectedPlanTrialDays = visiblePlans.find(
+    ({ plan }) => plan.id === resolvedPlan,
+  )?.copy.trialDays;
+
+  const selectedPlanOffersTrial = selectedPlanTrialDays !== undefined;
 
   const isPlansLoading = isBenefitsPlanListLoading(
     isLoading,
@@ -184,6 +230,7 @@ const Benefits = ({
   );
   const canSelectPlans =
     !isPlansLoading && !hasError && isPricingReady && visiblePlans.length > 0;
+  const sheetTrialDays = canSelectPlans ? selectedPlanTrialDays : undefined;
   const isContinueDisabled = !canSelectPlans || isSubmitting;
 
   const handleJoinPress = useCallback(() => {
@@ -193,6 +240,13 @@ const Benefits = ({
   const handlePlanSheetClose = useCallback(() => {
     setIsPlanSheetOpen(false);
   }, []);
+
+  const handleClosePress = useCallback(() => {
+    if (isPlanSheetOpen || isSubmitting) {
+      return;
+    }
+    onClose();
+  }, [isPlanSheetOpen, isSubmitting, onClose]);
 
   const handleContinuePress = useCallback(async () => {
     if (isContinueDisabled) {
@@ -334,20 +388,21 @@ const Benefits = ({
           testID={BenefitsTestIds.CTA_BUTTON}
           isFullWidth
         >
-          {strings('pro_subscription.join_orange')}
+          {getSplashCtaLabel(sheetTrialDays)}
         </Button>
       </Box>
 
       <View
-        style={tw.style('absolute right-4 z-10', {
+        style={tw.style('absolute right-4', {
           top: insets.top + CLOSE_BUTTON_TOP_OFFSET,
         })}
+        pointerEvents={isPlanSheetOpen ? 'none' : 'auto'}
       >
         <ButtonIconGlass
           isCapsule
           iconName={IconName.Close}
           size={ButtonIconSize.Md}
-          onPress={onClose}
+          onPress={handleClosePress}
           accessibilityLabel={strings('pro_subscription.splash.close')}
           testID={BenefitsTestIds.CLOSE_BUTTON}
         />
@@ -364,7 +419,8 @@ const Benefits = ({
           canSelectPlans={canSelectPlans}
           isSubmitting={isSubmitting}
           isContinueDisabled={isContinueDisabled}
-          continueLabel={getContinueLabel(isPlansLoading)}
+          subtitle={getSheetSubtitle(isPlansLoading, sheetTrialDays)}
+          continueLabel={getContinueLabel(isPlansLoading, sheetTrialDays)}
           errorMessage={errorMessage}
           enableTestClocks={enableTestClocks}
           onEnableTestClocksChange={setEnableTestClocks}

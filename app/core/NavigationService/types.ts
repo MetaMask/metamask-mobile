@@ -23,8 +23,6 @@ import type { LedgerTransactionModalParams } from '../../components/UI/LedgerMod
 // MFA params
 import type { MfaMethodDetailsParams } from '../../components/Views/Mfa/MfaMethodDetails/MfaMethodDetails';
 
-// Browser params
-import type { BrowserParams } from '../../components/Views/Browser/Browser.types';
 import type { ActivityDetailsParams } from '../../components/Views/ActivityDetails/ActivityDetails.types';
 import type {
   ConfirmationParams,
@@ -40,7 +38,6 @@ import type {
   SocialLeaderboardTabParams,
   SettingsStackParamList,
   SetPasswordFlowParamList,
-  WalletTabStackParamList,
   WebviewStackParamList,
 } from '../../components/Nav/Main/types/navigation';
 import type { Collectible } from '../../components/UI/CollectibleMedia/CollectibleMedia.types';
@@ -502,9 +499,7 @@ export interface SocialV1ProfileViewParams {
 export type RootStackParamList = {
   // Top-level routes
   ReviewModal: undefined;
-  WalletView: undefined;
   BrowserTabHome: HomeTabsParamList['BrowserTabHome'];
-  BrowserView: BrowserParams | undefined;
   AddBookmarkView: AddBookmarkParams;
   SettingsView: NavigatorScreenParams<SettingsStackParamList> | undefined;
   AccountHubView: undefined;
@@ -890,9 +885,6 @@ export type RootStackParamList = {
 
   // Wallet routes
   WalletTabHome: HomeTabsParamList['WalletTabHome'];
-  WalletTabStackFlow:
-    | NavigatorScreenParams<WalletTabStackParamList>
-    | undefined;
   WalletConnectSessionsView: undefined;
   DeFiFullView: NavigationAnalyticsRouteParams | undefined;
   NftFullView: undefined;
@@ -1008,7 +1000,6 @@ export type RootStackParamList = {
   PerpsTPSL: PerpsNavigationParamList['PerpsTPSL'];
   PerpsAdjustMargin: PerpsNavigationParamList['PerpsAdjustMargin'];
   PerpsSelectModifyAction: PerpsNavigationParamList['PerpsSelectModifyAction'];
-  PerpsSelectAdjustMarginAction: PerpsNavigationParamList['PerpsSelectAdjustMarginAction'];
   PerpsSelectOrderType: PerpsNavigationParamList['PerpsSelectOrderType'];
   PerpsOrderDetailsView: PerpsNavigationParamList['PerpsOrderDetails'];
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];
@@ -1053,12 +1044,6 @@ export type RootStackParamList = {
          * OS denied permission. Shows a one-shot, auto-dismissing nudge banner
          * on the leaderboard with a CTA to open device settings. */
         showNotificationsBanner?: boolean;
-        /** Tab the Follow Trading surface should open on. Set by the homepage
-         * Top Traders entry points from the TSA-1042 landing A/B test; absent
-         * for every other entry point, which keeps the leaderboard landing. */
-        landingTab?: 'leaderboard' | 'feed';
-        /** Audience preselected on the Feed tab when `landingTab` is `feed`. */
-        landingFeedAudience?: 'all' | 'following';
       }
     | undefined;
   /**
@@ -1076,6 +1061,7 @@ export type RootStackParamList = {
       }
     | undefined;
   SocialPostComposerView: SocialPostComposerViewParams | undefined;
+  SocialPostPage: { commentId: string; traderId?: string };
   SocialPostDecisionView: SocialPostDecisionViewParams;
   SocialPostAppealView: SocialPostAppealViewParams;
   SocialProfileOnboardingView:
@@ -1087,8 +1073,23 @@ export type RootStackParamList = {
          * as `onboarding_trigger` and never changes the flow.
          */
         trigger?: SocialOnboardingTrigger;
+        /**
+         * Set when the contextual gate sheet (TSA-1925, Variant B) sent the
+         * user here. `path` is the choice made on the sheet: onboarding opens
+         * on the username step, or starts X sign-in straight away. Going back
+         * from X returns to the sheet.
+         */
+        entry?: 'gate_sheet';
+        path?: 'manual' | 'x';
+        /** The trader the tapped action targets, to reopen the sheet. */
+        targetUsername?: string;
       }
     | undefined;
+  SocialProfileGateSheet: {
+    trigger: SocialOnboardingTrigger;
+    /** Handle without the `@`. Worded generically when absent. */
+    targetUsername?: string;
+  };
   MyProfileView: SocialV1ProfileViewParams | undefined;
   SocialV1ProfileView: SocialV1ProfileViewParams | undefined;
   FollowConnectionsView: {
@@ -1152,6 +1153,14 @@ export type RootStackParamList = {
     | NavigatorScreenParams<MoneyModalsNavigationParamList>
     | undefined;
   ProHubCancelMembership: undefined;
+  ProHubMembershipValue: undefined;
+  ProHubMoneyEarnings: undefined;
+  ProHubCardEarnings: undefined;
+  ProHubSwapsEarnings: undefined;
+  ProHubPredictEarnings: undefined;
+  ProHubPerpsEarnings: undefined;
+  ProHubPrioritySupport: undefined;
+  ProHubTransactionProtection: undefined;
 
   // Notification routes
   NotificationsView: undefined;

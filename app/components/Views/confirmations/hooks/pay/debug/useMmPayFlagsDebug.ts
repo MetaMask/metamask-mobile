@@ -3,7 +3,6 @@ import { TransactionType } from '@metamask/transaction-controller';
 
 import type { RootState } from '../../../../../../reducers';
 import {
-  selectDepositLimits,
   selectMetaMaskPayFiatFlags,
   selectMetaMaskPayFlags,
   selectMetaMaskPayHardwareFlags,
@@ -22,7 +21,6 @@ export function useMmPayFlagsDebug(transactionType?: TransactionType) {
   const metaMaskPayFiatFlags = useSelector(selectMetaMaskPayFiatFlags);
   const metaMaskPayHardwareFlags = useSelector(selectMetaMaskPayHardwareFlags);
   const relayFixedSpread = useSelector(selectRelayFixedSpread);
-  const depositLimits = useSelector(selectDepositLimits);
   const prefilledAmountConfig = useSelector((state: RootState) =>
     selectPrefilledAmountConfig(state, transactionType),
   );
@@ -34,7 +32,6 @@ export function useMmPayFlagsDebug(transactionType?: TransactionType) {
     metaMaskPayFiatFlags,
     metaMaskPayHardwareFlags,
     relayFixedSpread,
-    depositLimits,
     prefilledAmountConfig,
   };
 }

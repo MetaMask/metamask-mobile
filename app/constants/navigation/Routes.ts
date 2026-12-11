@@ -1,8 +1,10 @@
 const Routes = {
   MAIN_FLOW: 'Main',
   HOME_TABS: 'Home',
+  // Tab and analytics identity for Wallet home.
   WALLET_VIEW: 'WalletView',
   BROWSER_TAB_HOME: 'BrowserTabHome',
+  // Tab and analytics identity for Browser home.
   BROWSER_VIEW: 'BrowserView',
   ACCOUNTS_MENU_VIEW: 'AccountsMenuView',
   ACCOUNT_HUB_VIEW: 'AccountHubView',
@@ -335,7 +337,6 @@ const Routes = {
   },
   WALLET: {
     HOME: 'WalletTabHome',
-    TAB_STACK_FLOW: 'WalletTabStackFlow',
     WALLET_CONNECT_SESSIONS_VIEW: 'WalletConnectSessionsView',
     NFTS_FULL_VIEW: 'NftFullView',
     TOKENS_FULL_VIEW: 'TokensFullView',
@@ -430,7 +431,6 @@ const Routes = {
     TPSL: 'PerpsTPSL',
     ADJUST_MARGIN: 'PerpsAdjustMargin',
     SELECT_MODIFY_ACTION: 'PerpsSelectModifyAction',
-    SELECT_ADJUST_MARGIN_ACTION: 'PerpsSelectAdjustMarginAction',
     SELECT_ORDER_TYPE: 'PerpsSelectOrderType',
     ORDER_DETAILS: 'PerpsOrderDetailsView',
     PNL_HERO_CARD: 'PerpsPnlHeroCard',
@@ -479,9 +479,11 @@ const Routes = {
     POSITION_SHEET: 'SocialPositionDetailsSheet',
     V1: 'SocialV1View',
     POST_COMPOSER: 'SocialPostComposerView',
+    POST_PAGE: 'SocialPostPage',
     POST_DECISION: 'SocialPostDecisionView',
     POST_APPEAL: 'SocialPostAppealView',
     PROFILE_ONBOARDING: 'SocialProfileOnboardingView',
+    PROFILE_GATE_SHEET: 'SocialProfileGateSheet',
     TRADING_SIGNALS_SETUP: 'TradingSignalsSetupBottomSheet',
     TRADER_PREVIEW_SHEET: 'SocialTraderPreviewSheet',
     CHART_MARKERS_SHEET: 'SocialChartMarkersSheet',
@@ -722,6 +724,22 @@ const Routes = {
     EARNED: 'ProHubEarned',
     /** Cancel membership screen — cancellation survey and confirmation. */
     CANCEL_MEMBERSHIP: 'ProHubCancelMembership',
+    /** Lifetime membership value — total earned across all benefits. */
+    MEMBERSHIP_VALUE: 'ProHubMembershipValue',
+    /** Earnings from the Money balance. */
+    MONEY_EARNINGS: 'ProHubMoneyEarnings',
+    /** Earnings from Card cashback. */
+    CARD_EARNINGS: 'ProHubCardEarnings',
+    /** Member pricing savings on Swaps. */
+    SWAPS_EARNINGS: 'ProHubSwapsEarnings',
+    /** Member pricing savings on Predict. */
+    PREDICT_EARNINGS: 'ProHubPredictEarnings',
+    /** Member pricing savings on Perps. */
+    PERPS_EARNINGS: 'ProHubPerpsEarnings',
+    /** Priority support benefit details. */
+    PRIORITY_SUPPORT: 'ProHubPrioritySupport',
+    /** Transaction protection benefit details. */
+    TRANSACTION_PROTECTION: 'ProHubTransactionProtection',
     /**
      * Money sheets opened over Pro Hub. It holds the same gateway as the Money
      * route in the main navigator, but at the root, so the hub stays below.

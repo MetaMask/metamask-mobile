@@ -205,6 +205,9 @@ describe('DeeplinkManager', () => {
         source: 'parse',
         appStartType: 'cold',
       });
+      expect(mockParseDeeplink).toHaveBeenCalledWith(
+        expect.objectContaining({ isColdStart: true }),
+      );
     });
 
     it('does not cancel the trace directly — parseDeeplink owns the cancel in execute mode', async () => {
@@ -846,6 +849,21 @@ describe('rewriteBranchUri', () => {
         $deeplink_path: '/social/profile?traderId=replaced',
       }),
     ).toBe('https://link.metamask.io/social/profile?traderId=kept');
+  });
+
+  it('restores a shared post comment and author from the Branch short link', () => {
+    const commentId = 'c0dd845a-d225-4c72-80a3-453c7fce9cbe';
+    const path = `social/post/${commentId}?traderId=trader-1`;
+
+    const result = rewriteBranchUri(
+      'https://metamask-alternate.app.link/AbCdEf',
+      {
+        '+clicked_branch_link': true,
+        $deeplink_path: path,
+      },
+    );
+
+    expect(result).toBe(`https://link.metamask.io/${path}`);
   });
 
   it('decodes an encoded id on $deeplink_path once', () => {

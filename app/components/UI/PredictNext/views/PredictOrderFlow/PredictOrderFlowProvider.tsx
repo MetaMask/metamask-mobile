@@ -27,6 +27,7 @@ import { formatThresholdLine } from '../../events/shared/formatting';
 import { PredictError, PredictErrorCode } from '../../errors';
 import { usePredictNextDepositAvailable } from '../../funding';
 import { PredictNextRoutes } from '../../navigation/routes';
+import { usePredictDepositLauncher } from '../PredictDeposit';
 import type {
   PredictEvent,
   PredictMarket,
@@ -276,20 +277,30 @@ const SupportedOrderFlowSheet = ({
   const navigation = useNavigation<AppNavigationProp>();
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);
   const isWholeVenueBlocked = isVenueBlocked(restriction);
+  const openDepositScreen = useCallback(
+    () =>
+      navigation.navigate(Routes.PREDICT.ROOT, {
+        screen: PredictNextRoutes.DEPOSIT,
+        params: {
+          venueId: intent.venueId,
+          sourceSurface: 'order_insufficient_balance',
+          payFallback: true,
+        },
+      }),
+    [intent.venueId, navigation],
+  );
+  const launchDeposit = usePredictDepositLauncher(intent.venueId, {
+    openDepositScreen,
+    stack: Routes.PREDICT.ROOT,
+  });
   const openDeposit = useCallback(() => {
     if (isWholeVenueBlocked) {
       setAdmission({ status: 'regionBlocked', attemptedAction: 'deposit' });
       return;
     }
     onClose();
-    navigation.navigate(Routes.PREDICT.ROOT, {
-      screen: PredictNextRoutes.DEPOSIT,
-      params: {
-        venueId: intent.venueId,
-        sourceSurface: 'order_insufficient_balance',
-      },
-    });
-  }, [intent.venueId, isWholeVenueBlocked, navigation, onClose]);
+    launchDeposit();
+  }, [isWholeVenueBlocked, launchDeposit, onClose]);
   // A location that turns blocked after the sheet opened (the refresh lands
   // late, or the user travels) stops the Buy at the tap, never mid-Commit.
   const guardCommit = (): boolean => {

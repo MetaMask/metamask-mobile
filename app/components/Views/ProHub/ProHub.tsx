@@ -24,8 +24,10 @@ import { ProHubTestIds } from './ProHub.testIds';
 import {
   ALSO_INCLUDED_ITEMS,
   CARD_SPEND_ALLOWANCE_USD,
-  MOCK_MONEY_UPSELL,
   MOCK_PRO_HUB_STATS,
+  TRADE_ALLOWANCE_ROUTES,
+  type ProHubDetailRoute,
+  type TradeAllowanceId,
 } from './ProHub.constants';
 import AlsoIncludedRow from './components/AlsoIncludedRow';
 import MembershipBanner from './components/MembershipBanner';
@@ -40,12 +42,14 @@ import {
   formatSignedEarnings,
   formatUsd,
   formatWholeUsd,
+  getAnnualMembershipPrice,
   hasPositiveEarnings,
 } from './ProHub.utils';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
+import { useProHubTotalEarnings } from './hooks/useProHubTotalEarnings';
 import { useProHubDeviceProfile } from './hooks/useProHubDeviceProfile';
 import { useProHubRefresh } from './hooks/useProHubRefresh';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
@@ -58,11 +62,12 @@ import {
   selectIsMoneyAccountPlusAnnual,
   selectIsMoneyAccountPlusTrialing,
 } from '../../../selectors/subscriptionController';
-import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
+import { selectPrivacyMode } from '../../../selectors/preferencesController';
 import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
-import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
+import { useMoneyDepositTokens } from '../../UI/Money/hooks/useMoneyDepositTokens';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
-import { formatCombinedSinceInceptionInterest } from '../../UI/Money/utils/formatCombinedSinceInceptionInterest';
+import { parseApy } from '../../UI/Money/utils/apy';
+import { useProjectedEarnings } from '../../UI/Money/hooks/useProjectedEarnings';
 import UnlockMoreValue from './components/UnlockMoreValue';
 import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
@@ -113,31 +118,14 @@ const ProHub = () => {
   const hasMembership = useHasProMembership();
   const isTrialing = useSelector(selectIsMoneyAccountPlusTrialing);
   const isAnnual = useSelector(selectIsMoneyAccountPlusAnnual);
+  const privacyMode = useSelector(selectPrivacyMode);
   // Dev builds always show the card section so any account can test it.
   const showUnlockMoreValue = isAnnual || __DEV__;
-  const { sinceInceptionQuery: premiumSinceInceptionQuery } =
-    useMoneyPremiumAccountInterest();
-  const baseSinceInceptionQuery = useMoneyAccountSinceInceptionInterest();
-  const { ratePercentFormatted, ratePercent } = useMoneyPremiumVaultRate();
-  const totalInterest = useMemo(
-    () =>
-      formatCombinedSinceInceptionInterest({
-        premium: {
-          usd: premiumSinceInceptionQuery.data?.interest_earned_usd,
-          failed: premiumSinceInceptionQuery.isError,
-        },
-        base: {
-          usd: baseSinceInceptionQuery.data?.interest_earned_usd,
-          failed: baseSinceInceptionQuery.isError,
-        },
-      }),
-    [
-      baseSinceInceptionQuery.data?.interest_earned_usd,
-      baseSinceInceptionQuery.isError,
-      premiumSinceInceptionQuery.data?.interest_earned_usd,
-      premiumSinceInceptionQuery.isError,
-    ],
-  );
+  const { amount: totalInterest, isLoading: isEarningsLoading } =
+    useProHubTotalEarnings();
+  const { ratePercentFormatted, rate, vaultRateQuery } =
+    useMoneyPremiumVaultRate();
+  const positions = vaultRateQuery.data?.positions;
   const moneyBalanceApy = ratePercentFormatted ?? '—';
   // The balance is undefined while it loads and when the fetch fails. That is
   // not a zero balance, so show the last known balance, or a placeholder.
@@ -145,28 +133,28 @@ const ProHub = () => {
     moneyBalanceFormatted ?? lastKnownTotalFiatFormatted ?? BALANCE_PLACEHOLDER;
   const isMoneyEmpty = tokenTotal !== undefined && !tokenTotal.gt(0);
   const hasMoneyEarnings = hasPositiveEarnings(totalInterest);
-  // The stablecoin amount and the price are mock values. Real users must not
-  // see them, so the upsell and the available line show in dev builds only.
-  const showMockMoneyData = __DEV__;
+  const { tokens: depositTokens } = useMoneyDepositTokens({
+    overrideToUsd: true,
+  });
+  const { totalAssetsFiat } = useProjectedEarnings(depositTokens, undefined);
+  const membershipAnnualPrice = getAnnualMembershipPrice(subscription);
   const moneyUpsell = useMemo(
     () =>
-      showMockMoneyData
-        ? getMoneyUpsell({
-            moneyBalance: tokenTotal?.toNumber(),
-            stablecoinsElsewhere: MOCK_MONEY_UPSELL.stablecoinsElsewhere,
-            apyPercent: ratePercent,
-            membershipAnnualPrice: MOCK_MONEY_UPSELL.membershipAnnualPrice,
-          })
-        : undefined,
-    [ratePercent, showMockMoneyData, tokenTotal],
+      getMoneyUpsell({
+        moneyBalance: tokenTotal?.toNumber(),
+        stablecoinsElsewhere: totalAssetsFiat,
+        apyDecimal: parseApy(rate),
+        positions,
+        membershipAnnualPrice,
+      }),
+    [membershipAnnualPrice, positions, rate, tokenTotal, totalAssetsFiat],
   );
-  const moneyAvailable = showMockMoneyData
-    ? strings('pro_hub.member_pricing.available_currency', {
-        amount: formatUsd(MOCK_MONEY_UPSELL.stablecoinsElsewhere),
-      })
-    : undefined;
-  const isEarningsLoading =
-    premiumSinceInceptionQuery.isLoading || baseSinceInceptionQuery.isLoading;
+  const moneyAvailable =
+    moneyUpsell && totalAssetsFiat > 0
+      ? strings('pro_hub.member_pricing.available_currency', {
+          amount: formatUsd(totalAssetsFiat),
+        })
+      : undefined;
   let moneyStatus: string | undefined;
   let moneyStatusTone: MoneyCardStatusTone = 'success';
   if (hasMoneyEarnings) {
@@ -226,6 +214,33 @@ const ProHub = () => {
     }
     navigation.goBack();
   }, [entry, navigation]);
+
+  const handleOpenDetail = useCallback(
+    (route: ProHubDetailRoute) => {
+      navigation.navigate(route);
+    },
+    [navigation],
+  );
+
+  const handleOpenMembershipValue = useCallback(
+    () => handleOpenDetail(Routes.PRO_HUB.MEMBERSHIP_VALUE),
+    [handleOpenDetail],
+  );
+
+  const handleOpenMoneyEarnings = useCallback(
+    () => handleOpenDetail(Routes.PRO_HUB.MONEY_EARNINGS),
+    [handleOpenDetail],
+  );
+
+  const handleOpenCardEarnings = useCallback(
+    () => handleOpenDetail(Routes.PRO_HUB.CARD_EARNINGS),
+    [handleOpenDetail],
+  );
+
+  const handleOpenTradeAllowance = useCallback(
+    (id: TradeAllowanceId) => handleOpenDetail(TRADE_ALLOWANCE_ROUTES[id]),
+    [handleOpenDetail],
+  );
 
   const handleMoneyUpsellPress = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
@@ -352,9 +367,14 @@ const ProHub = () => {
               onAction={handleMembershipAlertAction}
               isActionBusy={isResuming || isCheckingBalance}
               actionErrorMessage={resumeErrorMessage}
+              rate={ratePercentFormatted}
             />
 
-            <MembershipHero amount={formatSignedEarnings(totalInterest)} />
+            <MembershipHero
+              amount={formatSignedEarnings(totalInterest)}
+              privacyMode={privacyMode}
+              onPress={handleOpenMembershipValue}
+            />
           </Box>
 
           <Box className="mb-7 mt-9">
@@ -396,16 +416,24 @@ const ProHub = () => {
                   isBalanceEmpty={isMoneyEmpty}
                   statusLabel={moneyStatus}
                   statusTone={moneyStatusTone}
+                  onStatusPress={
+                    moneyStatusTone === 'primary'
+                      ? handleMoneyUpsellPress
+                      : undefined
+                  }
                   availableLabel={moneyAvailable}
+                  privacyMode={privacyMode}
                   message={
                     moneyUpsell ? (
                       <MoneyUpsellMessage
                         model={moneyUpsell}
+                        privacyMode={privacyMode}
                         onPress={handleMoneyUpsellPress}
                         testID={ProHubTestIds.MONEY_UPSELL}
                       />
                     ) : undefined
                   }
+                  onPress={handleOpenMoneyEarnings}
                   testID={ProHubTestIds.BENEFIT_ROW('money')}
                 />
                 <BenefitRow
@@ -419,9 +447,10 @@ const ProHub = () => {
                   used={isTrialing ? undefined : cardAvailable}
                   trailing={cardTrailing}
                   trailingTone={isTrialing ? 'alternative' : 'success'}
+                  onPress={handleOpenCardEarnings}
                   testID={ProHubTestIds.BENEFIT_ROW('card')}
                 />
-                <MemberPricingOnTrades />
+                <MemberPricingOnTrades onItemPress={handleOpenTradeAllowance} />
               </Box>
             </Box>
           </Box>
@@ -444,6 +473,7 @@ const ProHub = () => {
                   <AlsoIncludedRow
                     key={item.id}
                     item={item}
+                    onPress={() => handleOpenDetail(item.route)}
                     testID={ProHubTestIds.ALSO_INCLUDED_ROW(item.id)}
                   />
                 ))}

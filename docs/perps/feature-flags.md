@@ -97,18 +97,17 @@ Code: `app/components/UI/Perps/adapters/mobileInfrastructure.ts` `createMobileCl
 
 A/B flags are JSON variant flags read through `useABTest`; the LaunchDarkly key equals the Redux key. Consume each one only through its hook. The events each test tags are in [instrumentation.md](./instrumentation.md#ab-registry).
 
-| Flag key                                  | Hook                                | Control                             | Treatment                                              |
-| ----------------------------------------- | ----------------------------------- | ----------------------------------- | ------------------------------------------------------ |
-| `perpsTAT3938AbtestScreenVsBottomSheet`   | `usePerpsScreenVsBottomSheetAbTest` | Full-page screens                   | Bottom sheets                                          |
-| `perpsTAT4021AbtestPerpsHeaderMarketList` | `usePerpsHeaderEntryNavigation`     | Header opens the last viewed market | Header opens the market list                           |
-| `perpsTAT3793AbtestPerpsHomeExplore`      | `usePerpsHomeExploreAbTest`         | Stacked sections                    | Explore table                                          |
-| `perpsTAT4046AbtestFeeDisplayFormat`      | `usePerpsFeeDisplayAbTest`          | Dollar fee                          | Taker and maker percentage                             |
-| `perpsTAT4267AbtestLiveTrades`            | `usePerpsLiveTradesAbTest`          | Trending first                      | Live trades first                                      |
-| `perpsTAT3597AbtestPerpsSectionPriority`  | `useABTest` in `Homepage`           | Perps section in its usual place    | Perps section may move above tokens for active traders |
+| Flag key                                  | Hook                            | Control                             | Treatment                                              |
+| ----------------------------------------- | ------------------------------- | ----------------------------------- | ------------------------------------------------------ |
+| `perpsTAT4021AbtestPerpsHeaderMarketList` | `usePerpsHeaderEntryNavigation` | Header opens the last viewed market | Header opens the market list                           |
+| `perpsTAT3793AbtestPerpsHomeExplore`      | `usePerpsHomeExploreAbTest`     | Stacked sections                    | Explore table                                          |
+| `perpsTAT4046AbtestFeeDisplayFormat`      | `usePerpsFeeDisplayAbTest`      | Dollar fee                          | Taker and maker percentage                             |
+| `perpsTAT4267AbtestLiveTrades`            | `usePerpsLiveTradesAbTest`      | Trending first                      | Live trades first                                      |
+| `perpsTAT3597AbtestPerpsSectionPriority`  | `useABTest` in `Homepage`       | Perps section in its usual place    | Perps section may move above tokens for active traders |
 
 The button-colour test `perpsTAT1937AbtestButtonColor` has concluded. Long and Short use the success and error palettes. See [ab-testing.md](./ab-testing.md) for the framework.
 
-Code: `app/components/UI/Perps/abTestConfig.ts`; `app/components/UI/Perps/hooks/usePerpsScreenVsBottomSheetAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts`; `app/components/UI/Perps/hooks/usePerpsHomeExploreAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsFeeDisplayAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsLiveTradesAbTest.ts`; `app/components/Views/Homepage/abTestConfig.ts` `PERPS_SECTION_PRIORITY_AB_KEY`; `app/components/Views/Homepage/Homepage.tsx`; `app/hooks/useABTest.ts`.
+Code: `app/components/UI/Perps/abTestConfig.ts`; `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts`; `app/components/UI/Perps/hooks/usePerpsHomeExploreAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsFeeDisplayAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsLiveTradesAbTest.ts`; `app/components/Views/Homepage/abTestConfig.ts` `PERPS_SECTION_PRIORITY_AB_KEY`; `app/components/Views/Homepage/Homepage.tsx`; `app/hooks/useABTest.ts`.
 
 ## Adding a flag
 

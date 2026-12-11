@@ -211,7 +211,6 @@ let mockPositionModifyPreviewParams:
   | undefined;
 
 let mockIsAtCap = false;
-let mockUseBottomSheet = false;
 let mockSlippageReady = false;
 let mockCanFillWithinSlippage: boolean | null = null;
 let mockEstimatedSlippageBps: number | null = 50;
@@ -271,7 +270,13 @@ const mockPerpsToastOptions = {
       creationFailed: twapCreationFailed,
     },
   },
-  formValidation: { orderForm: { validationError, limitPriceRequired } },
+  formValidation: {
+    orderForm: {
+      validationError,
+      limitPriceRequired,
+      marginModeLocked: jest.fn(() => ({})),
+    },
+  },
   positionManagement: { tpsl: { updateTPSLError } },
 };
 
@@ -453,12 +458,6 @@ jest.mock('../../../../hooks/usePerpsOICap', () => ({
     mockUsePerpsOICap(...args);
     return { isAtCap: mockIsAtCap };
   },
-}));
-
-jest.mock('../../../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => ({
-    useBottomSheet: mockUseBottomSheet,
-  }),
 }));
 
 let mockFeeDisplayMode: 'dollar' | 'percentage' = 'dollar';
@@ -784,7 +783,6 @@ describe('usePerpsProOrderForm', () => {
     mockIsPositionModifyPreviewEnabled = true;
     mockLiquidationPrice = '80000';
     mockIsAtCap = false;
-    mockUseBottomSheet = false;
     mockEstimatedSlippageBps = 50;
     mockSlippageReady = false;
     mockCanFillWithinSlippage = null;
@@ -4025,6 +4023,36 @@ describe('usePerpsProOrderForm', () => {
         true,
       );
 
+    it('tracks a margin mode change from the previous mode', () => {
+      const { result } = renderWithCrossMargin();
+      mockTrack.mockClear();
+
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+      });
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+      });
+
+      const changes = mockTrack.mock.calls.filter(
+        ([, properties]) =>
+          properties?.[PERPS_EVENT_PROPERTY.INTERACTION_TYPE] ===
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_CHANGED,
+      );
+      expect(changes).toStrictEqual([
+        [
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          {
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_CHANGED,
+            [PERPS_EVENT_PROPERTY.ASSET]: 'BTC',
+            [PERPS_EVENT_PROPERTY.FROM_MODE]: 'isolated',
+            [PERPS_EVENT_PROPERTY.TO_MODE]: 'cross',
+          },
+        ],
+      ]);
+    });
+
     it('sends cross margin mode after the trader selects Cross', async () => {
       const { result } = renderWithCrossMargin();
 
@@ -4585,6 +4613,24 @@ describe('usePerpsProOrderForm', () => {
         expect(result.current.isMarginModeLocked).toBe(true);
       });
 
+      it('tracks the blocked switch with the lock reason', () => {
+        const { result } = renderWithCrossMargin();
+
+        act(() => {
+          result.current.onLockedMarginModePress();
+        });
+
+        expect(mockTrack).toHaveBeenCalledWith(
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          {
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SWITCH_BLOCKED,
+            [PERPS_EVENT_PROPERTY.ASSET]: 'BTC',
+            [PERPS_EVENT_PROPERTY.REASON]: 'open_order',
+          },
+        );
+      });
+
       it('sends the venue margin mode with the order', async () => {
         const { result } = renderWithCrossMargin();
 
@@ -4997,6 +5043,7 @@ describe('usePerpsProOrderForm', () => {
       expect(params.takeProfitPrice).toBeUndefined();
       expect(mockUpdatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'BTC',
+        providerId: 'hyperliquid',
         takeProfitPrice: '95000',
         stopLossPrice: undefined,
       });
@@ -8709,9 +8756,8 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetStopLossPrice).toHaveBeenCalledWith('80000');
     });
 
-    it('opens TP/SL as a bottom sheet when assigned the bottom-sheet arm', () => {
+    it('opens TP/SL as a bottom sheet', () => {
       // Arrange
-      mockUseBottomSheet = true;
       const { result } = renderProForm();
 
       // Act
@@ -8722,24 +8768,7 @@ describe('usePerpsProOrderForm', () => {
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PERPS.TPSL,
-        expect.objectContaining({ useBottomSheet: true }),
-      );
-    });
-
-    it('omits useBottomSheet from the TP/SL route on the screen arm', () => {
-      // Arrange
-      mockUseBottomSheet = false;
-      const { result } = renderProForm();
-
-      // Act
-      act(() => {
-        result.current.onTPSLPress();
-      });
-
-      // Assert
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.TPSL,
-        expect.not.objectContaining({ useBottomSheet: expect.anything() }),
+        expect.objectContaining({ enableHaptics: true }),
       );
     });
 

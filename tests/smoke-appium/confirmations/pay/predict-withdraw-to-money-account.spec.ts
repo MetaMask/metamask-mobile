@@ -7,16 +7,13 @@ import {
   type TokenHolding,
 } from '../../../framework/fixtures/mmpay-token-holdings-registry.js';
 import { SmokeConfirmations } from '../../../tags.js';
+import { loginToAppPlaywright } from '../../../flows/wallet.flow.js';
 import {
-  dismissToWalletHomePlaywright,
-  loginToAppPlaywright,
-  waitForWalletHomePlaywright,
-} from '../../../flows/wallet.flow.js';
-import { openPredictWithdrawPayConfirmation } from '../../../flows/predict.flow.js';
-import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
+  openPredictWithdrawPayConfirmation,
+  returnToWalletHomeFromPredictHome,
+} from '../../../flows/predict.flow.js';
 import { Assertions } from '../../../framework/index.js';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
-import PredictHome from '../../../page-objects/Predict/PredictHome.js';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation.js';
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
 import PayWithModalTokenPicker from '../../../page-objects/Confirmation/PayWithModalTokenPicker.js';
@@ -43,7 +40,9 @@ const PREDICT_MONEY_HOLDINGS: TokenHolding[] = [
 appiumTest.describe(
   SmokeConfirmations('MM Pay - Predict withdraw to Money account'),
   () => {
-    appiumTest.describe.configure({ timeout: 300_000 });
+    // Passing CI runs take ~270s (p90 ~295s): 3 emulators share one runner and
+    // UiAutomator2 calls stall under that contention, so 300s left no headroom.
+    appiumTest.describe.configure({ timeout: 420_000 });
 
     appiumTest(
       'withdraws Predict balance directly to Money account',
@@ -95,23 +94,14 @@ appiumTest.describe(
             await PayWithModal.tapMoneyAccount();
 
             await TransactionPayConfirmation.verifyPayWithSymbol(
-              'Money account',
+              'MetaMask Money',
             );
 
             await TransactionPayConfirmation.verifyTransactionFeeVisible();
 
             await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
-            await PredictHome.tapBackButton();
-            if (currentDeviceDetails.platform === 'android') {
-              await dismissToWalletHomePlaywright(
-                resolveE2EWaitTimeoutMs(30_000),
-              );
-            } else {
-              await waitForWalletHomePlaywright(
-                resolveE2EWaitTimeoutMs(20_000),
-              );
-            }
+            await returnToWalletHomeFromPredictHome();
             await TabBarComponent.tapActivity();
 
             await ActivitiesView.tapTypeFilterChip();

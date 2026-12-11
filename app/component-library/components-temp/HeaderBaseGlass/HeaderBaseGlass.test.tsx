@@ -144,23 +144,5 @@ describe('HeaderBaseGlass', () => {
         }),
       );
     });
-
-    it('lets className win over the deprecated twClassName', () => {
-      const { getByTestId } = render(
-        <HeaderBaseGlass
-          testID="header"
-          twClassName="min-h-10"
-          className="h-auto min-h-14"
-        />,
-      );
-
-      expect(StyleSheet.flatten(getByTestId('header').props.style)).toEqual(
-        expect.objectContaining({
-          paddingLeft: 16,
-          paddingRight: 16,
-          minHeight: 56,
-        }),
-      );
-    });
   });
 });

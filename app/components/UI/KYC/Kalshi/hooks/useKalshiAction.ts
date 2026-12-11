@@ -1,19 +1,26 @@
 import { useCallback, useState } from 'react';
+import { KycApiError } from '@metamask/kyc-controller';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../../../locales/i18n';
-import { describeKalshiError, shouldRefreshAfter } from '../kalshiErrors';
+import { describeKalshiError, isStepStale } from '../kalshiErrors';
 import { logKalshiError, refreshKalshiStep } from '../kalshiFlow';
 
 /**
- * The text to show for a failed Kalshi action.
+ * The text to show for a failed Kalshi action. A recognized Kalshi code gets
+ * its own copy. Any other kyc-api failure gets the generic message, because its
+ * text carries the request URL and session id. Other errors show their message,
+ * which is copy the app wrote or a message the runtime raised.
  *
  * @param error - The failure.
- * @returns The message, from Kalshi when it gave one.
+ * @returns The message to show.
  */
 export const errorMessage = (error: unknown): string => {
   const kalshiMessage = describeKalshiError(error);
   if (kalshiMessage) {
     return kalshiMessage;
+  }
+  if (error instanceof KycApiError) {
+    return strings('kyc.kalshi_onboarding.generic_error');
   }
   if (error instanceof Error && error.message) {
     const { status, code } = error as Error & {
@@ -53,7 +60,7 @@ export const useKalshiAction = (): KalshiAction => {
           return;
         }
         logKalshiError(caught);
-        if (shouldRefreshAfter(caught)) {
+        if (isStepStale(caught)) {
           await refreshKalshiStep();
           return;
         }

@@ -44,10 +44,13 @@ export interface UseFollowWithNotificationSetupResult {
    * @param performFollow - The toggle-follow write, including its analytics
    * context. Kept caller-side because each surface reports a different
    * `source` and has a different way of resolving the trader.
+   * @param targetUsername - The trader's handle. Words the contextual sheet a
+   * signed-out user may see ("Follow @trader"). Never sent to analytics.
    */
   followWithSetup: (
     isFollowing: boolean,
     performFollow: PerformFollow,
+    targetUsername?: string,
   ) => Promise<void>;
 }
 
@@ -82,20 +85,21 @@ export const useFollowWithNotificationSetup = ({
     async function follow(
       isFollowing: boolean,
       performFollow: PerformFollow,
+      targetUsername?: string,
     ): Promise<void> {
+      const gate = { ...FOLLOW_GATE, targetUsername };
       // The gate blocked the toggle, so replaying it after Accept runs it once.
       const resume = () => {
-        follow(isFollowing, performFollow).catch(() => undefined);
+        follow(isFollowing, performFollow, targetUsername).catch(
+          () => undefined,
+        );
       };
-      if (
-        requireSocialTerms &&
-        !ensureSocialTermsAccepted(FOLLOW_GATE, resume)
-      ) {
+      if (requireSocialTerms && !ensureSocialTermsAccepted(gate, resume)) {
         return;
       }
       if (
         requireSocialProfile &&
-        !ensureSocialProfileOnboarding(FOLLOW_GATE, resume)
+        !ensureSocialProfileOnboarding(gate, resume)
       ) {
         return;
       }
