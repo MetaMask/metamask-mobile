@@ -119,6 +119,21 @@ export const resolveSeedlessPasswordSyncInstruction = async ({
   });
 };
 
+// A refused refresh token never works again; cleared once a new sign-in stores another.
+let refusedRefreshToken: string | undefined;
+
+const isRefreshTokenRefused = (): boolean => {
+  if (refusedRefreshToken === undefined) {
+    return false;
+  }
+  const { refreshToken } = Engine.context.SeedlessOnboardingController.state;
+  if (refreshToken === refusedRefreshToken) {
+    return true;
+  }
+  refusedRefreshToken = undefined;
+  return false;
+};
+
 /**
  * Checks if the seedless password is outdated or requires recovery.
  *
@@ -142,11 +157,22 @@ export const checkIsSeedlessPasswordOutdated = async (
     timings.startedAt = performance.now();
   }
   try {
+    if (isRefreshTokenRefused()) {
+      return false;
+    }
     const passwordSyncInstruction =
       await resolveSeedlessPasswordSyncInstruction({ skipCache });
     return passwordSyncInstruction !== PasswordSyncInstruction.InSync;
   } catch (error) {
-    if (captureSentryError) {
+    if (
+      error instanceof Error &&
+      error.message ===
+        SeedlessOnboardingControllerErrorMessage.InvalidRefreshToken
+    ) {
+      refusedRefreshToken =
+        Engine.context.SeedlessOnboardingController.state.refreshToken;
+      Logger.error(error, 'checkIsSeedlessPasswordOutdated: refresh refused');
+    } else if (captureSentryError) {
       Logger.error(error as Error, 'Error in checkIsSeedlessPasswordOutdated');
     } else {
       Logger.log('checkIsSeedlessPasswordOutdated', error);
