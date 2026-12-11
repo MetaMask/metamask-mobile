@@ -2,6 +2,7 @@ import { RootState } from '..';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import {
   DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
+  clampTokenOverviewChartHeightRatio,
   isTokenOverviewChartInterval,
 } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
 
@@ -96,6 +97,13 @@ export const selectTokenOverviewChartInterval = (state: RootState): string => {
     ? interval
     : DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL;
 };
+
+/**
+ * Selects the token overview chart height ratio (fraction of the screen
+ * height), clamped to the allowed range. Defaults when unset or invalid.
+ */
+export const selectTokenOverviewChartHeightRatio = (state: RootState): number =>
+  clampTokenOverviewChartHeightRatio(state.user?.tokenOverviewChartHeightRatio);
 
 /**
  * Selects the active technical indicators for token charts

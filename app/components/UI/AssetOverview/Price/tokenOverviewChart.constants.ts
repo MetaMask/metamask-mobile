@@ -5,12 +5,44 @@ import type {
 } from '../../Charts/AdvancedChart/TimeRangeSelector';
 import { TimePeriod } from '../../../hooks/useTokenHistoricalPrices';
 
+/** Default token overview chart height, as a fraction of the screen height. */
+export const DEFAULT_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO = 0.25;
+/** Smallest chart height the user can pick in Chart settings. */
+export const MIN_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO = 0.18;
+/** Largest chart height the user can pick in Chart settings. */
+export const MAX_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO = 0.6;
+
+/**
+ * Returns a valid chart height ratio: clamped to the allowed range, or the
+ * default when the value is missing or not a finite number.
+ *
+ * @param ratio - Stored or user-picked ratio of the screen height.
+ * @returns A ratio within the allowed range.
+ */
+export const clampTokenOverviewChartHeightRatio = (ratio: unknown): number =>
+  typeof ratio === 'number' && Number.isFinite(ratio)
+    ? Math.min(
+        MAX_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+        Math.max(MIN_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO, ratio),
+      )
+    : DEFAULT_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO;
+
+/**
+ * Converts a chart height ratio to pixels.
+ *
+ * @param ratio - Fraction of the screen height.
+ * @returns Chart height in pixels.
+ */
+export const getTokenOverviewChartHeight = (ratio: number): number =>
+  Dimensions.get('screen').height * ratio;
+
 /**
  * Token overview chart column height (AdvancedChart / TradingView + legacy line when shown).
  * Single source of truth so native SVG and WebView blocks align.
  */
-export const TOKEN_OVERVIEW_CHART_HEIGHT =
-  Dimensions.get('screen').height * 0.25;
+export const TOKEN_OVERVIEW_CHART_HEIGHT = getTokenOverviewChartHeight(
+  DEFAULT_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+);
 
 /** Minimum distributed price points to draw the legacy line chart (matches advanced fallback). */
 export const CHART_DATA_THRESHOLD = 3;

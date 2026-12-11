@@ -24,7 +24,6 @@ import {
   scheduleLegendRefresh,
   subscribeStudyDataLoaded,
 } from './legend';
-import { scheduleChartWidgetResize } from './resize';
 import { applySubPaneHeightRatio, hasActiveSubPaneIndicators } from './subPane';
 import {
   createIndicatorStudy,
@@ -94,7 +93,6 @@ export function handleAddIndicator(
         applySubPaneHeightRatio(chart);
       }
       subscribeStudyDataLoaded(chart, studyId);
-      scheduleChartWidgetResize();
       notifyIndicatorAdded(name, studyId);
     })
     .catch((error) => {

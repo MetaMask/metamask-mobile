@@ -5,6 +5,7 @@ import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureF
 import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import {
   selectTokenIndicators,
+  selectTokenOverviewChartHeightRatio,
   selectTokenOverviewChartInterval,
   selectTokenOverviewChartType,
 } from '../../../../reducers/user/selectors';
@@ -46,6 +47,7 @@ jest.mock('../../../../reducers/user/selectors', () => ({
   selectTokenOverviewChartType: jest.fn(),
   selectTokenOverviewChartInterval: jest.fn(),
   selectTokenIndicators: jest.fn(),
+  selectTokenOverviewChartHeightRatio: jest.fn(),
 }));
 
 jest.mock('../../../../util/trace', () => {
@@ -159,6 +161,9 @@ describe('usePriceChartState', () => {
       if (selector === selectTokenOverviewChartType) return flags.chartType;
       if (selector === selectTokenOverviewChartInterval) return '15m';
       if (selector === selectTokenIndicators) return persisted.indicators;
+      if (selector === selectTokenOverviewChartHeightRatio) {
+        return 0.25;
+      }
       if (typeof selector === 'function') {
         return selector({ user: { appTheme: 'light' } });
       }
@@ -274,6 +279,9 @@ describe('usePriceChartState', () => {
         if (selector === selectTokenOverviewChartType) return ChartType.Line;
         if (selector === selectTokenOverviewChartInterval) return '15m';
         if (selector === selectTokenIndicators) return persisted.indicators;
+        if (selector === selectTokenOverviewChartHeightRatio) {
+          return 0.25;
+        }
         if (typeof selector === 'function') {
           return selector({ user: { appTheme: 'light' } });
         }

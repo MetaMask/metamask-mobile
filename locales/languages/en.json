@@ -7427,6 +7427,13 @@
       "all": "All"
     },
     "ma_picker_title": "Moving average",
+    "chart_settings": {
+      "title": "Chart settings",
+      "height_title": "Chart height",
+      "height_min_label": "Compact",
+      "height_max_label": "Tall",
+      "height_value": "{{percent}}% of screen"
+    },
     "fills_toggle": "Fills",
     "fill_buy_label": "B",
     "fill_sell_label": "S",

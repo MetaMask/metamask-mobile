@@ -13,13 +13,20 @@ import {
   selectMoneyEarnBannerDismissedTokens,
   selectTokenOverviewChartType,
   selectTokenOverviewChartInterval,
+  selectTokenOverviewChartHeightRatio,
   selectTokenIndicators,
   selectOnboardingStepperProgress,
   selectBridgeLimitTabSeen,
   selectBridgeRecurringTabSeen,
 } from './selectors';
+import type { RootState } from '..';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
-import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
+import {
+  DEFAULT_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+  DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
+  MAX_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+  MIN_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+} from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
 
 // Mock the redux store state
 const mockState = {
@@ -284,6 +291,34 @@ describe('user state selectors', () => {
       );
 
       expect(result.current).toBe(DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL);
+    });
+  });
+
+  describe('selectTokenOverviewChartHeightRatio', () => {
+    const selectWithRatio = (ratio: unknown) =>
+      selectTokenOverviewChartHeightRatio({
+        user: { tokenOverviewChartHeightRatio: ratio },
+      } as unknown as RootState);
+
+    it('returns the saved ratio when within range', () => {
+      expect(selectWithRatio(0.4)).toBe(0.4);
+    });
+
+    it.each([
+      ['below the minimum', 0.05, MIN_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO],
+      ['above the maximum', 0.9, MAX_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO],
+    ])('clamps a ratio %s', (_case, ratio, expected) => {
+      expect(selectWithRatio(ratio)).toBe(expected);
+    });
+
+    it.each([
+      ['unset', undefined],
+      ['not a number', '0.4'],
+      ['NaN', Number.NaN],
+    ])('returns the default when the ratio is %s', (_case, ratio) => {
+      expect(selectWithRatio(ratio)).toBe(
+        DEFAULT_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+      );
     });
   });
 

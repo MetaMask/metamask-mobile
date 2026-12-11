@@ -33,6 +33,7 @@ import {
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetTokenOverviewChartTypeAction,
   type SetTokenOverviewChartIntervalAction,
+  type SetTokenOverviewChartHeightRatioAction,
   type SetTokenIndicatorsAction,
   type SetOnboardingStepperStepAction,
   type SetAppInstallEventFiredAction,
@@ -313,6 +314,19 @@ export function setTokenOverviewChartInterval(
   return {
     type: UserActionType.SET_TOKEN_OVERVIEW_CHART_INTERVAL,
     payload: { interval },
+  };
+}
+
+/**
+ * Action to set the token overview chart height (fraction of the screen
+ * height). Applies to every token.
+ */
+export function setTokenOverviewChartHeightRatio(
+  ratio: number,
+): SetTokenOverviewChartHeightRatioAction {
+  return {
+    type: UserActionType.SET_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+    payload: { ratio },
   };
 }
 

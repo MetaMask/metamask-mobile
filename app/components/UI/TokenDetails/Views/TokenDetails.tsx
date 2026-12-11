@@ -52,6 +52,8 @@ import {
   SWAPS5094_QUICK_BUY_ENTRYPOINTS_EXPOSURE_METADATA,
   SWAPS5094_QUICK_BUY_ENTRYPOINTS_VARIANTS,
 } from '../../QuickBuy/abTestConfig';
+import { ChartSettingsProvider } from '../../AssetOverview/Price/ChartSettings/ChartSettingsContext';
+import { ChartSettingsSheetHost } from '../../AssetOverview/Price/ChartSettings/ChartSettingsSheet';
 import PriceChartContext, {
   PriceChartProvider,
 } from '../../AssetOverview/PriceChart/PriceChart.context';
@@ -1081,6 +1083,7 @@ const TokenDetails: React.FC<{
       )}
       {quickBuySheet}
       {feedCopyTradeSheet}
+      <ChartSettingsSheetHost />
     </View>
   );
 };
@@ -1309,12 +1312,18 @@ export const TokenDetailsRouteWrapper: React.FC = () => {
   // Only the V1 branch is wrapped. The legacy page is a sibling here rather
   // than a child, which is what keeps it on the prod price API without
   // needing to read the flag or pass anything down.
-  return variant ? (
-    <PriceApiHostProvider>
-      <TokenDetailsV1 token={pageToken} variant={variant} />
-    </PriceApiHostProvider>
-  ) : (
-    <TokenDetailsLegacy token={pageToken} />
+  // Chart settings state is shared by the chart, the settings sheet and the
+  // sticky footer, on both pages.
+  return (
+    <ChartSettingsProvider>
+      {variant ? (
+        <PriceApiHostProvider>
+          <TokenDetailsV1 token={pageToken} variant={variant} />
+        </PriceApiHostProvider>
+      ) : (
+        <TokenDetailsLegacy token={pageToken} />
+      )}
+    </ChartSettingsProvider>
   );
 };
 

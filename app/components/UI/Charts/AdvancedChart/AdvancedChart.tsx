@@ -132,6 +132,9 @@ const TRADINGVIEW_OPEN_DEBOUNCE_MS = 800;
 /** Stable default so the indicator sync effect doesn't re-run every render. */
 const EMPTY_INDICATORS: IndicatorType[] = [];
 
+/** Container follows its parent's height (see `fillParent`). */
+const FILL_PARENT_STYLE = { flex: 1, height: undefined } as const;
+
 const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
   (
     {
@@ -139,6 +142,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       ohlcvSeriesKey,
       webViewInstanceKey,
       height = DEFAULT_CHART_HEIGHT,
+      fillParent = false,
       realtimeBar,
       ohlcvPagination,
       rnBackedPagination,
@@ -1202,7 +1206,11 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     }
 
     return (
-      <View style={styles.container}>
+      <View
+        style={
+          fillParent ? [styles.container, FILL_PARENT_STYLE] : styles.container
+        }
+      >
         <View
           style={styles.chartSurface}
           pointerEvents={scrollPassthrough ? 'none' : 'auto'}
