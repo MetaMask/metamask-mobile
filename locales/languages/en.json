@@ -1521,32 +1521,39 @@
       "send_code": "Send code",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
-      "sumsub_retry_title": "Verify your ID to keep trading",
-      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
       "not_now": "Not now",
       "status_screen": {
         "titles": {
           "one_more_step": "One more step to verify",
-          "fix_details": "Let’s fix a few details",
+          "check_details": "Check your details",
+          "generic": "Let’s finish verifying",
+          "list": "Let’s fix a few things",
+          "step_up": "Kalshi needs to confirm it’s still you",
           "rejected": "We can’t verify your identity"
         },
         "bodies": {
-          "generic_retry": "Something didn’t go through. Start verification again.",
-          "document_required": "Upload a photo of your ID to finish verifying.",
-          "selfie_required": "Complete a face scan to finish verifying.",
-          "document_or_selfie_required": "Add your ID or complete a face scan to finish verifying.",
-          "poa_required": "Upload proof of address to finish verifying.",
-          "document_resubmit": "Retake the photo of your ID to finish verifying.",
-          "selfie_resubmit": "Redo your face scan to finish verifying.",
-          "poa_resubmit": "Upload a new proof of address to finish verifying.",
-          "invalid_phone": "Check your phone number to finish verifying.",
-          "invalid_address": "Check your home address to finish verifying.",
+          "identity": "Take a photo of your ID and a selfie to finish verifying.",
+          "identity_again": "Retake the photo of your ID and your selfie to finish verifying.",
+          "selfie": "Take a quick selfie to finish verifying.",
+          "selfie_again": "Take your selfie again to finish verifying.",
+          "details_address": "Check your home address and enter it again. PO boxes aren’t accepted.",
+          "details_ssn": "Check your Social Security number and enter it again.",
+          "details_name": "Check your legal name and enter it again.",
+          "details_date_of_birth": "Check your date of birth and enter it again.",
+          "details_multiple": "Check these details and enter them again.",
+          "generic": "We need you to redo part of the check.",
+          "list": "Kalshi needs these before you can finish verifying.",
           "rejected": "You can’t use this feature right now."
         },
+        "items": {
+          "identity": "ID and selfie",
+          "selfie": "Selfie",
+          "address": "Home address",
+          "ssn": "Social Security number",
+          "name": "Legal name",
+          "date_of_birth": "Date of birth"
+        },
         "actions": {
-          "redo_face_scan": "Redo face scan",
-          "check_details": "Check details",
-          "upload_document": "Upload document",
           "got_it": "Got it"
         }
       },
@@ -4426,64 +4433,34 @@
         "description": "Pick up where you left off. Kalshi still needs a few details from you.",
         "action": "Continue"
       },
-      "retry_edd": {
-        "title": "One more step to verify",
-        "description": "Something didn’t go through. Start verification again.",
-        "action": "Try again"
-      },
-      "retry_document_required": {
-        "title": "One more step to verify",
-        "description": "Upload a photo of your ID to finish verifying.",
+      "retry_step_up": {
+        "title": "Kalshi needs to confirm it’s still you",
+        "description": "Confirm your identity to keep trading. It takes a few minutes.",
         "action": "Continue"
       },
-      "retry_selfie_required": {
+      "retry_identity": {
         "title": "One more step to verify",
-        "description": "Complete a face scan to finish verifying.",
+        "description": "Take a photo of your ID and a selfie to finish verifying.",
         "action": "Continue"
       },
-      "retry_document_or_selfie_required": {
+      "retry_selfie": {
         "title": "One more step to verify",
-        "description": "Add your ID or complete a face scan to finish verifying.",
+        "description": "Take a quick selfie to finish verifying.",
         "action": "Continue"
       },
-      "retry_poa_required": {
-        "title": "One more step to verify",
-        "description": "Upload proof of address to finish verifying.",
-        "action": "Upload document"
+      "retry_details": {
+        "title": "Check your details",
+        "description": "Kalshi couldn’t verify some of your details. Check them and enter them again.",
+        "action": "Continue"
       },
-      "retry_document_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Retake the photo of your ID to finish verifying.",
-        "action": "Try again"
+      "retry_generic": {
+        "title": "Let’s finish verifying",
+        "description": "We need you to redo part of the check.",
+        "action": "Continue"
       },
-      "retry_selfie_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Redo your face scan to finish verifying.",
-        "action": "Redo face scan"
-      },
-      "retry_poa_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Upload a new proof of address to finish verifying.",
-        "action": "Upload document"
-      },
-      "retry_invalid_phone": {
-        "title": "Let’s fix a few details",
-        "description": "Check your phone number to finish verifying.",
-        "action": "Check details"
-      },
-      "retry_invalid_address": {
-        "title": "Let’s fix a few details",
-        "description": "Check your home address to finish verifying.",
-        "action": "Check details"
-      },
-      "retry_other": {
-        "title": "Let’s fix a few details",
-        "description": "Something didn’t go through. Start verification again.",
-        "action": "Try again"
-      },
-      "retry_multiple": {
-        "title": "Let’s fix a few details",
-        "description": "{{count}} things need another look.",
+      "retry_list": {
+        "title": "Let’s fix a few things",
+        "description": "Kalshi needs a few things before you can finish verifying.",
         "action": "Continue"
       },
       "verifying": {
