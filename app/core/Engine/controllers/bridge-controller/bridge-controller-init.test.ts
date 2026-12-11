@@ -53,7 +53,8 @@ jest.mock(
     ),
     selectFirstQuoteAbTestVariant: (_state: unknown, flagKey: string) =>
       flagKey.includes('Immediate') || flagKey.includes('RequestFirst')
-        ? 'treatment' : 'control',
+        ? 'treatment'
+        : 'control',
   }),
 );
 
