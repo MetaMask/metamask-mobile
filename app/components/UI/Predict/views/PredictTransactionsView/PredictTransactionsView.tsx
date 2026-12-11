@@ -510,26 +510,16 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   const hasFooterError =
     Boolean(error) && hasContentSections && (!hasActivityItems || hasNextPage);
 
-  const hasQueryError = (result: PromiseSettledResult<unknown>): boolean => {
-    if (result.status === 'rejected') {
-      return true;
-    }
-    if (result.value && typeof result.value === 'object') {
-      const { isError, error: queryError } = result.value as {
-        isError?: boolean;
-        error?: unknown;
-      };
-      return isError === true || Boolean(queryError);
-    }
-    return false;
-  };
-
   const refreshAll = useCallback(async (): Promise<boolean> => {
     const [activityResult, claimResult] = await Promise.allSettled([
       (async () => refetchActivity())(),
       (async () => onClaimPendingPositionsRefresh?.())(),
     ]);
-    return hasQueryError(activityResult) || claimResult.status === 'rejected';
+    return (
+      activityResult.status === 'rejected' ||
+      activityResult.value.isError ||
+      claimResult.status === 'rejected'
+    );
   }, [onClaimPendingPositionsRefresh, refetchActivity]);
 
   const handleRefresh = useCallback(async () => {
@@ -600,8 +590,8 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
     (isLoading || (Boolean(error) && isFetching)) && !hasContentSections;
   const shouldShowErrorState = Boolean(error) && !hasContentSections;
 
-  const renderContent = shouldShowLoadingState ? (
-    <Box className="h-full items-center justify-center">
+  const listEmptyContent = shouldShowLoadingState ? (
+    <Box className="flex-1 items-center justify-center">
       <ActivityIndicator
         size="small"
         testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.ACTIVITY_INDICATOR}
@@ -612,7 +602,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       onRetry={handleRetry}
       testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.ERROR_STATE}
     />
-  ) : sections.length === 0 ? (
+  ) : !hasContentSections ? (
     (emptyState ?? (
       <Box className="items-center justify-center py-10">
         <TabEmptyState
@@ -620,11 +610,13 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
         />
       </Box>
     ))
-  ) : (
+  ) : null;
+
+  return (
     <PullToRefresh
       refreshing={isRefreshing}
       onRefresh={handleRefresh}
-      isActive={isVisible ?? true}
+      isActive={(isVisible ?? true) && (isRefreshing || hasContentSections)}
       updatedAnnouncement={
         refreshFailed ? strings('predict.error.description_short') : undefined
       }
@@ -635,15 +627,20 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           renderSectionHeader={renderSectionHeader}
-          contentContainerStyle={tw.style('p-2', containerStyle)}
+          contentContainerStyle={
+            hasContentSections
+              ? tw.style('p-2', containerStyle)
+              : tw.style('grow')
+          }
           showsVerticalScrollIndicator={false}
           style={tw.style('flex-1')}
           stickySectionHeadersEnabled
           {...scrollProps}
           renderScrollComponent={renderScrollComponent}
           refreshControl={refreshControl}
-          onEndReached={handleEndReached}
+          onEndReached={hasContentSections ? handleEndReached : undefined}
           onEndReachedThreshold={0.5}
+          ListEmptyComponent={listEmptyContent}
           ListFooterComponent={renderFooter}
           maxToRenderPerBatch={20}
           initialNumToRender={20}
@@ -652,8 +649,6 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       )}
     </PullToRefresh>
   );
-
-  return <Box className="flex-1">{renderContent}</Box>;
 };
 
 export default PredictTransactionsView;

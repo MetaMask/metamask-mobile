@@ -76,7 +76,14 @@ const PredictPositionsList = ({
   }
 
   if (portfolio.openPositionsError && !hasPositions) {
-    return <PredictOffline onRetry={portfolio.refetch} />;
+    return (
+      <PredictOffline
+        onRetry={() => {
+          // The query error state already drives the offline UI.
+          portfolio.refetch().catch(() => undefined);
+        }}
+      />
+    );
   }
 
   if (!hasPositions) {

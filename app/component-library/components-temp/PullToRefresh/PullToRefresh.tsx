@@ -406,7 +406,18 @@ const PullToRefresh = ({
         const result = onRefresh();
         if (result) {
           announceRefreshStart();
-          const finish = () => finishAttempt(attempt);
+          const finish = () => {
+            if (activeRefreshRef.current !== attempt) {
+              return;
+            }
+            if (previousRefreshingRef.current) {
+              finishAttempt(attempt);
+            } else {
+              // A fast refresh may batch the caller's busy and outcome updates.
+              // Reconcile after commit so the announcement sees that outcome.
+              setControlledAttempt(attempt);
+            }
+          };
           result.then(finish, finish);
           return;
         }

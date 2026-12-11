@@ -49,6 +49,7 @@ const PredictGameDetailsContentComponent: React.FC<
   onBack,
   onRefresh,
   refreshing,
+  updatedAnnouncement,
   onBetPress,
   onClaimPress,
   claimableAmount = 0,
@@ -189,6 +190,7 @@ const PredictGameDetailsContentComponent: React.FC<
       <PullToRefreshScrollView
         refreshing={refreshing}
         onRefresh={onRefresh}
+        updatedAnnouncement={updatedAnnouncement}
         scrollViewProps={{
           testID: PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW,
           style: tw.style('flex-1'),

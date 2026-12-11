@@ -122,6 +122,7 @@ export interface PredictCryptoUpDownDetailsProps {
   onBack: () => void;
   onRefresh?: () => Promise<void>;
   refreshing?: boolean;
+  updatedAnnouncement?: string;
   onBetPress?: (
     token: PredictOutcomeToken,
     market?: PredictMarket & { series: PredictSeries },
@@ -140,6 +141,7 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
   onClaimPress,
   onRefresh,
   refreshing = false,
+  updatedAnnouncement,
   isClaimablePositionsLoading = false,
   hasPositivePnl = false,
   isMarketLoading = false,
@@ -805,6 +807,7 @@ const PredictCryptoUpDownDetails: React.FC<PredictCryptoUpDownDetailsProps> = ({
         <PullToRefreshScrollView
           refreshing={refreshing}
           onRefresh={onRefresh}
+          updatedAnnouncement={updatedAnnouncement}
           scrollViewProps={scrollViewProps}
         >
           {scrollContent}

@@ -8161,11 +8161,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Predict/components/PredictPositionsList/PredictPositionsList.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Predict/components/PredictPositionsViewHeader/PredictPositionsViewHeader.tsx": {
     "typescript/no-misused-promises": {
       "count": 1

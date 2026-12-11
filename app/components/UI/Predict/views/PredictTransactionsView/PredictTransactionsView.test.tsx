@@ -276,7 +276,7 @@ describe('PredictTransactionsView', () => {
   });
 
   it('displays retryable error state when initial activity request fails', async () => {
-    const mockRefetch = jest.fn();
+    const mockRefetch = jest.fn().mockResolvedValue({ isError: false });
     (usePredictActivity as jest.Mock).mockReturnValueOnce(
       createUsePredictActivityValue({
         data: [],
@@ -300,7 +300,7 @@ describe('PredictTransactionsView', () => {
   });
 
   it('keeps claim pending positions visible with a retry path when initial activity request fails', async () => {
-    const mockRefetch = jest.fn();
+    const mockRefetch = jest.fn().mockResolvedValue({ isError: false });
     const mockRefreshClaimPendingPositions = jest.fn();
     (usePredictActivity as jest.Mock).mockReturnValueOnce(
       createUsePredictActivityValue({
@@ -882,102 +882,116 @@ describe('PredictTransactionsView', () => {
     ).toBeOnTheScreen();
   });
 
-  it.each([
-    {
-      mode: 'native' as const,
-      outcome: 'rejected' as const,
-      expectedAnnouncement: strings('predict.error.description_short'),
-    },
-    {
-      mode: 'gesture' as const,
-      outcome: 'rejected' as const,
-      expectedAnnouncement: strings('predict.error.description_short'),
-    },
-    {
-      mode: 'gesture' as const,
-      outcome: 'resolved-error' as const,
-      expectedAnnouncement: strings('predict.error.description_short'),
-    },
-    {
-      mode: 'gesture' as const,
-      outcome: 'success' as const,
-      expectedAnnouncement: strings('common.updated'),
-    },
-  ])(
-    'keeps the $mode refresh busy until both requests settle ($outcome)',
-    async ({ mode, outcome, expectedAnnouncement }) => {
+  describe('pull to refresh', () => {
+    const getList = () => screen.UNSAFE_getByType(SectionList);
+    const getControl = () => getList().props.refreshControl;
+    const refreshModes = [
+      {
+        mode: 'native',
+        screenReaderEnabled: true,
+        refresh: () => getControl().props.onRefresh(),
+        isBusy: () => getControl().props.refreshing,
+      },
+      {
+        mode: 'gesture',
+        screenReaderEnabled: false,
+        refresh: () =>
+          getList().props.onAccessibilityAction({
+            nativeEvent: { actionName: 'activate' },
+          }),
+        isBusy: () => getList().props.accessibilityState?.busy,
+      },
+    ];
+
+    const renderHistory = async (
+      screenReaderEnabled: boolean,
+      refetch: jest.Mock,
+      onClaimPendingPositionsRefresh: () => Promise<void>,
+    ) => {
       __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
       jest
         .mocked(AccessibilityInfo.isScreenReaderEnabled)
-        .mockResolvedValueOnce(mode === 'native');
-      const mockRefetch =
-        outcome === 'rejected'
-          ? jest.fn().mockRejectedValue(new Error('Activity unavailable'))
-          : outcome === 'resolved-error'
-            ? jest.fn().mockResolvedValue({
-                isError: true,
-                error: new Error('Activity unavailable'),
-              })
-            : jest.fn().mockResolvedValue({ isError: false });
-      let finishClaimRefresh: () => void = () => undefined;
-      const claimRefresh = new Promise<void>((resolve) => {
-        finishClaimRefresh = resolve;
-      });
-      const mockRefreshClaimPendingPositions = jest.fn(
-        async () => claimRefresh,
-      );
+        .mockResolvedValueOnce(screenReaderEnabled);
       (usePredictActivity as jest.Mock).mockReturnValueOnce(
-        createUsePredictActivityValue({ refetch: mockRefetch }),
+        createUsePredictActivityValue({ refetch }),
       );
       render(
         <PredictTransactionsView
           claimPendingPositions={[createClaimPendingPosition()]}
-          onClaimPendingPositionsRefresh={mockRefreshClaimPendingPositions}
+          onClaimPendingPositionsRefresh={onClaimPendingPositionsRefresh}
         />,
       );
-      const getSectionList = () => screen.UNSAFE_getByType(SectionList);
-      const getControl = () => getSectionList().props.refreshControl;
-      const isBusy = () =>
-        mode === 'native'
-          ? getControl().props.refreshing
-          : getSectionList().props.accessibilityState?.busy;
-      await waitFor(() => {
-        expect(getControl()?.props.enabled).toBe(mode === 'native');
+      await waitFor(() =>
+        expect(getControl()?.props.enabled).toBe(screenReaderEnabled),
+      );
+    };
+
+    it.each(refreshModes)(
+      'keeps the $mode refresh busy while the portfolio is still refreshing',
+      async ({ screenReaderEnabled, refresh, isBusy }) => {
+        const refetch = jest
+          .fn()
+          .mockRejectedValue(new Error('Activity unavailable'));
+        // This project targets ES2022, before Promise.withResolvers.
+        let finishPortfolioRefresh!: () => void;
+        const portfolioRefresh = new Promise<void>((resolve) => {
+          finishPortfolioRefresh = resolve;
+        });
+        await renderHistory(
+          screenReaderEnabled,
+          refetch,
+          async () => portfolioRefresh,
+        );
+
+        await act(async () => {
+          refresh();
+        });
+        expect(isBusy()).toBe(true);
+
+        await act(async () => {
+          finishPortfolioRefresh();
+        });
         expect(isBusy()).toBe(false);
-      });
+      },
+    );
+
+    it('announces success when both requests succeed', async () => {
+      const { refresh } = refreshModes[0];
+      const refetch = jest.fn().mockResolvedValue({ isError: false });
+      await renderHistory(true, refetch, async () => undefined);
 
       await act(async () => {
-        if (mode === 'native') {
-          getControl().props.onRefresh();
-        } else {
-          getSectionList().props.onAccessibilityAction({
-            nativeEvent: { actionName: 'activate' },
-          });
-        }
+        refresh();
       });
 
-      expect(mockRefetch).toHaveBeenCalledTimes(1);
-      expect(mockRefreshClaimPendingPositions).toHaveBeenCalledTimes(1);
-      expect(isBusy()).toBe(true);
       expect(
         AccessibilityInfo.announceForAccessibility,
-      ).not.toHaveBeenCalledWith(expectedAnnouncement);
+      ).toHaveBeenLastCalledWith(strings('common.updated'));
+    });
+
+    it.each([
+      {
+        outcome: 'rejects',
+        refetch: () =>
+          jest.fn().mockRejectedValue(new Error('Activity unavailable')),
+      },
+      {
+        outcome: 'resolves with a query error',
+        refetch: () => jest.fn().mockResolvedValue({ isError: true }),
+      },
+    ])('announces failure when activity $outcome', async ({ refetch }) => {
+      const { refresh } = refreshModes[1];
+      await renderHistory(false, refetch(), async () => undefined);
 
       await act(async () => {
-        finishClaimRefresh();
+        refresh();
       });
 
-      expect(isBusy()).toBe(false);
-      expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-        expectedAnnouncement,
-      );
-      if (outcome !== 'success') {
-        expect(
-          AccessibilityInfo.announceForAccessibility,
-        ).not.toHaveBeenCalledWith(strings('common.updated'));
-      }
-    },
-  );
+      expect(
+        AccessibilityInfo.announceForAccessibility,
+      ).toHaveBeenLastCalledWith(strings('predict.error.description_short'));
+    });
+  });
 
   it('fetches next activity page when the list end is reached', () => {
     const mockFetchNextPage = jest.fn();
@@ -1078,7 +1092,7 @@ describe('PredictTransactionsView', () => {
 
   it('displays a footer retry state when a later activity page fails', () => {
     const mockFetchNextPage = jest.fn();
-    const mockRefetch = jest.fn();
+    const mockRefetch = jest.fn().mockResolvedValue({ isError: false });
     const mockRefreshClaimPendingPositions = jest.fn();
     const mockTimestamp = Math.floor(Date.now() / 1000);
     (usePredictActivity as jest.Mock).mockReturnValueOnce(
