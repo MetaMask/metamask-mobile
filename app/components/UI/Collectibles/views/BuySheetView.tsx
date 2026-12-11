@@ -379,20 +379,20 @@ export function BuySheetView({
           />
         </View>
 
-        {statusMessage && (
-          <Text
-            variant={TextVariant.BodySm}
-            color={
-              statusMessage.isAlert
-                ? TextColor.ErrorDefault
-                : TextColor.TextAlternative
-            }
-            className="text-center"
-            accessibilityRole={statusMessage.isAlert ? 'alert' : undefined}
-          >
-            {statusMessage.text}
-          </Text>
-        )}
+        <Text
+          variant={TextVariant.BodySm}
+          color={
+            statusMessage?.isAlert
+              ? TextColor.ErrorDefault
+              : TextColor.TextAlternative
+          }
+          className="text-center"
+          accessibilityRole={statusMessage?.isAlert ? 'alert' : undefined}
+          accessibilityElementsHidden={!statusMessage}
+          importantForAccessibility={statusMessage ? 'auto' : 'no'}
+        >
+          {statusMessage?.text}
+        </Text>
 
         <Button
           variant={ButtonVariant.Primary}
