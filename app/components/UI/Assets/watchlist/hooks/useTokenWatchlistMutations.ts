@@ -115,7 +115,9 @@ const applyOp = (acc: string[], op: WatchlistOp): string[] => {
  */
 export const tokenWatchlistBatcher = createAsyncBatcher<WatchlistOp>(
   async (ops) => {
-    const current = await readFromTokenWatchList();
+    // Always ask the server: the "no watchlist" device marker may be stale if
+    // the user saved a watchlist on another device since our last check.
+    const current = await readFromTokenWatchList({ bypassNotFoundCache: true });
     const nextAssets = ops.reduce<string[]>(
       (acc, op) => applyOp(acc, op),
       [...current.assets],
