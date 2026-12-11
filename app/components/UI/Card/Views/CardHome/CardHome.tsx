@@ -125,6 +125,7 @@ import CardActionsButtons from './components/CardActionsButtons';
 import CardBalanceDisplay from './components/CardBalanceDisplay';
 import CardMessageBox from '../../components/CardMessageBox/CardMessageBox';
 import { formatWithThreshold } from '../../../../../util/assets';
+import { formatCardRawBalance } from '../../util/formatCardTokenBalance';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import CardImageSection from './components/CardImageSection';
 import cardArtFallbackPng from '../../../../../images/mm_card_regular.png';
@@ -612,9 +613,10 @@ const CardHome = () => {
         currency: currentCurrency?.toUpperCase() || 'USD',
       });
     }
-    return `${credit.creditBalance} ${
-      credit.creditCurrency?.toUpperCase() ?? ''
-    }`.trim();
+    return formatCardRawBalance(
+      credit.creditBalance,
+      credit.creditCurrency?.toUpperCase() ?? '',
+    );
   }, [
     credit.creditFiatNumber,
     credit.creditBalance,

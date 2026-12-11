@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react-native';
 import {
   AggregatedOrderBookConnection,
+  CHASE_ORDER_STATUS,
   type ChaseOrder,
   type OrderBookData,
   type OrderBookLevel,
@@ -30,6 +31,7 @@ import { withWatchOnlyKeyring } from '../../../../../util/test/watchOnlyKeyring'
 import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import {
   describeForPlatforms,
+  itEach,
   itForPlatforms,
 } from '../../../../../../tests/component-view/platform';
 import {
@@ -1878,6 +1880,55 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
   );
 
   itForPlatforms(
+    'distinguishes a measured zero from an unavailable Chase distance',
+    async () => {
+      const zeroDistanceChase: ChaseOrder = {
+        ...activeChase,
+        distanceChasedBps: 0,
+      };
+      const unmeasuredChase: ChaseOrder = {
+        ...activeChase,
+        handle: 'chase-view-unmeasured',
+        restingOrderId: '56',
+        distanceChasedBps: undefined,
+      };
+      jest
+        .mocked(Engine.context.PerpsController.getChaseOrders)
+        .mockResolvedValue([zeroDistanceChase, unmeasuredChase]);
+      renderFundedProMarket();
+
+      await openChaseManagementTab();
+
+      await waitFor(() => {
+        expect(
+          within(
+            screen.getByTestId(
+              getPerpsProChaseHandleSelector('ETH', zeroDistanceChase.handle),
+            ),
+          ).getByText(
+            strings('perps.order.chase.card.distance_chased_with_max', {
+              distance: '0%',
+              max: '0.05%',
+            }),
+          ),
+        ).toBeOnTheScreen();
+        expect(
+          within(
+            screen.getByTestId(
+              getPerpsProChaseHandleSelector('ETH', unmeasuredChase.handle),
+            ),
+          ).getByText(
+            strings('perps.order.chase.card.distance_chased_with_max', {
+              distance: '--%',
+              max: '0.05%',
+            }),
+          ),
+        ).toBeOnTheScreen();
+      });
+    },
+  );
+
+  itForPlatforms(
     'exposes the repriced limit value on the Chase key-value item',
     async () => {
       const repricedChase: ChaseOrder = {
@@ -2035,11 +2086,15 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
   );
 
   itForPlatforms(
-    'shows canceled Chase without a terminate action',
+    'shows why a Chase stopped without a resting order or a terminate action',
     async () => {
       const canceledChase: ChaseOrder = {
         ...activeChase,
         status: 'canceled',
+        stopReason: 'duration_reached',
+        restingOrderId: null,
+        restingPrice: undefined,
+        distanceChasedBps: undefined,
       };
       const getChaseOrders = jest.mocked(
         Engine.context.PerpsController.getChaseOrders,
@@ -2066,7 +2121,9 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
             true,
           ),
         ),
-      ).toHaveTextContent(strings('perps.order.chase.status.canceled'));
+      ).toHaveTextContent(
+        strings('perps.order.chase.status.canceled_duration_reached'),
+      );
       expect(
         screen.queryByTestId(
           getPerpsProChaseTerminateSelector(
@@ -2077,6 +2134,63 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
           ),
         ),
       ).not.toBeOnTheScreen();
+    },
+  );
+
+  itEach([
+    {
+      stopReason: CHASE_ORDER_STATUS.Backgrounded,
+      expectedKey: 'perps.order.chase.status.canceled_backgrounded',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.DurationReached,
+      expectedKey: 'perps.order.chase.status.canceled_duration_reached',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.MaxDistanceReached,
+      expectedKey: 'perps.order.chase.status.canceled_max_distance_reached',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.RepricingLimitReached,
+      expectedKey: 'perps.order.chase.status.canceled',
+    },
+  ] as const)(
+    'shows label for canceled Chase with stopReason $stopReason',
+    async ({ stopReason, expectedKey }) => {
+      const canceledChase: ChaseOrder = {
+        ...activeChase,
+        status: 'canceled',
+        stopReason,
+        restingOrderId: null,
+        restingPrice: undefined,
+        distanceChasedBps: undefined,
+      };
+      const getChaseOrders = jest.mocked(
+        Engine.context.PerpsController.getChaseOrders,
+      );
+      getChaseOrders.mockResolvedValue([canceledChase]);
+      renderFundedProMarket();
+
+      await openChaseManagementTab();
+      fireEvent.press(
+        screen.getByTestId(PerpsProMarketViewSelectorsIDs.ACTIVITY_VIEW_TOGGLE),
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          `${PerpsProMarketViewSelectorsIDs.ACTIVITY_FILTER_SHEET}-option-${getPerpsProActivityViewSelector('history')}`,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(
+          getPerpsProChaseStatusSelector(
+            'canceled',
+            'ETH',
+            canceledChase.handle,
+            true,
+          ),
+        ),
+      ).toHaveTextContent(strings(expectedKey));
     },
   );
 

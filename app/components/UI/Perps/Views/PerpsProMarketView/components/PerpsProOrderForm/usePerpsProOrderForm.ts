@@ -2676,6 +2676,8 @@ export const usePerpsProOrderForm = ({
       const confirmationPositionSize = isChaseExecutionRef.current
         ? chaseConfirmationPositionSizeRef.current
         : (result?.submittedSize ?? submissionPositionSize);
+      const chaseToastKey =
+        result?.placement === 'waiting' ? 'waiting' : 'confirmed';
       const toast = isTwapOrder
         ? PerpsToastOptions.orderManagement.twap.confirmed(
             orderForm.direction,
@@ -2684,7 +2686,7 @@ export const usePerpsProOrderForm = ({
             twapDuration,
           )
         : isChaseExecutionRef.current
-          ? PerpsToastOptions.orderManagement.chase.confirmed(
+          ? PerpsToastOptions.orderManagement.chase[chaseToastKey](
               orderForm.direction,
               confirmationPositionSize,
               orderForm.asset,
