@@ -51,6 +51,7 @@ import {
   fetchWithEndpointMap,
   setEndpointMapProbeFetch,
   shouldUseEndpointMap,
+  startEndpointMap,
 } from './EndpointMap';
 
 /**
@@ -241,9 +242,10 @@ function installProductionNitroFetch(): void {
   endpointMapService.onMapChange(() => {
     clearLatencySamples();
   });
-  // Starts detection (no-op when the feature is off) and loads the persisted
-  // map before the prefetches below are registered.
-  endpointMapService.start();
+  // Starts detection (no-op when the feature is off) with the persisted map
+  // before the prefetches below are registered, then loads the latest map
+  // from the registry in the background.
+  startEndpointMap();
   const _g = globalThis as unknown as {
     Headers: typeof NitroHeaders;
     Request: typeof Request;

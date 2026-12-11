@@ -884,4 +884,123 @@ describe('EndpointMapService', () => {
       expect(harness.resolveHost).not.toHaveBeenCalled();
     });
   });
+
+  describe('updateConfig', () => {
+    const OTHER_CHINA_CONFIG = buildEndpointMapConfig({
+      ...CHINA_ENV,
+      edgeOneCxSuffix: '.cx.other.example.com',
+    });
+
+    it('moves to the default map and stops when a config turns the feature off', async () => {
+      const harness = setup({ dns: FORGED });
+      const listener = jest.fn();
+      harness.service.onMapChange(listener);
+      harness.service.start();
+      await flush();
+      expect(harness.service.getActiveMapId()).toBe('china');
+
+      harness.service.updateConfig(buildEndpointMapConfig({}));
+
+      expect(harness.service.isEnabled()).toBe(false);
+      expect(harness.service.getActiveMapId()).toBe('default');
+      expect(harness.service.getStatus()).toBe('unknown');
+      expect(listener).toHaveBeenLastCalledWith(
+        'default',
+        'china',
+        'config-update',
+      );
+      expect(harness.unsubscribe).toHaveBeenCalled();
+      expect(harness.service.rewrite(CX_URL)).toBe(CX_URL);
+    });
+
+    it('starts detection when a config turns the feature on after start()', async () => {
+      const harness = setup({ dns: FORGED, env: {} });
+      harness.service.start();
+      await flush();
+      expect(harness.resolveHost).not.toHaveBeenCalled();
+
+      harness.service.updateConfig(buildEndpointMapConfig(CHINA_ENV));
+      await flush();
+
+      expect(harness.resolveHost).toHaveBeenCalled();
+      expect(harness.service.getActiveMapId()).toBe('china');
+      expect(harness.service.rewrite(CX_URL)).toBe(
+        'https://price.api.cx.edge.example.com/v3/spot-prices',
+      );
+    });
+
+    it('does not start detection when start() was never called', async () => {
+      const harness = setup({ dns: FORGED, env: {} });
+
+      harness.service.updateConfig(buildEndpointMapConfig(CHINA_ENV));
+      await flush();
+
+      expect(harness.service.isEnabled()).toBe(true);
+      expect(harness.resolveHost).not.toHaveBeenCalled();
+    });
+
+    it('applies a changed China map at once and notifies listeners', async () => {
+      const harness = setup({ dns: FORGED });
+      harness.service.start();
+      await flush();
+      const listener = jest.fn();
+      harness.service.onMapChange(listener);
+
+      harness.service.updateConfig(OTHER_CHINA_CONFIG);
+
+      expect(listener).toHaveBeenCalledWith('china', 'china', 'config-update');
+      expect(harness.service.rewrite(CX_URL)).toBe(
+        'https://price.api.cx.other.example.com/v3/spot-prices',
+      );
+    });
+
+    it('does not notify when the China map is unchanged', async () => {
+      const harness = setup({ dns: FORGED });
+      harness.service.start();
+      await flush();
+      const listener = jest.fn();
+      harness.service.onMapChange(listener);
+
+      harness.service.updateConfig(buildEndpointMapConfig(CHINA_ENV));
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('does not notify while the default map is active', async () => {
+      const harness = setup({ dns: CLEAN });
+      harness.service.start();
+      await flush();
+      const listener = jest.fn();
+      harness.service.onMapChange(listener);
+
+      harness.service.updateConfig(OTHER_CHINA_CONFIG);
+
+      expect(listener).not.toHaveBeenCalled();
+      expect(harness.service.getActiveMapId()).toBe('default');
+      expect(harness.service.getConfig()).toBe(OTHER_CHINA_CONFIG);
+    });
+  });
+
+  describe('getDnsClassification', () => {
+    it('looks DNS up when no decision has run, even with the feature off', async () => {
+      const harness = setup({ dns: FORGED, env: {} });
+
+      await expect(harness.service.getDnsClassification()).resolves.toBe(
+        'forged',
+      );
+      expect(harness.resolveHost).toHaveBeenCalled();
+    });
+
+    it('reuses the last decision without a new lookup', async () => {
+      const harness = setup({ dns: CLEAN });
+      harness.service.start();
+      await flush();
+      harness.resolveHost.mockClear();
+
+      await expect(harness.service.getDnsClassification()).resolves.toBe(
+        'clean',
+      );
+      expect(harness.resolveHost).not.toHaveBeenCalled();
+    });
+  });
 });

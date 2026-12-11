@@ -38,17 +38,23 @@ export function subscribeToNetworkTriggers(
     }
   });
 
+  const unsubscribeForeground = subscribeToForeground(handlers.onForeground);
+
+  return () => {
+    unsubscribeNetInfo();
+    unsubscribeForeground();
+  };
+}
+
+/** Calls `onForeground` when the app returns to the foreground from the background. */
+export function subscribeToForeground(onForeground: () => void): () => void {
   let previousAppState = AppState.currentState;
   const appStateSubscription = AppState.addEventListener('change', (next) => {
     const wasBackground = previousAppState === 'background';
     previousAppState = next;
     if (next === 'active' && wasBackground) {
-      handlers.onForeground();
+      onForeground();
     }
   });
-
-  return () => {
-    unsubscribeNetInfo();
-    appStateSubscription.remove();
-  };
+  return () => appStateSubscription.remove();
 }
