@@ -59,7 +59,11 @@ export const verifyOrEnroll = ({
   controller,
   ...request
 }: VerifyOrEnrollOptions & {
-  /** Replaces the controller adapter, for a feature that observes its calls. */
+  /**
+   * Overrides the default adapter when starting a new MFA flow.
+   * If this call joins a matching in-flight flow, that flow keeps its
+   * original adapter and this override is ignored.
+   */
   controller?: MfaControllerAdapter;
 }): Promise<MfaFlowResult> =>
   startMfaFlow({
