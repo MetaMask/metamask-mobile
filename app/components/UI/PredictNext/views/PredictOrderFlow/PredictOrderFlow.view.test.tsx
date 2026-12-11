@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
+import InAppBrowser from 'react-native-inappbrowser-reborn';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
@@ -3372,8 +3373,12 @@ describe('PredictOrderFlow', () => {
     expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
   }, 30000);
 
-  it('links the backend-owned terms URL when the venue publishes one', async () => {
+  it('opens the backend-owned terms URL in the in-app browser when the venue publishes one', async () => {
     stubBalance({ termsUrl: 'https://kalshi.com/regulatory/agreement' });
+    jest.spyOn(InAppBrowser, 'isAvailable').mockResolvedValue(true);
+    const open = jest
+      .spyOn(InAppBrowser, 'open')
+      .mockResolvedValue({ type: 'cancel' });
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     stubFetch(() => ({ body: makePreview() }));
 
@@ -3382,9 +3387,15 @@ describe('PredictOrderFlow', () => {
 
     fireEvent.press(await screen.findByText('Learn more'));
 
-    expect(openURL).toHaveBeenCalledWith(
-      'https://kalshi.com/regulatory/agreement',
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        'https://kalshi.com/regulatory/agreement',
+      ),
     );
+    expect(openURL).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+    ).toBeOnTheScreen();
   });
 
   it('renders no terms link when the venue publishes none, and survives open failures', async () => {
@@ -3404,7 +3415,13 @@ describe('PredictOrderFlow', () => {
 
   it('does not break the Order flow when the terms URL fails to open', async () => {
     stubBalance({ termsUrl: 'https://kalshi.com/regulatory/agreement' });
-    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('cannot open'));
+    jest.spyOn(InAppBrowser, 'isAvailable').mockResolvedValue(true);
+    jest
+      .spyOn(InAppBrowser, 'open')
+      .mockRejectedValue(new Error('browser unavailable'));
+    const openURL = jest
+      .spyOn(Linking, 'openURL')
+      .mockRejectedValue(new Error('cannot open'));
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
@@ -3412,6 +3429,13 @@ describe('PredictOrderFlow', () => {
 
     fireEvent.press(await screen.findByText('Learn more'));
 
+    // The in-app failure falls back to Linking, which fails too; both are
+    // only logged.
+    await waitFor(() =>
+      expect(openURL).toHaveBeenCalledWith(
+        'https://kalshi.com/regulatory/agreement',
+      ),
+    );
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
     ).toBeOnTheScreen();

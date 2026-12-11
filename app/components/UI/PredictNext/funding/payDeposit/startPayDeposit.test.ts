@@ -1,6 +1,7 @@
 import { toast, type ToastOptions } from '@metamask/design-system-react-native';
 import { providerErrors } from '@metamask/rpc-errors';
 import { AccessibilityInfo, Linking } from 'react-native';
+import InAppBrowser from 'react-native-inappbrowser-reborn';
 import {
   TransactionStatus,
   TransactionType,
@@ -78,6 +79,14 @@ jest.mock('../../../../../util/networks', () => {
   };
 });
 jest.mock('../../../../../util/Logger', () => ({ error: jest.fn() }));
+
+jest.mock('react-native-inappbrowser-reborn', () => ({
+  __esModule: true,
+  default: {
+    isAvailable: jest.fn(),
+    open: jest.fn(),
+  },
+}));
 
 interface Result {
   resolve: (hash: string) => void;
@@ -430,6 +439,10 @@ describe('startPayDeposit', () => {
     });
 
     it('tracks the settlement hash in the explorer if the wallet row is gone', async () => {
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      const open = jest
+        .mocked(InAppBrowser.open)
+        .mockResolvedValue({ type: 'cancel' });
       const openURL = jest
         .spyOn(Linking, 'openURL')
         .mockResolvedValue(undefined);
@@ -440,6 +453,27 @@ describe('startPayDeposit', () => {
       const shownToast = mockToast.mock.calls[0][0];
       expect(shownToast.actionButtonLabel).toBe('Track');
       pressToastAction(shownToast);
+      await flushMicrotasks();
+
+      expect(open).toHaveBeenCalledWith(`https://basescan.org/tx/${TX_HASH}`);
+      expect(openURL).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the external browser, then Activity, when the in-app browser fails', async () => {
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      jest
+        .mocked(InAppBrowser.open)
+        .mockRejectedValue(new Error('browser unavailable'));
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      await start({ network: BASE_DEPOSIT_NETWORK });
+      withPlan();
+
+      await settle([], paid);
+      pressToastAction(mockToast.mock.calls[0][0]);
+      await flushMicrotasks();
 
       expect(openURL).toHaveBeenCalledWith(
         `https://basescan.org/tx/${TX_HASH}`,
@@ -621,9 +655,10 @@ describe('startPayDeposit', () => {
     });
 
     it('tracks a source hash learned at rejection after the wallet row is gone', async () => {
-      const openURL = jest
-        .spyOn(Linking, 'openURL')
-        .mockResolvedValue(undefined);
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      const open = jest
+        .mocked(InAppBrowser.open)
+        .mockResolvedValue({ type: 'cancel' });
       await start();
       withPlan();
       const [parent] = makePayRouteTxs(PAY_DEPOSIT, {
@@ -643,9 +678,8 @@ describe('startPayDeposit', () => {
       const shownToast = mockToast.mock.calls[0][0];
       expect(shownToast.actionButtonLabel).toBe('Track');
       pressToastAction(shownToast);
-      expect(openURL).toHaveBeenCalledWith(
-        `https://basescan.org/tx/${TX_HASH}`,
-      );
+      await flushMicrotasks();
+      expect(open).toHaveBeenCalledWith(`https://basescan.org/tx/${TX_HASH}`);
     });
 
     it('replaces pending with Track, not Try again, when an accepted route fails', async () => {
