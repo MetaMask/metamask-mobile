@@ -99,16 +99,21 @@ const PredictHeaderStacked: React.FC<PredictHeaderStackedProps> = ({
       }}
       endAccessory={
         isGlass ? (
-          <CapsuleGlass
-            className="gap-1 px-2"
+          // TMCU-1969 prototype: the venue is a named pill beside search.
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={2}
             testID={PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS}
           >
-            <PredictVenueSelectorButton variant="glass-group" />
-            <ButtonIcon
-              {...searchButtonProps}
-              hitSlop={CAPSULE_ITEM_HIT_SLOP}
-            />
-          </CapsuleGlass>
+            <PredictVenueSelectorButton variant="pill" />
+            <CapsuleGlass className="px-2">
+              <ButtonIcon
+                {...searchButtonProps}
+                hitSlop={CAPSULE_ITEM_HIT_SLOP}
+              />
+            </CapsuleGlass>
+          </Box>
         ) : (
           <Box
             flexDirection={BoxFlexDirection.Row}

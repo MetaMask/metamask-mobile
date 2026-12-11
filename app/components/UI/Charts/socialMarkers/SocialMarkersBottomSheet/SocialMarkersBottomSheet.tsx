@@ -15,7 +15,6 @@ import {
   BadgeWrapper,
   BadgeWrapperPosition,
   BottomSheet,
-  BottomSheetHeader,
   Box,
   FilterButton,
   FilterButtonGroup,
@@ -31,6 +30,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -265,14 +265,14 @@ const SocialMarkersBottomSheet = (): React.JSX.Element => {
       goBack={navigation.goBack}
       testID={SocialMarkersBottomSheetSelectorsIDs.CONTAINER}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
         onClose={handleClose}
         closeButtonProps={{
           testID: SocialMarkersBottomSheetSelectorsIDs.CLOSE_BUTTON,
         }}
       >
         {strings('social_leaderboard.chart_markers_sheet.title')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
       {filterOptions.length > 0 ? (
         <Box paddingHorizontal={4} paddingBottom={2}>

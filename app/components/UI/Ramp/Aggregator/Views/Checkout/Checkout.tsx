@@ -46,6 +46,7 @@ import { needsLegacyApplePay } from '../../../utils/needsLegacyApplePay';
 import Device from '../../../../../../util/device';
 import { shouldStartLoadWithRequest } from '../../../../../../util/browser';
 import { CHECKOUT_TEST_IDS } from './Checkout.testIds';
+import CapsuleGlass from '../../../../../../component-library/components-temp/CapsuleGlass';
 
 interface CheckoutParams {
   url: string;
@@ -197,13 +198,15 @@ const CheckoutWebView = () => {
       >
         <BottomSheetHeader
           endAccessory={
-            <ButtonIcon
-              iconName={IconName.Close}
-              size={ButtonIconSizes.Lg}
-              iconColor={IconColor.Default}
-              testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
-              onPress={handleClosePress}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                size={ButtonIconSizes.Lg}
+                iconColor={IconColor.Default}
+                testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
+                onPress={handleClosePress}
+              />
+            </CapsuleGlass>
           }
           style={styles.headerWithoutPadding}
         />
@@ -229,13 +232,15 @@ const CheckoutWebView = () => {
       >
         <BottomSheetHeader
           endAccessory={
-            <ButtonIcon
-              iconName={IconName.Close}
-              size={ButtonIconSizes.Lg}
-              iconColor={IconColor.Default}
-              testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
-              onPress={handleClosePress}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                size={ButtonIconSizes.Lg}
+                iconColor={IconColor.Default}
+                testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
+                onPress={handleClosePress}
+              />
+            </CapsuleGlass>
           }
           style={styles.headerWithoutPadding}
         />
@@ -269,13 +274,15 @@ const CheckoutWebView = () => {
       >
         <BottomSheetHeader
           endAccessory={
-            <ButtonIcon
-              iconName={IconName.Close}
-              size={ButtonIconSizes.Lg}
-              iconColor={IconColor.Default}
-              testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
-              onPress={handleClosePress}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                size={ButtonIconSizes.Lg}
+                iconColor={IconColor.Default}
+                testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
+                onPress={handleClosePress}
+              />
+            </CapsuleGlass>
           }
           style={styles.headerWithoutPadding}
         />
@@ -324,13 +331,15 @@ const CheckoutWebView = () => {
     >
       <BottomSheetHeader
         endAccessory={
-          <ButtonIcon
-            iconName={IconName.Close}
-            size={ButtonIconSizes.Lg}
-            iconColor={IconColor.Default}
-            testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
-            onPress={handleClosePress}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.Close}
+              size={ButtonIconSizes.Lg}
+              iconColor={IconColor.Default}
+              testID={CHECKOUT_TEST_IDS.CLOSE_BUTTON}
+              onPress={handleClosePress}
+            />
+          </CapsuleGlass>
         }
         style={styles.headerWithoutPadding}
       />

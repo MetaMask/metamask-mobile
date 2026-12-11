@@ -15,7 +15,7 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
-const VENUE_LABEL_KEYS: Record<PredictConfiguredVenue, string> = {
+export const VENUE_LABEL_KEYS: Record<PredictConfiguredVenue, string> = {
   polymarket: 'predict_next.venue_selector.venues.polymarket',
   kalshi: 'predict_next.venue_selector.venues.kalshi',
 };

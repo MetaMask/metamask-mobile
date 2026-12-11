@@ -31,6 +31,7 @@ import {
   type StatsSheetFallbackFields,
 } from './statsSheetFormatters';
 import { TraderStatsSheetSelectorsIDs } from './TraderStatsSheet.testIds';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 const SHEET_AVATAR_SIZE = 32;
 
@@ -203,12 +204,14 @@ const TraderStatsSheet: React.FC<TraderStatsSheetProps> = ({
             {resolveSheetHandle(profile, profileHandle)}
           </Text>
         </Box>
-        <ButtonIcon
-          iconName={IconName.Close}
-          size={ButtonIconSize.Md}
-          onPress={handleClose}
-          testID={TraderStatsSheetSelectorsIDs.CLOSE_BUTTON}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            onPress={handleClose}
+            testID={TraderStatsSheetSelectorsIDs.CLOSE_BUTTON}
+          />
+        </CapsuleGlass>
       </Box>
 
       <Box className="px-4 pb-6" testID={TraderStatsSheetSelectorsIDs.ROW_PNL}>

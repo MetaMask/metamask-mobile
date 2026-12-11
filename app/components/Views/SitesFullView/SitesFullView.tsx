@@ -20,10 +20,10 @@ import {
   type SiteData,
 } from '../../UI/Sites/components/SiteRowItem/SiteRowItem';
 import {
-  HeaderSearch,
   HeaderSearchVariant,
   IconName as DSIconName,
 } from '@metamask/design-system-react-native';
+import HeaderSearchGlass from '../../../component-library/components-temp/HeaderSearchGlass';
 import { strings } from '../../../../locales/i18n';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectExploreBrandRefreshEnabled } from '../../../selectors/featureFlagController/exploreBrandRefresh';
@@ -137,7 +137,8 @@ const SitesFullView: React.FC = () => {
         ]}
       >
         {isSearchActive ? (
-          <HeaderSearch
+          <HeaderSearchGlass
+            isFloating={false}
             variant={HeaderSearchVariant.Inline}
             textFieldSearchProps={{
               value: searchQuery,

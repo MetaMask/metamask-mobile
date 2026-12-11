@@ -35,11 +35,11 @@ import {
   TextColor,
   TextVariant,
   BottomSheet,
-  BottomSheetHeader,
   BottomSheetRef,
   ListItem,
   ListItemVariant,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import ButtonGlass from '../../../../component-library/components-temp/ButtonGlass';
 import { OnboardingScreenIds } from '../../../../hooks/performance/onboardingPerformanceIds';
@@ -149,11 +149,11 @@ const OnboardingSheet = ({
   if (showImportOptions) {
     return (
       <BottomSheet goBack={onDismiss} ref={sheetRef}>
-        <BottomSheetHeader>
+        <BottomSheetHeaderGlass>
           <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
             {strings('onboarding.import_wallet_options_title')}
           </Text>
-        </BottomSheetHeader>
+        </BottomSheetHeaderGlass>
         <Box
           flexDirection={BoxFlexDirection.Column}
           alignItems={BoxAlignItems.Center}

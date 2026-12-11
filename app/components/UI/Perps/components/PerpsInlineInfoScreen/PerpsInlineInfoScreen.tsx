@@ -3,11 +3,11 @@ import {
   Box,
   BottomSheetFooter,
   ButtonSize,
-  HeaderStandard,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
@@ -73,7 +73,8 @@ export const PerpsInlineInfoScreen: React.FC<PerpsInlineInfoScreenProps> = ({
 
   return (
     <Box accessible={false} testID={PerpsTradeSheetSelectorsIDs.INFO_SCREEN}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title={strings(`perps.tooltips.${contentKey}.title`)}
         onBack={onBack}
         backButtonProps={{

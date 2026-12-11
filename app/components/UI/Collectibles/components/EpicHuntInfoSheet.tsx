@@ -1,12 +1,12 @@
 import React, { type RefObject } from 'react';
 import {
   BottomSheetFooter,
-  BottomSheetHeader,
   Box,
   KeyValueRow,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import {
@@ -36,14 +36,14 @@ export function EpicHuntInfoSheet({ ref }: Props) {
 
   return (
     <Sheet ref={ref} testID={collectiblesTestIds.epicHuntInfoSheet}>
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
         onClose={close}
         closeButtonProps={{
           testID: collectiblesTestIds.epicHuntInfoClose,
         }}
       >
         {strings('collectibles.epic_hunt.how_it_works')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
       <Box className="mb-4 gap-4 px-4">
         <Text variant={TextVariant.BodyMd}>

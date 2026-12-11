@@ -124,6 +124,70 @@ export const springboardEnter = (): LayoutAnimation => {
   };
 };
 
+// TMCU-1969 prototype: the Trade tab's menu grows out of the tap itself, so it
+// starts much smaller than the SpringBoard pop and shrinks back the same way.
+const TAB_GROW_SCALE = 0.25;
+
+export const TAB_GROW_BACKDROP_FADE_IN: WithTimingConfig = {
+  duration: 220,
+  easing: Easing.out(Easing.quad),
+  reduceMotion: ReduceMotion.Never,
+};
+
+export const TAB_GROW_BACKDROP_FADE_OUT: WithTimingConfig = {
+  duration: 180,
+  easing: Easing.in(Easing.quad),
+  reduceMotion: ReduceMotion.Never,
+};
+
+/** Grows the menu out of the tapped tab while it fades in. */
+export const tabGrowEnter = (): LayoutAnimation => {
+  'worklet';
+
+  return {
+    initialValues: {
+      opacity: 0,
+      transform: [{ scale: TAB_GROW_SCALE }],
+    },
+    animations: {
+      opacity: withTiming(1, {
+        duration: 140,
+        easing: Easing.out(Easing.quad),
+        reduceMotion: ReduceMotion.Never,
+      }),
+      transform: [{ scale: withSpring(1, SPRINGBOARD_SPRING) }],
+    },
+  };
+};
+
+/** Shrinks the menu back into the tab it came from while it fades. */
+export const tabGrowExit = (): LayoutAnimation => {
+  'worklet';
+
+  return {
+    initialValues: {
+      opacity: 1,
+      transform: [{ scale: 1 }],
+    },
+    animations: {
+      opacity: withTiming(0, {
+        duration: 150,
+        easing: Easing.in(Easing.quad),
+        reduceMotion: ReduceMotion.Never,
+      }),
+      transform: [
+        {
+          scale: withTiming(TAB_GROW_SCALE, {
+            duration: 180,
+            easing: Easing.in(Easing.cubic),
+            reduceMotion: ReduceMotion.System,
+          }),
+        },
+      ],
+    },
+  };
+};
+
 /** Shrinks the menu back toward its `transformOrigin` while it fades. */
 export const springboardExit = (): LayoutAnimation => {
   'worklet';

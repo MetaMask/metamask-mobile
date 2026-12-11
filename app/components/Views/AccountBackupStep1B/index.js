@@ -48,6 +48,7 @@ import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboardi
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import Routes from '../../../constants/navigation/Routes';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const explain_backup_seedphrase = require('../../../images/explain-backup-seedphrase.png'); // eslint-disable-line
 
@@ -285,11 +286,13 @@ const AccountBackupStep1B = (props) => {
             >
               {strings('account_backup_step_1B.why_secure_title')}
             </Text>
-            <ButtonIcon
-              iconName={IconName.Close}
-              onPress={hideWhySecureWallet}
-              size={ButtonIconSize.Sm}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                onPress={hideWhySecureWallet}
+                size={ButtonIconSize.Sm}
+              />
+            </CapsuleGlass>
           </Box>
           <Box alignItems={BoxAlignItems.Center}>
             <Image

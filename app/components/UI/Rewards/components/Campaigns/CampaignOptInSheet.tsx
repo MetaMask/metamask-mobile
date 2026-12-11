@@ -25,6 +25,7 @@ import ContentfulRichText, {
 } from '../ContentfulRichText/ContentfulRichText';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface CampaignOptInSheetProps {
   campaign: CampaignDto;
@@ -146,12 +147,14 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
               {title ?? strings('rewards.campaign.opt_in_sheet_title')}
             </Text>
           </Box>
-          <ButtonIcon
-            iconName={IconName.Close}
-            iconProps={{ color: IconColor.IconDefault }}
-            onPress={onClose}
-            testID="campaign-opt-in-sheet-close"
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.Close}
+              iconProps={{ color: IconColor.IconDefault }}
+              onPress={onClose}
+              testID="campaign-opt-in-sheet-close"
+            />
+          </CapsuleGlass>
         </Box>
 
         {/* Legal disclaimer – rich text from Contentful */}

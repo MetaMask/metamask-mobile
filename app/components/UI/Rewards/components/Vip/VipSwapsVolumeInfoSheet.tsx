@@ -16,6 +16,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 export const VIP_SWAPS_VOLUME_INFO_SHEET_TEST_IDS = {
   SHEET: 'vip-swaps-volume-info-sheet',
@@ -41,12 +42,14 @@ const VipSwapsVolumeInfoSheet: React.FC<VipSwapsVolumeInfoSheetProps> = ({
         justifyContent={BoxJustifyContent.End}
         className="mb-4"
       >
-        <ButtonIcon
-          iconName={IconName.Close}
-          iconProps={{ color: IconColor.IconDefault }}
-          onPress={onClose}
-          testID={VIP_SWAPS_VOLUME_INFO_SHEET_TEST_IDS.CLOSE}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            iconProps={{ color: IconColor.IconDefault }}
+            onPress={onClose}
+            testID={VIP_SWAPS_VOLUME_INFO_SHEET_TEST_IDS.CLOSE}
+          />
+        </CapsuleGlass>
       </Box>
 
       {/* Info icon */}

@@ -14,6 +14,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface PriceImpactHeaderProps {
   onClose: () => void;
@@ -49,11 +50,13 @@ export function PriceImpactHeader({
         flexDirection={BoxFlexDirection.Row}
         justifyContent={BoxJustifyContent.End}
       >
-        <ButtonIcon
-          iconName={IconName.Close}
-          size={ButtonIconSize.Md}
-          onPress={onClose}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            onPress={onClose}
+          />
+        </CapsuleGlass>
       </Box>
     </Box>
   );

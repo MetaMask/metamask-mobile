@@ -40,6 +40,7 @@ import ModalSafeAreaProvider from '../../../../../component-library/components-t
 import PerpsCrossMarginSummary, {
   type PerpsCrossMarginSummaryTooltipKey,
 } from './PerpsCrossMarginSummary';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 /**
  * Perps account balance bottom sheet.
@@ -226,15 +227,17 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                 />
 
                 <Box alignItems={BoxAlignItems.Center}>
-                  <ButtonIcon
-                    size={ButtonIconSize.Md}
-                    iconName={IconName.Close}
-                    onPress={handleClose}
-                    accessibilityLabel={strings(
-                      'perps.balance_bottom_sheet.close_button',
-                    )}
-                    testID={PerpsBalanceBottomSheetSelectorsIDs.CLOSE_BUTTON}
-                  />
+                  <CapsuleGlass className="size-10 justify-center">
+                    <ButtonIcon
+                      size={ButtonIconSize.Md}
+                      iconName={IconName.Close}
+                      onPress={handleClose}
+                      accessibilityLabel={strings(
+                        'perps.balance_bottom_sheet.close_button',
+                      )}
+                      testID={PerpsBalanceBottomSheetSelectorsIDs.CLOSE_BUTTON}
+                    />
+                  </CapsuleGlass>
                 </Box>
               </Box>
             </Box>

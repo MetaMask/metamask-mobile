@@ -155,6 +155,7 @@ import {
   ButtonIconSize,
   IconName,
 } from '@metamask/design-system-react-native';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 /**
  * Tab component for the in-app browser
@@ -1891,12 +1892,14 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
               className="gap-2"
             >
               {!isUrlBarFocused && (
-                <ButtonIcon
-                  iconName={IconName.ArrowLeft}
-                  size={ButtonIconSize.Md}
-                  onPress={handleClosePress}
-                  testID="browser-tab-close-button"
-                />
+                <CapsuleGlass className="size-10 justify-center">
+                  <ButtonIcon
+                    iconName={IconName.ArrowLeft}
+                    size={ButtonIconSize.Md}
+                    onPress={handleClosePress}
+                    testID="browser-tab-close-button"
+                  />
+                </CapsuleGlass>
               )}
               <Box className="flex-1">
                 <BrowserUrlBar

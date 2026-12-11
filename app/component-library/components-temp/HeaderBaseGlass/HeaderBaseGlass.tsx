@@ -28,16 +28,20 @@ export type HeaderBaseGlassProps = HeaderBaseProps &
  * layout flow, such as bottom-sheet headers.
  */
 const HeaderBaseGlass = ({
-  isGlass = true,
+  isGlass: isGlassProp = true,
   backdrop,
   fadeInDistance,
   containerStyle,
   applyStyleToContainer = false,
-  isFloating,
+  isFloating: isFloatingProp,
   onLayout,
   className,
   ...props
 }: HeaderBaseGlassProps) => {
+  // TMCU-1969 prototype: back and close stay glass even where the screen's
+  // flag is off. Those screens lay out for an in-flow header.
+  const isGlass = true;
+  const isFloating = isGlassProp ? isFloatingProp : false;
   const headerClassName = glassHeaderClassName(className);
 
   if (!isGlass) {

@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { View } from 'react-native';
 import {
   PredictClaimAmount,
   PredictClaimAmountSkeleton,
@@ -12,6 +13,7 @@ import ButtonIcon, {
 import { IconName } from '../../../../../../component-library/components/Icons/Icon';
 import { useStyles } from '../../../../../../component-library/hooks';
 import styleSheet from './predict-claim-info.styles';
+import CapsuleGlass from '../../../../../../component-library/components-temp/CapsuleGlass';
 import useClearConfirmationOnBackSwipe from '../../../hooks/ui/useClearConfirmationOnBackSwipe';
 
 export function PredictClaimInfo() {
@@ -49,11 +51,15 @@ function BackButton({ onReject }: { onReject: () => void }) {
   }, [onReject]);
 
   return (
-    <ButtonIcon
-      size={ButtonIconSizes.Lg}
-      iconName={IconName.Close}
-      onPress={handleReject}
-      style={styles.backButton}
-    />
+    <View style={styles.backButton}>
+      <CapsuleGlass className="size-10 justify-center">
+        <ButtonIcon
+          size={ButtonIconSizes.Md}
+          iconName={IconName.Close}
+          onPress={handleReject}
+          hitSlop={4}
+        />
+      </CapsuleGlass>
+    </View>
   );
 }

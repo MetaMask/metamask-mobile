@@ -27,6 +27,7 @@ import {
   type TaxFormSession,
 } from '../utils/taxDocumentation';
 import { REWARDS_TAX_FORM_VIEW_TEST_IDS } from './RewardsTaxFormView.testIds';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 export interface RewardsTaxFormViewParams {
   url: string;
@@ -186,19 +187,21 @@ const RewardsTaxFormView: React.FC = () => {
       testID={REWARDS_TAX_FORM_VIEW_TEST_IDS.CONTAINER}
     >
       <Box className="items-end px-4 pt-4">
-        <ButtonIcon
-          iconName={IconName.Close}
-          size={ButtonIconSize.Md}
-          iconProps={{
-            color: IconColor.IconDefault,
-            size: IconSize.Md,
-            // RN SVG reads `color` from style; ViewStyle does not declare it.
-            style: { color: lightTheme.colors.icon.default } as ViewStyle,
-          }}
-          onPress={handleClose}
-          accessibilityLabel="Close"
-          testID={REWARDS_TAX_FORM_VIEW_TEST_IDS.CLOSE}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            iconProps={{
+              color: IconColor.IconDefault,
+              size: IconSize.Md,
+              // RN SVG reads `color` from style; ViewStyle does not declare it.
+              style: { color: lightTheme.colors.icon.default } as ViewStyle,
+            }}
+            onPress={handleClose}
+            accessibilityLabel="Close"
+            testID={REWARDS_TAX_FORM_VIEW_TEST_IDS.CLOSE}
+          />
+        </CapsuleGlass>
       </Box>
       <WebView
         ref={webViewRef}

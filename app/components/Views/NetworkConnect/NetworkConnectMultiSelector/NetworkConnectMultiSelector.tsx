@@ -6,7 +6,6 @@ import { useSelector } from 'react-redux';
 // External dependencies.
 import { strings } from '../../../../../locales/i18n';
 import {
-  BottomSheetHeader,
   Button,
   ButtonVariant,
   ButtonSize,
@@ -15,6 +14,7 @@ import {
   HelpTextSeverity,
   IconName,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 
 import { useStyles } from '../../../../component-library/hooks';
 
@@ -215,12 +215,12 @@ const NetworkConnectMultiSelector = ({
     () => (
       <SafeAreaView>
         <View style={styles.bottomSheetContainer}>
-          <BottomSheetHeader
+          <BottomSheetHeaderGlass
             onBack={onBack}
             backButtonProps={{ testID: 'sheet-header-back-button' }}
           >
             {strings('networks.edit_networks_title')}
-          </BottomSheetHeader>
+          </BottomSheetHeaderGlass>
           <View style={styles.bodyContainer}>{renderSelectAllCheckbox()}</View>
           <NetworkSelectorList
             networks={networks}

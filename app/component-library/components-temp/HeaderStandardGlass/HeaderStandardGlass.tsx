@@ -49,10 +49,10 @@ export type HeaderStandardGlassProps = HeaderStandardProps &
  * Native bar buttons have no `testID`; they carry an accessibility label.
  */
 const HeaderStandardGlass = ({
-  isGlass = true,
+  isGlass: isGlassProp = true,
   backdrop,
   fadeInDistance,
-  isFloating,
+  isFloating: isFloatingProp,
   scrollY,
   onLayout,
   className,
@@ -61,6 +61,10 @@ const HeaderStandardGlass = ({
   onNativeHeaderInset,
   ...props
 }: HeaderStandardGlassProps) => {
+  // TMCU-1969 prototype: back and close stay glass even where the screen's
+  // flag is off. Those screens lay out for an in-flow header.
+  const isGlass = true;
+  const isFloating = isGlassProp ? isFloatingProp : false;
   // Force 16px horizontal padding via style prop. HeaderStandard always merges
   // 'px-2' via mergeClassName, so overriding via className alone is not
   // reliable across all test environments. The style prop is applied last in

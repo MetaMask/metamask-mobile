@@ -36,6 +36,7 @@ import {
 import type { SelectedPlusPlan } from './screens/Benefits/utils/getSelectedPlusPlan';
 import { useProSubscriptionPaymentToasts } from './hooks/useProSubscriptionPaymentToasts';
 import { openProHubFromSubscriptionModal } from './utils/openProHubFromSubscriptionModal';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const ProSubscriptionScreen = {
   Benefits: 'benefits',
@@ -276,12 +277,14 @@ const ProSubscription = () => {
     >
       <Box className="flex-row items-center justify-end px-4 pb-8 pt-4">
         {continueError ? (
-          <ButtonIcon
-            accessibilityLabel={strings('navigation.close')}
-            iconName={IconName.Close}
-            size={ButtonIconSize.Md}
-            onPress={handleClose}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              accessibilityLabel={strings('navigation.close')}
+              iconName={IconName.Close}
+              size={ButtonIconSize.Md}
+              onPress={handleClose}
+            />
+          </CapsuleGlass>
         ) : null}
       </Box>
       {isContentVisible ? screenContent : null}

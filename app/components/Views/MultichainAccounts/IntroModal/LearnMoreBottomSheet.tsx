@@ -23,6 +23,7 @@ import { RootState } from '../../../../reducers';
 import { useDispatch, useSelector } from 'react-redux';
 import { setMultichainAccountsIntroModalSeen } from '../../../../actions/user';
 import { LEARN_MORE_BOTTOM_SHEET_TEST_IDS } from './LearnMoreBottomSheet.testIds';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 interface LearnMoreBottomSheetProps {
   onClose?: () => void;
@@ -70,11 +71,13 @@ const LearnMoreBottomSheet: React.FC<LearnMoreBottomSheetProps> = ({
     >
       <View style={styles.container}>
         <View style={styles.header}>
-          <ButtonIcon
-            onPress={handleBack}
-            iconName={IconName.ArrowLeft}
-            testID={LEARN_MORE_BOTTOM_SHEET_TEST_IDS.BACK_BUTTON}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              onPress={handleBack}
+              iconName={IconName.ArrowLeft}
+              testID={LEARN_MORE_BOTTOM_SHEET_TEST_IDS.BACK_BUTTON}
+            />
+          </CapsuleGlass>
           <Text
             variant={TextVariant.HeadingMd}
             style={styles.title}
@@ -82,11 +85,13 @@ const LearnMoreBottomSheet: React.FC<LearnMoreBottomSheetProps> = ({
           >
             {strings('multichain_accounts.learn_more.title')}
           </Text>
-          <ButtonIcon
-            onPress={handleClose}
-            iconName={IconName.Close}
-            testID={LEARN_MORE_BOTTOM_SHEET_TEST_IDS.CLOSE_BUTTON}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              onPress={handleClose}
+              iconName={IconName.Close}
+              testID={LEARN_MORE_BOTTOM_SHEET_TEST_IDS.CLOSE_BUTTON}
+            />
+          </CapsuleGlass>
         </View>
 
         <View style={styles.content}>

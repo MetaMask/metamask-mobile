@@ -38,7 +38,7 @@ import ProfileAvatar from '../../../components/Views/SocialLeaderboard/MyProfile
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { useMyProfile } from '../../../components/Views/SocialLeaderboard/MyProfileView/hooks';
 import { usePrototypeProfileToggle } from '../../../hooks/prototypeProfileState';
-import AvatarSocialDefaultIcon from '../../../images/AvatarSocialDefault.svg';
+import { openAccountsDrawer } from '../../../hooks/prototypeAccountsDrawer';
 
 /** The vertical enter offset for the scroll-revealed centered title. */
 const COMPACT_TITLE_ENTER_OFFSET_PX = 8;
@@ -128,20 +128,20 @@ const HeaderHubAvatar = ({ testID }: { testID?: string }) => {
   const [hasPrototypeProfile] = usePrototypeProfileToggle();
   const showSocialAvatar = hasPrototypeProfile && myProfile;
 
-  return showSocialAvatar ? (
-    <ProfileAvatar
-      imageUrl={myProfile.imageUrl}
-      avatarPresetId={myProfile.avatarPresetId}
-      avatarBackgroundId={myProfile.avatarBackgroundId}
-      size="sm"
-    />
-  ) : (
-    <AvatarSocialDefaultIcon
-      name="AvatarSocialDefault"
-      width={40}
-      height={40}
-      testID={testID}
-    />
+  return (
+    <CapsuleGlass className="w-10 justify-center">
+      {showSocialAvatar ? (
+        <ProfileAvatar
+          imageUrl={myProfile.imageUrl}
+          avatarPresetId={myProfile.avatarPresetId}
+          avatarBackgroundId={myProfile.avatarBackgroundId}
+          diameter={32}
+          testID={testID}
+        />
+      ) : (
+        <ProfileAvatar diameter={32} testID={testID} />
+      )}
+    </CapsuleGlass>
   );
 };
 
@@ -181,7 +181,8 @@ const renderLeadingAccessory = ({
   if (leadingItem === 'avatar') {
     return (
       <ButtonAnimated
-        onPress={onLeadingPress}
+        // TMCU-1969 prototype: the avatar opens the X-style accounts drawer.
+        onPress={openAccountsDrawer}
         accessibilityRole="button"
         accessibilityLabel={leadingAccessibilityLabel ?? 'Account'}
         hitSlop={CAPSULE_ITEM_HIT_SLOP}
@@ -316,10 +317,10 @@ const renderEndActions = (
  * Social header without wiring profile state itself.
  */
 const HeaderHubGlass = ({
-  isGlass = true,
+  isGlass: isGlassProp = true,
   backdrop,
   fadeInDistance,
-  isFloating,
+  isFloating: isFloatingProp,
   leadingItem = 'menu',
   onLeadingPress,
   leadingAccessibilityLabel,
@@ -345,6 +346,10 @@ const HeaderHubGlass = ({
   testID,
   leadingTestID,
 }: HeaderHubGlassProps) => {
+  // TMCU-1969 prototype: back and close stay glass even where the screen's
+  // flag is off. Those screens lay out for an in-flow header.
+  const isGlass = true;
+  const isFloating = isGlassProp ? isFloatingProp : false;
   const resolvedLeadingAccessory = renderLeadingAccessory({
     leadingItem,
     onLeadingPress,

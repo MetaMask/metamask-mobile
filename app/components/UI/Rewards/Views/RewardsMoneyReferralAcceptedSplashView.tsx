@@ -32,6 +32,7 @@ import { selectSessionProfileId } from '../../../../selectors/identity';
 import { selectReferralMeEntry } from '../../../../reducers/rewardsMoney/selectors';
 import { clearPendingReferralCode } from '../../../../reducers/rewardsMoney';
 import { formatRewardsDateLabel } from '../utils/formatUtils';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 export const REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS = {
   CONTAINER: 'rewards-money-referral-accepted-splash',
@@ -193,13 +194,15 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
       testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.CONTAINER}
     >
       <Box alignItems={BoxAlignItems.End} className="px-4 pt-3">
-        <ButtonIcon
-          iconName={IconName.Close}
-          size={ButtonIconSize.Sm}
-          onPress={handleClose}
-          accessibilityLabel={localizedText?.inviteAcceptedCloseA11y ?? ''}
-          testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.CLOSE}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Sm}
+            onPress={handleClose}
+            accessibilityLabel={localizedText?.inviteAcceptedCloseA11y ?? ''}
+            testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.CLOSE}
+          />
+        </CapsuleGlass>
       </Box>
 
       <Box alignItems={BoxAlignItems.Center} className="px-6 pt-2">

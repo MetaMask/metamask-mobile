@@ -14,7 +14,6 @@ import {
   BoxJustifyContent,
   ButtonIcon,
   ButtonIconSize,
-  HeaderStandard,
   IconName,
   KeyValueRow,
   SectionHeader,
@@ -24,6 +23,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { strings } from '../../../../../../locales/i18n';
 import ClipboardManager from '../../../../../core/ClipboardManager';
 import { useTheme } from '../../../../../util/theme';
@@ -230,7 +230,8 @@ const MoneyAccountStatusContent = () => {
       className="flex-1 bg-default"
       style={{ paddingTop: insets.top }}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title={strings('money.account_status.title')}
         onBack={navigation.goBack}
         backButtonProps={{ testID: MoneyAccountStatusViewTestIds.BACK_BUTTON }}

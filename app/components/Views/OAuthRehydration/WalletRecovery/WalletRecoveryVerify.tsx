@@ -6,7 +6,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   HelpText,
   HelpTextSeverity,
   Icon,
@@ -17,6 +16,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { WalletRecoverySelectorsIDs } from './WalletRecovery.testIds';
@@ -147,7 +147,8 @@ const WalletRecoveryVerify = ({
       style={{ paddingBottom: Math.max(insets.bottom, 16) }}
       testID={WalletRecoverySelectorsIDs.VERIFY_SCREEN}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title=""
         onBack={onBack}
         includesTopInset

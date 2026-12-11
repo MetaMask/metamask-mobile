@@ -7,7 +7,6 @@ import {
   Box,
   ButtonIcon,
   ButtonSize,
-  HeaderStandard,
   HelpText,
   HelpTextSeverity,
   IconColor,
@@ -17,6 +16,7 @@ import {
   TextField,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { strings } from '../../../../../locales/i18n';
 import FooterGlass from '../../../../component-library/components-temp/FooterGlass';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -75,7 +75,8 @@ const WalletRecoveryPassword = ({
 
   return (
     <Box className="flex-1 bg-default" testID={LoginViewSelectors.CONTAINER}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title=""
         onBack={onBack}
         includesTopInset

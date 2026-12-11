@@ -714,7 +714,7 @@ const PredictFeed: React.FC<PredictFeedProps> = ({
                 gap={2}
               >
                 <PredictVenueSelectorButton
-                  variant={isBrandRefresh ? 'glass' : 'standard'}
+                  variant={isBrandRefresh ? 'pill' : 'standard'}
                 />
                 {isBrandRefresh ? (
                   <ButtonIconGlass

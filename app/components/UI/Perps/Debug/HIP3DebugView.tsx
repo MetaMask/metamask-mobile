@@ -11,7 +11,6 @@ import {
   FilterButtonVariant,
   FilterButtonGroup,
   FontWeight,
-  HeaderStandard,
   SectionDivider,
   SectionHeader,
   Spinner,
@@ -19,6 +18,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { ensureError } from '../../../../util/errorUtils';
 import Engine from '../../../../core/Engine';
@@ -478,7 +478,8 @@ const HIP3DebugView: React.FC = () => {
   if (!__DEV__) {
     return (
       <Box className="flex-1 bg-default">
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
           title="Debug Tools"
           onBack={handleBack}
           includesTopInset
@@ -495,7 +496,8 @@ const HIP3DebugView: React.FC = () => {
   if (!provider) {
     return (
       <Box className="flex-1 bg-default">
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
           title="HIP-3 Debug Tools"
           onBack={handleBack}
           includesTopInset
@@ -511,7 +513,8 @@ const HIP3DebugView: React.FC = () => {
 
   return (
     <Box className="flex-1 bg-default">
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title="HIP-3 Debug Tools"
         onBack={handleBack}
         includesTopInset

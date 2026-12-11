@@ -10,6 +10,7 @@ import Button, { ButtonVariants } from '../../Buttons/Button';
 import ButtonIcon from '../../Buttons/ButtonIcon';
 import { IconName, IconColor } from '../../Icons/Icon';
 import { useStyles } from '../../../hooks';
+import CapsuleGlass from '../../../components-temp/CapsuleGlass';
 
 // Internal dependencies.
 import styleSheet from './SheetHeader.styles';
@@ -31,12 +32,15 @@ const SheetHeader = ({
     <View style={styles.base} {...props}>
       <View style={styles.leftAccessory}>
         {onBack && (
-          <ButtonIcon
-            testID={SHEET_HEADER_BACK_BUTTON_ID}
-            iconColor={IconColor.Default}
-            onPress={onBack}
-            iconName={IconName.ArrowLeft}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              testID={SHEET_HEADER_BACK_BUTTON_ID}
+              iconColor={IconColor.Default}
+              onPress={onBack}
+              iconName={IconName.ArrowLeft}
+              hitSlop={4}
+            />
+          </CapsuleGlass>
         )}
       </View>
       <Text variant={TextVariant.HeadingMD}>{title}</Text>

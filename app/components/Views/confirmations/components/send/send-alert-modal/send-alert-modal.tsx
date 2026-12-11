@@ -21,6 +21,7 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import type { SendAlert } from '../../../hooks/send/alerts/types';
 import { SendAlertModalProps } from './send-alert-modal.types';
+import CapsuleGlass from '../../../../../../component-library/components-temp/CapsuleGlass';
 
 function PageNavigation({
   alerts,
@@ -46,12 +47,14 @@ function PageNavigation({
     >
       <Box className="w-10 items-start justify-center">
         {selectedIndex > 0 ? (
-          <ButtonIcon
-            accessibilityLabel={strings('send.alert_navigation_previous')}
-            iconName={IconName.ArrowLeft}
-            onPress={onBack}
-            testID="send-alert-modal-nav-back"
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              accessibilityLabel={strings('send.alert_navigation_previous')}
+              iconName={IconName.ArrowLeft}
+              onPress={onBack}
+              testID="send-alert-modal-nav-back"
+            />
+          </CapsuleGlass>
         ) : (
           <Box className="w-10" />
         )}

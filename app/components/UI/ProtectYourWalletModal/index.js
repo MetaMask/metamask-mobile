@@ -31,6 +31,7 @@ import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBui
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 
 import protectWalletImage from '../../../images/explain-backup-seedphrase.png';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 class ProtectYourWalletModal extends PureComponent {
   static propTypes = {
@@ -121,12 +122,14 @@ class ProtectYourWalletModal extends PureComponent {
             >
               {strings('protect_wallet_modal.title')}
             </Text>
-            <ButtonIcon
-              iconName={IconName.Close}
-              size={ButtonIconSize.Sm}
-              iconProps={{ color: IconColor.IconDefault, size: IconSize.Sm }}
-              onPress={this.onDismiss}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                size={ButtonIconSize.Sm}
+                iconProps={{ color: IconColor.IconDefault, size: IconSize.Sm }}
+                onPress={this.onDismiss}
+              />
+            </CapsuleGlass>
           </Box>
 
           <Box alignItems={BoxAlignItems.Center} className="mb-3 mt-8">

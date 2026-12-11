@@ -17,6 +17,7 @@ import AppConstants from '../../../../core/AppConstants';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { MUSD_EVENTS_CONSTANTS } from '../constants/events';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 const { EVENT_LOCATIONS } = MUSD_EVENTS_CONSTANTS;
 
@@ -62,12 +63,14 @@ export function useMusdConversionNavbar() {
   const renderHeaderLeft = useCallback(
     (onBackPress: () => void) => (
       <View style={styles.headerLeft}>
-        <ButtonIcon
-          iconName={IconName.ArrowLeft}
-          size={ButtonIconSize.Md}
-          iconProps={{ color: IconColor.IconDefault }}
-          onPress={onBackPress}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.ArrowLeft}
+            size={ButtonIconSize.Md}
+            iconProps={{ color: IconColor.IconDefault }}
+            onPress={onBackPress}
+          />
+        </CapsuleGlass>
       </View>
     ),
     [],

@@ -4,8 +4,8 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import { HeaderStandard } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { View } from '../../primitives/View';
 import { HomeView } from '../views/HomeView';
 import {
@@ -23,7 +23,8 @@ export function CollectiblesHomeScreen() {
 
   return (
     <View className="flex-1 bg-default" testID={collectiblesTestIds.landing}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title={strings('collectibles.title')}
         backButtonProps={{ testID: collectiblesTestIds.homeBackButton }}
         onBack={() => navigation.goBack()}

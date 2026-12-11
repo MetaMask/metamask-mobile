@@ -108,13 +108,17 @@ const InlineRowGlass = ({
  * Pass `isFloating={false}` to keep the header in flow, as `HeaderSearch` is.
  */
 const HeaderSearchGlass = ({
-  isGlass = true,
+  isGlass: isGlassProp = true,
   backdrop,
   fadeInDistance,
-  isFloating,
+  isFloating: isFloatingProp,
   scrollY,
   ...props
 }: HeaderSearchGlassProps) => {
+  // TMCU-1969 prototype: back and close stay glass even where the screen's
+  // flag is off. Those screens lay out for an in-flow header.
+  const isGlass = true;
+  const isFloating = isGlassProp ? isFloatingProp : false;
   if (!isGlass) {
     return <HeaderSearch {...props} />;
   }

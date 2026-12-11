@@ -38,6 +38,7 @@ import { useHardwareWallet } from '../../../../core/HardwareWallet';
 import { useAnalytics } from '../../../../components/hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import frameImage from '../../../../images/frame.png';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 const QR_HARDWARE_LEARN_MORE_URL =
   'https://support.metamask.io/more-web3/wallets/hardware-wallet-hub/#qr-codean-gapped-wallets';
@@ -397,11 +398,13 @@ export function HwQrScanner() {
         alignItems={BoxAlignItems.Center}
         padding={4}
       >
-        <ButtonIcon
-          iconName={IconName.ArrowLeft}
-          size={ButtonIconSize.Md}
-          onPress={handleGoBack}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.ArrowLeft}
+            size={ButtonIconSize.Md}
+            onPress={handleGoBack}
+          />
+        </CapsuleGlass>
         <Box className="size-10" />
       </Box>
 

@@ -7,7 +7,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   HelpText,
   HelpTextSeverity,
   Icon,
@@ -20,6 +19,7 @@ import {
   TextField,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import {
   DECIMAL_PRECISION_CONFIG,
   type OrderType,
@@ -597,7 +597,8 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
 
   return (
     <Box accessible={false} className="flex-1">
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title={strings('perps.tpsl.title')}
         onBack={goBack}
         backButtonProps={{

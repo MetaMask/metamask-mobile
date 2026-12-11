@@ -25,15 +25,19 @@ export type HeaderStandardAnimatedGlassProps = HeaderStandardAnimatedProps &
  * Pair `onLayout` with `useHeaderGlassInset` to inset the content.
  */
 const HeaderStandardAnimatedGlass = ({
-  isGlass = true,
+  isGlass: isGlassProp = true,
   backdrop,
   fadeInDistance,
   backdropExtension,
-  isFloating,
+  isFloating: isFloatingProp,
   onLayout,
   className,
   ...props
 }: HeaderStandardAnimatedGlassProps) => {
+  // TMCU-1969 prototype: back and close stay glass even where the screen's
+  // flag is off. Those screens lay out for an in-flow header.
+  const isGlass = true;
+  const isFloating = isGlassProp ? isFloatingProp : false;
   const headerClassName = glassHeaderClassName(className);
 
   if (!isGlass) {

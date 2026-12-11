@@ -23,7 +23,7 @@ export type BottomSheetHeaderGlassProps = BottomSheetHeaderProps & {
  * It stays in flow, below the sheet's drag handle.
  */
 const BottomSheetHeaderGlass = ({
-  isGlass = true,
+  isGlass: isGlassProp = true,
   onBack,
   backButtonProps,
   onClose,
@@ -32,6 +32,10 @@ const BottomSheetHeaderGlass = ({
   className,
   ...props
 }: BottomSheetHeaderGlassProps) => {
+  // TMCU-1969 prototype: back and close stay glass even where the screen's
+  // flag is off. Those screens lay out for an in-flow header.
+  const isGlass = true;
+  void isGlassProp;
   const tw = useTailwind();
 
   if (!isGlass) {

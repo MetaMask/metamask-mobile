@@ -4,7 +4,6 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -20,6 +19,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import ModalSafeAreaProvider from '../../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictDepositOperation } from '../../../types';
@@ -182,9 +182,9 @@ export const DepositInProgressSheet = ({
               onClose={onClose}
               testID={PredictDepositScreenTestIds.IN_PROGRESS}
             >
-              <BottomSheetHeader onClose={close}>
+              <BottomSheetHeaderGlass onClose={close}>
                 {strings('predict_next.deposit.in_progress.title')}
-              </BottomSheetHeader>
+              </BottomSheetHeaderGlass>
               <Box className="gap-4 px-4 pb-6">
                 {reviewReference && deposit ? (
                   <Box

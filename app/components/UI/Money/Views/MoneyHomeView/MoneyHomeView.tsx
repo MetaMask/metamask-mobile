@@ -1545,12 +1545,8 @@ const MoneyHomeView = () => {
           scrollY={scrollY}
           titleSectionHeight={titleSectionHeightSv}
           topInset={insets.top}
+          // TMCU-1969 prototype: search lives in the bar above the tab bar.
           endActions={[
-            {
-              iconName: IconName.Search,
-              onPress: handleSearchPress,
-              accessibilityLabel: 'Search',
-            },
             {
               iconName: IconName.MoreVertical,
               onPress: handleMenuPress,

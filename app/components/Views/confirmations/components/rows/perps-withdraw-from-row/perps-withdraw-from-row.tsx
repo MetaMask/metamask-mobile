@@ -8,7 +8,6 @@ import {
 import {
   AvatarTokenSize,
   BottomSheet,
-  BottomSheetHeader,
   Box,
   KeyValueSelect,
   ListItemSelect,
@@ -20,6 +19,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 
 import { strings } from '../../../../../../../locales/i18n';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
@@ -106,9 +106,9 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
               testID={PerpsWithdrawFromSelectorsIDs.SHEET}
               onClose={closeSheet}
             >
-              <BottomSheetHeader onClose={closeSheet}>
+              <BottomSheetHeaderGlass onClose={closeSheet}>
                 {rowLabel}
-              </BottomSheetHeader>
+              </BottomSheetHeaderGlass>
               <Box className="px-4 pb-2 pt-3">
                 <Text
                   variant={TextVariant.BodySm}

@@ -6,6 +6,7 @@ import React from 'react';
 // External dependencies.
 import { useStyles } from '../../../hooks';
 import HeaderBase from '../../HeaderBase';
+import CapsuleGlass from '../../../components-temp/CapsuleGlass';
 
 import ButtonIcon, { ButtonIconSizes } from '../../Buttons/ButtonIcon';
 import { IconName, IconColor } from '../../Icons/Icon';
@@ -36,24 +37,31 @@ const BottomSheetHeader: React.FC<BottomSheetHeaderProps> = ({
   ...props
 }) => {
   const { styles } = useStyles(styleSheet, { style });
+  // TMCU-1969 prototype: back and close sit in glass circles.
   const startAccessory = onBack && (
-    <ButtonIcon
-      iconName={IconName.ArrowLeft}
-      iconColor={IconColor.Default}
-      onPress={onBack}
-      size={ButtonIconSizes.Md}
-      {...backButtonProps}
-    />
+    <CapsuleGlass className="size-10 justify-center">
+      <ButtonIcon
+        iconName={IconName.ArrowLeft}
+        iconColor={IconColor.Default}
+        onPress={onBack}
+        size={ButtonIconSizes.Md}
+        hitSlop={4}
+        {...backButtonProps}
+      />
+    </CapsuleGlass>
   );
 
   const endAccessory = onClose && (
-    <ButtonIcon
-      iconName={IconName.Close}
-      iconColor={IconColor.Default}
-      onPress={onClose}
-      size={ButtonIconSizes.Lg}
-      {...closeButtonProps}
-    />
+    <CapsuleGlass className="size-10 justify-center">
+      <ButtonIcon
+        iconName={IconName.Close}
+        iconColor={IconColor.Default}
+        onPress={onClose}
+        size={ButtonIconSizes.Md}
+        hitSlop={4}
+        {...closeButtonProps}
+      />
+    </CapsuleGlass>
   );
 
   const headerBaseVariant = BOTTOM_SHEET_HEADER_VARIANT_MAP[variant];

@@ -3,7 +3,6 @@ import { useWindowDimensions, type ListRenderItem } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   FontWeight,
   ListItemSelect,
@@ -13,6 +12,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { getPhoneNumberEntryTestIds } from './PhoneNumberEntry.testIds';
@@ -115,9 +115,11 @@ const CountrySheet = ({
 
   return (
     <BottomSheet ref={sheetRef} onClose={onClose} testID={ids.COUNTRY_SHEET}>
-      <BottomSheetHeader onClose={() => sheetRef.current?.onCloseBottomSheet()}>
+      <BottomSheetHeaderGlass
+        onClose={() => sheetRef.current?.onCloseBottomSheet()}
+      >
         {strings('mfa.phone_entry.country_picker_title')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <Box className="px-4 py-3">
         <TextFieldSearch
           value={searchString}

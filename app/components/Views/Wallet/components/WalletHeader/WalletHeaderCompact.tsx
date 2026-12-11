@@ -16,12 +16,12 @@ import {
   ButtonIcon,
   ButtonIconSize,
   FontWeight,
-  HeaderStandardAnimated,
   IconColor as MMDSIconColor,
   IconName as MMDSIconName,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { strings } from '../../../../../../locales/i18n';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import ExploreSearchBar from '../../../TrendingView/components/ExploreSearchBar/ExploreSearchBar';
@@ -78,7 +78,8 @@ const WalletHeaderCompact = ({
   const hasAccountsMenuAttention = useAccountsMenuAttention();
 
   return (
-    <HeaderStandardAnimated
+    <HeaderStandardAnimatedGlass
+      isFloating={false}
       testID={WalletViewSelectorsIDs.WALLET_HEADER_ROOT}
       title={
         useSearchHeaderLayout ? (

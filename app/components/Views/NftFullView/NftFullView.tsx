@@ -19,6 +19,7 @@ import {
 import NftGrid from '../../UI/NftGrid/NftGrid';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectHomeBrandRefreshSurfacesEnabled } from '../../../selectors/featureFlagController/homeBrandRefreshSurfaces';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const NftFullView = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -46,12 +47,14 @@ const NftFullView = () => {
         />
       ) : (
         <Box className="h-14 flex-row items-center px-2">
-          <ButtonIcon
-            size={ButtonIconSize.Md}
-            iconName={IconName.ArrowLeft}
-            onPress={handleBackPress}
-            testID="back-button"
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              size={ButtonIconSize.Md}
+              iconName={IconName.ArrowLeft}
+              onPress={handleBackPress}
+              testID="back-button"
+            />
+          </CapsuleGlass>
           <Box
             className="absolute inset-0 items-center justify-center"
             pointerEvents="none"

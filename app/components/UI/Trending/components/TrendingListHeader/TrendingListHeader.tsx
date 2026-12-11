@@ -2,10 +2,10 @@ import React, { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
-  HeaderSearch,
   HeaderSearchVariant,
   IconName as DSIconName,
 } from '@metamask/design-system-react-native';
+import HeaderSearchGlass from '../../../../../component-library/components-temp/HeaderSearchGlass';
 import { strings } from '../../../../../../locales/i18n';
 import type { TrendingListHeaderProps } from './TrendingListHeader.types';
 import { useSelector } from 'react-redux';
@@ -75,7 +75,8 @@ const TrendingListHeader: React.FC<TrendingListHeaderProps> = ({
 
   if (isSearchVisible) {
     return (
-      <HeaderSearch
+      <HeaderSearchGlass
+        isFloating={false}
         variant={HeaderSearchVariant.Inline}
         textFieldSearchProps={{
           value: searchQuery,

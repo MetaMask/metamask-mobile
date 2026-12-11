@@ -52,6 +52,7 @@ import {
 } from '../../constants/moneyEvents';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { partition } from 'lodash';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
@@ -322,13 +323,15 @@ const MoneyActivityView = () => {
         paddingVertical={2}
         className="px-2"
       >
-        <ButtonIcon
-          iconName={IconName.ArrowLeft}
-          size={ButtonIconSize.Md}
-          onPress={handleBackPress}
-          accessibilityLabel="Back"
-          testID={MoneyActivityViewTestIds.BACK_BUTTON}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.ArrowLeft}
+            size={ButtonIconSize.Md}
+            onPress={handleBackPress}
+            accessibilityLabel="Back"
+            testID={MoneyActivityViewTestIds.BACK_BUTTON}
+          />
+        </CapsuleGlass>
       </Box>
 
       <Box paddingHorizontal={4} paddingTop={2} paddingBottom={4}>

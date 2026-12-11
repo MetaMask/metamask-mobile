@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { Image, Linking, ScrollView, useWindowDimensions } from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useNavigation } from '@react-navigation/native';
@@ -159,16 +160,17 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
               style={{ paddingTop: insets.top + 8 }}
               className="absolute right-4 top-0 z-10"
             >
-              <ButtonIcon
-                iconName={IconName.Close}
-                size={ButtonIconSize.Md}
-                onPress={onDismiss}
-                accessibilityLabel={strings(
-                  'rewards.campaign_winning.close_a11y',
-                )}
-                // eslint-disable-next-line tailwindcss/no-custom-classname
-                className="bg-default-muted rounded-full"
-              />
+              <CapsuleGlass className="size-10 justify-center">
+                <ButtonIcon
+                  iconName={IconName.Close}
+                  size={ButtonIconSize.Md}
+                  onPress={onDismiss}
+                  accessibilityLabel={strings(
+                    'rewards.campaign_winning.close_a11y',
+                  )}
+                  hitSlop={4}
+                />
+              </CapsuleGlass>
             </Box>
           </Box>
 

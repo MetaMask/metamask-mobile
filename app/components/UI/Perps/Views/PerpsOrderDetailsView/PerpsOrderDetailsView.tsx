@@ -51,6 +51,7 @@ import {
   inferTriggerConditionKey,
   isSyntheticOrderCancelable,
 } from '../../utils/orderUtils';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface OrderDetailsRouteParams {
   order: Order;
@@ -353,12 +354,14 @@ const PerpsOrderDetailsView: React.FC = () => {
       {/* Header with back button */}
       <View style={styles.header}>
         <View style={styles.headerBackButton}>
-          <ButtonIcon
-            iconName={IconName.ArrowLeft}
-            iconColor={IconColor.Default}
-            size={ButtonIconSizes.Md}
-            onPress={handleBack}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.ArrowLeft}
+              iconColor={IconColor.Default}
+              size={ButtonIconSizes.Md}
+              onPress={handleBack}
+            />
+          </CapsuleGlass>
         </View>
         <View style={styles.headerTitleContainer}>
           <Text variant={TextVariant.HeadingSm} color={TextColor.TextDefault}>

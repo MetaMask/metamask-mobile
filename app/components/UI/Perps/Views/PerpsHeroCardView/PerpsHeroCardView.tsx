@@ -61,6 +61,7 @@ import {
   getPerpsHeroCardViewSelector,
 } from '../../Perps.testIds';
 import { ensureError } from '../../../../../util/errorUtils';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 // To add a new card, add the image to the array.
 const CARD_IMAGES: { image: ImageSourcePropType; id: number; name: string }[] =
@@ -424,12 +425,14 @@ const PerpsHeroCardView: React.FC = () => {
           style={styles.closeButton}
           testID={PerpsHeroCardViewSelectorsIDs.CLOSE_BUTTON}
         >
-          <ButtonIcon
-            size={ButtonIconSizes.Md}
-            iconName={IconName.Close}
-            iconColor={IconColor.Default}
-            onPress={handleClose}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              size={ButtonIconSizes.Md}
+              iconName={IconName.Close}
+              iconColor={IconColor.Default}
+              onPress={handleClose}
+            />
+          </CapsuleGlass>
         </TouchableOpacity>
       </View>
 

@@ -124,6 +124,7 @@ import {
   resolvePostComposerAnalyticsSource,
   resolvePostComposerEntry,
 } from './resolvePostComposerAnalyticsSource';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 const { Interaction, Outcome, Screen, ShareDestination, Trade } = SocialEvent;
 type ComposerRoute = NavigationState['routes'][number];
@@ -841,15 +842,17 @@ const SocialPostComposerEditor: React.FC = () => {
           className="px-4"
           startAccessory={
             <SocialHeaderGlassSurface className="w-10 justify-center">
-              <ButtonIcon
-                iconName={IconName.Close}
-                size={ButtonIconSize.Md}
-                onPress={handleClose}
-                testID={SocialPostComposerViewSelectorsIDs.CLOSE_BUTTON}
-                accessibilityLabel={strings(
-                  'social_leaderboard.composer.close',
-                )}
-              />
+              <CapsuleGlass className="size-10 justify-center">
+                <ButtonIcon
+                  iconName={IconName.Close}
+                  size={ButtonIconSize.Md}
+                  onPress={handleClose}
+                  testID={SocialPostComposerViewSelectorsIDs.CLOSE_BUTTON}
+                  accessibilityLabel={strings(
+                    'social_leaderboard.composer.close',
+                  )}
+                />
+              </CapsuleGlass>
             </SocialHeaderGlassSurface>
           }
           endAccessory={

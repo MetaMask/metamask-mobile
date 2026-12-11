@@ -2,13 +2,13 @@ import React, { useRef } from 'react';
 import { Pressable } from 'react-native';
 import {
   BottomSheetFooter,
-  BottomSheetHeader,
   Button,
   ButtonSize,
   ButtonVariant,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
 import { View } from '../primitives/View';
 
@@ -44,7 +44,9 @@ export function InlineInfo({
 
       <Sheet ref={sheetRef}>
         {title && (
-          <BottomSheetHeader onClose={closeSheet}>{title}</BottomSheetHeader>
+          <BottomSheetHeaderGlass onClose={closeSheet}>
+            {title}
+          </BottomSheetHeaderGlass>
         )}
 
         <View className="mb-4 px-4">{content}</View>

@@ -12,7 +12,6 @@ import {
   BadgeNetwork,
   BadgeWrapper,
   BottomSheet,
-  BottomSheetHeader,
   Box,
   KeyValueSelect,
   ListItemSelect,
@@ -24,6 +23,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 
 import { strings } from '../../../../../../../locales/i18n';
 import images from '../../../../../../images/image-icons';
@@ -158,9 +158,9 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
               testID={PerpsReceiveToSelectorsIDs.SHEET}
               onClose={closeSheet}
             >
-              <BottomSheetHeader onClose={closeSheet}>
+              <BottomSheetHeaderGlass onClose={closeSheet}>
                 {rowLabel}
-              </BottomSheetHeader>
+              </BottomSheetHeaderGlass>
               <Box className="px-4 pb-2 pt-3">
                 <Text
                   variant={TextVariant.BodySm}

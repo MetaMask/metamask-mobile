@@ -2,9 +2,9 @@ import React, { useCallback, useRef } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import {
   BottomSheet,
-  BottomSheetHeader,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useMoneyMfa } from '../../hooks/useMoneyMfa';
 import { moneyMfaStore } from '../../../../../lib/Money/mfa/moneyMfaStore';
 import MoneyMfaPasskeyIntro from './MoneyMfaPasskeyIntro';
@@ -54,7 +54,7 @@ const MoneyMfaPromptSheet = () => {
       testID={MoneyMfaTestIds.PROMPT_SHEET}
       keyboardAvoidingViewEnabled={false}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
         onClose={handleClose}
         closeButtonProps={{ testID: MoneyMfaTestIds.PROMPT_SHEET_CLOSE }}
       />

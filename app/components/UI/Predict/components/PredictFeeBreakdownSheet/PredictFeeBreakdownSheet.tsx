@@ -8,7 +8,6 @@ import { Modal, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   FontWeight,
   Text,
@@ -16,6 +15,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { strings } from '../../../../../../locales/i18n';
@@ -126,7 +126,7 @@ const PredictFeeBreakdownSheet = forwardRef<
                 onClose={onClose}
                 testID="predict-fee-breakdown-sheet"
               >
-                <BottomSheetHeader
+                <BottomSheetHeaderGlass
                   onClose={handleClose}
                   closeButtonProps={{ testID: 'predict-fee-breakdown-close' }}
                   textProps={{ testID: 'predict-fee-breakdown-header' }}
@@ -136,7 +136,7 @@ const PredictFeeBreakdownSheet = forwardRef<
                   testID="predict-fee-breakdown-header-bar"
                 >
                   {strings('predict.fee_summary.price_details')}
-                </BottomSheetHeader>
+                </BottomSheetHeaderGlass>
                 <Box className="flex-col px-4 pb-6">
                   <FeeRow
                     title={strings('predict.fee_summary.prediction_order')}

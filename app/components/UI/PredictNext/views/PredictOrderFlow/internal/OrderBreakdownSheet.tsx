@@ -4,11 +4,8 @@ import React, {
   useImperativeHandle,
   useRef,
 } from 'react';
-import {
-  BottomSheet,
-  BottomSheetHeader,
-  Box,
-} from '@metamask/design-system-react-native';
+import { BottomSheet, Box } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictOrderPreview } from '../../../types';
 
@@ -63,7 +60,7 @@ export const OrderBreakdownSheet = forwardRef<
       onClose={onClose}
       testID={PredictOrderFlowTestIds.BREAKDOWN}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
         onClose={handleClose}
         closeButtonProps={{
           accessibilityLabel: strings('predict_next.order_preview.close'),
@@ -76,7 +73,7 @@ export const OrderBreakdownSheet = forwardRef<
         testID={PredictOrderFlowTestIds.BREAKDOWN_HEADER_BAR}
       >
         {strings('predict.fee_summary.price_details')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <Box className="px-4 pb-6">
         <OrderDetailsRows
           preview={preview}

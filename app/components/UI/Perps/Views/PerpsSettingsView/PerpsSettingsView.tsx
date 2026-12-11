@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Box, HeaderStandard } from '@metamask/design-system-react-native';
+import { Box } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { PERPS_EVENT_PROPERTY } from '@metamask/perps-controller';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
@@ -65,7 +66,8 @@ const PerpsSettingsView = (): React.JSX.Element | null => {
       testID={PERPS_SETTINGS_TEST_IDS.SCREEN}
     >
       <Box className="flex-1 bg-default">
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
           title={strings('perps.settings.title')}
           onBack={() => navigation.goBack()}
           backButtonProps={{

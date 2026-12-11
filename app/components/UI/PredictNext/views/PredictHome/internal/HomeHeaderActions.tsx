@@ -62,18 +62,24 @@ export const HomeHeaderActions = ({
     return null;
   }
 
+  // TMCU-1969 prototype: the venue is a named pill beside the search
+  // capsule, like the Perps Lite/Pro switcher.
   return (
-    <CapsuleGlass
-      className="gap-1 px-2"
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      gap={2}
       testID={PredictHomeTestIds.HEADER_ACTIONS}
     >
-      <PredictVenueSelectorButton variant="glass-group" />
+      <PredictVenueSelectorButton variant="pill" />
       {onSearch ? (
-        <ButtonIcon
-          {...searchButtonProps(onSearch)}
-          hitSlop={CAPSULE_ITEM_HIT_SLOP}
-        />
+        <CapsuleGlass className="px-2">
+          <ButtonIcon
+            {...searchButtonProps(onSearch)}
+            hitSlop={CAPSULE_ITEM_HIT_SLOP}
+          />
+        </CapsuleGlass>
       ) : null}
-    </CapsuleGlass>
+    </Box>
   );
 };

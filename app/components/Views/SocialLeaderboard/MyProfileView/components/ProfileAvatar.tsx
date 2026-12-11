@@ -60,6 +60,9 @@ interface ProfileAvatarProps {
   accessibilityLabel?: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires, import-x/no-commonjs
+const PROTOTYPE_PFP = require('../../../../../images/prototype-pfp.jpg');
+
 const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
   imageUrl,
   avatarPresetId,
@@ -76,10 +79,10 @@ const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
     ? { width: diameter, height: diameter }
     : undefined;
 
-  if (imageUrl) {
+  if (imageUrl || true) {
     return (
       <Image
-        source={{ uri: imageUrl }}
+        source={PROTOTYPE_PFP}
         accessibilityLabel={accessibilityLabel}
         style={tw.style(sizeClassName, 'rounded-full', sizeStyle)}
         testID={testID}

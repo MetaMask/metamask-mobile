@@ -87,6 +87,7 @@ import {
 import { OrderSummaryRows } from './OrderSummaryRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
 import { useReportBlockedAction } from '../../../analytics/useVenueEvents';
+import CapsuleGlass from '../../../../../../component-library/components-temp/CapsuleGlass';
 
 const QUOTE_DEBOUNCE_MS = 500;
 const MINIMUM_AMOUNT = 1;
@@ -1257,11 +1258,13 @@ export const PredictOrderFlowSheet = ({
               </Box>
             )}
           </Box>
-          <ButtonIcon
-            iconName={IconName.Close}
-            onPress={closeFromButton}
-            accessibilityLabel={strings('predict_next.order_preview.close')}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.Close}
+              onPress={closeFromButton}
+              accessibilityLabel={strings('predict_next.order_preview.close')}
+            />
+          </CapsuleGlass>
         </Box>
         <Box className="px-4">
           {outcome ? (

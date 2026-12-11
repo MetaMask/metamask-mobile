@@ -1,13 +1,13 @@
 import React, { forwardRef, type ReactNode } from 'react';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Text,
   TextColor,
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import useMountEffect from '../../hooks/useMountEffect';
 import { BOTTOM_SHEET_NAMES } from '../../constants/moneyEvents';
@@ -50,7 +50,7 @@ const MoneyMfaInfoSheet = forwardRef<BottomSheetRef, MoneyMfaInfoSheetProps>(
         testID={testID}
         keyboardAvoidingViewEnabled={false}
       >
-        <BottomSheetHeader onClose={onClose} />
+        <BottomSheetHeaderGlass onClose={onClose} />
         <Box className="gap-6 px-4 pb-4">
           <Box className="items-center gap-3">
             {icon}

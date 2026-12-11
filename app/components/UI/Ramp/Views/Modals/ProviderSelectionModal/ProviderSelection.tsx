@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
 import {
-  HeaderStandard,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -10,6 +9,7 @@ import {
   TextColor,
   FontWeight,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import { StyleSheet } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { PaymentType } from '@consensys/on-ramp-sdk';
@@ -367,7 +367,8 @@ const ProviderSelection: React.FC<ProviderSelectionProps> = ({
   if (providers.length === 0) {
     return (
       <Box className="min-h-0 flex-1">
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
           title={strings('fiat_on_ramp.providers')}
           onBack={showBackButton ? onBack : undefined}
         />
@@ -387,7 +388,8 @@ const ProviderSelection: React.FC<ProviderSelectionProps> = ({
 
   return (
     <Box className="min-h-0 flex-1">
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title={strings('fiat_on_ramp.providers')}
         onBack={showBackButton ? onBack : undefined}
       />

@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 
 import { StyleSheet, ScrollView } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SettingsDrawer from '../../UI/SettingsDrawer';
@@ -57,6 +57,19 @@ const Settings = () => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const styles = createStyles(colors);
   const navigation = useNavigation<AppNavigationProp>();
+  // TMCU-1969 prototype: the drawer opens Settings split into wallet and app
+  // variants; without a variant every group shows.
+  const variant = (
+    useRoute().params as { variant?: 'wallet' | 'app' } | undefined
+  )?.variant;
+  const showWallet = variant !== 'app';
+  const showApp = variant !== 'wallet';
+  const headerTitle =
+    variant === 'wallet'
+      ? 'Wallet settings'
+      : variant === 'app'
+        ? 'App settings'
+        : strings('app_settings.title');
 
   const seedphraseBackedUp = useSelector(
     // TODO: Replace "any" with type
@@ -162,7 +175,7 @@ const Settings = () => {
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        title={strings('app_settings.title')}
+        title={headerTitle}
         onBack={handleBack}
         backButtonProps={{ testID: SettingsViewSelectorsIDs.BACK_BUTTON }}
         testID={SettingsViewSelectorsIDs.SETTINGS_HEADER}
@@ -173,171 +186,212 @@ const Settings = () => {
         contentInsetAdjustmentBehavior="automatic"
         testID={SettingsViewSelectorsIDs.SETTINGS_SCROLL_ID}
       >
-        <Box
-          style={tw.style('px-4 pb-2 pt-3')}
-          testID={SettingsViewSelectorsIDs.GROUP_ACCOUNTS}
-        >
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {strings('app_settings.groups.accounts')}
-          </Text>
-        </Box>
-        <SettingsDrawer
-          onPress={onPressManageAccounts}
-          title={strings('multichain_accounts.manage_accounts.title')}
-          startAccessory={renderIcon(IconName.Wallet)}
-          testID={SettingsViewSelectorsIDs.MANAGE_ACCOUNTS}
-        />
-
-        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
-        <Box
-          style={tw.style('px-4 pb-2 pt-0')}
-          testID={SettingsViewSelectorsIDs.GROUP_GENERAL}
-        >
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {strings('app_settings.groups.general')}
-          </Text>
-        </Box>
-        <SettingsDrawer
-          onPress={onPressGeneral}
-          title={strings('app_settings.preferences_and_display_title')}
-          startAccessory={renderIcon(IconName.Customize)}
-          testID={SettingsViewSelectorsIDs.GENERAL}
-        />
-        {isNotificationsFeatureEnabled() && (
-          <SettingsDrawer
-            onPress={onPressNotifications}
-            title={strings('app_settings.notifications_title')}
-            startAccessory={renderIcon(IconName.Notification)}
-            testID={SettingsViewSelectorsIDs.NOTIFICATIONS}
-          />
-        )}
-
-        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
-        <Box
-          style={tw.style('px-4 pb-2 pt-0')}
-          testID={SettingsViewSelectorsIDs.GROUP_SECURITY_AND_PRIVACY}
-        >
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {strings('app_settings.groups.security_and_privacy')}
-          </Text>
-        </Box>
-        <SettingsDrawer
-          onPress={onPressSecurity}
-          title={strings('app_settings.security_row_title')}
-          startAccessory={renderIcon(IconName.Lock)}
-          warning={
-            !oauthFlow && !seedphraseBackedUp
-              ? strings('drawer.settings_warning')
-              : ''
-          }
-          testID={SettingsViewSelectorsIDs.SECURITY}
-        />
-        <SettingsDrawer
-          onPress={onPressPermissions}
-          title={strings('accounts_menu.permissions')}
-          startAccessory={renderIcon(IconName.SecurityTick)}
-          testID={SettingsViewSelectorsIDs.PERMISSIONS}
-        />
-        <SettingsDrawer
-          onPress={onPressBackupAndSync}
-          title={strings('backupAndSync.title')}
-          startAccessory={renderIcon(IconName.SecurityTime)}
-          testID={SettingsViewSelectorsIDs.BACKUP_AND_SYNC}
-        />
-
-        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
-        <Box
-          style={tw.style('px-4 pb-2 pt-0')}
-          testID={SettingsViewSelectorsIDs.GROUP_TRANSACTIONS_AND_ASSETS}
-        >
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {strings('app_settings.groups.transactions_and_assets')}
-          </Text>
-        </Box>
-        <SettingsDrawer
-          title={strings('app_settings.fiat_on_ramp.title')}
-          onPress={onPressOnRamp}
-          startAccessory={renderIcon(IconName.AttachMoney)}
-          testID={SettingsViewSelectorsIDs.ON_RAMP}
-        />
-        <SettingsDrawer
-          onPress={onPressNetworks}
-          title={strings('app_settings.networks_title')}
-          startAccessory={renderIcon(IconName.Hierarchy)}
-          testID={SettingsViewSelectorsIDs.NETWORKS}
-        />
-        <SettingsDrawer
-          onPress={onPressContacts}
-          title={strings('app_settings.contacts_title')}
-          startAccessory={renderIcon(IconName.Bookmark)}
-          testID={SettingsViewSelectorsIDs.CONTACTS}
-        />
-
-        <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
-        <Box
-          style={tw.style('px-4 pb-2 pt-0')}
-          testID={SettingsViewSelectorsIDs.GROUP_MORE}
-        >
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {strings('app_settings.groups.more')}
-          </Text>
-        </Box>
-        <SettingsDrawer
-          onPress={onPressAdvanced}
-          title={strings('app_settings.advanced_title')}
-          startAccessory={renderIcon(IconName.Data)}
-          testID={SettingsViewSelectorsIDs.ADVANCED}
-        />
-        {CAN_INSTALL_THIRD_PARTY_SNAPS && (
-          <SettingsDrawer
-            title={strings('app_settings.snaps.title')}
-            onPress={onPressSnaps}
-            startAccessory={renderIcon(IconName.Snaps)}
-            testID={SettingsViewSelectorsIDs.SNAPS}
-          />
-        )}
-        <SettingsDrawer
-          title={strings('app_settings.experimental_title')}
-          onPress={onPressExperimental}
-          startAccessory={renderIcon(IconName.Flask)}
-          testID={SettingsViewSelectorsIDs.EXPERIMENTAL}
-        />
-        {
-          /**
-           * This drawer is only visible in test mode.
-           * It is used to test the AES crypto functions.
-           *
-           * If this is shown in production, it is a bug.
-           */
-          isTestEnvironment && (
+        {showWallet ? (
+          <>
+            <Box
+              style={tw.style('px-4 pb-2 pt-3')}
+              testID={SettingsViewSelectorsIDs.GROUP_ACCOUNTS}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {strings('app_settings.groups.accounts')}
+              </Text>
+            </Box>
             <SettingsDrawer
-              title={strings('app_settings.aes_crypto_test_form_title')}
-              onPress={onPressAesCryptoTestForm}
-              startAccessory={renderIcon(IconName.SecurityKey)}
-              testID={SettingsViewSelectorsIDs.AES_CRYPTO_TEST_FORM}
+              onPress={onPressManageAccounts}
+              title={strings('multichain_accounts.manage_accounts.title')}
+              startAccessory={renderIcon(IconName.Wallet)}
+              testID={SettingsViewSelectorsIDs.MANAGE_ACCOUNTS}
             />
-          )
-        }
-        {process.env.MM_ENABLE_SETTINGS_PAGE_DEV_OPTIONS === 'true' && (
-          <SettingsDrawer
-            title={strings('app_settings.developer_options.title')}
-            onPress={onPressDeveloperOptions}
-            startAccessory={renderIcon(IconName.Code)}
-          />
-        )}
-        {process.env.METAMASK_ENVIRONMENT !== 'production' && (
-          <SettingsDrawer
-            title={strings('app_settings.feature_flag_override.title')}
-            onPress={onPressFeatureFlagOverride}
-            startAccessory={renderIcon(IconName.Details)}
-          />
-        )}
-        <SettingsDrawer
-          title={strings('app_settings.info_title')}
-          onPress={onPressAbout}
-          startAccessory={renderIcon(IconName.Info)}
-          testID={SettingsViewSelectorsIDs.ABOUT_METAMASK}
-        />
+
+            <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+            <Box
+              style={tw.style('px-4 pb-2 pt-0')}
+              testID={SettingsViewSelectorsIDs.GROUP_SECURITY_AND_PRIVACY}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {strings('app_settings.groups.security_and_privacy')}
+              </Text>
+            </Box>
+            <SettingsDrawer
+              onPress={onPressSecurity}
+              title={strings('app_settings.security_row_title')}
+              startAccessory={renderIcon(IconName.Lock)}
+              warning={
+                !oauthFlow && !seedphraseBackedUp
+                  ? strings('drawer.settings_warning')
+                  : ''
+              }
+              testID={SettingsViewSelectorsIDs.SECURITY}
+            />
+            <SettingsDrawer
+              onPress={onPressPermissions}
+              title={strings('accounts_menu.permissions')}
+              startAccessory={renderIcon(IconName.SecurityTick)}
+              testID={SettingsViewSelectorsIDs.PERMISSIONS}
+            />
+            <SettingsDrawer
+              onPress={onPressBackupAndSync}
+              title={strings('backupAndSync.title')}
+              startAccessory={renderIcon(IconName.SecurityTime)}
+              testID={SettingsViewSelectorsIDs.BACKUP_AND_SYNC}
+            />
+
+            <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+            <Box
+              style={tw.style('px-4 pb-2 pt-0')}
+              testID={SettingsViewSelectorsIDs.GROUP_TRANSACTIONS_AND_ASSETS}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {strings('app_settings.groups.transactions_and_assets')}
+              </Text>
+            </Box>
+            <SettingsDrawer
+              title={strings('app_settings.fiat_on_ramp.title')}
+              onPress={onPressOnRamp}
+              startAccessory={renderIcon(IconName.AttachMoney)}
+              testID={SettingsViewSelectorsIDs.ON_RAMP}
+            />
+            <SettingsDrawer
+              onPress={onPressNetworks}
+              title={strings('app_settings.networks_title')}
+              startAccessory={renderIcon(IconName.Hierarchy)}
+              testID={SettingsViewSelectorsIDs.NETWORKS}
+            />
+            <SettingsDrawer
+              onPress={onPressContacts}
+              title={strings('app_settings.contacts_title')}
+              startAccessory={renderIcon(IconName.Bookmark)}
+              testID={SettingsViewSelectorsIDs.CONTACTS}
+            />
+
+            {variant === 'wallet' ? (
+              <>
+                <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+                <Box
+                  style={tw.style('px-4 pb-2 pt-0')}
+                  testID={SettingsViewSelectorsIDs.GROUP_MORE}
+                >
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.TextAlternative}
+                  >
+                    {strings('app_settings.groups.more')}
+                  </Text>
+                </Box>
+              </>
+            ) : null}
+            <SettingsDrawer
+              onPress={onPressAdvanced}
+              title={strings('app_settings.advanced_title')}
+              startAccessory={renderIcon(IconName.Data)}
+              testID={SettingsViewSelectorsIDs.ADVANCED}
+            />
+            {CAN_INSTALL_THIRD_PARTY_SNAPS && (
+              <SettingsDrawer
+                title={strings('app_settings.snaps.title')}
+                onPress={onPressSnaps}
+                startAccessory={renderIcon(IconName.Snaps)}
+                testID={SettingsViewSelectorsIDs.SNAPS}
+              />
+            )}
+          </>
+        ) : null}
+        {showApp ? (
+          <>
+            {showWallet ? (
+              <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+            ) : null}
+            <Box
+              style={tw.style('px-4 pb-2', showWallet ? 'pt-0' : 'pt-3')}
+              testID={SettingsViewSelectorsIDs.GROUP_GENERAL}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {strings('app_settings.groups.general')}
+              </Text>
+            </Box>
+            <SettingsDrawer
+              onPress={onPressGeneral}
+              title={strings('app_settings.preferences_and_display_title')}
+              startAccessory={renderIcon(IconName.Customize)}
+              testID={SettingsViewSelectorsIDs.GENERAL}
+            />
+            {isNotificationsFeatureEnabled() && (
+              <SettingsDrawer
+                onPress={onPressNotifications}
+                title={strings('app_settings.notifications_title')}
+                startAccessory={renderIcon(IconName.Notification)}
+                testID={SettingsViewSelectorsIDs.NOTIFICATIONS}
+              />
+            )}
+
+            <SectionDivider marginVertical={0} className="mx-4 mb-4 mt-3" />
+            <Box
+              style={tw.style('px-4 pb-2 pt-0')}
+              testID={SettingsViewSelectorsIDs.GROUP_MORE}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {strings('app_settings.groups.more')}
+              </Text>
+            </Box>
+            <SettingsDrawer
+              title={strings('app_settings.experimental_title')}
+              onPress={onPressExperimental}
+              startAccessory={renderIcon(IconName.Flask)}
+              testID={SettingsViewSelectorsIDs.EXPERIMENTAL}
+            />
+            {
+              /**
+               * This drawer is only visible in test mode.
+               * It is used to test the AES crypto functions.
+               *
+               * If this is shown in production, it is a bug.
+               */
+              isTestEnvironment && (
+                <SettingsDrawer
+                  title={strings('app_settings.aes_crypto_test_form_title')}
+                  onPress={onPressAesCryptoTestForm}
+                  startAccessory={renderIcon(IconName.SecurityKey)}
+                  testID={SettingsViewSelectorsIDs.AES_CRYPTO_TEST_FORM}
+                />
+              )
+            }
+            {process.env.MM_ENABLE_SETTINGS_PAGE_DEV_OPTIONS === 'true' && (
+              <SettingsDrawer
+                title={strings('app_settings.developer_options.title')}
+                onPress={onPressDeveloperOptions}
+                startAccessory={renderIcon(IconName.Code)}
+              />
+            )}
+            {process.env.METAMASK_ENVIRONMENT !== 'production' && (
+              <SettingsDrawer
+                title={strings('app_settings.feature_flag_override.title')}
+                onPress={onPressFeatureFlagOverride}
+                startAccessory={renderIcon(IconName.Details)}
+              />
+            )}
+            <SettingsDrawer
+              title={strings('app_settings.info_title')}
+              onPress={onPressAbout}
+              startAccessory={renderIcon(IconName.Info)}
+              testID={SettingsViewSelectorsIDs.ABOUT_METAMASK}
+            />
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

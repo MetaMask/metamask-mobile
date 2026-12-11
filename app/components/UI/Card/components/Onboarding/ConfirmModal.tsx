@@ -20,6 +20,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useRef } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface ModalAction {
   label: string;
@@ -108,14 +109,16 @@ const ConfirmModal = () => {
         className="flex flex-col gap-3 px-4 py-2"
       >
         <Box className="-mt-2 w-full flex-row justify-end">
-          <ButtonIcon
-            onPress={handleCancel}
-            iconName={IconName.Close}
-            iconProps={{
-              color: IconColor.IconDefault,
-            }}
-            testID="confirm-modal-close-button"
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              onPress={handleCancel}
+              iconName={IconName.Close}
+              iconProps={{
+                color: IconColor.IconDefault,
+              }}
+              testID="confirm-modal-close-button"
+            />
+          </CapsuleGlass>
         </Box>
 
         {renderIcon()}

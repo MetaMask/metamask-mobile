@@ -1,7 +1,6 @@
 import React, { useCallback, useRef } from 'react';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Button,
   ButtonSize,
@@ -11,6 +10,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { strings } from '../../../../../locales/i18n';
 import { getVenueCapabilitySource } from '../capabilities/venueCapabilities';
 import { PredictFlowSheetHost } from '../components/PredictFlowSheetHost';
@@ -55,9 +55,9 @@ export const VenueUnavailableSheet = ({
         onClose={onClose}
         testID={VenueUnavailableSheetTestIds.SHEET}
       >
-        <BottomSheetHeader onClose={close}>
+        <BottomSheetHeaderGlass onClose={close}>
           {strings('predict_next.venue_unavailable.title')}
-        </BottomSheetHeader>
+        </BottomSheetHeaderGlass>
         <Box className="gap-6 px-4 pb-6">
           <Text
             variant={TextVariant.BodyMd}

@@ -1,6 +1,6 @@
 /* eslint-disable react/display-name */
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { colors as importedColors, fontStyles } from '../../../styles/common';
 import { strings } from '../../../../locales/i18n';
 import Device from '../../../util/device';
@@ -9,6 +9,7 @@ import {
   ButtonIconSize,
 } from '@metamask/design-system-react-native';
 import { IconName } from '../../../component-library/components/Icons/Icon';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const styles = StyleSheet.create({
   closeButton: {
@@ -53,12 +54,16 @@ export const getEditAccountNameNavBarOptions = (goBack, themeColors) => {
     headerTitle: <Text>{strings('account_actions.edit_name')}</Text>,
     headerLeft: null,
     headerRight: () => (
-      <ButtonIcon
-        iconName={IconName.Close}
-        size={ButtonIconSize.Lg}
-        onPress={goBack}
-        style={styles.closeButton}
-      />
+      <View style={styles.closeButton}>
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            onPress={goBack}
+            hitSlop={4}
+          />
+        </CapsuleGlass>
+      </View>
     ),
     ...innerStyles,
   };

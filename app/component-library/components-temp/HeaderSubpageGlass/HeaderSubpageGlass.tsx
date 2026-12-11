@@ -25,15 +25,19 @@ export type HeaderSubpageGlassProps = HeaderSubpageProps &
  * Pair `onLayout` with `useHeaderGlassInset` to inset the content.
  */
 const HeaderSubpageGlass = ({
-  isGlass = true,
+  isGlass: isGlassProp = true,
   backdrop,
   fadeInDistance,
-  isFloating,
+  isFloating: isFloatingProp,
   scrollY,
   onLayout,
   className,
   ...props
 }: HeaderSubpageGlassProps) => {
+  // TMCU-1969 prototype: back and close stay glass even where the screen's
+  // flag is off. Those screens lay out for an in-flow header.
+  const isGlass = true;
+  const isFloating = isGlassProp ? isFloatingProp : false;
   const headerClassName = glassHeaderClassName(className);
 
   if (!isGlass) {

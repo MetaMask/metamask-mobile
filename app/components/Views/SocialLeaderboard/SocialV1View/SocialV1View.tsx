@@ -920,19 +920,8 @@ const SocialV1ViewContent: React.FC = () => {
           leadingAccessibilityLabel={strings('app_settings.menu_title')}
           leadingTestID={SocialV1ViewSelectorsIDs.AVATAR_BUTTON}
           avatarTestID={SocialV1ViewSelectorsIDs.ANON_AVATAR}
+          // TMCU-1969 prototype: search lives in the bar above the tab bar.
           endActions={[
-            ...(isTraderSearchEnabled
-              ? [
-                  {
-                    iconName: IconName.Search,
-                    onPress: handleOpenSearch,
-                    accessibilityLabel: strings(
-                      'social_leaderboard.trader_search.open_search',
-                    ),
-                    testID: SocialV1ViewSelectorsIDs.SEARCH_BUTTON,
-                  },
-                ]
-              : []),
             {
               iconName: IconName.FeedPost,
               onPress: handleOpenComposer,

@@ -21,6 +21,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { setMoneySplashSeen } from '../../../../../actions/user';
 import AppConstants from '../../../../../core/AppConstants';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -309,15 +310,18 @@ export const MoneySplashView = () => {
           </Button>
         </View>
       )}
-      <ButtonIcon
-        iconName={IconName.Close}
-        size={ButtonIconSize.Md}
-        onPress={handleClose}
-        accessibilityLabel={strings('money.splash.close')}
-        testID={MoneySplashViewTestIds.CLOSE_BUTTON}
-        className="rounded-full bg-muted"
-        style={[styles.closeButton, { top: insets.top + 4 }]}
-      />
+      <View style={[styles.closeButton, { top: insets.top + 4 }]}>
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            onPress={handleClose}
+            accessibilityLabel={strings('money.splash.close')}
+            testID={MoneySplashViewTestIds.CLOSE_BUTTON}
+            hitSlop={4}
+          />
+        </CapsuleGlass>
+      </View>
     </View>
   );
 };

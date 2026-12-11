@@ -15,11 +15,11 @@ import {
 } from 'react-native-vision-camera';
 import {
   FontWeight,
-  HeaderStandard,
   IconColor,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { strings } from '../../../../locales/i18n';
 import { PROTOCOLS } from '../../../constants/deeplinks';
 import Routes from '../../../constants/navigation/Routes';
@@ -859,7 +859,8 @@ const QRScanner = ({
   if (!cameraDevice) {
     return (
       <View style={[styles.container, styles.cameraNotAvailableContainer]}>
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
           style={styles.cameraNotAvailableHeader}
           onClose={closeCameraNotAvailable}
           closeButtonProps={{

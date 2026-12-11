@@ -74,6 +74,7 @@ import {
   ButtonVariant,
   ButtonSize,
 } from '@metamask/design-system-react-native';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const PermissionsSummary = ({
   currentPageInformation,
@@ -216,12 +217,14 @@ const PermissionsSummary = ({
       <View style={styles.header}>
         <View style={styles.startAccessory}>
           {onBack && !isNonDappNetworkSwitch && (
-            <ButtonIcon
-              testID={PermissionSummaryBottomSheetSelectorsIDs.BACK_BUTTON}
-              iconColor={IconColor.Default}
-              onPress={onBack}
-              iconName={IconName.ArrowLeft}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                testID={PermissionSummaryBottomSheetSelectorsIDs.BACK_BUTTON}
+                iconColor={IconColor.Default}
+                onPress={onBack}
+                iconName={IconName.ArrowLeft}
+              />
+            </CapsuleGlass>
           )}
         </View>
 

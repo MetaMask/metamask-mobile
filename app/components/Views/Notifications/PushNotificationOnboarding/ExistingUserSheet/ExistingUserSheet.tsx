@@ -16,6 +16,7 @@ import { strings } from '../../../../../../locales/i18n';
 import { ExistingUserSheetSelectorsIDs } from './ExistingUserSheet.testIds';
 import NotifCard from '../../../../UI/Notification/NotifCard';
 import { usePrePromptSheetClose } from '../usePrePromptSheetClose';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 export interface ExistingUserSheetProps {
   isVisible: boolean;
@@ -56,11 +57,13 @@ const ExistingUserSheet: React.FC<ExistingUserSheetProps> = ({
     >
       <Box className="pb-5 pt-0">
         <Box className="mb-1 items-end pr-2">
-          <ButtonIcon
-            iconName={IconName.Close}
-            size={ButtonIconSizes.Lg}
-            onPress={closeFromIcon}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.Close}
+              size={ButtonIconSizes.Lg}
+              onPress={closeFromIcon}
+            />
+          </CapsuleGlass>
         </Box>
         <Box className="mb-2 px-6">
           <NotifCard />

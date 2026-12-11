@@ -10,9 +10,9 @@ import {
 import {
   BottomSheet,
   Box,
-  HeaderStandard,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useActiveMfaFlow } from '../../../../util/identity/mfa/engine/useActiveMfaFlow';
 import { MfaFlowSelectorsIDs } from '../Mfa.testIds';
@@ -161,7 +161,8 @@ const MfaFlowHost = () => {
     >
       {/* The authenticator app setup adds a QR code button to its own header. */}
       {step.name === 'totpSetup' ? null : (
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
           onBack={goBack}
           backButtonProps={{ testID: MfaFlowSelectorsIDs.BACK_BUTTON }}
           includesTopInset

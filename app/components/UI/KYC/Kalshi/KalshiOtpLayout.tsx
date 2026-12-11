@@ -1,5 +1,6 @@
 import React, { type ReactNode } from 'react';
-import { Box, HeaderStandard } from '@metamask/design-system-react-native';
+import { Box } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import KalshiLogo from './assets/kalshi-logo.svg';
 
@@ -22,7 +23,8 @@ const KalshiOtpLayout = ({ onBack, children }: KalshiOtpLayoutProps) => {
       style={tw.style('flex-1 bg-default')}
       testID={KalshiOtpLayoutSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         title={
           <KalshiLogo
             width={70}

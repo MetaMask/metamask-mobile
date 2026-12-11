@@ -31,6 +31,7 @@ import {
 } from './resolvePostComposerAnalyticsSource';
 import type { SocialPostComposerViewParams } from './SocialPostComposerView.types';
 import { SocialPostComposerViewSelectorsIDs } from './SocialPostComposerView.testIds';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 const { Interaction, Outcome, Screen } = SocialEvent;
 
@@ -86,13 +87,17 @@ const PrivateComposerContent: React.FC = () => {
         className="px-4"
         startAccessory={
           <SocialHeaderGlassSurface className="w-10 justify-center">
-            <ButtonIcon
-              iconName={IconName.Close}
-              size={ButtonIconSize.Md}
-              onPress={handleClose}
-              testID={SocialPostComposerViewSelectorsIDs.CLOSE_BUTTON}
-              accessibilityLabel={strings('social_leaderboard.composer.close')}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                size={ButtonIconSize.Md}
+                onPress={handleClose}
+                testID={SocialPostComposerViewSelectorsIDs.CLOSE_BUTTON}
+                accessibilityLabel={strings(
+                  'social_leaderboard.composer.close',
+                )}
+              />
+            </CapsuleGlass>
           </SocialHeaderGlassSurface>
         }
         testID={SocialPostComposerViewSelectorsIDs.HEADER}

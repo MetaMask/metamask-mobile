@@ -77,6 +77,7 @@ import { AccountGroupId } from '@metamask/account-api';
 import { selectAccountGroups } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectIconSeedAddressesByAccountGroupIds } from '../../../../selectors/multichainAccounts/accounts';
 import { RootState } from '../../../../reducers';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 const TAB_BAR_HORIZONTAL_PADDING = 0;
 
@@ -266,12 +267,14 @@ const MultichainPermissionsSummary = ({
       <View style={styles.header}>
         <View style={styles.startAccessory}>
           {onBack && !isNonDappNetworkSwitch && (
-            <ButtonIcon
-              testID={PermissionSummaryBottomSheetSelectorsIDs.BACK_BUTTON}
-              iconColor={IconColor.Default}
-              onPress={onBack}
-              iconName={IconName.ArrowLeft}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                testID={PermissionSummaryBottomSheetSelectorsIDs.BACK_BUTTON}
+                iconColor={IconColor.Default}
+                onPress={onBack}
+                iconName={IconName.ArrowLeft}
+              />
+            </CapsuleGlass>
           )}
         </View>
 

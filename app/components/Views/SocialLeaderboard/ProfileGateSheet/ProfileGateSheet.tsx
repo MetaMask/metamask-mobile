@@ -10,7 +10,6 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Button,
   ButtonSize,
@@ -20,6 +19,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import { CONSENSYS_PRIVACY_POLICY } from '../../../../constants/urls';
@@ -176,7 +176,7 @@ const ProfileGateSheet = () => {
         goBack={handleSheetGone}
         testID={ProfileGateSheetSelectorsIDs.CONTAINER}
       >
-        <BottomSheetHeader
+        <BottomSheetHeaderGlass
           onClose={handleClose}
           closeButtonProps={{
             accessibilityLabel: strings('navigation.close'),
@@ -184,7 +184,7 @@ const ProfileGateSheet = () => {
           }}
         >
           {title}
-        </BottomSheetHeader>
+        </BottomSheetHeaderGlass>
         <Box className="gap-4 px-4 pb-4 pt-3">
           <Text
             variant={TextVariant.BodyMd}

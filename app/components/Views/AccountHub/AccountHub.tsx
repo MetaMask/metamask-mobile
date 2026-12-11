@@ -44,7 +44,6 @@ import {
   selectSelectedInternalAccount,
 } from '../../../selectors/accountsController';
 import { selectSelectedAccountGroup } from '../../../selectors/multichainAccounts/accountTreeController';
-import { selectAvatarAccountType } from '../../../selectors/settings';
 import {
   getMetamaskNotificationsReadCount,
   getMetamaskNotificationsUnreadCount,
@@ -53,6 +52,8 @@ import {
 import { isNotificationsFeatureEnabled } from '../../../util/notifications';
 import AccountListBalanceProviders from '../../hooks/AccountListBalanceProviders';
 import { AccountHubSelectorsIDs } from './AccountHub.testIds';
+// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+import ProfileAvatar from '../SocialLeaderboard/MyProfileView/components/ProfileAvatar';
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
@@ -75,7 +76,6 @@ const AccountHub = () => {
   const selectedInternalAccount = useSelector(selectSelectedInternalAccount);
   const selectedAccountGroup = useSelector(selectSelectedAccountGroup);
   const internalAccounts = useSelector(selectInternalAccounts);
-  const avatarAccountType = useSelector(selectAvatarAccountType);
   const isNotificationEnabled = useSelector(
     selectIsMetamaskNotificationsEnabled,
   );
@@ -175,16 +175,10 @@ const AccountHub = () => {
   const listHeader = useMemo(
     () => (
       <>
-        <Box
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Center}
-          className="gap-3 px-4 pb-6 pt-8"
-        >
+        <Box alignItems={BoxAlignItems.Start} className="gap-3 px-4 pb-6 pt-8">
           {selectedInternalAccount ? (
-            <AvatarAccount
-              address={selectedInternalAccount.address}
-              variant={getAvatarAccountVariant(avatarAccountType)}
-              size={AvatarAccountSize.Xl}
+            <ProfileAvatar
+              diameter={64}
               testID={AccountHubSelectorsIDs.ACCOUNT_AVATAR}
             />
           ) : null}
@@ -228,7 +222,6 @@ const AccountHub = () => {
     ),
     [
       selectedInternalAccount,
-      avatarAccountType,
       selectedAccountGroup,
       handleInfoPress,
       openQRScanner,

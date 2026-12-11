@@ -19,6 +19,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { ONDO_GM_REQUIRED_QUALIFIED_DAYS } from '../../utils/ondoCampaignConstants';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 export const ONDO_NOT_ELIGIBLE_SHEET_TEST_IDS = {
   CONTAINER: 'ondo-not-eligible-sheet-container',
@@ -48,12 +49,14 @@ const OndoNotEligibleSheet: React.FC<OndoNotEligibleSheetProps> = ({
         alignItems={BoxAlignItems.Center}
         className="mb-4 justify-end"
       >
-        <ButtonIcon
-          iconName={IconName.Close}
-          iconProps={{ color: IconColor.IconDefault }}
-          onPress={onClose}
-          testID="ondo-not-eligible-sheet-close"
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            iconProps={{ color: IconColor.IconDefault }}
+            onPress={onClose}
+            testID="ondo-not-eligible-sheet-close"
+          />
+        </CapsuleGlass>
       </Box>
 
       {/* Warning icon */}

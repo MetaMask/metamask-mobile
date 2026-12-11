@@ -12,6 +12,7 @@ import { strings } from '../../../../../../locales/i18n';
 import ShareButtonSpinner from '../../components/ShareButtonSpinner';
 import { TraderPositionViewSelectorsIDs } from '../TraderPositionView.testIds';
 import TraderHeaderIdentity from '../../components/TraderHeaderIdentity';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 export interface TraderPositionHeaderProps {
   traderName: string;
@@ -50,12 +51,14 @@ const TraderPositionHeader: React.FC<TraderPositionHeaderProps> = ({
     className="p-2"
   >
     <Box className="w-10">
-      <ButtonIcon
-        iconName={IconName.ArrowLeft}
-        size={ButtonIconSize.Md}
-        onPress={onBack}
-        testID={backButtonTestID}
-      />
+      <CapsuleGlass className="size-10 justify-center">
+        <ButtonIcon
+          iconName={IconName.ArrowLeft}
+          size={ButtonIconSize.Md}
+          onPress={onBack}
+          testID={backButtonTestID}
+        />
+      </CapsuleGlass>
     </Box>
     <TraderHeaderIdentity
       traderName={traderName}

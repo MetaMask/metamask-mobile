@@ -36,6 +36,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 const PerpsPositionsView: React.FC = () => {
   const { styles } = useStyles(createStyles, {});
@@ -139,13 +140,15 @@ const PerpsPositionsView: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <ButtonIcon
-          iconName={IconName.ArrowLeft}
-          iconColor={IconColor.Default}
-          size={ButtonIconSizes.Md}
-          onPress={handleBackPress}
-          testID={PerpsPositionsViewSelectorsIDs.BACK_BUTTON}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.ArrowLeft}
+            iconColor={IconColor.Default}
+            size={ButtonIconSizes.Md}
+            onPress={handleBackPress}
+            testID={PerpsPositionsViewSelectorsIDs.BACK_BUTTON}
+          />
+        </CapsuleGlass>
         <Text variant={TextVariant.HeadingSm} color={TextColor.TextDefault}>
           {strings('perps.position.title')}
         </Text>

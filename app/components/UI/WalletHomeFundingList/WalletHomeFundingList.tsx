@@ -195,8 +195,6 @@ const WalletHomeFundingList = ({
     );
   }
 
-  const hasApy = !isBaseApyLoading && isPositiveNumberOrZero(apyPercent);
-
   return (
     <Box
       testID={testID}
@@ -211,24 +209,6 @@ const WalletHomeFundingList = ({
           accessibilityRole="header"
         >
           {strings('wallet.home_funding_list.title')}
-        </Text>
-        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {hasApy ? (
-            <>
-              {strings('wallet.home_funding_list.subtitle_prefix')}
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.SuccessDefault}
-              >
-                {strings('wallet.home_funding_list.subtitle_apy', {
-                  percentage: apyPercent,
-                })}
-              </Text>
-              {strings('wallet.home_funding_list.subtitle_suffix')}
-            </>
-          ) : (
-            strings('wallet.home_funding_list.subtitle_no_apy')
-          )}
         </Text>
       </Box>
       <Box flexDirection={BoxFlexDirection.Column} gap={2}>

@@ -7,11 +7,11 @@ import {
   ButtonIcon,
   ButtonIconSize,
   ButtonVariant,
-  HeaderStandardAnimated,
   IconColor,
   IconName,
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
+import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { Position } from '@metamask/social-controllers';
 import {
@@ -442,7 +442,8 @@ const TraderProfileView = () => {
       style={tw.style('flex-1 bg-default')}
       testID={TraderProfileViewSelectorsIDs.CONTAINER}
     >
-      <HeaderStandardAnimated
+      <HeaderStandardAnimatedGlass
+        isFloating={false}
         includesTopInset
         scrollY={scrollYShared}
         titleSectionHeight={titleSectionHeightSv}

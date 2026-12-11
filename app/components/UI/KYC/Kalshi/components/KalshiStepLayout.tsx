@@ -19,6 +19,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import VbaFoxLoader from '../../../Ramp/Views/VirtualBankAccount/VbaFoxLoader';
 import { KalshiOnboardingTestIds } from '../KalshiOnboarding.testIds';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 export interface KalshiStepButton {
   label: string;
@@ -77,13 +78,15 @@ const KalshiStepLayout = ({
       testID={KalshiOnboardingTestIds.CONTAINER}
     >
       <Box paddingHorizontal={4} className="flex-row py-2">
-        <ButtonIcon
-          iconName={IconName.ArrowLeft}
-          size={ButtonIconSize.Md}
-          onPress={onBack}
-          accessibilityLabel={strings('kyc.kalshi_onboarding.back')}
-          testID={KalshiOnboardingTestIds.BACK}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.ArrowLeft}
+            size={ButtonIconSize.Md}
+            onPress={onBack}
+            accessibilityLabel={strings('kyc.kalshi_onboarding.back')}
+            testID={KalshiOnboardingTestIds.BACK}
+          />
+        </CapsuleGlass>
       </Box>
       <ScrollView
         style={tw.style('flex-1')}

@@ -7,7 +7,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { TouchableOpacity } from 'react-native';
 import {
   RouteProp,
   useFocusEffect,
@@ -19,23 +18,8 @@ import { TabView } from 'react-native-tab-view';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import {
-  Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  ButtonIcon,
-  ButtonIconSize,
-  Text,
-  TextVariant,
-  IconColor,
-  IconName,
-  Icon,
-  IconSize,
-} from '@metamask/design-system-react-native';
+import { Box } from '@metamask/design-system-react-native';
 import HeaderHubGlass from '../../../component-library/components-temp/HeaderHubGlass';
-import CapsuleGlass, {
-  CAPSULE_ITEM_HIT_SLOP,
-} from '../../../component-library/components-temp/CapsuleGlass';
 import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { useAccountsMenuAttention } from '../../hooks/useAccountsMenuAttention';
 import {
@@ -46,8 +30,6 @@ import {
   type TabViewRoute,
 } from '../../../component-library/components-temp/Tabs';
 import { strings } from '../../../../locales/i18n';
-import AppConstants from '../../../core/AppConstants';
-import { useBuildPortfolioUrl } from '../../hooks/useBuildPortfolioUrl';
 import Routes from '../../../constants/navigation/Routes';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import BasicFunctionalityEmptyState from '../../UI/BasicFunctionality/BasicFunctionalityEmptyState/BasicFunctionalityEmptyState';
@@ -63,7 +45,6 @@ import DappsTab from './tabs/DappsTab';
 import { TrendingViewSelectorsIDs } from './TrendingView.testIds';
 import {
   trackExploreInteracted,
-  trackExploreSearchOpened,
   type ExploreTabName,
 } from './search/analytics';
 import { EXPLORE_TAB_INDEX } from '../../../constants/navigation/exploreTabIndices';
@@ -249,7 +230,6 @@ ExploreTabs.displayName = 'ExploreTabs';
 export const ExploreFeed: React.FC = () => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const buildPortfolioUrlWithMetrics = useBuildPortfolioUrl();
   const tabProps = useExploreRefresh();
   const tabsListRef = useRef<ExploreTabsHandle>(null);
   const sessionManager = TrendingFeedSessionManager.getInstance();
@@ -268,11 +248,6 @@ export const ExploreFeed: React.FC = () => {
     };
   }, [sessionManager]);
 
-  const portfolioUrl = buildPortfolioUrlWithMetrics(AppConstants.PORTFOLIO.URL);
-
-  const browserTabsCount = useSelector(
-    (state: { browser: { tabs: unknown[] } }) => state.browser.tabs.length,
-  );
   const isBasicFunctionalityEnabled = useSelector(
     selectBasicFunctionalityEnabled,
   );
@@ -285,27 +260,6 @@ export const ExploreFeed: React.FC = () => {
 
   const handleHamburgerPress = useCallback(() => {
     navigation.navigate(Routes.SETTINGS_VIEW);
-  }, [navigation]);
-
-  const handleBrowserPress = useCallback(() => {
-    if (browserTabsCount > 0) {
-      navigation.navigate(Routes.BROWSER.HOME, {
-        showTabsView: true,
-        timestamp: Date.now(),
-        fromTrending: true,
-      });
-    } else {
-      navigation.navigate(Routes.BROWSER.HOME, {
-        newTabUrl: portfolioUrl.href,
-        timestamp: Date.now(),
-        fromTrending: true,
-      });
-    }
-  }, [navigation, portfolioUrl.href, browserTabsCount]);
-
-  const handleSearchPress = useCallback(() => {
-    trackExploreSearchOpened('explore');
-    navigation.navigate(Routes.EXPLORE_SEARCH, { entryPoint: 'explore' });
   }, [navigation]);
 
   const scenes = useMemo<Record<ExploreTabKey, React.ReactElement>>(
@@ -333,44 +287,7 @@ export const ExploreFeed: React.FC = () => {
         hasUnreadDot={hasAccountsMenuAttention}
         topInset={insets.top}
         onLayout={handleFloatingHeaderLayout}
-        endAccessory={
-          <CapsuleGlass className="px-2">
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              gap={2}
-            >
-              <ButtonIcon
-                iconName={IconName.Search}
-                size={ButtonIconSize.Md}
-                onPress={handleSearchPress}
-                accessibilityLabel="Search"
-                hitSlop={CAPSULE_ITEM_HIT_SLOP}
-                className="bg-transparent"
-                testID={TrendingViewSelectorsIDs.EXPLORE_VIEW_SEARCH_BUTTON}
-              />
-              <TouchableOpacity
-                onPress={handleBrowserPress}
-                testID="trending-view-browser-button"
-                accessibilityRole="button"
-                accessibilityLabel={strings('browser.opened_tabs')}
-              >
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                  gap={1}
-                >
-                  <Icon
-                    name={IconName.Global}
-                    size={IconSize.Md}
-                    color={IconColor.IconDefault}
-                  />
-                  <Text variant={TextVariant.BodyMd}>{browserTabsCount}</Text>
-                </Box>
-              </TouchableOpacity>
-            </Box>
-          </CapsuleGlass>
-        }
+        // TMCU-1969 prototype: search lives in the bar above the tab bar.
       />
 
       <Box

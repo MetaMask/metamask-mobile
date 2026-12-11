@@ -12,6 +12,7 @@ import React, {
 } from 'react';
 import {
   BackHandler,
+  Image,
   Pressable,
   StyleSheet,
   View,
@@ -23,6 +24,7 @@ import Animated, {
   FadeOutDown,
   interpolate,
   runOnJS,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -34,6 +36,9 @@ import { useParams } from '../../../util/navigation/navUtils';
 
 import {
   ActionListItem,
+  BadgeStatus,
+  BadgeStatusSize,
+  BadgeStatusStatus,
   FontWeight,
   IconColor,
   IconName,
@@ -102,8 +107,10 @@ import {
 
 import BottomShape from './components/BottomShape';
 import OverlayWithHole from './components/OverlayWithHole';
+import TradeMenuDragList, {
+  type TradeMenuDragItem,
+} from './components/TradeMenuDragList';
 import { selectIsFirstTimePerpsUser } from '../../UI/Perps/selectors/perpsController';
-import EarnTradeMenuRow from './components/EarnTradeMenuRow/EarnTradeMenuRow';
 import {
   MORPH_COLLAPSE,
   MORPH_CONTENT_FADE_IN,
@@ -114,6 +121,10 @@ import {
   getMorphRects,
   springboardEnter,
   springboardExit,
+  TAB_GROW_BACKDROP_FADE_IN,
+  TAB_GROW_BACKDROP_FADE_OUT,
+  tabGrowEnter,
+  tabGrowExit,
 } from './TradeWalletActions.animations';
 
 const bottomMaskHeight = 35;
@@ -125,6 +136,11 @@ const TRAY_BUTTON_GAP = 16;
 const TRADE_FOCUSED_BACKDROP_OPACITY = 0.2;
 export const TRADE_FOCUSED_BORDER_OPACITY = 0.2;
 const animationDuration = AnimationDuration.Fast;
+// TMCU-1969 prototype: the Trade tab's page stays legible under a light wash.
+const TAB_BACKDROP_BLUR_INTENSITY = 10;
+const TAB_BACKDROP_WASH_OPACITY = 0.5;
+const TAB_MENU_WIDTH = 220;
+const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
 // UIKit draws the glass with continuous (squircle) corners; the clips and borders
 // around it need the same curve, or their circular arcs show at each corner.
@@ -161,6 +177,18 @@ export interface TradeWalletActionsParams {
    * `buttonLayout` to anchor to: the native iOS 26 bar cannot be measured.
    */
   anchorsToTabBar?: boolean;
+  /** TMCU-1969 prototype: grow from the center Trade tab instead of the trailing button. */
+  opensFromCenterTab?: boolean;
+  /** TMCU-1969 prototype: rendered by the Trade tab scene, not the modal flow. */
+  embeddedInTab?: boolean;
+  /** Screen captured before the tab switch, shown behind the overlay. */
+  snapshotUri?: string;
+  /** Tab to return to when the menu closes. */
+  returnTo?: string;
+  /** Set when the Trade tab is tapped again while the menu is open. */
+  dismissRequestedAt?: number;
+  /** Called when the menu closes without an action, leaving Trade selected. */
+  onMenuClosed?: () => void;
 }
 
 function TradeWalletActions() {
@@ -170,6 +198,12 @@ function TradeWalletActions() {
     buttonLayout,
     hasBottomNotch = true,
     anchorsToTabBar = false,
+    opensFromCenterTab = false,
+    embeddedInTab = false,
+    snapshotUri,
+    returnTo,
+    dismissRequestedAt,
+    onMenuClosed,
   } = useParams<TradeWalletActionsParams>();
   const isFirstTimePerpsUser = useSelector(selectIsFirstTimePerpsUser);
 
@@ -190,7 +224,9 @@ function TradeWalletActions() {
   const isTradeFocusedArm = trailingNavBarAction === 'trade';
   const isNativeTabBarEnabled = useSelector(selectNativeTabBarEnabled);
   // The refreshed bar's menu pops from its button; the control tray slides.
-  const isSpringboardMenu = isTradeFocusedArm && isNativeTabBarEnabled;
+  // TMCU-1969 prototype: the center Trade tab pops the menu the same way.
+  const isSpringboardMenu =
+    (isTradeFocusedArm && isNativeTabBarEnabled) || opensFromCenterTab;
   const { isBlurAvailable, tint } = useBlurMaterial();
   const { isGlassEnabled, glassColorScheme } = useLiquidGlass();
   // Glass needs one rounded surface; the notched edge is an SVG shape that
@@ -210,6 +246,31 @@ function TradeWalletActions() {
     }),
     [colors.border.muted],
   );
+  // TMCU-1969 prototype: glass is mostly transparent, and iOS draws a shadow
+  // from its layer's alpha, so a light backing gives the shadow its body. The
+  // token already carries its alpha, so two layers build the depth: a wide,
+  // soft ambient shadow and a tight one where the card meets the page.
+  const tabMenuShadowStyles = useMemo(() => {
+    const base = {
+      ...continuousCorners,
+      borderRadius: TRADE_TRAY_GLASS_RADIUS,
+      backgroundColor: colorWithOpacity(colors.background.default, 0.7),
+      shadowColor: colors.shadow.default,
+      shadowOpacity: 1,
+    };
+    return {
+      ambient: {
+        ...base,
+        shadowRadius: 40,
+        shadowOffset: { width: 0, height: 16 },
+      },
+      contact: {
+        ...base,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+      },
+    };
+  }, [colors.background.default, colors.shadow.default]);
   const glassFillStyle = useMemo(
     () => ({
       ...continuousCorners,
@@ -242,6 +303,10 @@ function TradeWalletActions() {
   const backdropOpacity = useSharedValue(0);
   const backdropAnimatedStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value,
+  }));
+  // UIVisualEffectView cannot fade by alpha, so the blur ramps its intensity.
+  const tabBackdropBlurProps = useAnimatedProps(() => ({
+    intensity: backdropOpacity.value * TAB_BACKDROP_BLUR_INTENSITY,
   }));
 
   const sheetProgress = useSharedValue(0);
@@ -283,25 +348,34 @@ function TradeWalletActions() {
 
   useEffect(() => {
     backdropOpacity.value = withTiming(
-      isTradeFocusedArm ? TRADE_FOCUSED_BACKDROP_OPACITY : 1,
-      isSpringboardMenu
-        ? SPRINGBOARD_FADE_IN
-        : { duration: animationDuration, easing: Easing.linear },
+      isTradeFocusedArm && !embeddedInTab ? TRADE_FOCUSED_BACKDROP_OPACITY : 1,
+      opensFromCenterTab
+        ? TAB_GROW_BACKDROP_FADE_IN
+        : isSpringboardMenu
+          ? SPRINGBOARD_FADE_IN
+          : { duration: animationDuration, easing: Easing.linear },
     );
     sheetProgress.value = isSpringboardMenu
       ? 1
       : withTiming(1, { duration: animationDuration });
-  }, [backdropOpacity, isSpringboardMenu, isTradeFocusedArm, sheetProgress]);
+  }, [
+    backdropOpacity,
+    embeddedInTab,
+    isSpringboardMenu,
+    isTradeFocusedArm,
+    opensFromCenterTab,
+    sheetProgress,
+  ]);
 
   const springboardAnchorStyle = useMemo<ViewStyle>(
     () => ({
       transformOrigin: buttonLayout
         ? [buttonLayout.x + buttonLayout.width / 2, '100%', 0]
-        : anchorsToTabBar
+        : anchorsToTabBar && !opensFromCenterTab
           ? 'right bottom'
           : 'center bottom',
     }),
-    [anchorsToTabBar, buttonLayout],
+    [anchorsToTabBar, buttonLayout, opensFromCenterTab],
   );
 
   const isSwapsEnabled = useSelector((state: RootState) =>
@@ -326,6 +400,10 @@ function TradeWalletActions() {
   });
 
   const dismissRootModalFlow = useCallback(() => {
+    if (embeddedInTab) {
+      navigation.navigate(returnTo ?? Routes.WALLET.HOME);
+      return;
+    }
     const parentNavigation = navigation.getParent();
     if (parentNavigation?.canGoBack()) {
       parentNavigation.goBack();
@@ -333,11 +411,18 @@ function TradeWalletActions() {
     }
 
     navigation.goBack();
-  }, [navigation]);
+  }, [embeddedInTab, navigation, returnTo]);
 
   const handleExitComplete = useCallback(() => {
     const callback = postCallback.current;
     postCallback.current = undefined;
+
+    // TMCU-1969 prototype: tapping off the menu leaves Trade selected; only
+    // picking an action returns to the tab the menu was opened from.
+    if (embeddedInTab && !callback) {
+      onMenuClosed?.();
+      return;
+    }
 
     dismissRootModalFlow();
 
@@ -350,12 +435,15 @@ function TradeWalletActions() {
         void callback();
       });
     }
-  }, [dismissRootModalFlow]);
+  }, [dismissRootModalFlow, embeddedInTab, onMenuClosed]);
 
   const handleNavigateBack = useCallback(() => {
     onDismiss?.();
     if (isSpringboardMenu) {
-      backdropOpacity.value = withTiming(0, SPRINGBOARD_FADE_OUT);
+      backdropOpacity.value = withTiming(
+        0,
+        opensFromCenterTab ? TAB_GROW_BACKDROP_FADE_OUT : SPRINGBOARD_FADE_OUT,
+      );
     }
     if (isMorphMenu) {
       morphContentOpacity.value = withTiming(0, MORPH_CONTENT_FADE_OUT);
@@ -375,7 +463,20 @@ function TradeWalletActions() {
     morphContentOpacity,
     morphProgress,
     onDismiss,
+    opensFromCenterTab,
   ]);
+
+  const initialDismissRequest = useRef(dismissRequestedAt);
+  useEffect(() => {
+    if (
+      dismissRequestedAt &&
+      dismissRequestedAt !== initialDismissRequest.current
+    ) {
+      handleNavigateBack();
+    }
+    // Only a new request closes the menu; the handler's identity is incidental.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dismissRequestedAt]);
 
   const onActionSelected = useCallback(
     (callback: () => void | Promise<void>) => {
@@ -459,7 +560,7 @@ function TradeWalletActions() {
       'worklet';
 
       return {
-        ...springboardExit(),
+        ...(opensFromCenterTab ? tabGrowExit() : springboardExit()),
         callback: (finished: boolean) => {
           if (finished) {
             runOnJS(handleExitComplete)();
@@ -467,7 +568,7 @@ function TradeWalletActions() {
         },
       };
     };
-  }, [handleExitComplete, isSpringboardMenu]);
+  }, [handleExitComplete, isSpringboardMenu, opensFromCenterTab]);
 
   // Svg fill/stroke take color strings, not classes, so resolve the surface
   // class to its color value.
@@ -480,57 +581,127 @@ function TradeWalletActions() {
     ? getTabBarFloatingBottomPadding(insets.bottom) + TAB_BAR_FLOATING_HEIGHT
     : 0;
 
-  const actionList = (
+  const menuRows: TradeMenuDragItem[] = [
+    ...(AppConstants.SWAPS.ACTIVE
+      ? [
+          {
+            key: 'swap',
+            onPress: goToSwaps,
+            isDisabled: !isSwapsEnabled,
+            node: (
+              <ActionListItem
+                label={strings('asset_overview.swap')}
+                description={
+                  opensFromCenterTab
+                    ? undefined
+                    : strings('asset_overview.swap_description')
+                }
+                iconName={IconName.SwapVertical}
+                onPress={goToSwaps}
+                testID={WalletActionsBottomSheetSelectorsIDs.SWAP_BUTTON}
+                isDisabled={!isSwapsEnabled}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(isPerpsEnabled
+      ? [
+          {
+            key: 'perps',
+            onPress: onPerps,
+            isDisabled: !canSignTransactions,
+            node: (
+              <ActionListItem
+                label={strings('asset_overview.perps_button')}
+                description={
+                  opensFromCenterTab
+                    ? undefined
+                    : strings('asset_overview.perps_description')
+                }
+                iconName={IconName.Infinity}
+                onPress={onPerps}
+                testID={WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON}
+                isDisabled={!canSignTransactions}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(isPredictEnabled
+      ? [
+          {
+            key: 'predict',
+            onPress: onPredict,
+            isDisabled: !canSignTransactions,
+            node: (
+              <ActionListItem
+                label={strings('asset_overview.predict_button')}
+                description={
+                  opensFromCenterTab
+                    ? undefined
+                    : strings('asset_overview.predict_description')
+                }
+                iconName={IconName.Predictions}
+                onPress={onPredict}
+                testID={WalletActionsBottomSheetSelectorsIDs.PREDICT_BUTTON}
+                isDisabled={!canSignTransactions}
+              />
+            ),
+          },
+        ]
+      : []),
+    // TMCU-1969 prototype: Collectibles after Predictions; Earn removed.
+    ...(isCollectiblesEnabled
+      ? [
+          {
+            key: 'collectibles',
+            onPress: onCollectibles,
+            node: (
+              <ActionListItem
+                label={strings('collectibles.title')}
+                description={
+                  opensFromCenterTab
+                    ? undefined
+                    : strings('collectibles.trade_menu.description')
+                }
+                startAccessory={
+                  <View style={tw.style('h-6 justify-center')}>
+                    <CollectiblesMenuIcon
+                      name="collectibles-menu"
+                      fill="currentColor"
+                      style={tw.style(IconColor.IconDefault, 'h-5 w-5')}
+                    />
+                  </View>
+                }
+                endAccessory={
+                  opensFromCenterTab ? (
+                    <BadgeStatus
+                      status={BadgeStatusStatus.New}
+                      size={BadgeStatusSize.Md}
+                      hasBorder={false}
+                      accessibilityLabel={strings(
+                        'collectibles.trade_menu.new_badge',
+                      )}
+                    />
+                  ) : undefined
+                }
+                onPress={onCollectibles}
+                testID={collectiblesTestIds.tradeMenuItem}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  const actionList = opensFromCenterTab ? (
+    <TradeMenuDragList items={menuRows} />
+  ) : (
     <>
-      {AppConstants.SWAPS.ACTIVE && (
-        <ActionListItem
-          label={strings('asset_overview.swap')}
-          description={strings('asset_overview.swap_description')}
-          iconName={IconName.SwapVertical}
-          onPress={goToSwaps}
-          testID={WalletActionsBottomSheetSelectorsIDs.SWAP_BUTTON}
-          isDisabled={!isSwapsEnabled}
-        />
-      )}
-      {isPerpsEnabled && (
-        <ActionListItem
-          label={strings('asset_overview.perps_button')}
-          description={strings('asset_overview.perps_description')}
-          iconName={IconName.Infinity}
-          onPress={onPerps}
-          testID={WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON}
-          isDisabled={!canSignTransactions}
-        />
-      )}
-      {isCollectiblesEnabled && (
-        <ActionListItem
-          label={strings('collectibles.title')}
-          description={strings('collectibles.trade_menu.description')}
-          startAccessory={
-            <CollectiblesMenuIcon
-              name="collectibles-menu"
-              fill="currentColor"
-              style={tw.style(IconColor.IconDefault, 'h-5 w-5')}
-            />
-          }
-          onPress={onCollectibles}
-          testID={collectiblesTestIds.tradeMenuItem}
-        />
-      )}
-      {isPredictEnabled && (
-        <ActionListItem
-          label={strings('asset_overview.predict_button')}
-          description={strings('asset_overview.predict_description')}
-          iconName={IconName.Predictions}
-          onPress={onPredict}
-          testID={WalletActionsBottomSheetSelectorsIDs.PREDICT_BUTTON}
-          isDisabled={!canSignTransactions}
-        />
-      )}
-      <EarnTradeMenuRow
-        onActionSelected={onActionSelected}
-        isDisabled={!canSignTransactions}
-      />
+      {menuRows.map((row) => (
+        <React.Fragment key={row.key}>{row.node}</React.Fragment>
+      ))}
     </>
   );
 
@@ -574,32 +745,48 @@ function TradeWalletActions() {
 
   const sheetContent = (
     <Animated.View style={sheetAnimatedStyle}>
-      <View style={tw.style('px-4')}>
+      <View
+        style={
+          opensFromCenterTab
+            ? [tw.style('self-center'), { width: TAB_MENU_WIDTH }]
+            : tw.style('px-4')
+        }
+      >
         {isGlassSheet ? (
           <View
-            style={[tw.style('mb-4'), glassBorderStyle]}
-            testID={WalletActionsBottomSheetSelectorsIDs.MENU_GLASS_BORDER}
+            style={[
+              tw.style('mb-4'),
+              opensFromCenterTab && tabMenuShadowStyles.ambient,
+            ]}
           >
-            <GlassView
-              glassEffectStyle="regular"
-              colorScheme={glassColorScheme}
-              testID={WalletActionsBottomSheetSelectorsIDs.MENU_CONTAINER}
+            <View
               style={[
-                tw.style('p-4 px-0 overflow-hidden'),
-                continuousCorners,
-                { borderRadius: TRADE_TRAY_GLASS_RADIUS },
+                glassBorderStyle,
+                opensFromCenterTab && tabMenuShadowStyles.contact,
               ]}
+              testID={WalletActionsBottomSheetSelectorsIDs.MENU_GLASS_BORDER}
             >
-              <View
-                pointerEvents="none"
+              <GlassView
+                glassEffectStyle="regular"
+                colorScheme={glassColorScheme}
+                testID={WalletActionsBottomSheetSelectorsIDs.MENU_CONTAINER}
                 style={[
-                  StyleSheet.absoluteFill,
-                  tw.style(surfaceClass),
-                  glassFillStyle,
+                  tw.style('p-4 px-0 overflow-hidden'),
+                  continuousCorners,
+                  { borderRadius: TRADE_TRAY_GLASS_RADIUS },
                 ]}
-              />
-              {actionList}
-            </GlassView>
+              >
+                <View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    tw.style(surfaceClass),
+                    glassFillStyle,
+                  ]}
+                />
+                {actionList}
+              </GlassView>
+            </View>
           </View>
         ) : isTranslucentSheet && !hasBottomNotch ? (
           <BlurView
@@ -687,9 +874,35 @@ function TradeWalletActions() {
 
   return (
     <View style={tw.style('flex-1 justify-end')}>
+      {embeddedInTab && snapshotUri && (
+        <Image
+          source={{ uri: snapshotUri }}
+          fadeDuration={0}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      {embeddedInTab && (
+        <AnimatedBlurView
+          tint={tint}
+          animatedProps={tabBackdropBlurProps}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       <Animated.View style={[StyleSheet.absoluteFill, backdropAnimatedStyle]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={handleNavigateBack}>
-          {buttonLayout ? (
+          {embeddedInTab ? (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: colorWithOpacity(
+                    colors.background.default,
+                    TAB_BACKDROP_WASH_OPACITY,
+                  ),
+                },
+              ]}
+            />
+          ) : buttonLayout ? (
             <OverlayWithHole
               width={windowWidth}
               height={screenHeight}
@@ -716,7 +929,13 @@ function TradeWalletActions() {
           {visible && (
             <Animated.View
               collapsable={false}
-              entering={isSpringboardMenu ? springboardEnter : undefined}
+              entering={
+                opensFromCenterTab
+                  ? tabGrowEnter
+                  : isSpringboardMenu
+                    ? springboardEnter
+                    : undefined
+              }
               exiting={exitingWithNavigateBack}
               style={isSpringboardMenu ? springboardAnchorStyle : undefined}
             >

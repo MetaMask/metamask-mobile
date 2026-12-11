@@ -19,6 +19,7 @@ import ButtonIcon, {
 } from '../../../../../component-library/components/Buttons/ButtonIcon';
 import styleSheet from './AccountConnectMaliciousWarning.styles';
 import { AccountConnectMaliciousWarningSelectorsIDs } from './AccountConnectMaliciousWarning.testIds';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface AccountConnectMaliciousWarningProps {
   /** The dapp URL to display as a threat. */
@@ -47,13 +48,15 @@ const AccountConnectMaliciousWarning = ({
           {/* Header with close button */}
           <View style={styles.header}>
             <View style={styles.headerSpacer} />
-            <ButtonIcon
-              size={ButtonIconSizes.Sm}
-              iconName={IconName.Close}
-              iconColor={IconColor.Default}
-              onPress={onClose}
-              testID={AccountConnectMaliciousWarningSelectorsIDs.CLOSE_BUTTON}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                size={ButtonIconSizes.Sm}
+                iconName={IconName.Close}
+                iconColor={IconColor.Default}
+                onPress={onClose}
+                testID={AccountConnectMaliciousWarningSelectorsIDs.CLOSE_BUTTON}
+              />
+            </CapsuleGlass>
           </View>
 
           {/* Warning icon */}

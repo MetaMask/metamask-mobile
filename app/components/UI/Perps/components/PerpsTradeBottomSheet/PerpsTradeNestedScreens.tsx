@@ -1,4 +1,5 @@
-import { Box, HeaderStandard } from '@metamask/design-system-react-native';
+import { Box } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import {
   type PerpsProviderType,
   type OrderType,
@@ -219,7 +220,8 @@ export const PerpsTradePayWithScreen: React.FC<
         accessible={false}
         testID={PerpsTradeSheetSelectorsIDs.PAY_WITH_SCREEN}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isFloating={false}
           title={strings('confirm.pay_with_bottom_sheet.title')}
           onBack={handleDismiss}
           backButtonProps={{

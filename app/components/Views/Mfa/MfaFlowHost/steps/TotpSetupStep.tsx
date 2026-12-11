@@ -12,7 +12,6 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
@@ -21,6 +20,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
@@ -81,7 +81,8 @@ const TotpSetupStep = ({ step, state, onAction }: StepProps<'totpSetup'>) => {
 
   return (
     <>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
         onBack={() => onAction({ type: 'cancel' })}
         backButtonProps={{ testID: MfaFlowSelectorsIDs.BACK_BUTTON }}
         endButtonIconProps={[

@@ -35,6 +35,7 @@ import {
 } from '../../constants/moneyEvents';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { MoneyFaqList } from '../../components/MoneyFaqList/MoneyFaqList';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 const localStyles = StyleSheet.create({
   safeArea: { flex: 1 },
@@ -91,13 +92,15 @@ const MoneyHowItWorksView = () => {
         justifyContent={BoxJustifyContent.Between}
         className="px-1 py-2"
       >
-        <ButtonIcon
-          iconName={IconName.ArrowLeft}
-          size={ButtonIconSize.Md}
-          onPress={handleGoBack}
-          accessibilityLabel="Back"
-          testID={MoneyHowItWorksViewTestIds.BACK_BUTTON}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.ArrowLeft}
+            size={ButtonIconSize.Md}
+            onPress={handleGoBack}
+            accessibilityLabel="Back"
+            testID={MoneyHowItWorksViewTestIds.BACK_BUTTON}
+          />
+        </CapsuleGlass>
         <Text variant={TextVariant.HeadingSm} fontWeight={FontWeight.Bold}>
           {strings('money.how_it_works_page.header_title')}
         </Text>

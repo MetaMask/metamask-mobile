@@ -96,6 +96,8 @@ export const toNativeTabOptions = (
       : null),
     // Only set when hiding, so the shared style identity survives otherwise.
     ...(isHidden ? { tabBarStyle: TAB_BAR_HIDDEN_STYLE } : null),
+    // TMCU-1969 prototype: mounted up front so its page snapshot is ready on tap.
+    ...(tab.key === 'trade' ? { lazy: false } : null),
     ...(tab.tabBarSelectionEnabled === false
       ? { tabBarSelectionEnabled: false }
       : null),

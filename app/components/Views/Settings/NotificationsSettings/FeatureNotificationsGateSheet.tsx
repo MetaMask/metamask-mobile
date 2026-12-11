@@ -36,6 +36,7 @@ import { strings } from '../../../../../locales/i18n';
 import NotifCard from '../../../UI/Notification/NotifCard';
 import Logger from '../../../../util/Logger';
 import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 export interface FeatureNotificationsGateSheetParams {
   feature: FeatureNotificationsGateFeature;
@@ -195,14 +196,16 @@ export const FeatureNotificationsGateSheet = () => {
     >
       <Box className="pb-5 pt-0">
         <Box className="mb-1 items-end pr-2">
-          <ButtonIcon
-            iconName={IconName.Close}
-            iconProps={{ color: IconColor.IconDefault }}
-            onPress={handleHeaderClose}
-            testID={
-              NotificationSettingsViewSelectorsIDs.FEATURE_GATE_CLOSE_BUTTON
-            }
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.Close}
+              iconProps={{ color: IconColor.IconDefault }}
+              onPress={handleHeaderClose}
+              testID={
+                NotificationSettingsViewSelectorsIDs.FEATURE_GATE_CLOSE_BUTTON
+              }
+            />
+          </CapsuleGlass>
         </Box>
 
         <Box className="mb-2 px-6">

@@ -8,7 +8,6 @@ import {
   AvatarIconSeverity,
   AvatarIconSize,
   BottomSheet,
-  BottomSheetHeader,
   Box,
   Icon,
   IconColor,
@@ -21,6 +20,7 @@ import {
   TitleStandard,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import { strings } from '../../../../locales/i18n';
@@ -198,11 +198,11 @@ const AddWallet = () => {
           goBack={() => setShowImportOptions(false)}
           testID={AddWalletTestIds.IMPORT_OPTIONS_SHEET}
         >
-          <BottomSheetHeader>
+          <BottomSheetHeaderGlass>
             <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
               {strings('onboarding.import_wallet_options_title')}
             </Text>
-          </BottomSheetHeader>
+          </BottomSheetHeaderGlass>
           <ListItem
             isInteractive
             variant={ListItemVariant.OneLine}

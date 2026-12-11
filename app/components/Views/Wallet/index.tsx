@@ -62,6 +62,7 @@ import { useWalletHeaderNativeHeader } from './components/WalletHeader/useWallet
 import HeaderHubGlass from '../../../component-library/components-temp/HeaderHubGlass';
 import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 import { useAccountsMenuAttention } from '../../hooks/useAccountsMenuAttention';
+import { useQRScanner } from '../../hooks/useQRScanner';
 import { NATIVE_HEADER_BAR_HEIGHT } from '../../hooks/useNativeHeader';
 import HomepageSearchReturnTransition from './components/HomepageSearchReturnTransition/HomepageSearchReturnTransition';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
@@ -899,6 +900,8 @@ const Wallet = ({
   const isSearchHeaderEnabled =
     isHomepageSearchHeaderEnabled && !isSocialHeader;
 
+  const { openQRScanner } = useQRScanner();
+
   const handleSearchPress = useCallback(
     (
       initialQuery?: string,
@@ -1096,11 +1099,12 @@ const Wallet = ({
         titleSectionHeight={accountNameSectionBottom}
         topInset={safeAreaInsets.top}
         endActions={[
+          // TMCU-1969 prototype: search moved to the bar above the tab bar.
           {
-            iconName: MMDSIconName.Search,
-            onPress: () => handleSearchPress(),
-            accessibilityLabel: strings('wallet.search_accessibility_label'),
-            testID: WalletViewSelectorsIDs.WALLET_SEARCH_BUTTON,
+            iconName: MMDSIconName.QrCode,
+            onPress: openQRScanner,
+            accessibilityLabel: strings('send.scan_qr_code'),
+            testID: 'wallet-scan-qr-button',
           },
         ]}
         onLayout={handleFloatingHeaderLayout}

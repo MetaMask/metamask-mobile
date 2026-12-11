@@ -1,13 +1,20 @@
 import React, { useCallback, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
+  ButtonBase,
+  ButtonBaseSize,
   ButtonIcon,
   ButtonIconSize,
+  FontWeight,
   IconName,
+  Text,
+  TextVariant,
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
 import ButtonIconGlass from '../../../../component-library/components-temp/ButtonIconGlass';
-import { CAPSULE_ITEM_HIT_SLOP } from '../../../../component-library/components-temp/CapsuleGlass';
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../../component-library/components-temp/CapsuleGlass';
 import { strings } from '../../../../../locales/i18n';
 import {
   selectSelectableVenues,
@@ -15,16 +22,22 @@ import {
 } from '../implementation';
 import { PredictVenueSelectorTestIds } from './PredictVenueSelector.testIds';
 import { useVenueSelection } from './internal/useVenueSelection';
-import { VenueSelectorSheet } from './internal/VenueSelectorSheet';
+import {
+  VENUE_LABEL_KEYS,
+  VenueSelectorSheet,
+} from './internal/VenueSelectorSheet';
 
 export interface PredictVenueSelectorButtonProps {
   /**
    * `standard` matches an MMDS header icon; `glass` matches the glass capsule
    * icons of a floating header (`HeaderStandardGlass`); `glass-group` is
    * seated in a capsule the caller shares with its other header icons. Every
-   * variant draws the same sliders icon.
+   * variant draws the same sliders icon, except `pill`.
+   *
+   * TMCU-1969 prototype: `pill` is a glass capsule naming the active Venue,
+   * like the Perps Lite/Pro switcher.
    */
-  variant: 'standard' | 'glass' | 'glass-group';
+  variant: 'standard' | 'glass' | 'glass-group' | 'pill';
 }
 
 const hasVenueChoice = (venues: readonly PredictConfiguredVenue[]): boolean =>
@@ -72,6 +85,25 @@ export const PredictVenueSelectorButton = ({
 
   const renderButton = (): React.JSX.Element => {
     switch (variant) {
+      case 'pill':
+        return (
+          <CapsuleGlass nonGlassClassName="border-0">
+            <ButtonBase
+              size={ButtonBaseSize.Sm}
+              className="h-10 min-w-14 rounded-full bg-transparent px-3"
+              onPress={openSheet}
+              testID={PredictVenueSelectorTestIds.BUTTON}
+              accessibilityLabel={strings(
+                'predict_next.venue_selector.button_label',
+              )}
+              accessibilityRole="button"
+            >
+              <Text variant={TextVariant.BodySm} fontWeight={FontWeight.Medium}>
+                {activeVenue ? strings(VENUE_LABEL_KEYS[activeVenue]) : ''}
+              </Text>
+            </ButtonBase>
+          </CapsuleGlass>
+        );
       case 'glass':
         return <ButtonIconGlass isCapsule {...buttonProps} />;
       case 'glass-group':

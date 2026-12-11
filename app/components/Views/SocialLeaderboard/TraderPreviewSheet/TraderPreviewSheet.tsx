@@ -65,6 +65,7 @@ import {
 import { useSocialPreviewReferralOffer } from './useSocialPreviewReferralOffer';
 import { useSharedPositionPreview } from './useSharedPositionPreview';
 import { TraderPreviewSheetSelectorsIDs } from './TraderPreviewSheet.testIds';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 export interface TraderPreviewSheetParams {
   traderId: string;
@@ -496,13 +497,15 @@ const TraderPreviewSheet = () => {
                 testID={TraderPreviewSheetSelectorsIDs.HEADER_SKELETON}
               />
             )}
-            <ButtonIcon
-              iconName={IconName.Close}
-              size={ButtonIconSize.Md}
-              onPress={handleClose}
-              accessibilityLabel={strings('navigation.close')}
-              testID={TraderPreviewSheetSelectorsIDs.CLOSE_BUTTON}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                size={ButtonIconSize.Md}
+                onPress={handleClose}
+                accessibilityLabel={strings('navigation.close')}
+                testID={TraderPreviewSheetSelectorsIDs.CLOSE_BUTTON}
+              />
+            </CapsuleGlass>
           </Box>
 
           <Box alignItems={BoxAlignItems.Center} gap={1} className="w-full">

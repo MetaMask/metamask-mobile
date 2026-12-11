@@ -21,6 +21,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { formatTimeRemaining } from '../../utils/formatUtils';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface OndoAfterHoursSheetProps {
   onClose: () => void;
@@ -55,12 +56,14 @@ const OndoAfterHoursSheet: React.FC<OndoAfterHoursSheetProps> = ({
           justifyContent={BoxJustifyContent.End}
           className="mb-4"
         >
-          <ButtonIcon
-            iconName={IconName.Close}
-            iconProps={{ color: IconColor.IconDefault }}
-            onPress={onClose}
-            testID={`${testID}-close`}
-          />
+          <CapsuleGlass className="size-10 justify-center">
+            <ButtonIcon
+              iconName={IconName.Close}
+              iconProps={{ color: IconColor.IconDefault }}
+              onPress={onClose}
+              testID={`${testID}-close`}
+            />
+          </CapsuleGlass>
         </Box>
 
         {/* Clock icon */}

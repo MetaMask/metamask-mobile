@@ -30,6 +30,7 @@ import {
   GRID_PADDING,
   THUMB_HEIGHT,
 } from './Tabs.constants';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 // Calculate visible rows for scroll positioning
 const NAVBAR_SIZE = Device.isIphoneX() ? 88 : 64;
@@ -256,13 +257,15 @@ class Tabs extends PureComponent {
 
     return (
       <View style={styles.topBar}>
-        <ButtonIcon
-          iconName={IconName.ArrowLeft}
-          size={ButtonIconSizes.Md}
-          onPress={closeTabsView}
-          testID={BrowserViewSelectorsIDs.TABS_BACK_BUTTON}
-          accessibilityLabel={strings('browser.go_back')}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.ArrowLeft}
+            size={ButtonIconSizes.Md}
+            onPress={closeTabsView}
+            testID={BrowserViewSelectorsIDs.TABS_BACK_BUTTON}
+            accessibilityLabel={strings('browser.go_back')}
+          />
+        </CapsuleGlass>
         <Text
           variant={TextVariant.HeadingMD}
           style={styles.topBarTitle}

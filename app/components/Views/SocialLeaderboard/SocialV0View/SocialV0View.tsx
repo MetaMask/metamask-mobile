@@ -2,12 +2,12 @@ import {
   BannerAlert,
   BannerAlertSeverity,
   Box,
-  HeaderStandardAnimated,
   IconName,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   useNavigation,
@@ -525,7 +525,8 @@ const SocialV0View: React.FC = () => {
       testID={SocialV0ViewSelectorsIDs.CONTAINER}
     >
       {isPushedScreen ? (
-        <HeaderStandardAnimated
+        <HeaderStandardAnimatedGlass
+          isFloating={false}
           includesTopInset
           scrollY={scrollY}
           titleSectionHeight={titleHeightSv}

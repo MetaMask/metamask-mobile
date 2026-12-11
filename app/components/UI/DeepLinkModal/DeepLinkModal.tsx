@@ -40,6 +40,7 @@ import {
   ButtonVariant,
   ButtonSize,
 } from '@metamask/design-system-react-native';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const ModalImage = memo<ModalImageProps>(({ linkType, styles }) => {
   if (linkType === DeepLinkModalLinkType.INVALID) {
@@ -203,12 +204,14 @@ const DeepLinkModal = () => {
       isInteractable={false}
     >
       <Box style={styles.box}>
-        <ButtonIcon
-          onPress={onDimiss}
-          iconName={IconName.Close}
-          iconColor={IconColor.Default}
-          testID="deep-link-modal-close-button"
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            onPress={onDimiss}
+            iconName={IconName.Close}
+            iconColor={IconColor.Default}
+            testID="deep-link-modal-close-button"
+          />
+        </CapsuleGlass>
       </Box>
       <ScrollView contentContainerStyle={styles.content}>
         <ModalImage linkType={linkType} styles={styles} />

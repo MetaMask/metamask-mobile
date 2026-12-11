@@ -62,6 +62,7 @@ import {
 } from './flowStrategy';
 import type { SubmitBridgeTxFn } from './useHardwareWalletSubmit';
 import { useHwSwapLifecycle } from './useHwSwapLifecycle';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 // Re-export so existing imports from './HardwareWalletsSwaps' keep working.
 export type { SubmissionParams } from './flowStrategy';
@@ -241,11 +242,13 @@ const HardwareWalletsSwapsContent = ({
         alignItems={BoxAlignItems.Center}
         padding={4}
       >
-        <ButtonIcon
-          iconName={IconName.Close}
-          size={ButtonIconSize.Md}
-          onPress={handleHeaderClose}
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Close}
+            size={ButtonIconSize.Md}
+            onPress={handleHeaderClose}
+          />
+        </CapsuleGlass>
         <Box className="size-10" />
       </Box>
 

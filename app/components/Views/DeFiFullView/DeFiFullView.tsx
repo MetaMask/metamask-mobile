@@ -18,6 +18,7 @@ import {
 import DeFiPositionsList from '../../UI/DeFiPositions/DeFiPositionsList';
 import Engine from '../../../core/Engine';
 import { DEFAULT_TOKEN_SORT_CONFIG } from '../../UI/Tokens/util/sortAssets';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const DeFiFullView = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -45,12 +46,14 @@ const DeFiFullView = () => {
       edges={['left', 'right', 'bottom']}
     >
       <Box className="h-14 flex-row items-center px-2">
-        <ButtonIcon
-          size={ButtonIconSize.Md}
-          iconName={IconName.ArrowLeft}
-          onPress={handleBackPress}
-          testID="back-button"
-        />
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            size={ButtonIconSize.Md}
+            iconName={IconName.ArrowLeft}
+            onPress={handleBackPress}
+            testID="back-button"
+          />
+        </CapsuleGlass>
         <Box
           className="absolute inset-0 items-center justify-center"
           pointerEvents="none"

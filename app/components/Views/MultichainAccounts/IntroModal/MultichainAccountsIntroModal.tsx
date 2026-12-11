@@ -28,6 +28,7 @@ import { captureException } from '@sentry/react-native';
 import LottieView from 'lottie-react-native';
 import multichainAccountsIntro from '../../../../animations/Multichain_Accounts.json';
 import AppConstants from '../../../../core/AppConstants';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 
 // Minimum timeout duration for wallet alignment process (2 seconds)
 export const WALLET_ALIGNMENT_MINIMUM_TIMEOUT_MS = 2000;
@@ -137,12 +138,14 @@ const MultichainAccountsIntroModal = () => {
             {strings('multichain_accounts.intro.title')}
           </Text>
           {!isInitialAlignmentRunning && (
-            <ButtonIcon
-              onPress={isAligning ? undefined : handleClose}
-              iconName={IconName.Close}
-              testID={MULTICHAIN_ACCOUNTS_INTRO_MODAL_TEST_IDS.CLOSE_BUTTON}
-              disabled={isAligning}
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                onPress={isAligning ? undefined : handleClose}
+                iconName={IconName.Close}
+                testID={MULTICHAIN_ACCOUNTS_INTRO_MODAL_TEST_IDS.CLOSE_BUTTON}
+                disabled={isAligning}
+              />
+            </CapsuleGlass>
           )}
         </View>
 

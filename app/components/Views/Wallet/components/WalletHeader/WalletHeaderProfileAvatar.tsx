@@ -44,7 +44,7 @@ const WalletHeaderProfileAvatar = ({
       ? AvatarIconSize.Lg
       : AvatarIconSize.Sm;
 
-  if (!profile?.imageUrl && !profile?.avatarPresetId) {
+  if (false as boolean) {
     return (
       <AvatarIcon
         iconName={IconName.UserCircle}

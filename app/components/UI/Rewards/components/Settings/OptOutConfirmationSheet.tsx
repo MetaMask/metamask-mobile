@@ -19,6 +19,7 @@ import { strings } from '../../../../../../locales/i18n';
 import BottomSheet from '../../../../../component-library/components/BottomSheets/BottomSheet';
 import TextField from '../../../../../component-library/components/Form/TextField';
 import RewardsErrorBanner from '../RewardsErrorBanner';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface OptOutConfirmationSheetProps {
   isLoading?: boolean;
@@ -80,12 +81,14 @@ const OptOutConfirmationSheet: React.FC<OptOutConfirmationSheetProps> = ({
                 {strings('rewards.optout.modal.confirmation_title')}
               </Text>
             </Box>
-            <ButtonIcon
-              iconName={IconName.Close}
-              iconProps={{ color: IconColor.IconDefault }}
-              onPress={onClose}
-              testID="opt-out-confirmation-close"
-            />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                iconProps={{ color: IconColor.IconDefault }}
+                onPress={onClose}
+                testID="opt-out-confirmation-close"
+              />
+            </CapsuleGlass>
           </Box>
 
           {/* Description */}

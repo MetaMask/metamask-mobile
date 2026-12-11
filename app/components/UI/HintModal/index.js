@@ -15,6 +15,7 @@ import Text, {
 } from '../../../component-library/components/Texts/Text';
 import ButtonIcon from '../../../component-library/components/Buttons/ButtonIcon';
 import { IconName } from '../../../component-library/components/Icons/Icon';
+import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 
 const createStyles = (colors) =>
   StyleSheet.create({
@@ -80,7 +81,13 @@ const HintModal = ({
             <Text variant={TextVariant.HeadingMD} style={styles.recovery}>
               {strings('manual_backup_step_3.recovery_hint')}
             </Text>
-            <ButtonIcon iconName={IconName.Close} onPress={onCancel} />
+            <CapsuleGlass className="size-10 justify-center">
+              <ButtonIcon
+                iconName={IconName.Close}
+                onPress={onCancel}
+                hitSlop={4}
+              />
+            </CapsuleGlass>
           </View>
           <Text variant={TextVariant.BodyMD} style={styles.leaveHint}>
             {strings('manual_backup_step_3.leave_hint')}

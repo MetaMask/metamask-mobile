@@ -4,7 +4,6 @@ import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   AvatarTokenSize,
   BottomSheet,
-  BottomSheetHeader,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -24,6 +23,7 @@ import {
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { strings } from '../../../../../locales/i18n';
 import { useBoolean } from '../../../hooks/useBoolean';
 import { useFormatters } from '../../../hooks/useFormatters';
@@ -126,12 +126,12 @@ export function BuySheetView({ name, priceUsd, onDismiss }: Props) {
   return (
     <>
       <BottomSheet ref={sheetRef} goBack={onDismiss}>
-        <BottomSheetHeader
+        <BottomSheetHeaderGlass
           onClose={() => sheetRef.current?.onCloseBottomSheet()}
           closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
         >
           {name}
-        </BottomSheetHeader>
+        </BottomSheetHeaderGlass>
 
         <View className="gap-4 px-4">
           <Text

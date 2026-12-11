@@ -752,7 +752,7 @@
     "trade": "Trade",
     "settings": "Settings",
     "rewards": "Rewards",
-    "trending": "Explore",
+    "trending": "Markets",
     "money": "Money",
     "social": "Social"
   },
@@ -5903,7 +5903,8 @@
   "collectibles": {
     "title": "Collectibles",
     "trade_menu": {
-      "description": "Explore packs and cards"
+      "description": "Explore packs and cards",
+      "new_badge": "New"
     },
     "home": {
       "empty": "No packs available",

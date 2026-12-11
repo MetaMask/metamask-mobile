@@ -12,6 +12,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { MarketInsightsSelectorsIDs } from '../../MarketInsights.testIds';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 
 interface MarketInsightsViewHeaderProps {
   onBackPress: () => void;
@@ -26,11 +27,13 @@ const MarketInsightsViewHeader: React.FC<MarketInsightsViewHeaderProps> = ({
     className="p-2"
     testID={MarketInsightsSelectorsIDs.VIEW_HEADER}
   >
-    <ButtonIcon
-      iconName={IconName.ArrowLeft}
-      size={ButtonIconSize.Md}
-      onPress={onBackPress}
-    />
+    <CapsuleGlass className="size-10 justify-center">
+      <ButtonIcon
+        iconName={IconName.ArrowLeft}
+        size={ButtonIconSize.Md}
+        onPress={onBackPress}
+      />
+    </CapsuleGlass>
     <Box className="flex-1 items-center">
       <Text variant={TextVariant.HeadingSm} fontWeight={FontWeight.Bold}>
         {strings('market_insights.title')}

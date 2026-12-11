@@ -1,5 +1,5 @@
 import React, { type RefObject } from 'react';
-import { BottomSheetHeader } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { strings } from '../../../../locales/i18n';
 import type { BridgeToken } from '../Bridge/types';
 import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
@@ -21,9 +21,9 @@ export function PayWithSheet({ ref, selectedToken, onSelect }: Props) {
 
   return (
     <Sheet ref={ref}>
-      <BottomSheetHeader onClose={close}>
+      <BottomSheetHeaderGlass onClose={close}>
         {strings('collectibles.buy_sheet.pay_with')}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
       <TokenPickerList selectedToken={selectedToken} onSelect={handleSelect} />
     </Sheet>
