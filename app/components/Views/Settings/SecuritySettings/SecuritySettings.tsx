@@ -62,6 +62,7 @@ import BasicFunctionalityComponent from '../../../UI/BasicFunctionality/BasicFun
 import Routes from '../../../../constants/navigation/Routes';
 import MetaMetricsAndDataCollectionSection from './Sections/MetaMetricsAndDataCollectionSection/MetaMetricsAndDataCollectionSection';
 import { selectIsMetamaskNotificationsEnabled } from '../../../../selectors/notifications';
+import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
 import SwitchLoadingModal from '../../../../components/UI/Notification/SwitchLoadingModal';
 import { RootState } from '../../../../reducers';
 import { useDisableNotifications } from '../../../../util/notifications/hooks/useNotifications';
@@ -128,6 +129,19 @@ const Settings: React.FC = () => {
   const seedphraseBackedUp = useSelector(
     (state: RootState) => state.user.seedphraseBackedUp,
   );
+  const srpBackupState = useSelector(
+    (state: RootState) => state.user.srpBackupState,
+  );
+  const selectedAccount = useSelector(selectSelectedInternalAccount);
+  const selectedKeyringId = selectedAccount?.options?.entropySource as
+    | string
+    | undefined;
+  const selectedSrpBackupStatus = selectedKeyringId
+    ? srpBackupState?.[selectedKeyringId]
+    : undefined;
+  const isSelectedSrpBackedUp = selectedSrpBackupStatus ?? seedphraseBackedUp;
+  const unbackedUpKeyringId =
+    selectedSrpBackupStatus === false ? selectedKeyringId : undefined;
 
   const isDataCollectionForMarketingEnabled = useSelector(
     (state: RootState) => state.security.dataCollectionForMarketing,
@@ -158,7 +172,7 @@ const Settings: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    handleHintText();
+    handleHintText().catch(() => undefined);
     setAnalyticsEnabled(isEnabled());
   }, [handleHintText, setAnalyticsEnabled, isEnabled]);
 
@@ -321,7 +335,9 @@ const Settings: React.FC = () => {
             size={OldButtonSize.Auto}
             labelTextVariant={LibraryTextVariant.BodySMMedium}
             onPress={() => {
-              Linking.openURL(SIMULATION_DETALS_ARTICLE_URL);
+              Linking.openURL(SIMULATION_DETALS_ARTICLE_URL).catch(
+                () => undefined,
+              );
               trackExternalLinkClicked(trackEvent, createEventBuilder, {
                 location: 'app_settings',
                 text: strings('app_settings.simulation_details_learn_more'),
@@ -391,7 +407,8 @@ const Settings: React.FC = () => {
             </Text>
           </View>
           <ProtectYourWallet
-            srpBackedup={seedphraseBackedUp}
+            srpBackedup={isSelectedSrpBackedUp}
+            unbackedUpKeyringId={unbackedUpKeyringId}
             hintText={hintText}
             toggleHint={toggleHint}
           />

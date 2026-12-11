@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 
 import { strings } from '../../../../locales/i18n';
@@ -28,6 +28,12 @@ jest.mock('../../../components/hooks/useAnalytics/useAnalytics', () => ({
     trackEvent: mockTrackEvent,
     createEventBuilder: mockCreateEventBuilder,
   }),
+}));
+
+const mockCreateNewSecretRecoveryPhrase = jest.fn();
+
+jest.mock('../../../actions/multiSrp', () => ({
+  createNewSecretRecoveryPhrase: () => mockCreateNewSecretRecoveryPhrase(),
 }));
 
 const mockSelectQrSyncEnabled = jest.fn(() => true);
@@ -73,7 +79,6 @@ jest.mock('@metamask/design-system-react-native', () => {
     BottomSheet: MockBottomSheet,
   };
 });
-
 const mockUseNavigation = useNavigation as jest.MockedFunction<
   typeof useNavigation
 >;
@@ -100,6 +105,14 @@ describe('AddWallet', () => {
       screen.getByText(strings('multichain_accounts.add_wallet')),
     ).toBeOnTheScreen();
     expect(
+      screen.getByText(strings('multichain_accounts.add_wallet_create')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        strings('multichain_accounts.add_wallet_create_description'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
       screen.getByText(strings('account_actions.import_wallet')),
     ).toBeOnTheScreen();
     expect(
@@ -123,6 +136,20 @@ describe('AddWallet', () => {
         strings('multichain_accounts.add_wallet_hardware_description'),
       ),
     ).toBeOnTheScreen();
+
+    const rowTestIds = screen
+      .getAllByTestId(
+        new RegExp(
+          `^(${AddWalletTestIds.IMPORT_WALLET_BUTTON}|${AddWalletTestIds.IMPORT_ACCOUNT_BUTTON}|${AddWalletTestIds.CREATE_WALLET_BUTTON}|${AddWalletTestIds.CONNECT_HARDWARE_BUTTON})$`,
+        ),
+      )
+      .map((node) => node.props.testID);
+    expect(rowTestIds).toEqual([
+      AddWalletTestIds.IMPORT_WALLET_BUTTON,
+      AddWalletTestIds.IMPORT_ACCOUNT_BUTTON,
+      AddWalletTestIds.CREATE_WALLET_BUTTON,
+      AddWalletTestIds.CONNECT_HARDWARE_BUTTON,
+    ]);
   });
 
   it('imports SRP directly when QR sync is disabled', () => {
@@ -157,6 +184,38 @@ describe('AddWallet', () => {
     fireEvent.press(screen.getByTestId(AddWalletTestIds.BACK_BUTTON));
 
     expect(mockedGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a new wallet and opens the backup flow', async () => {
+    mockCreateNewSecretRecoveryPhrase.mockResolvedValue({
+      address: '0x1',
+      entropySource: 'keyring:2',
+      words: ['alpha', 'bravo', 'charlie'],
+    });
+
+    renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.CREATE_WALLET_BUTTON));
+
+    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+      MetaMetricsEvents.WALLET_CREATED,
+    );
+
+    await waitFor(() => {
+      expect(mockCreateNewSecretRecoveryPhrase).toHaveBeenCalledTimes(1);
+      // AddWallet is replaced by the backup flow so the backup screens don't
+      // stack on top of this entry screen.
+      expect(mockedDispatch).toHaveBeenCalledWith(
+        StackActions.replace('ManualBackupStep1', {
+          seedPhrase: ['alpha', 'bravo', 'charlie'],
+          keyringId: 'keyring:2',
+          isNewWallet: true,
+        }),
+      );
+    });
+    expect(mockedNavigate).not.toHaveBeenCalled();
   });
 
   it('opens the import wallet options', () => {
