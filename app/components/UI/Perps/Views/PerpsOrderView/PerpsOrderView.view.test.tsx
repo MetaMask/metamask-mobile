@@ -59,7 +59,6 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsAmountDisplaySelectorsIDs,
-  PerpsOrderViewSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
 } from '../../Perps.testIds';
@@ -143,7 +142,7 @@ const waitForDeferredOrderData = async (): Promise<void> => {
 // for the real ValidationDebounceMs (300ms) plus protocol validation, which a
 // loaded CV shard can stretch past waitFor's 1s default.
 const waitForEnabledPlaceOrderButton = async (
-  testId: string = PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
+  testId: string = PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
 ): Promise<ReturnType<typeof screen.getByTestId>> => {
   await waitFor(() => {
     expect(screen.getByTestId(testId)).not.toBeDisabled();
@@ -1649,14 +1648,14 @@ describe('PerpsOrderView', () => {
     });
 
     it.each([
-      { useBottomSheet: true, direction: 'long' as const, shallow: null },
-      { useBottomSheet: true, direction: 'long' as const, shallow: true },
-      { useBottomSheet: true, direction: 'short' as const, shallow: true },
-      { useBottomSheet: true, direction: 'long' as const, shallow: false },
-      { useBottomSheet: true, direction: 'short' as const, shallow: false },
+      { direction: 'long' as const, shallow: null },
+      { direction: 'long' as const, shallow: true },
+      { direction: 'short' as const, shallow: true },
+      { direction: 'long' as const, shallow: false },
+      { direction: 'short' as const, shallow: false },
     ])(
-      'blocks the $direction order with shallow=$shallow, sheet=$useBottomSheet, then submits after depth recovers',
-      async ({ useBottomSheet, direction, shallow }) => {
+      'blocks the $direction order with shallow=$shallow, then submits after depth recovers',
+      async ({ direction, shallow }) => {
         const placeOrder = jest.mocked(
           Engine.context.PerpsController.placeOrder,
         );
@@ -1702,7 +1701,7 @@ describe('PerpsOrderView', () => {
             direction,
             amount: '120',
             leverage: 4,
-            useBottomSheet,
+            useBottomSheet: true,
           },
           streamOverrides: {
             account,
@@ -1718,14 +1717,10 @@ describe('PerpsOrderView', () => {
         const message = strings(
           shallow !== false
             ? 'perps.slippage.insufficient_depth'
-            : useBottomSheet
-              ? 'perps.slippage.cannot_fill_reduce_size'
-              : 'perps.slippage.cannot_fill',
+            : 'perps.slippage.cannot_fill_reduce_size',
         );
         expect(await screen.findByText(message)).toBeOnTheScreen();
-        const submitId = useBottomSheet
-          ? PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON
-          : PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON;
+        const submitId = PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON;
         const submit = await screen.findByTestId(submitId);
         expect(submit).toBeDisabled();
         fireEvent.press(submit);

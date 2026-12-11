@@ -36,7 +36,7 @@ Code: `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts` `usePerps
 | `WITHDRAW`                                | `PerpsWithdraw`            | `PerpsWithdrawView`                 | Legacy withdraw                    |
 | `MARKET_DETAILS`                          | `PerpsMarketDetails`       | `PerpsMarketDetailsRouter`          |                                    |
 | `POSITIONS`                               | `PerpsPositions`           | `PerpsPositionsView`                | No caller navigates here           |
-| `CLOSE_POSITION`                          | `PerpsClosePosition`       | `PerpsClosePositionRouter`          |                                    |
+| `CLOSE_POSITION`                          | `PerpsClosePosition`       | `PerpsClosePositionBottomSheet`     |                                    |
 | `HIP3_DEBUG`                              | `PerpsHIP3Debug`           | `HIP3DebugView`                     | Registered only in `__DEV__`       |
 | `TPSL`                                    | `PerpsTPSL`                | `PerpsTPSLRouter`                   |                                    |
 | `ADJUST_MARGIN`                           | `PerpsAdjustMargin`        | `PerpsAdjustMarginRouter`           |                                    |
@@ -63,7 +63,7 @@ Code: `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts` `usePerps
 | `MODALS.OUTREACH_DETAILS`                 | `PerpsOutreachDetailsView`           |
 | `MODALS.SHARE_POSITION`                   | `PerpsSharePositionView`             |
 | `SELECT_MODIFY_ACTION`                    | `PerpsSelectModifyActionView`        |
-| `CLOSE_POSITION`                          | `PerpsClosePositionRouter`           |
+| `CLOSE_POSITION`                          | `PerpsClosePositionBottomSheet`      |
 | `SELECT_ORDER_TYPE`                       | `PerpsSelectOrderTypeView`           |
 | `ORDER_REDIRECT`                          | `PerpsOrderRedirect`                 |
 | `FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS` | `PerpsConfirmScreen`                 |
@@ -94,7 +94,7 @@ One route, one set of params; a thin router picks the component.
 | `PerpsAdjustMarginRouter`  | `PerpsAdjustMarginBottomSheet`                                   | `position` and `mode` route params           |
 | `PerpsConfirmScreen`       | Confirmation `Confirm`, whose info root renders `PerpsOrderView` | Transaction type `perpsDepositAndOrder`      |
 
-Code: `app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetailsRouter.tsx`; `app/components/UI/Perps/Views/PerpsClosePositionRouter/PerpsClosePositionRouter.tsx`; `app/components/UI/Perps/Views/PerpsTPSLRouter/PerpsTPSLRouter.tsx`; `app/components/UI/Perps/routes/index.tsx` `PerpsAdjustMarginRouter`, `PerpsConfirmScreen`; `app/components/Views/confirmations/components/info-root/info-root.tsx`
+Code: `app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetailsRouter.tsx`; `app/components/UI/Perps/Views/PerpsTPSLRouter/PerpsTPSLRouter.tsx`; `app/components/UI/Perps/routes/index.tsx` `PerpsAdjustMarginRouter`, `PerpsConfirmScreen`; `app/components/Views/confirmations/components/info-root/info-root.tsx`
 
 ## PerpsHomeView
 
