@@ -37,12 +37,6 @@ function runLatestFocusEffects(): (() => void)[] {
   return cleanups;
 }
 
-function emitOpeningTransition() {
-  mockTransitionEndListeners.forEach((listener) => {
-    listener({ data: { closing: false } });
-  });
-}
-
 // Mock navigation
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -150,7 +144,6 @@ import { selectSettingsReferralAvailable } from '../../../../reducers/rewardsMon
 import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
-import { SCREEN_TRANSITION_FALLBACK_MS } from '../../../hooks/useScreenTransitionComplete';
 import { resetNotSupportedSheetSession } from '../utils/notSupportedSheetSession';
 import { selectSelectedAccountGroup } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectInternalAccountsByGroupId } from '../../../../selectors/multichainAccounts/accounts';
@@ -1293,76 +1286,6 @@ describe('RewardsDashboard', () => {
 
       // Assert
       expect(mockResumeBulkLink).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('opt-in summary refresh', () => {
-    const refresh = jest.fn();
-
-    beforeEach(() => {
-      jest.useFakeTimers();
-      mockUseRewardOptinSummary.mockReturnValue({
-        ...defaultHookValues.useRewardOptinSummary,
-        refresh,
-      });
-    });
-
-    afterEach(() => {
-      jest.useRealTimers();
-    });
-
-    it('skips the refresh on the first focus', () => {
-      render(<RewardsDashboard />);
-
-      act(() => {
-        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
-        emitOpeningTransition();
-      });
-
-      expect(refresh).not.toHaveBeenCalled();
-    });
-
-    it('refreshes after the next focus transition ends', () => {
-      render(<RewardsDashboard />);
-
-      act(() => {
-        runLatestFocusEffects();
-      });
-      expect(refresh).not.toHaveBeenCalled();
-
-      act(() => {
-        emitOpeningTransition();
-      });
-
-      expect(refresh).toHaveBeenCalledTimes(1);
-    });
-
-    it('refreshes after the fallback when the next focus stays visible', () => {
-      render(<RewardsDashboard />);
-
-      act(() => {
-        runLatestFocusEffects();
-        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
-      });
-
-      expect(refresh).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not refresh when the next focus blurs before it settles', () => {
-      render(<RewardsDashboard />);
-
-      let cleanups: (() => void)[] = [];
-      act(() => {
-        cleanups = runLatestFocusEffects();
-      });
-
-      act(() => {
-        cleanups.forEach((cleanup) => cleanup());
-        emitOpeningTransition();
-        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
-      });
-
-      expect(refresh).not.toHaveBeenCalled();
     });
   });
 

@@ -559,13 +559,22 @@ describe('RewardsMoneyDashboard', () => {
     expect(mockFetchReferralMe).toHaveBeenCalledWith({ forceFresh: true });
   });
 
+  const FAILED_REFERRAL_ME_NO_CACHE = {
+    loading: false,
+    error: true,
+    data: null,
+  };
+
+  const renderWithFailedReferralMe = () =>
+    renderDashboard({
+      referralMeEntry: FAILED_REFERRAL_ME_NO_CACHE,
+      subscriptionId: null,
+      candidateSubscriptionId: null,
+    });
+
   it('renders an error with retry when referral me settles without data', () => {
-    const { getByTestId, getByText, queryByTestId } = renderDashboard({
-      referralMeEntry: {
-        loading: false,
-        error: true,
-        data: null,
-      },
+    const { getByTestId, getByText } = renderDashboard({
+      referralMeEntry: FAILED_REFERRAL_ME_NO_CACHE,
     });
 
     expect(
@@ -580,15 +589,7 @@ describe('RewardsMoneyDashboard', () => {
   });
 
   it('shows the plain tabs without Earn when referral me fails without data', () => {
-    const { getByTestId, queryByTestId } = renderDashboard({
-      referralMeEntry: {
-        loading: false,
-        error: true,
-        data: null,
-      },
-      subscriptionId: null,
-      candidateSubscriptionId: null,
-    });
+    const { getByTestId, queryByTestId } = renderWithFailedReferralMe();
 
     expect(
       getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB),
@@ -604,43 +605,27 @@ describe('RewardsMoneyDashboard', () => {
     ).toBeNull();
   });
 
-  it('opens the Campaigns tab when referral me fails without data', () => {
-    const { getByTestId } = renderDashboard({
-      referralMeEntry: {
-        loading: false,
-        error: true,
-        data: null,
-      },
-      subscriptionId: null,
-      candidateSubscriptionId: null,
-    });
+  it.each([
+    [
+      'Campaigns',
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB,
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY,
+    ],
+    [
+      'Benefits',
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB,
+      REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_BODY,
+    ],
+  ])(
+    'opens the %s tab when referral me fails without data',
+    (_label, tabTestId, bodyTestId) => {
+      const { getByTestId } = renderWithFailedReferralMe();
 
-    fireEvent.press(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
-    );
+      fireEvent.press(getByTestId(tabTestId));
 
-    expect(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY),
-    ).toBeOnTheScreen();
-  });
-
-  it('opens the Benefits tab when referral me fails without data', () => {
-    const { getByTestId } = renderDashboard({
-      referralMeEntry: {
-        loading: false,
-        error: true,
-        data: null,
-      },
-      subscriptionId: null,
-      candidateSubscriptionId: null,
-    });
-
-    fireEvent.press(getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB));
-
-    expect(
-      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_BODY),
-    ).toBeOnTheScreen();
-  });
+      expect(getByTestId(bodyTestId)).toBeOnTheScreen();
+    },
+  );
 
   it('renders an error with retry when the session settles without a profile id', () => {
     const { getByTestId } = renderDashboard({

@@ -3,11 +3,12 @@
  * screens; this pins the shared behaviour on its own, so a regression shows
  * here before it shows on either screen.
  */
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useRewardsDashboardEffects } from './useRewardsDashboardEffects';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
+import { SCREEN_TRANSITION_FALLBACK_MS } from '../../../hooks/useScreenTransitionComplete';
 import { selectHideCurrentAccountNotOptedInBannerArray } from '../../../../reducers/rewards/selectors';
 import { selectSelectedAccountGroup } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectInternalAccountsByGroupId } from '../../../../selectors/multichainAccounts/accounts';
@@ -18,12 +19,32 @@ import { resetNotSupportedSheetSession } from '../utils/notSupportedSheetSession
 import { useRewardsCampaignOutcomeToasts } from './useRewardsCampaignOutcomeToasts';
 
 const mockNavigate = jest.fn();
+type TransitionListener = (event: { data?: { closing?: boolean } }) => void;
+const mockTransitionEndListeners = new Set<TransitionListener>();
+
+function emitOpeningTransition() {
+  mockTransitionEndListeners.forEach((listener) => {
+    listener({ data: { closing: false } });
+  });
+}
 
 // Runs every focus effect on each render, so a `rerender` is a later focus.
 jest.mock('@react-navigation/native', () => {
   const ReactActual = jest.requireActual('react');
   return {
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({
+      navigate: mockNavigate,
+      isFocused: () => true,
+      addListener: (event: string, listener: TransitionListener) => {
+        if (event === 'transitionEnd') {
+          mockTransitionEndListeners.add(listener);
+          return () => {
+            mockTransitionEndListeners.delete(listener);
+          };
+        }
+        return jest.fn();
+      },
+    }),
     useFocusEffect: (effect: () => void | (() => void)) => {
       ReactActual.useEffect(() => effect());
     },
@@ -31,13 +52,6 @@ jest.mock('@react-navigation/native', () => {
 });
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
-
-jest.mock('../utils/runAfterFocusedTransition', () => ({
-  runAfterFocusedTransition: (_navigation: unknown, task: () => void) => {
-    task();
-    return { cancel: jest.fn() };
-  },
-}));
 
 jest.mock('./useRewardsCampaignOutcomeToasts', () => ({
   useRewardsCampaignOutcomeToasts: jest.fn(),
@@ -110,6 +124,7 @@ function setBulkLink(overrides: {
 describe('useRewardsDashboardEffects', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTransitionEndListeners.clear();
     resetNotSupportedSheetSession();
     setSelectors();
     setOptInSummary(undefined);
@@ -144,18 +159,64 @@ describe('useRewardsDashboardEffects', () => {
   });
 
   describe('opt-in summary refresh', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('skips the refresh on the first focus, when the summary has just fetched', () => {
       renderHook(() => useRewardsDashboardEffects());
+
+      act(() => {
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+        emitOpeningTransition();
+      });
 
       expect(mockRefresh).not.toHaveBeenCalled();
     });
 
-    it('refreshes the summary on a later focus', () => {
+    it('refreshes after the next focus transition ends', () => {
+      const { rerender } = renderHook(() => useRewardsDashboardEffects());
+
+      rerender(undefined);
+      expect(mockRefresh).not.toHaveBeenCalled();
+
+      act(() => {
+        emitOpeningTransition();
+      });
+
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes after the fallback when the next focus stays visible', () => {
       const { rerender } = renderHook(() => useRewardsDashboardEffects());
 
       rerender(undefined);
 
+      act(() => {
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
       expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh when the next focus blurs before it settles', () => {
+      const { rerender, unmount } = renderHook(() =>
+        useRewardsDashboardEffects(),
+      );
+
+      rerender(undefined);
+      unmount();
+
+      act(() => {
+        emitOpeningTransition();
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(mockRefresh).not.toHaveBeenCalled();
     });
   });
 
