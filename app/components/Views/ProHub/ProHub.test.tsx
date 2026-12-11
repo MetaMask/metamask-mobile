@@ -316,6 +316,7 @@ describe('ProHub', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
     mockUseMoneyPremiumAccountInterest.mockReturnValue({
       sinceInceptionQuery: {
