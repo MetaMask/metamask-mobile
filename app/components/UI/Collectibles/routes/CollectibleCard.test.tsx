@@ -76,7 +76,7 @@ function render(component: React.ReactElement) {
 
 describe('CollectibleCard', () => {
   beforeEach(() => {
-    mockParams = { mockPurchase: true };
+    mockParams = { mockPurchase: true, packType: 'pokemon-elite' };
     mockNetworkTier = null;
     mockGetRevealedCard.mockReset();
     mockGoBack.mockClear();
@@ -99,7 +99,7 @@ describe('CollectibleCard', () => {
     );
 
     const { result } = renderHook(
-      () => useRevealedCard({ mockPurchase: true }),
+      () => useRevealedCard({ mockPurchase: true, packType: 'pokemon-elite' }),
       {
         wrapper: ({ children }) => (
           <QueryClientProvider client={queryClient}>
@@ -176,7 +176,7 @@ describe('CollectibleCard', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText(formatCurrency(37, 'USD'))).toBeOnTheScreen();
     expect(
-      screen.getByText(`Confirm buyback · ${formatCurrency(31.45, 'USD')}`),
+      screen.getByText(`Accept buyback · ${formatCurrency(31.45, 'USD')}`),
     ).toBeOnTheScreen();
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
   });
@@ -351,18 +351,11 @@ describe('CollectibleCard', () => {
     expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
   });
 
-  it('opens the buy sheet for the same pack from the sold state', async () => {
-    mockParams = { cardId: 'live-card' };
-    mockGetRevealedCard.mockResolvedValue({
-      ...mockRevealedCard,
-      cardId: 'live-card',
-      imageUrl: 'https://example.com/slab.png',
-      sourcePackType: 'pokemon-elite',
-    });
+  it('opens the buy sheet for the same pack from the sold state', () => {
     render(<CollectibleCard />);
 
     fireEvent(
-      await screen.findByTestId(collectiblesTestIds.buybackSlider),
+      screen.getByTestId(collectiblesTestIds.buybackSlider),
       'accessibilityAction',
       { nativeEvent: { actionName: 'activate' } },
     );
@@ -376,11 +369,16 @@ describe('CollectibleCard', () => {
     expect(mockGoBack).not.toHaveBeenCalled();
   });
 
-  it('goes back from the sold state when the pack is unknown', () => {
+  it('goes back from the sold state when the pack is unknown', async () => {
+    mockParams = { cardId: 'live-card' };
+    mockGetRevealedCard.mockResolvedValue({
+      ...mockRevealedCard,
+      cardId: 'live-card',
+    });
     render(<CollectibleCard />);
 
     fireEvent(
-      screen.getByTestId(collectiblesTestIds.buybackSlider),
+      await screen.findByTestId(collectiblesTestIds.buybackSlider),
       'accessibilityAction',
       { nativeEvent: { actionName: 'activate' } },
     );

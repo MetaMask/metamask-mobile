@@ -29,7 +29,9 @@ export interface BuySheetParams {
   packType: string;
 }
 
-export type CardParams = { cardId: string } | { mockPurchase: true };
+export type CardParams =
+  | { cardId: string }
+  | { mockPurchase: true; packType: string };
 
 export type CollectiblesStackParamList = Record<
   typeof collectiblesRoutes.home,

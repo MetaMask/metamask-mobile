@@ -56,7 +56,9 @@ export function CollectibleCard() {
   const { data, isEnabled, isFetching, isPaused, refetch } =
     useRevealedCard(params);
   const card: Omit<ApiCard, 'external_id'> | undefined =
-    params && 'mockPurchase' in params ? mockRevealedCard : data;
+    params && 'mockPurchase' in params
+      ? { ...mockRevealedCard, sourcePackType: params.packType }
+      : data;
   const isLoading = !card && isEnabled && isFetching;
   const { value: isSold, setTrue: setSold } = useBoolean();
   const { top: safeAreaTop } = useSafeAreaInsets();
@@ -187,7 +189,7 @@ export function CollectibleCard() {
           <>
             {amount ? (
               <SwipeToConfirmButton
-                label={strings('collectibles.revealed_card.confirm_buyback', {
+                label={strings('collectibles.revealed_card.accept_buyback', {
                   amount,
                 })}
                 testID={collectiblesTestIds.buybackSlider}
