@@ -60,8 +60,8 @@ import ShareTokenBottomSheet from '../components/ShareTokenBottomSheet';
 import { SECURITY_ATTRIBUTION_EXPLAINER } from '../components/V1/SecurityAttribution/SecurityAttribution';
 import SecuritySocialSection from '../components/V1/SecuritySocialSection/SecuritySocialSection';
 import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
-import { SduiSecurityTabContainer } from '../components/V1/SecurityTab/sdui/SduiSecurityTab';
-import { useTdpTabsSduiConfig } from '../hooks/useTdpTabsSduiConfig';
+import { SduiSurface } from '../../sdui/SduiSurface';
+import { useTdpSduiSpec } from '../hooks/useTdpSduiSpec';
 import { selectSduiTokenDetailsEnabled } from '../../../../selectors/featureFlagController/sduiTokenDetails';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
@@ -544,12 +544,12 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   // tab it lists still has to clear the two gates above.
   const tabConfigOrder = useSelector(selectMemecoinTdpV1TabConfigOrder);
   const isSduiEnabled = useSelector(selectSduiTokenDetailsEnabled);
-  const { data: sduiTabOrder } = useTdpTabsSduiConfig({
+  const { data: tdpSdui } = useTdpSduiSpec({
     assetId: caip19AssetId,
     enabled: isSduiEnabled,
   });
   const effectiveTabConfigOrder =
-    isSduiEnabled && sduiTabOrder ? sduiTabOrder : tabConfigOrder;
+    isSduiEnabled && tdpSdui?.tabs ? tdpSdui.tabs : tabConfigOrder;
 
   const visibleTabs = useMemo<TokenDetailsV1TabKey[]>(() => {
     const tabs = effectiveTabConfigOrder.filter((tab) => {
@@ -719,14 +719,18 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
           />
         );
 
-        if (isSduiEnabled) {
+        if (isSduiEnabled && tdpSdui?.securitySpec) {
           return (
-            <SduiSecurityTabContainer
-              assetId={caip19AssetId}
-              onExplain={handleRowExplain}
-              onOpenContractDetails={handleOpenContractSecurity}
-              onExplainAttribution={handleAttributionPress}
-              fallback={nativeSecurityTab}
+            <SduiSurface
+              spec={tdpSdui.securitySpec}
+              className="px-4 pb-6 pt-4"
+              handlers={{
+                explainRow: (params) => {
+                  if (typeof params?.rowKey === 'string') {
+                    handleRowExplain(params.rowKey as SecurityRowKey);
+                  }
+                },
+              }}
             />
           );
         }
@@ -766,6 +770,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
       handleOpenContractSecurity,
       showSocialTabs,
       isSduiEnabled,
+      tdpSdui?.securitySpec,
       hasBalanceValue,
       handleFeedEmptyChange,
       handleFeedCopyTrade,

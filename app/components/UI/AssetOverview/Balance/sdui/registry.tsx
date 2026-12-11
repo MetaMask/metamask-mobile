@@ -55,7 +55,7 @@ export const { registry: yourBalanceRegistry } = defineRegistry(
 
         return (
           <View style={tw`flex-row items-center justify-between py-3`}>
-            <View style={tw`flex-row items-center`}>
+            <View style={tw`mr-3 flex-1 flex-row items-center`}>
               {asset ? (
                 <BadgeWrapper
                   style={styles.badgeWrapper}
@@ -102,7 +102,7 @@ export const { registry: yourBalanceRegistry } = defineRegistry(
               </View>
             </View>
 
-            <View style={tw`items-end`}>
+            <View style={tw`shrink-0 items-end`}>
               <SensitiveText
                 variant={TextVariant.BodyMD}
                 isHidden={privacyMode}

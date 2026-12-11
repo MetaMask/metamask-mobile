@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { Linking } from 'react-native';
 import type { Spec } from '@json-render/core';
 import {
   ActionProvider,
@@ -11,12 +12,12 @@ import { strings } from '../../../../../../../locales/i18n';
 import ClipboardManager from '../../../../../../core/ClipboardManager';
 import { yourBalanceRegistry } from '../../../../AssetOverview/Balance/sdui/registry';
 import type { SduiBalanceState } from '../../../../AssetOverview/Balance/sdui/SduiBalance';
-import { tokenDetailsRegistry } from '../../../../AssetOverview/TokenDetails/sdui/registry';
+import { sduiPrimitivesRegistry } from '../../../../sdui/primitives.registry';
 import { useTokenOverviewSduiSpec } from './useTokenOverviewSduiSpec';
 
 const overviewRegistry = {
-  ...tokenDetailsRegistry,
   ...yourBalanceRegistry,
+  ...sduiPrimitivesRegistry,
 };
 
 interface SduiOverviewSectionsProps {
@@ -61,6 +62,13 @@ const SduiOverviewSections: React.FC<SduiOverviewSectionsProps> = ({
           hasNoTimeout: false,
           showCloseButton: false,
         });
+      },
+      openUrl: async (params: Record<string, unknown>): Promise<void> => {
+        const url = typeof params?.url === 'string' ? params.url : '';
+        if (!url.startsWith('https://')) {
+          return;
+        }
+        await Linking.openURL(url);
       },
     }),
     [onCopyAddress],

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { Linking } from 'react-native';
 import type { Spec } from '@json-render/core';
 import {
   ActionProvider,
@@ -6,8 +7,11 @@ import {
   StateProvider,
   VisibilityProvider,
 } from '@json-render/react-native';
+import { Box } from '@metamask/design-system-react-native';
+import ClipboardManager from '../../../../../../../core/ClipboardManager';
+import { sduiPrimitivesRegistry } from '../../../../../sdui/primitives.registry';
+import { SecurityTabSelectors } from '../SecurityTab.testIds';
 import type { SecurityRowKey } from '../SecurityTab.types';
-import { tokenSecurityRegistry } from './registry';
 import { useTokenSecuritySduiSpec } from './useTokenSecuritySduiSpec';
 
 interface SduiSecurityTabProps {
@@ -36,22 +40,40 @@ const SduiSecurityTab: React.FC<SduiSecurityTabProps> = ({
       explainAttribution: () => {
         onExplainAttribution();
       },
+      copyToClipboard: async (
+        params: Record<string, unknown>,
+      ): Promise<void> => {
+        const text = typeof params?.text === 'string' ? params.text : '';
+        if (!text) {
+          return;
+        }
+        await ClipboardManager.setString(text);
+      },
+      openUrl: async (params: Record<string, unknown>): Promise<void> => {
+        const url = typeof params?.url === 'string' ? params.url : '';
+        if (!url.startsWith('https://')) {
+          return;
+        }
+        await Linking.openURL(url);
+      },
     }),
     [onExplain, onOpenContractDetails, onExplainAttribution],
   );
 
   return (
-    <StateProvider initialState={{}}>
-      <VisibilityProvider>
-        <ActionProvider handlers={handlers}>
-          <Renderer
-            spec={spec}
-            registry={tokenSecurityRegistry}
-            includeStandard={false}
-          />
-        </ActionProvider>
-      </VisibilityProvider>
-    </StateProvider>
+    <Box className="px-4 pb-6 pt-4" testID={SecurityTabSelectors.TAB}>
+      <StateProvider initialState={{}}>
+        <VisibilityProvider>
+          <ActionProvider handlers={handlers}>
+            <Renderer
+              spec={spec}
+              registry={sduiPrimitivesRegistry}
+              includeStandard={false}
+            />
+          </ActionProvider>
+        </VisibilityProvider>
+      </StateProvider>
+    </Box>
   );
 };
 
