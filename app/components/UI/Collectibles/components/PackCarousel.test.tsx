@@ -1,17 +1,19 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Carousel } from 'react-native-reanimated-carousel';
 import Routes from '#app/constants/navigation/Routes';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectorCryptUrl } from '#app/components/UI/Collectibles/Collectibles.constants';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import { mockPopularPacks } from '#app/components/UI/Collectibles/mocks/popularPacks';
-import { selectPopularPacks } from '#app/components/UI/Collectibles/queries/popularPacks';
-import type { PopularPack } from '#app/components/UI/Collectibles/types/packs';
+import type { HomePack } from '#app/components/UI/Collectibles/types/packs';
 import { getFormatters } from '#app/components/hooks/useFormatters';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { homePackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
 import { PackCarousel } from '#app/components/UI/Collectibles/components/PackCarousel';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 
-let mockQuery: { data?: unknown };
+let mockQuery: { data?: HomePack[] };
 const mockNavigate = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
@@ -19,9 +21,16 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
-  usePopularPacks: () => mockQuery,
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => mockQuery,
 }));
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => ({ data: undefined, isPending: true }),
+  }),
+);
 
 jest.mock('#app/hooks/useNetworkTier', () => ({
   useNetworkTier: () => 'WIFI',
@@ -30,6 +39,19 @@ jest.mock('#app/hooks/useNetworkTier', () => ({
 jest.mock('#app/util/deviceCapability', () => ({
   getHardwareTier: () => 'LOW',
 }));
+
+const mockHomePacks = [
+  { packType: 'pokemon-25', name: 'Pokémon 25', price: '25000000' },
+  { packType: 'pokemon-50', name: 'Pokémon 50', price: '50000000' },
+  { packType: 'one-piece-50', name: 'One Piece 50', price: '50000000' },
+].map((pack) =>
+  homePackFrom(
+    createPackTypeItem({
+      ...pack,
+      imageUrl: `https://example.com/${pack.packType}.webp`,
+    }),
+  ),
+);
 
 describe('PackCarousel', () => {
   beforeEach(() => {
@@ -52,10 +74,9 @@ describe('PackCarousel', () => {
     expect(screen.queryByTestId(collectiblesTestIds.packCarousel)).toBeNull();
   });
 
-  it('focuses the first pack with its category, tier and price', () => {
-    const packs = selectPopularPacks(mockPopularPacks);
-    const [first] = packs;
-    mockQuery = { data: packs };
+  it('focuses the first pack with its category and price', () => {
+    const [first] = mockHomePacks;
+    mockQuery = { data: mockHomePacks };
 
     renderWithProvider(<PackCarousel />);
 
@@ -67,17 +88,11 @@ describe('PackCarousel', () => {
     ).toHaveTextContent(first.name);
     expect(
       screen.getByTestId(collectiblesTestIds.packCarouselMeta),
-    ).toHaveTextContent(
-      strings('collectibles.carousel.category_tier', {
-        category: first.category,
-        tier: first.tier,
-      }),
-    );
+    ).toHaveTextContent(first.subtitle);
     expect(
       screen.getByText(
         strings('collectibles.packs.open_price', {
           price: getFormatters().formatCurrency(first.priceUsd, 'USD', {
-            minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }),
         }),
@@ -92,14 +107,7 @@ describe('PackCarousel', () => {
   });
 
   it('does not render an artwork fallback for a pack without art', () => {
-    const pack = {
-      code: 'pack-without-art',
-      name: 'No artwork',
-      category: 'Pokémon',
-      tier: 1,
-      priceUsd: 25,
-      isMachineOpen: true,
-    };
+    const pack = { ...mockHomePacks[0], imageUrl: undefined };
     mockQuery = { data: [pack] };
 
     renderWithProvider(<PackCarousel />);
@@ -111,8 +119,42 @@ describe('PackCarousel', () => {
     ).toBeNull();
   });
 
+  it('keeps the selected pack when a refetch reorders the packs', () => {
+    const [first, second, third] = mockHomePacks;
+    mockQuery = { data: mockHomePacks };
+    const { rerender, UNSAFE_getByType } = renderWithProvider(<PackCarousel />);
+
+    act(() => {
+      UNSAFE_getByType(Carousel).props.onSnapToItem(1);
+    });
+    mockQuery = { data: [second, first, third] };
+    rerender(<PackCarousel />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarouselName),
+    ).toHaveTextContent(second.name);
+    expect(
+      screen.getByTestId(collectiblesTestIds.packCarouselPack(second.code)),
+    ).toBeSelected();
+  });
+
+  it('opens the pack detail when the focused pack is pressed', () => {
+    const [first] = mockHomePacks;
+    mockQuery = { data: mockHomePacks };
+
+    renderWithProvider(<PackCarousel />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: first.code,
+    });
+  });
+
   it('opens Collector Crypt in SimpleWebview when the provider link is pressed', () => {
-    mockQuery = { data: selectPopularPacks(mockPopularPacks) };
+    mockQuery = { data: mockHomePacks };
 
     renderWithProvider(<PackCarousel />);
 
@@ -127,45 +169,5 @@ describe('PackCarousel', () => {
         title: strings('collectibles.carousel.provider'),
       },
     });
-  });
-});
-
-describe('selectPopularPacks', () => {
-  function popularPack(code: string, overrides: Partial<PopularPack> = {}) {
-    return {
-      code,
-      name: code,
-      category: 'Pokémon',
-      tier: 1,
-      imageUrl: `https://example.com/${code}.webp`,
-      priceUsd: 25,
-      isMachineOpen: true,
-      ...overrides,
-    };
-  }
-
-  it('drops closed and unpriced packs and keeps the top 10 in order', () => {
-    const available = Array.from({ length: 11 }, (_, index) =>
-      popularPack(`open-${index + 1}`),
-    );
-    const packs = [
-      popularPack('closed', { isMachineOpen: false }),
-      popularPack('unpriced', { priceUsd: undefined }),
-      ...available,
-    ];
-
-    const codes = selectPopularPacks(packs).map((pack) => pack.code);
-
-    expect(codes).toEqual(available.slice(0, 10).map((pack) => pack.code));
-  });
-
-  it('keeps every app mock pack, so each one opens a buy sheet', () => {
-    const codes = selectPopularPacks(mockPopularPacks).map((pack) => pack.code);
-
-    expect(codes).toEqual([
-      'pack_partner:pokemon_25',
-      'pack_partner:onepiece_50',
-      'pack_partner:pokemon_50',
-    ]);
   });
 });

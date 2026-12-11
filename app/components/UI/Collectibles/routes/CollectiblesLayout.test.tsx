@@ -18,12 +18,12 @@ import {
 } from '#app/components/UI/Collectibles/routeNames';
 import { CollectiblesLayout } from './CollectiblesLayout';
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
-  usePopularPacks: () => ({ data: undefined }),
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: undefined }),
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
-  usePacksCatalog: () => ({ packs: [], categories: [], isPending: true }),
+  usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
 }));
 
 const mockPack = {
@@ -37,22 +37,25 @@ const mockPack = {
 };
 let mockHasPack = false;
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePackType', () => ({
-  usePackType: () => ({
-    data: {
-      packType: mockPack.code,
-      name: mockPack.name,
-      price: String(mockPack.priceUsd * 1e6),
-      instantBuybackPercent: 85,
-    },
-    isPending: false,
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => ({
+      data: {
+        packType: mockPack.code,
+        name: mockPack.name,
+        price: String(mockPack.priceUsd * 1e6),
+        instantBuybackPercent: 85,
+      },
+      isPending: false,
+    }),
   }),
-}));
+);
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({
     data: mockHasPack ? [mockPack] : [],
-    isPending: !mockHasPack,
+    isLoading: !mockHasPack,
   }),
 }));
 
@@ -70,6 +73,10 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
+}));
+
+jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
+  useCollectionCards: () => ({ data: [], isPending: false, isError: false }),
 }));
 
 interface MockPagerProps {
@@ -207,10 +214,12 @@ describe('CollectiblesLayout', () => {
       openFromEntry();
       const { formatCurrency } = getFormatters();
       const buyLink = strings('collectibles.packs.open_price', {
-        price: formatCurrency(mockPack.priceUsd, 'USD'),
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
       fireEvent.press(
         await screen.findByText(
           strings('collectibles.buy_sheet.pack_count', { count: 5 }),
@@ -224,11 +233,8 @@ describe('CollectiblesLayout', () => {
       fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
 
       expect(
-        await screen.findByRole('link', { name: buyLink }),
+        await screen.findByRole('button', { name: buyLink }),
       ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(collectiblesTestIds.buySheetClose),
-      ).toBeNull();
     } finally {
       mockHasPack = false;
       devGlobal.__DEV__ = originalDev;
@@ -247,10 +253,12 @@ describe('CollectiblesLayout', () => {
       openFromEntry('open', mutationCache);
       const { formatCurrency } = getFormatters();
       const buyLink = strings('collectibles.packs.open_price', {
-        price: formatCurrency(mockPack.priceUsd, 'USD'),
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
       fireEvent.press(
         await screen.findByText(
           strings('collectibles.buy_sheet.open_packs', { count: 1 }),

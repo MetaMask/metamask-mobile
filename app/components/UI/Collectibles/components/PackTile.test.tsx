@@ -3,10 +3,13 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
 import render from '#app/util/test/renderWithProvider';
 import { getFormatters } from '#app/components/hooks/useFormatters';
-import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { homePackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
 import { PackTile } from '#app/components/UI/Collectibles/components/PackTile';
 
-const [pack] = mockHomePacks;
+const pack = homePackFrom(
+  createPackTypeItem({ imageUrl: 'https://example.com/pack.webp' }),
+);
 
 describe('PackTile', () => {
   it('does not render a badge when none is supplied', () => {
@@ -17,17 +20,14 @@ describe('PackTile', () => {
 
   it('calls the buy handler when the price button is pressed', () => {
     const onBuyPress = jest.fn();
-    const ctaLink = {
-      href: undefined,
-      role: 'link' as const,
-      onPress: onBuyPress,
-    };
-    render(<PackTile pack={pack} ctaLink={ctaLink} />);
+    render(<PackTile pack={pack} onOpenBuy={onBuyPress} />);
 
     fireEvent.press(
-      screen.getByRole('link', {
+      screen.getByRole('button', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     );
@@ -39,21 +39,18 @@ describe('PackTile', () => {
     render(<PackTile pack={pack} />);
 
     expect(
-      screen.queryByRole('link', {
+      screen.queryByRole('button', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     ).not.toBeOnTheScreen();
   });
 
   it('tells screen readers which pack the price opens', () => {
-    render(
-      <PackTile
-        pack={pack}
-        ctaLink={{ href: undefined, role: 'link', onPress: jest.fn() }}
-      />,
-    );
+    render(<PackTile pack={pack} onOpenBuy={jest.fn()} />);
 
     expect(
       screen.getByHintText(

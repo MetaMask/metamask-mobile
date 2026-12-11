@@ -44,6 +44,18 @@ import {
   buildPaymentTokenMock,
   evmAssetId,
 } from '../../__mocks__/pay-token.mock';
+import Engine from '../../../../../core/Engine';
+
+jest.mock('../../../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      TransactionPayController: {
+        updateFiatPayment: jest.fn(),
+      },
+    },
+  },
+}));
 
 jest.mock('./useIsMoneyAccountFlagDefault');
 jest.mock('../transactions/useTransactionMetadataRequest');
@@ -175,6 +187,7 @@ describe('useAutomaticTransactionPayToken', () => {
     selectMetaMaskPayTokensFlagsMock.mockReturnValue({
       preferredTokens: { default: [], overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -439,6 +452,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 5,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -491,6 +505,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 10,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -543,6 +558,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 15,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -590,6 +606,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 100,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -663,6 +680,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -913,6 +931,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -963,6 +982,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 5,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -1612,6 +1632,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -1686,6 +1707,7 @@ describe('useAutomaticTransactionPayToken', () => {
       selectMetaMaskPayTokensFlagsMock.mockReturnValue({
         preferredTokens: { default: [], overrides: {} },
         minimumRequiredTokenBalance: 0,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -1860,6 +1882,7 @@ describe('useAutomaticTransactionPayToken', () => {
       selectMetaMaskPayTokensFlagsMock.mockReturnValue({
         preferredTokens: { default: [], overrides: {} },
         minimumRequiredTokenBalance: 5,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -1909,6 +1932,7 @@ describe('useAutomaticTransactionPayToken', () => {
       selectMetaMaskPayTokensFlagsMock.mockReturnValue({
         preferredTokens: { default: [], overrides: {} },
         minimumRequiredTokenBalance: 15,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -1969,6 +1993,7 @@ describe('useAutomaticTransactionPayToken', () => {
           },
         },
         minimumRequiredTokenBalance: 5,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -2024,6 +2049,7 @@ describe('useAutomaticTransactionPayToken', () => {
         selectMetaMaskPayTokensFlagsMock.mockReturnValue({
           preferredTokens: { default: [], overrides: {} },
           minimumRequiredTokenBalance: 5,
+          minimumUsableTokenBalance: 0,
           blockedTokens: {
             default: {
               chainIds: [],
@@ -2146,6 +2172,93 @@ describe('useAutomaticTransactionPayToken', () => {
       expect(setPayTokenMock).toHaveBeenCalledWith({
         assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
       });
+    });
+  });
+
+  describe('disabled dust tokens', () => {
+    it('skips disabled dust token and selects the enabled token', () => {
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            disabled: true,
+            fiat: { balance: 0.005 },
+          },
+          {
+            address: TOKEN_ADDRESS_2_MOCK,
+            chainId: CHAIN_ID_2_MOCK,
+            disabled: false,
+            fiat: { balance: 5 },
+          },
+        ] as AssetType[],
+        hasTokens: true,
+      });
+
+      runHook();
+
+      expect(setPayTokenMock).toHaveBeenCalledWith({
+        assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
+      });
+    });
+
+    it('falls back to fiat payment when all tokens are disabled and fiat is available', () => {
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            disabled: true,
+            fiat: { balance: 0.005 },
+          },
+        ] as AssetType[],
+        hasTokens: false,
+      });
+
+      jest.mocked(useIsFiatPaymentAvailable).mockReturnValue(true);
+      jest.mocked(useRampsPaymentMethods).mockReturnValue({
+        paymentMethods: [{ id: 'pm-card', name: 'Card' }] as never,
+        selectedPaymentMethod: null,
+        setSelectedPaymentMethod: jest.fn(),
+        isLoading: false,
+        isFetching: false,
+        status: 'success',
+        isSuccess: true,
+        error: null,
+      });
+
+      runHook();
+
+      expect(setPayTokenMock).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionPayController.updateFiatPayment,
+      ).toHaveBeenCalledWith({
+        transactionId: transactionIdMock,
+        callback: expect.any(Function),
+      });
+    });
+
+    it('selects no token when all tokens are disabled and fiat is unavailable', () => {
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            disabled: true,
+            fiat: { balance: 0.005 },
+          },
+        ] as AssetType[],
+        hasTokens: false,
+      });
+
+      jest.mocked(useIsFiatPaymentAvailable).mockReturnValue(false);
+
+      runHook();
+
+      expect(setPayTokenMock).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionPayController.updateFiatPayment,
+      ).not.toHaveBeenCalled();
     });
   });
 });

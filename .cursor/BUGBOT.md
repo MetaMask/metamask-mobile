@@ -22,13 +22,9 @@ Automated test quality enforcement and bug detection for MetaMask Mobile React N
 
 Use the rules in the [unit testing guidelines](../docs/testing/unit-testing.md) to enforce the test quality and bug detection.
 
-### 2. Initial Setup - E2E Tests
+### 2. E2E Tests
 
-- **ALWAYS** load and reference [e2e testing guidelines](../docs/testing/e2e-testing.md)
-- Verify test file naming pattern: `tests/(smoke|smoke-appium|performance)/**/*.spec.{js,ts}`
-- Check for proper imports and framework utilities from `tests/framework/index.ts`
-
-Use the rules in the [e2e testing guidelines](../docs/testing/e2e-testing.md) to enforce the test quality and bug detection.
+E2E rules live in `tests/.cursor/BUGBOT.md`, which loads only when a PR changes files under `tests/`.
 
 ### 3. Initial Setup - Component View Tests
 

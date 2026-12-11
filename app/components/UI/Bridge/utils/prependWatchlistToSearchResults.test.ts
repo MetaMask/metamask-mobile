@@ -1,4 +1,4 @@
-import type { BridgeToken } from '../types';
+import { SecurityDataType, type BridgeToken } from '../types';
 import { prependWatchlistToSearchResults } from './prependWatchlistToSearchResults';
 
 const makeToken = (
@@ -101,5 +101,26 @@ describe('prependWatchlistToSearchResults', () => {
       rwaData,
       isVerified: true,
     });
+  });
+
+  it('keeps security fields the watchlist copy already defines', () => {
+    const watchlistSecurityData = { type: SecurityDataType.Warning };
+    const watchlistMatches = [
+      makeToken({ isVerified: false, securityData: watchlistSecurityData }),
+    ];
+    const searchResults = [
+      makeToken({
+        isVerified: true,
+        securityData: { type: SecurityDataType.Verified },
+      }),
+    ];
+
+    const [result] = prependWatchlistToSearchResults(
+      watchlistMatches,
+      searchResults,
+    );
+
+    expect(result.isVerified).toBe(false);
+    expect(result.securityData).toStrictEqual(watchlistSecurityData);
   });
 });

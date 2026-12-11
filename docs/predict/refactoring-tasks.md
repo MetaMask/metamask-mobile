@@ -480,7 +480,7 @@ These tasks are not included in the current plan but could be addressed later:
 1. **Performance Profiling**: Deep performance analysis with React DevTools Profiler
 2. **Accessibility Audit**: Ensure all components meet a11y standards
 3. **Error Boundary Implementation**: Add error boundaries around key components
-4. **Storybook Stories**: Add Storybook stories for new components
+4. **Component View Tests**: Add component view tests (`*.view.test.tsx`) for new components
 
 ---
 

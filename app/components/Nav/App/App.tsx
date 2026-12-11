@@ -58,6 +58,7 @@ import {
 import { usePredictOrderAnalyticsRegistrations } from '../../UI/PredictNext/views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
+import { useBridgeToastRegistrations } from '../../UI/Bridge/hooks/useBridgeToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
 import AccountSelector from '../../Views/AccountSelector';
 import AddressSelector from '../../Views/AddressSelector';
@@ -1192,6 +1193,14 @@ const AppFlow = () => {
         />
         <NativeStack.Screen name="ImportSRPView" component={ImportSRPView} />
         <NativeStack.Screen
+          name="ManualBackupStep1"
+          component={ManualBackupStep1}
+        />
+        <NativeStack.Screen
+          name="ManualBackupStep2"
+          component={ManualBackupStep2}
+        />
+        <NativeStack.Screen
           name={Routes.HW.CONNECT}
           component={ConnectHardwareWalletFlow}
         />
@@ -1499,6 +1508,7 @@ const App: React.FC = () => {
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
+  const bridgeMoneyRegistrations = useBridgeToastRegistrations();
   const toastRegistrations = useMemo(
     () => [
       ...predictRegistrations,
@@ -1507,6 +1517,7 @@ const App: React.FC = () => {
       ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
+      ...bridgeMoneyRegistrations,
     ],
     [
       predictRegistrations,
@@ -1515,6 +1526,7 @@ const App: React.FC = () => {
       predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,
+      bridgeMoneyRegistrations,
     ],
   );
 

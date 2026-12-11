@@ -860,7 +860,7 @@ describe('QuoteDetailsCard', () => {
         networkFee: '0.01',
         estimatedTime: '1 min',
         rate: '1 ETH = 24.4 USDC',
-        priceImpact: '0.04%',
+        priceImpact: '4.00%',
         slippage: '0.5%',
       },
     }));
@@ -874,7 +874,7 @@ describe('QuoteDetailsCard', () => {
     expect(getByText('Price impact')).toBeOnTheScreen();
     expect(getByTestId('price-impact-info-button')).toBeOnTheScreen();
     // formatPriceImpact('0.04%') → '0.04%'
-    expect(getByText('0.04%')).toBeOnTheScreen();
+    expect(getByText('4%')).toBeOnTheScreen();
   });
 
   it('renders price impact row in warning state when price impact is between thresholds', () => {
@@ -900,7 +900,7 @@ describe('QuoteDetailsCard', () => {
         networkFee: '0.01',
         estimatedTime: '1 min',
         rate: '1 ETH = 24.4 USDC',
-        priceImpact: '0.10%',
+        priceImpact: '10.00%',
         slippage: '0.5%',
       },
     }));
@@ -914,7 +914,7 @@ describe('QuoteDetailsCard', () => {
     expect(getByText('Price impact')).toBeOnTheScreen();
     expect(getByTestId('price-impact-info-button')).toBeOnTheScreen();
     // formatPriceImpact('0.10%') → '0.1%'
-    expect(getByText('0.1%')).toBeOnTheScreen();
+    expect(getByText('10%')).toBeOnTheScreen();
   });
 
   it('renders price impact row in error state when price impact exceeds error threshold', () => {
@@ -940,7 +940,7 @@ describe('QuoteDetailsCard', () => {
         networkFee: '0.01',
         estimatedTime: '1 min',
         rate: '1 ETH = 24.4 USDC',
-        priceImpact: '25.0%',
+        priceImpact: '2,500.00%',
         slippage: '0.5%',
       },
     }));
@@ -954,7 +954,7 @@ describe('QuoteDetailsCard', () => {
     expect(getByText('Price impact')).toBeOnTheScreen();
     expect(getByTestId('price-impact-info-button')).toBeOnTheScreen();
     // formatPriceImpact('25.0%') → '25%'
-    expect(getByText('25%')).toBeOnTheScreen();
+    expect(getByText('2,500%')).toBeOnTheScreen();
   });
 
   describe('minimum received row', () => {

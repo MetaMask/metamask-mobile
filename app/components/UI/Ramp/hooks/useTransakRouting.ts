@@ -369,22 +369,17 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
           throw error;
         }
         if (headlessSessionId) {
-          // Infra failure during the limits check: emit the HEADLESS failure
-          // event (TRAM-3623 §7) before failSession closes the session.
-          emitHeadlessOrderFailed(error, quote);
-          failSession(headlessSessionId, error);
+          // Infra failure during the limits check: rethrow so terminal callers
+          // (HeadlessHost via .catch or nativeFlowError) emit RAMPS_ORDER_FAILED,
+          // fail the session, and dismiss the modal, while non-terminal callers
+          // (EnterAddress) keep the session alive without emitting a terminal
+          // failure event.
           throw error;
         }
         Logger.error(error as Error, 'Failed to check user limits');
       }
     },
-    [
-      getUserLimits,
-      fiatCurrency,
-      effectivePaymentMethodId,
-      headlessSessionId,
-      emitHeadlessOrderFailed,
-    ],
+    [getUserLimits, fiatCurrency, effectivePaymentMethodId, headlessSessionId],
   );
 
   const navigateToVerifyIdentityCallback = useCallback(

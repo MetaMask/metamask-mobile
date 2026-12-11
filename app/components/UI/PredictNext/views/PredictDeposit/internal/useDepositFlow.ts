@@ -33,10 +33,11 @@ import {
   type DepositWorkflowDeps,
   type ExistingDepositTransfer,
 } from '../../../funding';
+import { cancelQuietly } from '../../../funding/deposit/runDeposit';
+import { getDepositPlan } from '../../../funding/deposit/depositLifecycle';
 import type {
   PredictAmount,
   PredictDepositOperation,
-  PredictFundingPlan,
   PredictHex,
   PredictVenueId,
 } from '../../../types';
@@ -62,19 +63,6 @@ interface UseDepositFlowOptions {
 const logError = (error: unknown, message: string): void => {
   Logger.error(ensureError(error, 'PredictNext.deposit'), message);
 };
-
-const extractPlanFromDeposit = (
-  deposit: PredictDepositOperation,
-): PredictFundingPlan | undefined =>
-  deposit.next?.kind === 'wallet_transfer'
-    ? {
-        chainId: deposit.next.chainId,
-        tokenContract: deposit.next.tokenContract,
-        amount: deposit.next.amount,
-        depositAddress: deposit.next.depositAddress,
-        planExpiresAt: deposit.next.planExpiresAt,
-      }
-    : undefined;
 
 const rejectUnapprovedTransaction = (txId: string): void => {
   const { ApprovalController } = Engine.context;
@@ -163,47 +151,49 @@ export const useDepositFlow = ({
         });
   }, [environment, navigateToConfirmation]);
 
+  const funding = useMemo<DepositWorkflowDeps['funding']>(
+    () => ({
+      prepareDeposit: (params) =>
+        Engine.controllerMessenger.call(
+          'PredictFundingService:prepareDeposit',
+          venueId,
+          params,
+          { kind: 'user-approved' },
+        ),
+      getDeposit: (operationId) =>
+        Engine.controllerMessenger.call(
+          'PredictFundingService:getDeposit',
+          venueId,
+          operationId,
+        ),
+      listOpenDeposits: () =>
+        Engine.controllerMessenger.call(
+          'PredictFundingService:listOpenDeposits',
+          venueId,
+        ),
+      reportDepositTransfer: (operationId, params) =>
+        Engine.controllerMessenger.call(
+          'PredictFundingService:reportDepositTransfer',
+          venueId,
+          operationId,
+          params,
+        ),
+      cancelDeposit: (operationId) =>
+        Engine.controllerMessenger.call(
+          'PredictFundingService:cancelDeposit',
+          venueId,
+          operationId,
+        ),
+    }),
+    [venueId],
+  );
   const buildDeps = useCallback(
     (
       from: PredictHex,
       resolvedEnvironment: PredictDepositEnvironment | undefined,
       resolvedExecutor: DepositTransferExecutor | undefined,
     ): DepositWorkflowDeps => ({
-      funding: {
-        prepareDeposit: (params) =>
-          Engine.controllerMessenger.call(
-            'PredictFundingService:prepareDeposit',
-            venueId,
-            params,
-            {
-              kind: 'user-approved',
-            },
-          ),
-        getDeposit: (operationId) =>
-          Engine.controllerMessenger.call(
-            'PredictFundingService:getDeposit',
-            venueId,
-            operationId,
-          ),
-        listOpenDeposits: () =>
-          Engine.controllerMessenger.call(
-            'PredictFundingService:listOpenDeposits',
-            venueId,
-          ),
-        reportDepositTransfer: (operationId, params) =>
-          Engine.controllerMessenger.call(
-            'PredictFundingService:reportDepositTransfer',
-            venueId,
-            operationId,
-            params,
-          ),
-        cancelDeposit: (operationId) =>
-          Engine.controllerMessenger.call(
-            'PredictFundingService:cancelDeposit',
-            venueId,
-            operationId,
-          ),
-      },
+      funding,
       executor: resolvedExecutor,
       network: resolvedEnvironment?.network,
       from,
@@ -218,6 +208,13 @@ export const useDepositFlow = ({
       },
       isUserRejection: (error) => isUserRejectedError(error, ''),
       logError,
+      getTransactions: () =>
+        Engine.context.TransactionController.state.transactions ?? [],
+      newClientOperationId: (amount) => {
+        const id = uuidv4();
+        clientOperationRef.current = { amount, id };
+        return id;
+      },
       findExistingTransfer: ({
         operationId,
         from: sender,
@@ -292,7 +289,7 @@ export const useDepositFlow = ({
         });
       },
     }),
-    [addressPollIntervalMs, navigateToConfirmation, store, venueId],
+    [addressPollIntervalMs, funding, navigateToConfirmation, store, venueId],
   );
 
   /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report, or a MetaMask Pay route that went out and may still pay it. */
@@ -305,7 +302,7 @@ export const useDepositFlow = ({
       ) {
         return false;
       }
-      const plan = extractPlanFromDeposit(deposit);
+      const plan = getDepositPlan(deposit);
       if (!plan) {
         return false;
       }
@@ -410,37 +407,41 @@ export const useDepositFlow = ({
   /** Cancels an open deposit. Answers whether the backend cancelled it. */
   const cancelOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation): Promise<boolean> => {
-      try {
-        await Engine.controllerMessenger.call(
-          'PredictFundingService:cancelDeposit',
-          venueId,
-          deposit.operationId,
-        );
-        if (fundingWallet) {
-          clearSessionDepositTransfersForOperation({
-            venueId,
-            from: fundingWallet,
-            operationId: deposit.operationId,
-          });
-          const transactions =
-            Engine.context.TransactionController.state.transactions ?? [];
-          for (const tx of findMatchingUnapprovedDepositTransactions({
-            transactions,
-            from: fundingWallet,
-            operationId: deposit.operationId,
-            createdAt: deposit.createdAt,
-            plan: extractPlanFromDeposit(deposit),
-          })) {
-            rejectUnapprovedTransaction(tx.id);
-          }
-        }
-        return true;
-      } catch (error) {
-        logError(error, 'PredictNext: failed to cancel an open deposit');
+      const cancelled = await cancelQuietly(
+        {
+          funding,
+          logError,
+          getTransactions: () =>
+            Engine.context.TransactionController.state.transactions ?? [],
+        },
+        deposit,
+      );
+      if (!cancelled) {
         return false;
       }
+      // Without a Funding Wallet there is no local transfer to clean up.
+      if (!fundingWallet) {
+        return true;
+      }
+      clearSessionDepositTransfersForOperation({
+        venueId,
+        from: fundingWallet,
+        operationId: deposit.operationId,
+      });
+      const transactions =
+        Engine.context.TransactionController.state.transactions ?? [];
+      for (const tx of findMatchingUnapprovedDepositTransactions({
+        transactions,
+        from: fundingWallet,
+        operationId: deposit.operationId,
+        createdAt: deposit.createdAt,
+        plan: getDepositPlan(deposit),
+      })) {
+        rejectUnapprovedTransaction(tx.id);
+      }
+      return true;
     },
-    [fundingWallet, venueId],
+    [funding, fundingWallet, venueId],
   );
 
   return {

@@ -1,9 +1,9 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
+import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import { selectCampaignParticipantOptedIn } from '../../../../reducers/rewards/selectors';
+import { SCREEN_TRANSITION_FALLBACK_MS } from '../../../hooks/useScreenTransitionComplete';
 import { useCampaignParticipantOutcome } from './useCampaignParticipantOutcome';
 import type { BaseCampaignParticipantOutcomeDto } from '../../../../core/Engine/controllers/rewards-controller/types';
 
@@ -23,9 +23,32 @@ jest.mock('../../../../reducers/rewards/selectors', () => ({
   selectCampaignParticipantOptedIn: jest.fn(),
 }));
 
+const mockIsFocused = jest.fn(() => true);
+let mockSettleTransitionOnSchedule = true;
+const mockTransitionListeners = new Set<
+  (event: { data?: { closing?: boolean } }) => void
+>();
+
 jest.mock('@react-navigation/native', () => {
   const React = jest.requireActual('react');
   return {
+    useNavigation: () => ({
+      isFocused: () => mockIsFocused(),
+      addListener: (
+        event: string,
+        listener: (event: { data?: { closing?: boolean } }) => void,
+      ) => {
+        if (event === 'transitionEnd') {
+          mockTransitionListeners.add(listener);
+          if (mockSettleTransitionOnSchedule) {
+            listener({ data: { closing: false } });
+          }
+        }
+        return () => {
+          mockTransitionListeners.delete(listener);
+        };
+      },
+    }),
     useFocusEffect: (effect: () => void | (() => void)) => {
       React.useEffect(() => {
         const cleanup = effect();
@@ -33,21 +56,6 @@ jest.mock('@react-navigation/native', () => {
       }, [effect]);
     },
   };
-});
-
-beforeAll(() => {
-  jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((task) => {
-      if (typeof task === 'function') {
-        task();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: () => Promise.resolve(),
-        cancel: jest.fn(),
-      } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-    });
 });
 
 const mockCall = Engine.controllerMessenger.call as jest.MockedFunction<
@@ -91,6 +99,9 @@ function setupSelectors({
 describe('useCampaignParticipantOutcome', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSettleTransitionOnSchedule = true;
+    mockTransitionListeners.clear();
+    mockIsFocused.mockReturnValue(true);
   });
 
   it('fetches and returns outcome when subscriptionId, campaignId, and isOptedIn are truthy', async () => {
@@ -191,5 +202,140 @@ describe('useCampaignParticipantOutcome', () => {
       expect(result.current.isLoading).toBe(false);
       expect(result.current.hasError).toBe(false);
     });
+  });
+
+  it('fetches after the opening transition ends', async () => {
+    mockSettleTransitionOnSchedule = false;
+    setupSelectors();
+    mockCall.mockResolvedValue(MOCK_OUTCOME);
+
+    const { result } = renderHook(() =>
+      useCampaignParticipantOutcome(CAMPAIGN_ID, CONFIG),
+    );
+
+    expect(mockCall).not.toHaveBeenCalled();
+
+    act(() => {
+      mockTransitionListeners.forEach((listener) => {
+        listener({ data: { closing: false } });
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current.outcome).toEqual(MOCK_OUTCOME);
+    });
+  });
+
+  it('fetches after the fallback while the screen stays focused', async () => {
+    jest.useFakeTimers();
+    mockSettleTransitionOnSchedule = false;
+    setupSelectors();
+    mockCall.mockResolvedValue(MOCK_OUTCOME);
+
+    const { result } = renderHook(() =>
+      useCampaignParticipantOutcome(CAMPAIGN_ID, CONFIG),
+    );
+
+    await act(async () => {
+      jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+    });
+
+    expect(result.current.outcome).toEqual(MOCK_OUTCOME);
+    jest.useRealTimers();
+  });
+
+  it('does not fetch when the screen blurs before the transition ends', () => {
+    jest.useFakeTimers();
+    mockSettleTransitionOnSchedule = false;
+    setupSelectors();
+    mockCall.mockResolvedValue(MOCK_OUTCOME);
+
+    const { unmount } = renderHook(() =>
+      useCampaignParticipantOutcome(CAMPAIGN_ID, CONFIG),
+    );
+
+    unmount();
+    act(() => {
+      mockTransitionListeners.forEach((listener) => {
+        listener({ data: { closing: false } });
+      });
+      jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+    });
+
+    expect(mockCall).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
+  it('drops an in-flight outcome when the screen blurs before it resolves', async () => {
+    setupSelectors();
+    let resolveFirst: (value: BaseCampaignParticipantOutcomeDto) => void = () =>
+      undefined;
+    mockCall.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+
+    const { unmount } = renderHook(() =>
+      useCampaignParticipantOutcome(CAMPAIGN_ID, CONFIG),
+    );
+
+    await waitFor(() => {
+      expect(mockCall).toHaveBeenCalledTimes(1);
+    });
+
+    unmount();
+
+    await act(async () => {
+      resolveFirst({
+        ...MOCK_OUTCOME,
+        winnerVerificationCode: 'LATE',
+      });
+    });
+
+    expect(mockCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a resolved fetch from the previous campaign id', async () => {
+    setupSelectors();
+    let resolveFirst:
+      | ((value: BaseCampaignParticipantOutcomeDto) => void)
+      | undefined;
+    mockCall.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string }) => useCampaignParticipantOutcome(id, CONFIG),
+      { initialProps: { id: CAMPAIGN_ID } },
+    );
+
+    await waitFor(() => {
+      expect(mockCall).toHaveBeenCalledTimes(1);
+    });
+
+    const lateOutcome = {
+      ...MOCK_OUTCOME,
+      winnerVerificationCode: 'LATE',
+    };
+    const nextOutcome = {
+      ...MOCK_OUTCOME,
+      winnerVerificationCode: 'NEXT',
+    };
+    mockCall.mockResolvedValue(nextOutcome);
+    rerender({ id: 'campaign-next' });
+
+    await act(async () => {
+      resolveFirst?.(lateOutcome);
+    });
+
+    await waitFor(() => {
+      expect(result.current.outcome).toEqual(nextOutcome);
+    });
+    expect(result.current.outcome).not.toEqual(lateOutcome);
   });
 });

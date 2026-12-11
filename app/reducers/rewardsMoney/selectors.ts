@@ -31,44 +31,30 @@ const REFEREE_ROLES: readonly ReferralRole[] = [
 ];
 
 /**
- * Referrer when `roles` holds `REFERRER` and the server screen is the referrer
- * one, including a caller who is also a referee. Referee when the server
- * screen is the referee one and `roles` holds a referee, cashback-experiment,
- * or copy-trading relationship. Everyone else, including an empty `roles`
- * list, is a plain user.
+ * Referee when `roles` holds `REFEREE`, so a user who was referred reads as a
+ * referee even when they are also a referrer. Referrer when `roles` holds
+ * `REFERRER` without `REFEREE`, including a referrer who also copy trades or
+ * holds cashback experiment. A cashback-experiment or copy-trading user with no
+ * referrer role stays a referee, so routing and the Earnings breakdown do not
+ * change for them. Everyone else, including an empty `roles` list, is plain.
+ *
+ * Read from `roles` alone. The server's `ui_variant` is a screen choice that
+ * can be forced to REFEREE for everyone, so it does not decide the persona.
  */
 export function moneyDashboardPersona(
-  referralMe: Pick<ReferralMeDto, 'roles' | 'ui_variant'> | null | undefined,
+  referralMe: { readonly roles?: readonly ReferralRole[] } | null | undefined,
 ): MoneyDashboardPersona {
   const roles = referralMe?.roles ?? [];
-  if (roles.includes('REFERRER') && referralMe?.ui_variant === 'REFERRER') {
+  if (roles.includes('REFEREE')) {
+    return 'referee';
+  }
+  if (roles.includes('REFERRER')) {
     return 'referrer';
   }
-  if (
-    referralMe?.ui_variant === 'REFEREE' &&
-    REFEREE_ROLES.some((role) => roles.includes(role))
-  ) {
+  if (REFEREE_ROLES.some((role) => roles.includes(role))) {
     return 'referee';
   }
   return 'plain';
-}
-
-export function isReferrerPersona(
-  referralMe: Pick<ReferralMeDto, 'roles' | 'ui_variant'> | null | undefined,
-): boolean {
-  return moneyDashboardPersona(referralMe) === 'referrer';
-}
-
-export function isRefereePersona(
-  referralMe: Pick<ReferralMeDto, 'roles' | 'ui_variant'> | null | undefined,
-): boolean {
-  return moneyDashboardPersona(referralMe) === 'referee';
-}
-
-export function isPlainUser(
-  referralMe: Pick<ReferralMeDto, 'roles' | 'ui_variant'> | null | undefined,
-): boolean {
-  return moneyDashboardPersona(referralMe) === 'plain';
 }
 
 /** Which referee Money sections a role set turns on. A combo is the union. */
@@ -77,6 +63,25 @@ export interface RefereeMoneySections {
   socialRewards: boolean;
   /** `REFEREE` or `CASHBACK_EXPERIMENT`. */
   tradingRebates: boolean;
+}
+
+/**
+ * Every earn family a role set turns on. The one role-to-section mapping that
+ * Your earnings, Ways to earn and Next steps all read. `referrals` follows
+ * `REFERRER` and is false for missing roles, so a payload that has not loaded
+ * shows no referrals row.
+ */
+export interface MoneyEarnSections extends RefereeMoneySections {
+  referrals: boolean;
+}
+
+export function moneyEarnSections(
+  roles: readonly ReferralRole[] | null | undefined,
+): MoneyEarnSections {
+  return {
+    referrals: roles?.includes('REFERRER') ?? false,
+    ...refereeMoneySections(roles),
+  };
 }
 
 /**
@@ -112,14 +117,60 @@ export function isCopyTradingOnly(
 }
 
 /**
- * A plain user and a cashback-experiment member can still accept an invite.
- * A referrer or an existing referee cannot.
+ * Copy-trading-only sharers and plain users (loaded with no roles, while
+ * Social V1 is on) have no trading rebates, so their empty Recent Activity
+ * uses the copy-trading copy and action. Missing roles stay on the trading
+ * copy until the payload loads.
+ */
+export function usesCopyTradingEmptyActivity(
+  roles: readonly ReferralRole[] | null | undefined,
+  socialEnabled: boolean,
+): boolean {
+  if (!roles) {
+    return false;
+  }
+  return (
+    isCopyTradingOnly(roles) ||
+    (socialEnabled && moneyDashboardPersona({ roles }) === 'plain')
+  );
+}
+
+/**
+ * A plain user, a cashback-experiment member and a regular referrer can accept
+ * an invite. A KOL referrer cannot, because KOLs are not referees, and nobody
+ * who already holds a referee row can. A referrer with no `user_type` is
+ * refused, so a payload that omits it fails closed.
+ */
+/** Why a payload cannot accept a Money referral invite. */
+export type MoneyReferralInviteRefusal = 'already_referred' | 'kol_referrer';
+
+/**
+ * The one place the invite rules live. A referee is `already_referred`, even
+ * when also a referrer. A referrer who is not `REGULAR` is `kol_referrer`, and
+ * so is one with no `user_type`, so a payload that omits it fails closed.
+ * `null` means the invite is open.
+ */
+export function moneyReferralInviteRefusal(
+  referralMe: Pick<ReferralMeDto, 'roles' | 'user_type'>,
+): MoneyReferralInviteRefusal | null {
+  const roles = referralMe.roles ?? [];
+  if (roles.includes('REFEREE')) {
+    return 'already_referred';
+  }
+  if (roles.includes('REFERRER') && referralMe.user_type !== 'REGULAR') {
+    return 'kol_referrer';
+  }
+  return null;
+}
+
+/**
+ * Whether the invite is open. A missing payload is open, as it always was: the
+ * callers that need a payload check for one themselves.
  */
 export function canAcceptMoneyReferralInvite(
-  referralMe: Pick<ReferralMeDto, 'roles'> | null | undefined,
+  referralMe: Pick<ReferralMeDto, 'roles' | 'user_type'> | null | undefined,
 ): boolean {
-  const roles = referralMe?.roles ?? [];
-  return !roles.includes('REFERRER') && !roles.includes('REFEREE');
+  return referralMe == null || moneyReferralInviteRefusal(referralMe) === null;
 }
 
 /**
@@ -301,9 +352,9 @@ export function selectClaimLock(
  *
  * The controller is off when basic functionality is off or the remote flag is
  * off, even if a payload is still cached. A null payload with no cached data
- * is the same: there is nothing to render. A profile whose roles include
- * `REFERRER` cannot be referred, matching the Money invite sheet, whatever
- * dashboard variant it was given. A referee still sees the linked code. A
+ * is the same: there is nothing to render. The section shows wherever the
+ * caller may accept an invite, which leaves a KOL referrer out, since a KOL
+ * cannot be referred. A referee always sees their linked code, read-only. A
  * country on the program's excluded regions has no section either.
  */
 export function selectSettingsReferralAvailable(state: RootState): boolean {
@@ -315,7 +366,10 @@ export function selectSettingsReferralAvailable(state: RootState): boolean {
   }
   const profileId = selectSessionProfileId(state);
   const referralMe = selectReferralMeEntry(state, profileId)?.data;
-  if (referralMe == null || referralMe.roles.includes('REFERRER')) {
+  if (referralMe == null) {
+    return false;
+  }
+  if (moneyReferralInviteRefusal(referralMe) === 'kol_referrer') {
     return false;
   }
   return selectMoneyReferralAllowedForGeo(state, profileId);

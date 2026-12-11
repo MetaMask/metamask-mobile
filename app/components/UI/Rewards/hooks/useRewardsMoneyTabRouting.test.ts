@@ -231,7 +231,7 @@ describe('useRewardsMoneyTabRouting', () => {
     expect(result.current.profileId).toBe(PROFILE_A);
   });
 
-  it('treats a saved entry with empty roles as a plain user', () => {
+  it('treats a saved entry with empty roles as a plain user on the Money family', () => {
     profileId = undefined;
     state = buildState(
       { [PROFILE_A]: { roles: [], ui_variant: 'NONE' } },
@@ -242,7 +242,7 @@ describe('useRewardsMoneyTabRouting', () => {
 
     expect(result.current.moneyReferralResolved).toBe(true);
     expect(result.current.moneyPersona).toBe('plain');
-    expect(result.current.navigatorKey).not.toContain('rewards-money');
+    expect(result.current.navigatorKey).toContain('rewards-money');
   });
 
   it('reports unresolved until the first fetch settles', async () => {
@@ -395,7 +395,7 @@ describe('useRewardsMoneyTabRouting', () => {
   });
 
   describe('navigator remount key', () => {
-    it('changes when the persona moves from rewards to Money', async () => {
+    it('does not change when a plain user becomes a referee, both are Money', async () => {
       state = buildState({
         [PROFILE_A]: { roles: [], ui_variant: 'NONE' },
       });
@@ -403,7 +403,7 @@ describe('useRewardsMoneyTabRouting', () => {
       const { result, rerender } = render();
       triggerFocus();
       await settleFetch();
-      const rewardsKey = result.current.navigatorKey;
+      const plainKey = result.current.navigatorKey;
 
       state = buildState({
         [PROFILE_A]: { roles: ['REFEREE'], ui_variant: 'REFEREE' },
@@ -412,7 +412,7 @@ describe('useRewardsMoneyTabRouting', () => {
         rerender();
       });
 
-      expect(result.current.navigatorKey).not.toBe(rewardsKey);
+      expect(result.current.navigatorKey).toBe(plainKey);
       expect(result.current.navigatorKey).toContain('rewards-money');
     });
 

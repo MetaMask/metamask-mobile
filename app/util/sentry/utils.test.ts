@@ -1680,6 +1680,51 @@ describe('setupSentry', () => {
     );
   });
 
+  it.each([
+    ['WalletTabHome', 'WalletView', 'navigation'],
+    ['BrowserTabHome', 'BrowserView', 'navigation'],
+    ['SettingsView', 'SettingsView', 'navigation'],
+    ['WalletTabHome', 'WalletTabHome', 'task'],
+  ])('exports %s as %s for %s transactions', async (route, expected, op) => {
+    await setupSentry();
+    const data = {
+      'route.name': route,
+      'previous_route.name': 'BrowserTabHome',
+      'route.key': 'screen-key',
+    };
+
+    const result = mockedInit.mock.calls[0][0]?.beforeSendTransaction?.(
+      {
+        type: 'transaction',
+        transaction: route,
+        contexts: {
+          trace: {
+            op,
+            origin: 'auto.navigation.react_navigation',
+            trace_id: 'a'.repeat(32),
+            span_id: 'b'.repeat(16),
+            data,
+          },
+        },
+      },
+      {},
+    );
+
+    expect(result).toMatchObject({
+      transaction: expected,
+      contexts: {
+        trace: {
+          data: {
+            'route.name': expected,
+            'previous_route.name':
+              op === 'navigation' ? 'BrowserView' : 'BrowserTabHome',
+            'route.key': 'screen-key',
+          },
+        },
+      },
+    });
+  });
+
   it('returns null from beforeSendTransaction when excludeEvents filters the event', async () => {
     // Covers the `if (filtered)` false branch (lines 709-714): when excludeEvents
     // returns null the perf_fix block is skipped and null is forwarded to the SDK.

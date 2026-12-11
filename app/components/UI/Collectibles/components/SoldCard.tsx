@@ -1,0 +1,103 @@
+import React, { useRef } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import {
+  AvatarTokenSize,
+  Button,
+  ButtonVariant,
+  FontWeight,
+  Text,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../locales/i18n';
+import { useFormatters } from '../../../hooks/useFormatters';
+import { View } from '../../primitives/View';
+import { usdcSolanaAssetId } from '../../PayWith/constants';
+import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
+import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
+import { receivedAmountMarker } from '../Collectibles.constants';
+import { collectiblesTestIds } from '../Collectibles.testIds';
+import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from './Sheet';
+
+interface Props {
+  card: Omit<ApiCard, 'external_id'>;
+}
+
+export function SoldBalancePill() {
+  const { formatNumber } = useFormatters();
+  const { options } = usePayWithTokens();
+  const usdc = options.find((token) => token.address === usdcSolanaAssetId);
+
+  if (!usdc?.balance) return null;
+
+  return (
+    <View
+      className="flex-row items-center gap-2 rounded-full bg-muted px-3 py-1.5"
+      testID={collectiblesTestIds.soldCardBalance}
+    >
+      <QuickBuyTokenIcon token={usdc} size={AvatarTokenSize.Xs} />
+      <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+        {formatNumber(Number(usdc.balance), {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}
+      </Text>
+    </View>
+  );
+}
+
+export function SoldCardFooter({ card }: Props) {
+  const navigation = useNavigation();
+  const { formatNumber } = useFormatters();
+  const amount = card.buyback?.amount;
+  const packType = card.sourcePackType;
+  const [receivedStart, receivedEnd] = strings(
+    'collectibles.sold_card.received',
+    { amount: receivedAmountMarker },
+  ).split(receivedAmountMarker);
+
+  const buySheetRef = useRef<SheetRef>(null);
+
+  function openAgain() {
+    if (packType) {
+      buySheetRef.current?.present();
+      return;
+    }
+    navigation.goBack();
+  }
+
+  return (
+    <>
+      {amount ? (
+        <Text
+          variant={TextVariant.BodyMd}
+          className="text-center"
+          testID={collectiblesTestIds.soldCardReceived}
+        >
+          {receivedStart}
+          <Text variant={TextVariant.BodyMd} className="text-accent01-normal">
+            {formatNumber(usdFromBaseUnits(amount), {
+              signDisplay: 'exceptZero',
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </Text>
+          {receivedEnd}
+        </Text>
+      ) : null}
+
+      <Button
+        isFullWidth
+        variant={ButtonVariant.Primary}
+        onPress={openAgain}
+        testID={collectiblesTestIds.soldCardOpenAgain}
+      >
+        {strings('collectibles.sold_card.open_again')}
+      </Button>
+
+      <BuySheet ref={buySheetRef} packType={packType ?? undefined} />
+    </>
+  );
+}

@@ -1,5 +1,4 @@
 import React, { type ReactNode } from 'react';
-import type { useLinkProps } from '@react-navigation/native';
 import {
   Button,
   Text,
@@ -20,7 +19,7 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
-  ctaLink?: ReturnType<typeof useLinkProps>;
+  onOpenBuy?: () => void;
 }
 
 export function PackTile({
@@ -28,10 +27,12 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
-  ctaLink,
+  onOpenBuy,
 }: Props) {
   const { formatCurrency } = useFormatters();
-  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD', {
+    maximumFractionDigits: 0,
+  });
 
   return (
     <View
@@ -63,9 +64,9 @@ export function PackTile({
           ) : null}
         </View>
 
-        {ctaLink && (
+        {onOpenBuy && (
           <Button
-            {...ctaLink}
+            onPress={onOpenBuy}
             variant="secondary"
             size="sm"
             isFullWidth

@@ -45,7 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
-  '@cubist-labs/cubesigner-sdk',
+  '@lodev09/react-native-true-sheet',
   '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
@@ -330,6 +330,8 @@ const config = {
       '<rootDir>/app/__mocks__/react-native-qrcode-svg.js',
     '^react-native-laminar$':
       '<rootDir>/app/__mocks__/react-native-laminar.tsx',
+    '^@lodev09/react-native-true-sheet$':
+      '@lodev09/react-native-true-sheet/mock',
   },
   cache: true,
   ...(process.env.JEST_CACHE_DIRECTORY && {

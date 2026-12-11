@@ -146,6 +146,7 @@ jest.mock('../RPCMethods/RPCMethodMiddleware', () => ({
   __esModule: true,
   default: () => () => ({ acknowledged: () => Promise.resolve() }),
   getRpcMethodMiddlewareHooks: jest.fn().mockReturnValue({}),
+  checkActiveAccountAndChainId: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./wc-utils', () => ({
   ...jest.requireActual('./wc-utils'),

@@ -1,8 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
-import { runAfterInteractions } from '../utils/runAfterInteractions';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
+import { useNetworkLatency } from '../../../../hooks/useNetworkLatency';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import type {
+  LatencyBucket,
+  NetworkTier,
+} from '../../../../util/deviceCapability/types';
 import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import { selectProfileControllerProfile } from '../../../../selectors/profileController';
 import {
@@ -27,6 +32,92 @@ export interface MoneyAccountSweepstakesOptInResult {
 export interface UseMoneyAccountSweepstakesOptInResult {
   ensureOptedIn: () => Promise<MoneyAccountSweepstakesOptInResult>;
   isOptingIn: boolean;
+}
+
+/**
+ * Bound for the quiet sweepstakes retry. The idle callback runs on the next
+ * idle turn, or when this timeout elapses.
+ */
+export const SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS = 1000;
+
+interface IdleCallbackHost {
+  requestIdleCallback?: (
+    callback: () => void,
+    options?: { timeout?: number },
+  ) => number;
+  cancelIdleCallback?: (handle: number) => void;
+}
+
+/**
+ * Whether a quiet sweepstakes opt-in retry may start.
+ *
+ * Offline and slow-cellular transports skip the retry so it does not spend
+ * radio. Slow measured latency skips it so retries do not pile onto a hung
+ * connection. An unknown transport or unknown latency keeps the retry.
+ *
+ * @param networkTier - Current transport tier. `null` is unknown.
+ * @param latency - Measured latency bucket.
+ * @returns True when the background retry may run.
+ */
+export function isOptionalRewardsRetryAllowed(
+  networkTier: NetworkTier | null,
+  latency: LatencyBucket,
+): boolean {
+  if (networkTier === 'NONE' || networkTier === 'SLOW_CELLULAR') {
+    return false;
+  }
+  if (latency === 'SLOW') {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Schedules optional retry work off the paint path. An idle callback may run
+ * it early. The timer is the bound when that callback has not run. Cancelling
+ * drops a callback that has not run yet.
+ *
+ * @param task - Work to run once the thread is idle, or after `timeoutMs`.
+ * @param timeoutMs - Bound for the idle wait and for the timer.
+ * @returns A function that cancels the pending callback.
+ */
+function scheduleBoundedIdleTask(
+  task: () => void,
+  timeoutMs: number,
+): () => void {
+  const idleHost = globalThis as typeof globalThis & IdleCallbackHost;
+  let ran = false;
+  let idleId: number | undefined;
+
+  const run = () => {
+    if (ran) {
+      return;
+    }
+    ran = true;
+    if (idleId !== undefined) {
+      idleHost.cancelIdleCallback?.(idleId);
+    }
+    task();
+  };
+
+  const timeoutId = setTimeout(run, timeoutMs);
+  if (typeof idleHost.requestIdleCallback === 'function') {
+    idleId = idleHost.requestIdleCallback(
+      () => {
+        clearTimeout(timeoutId);
+        run();
+      },
+      { timeout: timeoutMs },
+    );
+  }
+
+  return () => {
+    ran = true;
+    clearTimeout(timeoutId);
+    if (idleId !== undefined) {
+      idleHost.cancelIdleCallback?.(idleId);
+    }
+  };
 }
 
 function isEligibleSeriesCampaign(campaign: CampaignDto): boolean {
@@ -198,27 +289,63 @@ export function useMoneyAccountSweepstakesOptIn(): UseMoneyAccountSweepstakesOpt
 export function useResumePendingMasSeriesOptIn(): void {
   const pending = useSelector(selectPendingMasSeriesOptIn);
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
+  const networkTier = useNetworkTier();
+  const latency = useNetworkLatency();
+  const navigation = useNavigation();
   const { ensureOptedIn } = useMoneyAccountSweepstakesOptIn();
   const ensureOptedInRef = useRef(ensureOptedIn);
   ensureOptedInRef.current = ensureOptedIn;
+  const retryAllowed = isOptionalRewardsRetryAllowed(networkTier, latency);
+  const retryAllowedRef = useRef(retryAllowed);
+  retryAllowedRef.current = retryAllowed;
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
+  const attemptedThisFocus = useRef(false);
+  const pendingRetrySubscriptionId =
+    pending.needsRetry && pending.subscriptionId === subscriptionId
+      ? subscriptionId
+      : null;
+  const pendingRetrySubscriptionIdRef = useRef(pendingRetrySubscriptionId);
+  pendingRetrySubscriptionIdRef.current = pendingRetrySubscriptionId;
+
+  // Pending eligibility can change while focused, but the retry budget belongs
+  // to the navigation visit rather than the current pending state.
+  useFocusEffect(
+    useCallback(() => {
+      attemptedThisFocus.current = false;
+    }, []),
+  );
 
   useFocusEffect(
     useCallback(() => {
       if (
-        !pending.needsRetry ||
-        !subscriptionId ||
-        pending.subscriptionId !== subscriptionId
+        attemptedThisFocus.current ||
+        !pendingRetrySubscriptionId ||
+        !retryAllowed
       ) {
         return undefined;
       }
 
-      const handle = runAfterInteractions(() => {
+      const cancelIdle = scheduleBoundedIdleTask(() => {
+        if (
+          attemptedThisFocus.current ||
+          pendingRetrySubscriptionIdRef.current !==
+            pendingRetrySubscriptionId ||
+          !retryAllowedRef.current ||
+          !navigationRef.current.isFocused()
+        ) {
+          return;
+        }
+        attemptedThisFocus.current = true;
         ensureOptedInRef.current().catch(() => {
           // Quiet resume — failures remain pending for a later focus.
         });
-      });
-      return () => handle.cancel();
-    }, [pending.needsRetry, pending.subscriptionId, subscriptionId]),
+      }, SWEEPSTAKES_RETRY_IDLE_TIMEOUT_MS);
+
+      return () => {
+        cancelIdle();
+      };
+    }, [pendingRetrySubscriptionId, retryAllowed]),
   );
 }
 

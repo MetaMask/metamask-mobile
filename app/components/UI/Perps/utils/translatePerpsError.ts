@@ -162,7 +162,19 @@ export const ERROR_CODE_TO_I18N_KEY: Record<PerpsErrorCode, string> = {
   [PERPS_ERROR_CODES.MARKETS_FAILED]: 'perps.errors.marketsFailed',
   [PERPS_ERROR_CODES.UNKNOWN_ERROR]: 'perps.errors.unknownError',
   [PERPS_ERROR_CODES.BATCH_INCOMPLETE]: 'perps.errors.batchIncomplete',
+  [PERPS_ERROR_CODES.BATCH_SUBMISSION_UNCONFIRMED]:
+    'perps.errors.batchSubmissionUnconfirmed',
+  [PERPS_ERROR_CODES.ORDER_STRATEGY_CANCEL_UNSUPPORTED]:
+    'perps.errors.strategyCancelUnsupported',
+  [PERPS_ERROR_CODES.HISTORY_INVALID_REQUEST]:
+    'perps.errors.historyInvalidRequest',
+  [PERPS_ERROR_CODES.HISTORY_TRUNCATED]: 'perps.errors.historyTruncated',
+  [PERPS_ERROR_CODES.HISTORY_FAILED]: 'perps.errors.historyFailed',
+  [PERPS_ERROR_CODES.HISTORY_UNSUPPORTED]: 'perps.errors.historyUnsupported',
+  [PERPS_ERROR_CODES.ACCOUNT_TIER_CAP_REACHED]:
+    'perps.errors.accountTierCapReached',
   [PERPS_ERROR_CODES.ORDERS_FAILED]: 'perps.errors.ordersFailed',
+  [PERPS_ERROR_CODES.ORDERS_STREAM_PAUSED]: 'perps.errors.ordersStreamPaused',
   [PERPS_ERROR_CODES.ORDER_NO_LONGER_OPEN]: 'perps.errors.orderNoLongerOpen',
   [PERPS_ERROR_CODES.LIQUIDATION_PRICE_UNAVAILABLE]:
     'perps.errors.liquidationPriceUnavailable',
