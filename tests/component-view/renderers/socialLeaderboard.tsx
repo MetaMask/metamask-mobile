@@ -12,7 +12,7 @@
 import '../mocks';
 import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
@@ -609,9 +609,11 @@ export function renderSocialProfileOnboarding(
     const OnboardingEntry = () => {
       const nav = useNavigation<AppNavigationProp>();
       useEffect(() => {
-        nav.navigate(
-          Routes.SOCIAL.PROFILE_ONBOARDING as never,
-          (options.initialParams ?? {}) as never,
+        nav.dispatch(
+          CommonActions.navigate({
+            name: Routes.SOCIAL.PROFILE_ONBOARDING,
+            params: options.initialParams ?? {},
+          }),
         );
       }, [nav]);
       return <Text testID={getRouteProbeTestId(ONBOARDING_ENTRY)} />;
