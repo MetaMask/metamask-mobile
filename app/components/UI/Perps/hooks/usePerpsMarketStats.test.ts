@@ -41,7 +41,10 @@ jest.mock('../../../../core/Engine', () => ({
 }));
 
 // The stats read the shared focused-price channel. Route it to the mocked
-// controller subscription, filtered by venue as the channel does.
+// controller subscription, filtered by venue as the channel does, including
+// the channel's error contract: a synchronous failure of the controller
+// subscription and an asynchronous stream error both reach the subscriber
+// through onError rather than escaping subscribeToSymbol.
 jest.mock('../providers/PerpsStreamManager', () => {
   // Stable like the provider's context value.
   const stream = {
@@ -50,27 +53,36 @@ jest.mock('../providers/PerpsStreamManager', () => {
         symbol,
         providerId,
         callback,
+        onError,
       }: {
         symbol: string;
         providerId?: string;
         callback: (update: unknown) => void;
-      }) =>
-        jest
-          .requireMock('../../../../core/Engine')
-          .context.PerpsController.subscribeToPrices({
-            symbols: [symbol],
-            includeMarketData: true,
-            callback: (updates: { symbol: string; providerId?: string }[]) =>
-              callback(
-                updates.find(
-                  (update) =>
-                    update.symbol === symbol &&
-                    (!providerId ||
-                      !update.providerId ||
-                      update.providerId === providerId),
+        onError?: (error: Error) => void;
+      }) => {
+        try {
+          return jest
+            .requireMock('../../../../core/Engine')
+            .context.PerpsController.subscribeToPrices({
+              symbols: [symbol],
+              includeMarketData: true,
+              callback: (updates: { symbol: string; providerId?: string }[]) =>
+                callback(
+                  updates.find(
+                    (update) =>
+                      update.symbol === symbol &&
+                      (!providerId ||
+                        !update.providerId ||
+                        update.providerId === providerId),
+                  ),
                 ),
-              ),
-          }),
+              onError,
+            });
+        } catch (error) {
+          onError?.(error instanceof Error ? error : new Error(String(error)));
+          return jest.fn();
+        }
+      },
     },
   };
   return { usePerpsStream: () => stream };
@@ -681,6 +693,32 @@ describe('usePerpsMarketStats', () => {
     });
 
     const { result } = renderHook(() => usePerpsMarketStats('BTC'));
+
+    expect(result.current.hasError).toBe(true);
+    consoleError.mockRestore();
+  });
+
+  it('exposes a terminal error when the channel reports an asynchronous stream error', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
+    mockSubscribeToPrices.mockImplementation(() => jest.fn());
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+
+    const { result } = renderHook(() => usePerpsMarketStats('BTC'));
+
+    expect(result.current.hasError).toBe(false);
+
+    act(() => {
+      mockSubscribeToPrices.mock.calls[0][0].onError(
+        new Error('focused price stream dropped'),
+      );
+    });
 
     expect(result.current.hasError).toBe(true);
     consoleError.mockRestore();
