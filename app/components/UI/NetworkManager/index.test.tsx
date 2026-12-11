@@ -40,6 +40,7 @@ jest.mock('@metamask/keyring-api', () => ({
 
 // Mock @metamask/utils with all necessary functions
 jest.mock('@metamask/utils', () => ({
+  ...jest.requireActual('@metamask/utils'),
   parseCaipChainId: (caipChainId: string) => ({
     namespace: 'eip155',
     reference: caipChainId.split(':')[1],
