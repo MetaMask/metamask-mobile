@@ -49,8 +49,6 @@ export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
   football: FootballIcon,
 };
 
-export const buySheetName = 'collectibles-buy-sheet';
-
 export const receivedAmountMarker = '\u0000';
 
 export const minuteMs = 60 * 1000;

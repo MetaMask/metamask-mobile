@@ -1,6 +1,6 @@
 import React from 'react';
-import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AvatarTokenSize,
   Button,
@@ -15,7 +15,11 @@ import { View } from '../../primitives/View';
 import { usdcSolanaAssetId } from '../../PayWith/constants';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
-import { buySheetName, receivedAmountMarker } from '../Collectibles.constants';
+import { receivedAmountMarker } from '../Collectibles.constants';
+import {
+  collectiblesRoutes,
+  type CollectiblesStackParamList,
+} from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
@@ -48,7 +52,8 @@ export function SoldBalancePill() {
 }
 
 export function SoldCardFooter({ card }: Props) {
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatNumber } = useFormatters();
   const amount = card.buyback?.amount;
   const [receivedStart, receivedEnd] = strings(
@@ -57,8 +62,11 @@ export function SoldCardFooter({ card }: Props) {
   ).split(receivedAmountMarker);
 
   function openAgain() {
-    navigation.goBack();
-    void TrueSheet.present(buySheetName);
+    navigation.popTo(
+      collectiblesRoutes.home,
+      { openBuySheet: true },
+      { merge: true },
+    );
   }
 
   return (

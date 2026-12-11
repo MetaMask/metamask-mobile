@@ -9,6 +9,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { PackArt } from './PackArt';
 
@@ -19,6 +20,7 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
+  onOpenDetail?: () => void;
   onOpenBuy?: () => void;
 }
 
@@ -27,6 +29,7 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
+  onOpenDetail,
   onOpenBuy,
 }: Props) {
   const { formatCurrency } = useFormatters();
@@ -40,14 +43,24 @@ export function PackTile({
       style={{ width }}
       testID={collectiblesTestIds.tile(pack.code)}
     >
-      <PackArt
-        code={pack.code}
-        imageUrl={pack.imageUrl}
-        imageContentFit={pack.imageContentFit}
-        className="p-3"
-        artClassName="h-[276px]"
-        badge={badge}
-      />
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={pack.name}
+          disabled={!onOpenDetail}
+          pressedClassName="opacity-70"
+          onPress={onOpenDetail}
+        >
+          <PackArt
+            code={pack.code}
+            imageUrl={pack.imageUrl}
+            imageContentFit={pack.imageContentFit}
+            className="p-3"
+            artClassName="h-[276px]"
+          />
+        </Pressable>
+        {badge && <View className="absolute left-2 top-2">{badge}</View>}
+      </View>
 
       <View className="gap-2">
         <View>

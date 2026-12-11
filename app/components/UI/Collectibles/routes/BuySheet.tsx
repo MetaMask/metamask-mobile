@@ -13,7 +13,6 @@ import { BuySheetView } from '../views/BuySheetView';
 import { usePackType } from '../hooks/collectibles-api/usePackType';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { Sheet, type SheetRef } from '../components/Sheet';
-import { buySheetName } from '../Collectibles.constants';
 
 interface ContentProps {
   packType: string;
@@ -71,7 +70,7 @@ export function BuySheet({ ref, packType }: Props) {
   const close = (onDismissed?: () => void) => ref.current?.dismiss(onDismissed);
 
   return (
-    <Sheet ref={ref} name={buySheetName}>
+    <Sheet ref={ref}>
       {packType && <BuySheetContent packType={packType} onClose={close} />}
     </Sheet>
   );

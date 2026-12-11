@@ -10,13 +10,12 @@ export interface SheetRef {
 
 interface Props {
   ref?: Ref<SheetRef>;
-  name?: string;
   children: React.ReactNode;
   onDismiss?: () => void;
   testID?: string;
 }
 
-export function Sheet({ ref, name, children, onDismiss, testID }: Props) {
+export function Sheet({ ref, children, onDismiss, testID }: Props) {
   const { style } = useTailwind();
   const sheetRef = useRef<TrueSheet>(null);
 
@@ -36,7 +35,6 @@ export function Sheet({ ref, name, children, onDismiss, testID }: Props) {
   return (
     <TrueSheet
       ref={sheetRef}
-      name={name}
       detents={['auto', 1]}
       cornerRadius={24}
       backgroundStyle={style('bg-elevated1')}

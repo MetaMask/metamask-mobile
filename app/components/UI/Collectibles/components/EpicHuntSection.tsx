@@ -23,11 +23,11 @@ import { PackTile } from './PackTile';
 function EpicHuntPackTile({
   pack,
   onOpenInfo,
-  onOpenBuy,
+  onOpenDetail,
 }: {
   pack: EpicHuntPack;
   onOpenInfo: () => void;
-  onOpenBuy: () => void;
+  onOpenDetail: () => void;
 }) {
   const { formatNumber } = useFormatters();
   const pullsOverAverageText = formatNumber(pack.pullsOverAverage, {
@@ -61,7 +61,8 @@ function EpicHuntPackTile({
         </Pressable>
       }
       caption={pack.subtitle}
-      onOpenBuy={onOpenBuy}
+      onOpenDetail={onOpenDetail}
+      onOpenBuy={onOpenDetail}
     />
   );
 }
@@ -78,7 +79,7 @@ export function EpicHuntSection() {
     <EpicHuntPackTile
       pack={item}
       onOpenInfo={openInfo}
-      onOpenBuy={() =>
+      onOpenDetail={() =>
         navigation.navigate(collectiblesRoutes.packDetail, {
           packType: item.code,
         })

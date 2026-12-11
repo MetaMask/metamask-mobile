@@ -2,7 +2,6 @@ import React from 'react';
 import { Share } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import {
   fireGestureHandler,
   getByGestureTestId,
@@ -14,15 +13,15 @@ import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
 import { usdcSolana } from '#app/components/UI/PayWith/constants';
-import { buySheetName } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { mockRevealedCard } from '../mocks/revealedCard';
-import type { CardParams } from '../routeNames';
+import { collectiblesRoutes, type CardParams } from '../routeNames';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
 import { CollectibleCard } from './CollectibleCard';
 
 const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
+const mockPopTo = jest.fn();
 const mockGetRevealedCard = jest.fn();
 const mockPayWithOptions = [{ ...usdcSolana, balance: '932.97' }];
 let mockParams: CardParams | undefined;
@@ -30,7 +29,11 @@ let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack, dispatch: mockDispatch }),
+  useNavigation: () => ({
+    goBack: mockGoBack,
+    dispatch: mockDispatch,
+    popTo: mockPopTo,
+  }),
   useRoute: () => ({ params: mockParams }),
 }));
 
@@ -326,7 +329,7 @@ describe('CollectibleCard', () => {
     expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
   });
 
-  it('goes back and opens the buy sheet from the sold state', () => {
+  it('returns home to open the buy sheet from the sold state', () => {
     render(<CollectibleCard />);
 
     fireEvent(
@@ -336,8 +339,11 @@ describe('CollectibleCard', () => {
     );
     fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
 
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(TrueSheet.present).toHaveBeenCalledWith(buySheetName);
+    expect(mockPopTo).toHaveBeenCalledWith(
+      collectiblesRoutes.home,
+      { openBuySheet: true },
+      { merge: true },
+    );
   });
 
   it('shows the detail skeleton while requesting the pulled card', async () => {
