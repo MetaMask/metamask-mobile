@@ -778,7 +778,7 @@ describe('CustomAmountInfo', () => {
 
     expect(
       within(getByTestId(CustomAmountInfoTestIds.BOTTOM_BLOCK)).getByText(
-        'We’ll add $123.45 to your Money account to cover this payment.',
+        strings('confirm.membership_top_up_info', { amount: '$123.45' }),
       ),
     ).toBeOnTheScreen();
     expect(BalanceProjection).not.toHaveBeenCalled();
