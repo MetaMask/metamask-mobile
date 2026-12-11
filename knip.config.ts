@@ -188,6 +188,14 @@ const config: KnipConfig = {
     'babel-preset-expo',
     '@babel/plugin-transform-private-methods',
     '@babel/plugin-transform-modules-commonjs',
+    // Used by babel.config.mts-jest.js, which Jest uses to load the triage
+    // .mts scripts in .github/scripts. Not declared directly; it comes in via
+    // the Babel toolchain already in the lockfile.
+    '@babel/preset-typescript',
+    // Installed at runtime by .github/workflows/triage-and-retry-system.yml
+    // (`npm install --no-save @sentry/node`), so it is never in package.json.
+    // The classifier loads it with require() and degrades without it.
+    '@sentry/node',
     '@babel/plugin-transform-classes',
     'jest-environment-node',
     'reflect-metadata',
