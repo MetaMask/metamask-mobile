@@ -11,18 +11,18 @@ import { PriceImpactModalType } from './constants';
 
 export interface PriceImpactFooterProps {
   type: PriceImpactModalType;
-  onConfirm: () => void;
-  onCancel: () => void;
+  onProceedThroughWarning: () => void;
+  onClose: () => void;
   loading: boolean;
-  isProceedDisabled?: boolean;
+  isProceedThroughWarningDisabled?: boolean;
 }
 
 export function PriceImpactFooter({
   type,
-  onConfirm,
-  onCancel,
+  onProceedThroughWarning,
+  onClose,
   loading,
-  isProceedDisabled = false,
+  isProceedThroughWarningDisabled = false,
 }: PriceImpactFooterProps) {
   if (type === PriceImpactModalType.Execution) {
     return (
@@ -31,10 +31,10 @@ export function PriceImpactFooter({
           <Button
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Lg}
-            onPress={onCancel}
+            onPress={onProceedThroughWarning}
             isFullWidth
             isLoading={loading}
-            disabled={loading || isProceedDisabled}
+            disabled={loading || isProceedThroughWarningDisabled}
           >
             {strings('bridge.proceed')}
           </Button>
@@ -43,7 +43,7 @@ export function PriceImpactFooter({
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
-            onPress={onConfirm}
+            onPress={onClose}
             isFullWidth
             disabled={loading}
           >
@@ -59,7 +59,7 @@ export function PriceImpactFooter({
       <Button
         variant={ButtonVariant.Primary}
         size={ButtonSize.Lg}
-        onPress={onConfirm}
+        onPress={onClose}
         isFullWidth
       >
         {strings('bridge.got_it')}

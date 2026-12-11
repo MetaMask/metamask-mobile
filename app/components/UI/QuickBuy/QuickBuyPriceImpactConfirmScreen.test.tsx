@@ -36,25 +36,25 @@ jest.mock('../Bridge/components/PriceImpactModal/PriceImpactHeader', () => ({
 jest.mock('../Bridge/components/PriceImpactModal/PriceImpactFooter', () => ({
   PriceImpactFooter: jest.fn(
     ({
-      onConfirm,
-      onCancel,
+      onProceedThroughWarning,
+      onClose,
       loading,
     }: {
       type: string;
-      onConfirm: () => void;
-      onCancel: () => Promise<void>;
+      onProceedThroughWarning: () => Promise<void>;
+      onClose: () => void;
       loading: boolean;
     }) => {
       const { View, TouchableOpacity, Text } =
         jest.requireActual('react-native');
       return (
         <View testID="price-impact-footer">
-          <TouchableOpacity testID="footer-cancel" onPress={onConfirm}>
+          <TouchableOpacity testID="footer-cancel" onPress={onClose}>
             <Text>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
             testID="footer-proceed"
-            onPress={onCancel}
+            onPress={onProceedThroughWarning}
             disabled={loading}
           >
             <Text>Proceed</Text>
