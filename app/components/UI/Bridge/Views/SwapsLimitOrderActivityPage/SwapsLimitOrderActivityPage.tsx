@@ -55,7 +55,12 @@ import { LimitOrderState } from '../../api/limitOrders/getLimitOrders/types';
 import { TokenAmountValue } from '../../components/LimitOrderConfirmationModal/TokenAmountValue';
 import { getUsdTriggerPrice } from '../../components/OpenLimitOrderDetailsModal/utils';
 import { useLimitOrder } from '../../hooks/useLimitOrder';
-import { useTokenUsdRate } from '../../hooks/useTokenFiatRate';
+import { useTokenFiatRate } from '../../hooks/useTokenFiatRate';
+import { getUsdToFiatConversionRate } from '../../../Money/utils/moneyActivityFiat';
+import {
+  selectCurrencyRates,
+  selectCurrentCurrency,
+} from '../../../../../selectors/currencyRateController';
 import {
   LIMIT_ORDER_DIRECTION,
   SWAPS_LIMIT_ORDER_DEFAULT_EXPIRATION_MINUTES,
@@ -71,7 +76,7 @@ import {
   getLimitOrderActivityStatus,
   getLimitOrderActivityTitle,
   getLimitOrderActivityTransaction,
-  getLimitOrderActivityUsdValue,
+  getLimitOrderActivityFiatValue,
 } from './SwapsLimitOrderActivityPage.utils';
 import { useDispatch, useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -87,17 +92,24 @@ function LimitOrderFeesAndTotal({
   sourceToken: BridgeToken;
 }) {
   const { formatCurrencyWithMinThreshold } = useFormatters();
-  const sourceTokenUsdRate = useTokenUsdRate(sourceToken);
+  const currentCurrency = useSelector(selectCurrentCurrency) || 'USD';
+  const currencyRates = useSelector(selectCurrencyRates);
+  const sourceTokenFiatRate = useTokenFiatRate(sourceToken);
   const networkFee = getLimitOrderActivityNetworkFee(transaction);
-  const totalUsd = getLimitOrderActivityUsdValue(
+  const totalFiat = getLimitOrderActivityFiatValue(
     transaction.src.amount,
     transaction.src.asset.decimals,
-    sourceTokenUsdRate,
+    sourceTokenFiatRate,
   );
   const total =
-    totalUsd === undefined
+    totalFiat === undefined
       ? undefined
-      : formatCurrencyWithMinThreshold(totalUsd, 'usd');
+      : formatCurrencyWithMinThreshold(totalFiat, currentCurrency);
+  // The API only reports the fee in USD, so convert it to the user's currency.
+  const usdToFiatRate =
+    currentCurrency.toLowerCase() === 'usd'
+      ? 1
+      : getUsdToFiatConversionRate(currencyRates);
 
   if (!networkFee && !total) {
     return null;
@@ -123,8 +135,8 @@ function LimitOrderFeesAndTotal({
                 }}
                 value={
                   formatCurrencyWithMinThreshold(
-                    Number(networkFee.usd),
-                    'usd',
+                    Number(networkFee.usd) * (usdToFiatRate ?? NaN),
+                    currentCurrency,
                   ) ||
                   formatLimitOrderAmount(
                     networkFee.amount,

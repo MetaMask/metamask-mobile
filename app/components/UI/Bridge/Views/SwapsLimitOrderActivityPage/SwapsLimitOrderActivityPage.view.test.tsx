@@ -283,7 +283,7 @@ describeForPlatforms('SwapsLimitOrderActivityPage', () => {
     });
   });
 
-  it('shows a fiat trigger, the network fee and the total in USD whatever the display currency', async () => {
+  it('keeps the trigger in USD but shows the network fee and total in the display currency', async () => {
     const { findByTestId, getByTestId } = await openActivityPage(
       {
         ...MOCK_LIMIT_FILLED_ORDER,
@@ -303,9 +303,10 @@ describeForPlatforms('SwapsLimitOrderActivityPage', () => {
     expect(
       within(getByTestId(TRIGGER_CONDITION_ROW)).getByText('$2,160.00'),
     ).toBeOnTheScreen();
-    expect(within(networkFeeRow).getByText('$1.23')).toBeOnTheScreen();
-    // 0.1 ETH at $2160.
-    expect(getByTestId(TOTAL_ROW)).toHaveTextContent('$216.00', {
+    // $1.23 at EUR 2000 per USD 2160.
+    expect(within(networkFeeRow).getByText('€1.14')).toBeOnTheScreen();
+    // 0.1 ETH at EUR 2000.
+    expect(getByTestId(TOTAL_ROW)).toHaveTextContent('€200.00', {
       exact: false,
     });
   });

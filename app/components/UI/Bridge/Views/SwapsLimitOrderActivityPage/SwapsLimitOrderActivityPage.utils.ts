@@ -130,21 +130,21 @@ export function getLimitOrderActivityNetworkFee(
 }
 
 /**
- * Values a token amount in USD.
+ * Values a token amount in fiat, at the given rate.
  *
  * @param amount - The amount, in minimal units.
  * @param decimals - The token's decimals.
- * @param tokenUsdRate - The USD value of one token.
+ * @param tokenFiatRate - The fiat value of one token.
  * @returns The value, or `undefined` when there is no rate.
  */
-export function getLimitOrderActivityUsdValue(
+export function getLimitOrderActivityFiatValue(
   amount: string,
   decimals: number,
-  tokenUsdRate: number | undefined,
+  tokenFiatRate: number | undefined,
 ): number | undefined {
   const value = new BigNumber(amount)
     .shiftedBy(-decimals)
-    .multipliedBy(tokenUsdRate ?? NaN);
+    .multipliedBy(tokenFiatRate ?? NaN);
 
   return value.isFinite() ? value.toNumber() : undefined;
 }
