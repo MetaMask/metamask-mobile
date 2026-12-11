@@ -282,6 +282,17 @@ export const MOCK_RECURRING_CANCELLED_ORDER = createMockRecurringOrder({
   cancelReason: 'user',
 });
 
+export const MOCK_RECURRING_CANCELLED_UNFILLED_ORDER = createMockRecurringOrder(
+  {
+    id: 'mock-recurring-order-cancelled-unfilled',
+    state: RecurringOrderState.Cancelled,
+    filledSwapsCount: 0,
+    createdAt: '2026-08-24T12:00:00.000Z',
+    endsAt: '2026-08-28T12:00:00.000Z',
+    cancelReason: 'user',
+  },
+);
+
 export const MOCK_RECURRING_EXPIRED_ORDER = createMockRecurringOrder({
   id: 'mock-recurring-order-expired',
   state: RecurringOrderState.Cancelled,
@@ -297,5 +308,6 @@ export const MOCK_RECURRING_ORDERS: RecurringOrder[] = [
   MOCK_RECURRING_OPEN_ORDER_3,
   MOCK_RECURRING_COMPLETED_ORDER,
   MOCK_RECURRING_CANCELLED_ORDER,
+  MOCK_RECURRING_CANCELLED_UNFILLED_ORDER,
   MOCK_RECURRING_EXPIRED_ORDER,
 ];

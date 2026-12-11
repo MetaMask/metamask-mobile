@@ -126,18 +126,30 @@
       "message": "Rute pembayaran ini tidak tersedia untuk saat ini. Coba ubah jumlah atau metode pembayaran dan kami akan mencari opsi terbaik.",
       "title": "Tidak ada kuotasi"
     },
+    "pay_amount_too_low": {
+      "message": "Jumlah ini berada di bawah batas minimum untuk rute ini. Masukkan jumlah yang lebih besar untuk melanjutkan."
+    },
     "account_no_funds": {
       "message": "Dana tidak tersedia. Gunakan akun lain.",
       "title": "Dana tidak cukup"
     },
     "money_account_no_funds": {
-      "message": "Add funds to your Money account to send."
+      "message": "Tambahkan dana ke Money account untuk melakukan pengiriman."
     },
     "fiat_buy_amount_limit": {
       "title": "Jumlah di luar jangkauan"
     },
     "deposit_limit": {
       "title": "Deposit maks: {{amount}}"
+    },
+    "lighter_withdraw_minimum": {
+      "message": "Penarikan minimum adalah {{amount}}"
+    },
+    "lighter_account_lookup_pending": {
+      "message": "Memverifikasi akun Lighter..."
+    },
+    "lighter_account_lookup_failed": {
+      "message": "Gagal memverifikasi akun Lighter"
     },
     "headless_buy_error": {
       "title": "Pembelian fiat gagal",
@@ -197,6 +209,12 @@
         "message": "Ini telah diidentifikasi sebagai mencurigakan. Sebaiknya, jangan berinteraksi dengan situs ini.",
         "title": "Situs mencurigakan"
       }
+    },
+    "clamp_commit_failed": {
+      "message": "Gagal memperbarui jumlah transaksi"
+    },
+    "clamp_commit_pending": {
+      "message": "Memperbarui jumlah transaksi"
     }
   },
   "blockaid_banner": {
@@ -349,7 +367,7 @@
     "continue_with_google": "Lanjutkan dengan Google",
     "continue_with_apple": "Lanjutkan dengan Apple",
     "or": "atau",
-    "import_existing_wallet": "Impor dompet yang ada",
+    "import_existing_wallet": "Impor dompet",
     "bottom_sheet_title": "Pilih opsi untuk melanjutkan",
     "continue_with_srp": "Gunakan Frasa Pemulihan Rahasia",
     "import_srp": "Impor menggunakan Frasa Pemulihan Rahasia",
@@ -359,13 +377,16 @@
     "sign_in_with_telegram": "Masuk dengan Telegram",
     "your_wallet": "Anda berhasil mereset dompet.",
     "delete_current": "Reset dompet saat ini",
-    "have_existing_wallet": "Saya sudah memiliki dompet",
+    "have_existing_wallet": "Gunakan dompet yang sudah ada",
     "import_using_srp": "Impor menggunakan Frasa Pemulihan Rahasia",
     "import_using_srp_social_login": "Saya sudah memiliki dompet",
     "by_continuing": "Dengan melanjutkan, Anda menyetujui",
     "terms_of_use": "Ketentuan penggunaan",
     "privacy_notice": "Pemberitahuan privasi MetaMask",
-    "and": "dan"
+    "and": "dan",
+    "import_wallet_options_title": "Impor dompet",
+    "metamask_extension": "Dari ekstensi MetaMask",
+    "using_secret_recovery_phrase": "Menggunakan Frasa Pemulihan Rahasia"
   },
   "onboarding_success": {
     "title": "Jaga agar Frasa Pemulihan Rahasia tetap aman!",
@@ -882,6 +903,10 @@
       "search_by_state": "Cari berdasarkan negara bagian",
       "no_state_results": "Tidak ada state yang cocok dengan \"{{searchString}}\""
     },
+    "option_selector_modal": {
+      "search": "Cari",
+      "no_results": "No options match \"{{searchString}}\""
+    },
     "payment_modal": {
       "select_a_payment_method": "Pilih metode pembayaran"
     },
@@ -1127,26 +1152,99 @@
       "try_again": "Coba lagi",
       "error_details_title": "Detail kesalahan",
       "see_more": "Lihat selengkapnya"
+    },
+    "mica": {
+      "continueWithTransak": "Continue with Transak",
+      "description": "To comply with EU regulations, your Transak services will now be provided by Transak GmbH, our Austrian entity licensed by the Austrian Financial Market Authority (FMA) to operate as a Crypto Asset Service Provider under MiCAR.",
+      "detailsChangedQuestion": "Have any of your details changed?",
+      "reviewDetailsTitle": "Tinjau detail Anda",
+      "reviewDetailsSubtitle": "Name, date of birth, address, mobile",
+      "name": "Nama",
+      "dob": "Tanggal lahir",
+      "notProvided": "Not provided",
+      "loadingDetails": "Loading your details...",
+      "agreeAndContinue": "Agree & Continue",
+      "errorTitle": "Kesalahan",
+      "userDetailsError": "Unable to load your details. Please try again.",
+      "consentSubmitError": "Unable to submit consent. Please try again.",
+      "monthlyVolumeRequired": "Monthly volume range is required",
+      "sourceOfFundsRequired": "Source of funds is required",
+      "employmentStatusRequired": "Employment status is required",
+      "nationalityRequired": "Nationality is required",
+      "sourceOfIncomeSubmitError": "Unable to submit source of income. Please try again.",
+      "retry_button": "Coba lagi",
+      "buyDisclaimer": "Subject to regulatory disclosures: In line with the new Markets in Crypto-Assets regulation, Transak GmbH, a virtual asset service provider (VASP) authorised by Austria's Financial Market Authority (FMA) under the new Markets in Crypto-Assets Regulation (MiCAR), is legally required to inform you that: Crypto-assets are not considered legal tender in Austria. Crypto-assets and related services are not backed or regulated by the Austrian Central Bank. Crypto-assets are not covered by the deposit guarantee scheme or the investor compensation scheme. Crypto-asset services are not subject to EU financial services rules under MiFID II (Markets in Financial Instruments Directive). You may lose part or all of your invested capital. The value of crypto-assets can be extremely volatile and unpredictable. We do not offer advice in relation to crypto-assets. For more information, visit {{fmaLink}} and {{euLink}}.",
+      "sellDisclaimer": "Subject to regulatory disclosures: In line with the new Markets in Crypto-Assets regulation, Transak GmbH, a virtual asset service provider (VASP) authorised by Austria's Financial Market Authority (FMA) under the new Markets in Crypto-Assets Regulation (MiCAR), is legally required to inform you that: Crypto-assets are not considered legal tender in Austria. Crypto-assets and related services are not backed or regulated by the Austrian Central Bank. Crypto-assets are not covered by the deposit guarantee scheme or the investor compensation scheme. Crypto-asset services are not subject to EU financial services rules under MiFID II (Markets in Financial Instruments Directive). You may lose part or all of your invested capital. The value of crypto-assets can be extremely volatile and unpredictable. We do not offer advice in relation to crypto-assets. For more information, visit {{fmaLink}} and {{euLink}}.",
+      "fmaLink": "https://www.fma.gv.at",
+      "euLink": "https://www.esma.europa.eu"
+    },
+    "source_of_income": {
+      "title": "A few more details",
+      "subtitle": "EU regulations require this information before you can buy crypto.",
+      "monthly_volume_label": "Expected monthly volume",
+      "monthly_volume_placeholder": "Select monthly volume range",
+      "monthly_volume_0_1000": "€0 – €1K",
+      "monthly_volume_1000_5000": "€1K – €5K",
+      "monthly_volume_5000_10000": "€5K – €10K",
+      "monthly_volume_10000_25000": "€10K – €25K",
+      "monthly_volume_25000_50000": "€25K – €50K",
+      "monthly_volume_over_50000": "€50K+",
+      "source_of_funds_label": "Source of funds",
+      "source_of_funds_placeholder": "Select source of funds",
+      "employment_status_label": "Status pekerjaan",
+      "employment_status_placeholder": "Select employment status",
+      "nationality_label": "Kebangsaan",
+      "nationality_placeholder": "Select nationality",
+      "privacy_text": "Transak encrypts and stores this information. MetaMask never receives or uses your data.",
+      "continue_button": "Lanjutkan",
+      "fields_missing_title": "Required fields unavailable",
+      "source_of_funds_missing_description": "Source of funds options could not be loaded. Please try again.",
+      "fetch_error": "Unable to load form options. Please try again.",
+      "header_title": "Verifikasikan identitas Anda"
+    },
+    "mica_consent": {
+      "address_label": "Alamat",
+      "mobile_number_label": "Mobile number",
+      "support_notice_prefix": "If any of your personal information has changed, contact",
+      "support_link_text": "Transak Support",
+      "support_notice_suffix": ".",
+      "data_processing_consent": "I consent to my data being processed by Transak GmbH.",
+      "terms_consent_prefix": "I agree with Transak's",
+      "terms_link_text": "Ketentuan penggunaan",
+      "terms_consent_middle": "dan",
+      "privacy_link_text": "Kebijakan Privasi"
+    },
+    "additional_details_nationality": {
+      "header_title": "Employment & Nationality",
+      "title": "Additional details",
+      "fields_missing_description": "Employment status and nationality options could not be loaded. Please try again.",
+      "submitError": "Unable to submit. Please try again."
     }
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Memuat",
+    "splash": {
+      "title": "Transfer bank\nkini sudah tersedia",
+      "description": "Dapatkan detail akun dan pindahkan dana dari bank Anda langsung ke MetaMask Money.",
+      "cta": "Mulai",
+      "dismiss": "Tidak sekarang"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Rekening bank",
-      "title": "Add funds from your bank",
-      "description": "Get account details to add funds from your bank to your Money account.",
-      "feature_no_fees_title": "No fees from MetaMask",
-      "feature_no_fees_description": "We don’t charge to add funds. Your bank may.",
+      "title": "Tambahkan dana dari bank Anda",
+      "description": "Dapatkan detail akun untuk menambahkan dana dari bank ke Money account Anda.",
+      "feature_no_fees_title": "Tanpa biaya dari MetaMask",
+      "feature_no_fees_description": "Kami tidak mengenakan biaya untuk menambah dana. Bank Anda mungkin mengenakan biaya.",
       "feature_arrives_title": "Tiba dalam {{timeframe}}",
       "feature_arrives_title_no_timeframe": "Tiba dalam beberapa hari kerja",
       "feature_arrives_title_pix": "Tiba dalam hitungan detik",
-      "feature_arrives_title_eur": "Arrives in seconds to 1 business day",
-      "feature_arrives_description": "Funds arrive as soon as your transfer clears.",
+      "feature_arrives_title_eur": "Tiba dalam hitungan detik hingga 1 hari kerja",
+      "feature_arrives_description": "Dana akan tiba segera setelah transfer Anda selesai diproses.",
       "feature_set_up_title": "Atur sekali, gunakan setiap saat",
-      "feature_set_up_description": "Save these details as a payee in your banking app.",
-      "feature_earn_title": "Starts earning right away",
-      "feature_earn_description": "Funds earn {{percentage}}% APY as mUSD.",
-      "feature_earn_description_no_apy": "Funds earn APY as mUSD.",
+      "feature_set_up_description": "Simpan detail ini sebagai penerima pembayaran di aplikasi perbankan Anda.",
+      "feature_earn_title": "Mulai mendapatkan penghasilan segera",
+      "feature_earn_description": "Dana menghasilkan APY sebesar {{percentage}}% dalam bentuk mUSD.",
+      "feature_earn_description_no_apy": "Dana menghasilkan APY dalam bentuk mUSD.",
       "disclaimers_error": "Tidak dapat memuat syarat dan ketentuan.",
       "disclaimers_retry": "Coba lagi",
       "agreement_prefix": "Dengan melanjutkan, Anda menyatakan bahwa Anda telah membaca dan menyetujui ",
@@ -1179,6 +1277,12 @@
         "description": "Kami tidak dapat menyelesaikan pengaturan transfer bank untuk Anda. Coba lagi dalam beberapa menit.",
         "primary": "Coba lagi",
         "secondary": "Selesai"
+      },
+      "unavailable": {
+        "title": "Wilayah Anda belum didukung",
+        "description": "Transfer bank ke Money account Anda belum tersedia bagi penduduk di wilayah Anda.",
+        "primary": "Selesai",
+        "secondary": "Hubungi dukungan"
       }
     },
     "error": {
@@ -1213,9 +1317,10 @@
       "bank_name_label": "Nama bank",
       "iban_label": "IBAN",
       "bic_label": "BIC",
-      "payment_reference_label": "Payment reference",
+      "payment_reference_label": "Referensi pembayaran",
       "copy_label": "Salin {{field}}",
-      "copied_label": "Disalin {{field}}",
+      "copied_label": "{{field}} disalin",
+      "share_details_button": "Bagikan detail",
       "button": "Selesai",
       "waiting_for_details": "Detail akun Anda akan segera muncul di sini.",
       "loading_details": "Memuat detail akun",
@@ -1235,12 +1340,13 @@
       "step_answer_questions": "Jawablah beberapa pertanyaan",
       "partner_title": "Kami bermitra dengan idOS untuk memverifikasi identitas Anda",
       "benefit_reuse_title": "Verifikasi sekali, gunakan kembali nanti",
-      "benefit_reuse_description": "MetaMask securely stores an encrypted copy of your verification, so you can sign up with other partners faster.",
+      "benefit_reuse_description": "MetaMask menyimpan salinan terenkripsi dari verifikasi Anda dengan aman, sehingga Anda dapat mendaftar ke mitra lain dengan lebih cepat.",
       "benefit_control_title": "Anda memegang kendali atas data Anda",
-      "benefit_control_description": "We only share your verification with a partner when you agree.",
+      "benefit_control_description": "Kami hanya membagikan verifikasi Anda kepada mitra jika Anda menyetujuinya.",
       "benefit_delete_title": "Hapus setiap saat",
-      "benefit_delete_description": "Delete your verification anytime in Settings.",
+      "benefit_delete_description": "Hapus verifikasi Anda setiap saat di Pengaturan.",
       "agreement": "Dengan melanjutkan, saya menyetujui {{termsOfUse}} MetaMask, mengonfirmasi {{privacyNotice}} MetaMask, serta memberikan izin kepada MetaMask untuk menyimpan dan mentransfer informasi saya ke idOS.",
+      "agreement_kalshi": "Dengan melanjutkan, saya menyetujui {{termsOfUse}} MetaMask, mengonfirmasi {{privacyNotice}} MetaMask, serta memberikan izin kepada MetaMask untuk menyimpan dan mentransfer informasi saya ke idOS dan Kalshi.",
       "agreement_terms_of_use": "Ketentuan penggunaan",
       "agreement_privacy_notice": "Pemberitahuan Privasi",
       "disclaimers_error": "Tidak dapat memuat syarat dan ketentuan.",
@@ -1250,7 +1356,7 @@
     },
     "partner_terms": {
       "title": "Mitra verifikasi kami",
-      "description": "idOS verifies your identity and works with Sumsub to complete it.",
+      "description": "idOS memverifikasi identitas Anda dan bekerja sama dengan Sumsub untuk menyelesaikannya.",
       "section_title": "Syarat dan privasi",
       "idos_group_title": "idOS",
       "sumsub_group_title": "Sumsub",
@@ -1259,13 +1365,55 @@
       "sumsub_notice": "Pemberitahuan Sumsub mengenai Pemrosesan Data Pribadi",
       "sumsub_privacy_notice": "Pemberitahuan Privasi",
       "sumsub_biometrics_consent": "Persetujuan Pemrosesan Biometrik Sumsub",
-      "biometric_consent": "I explicitly consent to idOS Association processing my facial images and the biometric data derived from them to verify my identity, as described in the {{privacyNotice}}.",
+      "biometric_consent": "Saya memberikan persetujuan secara tegas kepada idOS Association untuk memproses citra wajah saya serta data biometrik yang diperoleh darinya guna memverifikasi identitas saya, sebagaimana dijelaskan dalam {{privacyNotice}}.",
       "biometric_consent_privacy_notice": "Pemberitahuan Privasi idOS",
       "agreement": "Dengan mengetuk Setuju dan lanjutkan, saya menyetujui {{termsAndConditions}}.",
       "agreement_terms": "Syarat dan Ketentuan idOS",
       "scroll_to_continue_button": "Gulir untuk melanjutkan",
       "agree_to_consent_above_button": "Setujui ketentuan di atas",
       "button": "Setuju dan lanjutkan"
+    },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Syarat dan privasi",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Ketentuan penggunaan",
+      "socure_privacy_notice": "Pemberitahuan Privasi",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Kebijakan Privasi"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Masukkan alamat email yang valid.",
+      "send_code": "Kirim kode"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Kirim kode"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "Batal",
+      "try_again": "Coba lagi"
     },
     "kyc_email": {
       "error_title": "Tidak dapat memulai verifikasi",
@@ -1306,6 +1454,46 @@
       "details_description": "Pastikan informasi Anda sesuai dengan dokumen Anda",
       "button": "Hubungi dukungan",
       "retry_button": "Coba lagi"
+    },
+    "kalshi_onboarding": {
+      "back": "Kembali",
+      "check_again": "Periksa lagi",
+      "try_again": "Coba lagi",
+      "generic_error": "Terjadi kesalahan.",
+      "error_title": "Tidak dapat menyelesaikan pengaturan",
+      "error_body": "Ada masalah pada langkah ini. Coba lagi nanti.",
+      "continue": "Lanjutkan",
+      "confirm_with_metamask": "Konfirmasikan dengan MetaMask",
+      "confirm_body": "MetaMask mengonfirmasi bahwa itu adalah Anda. Lalu, Anda memilih alamat email untuk Kalshi.",
+      "confirm_done_body": "MetaMask telah mengonfirmasi Anda. Lanjutkan ke ketentuan.",
+      "mfa_email_unconfirmed": "MetaMask tidak dapat mengonfirmasi email Anda.",
+      "mfa_step_stuck": "MetaMask telah mengonfirmasi Anda, tetapi proses pengaturan tidak berlanjut. Coba lagi.",
+      "kalshi_terms_title": "Ketentuan Kalshi",
+      "kalshi_terms_body": "Tinjau perjanjian Kalshi untuk membuka akun Kalshi.",
+      "accept_and_submit": "Terima dan kirim",
+      "phone_title": "Ponsel Anda",
+      "phone_body": "Kalshi mengirimkan kode melalui pesan teks ke nomor ini.",
+      "phone_code_title": "Periksa ponsel Anda",
+      "phone_code_body": "Masukkan kode yang dikirimkan Kalshi melalui pesan teks.",
+      "send_code": "Kirim kode",
+      "verify_phone": "Verifikasi nomor telepon",
+      "use_another_number": "Gunakan nomor lain",
+      "sumsub_retry_title": "Verifikasi ID Anda untuk terus berdagang",
+      "sumsub_retry_body": "Kalshi perlu mengonfirmasi identitas Anda sebelum Anda dapat melanjutkan. Proses ini memerlukan waktu beberapa menit.",
+      "not_now": "Tidak sekarang",
+      "errors": {
+        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_expired": "That code has expired. Tap Resend code to get a new one.",
+        "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
+        "signed_request_rejected": "Kalshi tidak dapat mengonfirmasi permintaan ini. Coba lagi.",
+        "signed_request_sub_mismatch": "Proses masuk Kalshi ini tidak sesuai dengan akun MetaMask Anda. Keluar dari MetaMask, masuk kembali, lalu coba lagi.",
+        "signed_request_email_mismatch": "Kalshi harus ditautkan ke alamat email yang Anda konfirmasi melalui MetaMask. Masukkan alamat tersebut, lalu coba lagi.",
+        "signed_request_a2t_invalid": "MetaMask tidak dapat memverifikasi proses masuk Kalshi Anda. Coba lagi.",
+        "account_exists": "Nomor telepon ini sudah memiliki akun Kalshi. Menautkan akun yang sudah ada belum didukung untuk saat ini.",
+        "relay_unavailable": "Layanan verifikasi tidak tersedia. Coba lagi nanti.",
+        "not_found": "Kalshi tidak dapat menemukan pendaftaran ini. Coba lagi, dan hubungi tim dukungan jika masalah ini terus berlanjut. (not_found)",
+        "unknown_code": "MetaMask tidak dapat mengirim permintaan ini ke Kalshi. Coba lagi. ({{code}})"
+      }
     }
   },
   "social": {
@@ -1314,11 +1502,72 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "Tidak didukung",
+    "chart_markers_sheet": {
+      "title": "Aktivitas trader",
+      "filter_buys": "Pembelian",
+      "filter_sells": "Penjualan",
+      "amount_at_price": "{{amount}} pada {{price}}"
+    },
     "account_disabled": {
       "title": "Akun Anda dinonaktifkan untuk sementara waktu",
       "reason": "Alasan: {{reason}}",
       "contact_support_description": "Hubungi dukungan melalui {{email}} atau di aplikasi untuk mendapatkan bantuan.",
       "contact_support": "Hubungi dukungan"
+    },
+    "post_decision": {
+      "terms_link": "Persyaratan Layanan",
+      "reason_label": "Alasan",
+      "your_report_label": "Your report",
+      "decision_label": "Decision",
+      "decision_value": "{{outcome}} · {{date}}",
+      "outcome_removed": "Removed",
+      "outcome_hidden": "Tersembunyi",
+      "outcome_no_action": "No action",
+      "ai_disclosure": "We used automated tools, including AI, to help make this decision.",
+      "appeal": "Appeal",
+      "done": "Selesai",
+      "post_removed": {
+        "title": "We removed your post",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}."
+      },
+      "profile_hidden": {
+        "title": "Your profile not visible to others",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}. Others can’t see the profile, posts, or replies."
+      },
+      "report_post_removed": {
+        "title": "We removed the post you reported",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}."
+      },
+      "report_post_left_up": {
+        "title": "We left the post up",
+        "subtitle": "We reviewed it and it doesn’t violate our acceptable use requirements, as set out under our {{termsLink}}."
+      },
+      "report_profile_hidden": {
+        "title": "We hid the profile you reported",
+        "subtitle": "It violates our acceptable use requirements, as set out in our {{termsLink}}. Others can’t see the profile, posts, or replies."
+      },
+      "report_profile_left_up": {
+        "title": "We left the profile up",
+        "subtitle": "We reviewed it and it doesn’t violate our acceptable use requirements, as set out under our {{termsLink}}."
+      }
+    },
+    "post_appeal": {
+      "title": "Appeal this decision",
+      "subtitle": "Tell us why you think we got it wrong. We’ll review it again and email you what we decide.",
+      "email_label": "Alamat email",
+      "email_placeholder": "name@example.com",
+      "email_helper": "We’ll email you updates on your appeal.",
+      "email_error": "Enter a valid email address, like name@example.com",
+      "message_label": "Pesan",
+      "message_placeholder": "Tell us why you disagree with this decision",
+      "submit": "Submit appeal",
+      "error_title": "We couldn’t send your appeal",
+      "error_description": "Periksa koneksi Anda dan coba lagi.",
+      "error_dismiss": "Lewatkan",
+      "success_title": "We received your appeal",
+      "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
+      "done": "Selesai"
     },
     "entry_options": {
       "title": "Opsi",
@@ -1546,13 +1795,16 @@
       "retry": "Coba lagi",
       "posting": "Memposting...",
       "post_failed": "Tidak dapat membuat postingan. Coba lagi.",
+      "toast_add_position": "Tambahkan posisi ke postingan",
+      "toast_add_words": "Tambahkan beberapa kata ke postingan",
       "linked_account_missing": "Akun Sosial yang Anda hubungkan tidak ada di dalam dompet ini.",
       "showing_linked_account": "Menampilkan posisi dari {{account}}",
       "post_pending_index": "Sudah diposting. Postingan tersebut akan muncul di feed setelah transaksi diindeks.",
-      "private_description": "Profil pribadi tidak dapat memublikasikan postingan. Ubah profil Anda menjadi publik untuk mulai membuat postingan."
+      "private_description": "Profil pribadi tidak dapat memublikasikan postingan. Ubah profil Anda menjadi publik untuk mulai membuat postingan.",
+      "post_failed_announcement": "Tidak dapat memposting"
     },
     "post_trade_share": {
-      "swap_in_progress": "Swap sedang berlangsung",
+      "trade_in_progress": "Transaksi sedang berlangsung",
       "complete": "Swap selesai",
       "failed": "Pertukaran gagal",
       "order_in_progress": "Order sedang berlangsung",
@@ -1598,11 +1850,23 @@
           "network": "Jaringan",
           "market_cap": "Kap pasar",
           "volume_24h": "Volume 24 jam",
-          "positions": "Posisi"
+          "positions": "Posisi",
+          "win_rate": "Min win rate",
+          "position_size": "Min size"
         },
         "position_status": {
           "open": "Buka",
           "closed": "Ditutup"
+        },
+        "min_win_rate": {
+          "25": "25%",
+          "50": "50%",
+          "75": "75%"
+        },
+        "min_position_size": {
+          "100": "$100",
+          "1000": "$1K",
+          "10000": "$10K"
         },
         "type": {
           "all": "Semua",
@@ -1645,26 +1909,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "Berdagang layaknya seorang pro",
-        "description": "Lacak secara real-time saat mereka menukar atau memperdagangkan perp, token, dan aset dunia nyata."
-      },
-      "slide_follow": {
-        "title": "Ikuti yang terbaik",
-        "description": "Ketuk untuk mengikuti sepuluh trader terbaik yang untung besar minggu ini."
-      },
-      "slide_notify": {
-        "title": "Jangan pernah melewatkan apa pun",
-        "description_followed": "Saat trader yang Anda ikuti membuat pergerakan, Anda akan mendapatkan pemberitahuan. Satu ketukan untuk melakukan hal yang sama.",
-        "description_default": "Jika Anda sudah siap, ikuti trader untuk mendapatkan pemberitahuan saat mereka membuat pergerakan."
-      },
-      "next": "Berikutnya",
-      "follow_top_ten": "Ikuti sepuluh terbaik",
-      "maybe_later": "Nanti saja",
-      "got_it": "Mengerti",
-      "allow_notifications": "Izinkan notifikasi"
-    },
     "notification_preferences": {
       "title": "Trader top",
       "allow_push_notifications": "Izinkan notifikasi push",
@@ -1673,11 +1917,6 @@
       "traders_you_follow_desc": "Pilih siapa yang ingin Anda terima notifikasinya",
       "traders_you_follow_empty": "Anda belum mengikuti trader mana pun.",
       "error_loading_followed": "Tidak dapat memuat trader yang Anda ikuti."
-    },
-    "settings": {
-      "section_title": "Trader Top",
-      "show_account_on_leaderboard": "Tampilkan akun di papan peringkat",
-      "show_account_on_leaderboard_description": "Muncul di papan peringkat trader terbaik saat peringkat pendapatan mingguan Anda sudah keluar."
     },
     "follow": "Ikuti",
     "following": "Mengikuti",
@@ -1694,6 +1933,14 @@
       "empty": "Belum ada trader untuk ditampilkan.",
       "error": "Tidak dapat memuat trader",
       "retry": "Coba lagi"
+    },
+    "trader_search": {
+      "open_search": "Cari trader",
+      "placeholder": "Cari trader",
+      "empty_title": "Trader tidak ditemukan",
+      "empty_description": "Coba gunakan nama pengguna atau nama tampilan yang berbeda.",
+      "results_announcement_one": "1 trader ditemukan",
+      "results_announcement_other": "{{count}} trader ditemukan"
     },
     "win_rate_tag": "TK {{winRate}}",
     "mute": {
@@ -1891,7 +2138,7 @@
       "link_account": "Pilih akun untuk ditautkan ke profil Anda",
       "link_account_description": "Aktivitas dari akun ini akan muncul di profil Anda mulai hari ini.",
       "select_account": "Pilih akun",
-      "linked_account": "Linked account",
+      "linked_account": "Akun tertaut",
       "link_account_change_footnote": "Anda dapat mengubah akun yang ditautkan setiap 30 hari.",
       "share_trading_activity": "Bagikan aktivitas perdagangan",
       "share_trading_activity_description": "Orang lain dapat melihat aktivitas perdagangan Anda. Dapatkan 15% dari biaya saat seseorang menyalin langkah perdagangan Anda.",
@@ -1899,7 +2146,44 @@
       "feed_awaits_description": "Lakukan perdagangan, bagikan pandangan Anda, dan dapatkan 15% dari biaya saat seseorang mengikuti langkah Anda.",
       "hi": "Hai!",
       "lets_go": "Ayo",
-      "continue": "Lanjutkan"
+      "continue": "Lanjutkan",
+      "create_profile": "Buat profil Anda",
+      "create_profile_description": "Nama pengguna Anda menjadi cara bagi trader lain untuk menemukan dan menyalin Anda. Anda akan mendapatkan 15% dari biaya saat seseorang menyalin perdagangan Anda.",
+      "or_divider": "atau",
+      "use_x_profile": "Use your 𝕏 profile",
+      "use_x_profile_accessibility_label": "Gunakan profil X Anda",
+      "terms_footnote_before_link": "Dengan menggunakan MetaMask Social, Anda menerima dan menyetujui ",
+      "terms_footnote_link": "Ketentuan Penggunaan Tambahan MetaMask Social",
+      "terms_footnote_privacy_before_link": " serta mengonfirmasi ",
+      "terms_footnote_after_link": ".",
+      "privacy_notice_link": "Pemberitahuan Privasi MetaMask",
+      "intro_privacy_notice_before_link": "Dengan melanjutkan, Anda mengonfirmasi ",
+      "intro_privacy_notice_after_link": ".",
+      "verifying_accounts": "Memverifikasi akun Anda…",
+      "verifying_accounts_description": "Proses ini mungkin memerlukan waktu beberapa detik.",
+      "verification_failed": "Kami tidak dapat memverifikasi akun Anda",
+      "verification_error_timeout": "Proses verifikasi akun Anda memakan waktu lebih lama dari yang diperkirakan. Coba lagi.",
+      "verification_error_network": "Kami tidak dapat menghubungi MetaMask untuk memverifikasi akun Anda. Periksa koneksi Anda, lalu coba lagi.",
+      "verification_error_service": "Layanan verifikasi tidak tersedia untuk saat ini. Coba lagi nanti.",
+      "verification_error_signing": "Kami tidak dapat memastikan bahwa Anda adalah pemilik akun-akun ini. Coba lagi.",
+      "verification_error_unknown": "Terjadi kesalahan saat memverifikasi akun Anda. Coba lagi."
+    },
+    "profile_gate_sheet": {
+      "follow_title": "Follow @{{username}}",
+      "follow_title_generic": "Follow this trader",
+      "follow_description": "Create your Social profile to follow {{username}} and see their trades in your feed.",
+      "follow_description_generic": "Create your Social profile to follow traders and see their trades in your feed.",
+      "react_title": "React to @{{username}}’s post",
+      "react_title_generic": "React to this post",
+      "react_description": "Create your Social profile to react to posts and join the conversation.",
+      "copy_trade_title": "Copy @{{username}}’s trade",
+      "copy_trade_title_generic": "Copy this trade",
+      "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
+      "create_manually": "Create manually",
+      "continue_with_x": "Continue with 𝕏",
+      "continue_with_x_accessibility_label": "Continue with X"
     },
     "trading_activity_benefits": {
       "positions": "Profil Anda menampilkan semua posisi akun ini.",
@@ -2050,9 +2334,9 @@
       "select_quote_title": "Pilih kuotasi",
       "rate": "Terbaik",
       "get_new_quote": "Dapatkan kuotasi baru",
-      "available_balance": "{{amount}} available",
-      "min_post_buy": "Buy ${{amount}} to post",
-      "min_post_sell": "Sell ${{amount}} to post",
+      "available_balance": "{{amount}} tersedia",
+      "min_post_buy": "Beli ${{amount}} untuk memposting",
+      "min_post_sell": "Jual ${{amount}} untuk memposting",
       "toggle_amount_display": "Beralih antar jumlah token dan jumlah dolar",
       "receive": "Terima",
       "max": "Maks",
@@ -2324,8 +2608,8 @@
       "size_percentage_unit": "Persentase ukuran order ({{unit}})",
       "toggle_size_unit": "Ubah ukuran denominasi",
       "toggle_size_unit_hint": "Beralih dari {{unit}} ke unit ukuran lainnya",
-      "available_balance": "{{amount}} tersedia",
-      "available_balance_unavailable": "-- tersedia",
+      "available_balance": "Tersedia untuk transaksi {{amount}}",
+      "available_balance_unavailable": "Tersedia untuk diperdagangkan --",
       "est_liquidation": "Estimasi Likuidasi",
       "before_after": "{{before}} → {{after}}",
       "tpsl": "TP/SL",
@@ -2980,9 +3264,10 @@
       "minimumDeposit": "Jumlah deposit minimum adalah {{amount}} USDC",
       "tokenNotSupported": "Token {{token}} tidak didukung untuk deposit",
       "unsupportedCollateral": "Jaminan pasar ini tidak didukung",
-      "unknownError": "Terjadi kesalahan tidak dikenal",
+      "unknownError": "Terjadi kesalahan. Coba lagi.",
       "position_not_found": "Posisi tidak ditemukan",
       "order_not_found": "Order tidak ditemukan",
+      "marketNotFound": "Pasar tidak ditemukan",
       "clientNotInitialized": "Klien SDK HyperLiquid tidak diinisialisasi dengan benar",
       "exchangeClientNotAvailable": "ExchangeClient tidak tersedia setelah inisialisasi",
       "exchangeAccountNotFound": "Tambahkan dana ke akun Anda sebelum menempatkan order",
@@ -2998,7 +3283,6 @@
       "failedToEstablishAllMids": "Gagal membuat langganan allMids global",
       "failedToEstablishMarketData": "Gagal membuat langganan data pasar untuk {{symbol}}",
       "failed_to_toggle_network": "Gagal mengganti jaringan",
-      "failed_to_switch_provider": "Gagal beralih penyedia",
       "noAccountSelected": "Tidak ada akun yang dipilih",
       "unsupportedMethod": "Metode tidak didukung: {{method}}",
       "invalidAddressFormat": "Format alamat tidak valid: {{address}}",
@@ -3047,6 +3331,8 @@
         "scaleCountInvalid": "Jumlah order penskalaan tidak valid",
         "scaleSizeTooSmall": "Setiap order penskalaan berada di bawah ukuran minimum",
         "scalePreviewStale": "Scale order details changed. Review the updated preview and try again.",
+        "scaleSizeConservationFailed": "Kami tidak dapat memproses penskalaan order Anda. Coba lagi.",
+        "scaleExposureExceedsIntent": "Kami tidak dapat memproses penskalaan order Anda. Coba lagi.",
         "scaleNotionalTooSmall": "Setiap order penskalaan berada di bawah nilai tukar minimum",
         "chaseIntervalInvalid": "Interval pergeseran tidak valid",
         "chaseDurationInvalid": "Durasi pergeseran tidak valid",
@@ -3066,7 +3352,7 @@
       "marketsFailed": "Gagal mendapatkan pasar",
       "bridgeContractNotFound": "Tidak dapat memperoleh alamat kontrak bridge HyperLiquid",
       "providerNotAvailable": "Penyedia {{providerId}} tidak tersedia",
-      "providerRouteRequired": "Choose a provider for this order and try again.",
+      "providerRouteRequired": "Belum ada bursa yang dipilih. Pilih salah satu dan coba lagi.",
       "withdrawFailed": "Gagal ditarik",
       "connectionRequired": "usePerpsConnection harus digunakan dalam PerpsConnectionProvider",
       "assetMappingFailed": "Gagal membuat pemetaan aset",
@@ -3083,12 +3369,19 @@
       "priceUnavailable": "Data harga tidak tersedia. Segarkan dan coba lagi.",
       "batchCancelFailed": "Beberapa order tidak dapat dibatalkan. Coba lagi.",
       "batchCloseFailed": "Beberapa posisi tidak dapat ditutup. Coba lagi.",
+      "batchIncomplete": "Beberapa order atau posisi tidak dapat diperbarui. Coba lagi.",
+      "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
+      "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "ordersFailed": "Kami tidak dapat memuat order Anda. Coba lagi.",
+      "ordersStreamPaused": "Your orders will appear once trading is set up.",
+      "orderNoLongerOpen": "Order ini tidak lagi terbuka. Kemungkinan besar order tersebut telah dipenuhi atau dibatalkan.",
+      "liquidationPriceUnavailable": "Harga likuidasi tidak tersedia. Coba lagi.",
       "insufficientMargin": "Margin tidak cukup untuk mengeksekusi transaksi ini. Pertimbangkan untuk menambah dana atau mengurangi ukuran posisi Anda.",
       "reduceOnlyViolation": "Order ini akan meningkatkan posisi Anda. Hanya order pengurangan saja yang diperbolehkan.",
       "positionWouldFlip": "Order ini akan membalik arah posisi Anda. Tutup posisi yang ada terlebih dahulu.",
       "marginAdjustmentFailed": "Tidak dapat menyesuaikan margin. Coba lagi.",
       "tpslUpdateFailed": "Tidak dapat memperbarui take profit/stop loss. Coba lagi.",
-      "tpslLegReplaceUnsupported": "Updating only take profit or only stop loss isn’t available for this provider. Update take profit and stop loss together instead.",
+      "tpslLegReplaceUnsupported": "Memperbarui take profit atau stop loss secara terpisah tidak tersedia untuk penyedia ini. Perbarui take profit dan stop loss secara bersamaan.",
       "orderRejected": "Order ditolak. Periksa parameter Anda dan coba lagi.",
       "slippageExceeded": "Harga bergerak terlalu jauh. Coba gunakan order limit atau tingkatkan toleransi selip.",
       "priceMoved": "Harga bergerak {{priceDelta}}%, melampaui toleransi selip Anda {{maxSlippage}}%. Tinjau harga yang telah diperbarui tersebut, lalu coba lagi.",
@@ -3266,15 +3559,15 @@
       },
       "cross_liquidation_price": {
         "title": "Harga likuidasi",
-        "content": "This price moves with the P&L of your other positions."
+        "content": "Harga ini bergerak seiring dengan P&L dari posisi Anda yang lain."
       },
       "cross_no_liquidation_price": {
         "title": "Harga likuidasi",
-        "content": "This position has no liquidation price at your current account value. It can change with the P&L of your other positions."
+        "content": "Posisi ini tidak memiliki harga likuidasi pada nilai akun Anda saat ini. Nilai tersebut dapat berubah seiring dengan P&L dari posisi Anda yang lain."
       },
       "cross_liquidation_estimate_unavailable": {
         "title": "Harga likuidasi",
-        "content": "We can't estimate a liquidation price for this order. Your cross position's liquidation price depends on the P&L of your other positions."
+        "content": "Kami tidak dapat mengestimasi harga likuidasi untuk order ini. Harga likuidasi untuk posisi silang Anda bergantung pada P&L dari posisi Anda yang lain."
       },
       "liquidation_distance": {
         "title": "Jarak likuidasi",
@@ -3308,20 +3601,20 @@
         "content": "Waktu eksekusi adalah durasi berjalannya order TWAP. Ukuran total dipecah menjadi suborder yang dikirimkan secara berkala hingga waktu eksekusi order berakhir."
       },
       "account_ratio": {
-        "title": "Account ratio",
-        "content": "Represent the risk of your portfolio liquidation. When the value is greater than 95%, your portfolio may be liquidated."
+        "title": "Rasio akun",
+        "content": "Menunjukkan risiko likuidasi portofolio Anda. Jika nilainya lebih dari 95%, portofolio Anda dapat dilikuidasi."
       },
       "maintenance_margin": {
-        "title": "Maintenance margin",
-        "content": "The minimum account value to keep your cross positions open. If the account value falls below the maintenance margin requirement, the portfolio will be liquidated."
+        "title": "Margin pemeliharaan",
+        "content": "Nilai akun minimum untuk menjaga posisi cross Anda tetap terbuka. Jika nilai akun turun di bawah persyaratan margin pemeliharaan, portofolio tersebut akan dilikuidasi."
       },
       "account_leverage": {
-        "title": "Account leverage",
-        "content": "Account leverage = Total cross position value / Total collateral balance. High account leverage increases the risk of liquidation."
+        "title": "Leverage akun",
+        "content": "Leverage akun = Total nilai posisi cross / Total saldo kolateral. Leverage akun yang tinggi meningkatkan risiko likuidasi."
       },
       "cross_margin_usage": {
-        "title": "Cross margin usage",
-        "content": "The portion of the positions’ equity used to maintain open positions. You won’t be able to open new positions if this reaches 100%."
+        "title": "Penggunaan margin cross",
+        "content": "Bagian dari ekuitas posisi yang digunakan untuk mempertahankan posisi terbuka. Anda tidak akan dapat membuka posisi baru jika angka ini mencapai 100%."
       },
       "closing_fees": {
         "title": "Biaya penutupan",
@@ -3439,12 +3732,12 @@
         "days": "Hari"
       },
       "ohlc": {
-        "open": "Buka",
-        "high": "Tinggi",
-        "low": "Rendah",
-        "close": "Tutup",
+        "open": "Open",
+        "high": "High",
+        "low": "Low",
+        "close": "Close",
         "volume": "Volume",
-        "change": "Ubah"
+        "change": "Change"
       }
     },
     "cancel": "Batalkan",
@@ -3493,7 +3786,7 @@
       "recently_added": "Baru ditambahkan",
       "social_feed": "Sosial",
       "live_trades": "Perdagangan langsung",
-      "live_trades_subtitle": "Top traders latest moves",
+      "live_trades_subtitle": "Langkah-langkah terkini para trader papan atas",
       "win_rate": "Persentase kemenangan",
       "trending": "Sedang tren",
       "top_traders": "Trader top"
@@ -3502,6 +3795,9 @@
       "title": "Pelajari tentang Perp",
       "description": "Temukan cara kerja perdagangan abadi dan cara memulainya",
       "cta": "Pelajari selengkapnya"
+    },
+    "settings": {
+      "title": "Pengaturan"
     },
     "support": {
       "title": "Hubungi dukungan",
@@ -3578,8 +3874,8 @@
       "cross_title": "Silang",
       "cross_description": "Semua posisi menggunakan saldo perp Anda secara keseluruhan. Keuntungan pada satu posisi dapat menjadi pelindung bagi posisi lainnya, namun Anda berisiko kehilangan seluruh posisi jika likuidasi terjadi. Segera hadir.",
       "cross_description_available": "Semua posisi menggunakan saldo perp Anda secara keseluruhan. Keuntungan pada satu posisi dapat menjadi pelindung bagi posisi lainnya, namun Anda berisiko kehilangan seluruh posisi jika likuidasi terjadi.",
-      "locked_by_position": "Cannot switch margin mode with an open position.",
-      "locked_by_open_order": "Cannot switch margin mode with open orders."
+      "locked_by_position": "Tidak dapat mengubah mode margin saat posisi terbuka.",
+      "locked_by_open_order": "Tidak dapat mengubah mode margin saat order terbuka."
     },
     "cross_margin_confirm": {
       "title": "Konfirmasikan margin silang",
@@ -3607,10 +3903,10 @@
       "description": "Rasio margin silang adalah {{ratio}}."
     },
     "crossMarginSummary": {
-      "account_ratio": "Account ratio",
-      "maintenance_margin": "Maintenance margin",
-      "account_leverage": "Account leverage",
-      "cross_margin_usage": "Cross margin usage"
+      "account_ratio": "Rasio akun",
+      "maintenance_margin": "Margin pemeliharaan",
+      "account_leverage": "Leverage akun",
+      "cross_margin_usage": "Penggunaan margin cross"
     },
     "sort": {
       "volume": "Volume (24h)",
@@ -3636,16 +3932,15 @@
       "clear": "Hapus",
       "reset": "Reset"
     },
-    "provider_selector": {
-      "title": "Pilih Penyedia"
-    },
     "selection_sheet": {
       "save": "Simpan"
     },
     "exchange_filter": {
-      "title": "Filter by exchange",
-      "tagline_lighter": "Low fee, high leverage",
-      "tagline_hyperliquid": "High volume, low slippage"
+      "title": "Filter berdasarkan bursa",
+      "tagline_lighter": "Biaya lebih rendah, leverage lebih tinggi",
+      "tagline_hyperliquid": "Volume lebih tinggi, slip lebih rendah",
+      "trigger": "{{count}} bursa",
+      "trigger_plural": "{{count}} bursa"
     },
     "market_type": {
       "filter_by": "Filter berdasarkan"
@@ -3686,7 +3981,6 @@
     "mainnet": "Mainnet",
     "developer_options": {
       "hyperliquid_network_toggle": "Alih Jaringan Hyperliquid",
-      "provider_mode_toggle": "Mode Penyedia",
       "simulate_connection_error": "Simulasikan kesalahan koneksi"
     },
     "transactions": {
@@ -3872,10 +4166,20 @@
     "balance_bottom_sheet": {
       "close_button": "Tutup",
       "history_button": "Lihat aktivitas",
-      "available": "Tersedia"
+      "available": "Tersedia",
+      "venue_pending": "Memuat",
+      "venue_unavailable": "Couldn't load this balance"
     },
     "price_alerts": {
       "open": "Peringatan harga pembukaan"
+    },
+    "trade_on": {
+      "title": "Membuka posisi",
+      "label": "Membuka posisi",
+      "subtitle": "Pilih bursa untuk order ini. Untuk menetapkan default bagi semua order, buka pengaturan.",
+      "accessibility_label": "Berdagang di {{venue}}",
+      "max_leverage": "maks",
+      "default_tag": "Awal"
     }
   },
   "market_insights": {
@@ -3910,6 +4214,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Atur"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Dompet",
+        "network_base": "Dasar",
+        "activate": "Aktifkan",
+        "not_now": "Tidak sekarang",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Selesai",
+        "close": "Tutup",
+        "try_again": "Coba lagi"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "Saldo tersedia",
     "home_section": {
       "position_info": "{{costBasis}} pada {{outcome}} untuk memenangkan {{payout}}",
@@ -3921,6 +4253,12 @@
       "retry": "Coba lagi"
     },
     "unavailable_in_region": "Tidak tersedia di wilayah Anda",
+    "venue_unavailable": {
+      "title": "Tidak tersedia di wilayah Anda",
+      "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
+      "button": "Mengerti"
+    },
     "home_title": "Prediksi",
     "venue_selector": {
       "button_label": "Pilih pasar prediksi",
@@ -3936,24 +4274,145 @@
       "unavailable": "Pasar tidak tersedia untuk saat ini."
     },
     "home_categories": {
-      "title": "Kategori",
+      "trending": "Sedang tren",
+      "football": "Sepak bola",
+      "basketball": "Basket",
+      "finance": "Keuangan",
       "politics": "Politik",
+      "culture": "Budaya",
+      "tech": "Teknologi",
       "sports": "Olahraga"
+    },
+    "feed_screens": {
+      "titles": {
+        "sports-football-nfl": "Olahraga",
+        "sports-football-ncaa": "Olahraga",
+        "sports": "Olahraga",
+        "politics": "Politik"
+      },
+      "subtitles": {
+        "sports-football-nfl": "NFL",
+        "sports-football-ncaa": "NCAAF"
+      },
+      "tabs": {
+        "sports-football-nfl": {
+          "games": "Pertandingan",
+          "props": "Prop"
+        },
+        "sports-football-ncaa": {
+          "games": "Pertandingan",
+          "props": "Prop"
+        },
+        "sports": {
+          "nfl": "NFL",
+          "ncaaf": "NCAAF"
+        },
+        "politics": {
+          "trump": "Trump",
+          "congress": "Kongres",
+          "iran": "Iran"
+        }
+      }
     },
     "home_feed": {
       "trending": "Sedang tren",
+      "live_now": "Sedang live",
       "sports": "Olahraga",
       "games_error": "Permainan tidak dapat dimuat.",
-      "retry": "Coba lagi"
+      "retry": "Coba lagi",
+      "preview_error": "Pasar tidak dapat dimuat.",
+      "preview_empty": "Pasar tidak tersedia.",
+      "open_section": "Lihat {{title}}"
     },
     "get_started_banner": {
-      "title": "Mulai dalam beberapa langkah",
-      "body": "Verifikasi identitas Anda dan masuk ke Kalshi untuk melakukan perdagangan di pasar prediksi."
+      "get_started": {
+        "title": "Mulai dalam beberapa langkah",
+        "description": "Verifikasi identitas Anda dan masuk ke Kalshi untuk melakukan perdagangan di pasar prediksi.",
+        "action": "Mulai"
+      },
+      "need_more_info": {
+        "title": "Selesaikan verifikasi identitas Anda",
+        "description": "Lanjutkan dari bagian terakhir. Kalshi masih memerlukan beberapa detail dari Anda.",
+        "action": "Lanjutkan"
+      },
+      "step_up": {
+        "title": "Verifikasi ID untuk terus berdagang",
+        "description": "Kalshi perlu mengonfirmasi identitas Anda sebelum Anda dapat melanjutkan. Proses ini memerlukan waktu beberapa menit.",
+        "action": "Lanjutkan"
+      },
+      "verifying": {
+        "title": "Memverifikasi identitas Anda",
+        "description": "Kami sedang meninjau detail Anda. Kami akan memberi tahu Anda setelah pemeriksaan selesai."
+      },
+      "cant_verify": {
+        "title": "Kami tidak dapat memverifikasi identitas Anda",
+        "description": "Pasar prediksi saat ini tidak tersedia untuk Anda.",
+        "action": "Selengkapnya"
+      },
+      "verified": {
+        "title": "Identitas diverifikasi",
+        "description": "Semuanya sudah siap. Mulailah memprediksi apa yang akan terjadi selanjutnya."
+      }
+    },
+    "up_down": {
+      "section_title": "Kripto",
+      "card_title": "{{coin}} Naik/Turun - {{minutes}} menit",
+      "delta_above_target": "+{{amount}} di atas target",
+      "delta_below_target": "-{{amount}} di bawah target",
+      "delta_at_target": "Sesuai target",
+      "status_live_accessibility_label": "Langsung, {{time}}",
+      "status_stale_accessibility_label": "Harga tertunda, {{time}}",
+      "status_closing_accessibility_label": "Penutupan, {{time}}",
+      "status_closing_stale_accessibility_label": "Penutupan, harga tertunda, {{time}}",
+      "status_paused_accessibility_label": "Ditangguhkan, {{time}}",
+      "status_closed": "Putaran berakhir",
+      "time_left_minutes": "{{minutes}} menit tersisa",
+      "time_left_one_minute": "1 menit tersisa",
+      "time_left_under_one_minute": "kurang dari 1 menit tersisa",
+      "time_minutes": "{{minutes}} menit",
+      "time_one_minute": "1 menit",
+      "time_under_one_minute": "kurang dari 1 menit",
+      "side_up": "Naik",
+      "side_down": "Turun",
+      "chart_accessibility_label": "Harga {{price}}, {{delta}}",
+      "chart_price_accessibility_label": "Harga {{price}}",
+      "chart_loading_accessibility_label": "Memuat harga",
+      "chart_waiting": "Menunggu harga",
+      "chart_setting_target": "Menetapkan harga target...",
+      "chart_paused": "Harga langsung ditangguhkan",
+      "chart_delayed": "Harga tertunda",
+      "price_to_beat": "Harga terbaik",
+      "settlement_info_accessibility_label": "Pelajari cara pasar ini menyelesaikan transaksi",
+      "settlement_close_accessibility_label": "Tutup",
+      "settlement_title": "Cara pasar ini menyelesaikan transaksi",
+      "settlement_description": "Pasar ini menetapkan penyelesaian berdasarkan harga rata-rata {{coin}} selama {{seconds}} detik terakhir sebelum penutupan, sebagaimana dilaporkan oleh indeks {{index}}. Penyelesaian tidak didasarkan pada harga tepat pada saat penutupan.",
+      "settlement_disclaimer": "Informasi ini mungkin tidak lengkap. Kalshi menetapkan aturan pasar dan memutuskan hasil akhirnya.",
+      "live": "Langsung",
+      "opens_in": "Dibuka dalam",
+      "status_upcoming_accessibility_label": "Dibuka dalam {{time}}",
+      "current_price": "Harga saat ini",
+      "final_price": "Harga akhir",
+      "chart_target": "Target",
+      "chart_disconnected": "Ada masalah saat menghubungkan. Coba lagi nanti.",
+      "chart_stale": "Harga langsung mengalami penundaan.",
+      "awaiting_result": "Menunggu hasilnya",
+      "result_won": "{{outcome}} menang",
+      "result_disputed": "Hasil diperdebatkan",
+      "result_slow": "Proses ini memakan waktu lebih lama dari biasanya. Tarik ke bawah untuk memeriksa kembali.",
+      "next_round": "Lanjut ke putaran berikutnya"
     },
     "event": {
       "your_positions": "Posisi Anda",
       "game_lines": "Garis Permainan",
       "outcomes": "Hasil",
+      "categories": {
+        "sports": "Olahraga",
+        "politics": "Politik",
+        "financials": "Keuangan",
+        "entertainment": "Hiburan",
+        "science_and_technology": "Sains dan teknologi",
+        "crypto": "Kripto"
+      },
       "view_all_markets": "Lihat ke-{{count}} pasar",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Ditutup {{date}}",
@@ -3982,13 +4441,27 @@
         "chance_to_win": "{{percent}}% peluang menang",
         "buy": "Beli {{price}}",
         "buy_price_unavailable": "Beli, harga tidak tersedia",
+        "trading_closed": "Perdagangan ditutup",
         "holding": "Saham {{shares}} pada harga {{price}}",
-        "holding_shares": "{{shares}} saham"
+        "holding_shares": "{{shares}} saham",
+        "won": "Menang {{amount}}",
+        "lost": "Kalah {{amount}}",
+        "side_won": "{{outcome}} menang"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, beli",
       "game_quote_price_accessibility_label": "{{team}}, {{price}}",
-      "game_quote_price_unavailable_accessibility_label": "{{team}}, harga tidak tersedia"
+      "game_quote_price_unavailable_accessibility_label": "{{team}}, harga tidak tersedia",
+      "card_volume_label": "${{volume}} vol.",
+      "game_draw_label": "Undi",
+      "game_status": {
+        "scheduled": "Terjadwal",
+        "delayed": "Tertunda",
+        "suspended": "Ditangguhkan",
+        "postponed": "Tertunda",
+        "final": "Final",
+        "canceled": "Dibatalkan"
+      }
     },
     "trending": {
       "search_row_chance": "Peluang {{probability}} untuk {{outcome}}"
@@ -4014,7 +4487,7 @@
       "load_failed_retry": "Coba lagi",
       "outcome_shares": "{{outcome}} · {{shares}} saham",
       "cash_out": "Uang Tunai",
-      "add_funds": "Tambahkan Dana",
+      "add_funds": "Tambahkan dana",
       "withdraw": "Tarik",
       "empty": {
         "title": "Belum ada posisi",
@@ -4032,7 +4505,7 @@
       "positions_value": "Posisi",
       "claimable_value": "Dapat diklaim",
       "unrealized_pnl": "P&L Belum Terealisasi",
-      "summary_incomplete": "Total parsial: beberapa posisi tidak dapat dinilai untuk saat ini.",
+      "summary_incomplete": "P&L parsial: beberapa posisi tidak dapat dinilai untuk saat ini.",
       "summary_unavailable": "Nilai portofolio tidak tersedia",
       "value_unavailable": "Tanpa harga",
       "unknown_market": "Detail pasar tidak tersedia",
@@ -4045,6 +4518,9 @@
         "settled": "Diselesaikan"
       },
       "pnl_with_percent": "{{amount}} ({{percent}})",
+      "available_amount": "{{amount}} tersedia",
+      "value_accessibility": "Nilai portofolio, {{value}}",
+      "value_hidden_accessibility": "Nilai portofolio tersembunyi",
       "settlements_complete_from": "Penyelesaian telah lengkap mulai tanggal {{date}}. Data sebelum tanggal tersebut mungkin tidak tersedia."
     },
     "amount_entry": {
@@ -4052,33 +4528,27 @@
     },
     "order_preview": {
       "amount": "Jumlah USD",
-      "contracts": "Jumlah kontrak",
+      "contracts": "Jumlah saham",
       "minimum_amount": "Masukkan minimal ${{amount}}.",
-      "minimum_contracts": "Masukkan minimal 1 kontrak.",
-      "over_sell": "Anda dapat menjual hingga {{contracts}} kontrak.",
-      "held_contracts": "Anda memiliki {{contracts}} kontrak",
-      "estimated_contracts": "Estimasi kontrak",
-      "average_price": "Harga rata-rata",
-      "limit_price": "Harga limit",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
+      "over_sell": "Anda dapat menjual hingga {{contracts}} saham.",
+      "held_contracts": "Anda memiliki {{contracts}} saham",
       "proceeds": "Hasil",
       "net_proceeds": "Hasil bersih",
       "net_proceeds_line": "Hasil bersih {{amount}}",
       "max": "Maks",
-      "potential_payout": "Potensi pembayaran",
-      "potential_profit": "Potensi keuntungan",
       "fee": "Biaya",
-      "exchange_fee": "Biaya penukaran",
-      "metamask_fee": "Biaya MetaMask",
-      "total_debit": "Total debit",
       "max_cost": "Biaya maksimum (ditandatangani)",
       "proceeds_if_fully_filled": "Diproses jika telah terpenuhi seluruhnya (ditandatangani)",
-      "partial_fill_proceeds_description": "Jumlah ini mengasumsikan seluruh kontrak yang telah terpenuhi. Jika hanya sebagian kontrak yang terpenuhi, hasil yang diperoleh bisa lebih rendah. Jika tidak ada kontrak yang terpenuhi, Anda tidak akan menerima hasil apa pun dan tidak ada aset yang terjual.",
+      "partial_fill_proceeds_description": "Jumlah ini mengasumsikan seluruh saham yang dieksekusi. Jika hanya sebagian saham yang dieksekusi, hasil yang diperoleh bisa lebih kecil. Jika tidak ada saham yang dieksekusi, Anda tidak akan menerima hasil apa pun dan tidak ada saham yang terjual.",
       "to_win": "Untuk memenangkan {{amount}}",
+      "outcome_at_odds": "{{outcome}} pada {{odds}}",
       "pay_with": "Bayar melalui",
       "predictions_balance": "Saldo Prediction",
       "odds": "Peluang",
-      "contracts_row": "Kontrak",
+      "contracts_row": "Saham",
       "fees": "Biaya",
+      "prediction_order_description": "~{{count}} saham dengan harga {{price}} per lembar. Jumlah akhir dapat bervariasi tergantung ketersediaan daftar order.",
       "you_will_receive": "Anda akan menerima",
       "you_will_receive_value": "{{amount}} ({{price}} rata-rata)",
       "estimated_payout": "Estimasi pembayaran",
@@ -4091,25 +4561,19 @@
       "expired": "Kuotasi ini sudah kedaluwarsa. Segarkan untuk mendapatkan yang baru.",
       "refresh": "Segarkan",
       "retry": "Coba lagi",
-      "review": "Tinjau order",
+      "cash_out": "Cairkan",
       "buy": "Beli",
       "venue_changed": "Pasar prediksi Anda berubah. Tutup order ini untuk melanjutkan."
-    },
-    "order_approval": {
-      "title": "Tinjau order",
-      "expires_at": "Kuotasi berakhir pada {{time}}",
-      "approve": "Setujui dan kirim",
-      "edit_order": "Edit order"
     },
     "order_receipt": {
       "filled_title": "Order terpenuhi",
       "partial_title": "Order sebagian terpenuhi",
-      "partial_description": "{{filled}} dari {{quoted}} kontrak telah terpenuhi. Sisanya sebanyak {{remainder}} dibatalkan dan tidak akan dibuat.",
-      "position_context": "Kini Anda memiliki {{contracts}} kontrak {{outcome}}",
+      "partial_description": "{{filled}} dari {{quoted}} saham telah dieksekusi. Sisanya, sebanyak {{remainder}} dibatalkan dan tidak akan dibuat.",
+      "position_context": "Anda kini memiliki {{contracts}} saham {{outcome}}",
       "sell_filled_title": "Pencairan Dana selesai",
       "sell_partial_title": "Pencairan Dana sebagian terpenuhi",
-      "sell_partial_description": "{{filled}} dari {{quoted}} kontrak telah terjual. Sisanya {{remainder}} tetap berada di posisi Anda.",
-      "sold_context": "Anda menjual {{contracts}} kontrak {{outcome}}",
+      "sell_partial_description": "{{filled}} dari {{quoted}} saham telah terjual. Sisanya, sebanyak {{remainder}}, tetap berada di posisi Anda.",
+      "sold_context": "Anda menjual {{contracts}} saham {{outcome}}",
       "filled_contracts": "Terpenuhi",
       "average_fill_price": "Harga eksekusi rata-rata",
       "actual_spend": "Digunakan",
@@ -4123,6 +4587,8 @@
       "reconciling_title": "Masih mengonfirmasi order Anda",
       "reconciling_description": "Kami masih memastikan apa yang terjadi dengan order Anda. Terus periksa di sini, atau lihat hasilnya di Riwayat Anda nanti.",
       "keep_checking": "Terus periksa",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Coba lagi",
       "needs_review_title": "Kami tidak dapat mengonfirmasi order ini",
       "needs_review_description": "Hasil order tidak dapat dikonfirmasi. Periksa aktivitas Anda atau hubungi dukungan.",
@@ -4131,6 +4597,76 @@
     "order_notification": {
       "not_placed_title": "Order belum dibuat",
       "not_placed_description": "Tidak ada dana yang terpotong dari saldo Anda. Dapatkan kuotasi baru untuk mencoba lagi."
+    },
+    "step_up": {
+      "title": "Verifikasikan identitas Anda",
+      "body": "Kalshi needs to check your identity again before you continue. No funds moved."
+    },
+    "deposit": {
+      "title": "Tambahkan dana Prediction",
+      "amount": "Jumlah deposit",
+      "pay_with": "Bayar melalui",
+      "token_on_network": "{{token}} pada {{network}}",
+      "available": "{{amount}} USDC tersedia",
+      "balance_unavailable": "Saldo USDC tidak tersedia",
+      "simulated_sandbox": "Simulasi deposit (sandbox)",
+      "unavailable": "Deposit tidak tersedia saat ini.",
+      "unavailable_error": "Deposit tidak tersedia saat ini. Coba lagi nanti.",
+      "approval_timeout": "Couldn't open deposit",
+      "finish_approval": "Finish or dismiss your pending confirmation, then tap Add funds again.",
+      "base_required": "Add the Base network to your wallet, then go back and tap Add funds again.",
+      "wallet_required": "Switch to an account with an Ethereum address, then try again.",
+      "reopen_pay": "Go back and tap Add funds again to use MetaMask Pay.",
+      "retry": "Coba lagi",
+      "minimum": "Minimal $1",
+      "not_enough_usdc": "Tidak cukup USDC di {{network}}",
+      "continue": "Lanjutkan",
+      "add_funds": "Tambahkan dana",
+      "plan_mismatch": "Deposit ini tidak dapat diverifikasi, sehingga tidak ada yang dikirim. Coba lagi.",
+      "rejected": "Transfer dibatalkan. Tidak ada dana yang dipindahkan.",
+      "failed": "Terjadi kesalahan. Akun Anda tidak mendapatkan pendanaan.",
+      "transfer_mismatch": "Transfer tersebut tidak cocok dengan deposit ini. Hubungi dukungan.",
+      "processing_title": "Menambahkan dana",
+      "processing_description": "{{amount}} akan tersedia dalam waktu sekitar satu menit.",
+      "done": "Selesai",
+      "in_progress": {
+        "title": "Deposit sedang diproses",
+        "awaiting_transfer": "Deposit Anda sebesar {{amount}} sedang menunggu untuk ditransfer.",
+        "processing": "Deposit Anda sebesar {{amount}} sedang dalam proses. Dana tersebut akan segera tersedia.",
+        "under_review": "Deposit Anda sebesar {{amount}} sedang ditinjau. Referensi dukungan: {{reference}}",
+        "under_review_label": "Deposit Anda sebesar {{amount}} sedang ditinjau. Referensi dukungan:",
+        "unknown": "Proses deposit sedang berlangsung. Coba lagi nanti.",
+        "checking_availability": "Memeriksa ketersediaan deposit...",
+        "continue": "Lanjutkan",
+        "cancel": "Batalkan deposit",
+        "close": "Mengerti",
+        "cancel_failed": "Deposit ini tidak dapat dibatalkan. Coba lagi."
+      },
+      "status": {
+        "awaiting_transfer": "Deposit waiting for your transfer",
+        "processing": "Deposit processing",
+        "under_review": "Deposit under review · Ref {{reference}}",
+        "under_review_label": "Deposit under review · Ref",
+        "copy_reference": "Copy support reference",
+        "reference_copied": "Support reference copied",
+        "failed": "Deposit gagal",
+        "cancelled": "Deposit cancelled"
+      },
+      "notification": {
+        "pending_description": "Dana Anda sedang dikirim",
+        "unknown_title": "Deposit belum dikonfirmasi",
+        "unknown_description": "Lacak terlebih dahulu sebelum menambahkan lebih banyak dana"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
+      }
     },
     "withdraw": {
       "title": "Tarik",
@@ -4166,6 +4702,7 @@
         "title": "Sandbox wallet",
         "body": "This pays the sandbox wallet registered when you set up your demo account. It can't be changed here."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "Withdrawal processing",
@@ -4197,8 +4734,6 @@
         "insufficient_balance_body": "Your balance changed before this was placed. Nothing left your account.",
         "amount_below_minimum": "Amount too small",
         "amount_below_minimum_body": "The venue requires at least $1.00. Nothing left your account.",
-        "step_up_verification_required": "Verifikasi diperlukan",
-        "step_up_verification_required_body": "This withdrawal needs extra verification, which isn't available in the app yet. Nothing left your account.",
         "venue_rejected": "Withdrawal not accepted",
         "venue_rejected_body": "The venue refused this withdrawal. Nothing left your account."
       },
@@ -4254,9 +4789,7 @@
     "prediction_markets": "Pasar prediksi",
     "market_list": "Daftar pasar",
     "market": {
-      "volume": "{{value}} Vol.",
-      "draw": "Undi",
-      "footer_price_unavailable": "harga tidak tersedia"
+      "volume": "{{value}} Vol."
     },
     "market_groups": {
       "total_points": "Poin total",
@@ -4343,6 +4876,10 @@
       "claim": "Klaim"
     },
     "crypto_up_down": {
+      "market_break": {
+        "reopens_at": "Market is on a break. Live chart resumes at {{time}}.",
+        "closed": "Market is closed. Live chart resumes when trading reopens."
+      },
       "twap_info": {
         "title": "Cara pasar ini menyelesaikan transaksi",
         "accessibility_label": "Pelajari cara pasar ini menyelesaikan transaksi",
@@ -5002,6 +5539,22 @@
       "progress_a11y": "Langkah {{current}} dari {{total}}",
       "balance_loading_a11y": "Memuat saldo dompet"
     },
+    "home_funding_list": {
+      "title": "Tambahkan dana untuk memulai",
+      "subtitle_prefix": "Pindahkan ke Money untuk mendapatkan ",
+      "subtitle_apy": "APY {{percentage}}%",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Pindahkan ke Money untuk mendapatkan APY.",
+      "receive_title": "Terima kripto",
+      "receive_subtitle": "Dari dompet atau bursa lain",
+      "most_used_badge": "Paling sering digunakan",
+      "receive_badge": "Paling sering digunakan",
+      "receive_hint": "Membuka alamat penerimaan Anda",
+      "buy_title": "Beli kripto",
+      "buy_subtitle": "Dengan kartu, bank, atau metode lainnya",
+      "buy_hint": "Membuka pembelian kripto",
+      "loading_a11y": "Memuat opsi pendanaan"
+    },
     "add_funds": "Tambahkan dana",
     "next": "Berikutnya",
     "buy_asset": "Beli {{asset}}",
@@ -5360,6 +5913,146 @@
     "unknown": "Tidak dikenal",
     "stock": "Saham"
   },
+  "collectibles": {
+    "title": "Collectibles",
+    "trade_menu": {
+      "description": "Explore packs and cards"
+    },
+    "home": {
+      "empty": "No packs available",
+      "empty_description": "Check back soon or browse other packs.",
+      "opens": {
+        "one": "{{formattedCount}} dibuka",
+        "other": "{{formattedCount}} opens"
+      },
+      "opens_trending": {
+        "one": "{{formattedCount}} open, trending",
+        "other": "{{formattedCount}} opens, trending"
+      }
+    },
+    "tabs": {
+      "popular": "Populer",
+      "packs": "Packs",
+      "collection": "Koleksi",
+      "marketplace": "Marketplace"
+    },
+    "landing": {
+      "just_opened": "Just opened",
+      "epic_hunt": "Epic Hunt",
+      "greatest_hits": "Greatest hits"
+    },
+    "marketplace": {
+      "coming_soon": "Segera hadir"
+    },
+    "buy_sheet": {
+      "open_hint": "Membuka lembar pembelian untuk {{name}}",
+      "pack_count": {
+        "one": "{{count}} paket",
+        "other": "{{count}} paket"
+      },
+      "quantity": "Jumlah paket",
+      "max": "Maks",
+      "auto_buyback": "Pembelian kembali otomatis untuk Commons",
+      "skip_reveals": "Lewati bagian tampilkan",
+      "pay_with": "Bayar melalui",
+      "pay_with_balance": "{{symbol}} ({{balance}})",
+      "pay_with_hint": "Membuka pemilih token pembayaran",
+      "total": "Total",
+      "no_fees": "Tanpa biaya",
+      "open_packs": {
+        "one": "Buka {{count}} paket",
+        "other": "Buka {{count}} paket"
+      },
+      "add_funds": "Tambahkan dana",
+      "add_funds_shortfall": "Tambahkan {{amount}} untuk menyelesaikan pembelian ini.",
+      "insufficient_funds": "Dana tidak cukup",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
+      "age_disclaimer": "Anda harus berusia 18 tahun atau lebih untuk melakukan pembelian",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "price_details_title": "Detail harga",
+      "price_details_cta": "Mengerti",
+      "price_details_packs": "Paket",
+      "price_details_packs_detail": "{{count}} paket seharga {{price}} per paket",
+      "price_details_bridge_fee": "Biaya bridge",
+      "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
+      "price_details_bridge_fee_free": "Gratis"
+    },
+    "pack_detail": {
+      "stats": "Pack stats",
+      "buyback_rate": "Buyback rate",
+      "avg_card_value": "Avg. card value",
+      "top_card": "Top card",
+      "info_provided_by": "All information provided by"
+    },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Nilai pasar",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Coba lagi"
+    },
+    "sold_card": {
+      "sold": "Sold",
+      "received": "You received {{amount}} USDC",
+      "open_again": "Open again"
+    },
+    "packs": {
+      "all": "Semua",
+      "categories": "Pack categories",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "{{count}} paket",
+        "other": "{{count}} paket"
+      },
+      "all_prices": "All prices",
+      "lowest_price": "Lowest price",
+      "filter_sort": "{{filter}} · {{sort}}",
+      "filter": "Filter packs",
+      "sort": "Sort packs",
+      "open_price": "Open · {{price}}",
+      "open_pack_price": "Open {{name}}, {{price}}",
+      "tile_label": "{{name}}, {{opens}}",
+      "empty": "No packs available right now"
+    },
+    "carousel": {
+      "powered_by": "Didukung oleh",
+      "provider": "Collector Crypt"
+    },
+    "epic_hunt": {
+      "info": "Tentang Epic Hunt",
+      "pulls_line": {
+        "one": "Epic {{odds}} · {{formattedCount}} penarikan sejak Epic terakhir",
+        "other": "Epic {{odds}} · {{formattedCount}} penarikan sejak Epic terakhir"
+      },
+      "gauge_label": "{{value}} penarikan dibandingkan dengan rata-rata per Epic",
+      "how_it_works": "Cara kerjanya",
+      "info_ranking": "Paket diberi peringkat berdasarkan jumlah pembukaan sejak Epic terakhir, dibandingkan dengan peluang mendapatkan Epic. Angka tersebut menunjukkan seberapa jauh jumlah pembukaan paket saat ini berada di atas atau di bawah rata-rata sejak Epic terakhir.",
+      "info_independent": "Setiap paket yang dibuka memiliki peluang yang sama. Hasil sebelumnya tidak mengubah peluang Anda.",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "Mengerti"
+    }
+  },
   "collectible": {
     "collectible_address": "Alamat",
     "collectible_type": "Jenis",
@@ -5462,19 +6155,6 @@
     "accounts": "akun",
     "show_accounts": "Tampilkan",
     "hide_accounts": "Sembunyikan",
-    "labels": {
-      "bitcoin_testnet_account_name": "Akun Testnet Bitcoin",
-      "bitcoin_account_name": "Akun Bitcoin",
-      "bitcoin_signet_account_name": "Akun Signet Bitcoin",
-      "bitcoin_regtest_account_name": "Akun Regtest Bitcoin",
-      "solana_devnet_account_name": "Akun Devnet Solana",
-      "solana_testnet_account_name": "Akun Testnet Solana",
-      "solana_account_name": "Akun Solana",
-      "tron_account_name": "Akun Tron",
-      "tron_nile_account_name": "Akun Tron Nile",
-      "tron_shasta_account_name": "Akun Tron Shasta",
-      "stellar_account_name": "Akun Stellar"
-    },
     "error_messages": {
       "failed_to_create_account": "Gagal membuat akun {{clientType}}"
     },
@@ -5692,6 +6372,8 @@
     "allow_notifications": "Izinkan notifikasi",
     "enable_push_notifications": "Aktifkan notifikasi push",
     "allow_notifications_desc": "Pilih notifikasi yang ingin Anda terima dan bagaimana caranya.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Buka Pengaturan",
     "notifications_opts": {
       "preferences_title": "Preferensi",
       "push_recommended": "Push",
@@ -6107,6 +6789,15 @@
         "description": "Menghapus sesi autentikasi yang tersimpan. Gunakan ini setelah mengubah pengaturan MM_API_ENV — jika tidak, JWT yang dibuat di lingkungan produksi akan terus diberikan kepada pelanggan API pengembangan hingga kedaluwarsa. MM_API_ENV saat ini: {{env}}.",
         "clear_auth_session_button": "Hapus sesi autentikasi yang dipertahankan"
       },
+      "profile_metrics": {
+        "title": "Metrik profil",
+        "description": "Sinkronkan akun yang tertunda dan coba kembali untuk bukti kepemilikan yang belum ada. Pemeriksaan persetujuan dan pembukaan kunci tetap berlaku. Hasil yang telah selesai tidak menjamin verifikasi di sisi backend.",
+        "status": "Status pengontrol: {{status}}",
+        "sync_now": "Sinkronkan sekarang",
+        "pending": "Menyinkronkan metrik profil",
+        "finished": "Upaya sinkronisasi metrik profil telah selesai",
+        "error": "Tindakan sinkronisasi gagal secara tidak terduga. Periksa pengaturan pengontrol dan coba lagi."
+      },
       "notifications": {
         "title": "Notifikasi",
         "description": "Reset flag pra-prompt notifikasi push untuk memicu kembali sheet pada peluncuran yang memenuhi syarat berikutnya.",
@@ -6114,11 +6805,16 @@
       },
       "social_leaderboard": {
         "title": "Papan Peringkat Sosial",
-        "description": "Reset orientasi Papan Peringkat Sosial sehingga dapat menampilkan lagi waktu berikutnya fitur dibuka.",
-        "onboarding_seen": "Orientasi dilihat: {{seen}}",
-        "reset_onboarding": "Reset orientasi",
         "terms_accepted": "Ketentuan Penggunaan Sosial telah disetujui: {{accepted}}",
         "reset_terms": "Reset Ketentuan Penggunaan Sosial"
+      },
+      "watch_only": {
+        "title": "Watch-only account",
+        "description": "Add any EVM address as a watch-only account to see the app as that account. It cannot sign or send.",
+        "address_placeholder": "0x... address to watch",
+        "add_button": "Add watch-only account",
+        "added": "Added {{name}}",
+        "add_error": "Could not add this address: {{message}}"
       },
       "new_wallet": {
         "title": "Dompet baru",
@@ -6185,17 +6881,17 @@
       "scan_qr_code_desc": "Pindai ini dengan aplikasi MetaMask di perangkat yang ingin ditambahkan.",
       "enter_verification_code": "Masukkan kode verifikasi",
       "enter_verification_code_desc": "Demi keamanan, masukkan kode yang ditampilkan di aplikasi MetaMask pada perangkat Anda.",
-      "add_device_to_wallet": "Tambahkan perangkat ini ke dompet",
+      "add_device_to_wallet": "Impor dari ekstensi MetaMask",
       "points": {
-        "one_title": "Buka MetaMask",
-        "one_description": "Pada perangkat yang lain.",
-        "two_title": "Tambahkan perangkat",
-        "two_description_prefix": "Buka",
-        "two_description_path": "Pengaturan > Tambahkan perangkat",
+        "one_title": "Buka ekstensi MetaMask",
+        "one_description": "Di komputer Anda, buka dompet Anda yang sudah tidak terkunci.",
+        "two_title": "Buka ekstensi di komputer Anda",
+        "two_description_prefix": "Di ekstensi MetaMask, buka",
+        "two_description_path": "Pengaturan > Tambahkan ke perangkat seluler.",
         "three_title": "Pindai kode QR",
         "three_description": "Arahkan kamera perangkat ini ke kode.",
-        "four_title": "Masukkan kode keamanan",
-        "four_description": "Ketik pada perangkat lain untuk mengonfirmasi"
+        "four_title": "Masukkan kode verifikasi",
+        "four_description": "Ketik di ekstensi Anda untuk mengonfirmasi."
       },
       "scan_qr_code_button": "Pindai kode QR",
       "scanner": {
@@ -6213,19 +6909,38 @@
         "open_settings": "Buka Pengaturan"
       },
       "enter_code_on_extension": "Masukkan kode pada ekstensi",
-      "enter_code_on_extension_desc": "Demi keamanan, masukkan kode verifikasi di bawah ini pada ekstensi MetaMask.",
+      "enter_code_on_extension_desc": "Enter this code in the MetaMask extension. Never share it with anyone.",
       "done": "Selesai",
-      "waiting_for_extension": "Menunggu ekstensi...",
-      "waiting_for_extension_description": "Selesaikan pemilihan akun di komputer Anda untuk melanjutkan.",
+      "waiting_for_extension": "Menunggu ekstensi",
+      "waiting_for_extension_description": "Selesaikan pemilihan akun di komputer Anda. Jangan kembali atau menutup MetaMask sampai akun-akun Anda selesai diimpor.",
       "extension_cancelled_title": "Impor dibatalkan",
-      "extension_cancelled_description": "Impor akun dibatalkan/gagal. Coba lagi.",
+      "extension_cancelled_description": "Impor akun dibatalkan. Coba lagi.",
       "extension_cancelled_button": "Coba lagi",
-      "already_synced_title": "Akun sudah disinkronkan",
-      "already_synced_description": "Akun ini sudah disinkronkan ke perangkat ini.",
+      "already_synced_title": "Akun sudah diimpor",
+      "already_synced_description": "Akun ini sudah diimpor ke perangkat ini.",
       "already_synced_button": "Tutup",
       "import_failed_title": "Tidak dapat menambahkan akun",
       "import_failed_description": "Terjadi kesalahan saat menambahkan akun dari ekstensi Anda. Coba lagi.",
-      "import_failed_button": "Tutup"
+      "import_failed_button": "Tutup",
+      "verification_code_expires_in": "Berakhir dalam {{time}}",
+      "verification_code_expired": "Kode kedaluwarsa. Mulai lagi dengan kode QR baru.",
+      "import_summary": {
+        "one_account_title": "1 akun diimpor",
+        "accounts_title": "{{count}} akun diimpor",
+        "one_wallet_description": "Dompet Anda kini ada di perangkat ini. Selanjutnya, buat kata sandi untuk menjaganya tetap aman.",
+        "wallets_description": "{{count}} dompet Anda kini ada di perangkat ini. Selanjutnya, buat kata sandi untuk menjaganya tetap aman.",
+        "wallet_fallback": "Dompet {{count}}",
+        "wallet_one_account": "{{name}} (1 akun)",
+        "wallet_accounts": "{{name}} ({{count}} akun)",
+        "account_fallback": "Akun {{count}}",
+        "create_password": "Buat kata sandi",
+        "discard_title": "Hapus akun-akun ini",
+        "discard_description": "Akun-akun ini akan dihapus dari perangkat ini. Untuk mengimpornya kembali, mulailah dari awal melalui ekstensi Anda.",
+        "discard_action": "Hapus",
+        "discard_cancel": "Batal"
+      },
+      "connection_lost_title": "Koneksi terputus",
+      "connection_lost_description": "Koneksi ke ekstensi Anda terputus. Buka MetaMask di komputer Anda, lalu coba lagi."
     }
   },
   "aes_crypto_test_form": {
@@ -6268,6 +6983,7 @@
     "disconnect_all_accounts_desc": "Jika Anda memutuskan koneksi semua akun dari {{dapp}}, Anda harus memberikan izin untuk menghubungkannya kembali.",
     "disconnect_account_desc": "Jika Anda memutuskan koneksi {{account}} dari {{dapp}}, Anda harus memberikan izin untuk menghubungkannya kembali.",
     "disconnect_confirm": "Memutus koneksi",
+    "disconnect_failed": "Tidak dapat memutuskan koneksi. Coba lagi.",
     "cancel": "Batal"
   },
   "sdk_return_to_app_toast": {
@@ -6320,7 +7036,7 @@
     ],
     "private_key_explanation": "Simpan di tempat yang aman dan rahasia.",
     "private_key_warning": "Ini merupakan kunci pribadi untuk akun yang dipilih saat ini: {{accountName}}. Jangan pernah mengungkapkan kunci ini. Siapa pun yang memiliki kunci pribadi Anda dapat mengontrol akun Anda sepenuhnya, termasuk mentransfer semua dana Anda.",
-    "seed_phrase_warning_explanation": "Pastikan tidak ada orang yang melihat layar Anda. Dukungan MetaMask tidak akan pernah meminta hal ini.",
+    "seed_phrase_warning_explanation": "Pastikan tidak ada yang melihat layar Anda. Dukungan MetaMask tidak akan pernah meminta hal ini. Tidak ada situs web yang memerlukan Frasa Pemulihan Rahasia Anda untuk masuk.",
     "private_key_warning_explanation": "Jangan pernah mengungkapkan kunci ini. Siapa pun yang memiliki kunci pribadi Anda dapat mengontrol akun Anda sepenuhnya, termasuk mentransfer semua dana Anda.",
     "reveal_srp_description": "Frasa Pemulihan Rahasia memberikan akses penuh ke dompet Anda. Jangan membagikannya kepada siapa pun.",
     "reveal_credential_modal": [
@@ -6540,6 +7256,9 @@
       "all": "Semua"
     },
     "ma_picker_title": "Moving average",
+    "fills_toggle": "Eksekusi",
+    "fill_buy_label": "M",
+    "fill_sell_label": "D",
     "done": "Selesai",
     "no_chart_data": {
       "title": "Tidak ada data grafik",
@@ -7161,7 +7880,6 @@
     "gas_education_3": "MetaMask tidak mengambil keuntungan dari biaya gas.",
     "gas_education_4": "Biaya gas berfluktuasi berdasarkan lalu lintas jaringan dan kompleksitas transaksi.",
     "gas_education_learn_more": "Pelajari selengkapnya seputar biaya gas",
-    "confusable_title": "Periksa alamat penerima",
     "confusable_msg": "Kami telah mendeteksi karakter yang membingungkan dalam nama ENS. Periksa nama ENS untuk menghindari potensi penipuan.",
     "similar_to": "serupa dengan",
     "contains_zero_width": "berisi karakter non-cetak",
@@ -7179,8 +7897,7 @@
     "hex_data_copied": "Data hex disalin ke papan klip",
     "invalid_recipient": "Penerima tidak valid",
     "invalid_recipient_description": "Periksa alamatnya dan pastikan sudah valid",
-    "swap_tokens": "Tukar token",
-    "fromWithColon": "Dari:"
+    "swap_tokens": "Tukar token"
   },
   "custom_gas": {
     "total": "Total",
@@ -7427,7 +8144,7 @@
     "tx_details_free": "Gratis",
     "tx_details_not_available": "Tidak tersedia",
     "smart_contract_interaction": "Interaksi kontrak",
-    "money_account_deposit": "Deposit ke Money account",
+    "money_account_deposit": "Transfer to Money account",
     "money_account_withdraw": "Transfer dari Money account",
     "swaps_transaction": "Transaksi swap",
     "bridge_transaction": "Bridge",
@@ -7458,8 +8175,6 @@
     "hash_copied_to_clipboard": "Hash transaksi disalin ke papan klip",
     "address_copied_to_clipboard": "Alamat disalin ke papan klip",
     "transaction_error": "Galat pada transaksi",
-    "address_to_placeholder": "Pencarian, alamat publik (0x), atau ENS",
-    "address_from_balance": "Saldo:",
     "status": "Status",
     "date": "Tanggal",
     "nonce": "Nonce",
@@ -7479,6 +8194,8 @@
     "network_fee_tooltip": "Jumlah yang dibayarkan untuk memproses transaksi di jaringan.",
     "confirm_gas_fee_token_tooltip": "Ini dibayarkan ke jaringan untuk memproses transaksi Anda. Termasuk biaya MetaMask sebesar {{metamaskFeeFiat}} untuk token non-ETH atau ETH yang telah didanai sebelumnya.",
     "paid_by_metamask": "Dibayar oleh MetaMask",
+    "paid_by_sponsor": "Dibayar oleh {{sponsor}}",
+    "network_fee_info_content_sponsored_by": "This network fee is paid by {{sponsor}}, so you can transact without {{nativeToken}} in your account.",
     "confirm_gas_fee_token_metamask_fee": "Termasuk biaya {{metamaskFeeFiat}}",
     "smart_account_upgrade": "Beralih ke akun cerdas",
     "smart_account_downgrade": "Beralih ke akun standar",
@@ -7540,11 +8257,8 @@
     "delete_contact": "Hapus kontak",
     "delete": "Hapus",
     "cancel": "Batal",
-    "add_to_address_book": "Tambahkan ke buku alamat",
-    "enter_an_alias": "Masukkan alias",
     "add_this_address": "Tambahkan alamat ini ke buku alamat Anda",
     "next": "Selanjutnya",
-    "enter_an_alias_placeholder": "mis., Vitalik B.",
     "add_contact_title": "Tambahkan kontak",
     "add_contact": "Tambahkan kontak",
     "edit_contact_title": "Edit kontak",
@@ -7694,6 +8408,10 @@
     "learn_more": "Selengkapnya",
     "read_more": "Baca selengkapnya"
   },
+  "watch_only": {
+    "blocked_title": "Watch-only account",
+    "blocked_message": "This account can't sign. Switch to an account you own to continue."
+  },
   "watch_asset_request": {
     "title": "Tambahkan token yang disarankan",
     "cancel": "Batal",
@@ -7776,6 +8494,7 @@
     "example": "mis.\n3a1076bf45ab87712ad64ccb3b10217737f7faacbf2872e88fdd9a537d8fe266",
     "error_title": "Terjadi kesalahan",
     "error_message": "Kami tidak dapat mengimpor kunci pribadi tersebut. Pastikan Anda memasukkannya dengan benar.",
+    "error_duplicate_account": "This account is already in your wallet.",
     "error_empty_message": "Masukkan kunci pribadi Anda.",
     "or_scan_a_qr_code": "atau pindai kode QR"
   },
@@ -8167,6 +8886,28 @@
       "cta": "Aktifkan"
     },
     "push_onboarding": {
+      "onboarding": {
+        "title": "Get instant updates",
+        "setup_error": "We couldn’t turn on notifications. Try again or skip for now.",
+        "body": "Get notifications about your transactions, prediction results, important news, and more based on how you use MetaMask.",
+        "enable": "Aktifkan notifikasi",
+        "skip": "Lewati untuk saat ini",
+        "preview_price": {
+          "time": "Sekarang",
+          "title": "ETH naik 4,2% hari ini",
+          "message": "Now at $2,334.23, above your price alert"
+        },
+        "preview_transaction": {
+          "time": "2m ago",
+          "title": "Transaksi dikirim",
+          "message": "Swapping 0.01 ETH to USDT"
+        },
+        "preview_prediction": {
+          "time": "14m ago",
+          "title": "🎉 You won your prediction",
+          "message": "$52.23 paid out for Team A vs Team B"
+        }
+      },
       "new_user": {
         "title": "Jangan pernah melewatkan apa pun",
         "body": "Dapatkan peringatan waktu nyata seputar pergerakan harga, konfirmasi perdagangan, aktivitas portofolio, dan reward berdasarkan cara Anda menggunakan MetaMask.",
@@ -8460,6 +9201,7 @@
     "encountered_error": "Terjadi kesalahan",
     "no_quotes_error": "Terjadi masalah saat mengambil kuotasi dari {{provider}}. Coba jumlah yang berbeda atau ganti penyedia.",
     "min_purchase_limit": "Pembelian minimum adalah {{amount}}",
+    "min_deposit_limit": "Deposit minimum adalah {{amount}}",
     "max_purchase_limit": "Pembelian maksimum adalah {{amount}}",
     "change_provider_button": "Ubah penyedia"
   },
@@ -8574,6 +9316,7 @@
     "maximum": "Deposit maksimum adalah",
     "insufficient_balance": "Jumlah ini lebih tinggi dari saldo Anda",
     "insufficient_native_balance": "{{currency}} tidak cukup untuk menutup biaya jaringan.",
+    "network_fee_unavailable": "Kami tidak dapat memperkirakan biaya jaringan. Anda akan meninjaunya sebelum mengirim.",
     "enter_larger_amount": "Masukkan jumlah yang lebih besar untuk melanjutkan",
     "enter_smaller_amount": "Masukkan jumlah yang lebih kecil untuk melanjutkan",
     "enter_lower_gas_fees": "Masukkan jumlah yang lebih rendah untuk membayar biaya jaringan",
@@ -8684,6 +9427,10 @@
       "insufficient_tron_resources": "Akun ini memerlukan lebih banyak TRX atau sumber daya jaringan untuk menyelesaikan transaksi.",
       "tron_validation_failed": "Kami tidak dapat memverifikasi transfer ini. Coba lagi.",
       "retry_validation": "Coba lagi"
+    },
+    "snap_validation": {
+      "validation_unavailable": "Jumlah ini tidak dapat diverifikasi. Coba lagi.",
+      "insufficient_funds_max": "Dana tidak cukup. Anda dapat mengirim hingga {{amount}} {{symbol}}."
     },
     "notifications": {
       "purchase_failed_title": "Pembelian {{currency}} gagal. Cobalah beberapa saat lagi.",
@@ -8933,6 +9680,8 @@
   "deeplink": {
     "invalid": "Pranala tidak valid",
     "not_supported": "Tidak mendukung pranala",
+    "site_not_connected_title": "Situs tidak terhubung",
+    "site_not_connected_description": "Hubungkan akun Anda ke situs ini sebelum situs tersebut dapat meminta transaksi.",
     "solana_pay_transaction_request_not_supported": "QR Solana Pay ini menggunakan permintaan transaksi, yang belum didukung.",
     "solana_pay_reference_not_supported": "QR Solana Pay ini menyertakan referensi pembayaran, yang belum didukung.",
     "solana_pay_memo_not_supported": "QR Solana Pay ini menyertakan memo, yang belum didukung.",
@@ -8971,19 +9720,7 @@
     "contact_support": "Hubungi dukungan"
   },
   "whats_new": {
-    "title": "Yang baru",
-    "remove_gns_new_ui_update": {
-      "title": "Pembaruan UI baru",
-      "introduction": "Kami telah membuat pembaruan untuk meningkatkan pengalaman menggunakan aplikasi.",
-      "descriptions": {
-        "description_1": "Menu tarik-turun jaringan dipindahkan ke aset Anda",
-        "description_2": "Swap dan Bridge dalam satu alur sederhana",
-        "description_3": "Pengalaman pengiriman yang lebih efisien",
-        "description_4": "Tampilan akun baru"
-      },
-      "more_information": "Kini Anda dapat fokus pada token dan aktivitas, bukan jaringan di belakangnya.",
-      "got_it": "Mengerti"
-    }
+    "title": "Yang baru"
   },
   "invalid_network": {
     "title": "ID chain untuk jaringan khusus\n {{network}}\n harus dimasukkan kembali.",
@@ -9050,7 +9787,7 @@
       "title": "Atur verifikasi 2 langkah",
       "description": "Kami akan menyiapkan beberapa cara untuk memastikan bahwa itu memang Anda. Jika Anda kehilangan akses ke salah satu metode, Anda dapat menggunakan metode lainnya.",
       "passkey_description": "Konfirmasikan melalui perangkat atau pengelola kata sandi Anda",
-      "passkey_done": "Disimpan ke perangkat ini",
+      "passkey_done": "Disimpan ke pengelola kata sandi Anda.",
       "email_description": "Dapatkan kode 6 digit yang dikirim ke kotak masuk Anda",
       "totp_description": "Dapatkan kode 6 digit dari aplikasi seperti Google Authenticator",
       "totp_done": "Atur di aplikasi autentikator Anda",
@@ -9061,7 +9798,8 @@
       "passkey": "Verifikasi dengan Kode sandi",
       "email_otp": "Dapatkan kode verifikasi",
       "totp": "Gunakan aplikasi autentikator",
-      "or": "atau"
+      "or": "atau",
+      "passkey_failed": "Tidak dapat menggunakan kode sandi Anda. Coba lagi atau gunakan metode lain."
     },
     "email_entry": {
       "title": "Verifikasi email Anda",
@@ -9069,6 +9807,17 @@
       "placeholder": "Alamat email",
       "invalid": "Masukkan alamat email yang valid.",
       "continue": "Lanjutkan"
+    },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Masukkan nomor telepon yang valid.",
+      "continue": "Lanjutkan",
+      "country_label": "Kode negara",
+      "country_picker_title": "Pilih negara telepon",
+      "country_search_placeholder": "Cari berdasarkan negara",
+      "country_no_results": "No countries found for “{{searchString}}”."
     },
     "otp": {
       "title": "Masukkan kode verifikasi Anda",
@@ -9143,6 +9892,7 @@
       "notice": "Metode-metode ini memberikan perlindungan tambahan untuk transaksi Money account. Metode tersebut tidak dapat memulihkan dompet Anda.",
       "notice_social_login": "These methods add protection to Money account transactions and to recovering your wallet.",
       "add": "Tambah",
+      "on": "Aktif",
       "passkeys": "Kode sandi",
       "passkey_count": {
         "one": "{{count}} kode sandi",
@@ -9160,7 +9910,7 @@
       "used_for_money": "Memverifikasi transaksi Money",
       "used_for_wallet_recovery": "Pemulihan dompet",
       "remove_passkey": "Hapus kode sandi",
-      "remove_passkey_description": "Kode sandi ini akan dihapus dari semua perangkat Anda. Pastikan Anda memiliki cara lain untuk masuk sebelum menghapusnya.",
+      "remove_passkey_description": "Anda tidak akan bisa menggunakan kode sandi ini di MetaMask. Untuk menghapusnya sepenuhnya, hapus sandi tersebut dari pengelola kata sandi Anda.",
       "remove_email": "Hapus email",
       "remove_email_description": "Anda tidak akan bisa lagi masuk atau memverifikasi transaksi dengan menerima kode melalui email.",
       "remove_totp": "Hapus aplikasi autentikator",
@@ -9172,7 +9922,6 @@
       "last_email_description": "Email ini merupakan satu-satunya metode keamanan untuk akun ini. Tambahkan metode kedua sebelum menghapusnya.",
       "last_totp_title": "Aplikasi autentikator tidak dapat dihapus",
       "last_totp_description": "Aplikasi autentikator ini merupakan satu-satunya metode keamanan untuk akun ini. Tambahkan metode kedua sebelum menghapusnya.",
-      "only_passkeys_description": "Kode sandi hanya dapat dihapus setelah diverifikasi menggunakan metode lain. Tambahkan email atau aplikasi autentikator terlebih dahulu.",
       "got_it": "Mengerti",
       "passkey_added": "Kode sandi ditambahkan",
       "passkey_removed": "Kode sandi dihapus",
@@ -9294,28 +10043,13 @@
     "nickname": "nama panggilan"
   },
   "network_information": {
-    "things_to_keep_in_mind": "Hal-hal yang perlu diingat",
     "testnet_network": "testnet {{type}}",
-    "first_description": "Token asli di jaringan ini adalah {{ticker}}. Ini merupakan token yang digunakan untuk biaya jaringan.",
-    "second_description": "Jika Anda mencoba mengirim aset secara langsung dari satu jaringan ke jaringan lain, ini dapat mengakibatkan aset Anda hilang secara permanen. Pastikan untuk menggunakan bridge.",
-    "third_description": "Token Anda mungkin tidak secara otomatis muncul di dompet Anda.",
-    "private_network": "Jaringan ini tidak dikenal dan bisa menggunakan token khusus untuk biaya jaringan.",
     "unknown_network": "Jaringan tidak dikenal",
-    "switched_network": "Anda telah beralih ke",
-    "learn_more": "Pelajari selengkapnya",
     "add_token": "Klik di sini untuk menambahkan token secara manual",
-    "add_token_manually": "Tambahkan secara manual.",
     "got_it": "Mengerti",
     "error_title": "Terjadi kesalahan",
     "error_message": "Terjadi kesalahan saat memuat informasi jaringan. Coba lagi nanti.",
-    "private_network_third_description": "Masukkan nama untuk jaringan ini agar mudah dikenali.",
-    "learn_more_url": "https://support.metamask.io/networks-and-sidechains/managing-networks/user-guide-custom-networks-and-sidechains/",
-    "enable_token_detection": "Aktifkan deteksi token otomatis",
-    "token_detection_mainnet_title": "Deteksi token diaktifkan sehingga token-token akan muncul di dompet Anda secara otomatis.",
-    "token_detection_mainnet_link": "Anda juga dapat menambahkan token secara manual.",
-    "or": "atau",
-    "non_evm_first_description": "Aset asli di jaringan ini adalah {{ticker}}. Aset ini digunakan untuk biaya transaksi.",
-    "non_evm_second_description": "Anda akan kehilangan aset milik Anda jika mencoba mengirimnya dari atau ke jaringan lain."
+    "private_network_third_description": "Masukkan nama untuk jaringan ini agar mudah dikenali."
   },
   "download_files": {
     "error": "Gagal mengunduh lampiran.",
@@ -9858,15 +10592,15 @@
     "your_balance": "Saldo Anda",
     "apy_label": "APY {{percentage}}%",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Upgrading to Premium APY",
     "apy_downgrading_pill": "Moving to standard APY",
-    "apy_info_label": "Informasi APY",
     "balance_unavailable": "Saldo tidak tersedia",
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "Saat ini kami tidak dapat menampilkan saldo Anda. Dana Anda aman—cobalah sebentar lagi.",
     "balance_retry": "Coba lagi",
     "balance_no_account": "Money Account tidak ditemukan",
+    "balance_hide_hint": "Hides your balance",
+    "balance_show_hint": "Shows your balance",
     "onboarding": {
       "step_1": {
         "title": "Dapatkan hingga {{apy}}% APY",
@@ -9886,6 +10620,7 @@
           "title": "Hubungkan Kartu MetaMask",
           "description": "Gunakan saldo Anda selagi masih menghasilkan, di mana pun Mastercard diterima.",
           "cta_primary": "Tautkan kartu",
+          "cta_log_in": "Masuk",
           "cta_secondary": "Lewati"
         }
       }
@@ -9897,15 +10632,15 @@
       "body_suffix": "- dilengkapi dengan fitur untuk melakukan perdagangan, pengiriman, dan penggunaan.",
       "body_no_apy": "MetaMask Money merupakan akun stablecoin yang dilengkapi dengan fitur untuk melakukan perdagangan, pengiriman, dan penggunaan.",
       "benefit_convert_title": "Dikonversi ke MetaMask USD, 1:1",
-      "benefit_convert_body": "Dana yang Anda tambahkan dikonversi dengan rasio 1:1 ke MetaMask USD, tanpa biaya apa pun.",
+      "benefit_convert_body": "Funds you add convert 1:1 to MetaMask USD, a dollar-backed stablecoin.",
       "benefit_earn_title": "Dapatkan secara otomatis",
       "benefit_earn_body": "Keuntungan masuk ke saldo Anda secara real-time, tanpa klaim apa pun.",
       "benefit_trade_title": "Berdagang dari saldo yang sama",
       "benefit_trade_body": "Danai swap, perp, dan prediksi langsung dari saldo Money Anda.",
-      "benefit_withdraw_title": "Tarik setiap saat",
-      "benefit_withdraw_body": "Tidak ada penguncian, periode pemberitahuan, ataupun penalti. Uang Anda sepenuhnya milik Anda dan dapat ditarik setiap saat.",
+      "benefit_withdraw_title": "Tidak ada penguncian",
+      "benefit_withdraw_body": "There are no notice periods or penalties to swap or send your funds.",
       "benefit_send_title": "Kirim atau gunakan di mana pun",
-      "benefit_send_body": "Kirim ke dompet atau bank mana pun, atau gunakan dengan Kartu MetaMask.",
+      "benefit_send_body": "Send to any wallet or bank, or spend globally with MetaMask Card.",
       "cta": "Mulai menghasilkan",
       "close": "Tutup"
     },
@@ -9944,7 +10679,7 @@
       }
     },
     "first_time_deposit": {
-      "title": "Deposit pertama, selesai",
+      "title": "Anda sudah siap",
       "content": "Ada di Money Account milik Anda —\ndan sudah menghasilkan keuntungan.",
       "button_text": "Selesai"
     },
@@ -9966,8 +10701,10 @@
     },
     "action": {
       "add": "Tambah",
+      "move": "Move",
       "card": "Kartu",
-      "details": "Detail"
+      "details": "Detail",
+      "details_new_badge": "Baru"
     },
     "token_list_cta": {
       "get_apy": "Raih {{apy}}% APY"
@@ -9987,6 +10724,81 @@
     },
     "earnings": {
       "title": "Pendapatan",
+      "tab_earnings": "Pendapatan",
+      "tab_apy": "APY",
+      "tab_allocation": "Alokasi",
+      "range_1w": "1M",
+      "range_1m": "1B",
+      "range_3m": "3B",
+      "range_6m": "6B",
+      "range_1y": "Semua",
+      "total_earned": "Total earned",
+      "last_30_days": "Last 30 days",
+      "lifetime": "Seumur Hidup",
+      "projected_in_1_year": "Projected in 1 year",
+      "projection_disclaimer": "Based on current balance and APY",
+      "payouts_disclaimer": "Interest payouts are accrued daily and paid in MetaMask USD",
+      "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
+      "chart_bucket_unavailable_accessibility_label": "{{date}}, unavailable",
+      "add_funds": "Tambahkan dana",
+      "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
+      "vault_composition": "Brankas MetaMask Money",
+      "vault_composition_position_one": "{{count}} posisi",
+      "vault_composition_positions_other": "{{count}} posisi",
+      "cash_reserve": "Cadangan uang tunai",
+      "markets": "Pasar",
+      "allocation": "Alokasi",
+      "apy": "APY",
+      "unavailable": "Tidak tersedia",
+      "apy_average_title": "APY rata-rata",
+      "apy_period_7d": "7 hari",
+      "apy_period_30d": "30 hari",
+      "apy_period_90d": "90 hari",
+      "apy_period_180d": "180 hari",
+      "apy_average_disclaimer": "Tingkat imbal hasil variabel, dibayarkan dalam MetaMask USD. Tingkat imbal hasil di masa lalu tidak menjamin imbal hasil di masa depan.",
+      "apy_current": "APY saat ini",
+      "apy_past": "APY sebelumnya",
+      "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
+      "apy_axis_label": "{{percentage}}%",
+      "apy_point_accessibility": "{{percentage}}% APY pada {{date}}",
+      "apy_current_accessibility": "APY saat ini, {{percentage}}% APY",
+      "apy_chart_accessibility": "Grafik riwayat APY",
+      "apy_range_selector_accessibility": "Rentang riwayat APY",
+      "apy_empty": "Tidak ada data APY yang tersedia untuk periode ini.",
+      "apy_error": "Kami tidak dapat memuat data APY. Coba lagi.",
+      "apy_retry": "Coba lagi",
+      "monad": "Monad",
+      "chart_empty": "Data alokasi belum tersedia.",
+      "chart_invalid": "Kami tidak dapat menampilkan data alokasi. Coba lagi nanti.",
+      "allocation_loading": "Memuat data alokasi",
+      "allocation_error": "Kami tidak dapat memuat data alokasi. Coba lagi.",
+      "allocation_retry": "Coba lagi",
+      "allocation_empty": "Data alokasi belum tersedia.",
+      "allocation_degraded": "Data alokasi mungkin sudah kedaluwarsa.",
+      "allocation_details": {
+        "title": "Detail",
+        "vault": "Brankas",
+        "vault_value": "MetaMask Money",
+        "base_asset": "Aset dasar",
+        "base_asset_value": "MetaMask USD (mUSD)",
+        "average_apy": "APY rata-rata 30 hari",
+        "average_apy_value": "APY {{value}}%",
+        "average_apy_zero": "—",
+        "lockup_period": "Periode penguncian",
+        "lockup_period_value": "Tidak ada",
+        "managed_by": "Dikelola oleh",
+        "managed_by_value": "Veda",
+        "monitored_by": "Dipantau oleh",
+        "monitored_by_value": "Steakhouse Financial"
+      },
+      "risks_and_disclosures": {
+        "title": "Risiko dan Pengungkapan",
+        "description": "MetaMask Money bukanlah rekening bank, rekening tabungan, ataupun produk deposit yang diasuransikan. APY bersifat variabel dan tidak dijamin. Akun MetaMask Money melibatkan risiko terkait kontrak cerdas, protokol, likuiditas, dan risiko lainnya. Anda berisiko kehilangan sebagian atau seluruh dana Anda. Terdapat batasan wilayah. Syarat dan ketentuan berlaku."
+      },
+      "error": "We couldn't load earnings. Try again.",
+      "retry": "Coba lagi",
+      "empty": "No earnings history yet.",
       "estimated_monthly": "Bulanan",
       "estimated_lifetime": "Seumur Hidup",
       "monthly_info_label": "Informasi pendapatan bulanan",
@@ -10022,6 +10834,8 @@
       "setup": {
         "finish_kyc_title": "Selesaikan verifikasi identitas Anda",
         "finish_kyc_description": "Lanjutkan dari bagian terakhir untuk mendapatkan kartu Anda.",
+        "reverify_kyc_title": "Verify your identity again",
+        "reverify_kyc_description": "Update your verification to keep using your card.",
         "reviewing_title": "Memverifikasi identitas Anda",
         "reviewing_description": "Sebagian besar permohonan ditinjau dalam waktu beberapa jam.",
         "creating_title": "Membuat kartu Anda",
@@ -10032,6 +10846,8 @@
       "virtual_card": "Kartu virtual",
       "metal_card": "Kartu logam",
       "link_title": "Tautkan kartu",
+      "sign_in_cta": "Masuk",
+      "sign_in_prompt": "View your balance, transaction history, and card details.",
       "link_subtitle": "Gunakan saldo Anda selagi masih menghasilkan, di mana pun Mastercard diterima.",
       "link_subtitle_no_apy": "Gunakan saldo Anda selagi masih menghasilkan, di mana pun Mastercard diterima.",
       "link_bullet_apy": "Dapatkan hingga ~{{apy}}% APY",
@@ -10044,16 +10860,16 @@
       "update_pending_title": "Memperbarui batas penggunaan Anda",
       "update_success_title": "Batas penggunaan Anda telah diperbarui",
       "update_error": "Terjadi kesalahan saat memperbarui batas penggunaan Anda",
-      "link_card_sheet_title": "Gunakan dan dapatkan",
+      "link_card_sheet_title": "Gunakan kripto Anda",
       "link_card_sheet_description_prefix": "Tautkan kartu Anda untuk menggunakan saldo Money Anda sambil terus mendapatkan keuntungan hingga",
       "link_card_sheet_description_suffix": " (variabel).",
       "link_card_sheet_description_no_apy": "Tautkan kartu Anda untuk menggunakan saldo Money Anda di mana pun Mastercard diterima.",
       "link_card_sheet_cta": "Tautkan kartu",
-      "unlink_card_sheet_title_no_funding_source": "Putuskan tautan Money Account?",
+      "unlink_card_sheet_title_no_funding_source": "Unlink MetaMask Money?",
       "unlink_card_sheet_title_with_funding_source": "Anda yakin?",
-      "unlink_card_sheet_description_no_funding_source": "Kartu Anda tidak akan menggunakan saldo Money lagi untuk pembayaran. Penggunaan kartu di masa mendatang akan ditolak sampai Anda menetapkan sumber pendanaan yang baru. Hubungkan kembali Money account Anda setiap saat.",
-      "unlink_card_sheet_description_with_funding_source": "Kartu Anda tidak akan menggunakan saldo Money lagi untuk pembayaran. Penggunaan kartu di masa mendatang akan didanai oleh {{fundingSource}}. Hubungkan kembali Money account Anda setiap saat.",
-      "unlink_card_sheet_another_money_account": "Money Account lain",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_another_money_account": "another MetaMask Money balance",
       "unlink_card_sheet_keep_linked": "Tetap terhubung",
       "unlink_card_sheet_unlink_account": "Putuskan tautan akun",
       "verification_pending": "Verifikasi identitas Anda sedang ditinjau. Sebagian besar permohonan ditinjau dalam waktu beberapa jam."
@@ -10086,7 +10902,49 @@
       "what_you_get": "Manfaat",
       "contact_support": "Hubungi dukungan"
     },
+    "mfa": {
+      "card_title": "Lindungi Money account Anda",
+      "card_description": "Tambahkan verifikasi 2 langkah pada transaksi.",
+      "card_cta": "Atur sekarang",
+      "intro_title": "Lindungi akun Anda dengan kode sandi",
+      "intro_description": "Dapatkan lapisan perlindungan tambahan seandainya dompet Anda hilang atau informasi login Anda disalahgunakan.",
+      "intro_benefit_login": "Masuk tanpa kata sandi Anda",
+      "intro_benefit_devices": "Gunakan di seluruh perangkat Anda",
+      "intro_benefit_approve": "Setujui setiap transaksi Money",
+      "intro_cta": "Tambahkan kode sandi",
+      "intro_screen_title": "Lindungi\nMoney account Anda",
+      "intro_screen_description": "Pastikan itu memang Anda sebelum dana dipindahkan. Langkah ini memberikan perlindungan tambahan, bahkan jika kata sandi atau frasa pemulihan Anda telah disusupi.",
+      "intro_continue": "Lanjutkan",
+      "intro_not_now": "Tidak sekarang",
+      "setting_up_title": "Mengatur verifikasi 2 langkah",
+      "setting_up_description": "Kami sedang menyiapkan semuanya. Proses ini memakan waktu sekitar satu menit.",
+      "failed_title": "Tidak dapat mengaktifkan verifikasi 2 langkah",
+      "failed_description": "Terjadi kesalahan.",
+      "failed_retry": "Coba lagi",
+      "enabled_title": "Verifikasi 2 langkah diaktifkan",
+      "enabled_description": "Kode sandi digunakan untuk mengonfirmasi setiap transaksi Money account, sehingga melindungi Anda dari transfer yang tidak sah.",
+      "got_it": "Mengerti",
+      "send_blocked_title": "Mengatur verifikasi",
+      "send_blocked_description": "Money account Anda akan siap digunakan setelah proses pengaturan selesai. Proses ini memakan waktu sekitar satu menit.",
+      "more_sheet_title": "Verifikasi 2 langkah",
+      "more_sheet_description": "Lindungi transaksi Money Anda.",
+      "turn_off_title": "Nonaktifkan verifikasi 2 langkah",
+      "turn_off_description": "Money account Anda tidak akan memiliki lapisan perlindungan tambahan lagi. Jika metode keamanan lain berhasil ditembus, risiko terjadinya transaksi yang tidak sah akan meningkat.",
+      "turn_off_cta": "Nonaktifkan",
+      "turn_off_verify_description": "Verifikasi bahwa ini adalah Anda untuk menonaktifkan verifikasi 2 langkah",
+      "cancel": "Batal",
+      "badge_label": "Verifikasi 2 langkah diaktifkan",
+      "toast_on": "Verifikasi 2 langkah diaktifkan",
+      "toast_off": "Verifikasi 2 langkah dinonaktifkan",
+      "sign_in_verify_description": "Gunakan kode sandi Anda atau metode lain untuk mengakses Money account Anda.",
+      "sign_in_toast": "Money account sudah siap",
+      "signing_in_title": "Masuk ke Money account Anda",
+      "sign_in_failed_title": "Tidak dapat masuk ke Money account Anda",
+      "sign_in_failed_description": "Dana Anda aman. Coba gunakan kembali Money account Anda di perangkat ini."
+    },
     "transfer_sheet": {
+      "move_title": "Pindahkan dana",
+      "withdraw_to_accounts": "Withdraw to accounts",
       "perps_account": "Akun perp",
       "predictions_account": "Akun Predictions",
       "send_external": "Alamat eksternal",
@@ -10121,12 +10979,12 @@
       "in_progress_body": "Butuh waktu beberapa menit.",
       "deposit_in_progress_title_convert": "Mengonversi kripto",
       "deposit_in_progress_title_add_musd": "Menambahkan dana",
-      "deposit_in_progress_title_card": "Mendeposit",
+      "deposit_in_progress_title_card": "Menambahkan dana",
       "deposit_in_progress_body_card": "Pemesanan kartu membutuhkan waktu beberapa menit.",
       "success_title": "Transaksi selesai",
       "deposit_success_title_convert": "Konversi selesai",
       "deposit_success_title_add_musd": "Dana ditambahkan",
-      "deposit_success_title_card": "Deposit selesai",
+      "deposit_success_title_card": "Dana ditambahkan",
       "deposit_success_body": "{{amount}} ditambahkan ke Money Account.",
       "deposit_success_body_no_amount": "Ditambahkan ke Money Account.",
       "withdraw_in_progress_title": "Transfer sedang berlangsung",
@@ -10136,9 +10994,11 @@
       "withdraw_fallback_destination": "akun Anda",
       "deposit_failed_title_convert": "Konversi gagal",
       "deposit_failed_title_add_musd": "Gagal menambahkan dana",
-      "deposit_failed_title_card": "Deposit gagal",
+      "deposit_failed_title_card": "Gagal menambahkan dana",
       "deposit_failed_body_convert": "Tidak dapat mengonversi. Coba lagi.",
       "deposit_failed_body_add_musd": "Tidak dapat menambahkan dana. Coba lagi.",
+      "deposit_declined_title_card": "Card payment declined",
+      "deposit_declined_body_card": "Your card payment was declined. Try again or choose a different payment method.",
       "withdraw_failed_title": "Transfer gagal",
       "withdraw_failed_body": "Tidak dapat mentransfer dana. Coba lagi.",
       "send_in_progress_title": "Mengirim dana",
@@ -10151,15 +11011,33 @@
       "send_destination_predict": "Predict"
     },
     "apy_tooltip": {
-      "title": "Persentase Hasil Tahunan (APY)",
+      "subtitle": "Annual Percentage Yield",
+      "lead": "This is the rate your MetaMask Money balance is earning right now.",
       "paragraph_1": "Money Account menghasilkan hingga {{percentage}}% secara otomatis.",
-      "paragraph_1_premium": "Your Money account earns up to {{percentage}}% with MetaMask Pro Premium APY.",
+      "paragraph_1_premium": "Your Money account earns up to {{percentage}}% with MetaMask Orange Premium APY.",
       "migration_upgrading": "Your funds are moving to the Premium vault. The APY shown is for the vault your funds are in right now.",
       "migration_downgrading": "Your funds are moving to the standard vault. The APY shown is for the vault your funds are in right now.",
-      "paragraph_2": "Nilai yang ditampilkan merupakan estimasi Persentase Hasil Tahunan (APY) berdasarkan kondisi pasar saat ini. APY bersifat variabel dan tidak dijamin. Dana masuk ke brankas DeFi, yang dikelola oleh Veda dengan pengawasan risiko oleh Steakhouse Financial, yang menghasilkan pengembalian di pasar pinjaman yang sudah mapan.",
+      "how_it_works_title": "Cara kerjanya",
+      "how_it_works_body": "Earnings are added to your balance in real time and compound, so your earnings earn too.",
+      "why_it_changes_title": "Why it changes",
+      "why_it_changes_body": "APY is variable and isn't guaranteed. It moves up and down with borrowing demand.",
+      "where_it_comes_from_title": "Where it comes from",
+      "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk.",
       "paragraph_3": "Saat menautkan Kartu MetaMask, pembelian akan dipotong dari saldo ini.",
       "paragraph_4": "Money Account didukung oleh Monad.",
-      "deposit_body": "Nilai yang ditampilkan merupakan estimasi Persentase Hasil Tahunan (APY) berdasarkan kondisi pasar saat ini. APY bersifat variabel dan tidak dijamin."
+      "learn_more": "Pelajari selengkapnya"
+    },
+    "estimated_balance_sheet": {
+      "title": "Your {{depositAmount}} could grow to {{projectedAmount}}",
+      "subtitle_prefix": "Estimated balance after one year in MetaMask Money at ",
+      "subtitle_apy": "APY {{percentage}}%",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Estimated balance after one year in MetaMask Money.",
+      "bullet_compound_title": "Earnings compound automatically",
+      "bullet_compound_body": "Earnings are added to your balance in real time, so they start earning too.",
+      "bullet_no_lockups_title": "Tidak ada penguncian",
+      "bullet_no_lockups_body": "There are no notice periods or penalties to swap or send your funds.",
+      "disclaimer": "This estimate assumes {{percentage}}% APY for a full year. APY is variable and isn't guaranteed."
     },
     "earnings_tooltip": {
       "monthly": {
@@ -10173,7 +11051,6 @@
     },
     "earn_crypto_info_sheet": {
       "title": "Raih pendapatan dari kripto",
-      "deposit_title": "Proyeksi saldo 1 tahun",
       "body": "Proyeksi ini mengasumsikan Persentase Hasil Tahunan (APY) sebesar {{percentage}}% tetap tidak berubah selama satu tahun. APY bersifat variabel dan tidak dijamin. Tidak ada jaminan pengembalian.",
       "go_to_money_account": "Buka Money account"
     },
@@ -10186,7 +11063,7 @@
       "retry": "Coba lagi",
       "pending": "Menunggu",
       "filter_all": "Semua",
-      "filter_deposits": "Deposit",
+      "filter_deposits": "Adds",
       "filter_sends": "Mengirim",
       "filter_purchases": "Pembelian"
     },
@@ -10196,7 +11073,7 @@
       "what_you_get_title": "Jelajahi manfaat Anda"
     },
     "transaction": {
-      "deposited": "Didepositkan",
+      "deposited": "Ditambahkan",
       "bank_transfer": "Transfer bank",
       "microdeposit": "Deposit verifikasi",
       "microdeposit_from": "Dari {{name}}",
@@ -10210,11 +11087,12 @@
       "refund": "Pengembalian dana",
       "musd_back": "pengembalian mUSD",
       "converted": "Dikonversi",
-      "depositing": "Mendeposit",
+      "depositing": "Menambahkan dana",
+      "adding": "Adding",
       "converting": "Mengonversi",
       "sending": "Mengirim",
       "receiving": "Menerima",
-      "deposit_failed": "Deposit gagal",
+      "deposit_failed": "Gagal menambahkan dana",
       "conversion_failed": "Konversi gagal",
       "send_failed": "Pengiriman gagal",
       "received_from": "Dari: {{address}}",
@@ -10270,8 +11148,12 @@
       "faq_a1_no_apy": "Akun yang menghasilkan APY variabel. Anda menambahkan dana, yang kemudian disimpan di dalam akun tersebut dalam bentuk mUSD. mUSD merupakan stablecoin dari MetaMask yang didukung oleh dolar. Anda dapat menggunakan atau menarik dana Anda setiap saat tanpa dikenakan penalti. Anda juga dapat menggunakan dana tersebut melalui Kartu MetaMask di lebih dari 150 juta merchant Mastercard di seluruh dunia.",
       "faq_q2": "Apakah Money Account MetaMask aman?",
       "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. The Money account isn't insured by the FDIC or any government agency. There is a risk of loss.",
-      "faq_q3": "Siapa yang mengontrol Money Account MetaMask?",
-      "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. Your Money account is tied to your Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore your Money account. If you lose your Secret Recovery Phrase, you lose access to your Money account funds.",
+      "faq_q3": "Siapa yang mengendalikan dana saya di MetaMask?",
+      "faq_a3": "Anda yang memegang kendalinya. MetaMask bersifat pengelolaan mandiri, sehingga MetaMask tidak dapat mengakses, membekukan, atau memindahkan dana Anda. Inilah yang membedakan kami dari bank maupun platform kripto yang bersifat pengelolaan oleh pihak ketiga. Tidak ada pihak ketiga yang menyimpan dana Anda. MetaMask Money terikat pada Frasa Pemulihan Rahasia utama Anda; oleh karena itu, buatlah cadangan dan simpan di tempat yang aman. Mengimpor akun menggunakan Kunci Privat tidak akan memulihkan MetaMask Money. Jika Anda kehilangan Frasa Pemulihan Rahasia utama, Anda akan kehilangan akses ke dana MetaMask Money Anda.",
+      "faq_q11": "Dengan Frasa Pemulihan Rahasia manakah dana di MetaMask dikaitkan?",
+      "faq_a11": "MetaMask Money terikat pada Frasa Pemulihan Rahasia utama Anda. Ini adalah frasa pertama di dompet Anda: frasa yang Anda buat saat menyiapkan MetaMask, atau frasa pertama yang Anda impor. Menambahkan dana dari akun yang menggunakan Frasa Pemulihan Rahasia berbeda tidak akan mengubah ketentuan ini. Cadangkan Frasa Pemulihan Rahasia utama Anda dan simpan di tempat yang aman. Jika Anda kehilangan frasa tersebut, Anda akan kehilangan akses ke dana MetaMask Money Anda.",
+      "faq_q12": "Saya menginstal ulang MetaMask dan saldo dana di MetaMask saya hilang. Apa yang terjadi?",
+      "faq_a12": "MetaMask Money hanya menampilkan dana untuk Frasa Pemulihan Rahasia utama Anda. Jika Anda memulihkan dompet menggunakan frasa yang berbeda, Anda akan melihat MetaMask Money yang berbeda pula. Untuk mendapatkan kembali saldo Anda, instal ulang MetaMask dan impor terlebih dahulu Frasa Pemulihan Rahasia utama Anda. Mengimpor akun menggunakan Kunci Privat tidak akan memulihkan MetaMask Money.",
       "faq_q4": "Apa saja biaya Money Account MetaMask?",
       "faq_a4": "There's no fee to open a Money account and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "Lihat perincian biaya Kartu selengkapnya di sini.",
@@ -10384,6 +11266,10 @@
     },
     "stake_eth": "Stake ETH",
     "unstake_eth": "Batalkan stake ETH",
+    "end_of_service_banner": {
+      "description": "Pooled Staking ends January 31 2027. Unstake and claim now to get your ETH and rewards.",
+      "cta": "Unstake and claim now"
+    },
     "staked_balance": "Saldo yang di-stake",
     "staked_ethereum": "Ethereum yang di-stake",
     "unstake": "Batalkan stake",
@@ -10577,7 +11463,9 @@
   "common": {
     "please_wait": "Harap tunggu",
     "disconnect_you_from": "Ini akan memutus koneksi dari {{dappUrl}}",
-    "disconnect": "Putuskan koneksi"
+    "disconnect": "Putuskan koneksi",
+    "refreshing": "Menyegarkan",
+    "updated": "Diperbarui"
   },
   "tooltip_modal": {
     "reward_rate": {
@@ -10643,6 +11531,7 @@
       "now": "Sekarang",
       "switching_to": "Beralih ke",
       "bridge_estimated_time": "Estimasi waktu",
+      "convert": "Konversikan",
       "pay_with": "Bayar melalui",
       "payment_method": "Metode pembayaran",
       "receive_as": "Terima",
@@ -10658,6 +11547,7 @@
       "network_fee": "Biaya jaringan",
       "bridge_fee": "Biaya penyedia bridge",
       "provider_fee": "Biaya penyedia",
+      "lighter_fee": "Lighter fee",
       "sending": "Mengirim"
     },
     "title": {
@@ -10676,7 +11566,7 @@
       "predict_deposit": "Tambahkan dana Prediction",
       "predict_withdraw": "Tarik",
       "money_account_deposit_header": "Tambahkan ke MetaMask Money",
-      "money_account_send": "Kirim"
+      "money_account_move": "Move"
     },
     "sub_title": {
       "permit": "Situs ini meminta izin untuk menggunakan token Anda.",
@@ -10709,8 +11599,14 @@
       "perps_deposit": {
         "transaction_fee": "Kami akan menukar token Anda dengan USDC di HyperCore, jaringan yang digunakan oleh Perp. Penyedia swap mungkin akan mengenakan biaya, tetapi MetaMask tidak."
       },
+      "perps_lighter_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
+      },
       "predict_deposit": {
         "transaction_fee": "Kami akan menukar token Anda dengan pUSD di Polygon, jaringan yang digunakan oleh Predictions. Penyedia swap mungkin akan mengenakan biaya, tetapi MetaMask tidak."
+      },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
       },
       "perps_withdraw": {
         "swap_to_token": "MetaMask akan menukarkan ke token yang Anda inginkan."
@@ -10815,8 +11711,36 @@
       "buy_button": "Beli kripto",
       "buy_predict": "Tambahkan dana ke dompet Anda untuk menggunakan Prediksi.",
       "buy_perps": "Tambahkan dana ke dompet Anda untuk menggunakan Perp.",
-      "projected_balance": "Proyeksi saldo {{projectedYears}} tahun:",
+      "projected_balance": "Est. {{projectedYears}}-year balance:",
       "earn_up_to_apy": "Dapatkan APY {{percentage}}%"
+    },
+    "money_deposit": {
+      "to_metamask_money": "MetaMask Money",
+      "to_separator": " • ",
+      "apy_label": "APY {{percentage}}%",
+      "less_than_one_min": "Less than 1 min",
+      "apy_info_sheet": {
+        "subtitle": "Annual Percentage Yield",
+        "lead": "This is the rate your MetaMask Money balance is earning right now.",
+        "how_it_works_title": "Cara kerjanya",
+        "how_it_works_body": "Earnings are added to your balance in real time and compound, so your earnings earn too.",
+        "why_it_changes_title": "Why it changes",
+        "why_it_changes_body": "APY is variable and isn't guaranteed. It moves up and down with borrowing demand.",
+        "where_it_comes_from_title": "Where it comes from",
+        "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk."
+      },
+      "musd_info_sheet": {
+        "title": "You'll receive {{amount}} of MetaMask USD",
+        "lead": "MetaMask USD (mUSD) is a dollar stablecoin.",
+        "bullet_worth_title": "Always worth $1",
+        "bullet_worth_body": "It's backed 1:1 by short-term US Treasury bills and cash.",
+        "bullet_backed_title": "Backed by names you know",
+        "bullet_backed_body": "BlackRock manages the reserves and JPMorgan Chase holds them. mUSD is issued by Bridge, a Stripe company.",
+        "bullet_earns_title_prefix": "Earns up to ",
+        "bullet_earns_body": "It starts earning automatically in your MetaMask Money account.",
+        "bullet_no_lockups_title": "Tidak ada penguncian",
+        "bullet_no_lockups_body": "There are no notice periods or penalties to swap or send your funds."
+      }
     },
     "unlimited": "Tak terbatas",
     "all": "Semua",
@@ -10833,7 +11757,7 @@
     "deposit_edit_amount_done": "Tambahkan dana",
     "deposit_edit_amount_convert_token": "Konversi {{symbol}}",
     "deposit_edit_amount_predict_withdraw": "Tarik",
-    "deposit_edit_amount_money_account_send": "Kirim",
+    "deposit_edit_amount_money_account_move": "Move",
     "deposit_edit_amount_musd_conversion": "Konversikan ke mUSD",
     "preparing_order": "Mempersiapkan order"
   },
@@ -10893,6 +11817,7 @@
       "try_again": "Coba lagi",
       "today": "Hari ini"
     },
+    "money_name": "MetaMask USD",
     "limit": {
       "pair": "{{source}} → {{dest}}",
       "expiry": "Expires after: {{timeLeft}}",
@@ -11001,7 +11926,7 @@
       "est_receiving_per_order": "Est. diterima (per order)",
       "est_receiving_all_orders": "Est. diterima (semua order)",
       "expires_after": "Kedaluwarsa setelah",
-      "slippage_all_orders": "Selip (semua order)",
+      "default_price_tolerance_description": "Your recurring order won't go through if we can't execute within {{costTolerance}}% of the displayed output amount.",
       "est_network_fee_per_order": "Est. biaya jaringan (per order)",
       "account_upgrade_fee": "Biaya upgrade akun",
       "account_upgrade_fee_info_title": "Biaya upgrade akun",
@@ -11061,6 +11986,7 @@
         "other": "{{count}} times"
       },
       "percent_filled": "{{percent}}% terpenuhi",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "Selesai",
       "cancelled": "Dibatalkan",
       "you_sent": "Anda mengirim",
@@ -11076,16 +12002,19 @@
       "history_progress": "{{filledOrderCount}}/{{totalOrderCount}} terpenuhi",
       "not_enough_gas": "Gas tidak cukup",
       "out_of_price_range": "Di luar kisaran harga",
+      "price_tolerance_exceeded": "Price tolerance exceeded",
       "insufficient_balance": "Saldo tidak cukup",
       "no_quotes_available": "Kuotasi tidak tersedia",
       "needs_smart_account": "Akun cerdas diperlukan",
       "delegate_your_account": "Delegasikan akun Anda",
       "execution_failed": "Eksekusi gagal",
+      "unknown_skip_reason": "Swap skipped",
       "history_empty": "Belum ada riwayat swap",
       "history_error": "Riwayat swap tidak dapat dimuat",
       "failed": "Gagal",
       "filled": "Terpenuhi",
       "skipped": "Dilewati",
+      "swap_issue_warning": "Some swaps were skipped or failed",
       "reason": "Alasan",
       "swap_details_title": "Menukar {{source}} menjadi {{dest}}",
       "order_not_found": "Order tidak ditemukan",
@@ -11163,7 +12092,9 @@
     "quote_info_title": "Tarif",
     "network_fee_info_title": "Biaya jaringan",
     "network_fee_info_content": "Biaya jaringan bergantung pada seberapa sibuk jaringan dan seberapa rumit transaksi Anda.",
-    "network_fee_info_content_gasless": "Jika token asli yang Anda miliki tidak cukup, Anda akan membayar biaya ini menggunakan token dalam transaksi swap.",
+    "network_fee_info_content_high_fee": "Biaya jaringan bergantung pada tingkat kesibukan jaringan serta kompleksitas transaksi Anda. Biayanya setara dengan {{percent}}% dari jumlah yang akan Anda terima. Melakukan swap dalam jumlah yang lebih besar akan menurunkan persentase biaya tersebut.",
+    "network_fee_info_content_gasless": "Biaya ini dibayarkan dalam {{feeToken}} dan diambil dari swap Anda, sehingga Anda dapat melakukan swap tanpa {{networkToken}}. Biaya jaringan bergantung pada tingkat kesibukan jaringan serta kompleksitas transaksi Anda.",
+    "network_fee_info_content_gasless_high_fee": "Biaya ini dibayarkan dalam {{feeToken}} dan diambil dari swap Anda, sehingga Anda dapat melakukan swap tanpa {{networkToken}}. Biayanya setara dengan {{percent}}% dari jumlah yang akan Anda terima. Melakukan swap dalam jumlah yang lebih besar akan menurunkan persentase biaya tersebut.",
     "batch_sell_network_fee_info_content": "Biaya jaringan bergantung pada seberapa sibuk jaringan dan seberapa kompleks transaksi Anda. Jika Anda tidak memiliki cukup dana untuk menutupi biaya tersebut, kami akan mengambilnya dari token yang Anda konversi.",
     "network_fee_info_content_sponsored": "Biaya jaringan ini dibayar oleh MetaMask, sehingga Anda dapat bertransaksi tanpa {{nativeToken}} di akun Anda.",
     "points": "Estimasi poin",
@@ -11198,6 +12129,7 @@
     "no_fees_with_orange": "No fees with Orange",
     "fee_disclaimer": "Termasuk biaya MetaMask sebesar {{feePercentage}}%",
     "discount_badge_promo": "Promo",
+    "discount_badge_free": "Gratis",
     "discount_badge_dao": "DAO",
     "no_mm_fee": "Tidak ada biaya MM",
     "token_suspicious": "Mencurigakan",
@@ -11290,7 +12222,7 @@
     "submit": "Kirim",
     "default_slippage_description": "Transaksi Anda tidak akan berhasil jika harga berubah lebih dari persentase selip.",
     "cost_tolerance": "Toleransi harga",
-    "cost_tolerance_tooltip_content": "Includes slippage, price impact, and network fees.",
+    "cost_tolerance_tooltip_content": "Mencakup selip, dampak harga, biaya jaringan, dan biaya MetaMask.",
     "default_cost_tolerance_description": "Order limit tidak akan berhasil jika kami tidak dapat mengeksekusinya dalam kisaran {{costTolerance}}% dari jumlah output yang ditampilkan.",
     "exceeding_lower_cost_tolerance_error": "Enter a price tolerance greater than {{value}}%",
     "exceeding_upper_cost_tolerance_error": "Enter a price tolerance lower than {{value}}%",
@@ -11421,6 +12353,21 @@
     "ios_google_login_unsupported_blocking_rehydration_description_3": "Tidak bisa memperbarui? Anda masih bisa mengakses dompet dengan masuk di perangkat lain menggunakan login dan kata sandi Google yang sama atau mengimpor dengan Frasa Pemulihan Rahasia.",
     "ios_google_login_unsupported_blocking_rehydration_button": "Tutup"
   },
+  "wallet_recovery_mfa": {
+    "verify_title": "Verifikasi bahwa ini Anda",
+    "verify_description": "Choose a security method to recover your wallet.",
+    "use_passkey": "Use passkey",
+    "or": "atau",
+    "method_password": "Kata sandi",
+    "method_email": "Email",
+    "method_totp": "Aplikasi autentikator",
+    "method_failed": "Verification failed. Try again or choose another method.",
+    "offline_reason": "Connect to the internet to use these methods.",
+    "cant_use_these": "Can't use any of these?",
+    "password_description": "Masukkan kata sandi Anda untuk melanjutkan",
+    "show_password": "Tampilkan kata sandi",
+    "hide_password": "Sembunyikan kata sandi"
+  },
   "password_hint": {
     "title": "Petunjuk kata sandi",
     "description": "Berikan petunjuk untuk membantu Anda mengingat kata sandi. Petunjuk ini disimpan di perangkat dan tidak akan dibagikan.",
@@ -11506,13 +12453,13 @@
       "confirm_button": "Konfirmasikan"
     },
     "add_wallet": "Tambahkan dompet",
-    "add_wallet_srp_description": "Menggunakan seed phrase yang terdiri dari 12, 18, atau 24 kata",
-    "add_wallet_private_key_description": "Melalui kunci pribadi",
+    "add_wallet_srp_description": "Menggunakan Frasa Pemulihan Rahasia Anda",
+    "add_wallet_private_key_description": "Melalui Kunci Pribadi",
     "add_wallet_hardware_description": "Menggunakan Bluetooth atau Kode QR",
     "add_hardware_wallet": "Tambahkan dompet perangkat keras",
     "syncing": "Menyinkronkan",
     "link_metamask_extension": "Impor dari ekstensi MetaMask",
-    "link_metamask_extension_description": "Pindai kode QR untuk menambahkan akun Anda",
+    "link_metamask_extension_description": "Pindai kode QR di ekstensi Anda",
     "account_details": {
       "header_title": "Detail akun",
       "account_name": "Nama akun",
@@ -11538,7 +12485,7 @@
     "private_key_list": {
       "list_title": "Kunci pribadi",
       "warning_title": "Jangan bagikan kunci pribadi Anda",
-      "warning_description": "Kunci ini memberikan kontrol penuh atas akun Anda untuk chain yang terkait.",
+      "warning_description": "Kunci ini memberikan kendali penuh atas akun Anda untuk chain terkait. Tidak ada situs web yang memerlukan Kunci Pribadi Anda untuk masuk.",
       "learn_more": "Selengkapnya",
       "enter_password": "Masukkan kata sandi",
       "password_placeholder": "Kata sandi",
@@ -11628,7 +12575,9 @@
       "locked": "Kunci",
       "remove": "Hapus",
       "remove_wallet": "Hapus dompet"
-    }
+    },
+    "create_wallet_description": "Membuat Frasa Pemulihan Rahasia yang baru",
+    "import_wallet_description": "Dari ekstensi MetaMask atau Frasa Pemulihan Rahasia"
   },
   "deep_link_modal": {
     "private_link": {
@@ -11661,11 +12610,9 @@
     "card_button_enabled_toast": "Kini Anda dapat mendaftar untuk Kartu MetaMask!",
     "card_button_already_enabled_toast": "Anda sudah memiliki Kartu MetaMask yang terhubung ke akun ini.",
     "add_funds_bottomsheet": {
+      "title": "Tambahkan dana",
       "deposit": "Danai dengan uang tunai",
-      "deposit_description": "Kartu berbiaya rendah atau transfer bank",
-      "swap": "Danai dengan kripto",
-      "swap_description": "Tukar token menjadi {{symbol}} di {{chainName}}",
-      "select_method": "Pilih metode"
+      "swap": "Danai dengan kripto"
     },
     "password_bottomsheet": {
       "title": "Masukkan kata sandi",
@@ -11692,8 +12639,8 @@
       "confirm_label": "Konfirmasikan PIN",
       "submit": "Atur PIN",
       "mismatch_error": "PIN harus cocok.",
-      "invalid_pin_error": "PIN tersebut tidak dapat digunakan. Pilih yang lain.",
-      "repeating_pin_error": "PIN tersebut tidak dapat digunakan. Pilih yang lain.",
+      "invalid_pin_error": "That PIN combination can't be used. Choose a different one.",
+      "repeating_pin_error": "Four identical digits can't be used. Choose a different PIN.",
       "forbidden_error": "Anda tidak dapat mengatur PIN pada kartu ini sekarang.",
       "network_error": "Terjadi kesalahan. Coba lagi.",
       "success_title": "PIN sudah diatur",
@@ -11892,7 +12839,7 @@
       "immersve_funding_approval": {
         "title": "Atur pendanaan kartu",
         "description": "Setujui Kartu MetaMask untuk menggunakan USDC Anda di Base untuk pembelian.",
-        "money_account_description": "Setujui Kartu MetaMask untuk menggunakan Money account Anda untuk melakukan pembelian.",
+        "money_account_description": "Approve MetaMask Card to use your MetaMask Money balance for purchases.",
         "helper_text": "Proses ini umumnya membutuhkan waktu beberapa detik. Jangan tutup aplikasi.",
         "confirm_button": "Setujui pendanaan",
         "retry_button": "Coba lagi",
@@ -11922,20 +12869,40 @@
       "kyc_failed": {
         "title": "Saat ini Anda tidak memenuhi syarat untuk mendapatkan Kartu MetaMask",
         "description": "Kelayakan ditentukan oleh pemeriksaan regulasi dan verifikasi dari mitra kami.",
-        "close_button": "Kembali ke beranda"
+        "close_button": "Kembali ke beranda",
+        "ineligible_title": "We can't offer you a MetaMask Card",
+        "ineligible_description": "This decision is based on our card partner's checks. Contact support if you have questions.",
+        "support_title": "There's a problem with your application",
+        "support_description": "Contact support for help with your application."
       },
-      "kyc_rejected": {
-        "retry_title": "Kami tidak dapat memverifikasi identitas Anda",
-        "reasons": {
-          "id_document": "Dokumen ID Anda tidak dapat diverifikasi. Coba lagi dengan dokumen yang berbeda.",
-          "document_photo": "Foto dokumen Anda kurang jelas. Coba lagi dengan pencahayaan yang lebih baik.",
-          "personal_details": "Nama, tanggal lahir, atau alamat Anda tidak dapat diverifikasi.",
-          "proof_of_address": "Bukti alamat Anda tidak dapat diverifikasi.",
-          "biometrics": "Pemindaian wajah tidak cocok. Coba lagi.",
-          "ineligible": "Saat ini Anda tidak memenuhi syarat untuk mendapatkan Kartu MetaMask.",
-          "generic": "Coba verifikasi lagi. Hubungi dukungan jika proses ini terus gagal.",
-          "generic_permanent": "Kami tidak dapat menyelesaikan verifikasi untuk akun ini."
-        }
+      "kyc_reasons": {
+        "contact_details_required": "Add your email and phone number to continue.",
+        "expected_spend_required": "Add your expected monthly spend to continue.",
+        "residential_address_required": "Add your home address to continue.",
+        "proof_of_address_required": "Upload a recent proof of address to continue.",
+        "idv_not_completed": "Finish uploading your ID and face scan to continue.",
+        "id_document_required": "Upload an ID document to continue.",
+        "id_not_verified": "Check that the ID details you entered match your document exactly.",
+        "name_not_verified": "Check that your name matches your ID exactly.",
+        "address_not_verified": "Check that your home address is correct.",
+        "dob_not_verified": "Check that your date of birth matches your ID.",
+        "dob_or_address_not_verified": "Check that your date of birth and home address are correct.",
+        "details_not_verified": "Check that your details match your ID.",
+        "visa_not_found": "Check your visa details. If they're correct, contact support.",
+        "id_document_not_accepted": "This type of ID isn't accepted. Use a different ID.",
+        "id_document_expired": "Your ID has expired. Use a valid ID.",
+        "id_document_missing_dob": "Use an ID that shows your full date of birth.",
+        "id_document_side_missing": "Upload every side or page of your ID.",
+        "id_document_other": "Try again with a clear photo of a valid ID. If it fails again, contact support.",
+        "document_photo_unclear": "Take a clear, well-lit photo where every detail is readable.",
+        "document_photo_not_original": "Take a photo of the original document, not a copy or a screen.",
+        "document_photo_other": "Retake the photo of your document. If it fails again, contact support.",
+        "proof_of_address_too_old": "Use a more recent proof of address.",
+        "proof_of_address_not_accepted": "Use an accepted proof of address, like a utility bill or bank statement.",
+        "proof_of_address_incomplete": "Use a proof of address that clearly shows your full name and address.",
+        "proof_of_address_other": "Try a different proof of address. If it fails again, contact support.",
+        "biometrics_failed": "Retake your face scan in good light, or use a device with a better camera.",
+        "generic_retry": "Try verifying again with the same ID."
       },
       "personal_details": {
         "title": "Tambahkan informasi Anda",
@@ -12033,9 +13000,46 @@
     },
     "card_home": {
       "title": "Kartu",
+      "done": "Selesai",
+      "setup_pending": {
+        "reviewing": {
+          "title": "We're reviewing your identity",
+          "description": "This can take a little while. We'll update this screen when it's ready."
+        },
+        "creating": {
+          "title": "Membuat kartu Anda",
+          "description": "This only takes a moment."
+        },
+        "checking": {
+          "title": "Checking your card",
+          "description": "We'll update this screen when it's ready."
+        },
+        "signed_out_pending": {
+          "title": "Setting up your card",
+          "description": "We’ll update this screen when it’s ready. You can leave and come back anytime."
+        }
+      },
       "authentication_error": "Sesi Anda telah berakhir. Masuk lagi.",
       "onboarding_token_revoked": "Kami tidak dapat melanjutkan sesi Kartu Anda. Coba masuk kembali.",
       "available_balance": "Saldo tersedia",
+      "available_balance_info": "Learn what makes up your available balance",
+      "action_buttons": {
+        "add": "Tambah",
+        "details": "Detail",
+        "hide_details": "Sembunyikan",
+        "view_pin": "Lihat PIN",
+        "freeze": "Freeze",
+        "unfreeze": "Unfreeze"
+      },
+      "segments": {
+        "activity": "Aktivitas",
+        "manage": "Kelola"
+      },
+      "recent_activity": {
+        "see_all": "Lihat semua"
+      },
+      "activity_empty_title": "Belum ada transaksi",
+      "activity_empty_description": "Your card purchases will show here.",
       "error_title": "Tidak dapat mengambil data",
       "error_description": "Tampaknya ada masalah yang mencegah Anda melihat konten di halaman ini. Periksa koneksi Anda atau coba segarkan halaman.",
       "try_again": "Coba lagi",
@@ -12051,6 +13055,10 @@
       "logout_confirmation_message": "Yakin ingin keluar dari akun Kartu MetaMask?",
       "logout_confirmation_cancel": "Batal",
       "logout_confirmation_confirm": "Keluar",
+      "more_button_label": "Opsi lain",
+      "more_sheet": {
+        "title": "Selengkapnya"
+      },
       "enable_card_error": "Gagal mengaktifkan kartu. Coba lagi nanti.",
       "view_card_details_error": "Tidak dapat memuat detail kartu. Coba lagi.",
       "biometric_verification_required": "Autentikasi untuk melihat detail kartu diperlukan.",
@@ -12098,13 +13106,20 @@
         },
         "setup_incomplete": {
           "title": "Selesaikan pengaturan kartu Anda",
+          "rejected_title": "We couldn't complete your card application",
           "descriptions": {
             "contact": "Tambahkan detail kontak Anda untuk melanjutkan.",
             "kyc": "Verifikasi identitas Anda untuk melanjutkan.",
             "expected_spend": "Beri tahu kami bagaimana Anda berencana menggunakan kartu Anda untuk melanjutkan.",
             "funding": "Setujui pendanaan agar Anda bisa mulai menggunakan.",
-            "rejected": "Kami tidak dapat memverifikasi identitas Anda. Coba lagi untuk melanjutkan."
+            "rejected": "See details or contact support if you have questions."
           },
+          "confirm_button_label": "Lanjutkan",
+          "rejected_confirm_button_label": "Lihat detailnya"
+        },
+        "kyc_reverify": {
+          "title": "Verify your identity again",
+          "description": "Our card partner needs you to update your identity verification.",
           "confirm_button_label": "Lanjutkan"
         }
       },
@@ -12139,9 +13154,10 @@
         "set_pin_description": "Untuk penarikan ATM dan pembayaran chip",
         "manage_spending_limit": "Kelola batasan",
         "manage_spending_limit_description_restricted": "Penggunaan terbatas aktif",
+        "manage_spending_limit_description_remaining": "{{remaining}} {{symbol}} of {{total}} {{symbol}} left",
         "manage_spending_limit_description_full": "Akses penuh aktif",
-        "unlink_money_account": "Putuskan tautan Money Account",
-        "unlink_money_account_description": "Ubah sumber pendanaan Kartu Anda",
+        "unlink_money_account": "Unlink MetaMask Money",
+        "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Putus tautan kartu",
         "unlink_funding_account_description": "Cegah pembelian di masa mendatang dari {{accountName}}",
         "travel_title": "MetaMask Travel",
@@ -12150,8 +13166,8 @@
         "legal_docs_error": "Tidak dapat memuat dokumen hukum.",
         "order_metal_card": "Kartu Logam",
         "order_metal_card_description": "Pesan Kartu Logam fisik sekarang",
-        "cashback": "Cashback {{cashbackPercentage}}% mUSD",
-        "cashback_description": "Dapatkan keuntungan dari seluruh penggunaan",
+        "cashback": "pengembalian mUSD",
+        "cashback_description": "Lihat saldo Anda",
         "freeze_card": "Blokir kartu",
         "unfreeze_card": "Buka blokir kartu",
         "freeze_card_description": "Jeda semua penggunaan kartu",
@@ -12161,6 +13177,11 @@
         "unfreeze_success": "Blokir kartu berhasil dibuka",
         "change_asset": "Ubah aset",
         "change_asset_description": "Pilih token yang berbeda",
+        "change_asset_current": "{{symbol}} on {{network}}",
+        "paying_with": "Membayar dengan",
+        "select_token": "Pilih token",
+        "change_asset_action": "Ubah",
+        "change_asset_accessibility_label": "Change asset. Paying with {{asset}}",
         "contact_details": "Detail kontak",
         "contact_details_description": "Perbarui email dan nomor telepon Anda",
         "add_to_digital_wallet": "Tambahkan ke dompet digital",
@@ -12249,7 +13270,7 @@
       "report_email_body": "ID Transaksi: {{transactionId}}",
       "report_back": "Batalkan",
       "you_withdrew": "Anda menarik",
-      "you_deposited": "Anda mendeposit",
+      "you_deposited": "You added",
       "you_received": "Anda menerima",
       "manage_entry_title": "Riwayat transaksi",
       "manage_entry_description": "Pembelian dan aktivitas kartu"
@@ -12282,10 +13303,10 @@
       "on_linea": "di Linea",
       "account_label": "Akun",
       "token_label": "Token",
-      "money_account_label": "Money Account",
+      "money_account_label": "MetaMask Money",
       "money_account_token_symbol": "mUSD",
-      "use_money_account_cta": "Gunakan Money Account",
-      "spend_and_earn_title": "Gunakan dan dapatkan",
+      "use_money_account_cta": "Use MetaMask Money",
+      "spend_and_earn_title": "Gunakan kripto Anda",
       "spend_and_earn_description_prefix": "Hubungkan saldo Anda ke kartu dan gunakan di mana pun. Selain itu, dapatkan hingga ",
       "spend_and_earn_description_apy": "APY {{apy}}%",
       "spend_and_earn_description_suffix": " (variabel) dari saldo Anda.",
@@ -12300,19 +13321,21 @@
       "to": "Ke",
       "withdraw": "Tarik",
       "withdraw_unavailable": "Penarikan tidak tersedia",
-      "withdrawal_success": "Penarikan berhasil diselesaikan",
+      "withdrawal_success": "Penarikan selesai",
+      "withdrawal_success_description": "Mungkin diperlukan waktu beberapa menit hingga dana tersebut muncul di akun Anda.",
       "withdrawal_failed": "Penarikan gagal. Coba lagi.",
       "no_cashback": "Pengembalian mUSD tidak tersedia",
-      "loading_error": "Gagal memuat cashback mUSD. Coba lagi.",
+      "loading_error": "Gagal memuat cashback mUSD.",
+      "retry": "Coba lagi",
       "funding_required": {
         "title": "Atur pendanaan Linea",
         "description": "Anda memerlukan minimal satu sumber pendanaan yang disetujui di Linea sebelum menukar pengembalian mUSD.",
         "confirm_button_label": "Atur pendanaan"
       },
       "money_account_required": {
-        "title": "Atur Money account",
-        "description": "Anda memerlukan Money account yang tertaut sebelum menukar cashback mUSD.",
-        "confirm_button_label": "Atur Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your mUSD back.",
+        "confirm_button_label": "Set up MetaMask Money"
       }
     },
     "credit_screen": {
@@ -12322,38 +13345,39 @@
       "expected_to_receive": "Diharapkan menerima",
       "to": "Ke",
       "withdraw": "Pindahkan dana",
-      "withdraw_to_money_account": "Pindahkan ke Money Account",
+      "withdraw_to_money_account": "Move to MetaMask Money",
       "withdraw_unavailable": "Penukaran tidak tersedia",
       "withdrawal_success": "Penukaran berhasil diselesaikan",
       "withdrawal_failed": "Penukaran gagal. Coba lagi.",
-      "loading_error": "Gagal memuat kredit. Coba lagi.",
+      "loading_error": "Gagal memuat kredit.",
+      "retry": "Coba lagi",
       "funding_required": {
         "title": "Atur pendanaan",
         "description": "Anda memerlukan minimal satu sumber pendanaan yang disetujui sebelum menukar kredit Anda.",
         "confirm_button_label": "Atur pendanaan"
       },
       "money_account_required": {
-        "title": "Atur Money account",
-        "description": "Anda memerlukan Money account yang tertaut sebelum menukar kredit.",
-        "confirm_button_label": "Atur Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your credit.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "refund_info": {
         "title": "Saldo pengembalian dana",
-        "description": "Saldo ini mencakup pengembalian dana yang telah Anda terima. Ini adalah saldo pertama yang akan digunakan untuk pembelian kartu Anda. Saldo ini dapat dipindahkan ke Money Account setiap saat.",
+        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
         "description_no_money_account": "Saldo ini mencakup pengembalian dana yang telah Anda terima. Ini adalah saldo pertama yang akan digunakan untuk pembelian menggunakan kartu Anda. Saldo ini dapat ditukar ke dompet Anda setiap saat."
       }
     },
     "credit_balance_tooltip": {
       "title": "Saldo tersedia",
-      "description": "Saldo Anda terdiri dari saldo Money Account dan pengembalian dana yang telah Anda terima.",
+      "description": "Your balance is made up of your MetaMask Money balance and any refunds you've received.",
       "description_no_money_account": "Saldo Anda terdiri dari saldo dompet dan pengembalian dana yang telah Anda terima.",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "wallet": "Dompet",
       "refund_balance": "Saldo pengembalian dana"
     },
     "credit_banner": {
       "title": "Saldo pengembalian dana: {{amount}}",
-      "description": "Gunakan atau pindahkan ke Money Account untuk terus mendapatkan keuntungan dari saldo Anda.",
+      "description": "Spend it or move it to MetaMask Money to keep earning on your balance.",
       "description_no_money_account": "Gunakan atau tukarkan ke dompet Anda.",
       "confirm_button_label": "Pindahkan dana"
     },
@@ -12400,9 +13424,9 @@
       "request_email_code_button": "Kirim kode melalui email",
       "login_button": "Masuk",
       "money_account_required": {
-        "title": "Atur Money account",
-        "description": "Money account diperlukan untuk mendapatkan kartu di negara Anda.",
-        "confirm_button_label": "Atur Money account"
+        "title": "Set up MetaMask Money",
+        "description": "You need MetaMask Money to get the card in your country.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "continue_button": "Lanjutkan",
       "uk_login_button": "Masuk dengan akun ini",
@@ -12462,7 +13486,13 @@
         "server_error": "Kesalahan server. Coba lagi nanti.",
         "configuration_error": "Layanan tidak tersedia untuk sementara waktu. Coba lagi nanti.",
         "forbidden_error": "Tindakan ini tidak tersedia untuk akun Anda.",
-        "account_check_failed": "Kami tidak dapat memeriksa akun ini. Coba lagi."
+        "account_check_failed": "Kami tidak dapat memeriksa akun ini. Coba lagi.",
+        "account_disabled": "This account is disabled. Contact support.",
+        "conflict_error": "This action is already in progress. Try again.",
+        "not_found_error": "We couldn't find this account. Check your details and try again.",
+        "no_card_error": "This account has no card. Contact support.",
+        "invalid_request_error": "We couldn't complete this action. Try again.",
+        "rate_limited": "Too many attempts. Wait a moment and try again."
       }
     },
     "card_forgot_password": {
@@ -12576,6 +13606,7 @@
     "report_submitted": "Laporan kesalahan telah dikirimkan."
   },
   "pay_with_modal": {
+    "balance_too_low": "Balance too low",
     "modal_title": "Pilih token",
     "no_gas": "Tidak ada saldo asli untuk gas",
     "not_supported": "Tidak didukung",
@@ -12647,6 +13678,11 @@
       "error_fetching_description": "Periksa koneksi Anda dan coba lagi.",
       "retry_button": "Coba lagi"
     },
+    "earnings_summary_error": {
+      "error_fetching_title": "Earnings couldn’t be loaded",
+      "error_fetching_description": "Periksa koneksi Anda dan coba lagi.",
+      "retry_button": "Coba lagi"
+    },
     "active_activity_error": {
       "error_fetching_title": "Aktivitas tidak dapat dimuat",
       "error_fetching_description": "Periksa koneksi Anda dan coba lagi.",
@@ -12670,10 +13706,7 @@
       "cannot_use_own_referral_code": "Anda tidak dapat menggunakan kode referensi milik Anda sendiri.",
       "referrer_cannot_be_referred": "Anda tidak dapat dirujuk oleh orang lain.",
       "active_trader_cannot_be_referred": "Kode referensi ini hanya berlaku untuk trader baru.",
-      "rate_limited": "Terlalu banyak percobaan. Tunggu sebentar.",
-      "invalid_bonus_code": "Kode bonus tidak valid",
-      "already_redeemed": "Anda telah menukarkan kode bonus ini",
-      "reached_maximum": "Kode bonus ini telah mencapai jumlah penggunaan maksimum"
+      "rate_limited": "Terlalu banyak percobaan. Tunggu sebentar."
     },
     "claim_reward_error": {
       "title": "Gagal mengklaim reward"
@@ -12839,10 +13872,6 @@
       "off_device_accounts_sheet_description": "Ini mungkin milik dompet yang belum ditambahkan setelah menginstal ulang MetaMask. Tidak mengenali alamat ini?",
       "off_device_accounts_sheet_let_us_know": "Beri tahu kami"
     },
-    "bonus_code": {
-      "input_placeholder": "Masukkan kode bonus",
-      "apply_success": "Kode bonus telah diterapkan!"
-    },
     "optout": {
       "title": "Berhenti mengikuti kampanye Reward",
       "description": "Tindakan ini akan menghapus akun Anda dari kampanye dan manfaat Reward, serta menghapus progres Anda dalam kampanye apa pun yang telah Anda ikuti. Lakukan ini hanya jika Anda benar-benar yakin ingin menghapus progres Anda.",
@@ -12878,8 +13907,7 @@
       "account_not_supported": {
         "title": "Akun tidak didukung",
         "description_hardware": "Akun dompet perangkat keras belum memenuhi syarat. Beralih ke akun lain untuk melanjutkan.",
-        "description_general": "Saat ini, hanya akun internal Ethereum dan Solana non-perangkat keras yang memenuhi syarat. Beralih ke akun lain untuk melanjutkan.",
-        "confirm": "Kembali"
+        "description_general": "Currently only non-hardware Ethereum, Solana, Bitcoin, and Tron accounts are eligible. Switch to a different account to proceed."
       }
     },
     "ways_to_earn": {
@@ -12932,6 +13960,9 @@
       "title_claim": "Klaim Manfaat",
       "action": "Klaim",
       "empty-list": "Saat ini Anda tidak memiliki manfaat apa pun.",
+      "error_title": "Unable to load benefits",
+      "error_description": "We couldn't load your benefits. Try again.",
+      "retry_button": "Coba lagi",
       "powered_by": "Didukung oleh",
       "available_count": "{{count}} tersedia"
     },
@@ -12954,6 +13985,8 @@
     "campaign": {
       "starts_date": "Mulai {{date}}",
       "ends_date": "Berakhir {{date}}",
+      "live_until_date": "Live until {{date}}",
+      "join_campaign": "Join the {{campaignName}}",
       "ended_date": "Berakhir pada {{date}}",
       "pill_up_next": "Segera hadir",
       "up_next": "Selanjutnya",
@@ -12964,6 +13997,9 @@
       "entered": "Masuk",
       "participant_count": "#{{count}}",
       "opt_in_cta": "Ikut serta",
+      "opt_in_section_title": "Discover campaigns and benefits",
+      "opt_in_section_description": "Win prizes, claim perks, and discover more ways to earn!",
+      "opt_in_section_legal": "Turning this on will opt-in all accounts on your devices to Rewards campaigns and Benefits powered by theMiracle.",
       "create_username": "Create a username",
       "opt_in_sheet_title": "Gabung dalam kampanye ini",
       "geo_restriction_banner_title": "Tidak tersedia di wilayah Anda",
@@ -13196,10 +14232,7 @@
       "title": "Dapatkan reward",
       "musd_money_title": "Dapatkan hingga {{percentage}}% APY",
       "musd_disclaimer_accessibility_label": "penafian APY mUSD",
-      "musd_subtitle": "Money Account telah hadir",
-      "card_title": "Pengembalian hingga 3% dari penggunaan",
-      "card_subtitle": "Dapatkan Kartu MetaMask sekarang",
-      "card_subtitle_cardholder": "Manfaatkan keuntungan Kartu MetaMask"
+      "musd_subtitle": "Money Account telah hadir"
     },
     "campaigns_view": {
       "title": "Kampanye",
@@ -13268,7 +14301,7 @@
       "predict_claim": "Klaim kemenangan",
       "predict_deposit": "Akun Predict yang didanai",
       "predict_withdraw": "Penarikan",
-      "money_account_deposit": "Deposit ke Money account",
+      "money_account_deposit": "Transfer to Money account",
       "money_account_withdraw": "Transfer dari Money account",
       "default": "Detail transaksi"
     },
@@ -13427,6 +14460,14 @@
     "perps_movers_pill_gainers": "Gainer",
     "perps_movers_pill_losers": "Loser",
     "trending_tokens": "Sedang tren",
+    "crypto_tokens_section": "Token",
+    "crypto_token_count": "{{count}} token",
+    "crypto_token_count_plural": "{{count}} token",
+    "crypto_pills": {
+      "trending": "Sedang tren",
+      "most_traded": "Most traded",
+      "robinhood": "Robinhood"
+    },
     "crypto": "Kripto",
     "stocks": "Saham",
     "price_change": "Perubahan harga",
@@ -13706,15 +14747,27 @@
     "added_to_watchlist": "Ditambahkan ke Daftar Pantauan",
     "removed_from_watchlist": "Dihapus dari Daftar Pantauan",
     "add_to_watchlist": "Tambahkan ke daftar pantauan",
+    "remove_from_watchlist": "Hapus dari daftar pantauan",
+    "market_data_unavailable": "Market data unavailable",
     "home_empty_title": "Daftar pantauan",
     "home_empty_subtitle": "Anda belum memiliki item dalam daftar pantauan",
     "suggested": "Disarankan",
     "fullscreen_title": "Daftar pantauan",
     "tokens_tab": "Token",
+    "token_tag": "Token",
+    "perp_tag": "Perp",
+    "move_up": "Move up",
+    "move_down": "Move down",
+    "loading_more_results": "Loading more results",
+    "load_error": "Unable to load watchlist items",
+    "save_error": "Unable to save watchlist order",
+    "retry": "Coba lagi",
     "edit": "Edit",
     "done": "Selesai",
     "empty_add_tokens_cta": "Tambahkan {{count}} token",
     "empty_add_tokens_cta_plural": "Tambahkan {{count}} token",
+    "no_tokens_found": "No tokens in watchlist",
+    "no_tokens_description": "Tap the star icon on any token to add it to your watchlist",
     "search_placeholder": "Cari aset apa pun untuk ditambahkan"
   },
   "asset_spendable_balance": {
@@ -13738,65 +14791,177 @@
     "also_included": {
       "title": "Juga mencakup",
       "transaction_protection": {
-        "title": "Perlindungan transaksi",
-        "badge": "Ekstensi",
-        "subtitle": "Perlindungan on-chain hingga $10.000"
+        "title": "Transaction Protection"
       },
       "priority_support": {
-        "title": "Dukungan prioritas",
-        "subtitle": "Dukungan manusia sungguhan, sepanjang waktu"
+        "title": "Dukungan prioritas"
       },
       "disclaimer": "Jatah diperbarui setiap bulan. APY bersifat variabel dan tidak dijamin. Manfaat dan ketersediaan kartu bervariasi tergantung wilayah."
     },
-    "membership_brand": "METAMASK",
-    "membership_label": "Pro",
     "membership_status": {
       "active": "Aktif",
-      "processing": "Memproses",
       "free_trial": "Uji coba gratis",
       "overdue": "Jatuh tempo",
       "deactivated": "Dinonaktifkan",
       "cancelled": "Dibatalkan",
       "unavailable": "Tidak tersedia"
     },
-    "lifetime_earnings": "Penghasilan seumur hidup",
-    "money_balance": "{{apy}} APY pada saldo Money",
-    "musd_back": "Cashback mUSD {{rate}}",
+    "membership_value": "Membership value",
+    "details": {
+      "total_earned": "Total earned",
+      "member_since": "Member since {{date}}",
+      "maximize_title": "Put your membership to work",
+      "membership_so_far_title": "Your membership at work",
+      "no_fees_title": "No MetaMask fees",
+      "values_note": "Values based on entire membership period.",
+      "money_earnings": "Member rate",
+      "card_earnings": "pengembalian mUSD",
+      "swaps_earnings": "Swap",
+      "predict_earnings": "Prediksi",
+      "perps_earnings": "Perps",
+      "apy_title": "Up to {{rate}} APY",
+      "money_subtitle_filled": "On MetaMask Money",
+      "money_subtitle_empty": "Add funds to MetaMask Money",
+      "card_back_title": "cashback mUSD sebesar 3%",
+      "card_subtitle_filled": "On eligible card purchases",
+      "card_subtitle_empty": "Spend with your MetaMask Orange Card",
+      "predictions_title": "Prediksi",
+      "up_to_per_month": "Up to {{amount}}/mo",
+      "trades_per_month": "{{count}} per month",
+      "transaction_protection_subtitle": "Up to $10,000 on eligible transactions",
+      "priority_support_subtitle": "Faster help from a real person",
+      "orange_card_title": "MetaMask Orange Card",
+      "orange_card_subtitle": "Included with an annual plan",
+      "physical_card_title": "Physical MetaMask Card",
+      "physical_card_subtitle": "Coming soon for annual plans",
+      "go_to_money": "Go to MetaMask Money",
+      "go_to_card": "Go to MetaMask Card",
+      "get_orange_card": "Get MetaMask Orange Card",
+      "go_to_swaps": "Mulai swap",
+      "go_to_predict": "Buat prediksi",
+      "go_to_perps": "Perdagangkan perp",
+      "contact_support": "Hubungi dukungan",
+      "learn_more": "Selengkapnya",
+      "earned_with_orange": "Earned with Orange",
+      "saved_with_orange": "Saved with Orange",
+      "included_with_orange": "Included with Orange",
+      "money_offer_title": "You’re earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_unavailable": "You’re earning a higher rate on MetaMask Money",
+      "money_offer_title_empty": "You could be earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_empty_unavailable": "You could be earning a higher rate on MetaMask Money",
+      "money_offer_body_empty": "Your membership gives you a higher rate. Add funds to start earning.",
+      "money_cta_hint": "Want to earn even more? Add to MetaMask Money.",
+      "standard_rate": "Standard rate",
+      "your_rate": "Your rate",
+      "member_rate": "Member rate",
+      "earned_this_month": "Diperoleh bulan ini",
+      "apy_up_to": "Up to {{apy}} APY",
+      "money_risk": "APY is variable and isn't guaranteed. It moves with borrowing demand and with incentives, which can change or end. Rates come from third-party DeFi protocols. Risks apply, including a risk of loss.",
+      "card_offer_title": "You’re earning 3% mUSD back on card purchases",
+      "card_offer_title_empty": "You could be earning 3% mUSD back on card purchases",
+      "card_offer_body": "Paid to your MetaMask Money balance, where it earns up to {{apy}}.",
+      "card_offer_body_unavailable": "Paid to your MetaMask Money balance, where it starts earning.",
+      "monthly_members": "Monthly members",
+      "annual_members": "Annual members",
+      "up_to_a_month": "Up to {{amount}} a month",
+      "up_to_a_year": "Up to {{amount}} a year",
+      "left_on_eligible_spend": "Left on eligible spend",
+      "purchases_this_month": "Purchases this month",
+      "card_fees_title": "No added fees from MetaMask",
+      "card_fees_body": "No ATM or foreign transaction fees from MetaMask. Use your card at more than 150 million merchants worldwide, anywhere Mastercard is accepted. Other banks and ATMs may still charge their own fees.",
+      "card_region_note": "MetaMask Card availability varies by region.",
+      "swaps_empty_hint": "Make your first swap trade to start saving on MetaMask fees.",
+      "swaps_offer_title": "Swap with no MetaMask fee",
+      "swaps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Network and provider fees still apply.",
+      "amount_left": "{{amount}} tersisa",
+      "left_before_fees": "Left before fees apply",
+      "allowance_resets": "Resets",
+      "swaps_this_month": "Swaps this month",
+      "perps_empty_hint": "Make your first perps trade to start saving on MetaMask fees.",
+      "perps_offer_title": "Trade perps with no MetaMask fee",
+      "perps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Other trading fees still apply.",
+      "perps_offer_body_empty": "On up to {{allowance}} a month. Other trading fees still apply.",
+      "perps_this_month": "Perps this month",
+      "predict_empty_hint": "Make your first prediction to use your fee-free trade.",
+      "predict_offer_title": "Pay no MetaMask fee on one prediction each month",
+      "fee_free_trades": "Fee-free trades",
+      "trades_every_month": "{{count}} every month",
+      "left_this_month": "Left this month",
+      "trade_available": "{{count}} trade available",
+      "trades_available": "{{count}} trades available",
+      "predict_footnote": "Unused trades don't roll over. Network and provider fees still apply.",
+      "membership_id": "Membership ID",
+      "membership_id_hint": "Support may ask for it.",
+      "membership_id_copied": "Membership ID copied",
+      "protection_title": "Perlindungan hingga $10.000",
+      "protection_body": "You're protected on eligible transactions in the MetaMask extension.",
+      "transactions": "Transaksi",
+      "transactions_up_to": "Up to 100 a month",
+      "limit_resets": "Limit resets",
+      "whats_covered": "What's covered",
+      "covered_defi": "Swap DeFi",
+      "covered_nft": "Pencetakan NFT",
+      "covered_airdrop": "Klaim Airdrop",
+      "protection_note": "You'll get an in-app alert whenever a transaction is covered. Losses that happen before or after a transaction aren't covered.",
+      "terms_apply": "Syarat berlaku",
+      "extension_only_title": "Only in the MetaMask extension",
+      "extension_only_body": "Transaction Protection works for transactions in the MetaMask extension.",
+      "get_extension": "Get the extension",
+      "priority_support_body": "Get priority support anytime, any day. Your requests go to the priority queue."
+    },
+    "your_benefits": {
+      "title": "Keuntungan Anda",
+      "money": "Dana",
+      "card": "Kartu",
+      "apy": "{{apy}} APY",
+      "back": "{{rate}} back",
+      "earned": "{{amount}} earned"
+    },
+    "money_card": {
+      "start_earning": "Mulai menghasilkan"
+    },
+    "money_upsell": {
+      "pay_for_itself_prefix": "Your membership could pay for itself if you add",
+      "pay_for_itself_suffix": "to your Money account",
+      "earn_more_prefix": "Anda bisa mendapatkan",
+      "earn_more_suffix": "if you add your idle assets",
+      "add_funds": "Add funds to your Money account to start earning"
+    },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
-      "title": "Harga anggota pada perdagangan",
       "allowance_currency": "${{amount}}",
-      "allowance_count_one": "{{count}} perdagangan",
-      "allowance_count_other": "{{count}} perdagangan",
+      "total_count_one": "{{count}} perdagangan",
+      "total_count_other": "{{count}} perdagangan",
+      "available_currency": "{{amount}} tersedia",
+      "available_count_one": "{{count}} trade available",
+      "available_count_other": "{{count}} trades available",
       "swaps": {
-        "label": "Swap",
-        "footnote": "Tunjangan direset setiap bulan. Biaya berlaku di atas $500."
+        "label": "Swap"
       },
       "perps": {
-        "label": "Perp",
-        "footnote": "Tunjangan diatur setiap bulan. Biaya berlaku di atas $1.000."
+        "label": "Perp"
       },
       "predict": {
-        "label": "Predict",
-        "footnote": "Satu prediksi perdagangan per bulan. Perdagangan yang tidak terpakai tidak dapat dialihkan ke periode berikutnya."
+        "label": "Predict"
       },
-      "resets_on": "Direset pada {{date}}",
       "load_error": "Tidak dapat memuat tunjangan Anda.",
       "pending_confirmation": "Harga khusus anggota akan aktif setelah keanggotaan Anda dikonfirmasi.",
       "unavailable": "Harga khusus anggota tidak tersedia untuk saat ini.",
       "paused": "Member pricing is paused while your membership is deactivated.",
       "retry": "Coba lagi"
     },
-    "physical_card": {
-      "title": "Dapatkan Kartu MetaMask gratis",
-      "description": "Dapatkan cashback mUSD sebesar 3% untuk setiap pembelian",
-      "trial_title": "Unlock {{rate}} mUSD back",
-      "trial_description": "Unlock card when you complete your free trial"
+    "unlock_more_value": {
+      "title": "Unlock more value",
+      "description": "Earn {{rate}} back on purchases with your free MetaMask Card",
+      "trial_description": "Unlock card when you complete your free trial",
+      "cta": "Get {{rate}} back"
     },
     "membership_alert": {
       "low_balance": {
         "title": "Tambahkan dana sebelum {{date}}",
+        "title_no_date": "Your Money account is low.",
         "description": "Saldo Money account Anda rendah. Tambahkan dana untuk mempertahankan keanggotaan Anda.",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "Coba lagi"
       },
       "renewal_failed": {
@@ -13816,42 +14981,48 @@
       },
       "cancelled": {
         "title": "Keanggotaan Anda telah dibatalkan",
-        "description": "Lakukan perpanjangan sebelum {{date}} untuk terus menerima APY 7%, cashback 3% dalam bentuk mUSD, dan banyak lagi.",
+        "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Perpanjang keanggotaan"
       },
       "pending_cancel": {
-        "description": "Resume before {{date}} to keep 7% APY, 3% mUSD back, and more."
+        "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "Lanjutkan"
       }
     },
     "earned": {
       "total_label": "Diperoleh sejak bergabung dengan Pro",
       "interest_title": "Bunga",
-      "interest_subtitle": "Maksimal 7% APY pada saldo Money",
+      "interest_subtitle": "Up to {{rate}} APY on Money balance",
+      "interest_subtitle_unavailable": "A higher rate on Money balance",
       "card_cashback_title": "Cashback kartu",
       "card_cashback_subtitle": "3% dalam mUSD pada {{amount}}",
       "paid_for_itself_title": "Pro sudah balik modal",
       "paid_for_itself_description": "Diperoleh kembali sejak bergabung – {{multiplier}}x biaya keanggotaan {{fee}}.",
       "grow_title": "Kembangkan saldo Anda",
-      "grow_description": "Setiap $1.000 di Money account menghasilkan sekitar $70 per tahun hingga 7% APY.",
+      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
       "add_money": "Tambahkan uang"
     },
     "membership": {
+      "header_title": "Kelola keanggotaan",
       "title": "Paket Anda",
       "plan": "Paket",
-      "lifetime_earnings": "Penghasilan seumur hidup",
+      "membership_value": "Membership value",
       "payment_details": "Detail pembayaran",
       "total": "Total",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Membayar dengan",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "renews_on": "Diperpanjang pada",
       "ends_on": "Ends on",
-      "months_on_us_one": "{{count}} bulan gratis dari kami",
-      "months_on_us_other": "{{count}} bulan gratis dari kami",
+      "ended_on": "Ended on",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Kelola paket",
-      "invoices": "Faktur",
-      "invoices_in_progress": "Opening invoices",
-      "invoices_failed": "We couldn't open your invoices. Try again.",
-      "contact_support": "Hubungi dukungan",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "cancel_membership": "Batalkan keanggotaan",
       "cancel_not_allowed": "Cancellation isn't available right now.",
       "resume_membership": "Lanjutkan keanggotaan",
@@ -13882,9 +15053,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "{{monthlyPrice}}/bulan ({{annualPrice}} untuk keanggotaan tahunan)",
-    "description_monthly": "{{monthlyPrice}}/bln",
-    "description_annual": "{{annualPrice}} untuk keanggotaan tahunan",
     "join_pro": "Tingkatkan",
     "join_error": "We couldn't start your Orange membership. Try again.",
     "join_error_geo_blocked": "MetaMask Orange isn't available in your location, so we couldn't start your membership.",
@@ -13895,6 +15063,46 @@
     "insufficient_balance": "Your Money account doesn't have enough balance to start Orange membership.",
     "enable_stripe_test_clocks": "Aktifkan Stripe Test clocks (hanya untuk pengembangan dan pengujian)",
     "pro": "Orange",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "Tutup",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "Dukungan prioritas",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "Pilih paket Anda",
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Bergabunglah dengan MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
+    },
     "pricing": {
       "loading": "Memuat paket...",
       "error": "Kami tidak dapat memuat harga paket. Coba lagi.",
@@ -13935,7 +15143,7 @@
         "label": "Tahunan",
         "price": "{{price}}",
         "sub_price": "({{price}}/bln)",
-        "badge": "2 bulan gratis",
+        "badge": "Save {{amount}} a year",
         "cta": "Gabung dengan Pro seharga {{price}}/bulan"
       },
       "monthly": {
@@ -13991,11 +15199,14 @@
       "view_membership": "Lihat keanggotaan",
       "failed_title": "Pembayaran gagal",
       "failed_body": "Pindahkan dana ke Money account Anda agar tetap bisa mengakses manfaat Anda.",
-      "try_again": "Coba lagi"
+      "try_again": "Coba lagi",
+      "ended_title": "Your membership didn’t start",
+      "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
+      "join_again": "Join again"
     },
     "success": {
-      "title": "Anda baru saja naik level",
-      "description": "Waktunya mendapatkan penghasilan.",
+      "title": "Selamat datang di MetaMask Orange",
+      "description": "Akses Anda dimulai sekarang.",
       "cta": "Lanjutkan",
       "continue_error": "We couldn't confirm your membership. Try again."
     }

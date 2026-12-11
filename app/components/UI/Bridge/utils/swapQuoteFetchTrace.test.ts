@@ -7,7 +7,10 @@ import {
   TraceName,
   TraceOperation,
 } from '../../../../util/trace';
-import { swapQuoteFetchTrace } from './swapQuoteFetchTrace';
+import {
+  __resetLastStreamRequestForTests,
+  swapQuoteFetchTrace,
+} from './swapQuoteFetchTrace';
 import type { BridgeToken } from '../types';
 import ReduxService from '../../../../core/redux';
 
@@ -64,7 +67,9 @@ const crossChainDestinationToken = {
 describe('swapQuoteFetchTrace', () => {
   beforeEach(() => {
     swapQuoteFetchTrace.finish('cancelled');
+    __resetLastStreamRequestForTests();
     jest.clearAllMocks();
+    jest.spyOn(Date, 'now').mockReturnValue(1000);
     mockUuid.mockReturnValue('quote-trace-id');
     mockBridgeState = { quotes: [], quotesLastFetched: null };
     mockRemoteFeatureFlags = {};
@@ -110,15 +115,16 @@ describe('swapQuoteFetchTrace', () => {
   it.each([
     [
       {
-        swapsSWAPS5043AbtestFirstQuoteFlush: { name: 'treatment' },
         swapsSWAPS5347AbtestImmediateFirstQuoteFetch: { name: 'treatment' },
         swapsSWAPS5348AbtestYieldAfterFirstQuote: { name: 'treatment' },
+        swapsAbtestConnectionWarmup: { name: 'treatment' },
+        swapsAbtestSelectAssetInputCache: { name: 'treatment' },
       },
       'treatment',
     ],
     [{}, 'control'],
   ])(
-    'annotates the trace with first_quote_flush_variant for flags %j',
+    'annotates the trace with the first quote A/B variants for flags %j',
     (flags, variant) => {
       mockRemoteFeatureFlags = flags;
 
@@ -127,13 +133,44 @@ describe('swapQuoteFetchTrace', () => {
       expect(annotateTraceByRequest).toHaveBeenCalledWith(
         { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
         {
-          first_quote_flush_variant: variant,
           immediate_first_quote_fetch_variant: variant,
           yield_after_first_quote_variant: variant,
+          connection_warmup_variant: variant,
+          select_asset_input_cache_variant: variant,
+          is_first_fetch: true,
         },
       );
     },
   );
+
+  it('tags the time since the last quote stream and whether it was over 5 minutes ago', () => {
+    const now = jest.spyOn(Date, 'now');
+    const startAt = (time: number) => {
+      now.mockReturnValue(time);
+      swapQuoteFetchTrace.start({ isRefresh: false });
+    };
+
+    startAt(1000);
+    swapQuoteFetchTrace.markStreamRequest();
+    startAt(2000);
+    startAt(1000 + 5 * 60 * 1000);
+    startAt(1001 + 5 * 60 * 1000);
+
+    const tags = jest
+      .mocked(annotateTraceByRequest)
+      .mock.calls.map(([, attributes]) => attributes)
+      .filter((attributes) => 'is_first_fetch' in attributes)
+      .map(({ is_first_fetch, ms_since_last_stream }) => [
+        is_first_fetch,
+        ms_since_last_stream,
+      ]);
+    expect(tags).toEqual([
+      [true, undefined],
+      [false, 1000],
+      [false, 300000],
+      [true, 300001],
+    ]);
+  });
 
   it('keeps variant tags when token asset IDs cannot be built', () => {
     swapQuoteFetchTrace.start({
@@ -147,9 +184,11 @@ describe('swapQuoteFetchTrace', () => {
     expect(annotateTraceByRequest).toHaveBeenCalledWith(
       { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
       {
-        first_quote_flush_variant: 'control',
         immediate_first_quote_fetch_variant: 'control',
         yield_after_first_quote_variant: 'control',
+        connection_warmup_variant: 'control',
+        select_asset_input_cache_variant: 'control',
+        is_first_fetch: true,
       },
     );
   });
@@ -236,6 +275,27 @@ describe('swapQuoteFetchTrace', () => {
       first_quote_in_state_ms: 900,
     });
     expect(mockUnsubscribe).toHaveBeenCalled();
+    now.mockRestore();
+  });
+
+  it('marks the active trace relative to its start, skipping replaced or ended traces', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    swapQuoteFetchTrace.start({ isRefresh: false });
+    now.mockReturnValue(1300);
+    const traceId = swapQuoteFetchTrace.mark('stream_fetch_start_ms');
+    mockUuid.mockReturnValue('next-trace-id');
+    swapQuoteFetchTrace.start({ isRefresh: false });
+    swapQuoteFetchTrace.mark('stream_first_quote_chunk_ms', traceId);
+    swapQuoteFetchTrace.finish('success');
+    swapQuoteFetchTrace.mark('stream_first_quote_chunk_ms');
+
+    expect(traceId).toBe('quote-trace-id');
+    expect(annotateTraceByRequest).toHaveBeenCalledTimes(3);
+    expect(annotateTraceByRequest).toHaveBeenNthCalledWith(
+      2,
+      { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
+      { stream_fetch_start_ms: 300 },
+    );
     now.mockRestore();
   });
 

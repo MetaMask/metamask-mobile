@@ -8,7 +8,6 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxFlexWrap,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -94,12 +93,12 @@ const PotentialEarningsTokenRow = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="flex-1 gap-4"
+        className="flex-1 gap-4"
       >
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="flex-1 gap-4"
+          className="min-w-0 flex-1 gap-4"
         >
           <BadgeWrapper
             position={BadgeWrapperPosition.BottomRight}
@@ -124,19 +123,23 @@ const PotentialEarningsTokenRow = ({
             />
           </BadgeWrapper>
 
-          <Box twClassName="flex-1">
+          <Box className="min-w-0 flex-1">
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              flexWrap={BoxFlexWrap.Wrap}
-              twClassName="gap-1"
-              testID={PotentialEarningsTokenRowTestIds.NAME_ROW}
+              className="min-w-0 gap-1"
             >
-              <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
+              <Text
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                className="min-w-0 shrink"
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {token.name || token.symbol}
               </Text>
               {hasSubsidizedFee && (
-                <Box twClassName="rounded bg-primary-muted px-1.5">
+                <Box className="shrink-0 rounded bg-primary-muted px-1.5">
                   <Text
                     variant={TextVariant.BodyXs}
                     fontWeight={FontWeight.Medium}
@@ -150,7 +153,7 @@ const PotentialEarningsTokenRow = ({
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="gap-1"
+              className="gap-1"
             >
               <SensitiveText
                 variant={TextVariant.BodySm}

@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
+import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
 import { strings } from '../../../../../locales/i18n';
@@ -29,7 +31,9 @@ const isBillingPortalUrl = (url: string): boolean => {
 };
 
 /**
- * Opens the Stripe billing portal for the signed-in subscription customer.
+ * Opens the Stripe billing portal for the signed-in subscription customer in
+ * the in-app webview. The webview opens over the current screen, so the user
+ * stays in the app and Back returns to the membership screen.
  *
  * Uses the same controller call as Shield: `getBillingPortalUrl` requests a
  * portal session and this hook opens the returned https URL.
@@ -37,6 +41,7 @@ const isBillingPortalUrl = (url: string): boolean => {
  * @returns Open callback, in-flight state, and a localized failure message.
  */
 export function useOpenMembershipInvoices(): UseOpenMembershipInvoicesResult {
+  const navigation = useNavigation<AppNavigationProp>();
   const [isOpening, setIsOpening] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const isOpeningRef = useRef(false);
@@ -89,7 +94,15 @@ export function useOpenMembershipInvoices(): UseOpenMembershipInvoicesResult {
       }
 
       try {
-        await Linking.openURL(url);
+        navigation.navigate(Routes.WEBVIEW.MAIN, {
+          screen: Routes.WEBVIEW.SIMPLE,
+          params: {
+            url,
+            title: strings('pro_hub.membership.invoices'),
+            hideShareButton: true,
+            useGlassHeader: true,
+          },
+        });
       } catch (error) {
         Logger.error(
           ensureError(error, 'useOpenMembershipInvoices.openBillingPortal'),
@@ -106,7 +119,7 @@ export function useOpenMembershipInvoices(): UseOpenMembershipInvoicesResult {
       isOpeningRef.current = false;
       setIsOpening(false);
     }
-  }, []);
+  }, [navigation]);
 
   return { openInvoices, isOpening, errorMessage };
 }

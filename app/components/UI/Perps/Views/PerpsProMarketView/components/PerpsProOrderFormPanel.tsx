@@ -1,5 +1,8 @@
 import { Box, TagSeverity } from '@metamask/design-system-react-native';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller/constants';
 import {
   getPerpsDisplaySymbol,
   type OrderType,
@@ -20,6 +23,8 @@ import PerpsLeverageBottomSheet from '../../../components/PerpsLeverageBottomShe
 import PerpsMarginModeBottomSheet from '../../../components/PerpsMarginModeBottomSheet';
 import PerpsCrossMarginConfirmBottomSheet from '../../../components/PerpsCrossMarginConfirmBottomSheet';
 import { usePerpsCrossMarginSummary } from '../../../hooks/usePerpsCrossMarginSummary';
+import { usePerpsEventTracking } from '../../../hooks/usePerpsEventTracking';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import {
   getCrossMarginRatioAlert,
   getCrossMarginRatioAlertLabel,
@@ -304,18 +309,29 @@ const PerpsProOrderFormPanel = ({
 
   const { styles } = useStyles(createStyles, {});
 
+  const { track } = usePerpsEventTracking();
   const [isMarginModeVisible, setIsMarginModeVisible] = useState(false);
   const openMarginMode = useCallback(() => {
     refreshMarginModeLock();
     setIsMarginModeVisible(true);
-  }, [refreshMarginModeLock]);
+    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+        PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SHEET_OPENED,
+      [PERPS_EVENT_PROPERTY.ASSET]: market.symbol,
+      [PERPS_EVENT_PROPERTY.MARGIN_TYPE]: marginMode,
+    });
+  }, [marginMode, market.symbol, refreshMarginModeLock, track]);
   const {
     isCrossConfirmVisible,
     onMarginModeSelect: handleMarginModeSelect,
     onMarginModeSheetClosed,
     closeCrossConfirm,
     confirmCrossMargin,
-  } = usePerpsProCrossMarginConfirm({ marginMode, onMarginModeSelect });
+  } = usePerpsProCrossMarginConfirm({
+    marginMode,
+    onMarginModeSelect,
+    symbol: market.symbol,
+  });
   const closeMarginMode = useCallback(() => {
     setIsMarginModeVisible(false);
     onMarginModeSheetClosed();

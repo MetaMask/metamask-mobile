@@ -4,6 +4,7 @@ import {
   SocialEvent,
   type SocialComposerEntry,
   type SocialEventSource,
+  type SocialPostTrigger,
 } from '../analytics/socialEvents';
 import type {
   SocialPostComposerViewParams,
@@ -16,6 +17,7 @@ export const buildSpotPostTradeComposerParams = ({
   chain,
   preview,
   analyticsSource,
+  postTrigger,
   spotComposerEntry = SocialEvent.ComposerEntry.POST_TRADE_SPOT,
   shareId,
 }: {
@@ -23,6 +25,7 @@ export const buildSpotPostTradeComposerParams = ({
   chain: string;
   preview: SocialPostTradePreview;
   analyticsSource?: SocialEventSource;
+  postTrigger: SocialPostTrigger;
   spotComposerEntry?: Extract<
     SocialComposerEntry,
     'post_trade_spot' | 'post_trade_swap'
@@ -36,6 +39,7 @@ export const buildSpotPostTradeComposerParams = ({
   },
   preview,
   spotComposerEntry,
+  postTrigger,
   ...(analyticsSource ? { analyticsSource } : {}),
   ...(shareId ? { shareId } : {}),
 });
@@ -44,11 +48,13 @@ export const buildPerpsPostTradeComposerParams = ({
   orderId,
   preview,
   analyticsSource,
+  postTrigger,
   shareId,
 }: {
   orderId: string;
   preview: SocialPostPerpsPreview;
   analyticsSource?: SocialEventSource;
+  postTrigger: SocialPostTrigger;
   shareId?: string;
 }): SocialPostComposerViewParams => ({
   tradeInFlight: {
@@ -57,6 +63,7 @@ export const buildPerpsPostTradeComposerParams = ({
     tokenAddress: preview.tokenAddress,
   },
   preview,
+  postTrigger,
   ...(analyticsSource ? { analyticsSource } : {}),
   ...(shareId ? { shareId } : {}),
 });

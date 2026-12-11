@@ -18,7 +18,11 @@ import { store } from '../../../../store';
 import { getMemoizedInternalAccountByAddress } from '../../../../selectors/accountsController';
 import { selectAccountToGroupMap } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectTransactionMetadataById } from '../../../../selectors/transactionController';
-import { renderShortAddress } from '../../../../util/address';
+import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import {
+  isMpcMoneyAccount,
+  renderShortAddress,
+} from '../../../../util/address';
 import {
   MUSD_DECIMALS,
   TOAST_TRACKING_CLEANUP_DELAY_MS,
@@ -26,6 +30,8 @@ import {
 import { moneyFormatUsd } from '../utils/moneyFormatFiat';
 import { TELLER_ABI } from '../utils/moneyAccountTransactions';
 import {
+  isBridgeActivity,
+  isMembershipTopUpTx,
   isMoneyAccountTx,
   isMoneyDepositTx,
   isMusdRescueSendTx,
@@ -44,6 +50,14 @@ import {
 } from '../utils/hardwareDepositSigning';
 import { isTransactionStatusSignedOrLater } from '../../../Views/confirmations/utils/batch-signing';
 import { subscribeMusdRescueSetupFailures } from '../utils/musdRescueInFlight';
+import {
+  getActiveMfaFlow,
+  subscribeToActiveMfaFlow,
+} from '../../../../util/identity/mfa/engine/activeFlow';
+import type { MfaFlow } from '../../../../util/identity/mfa/engine/types';
+import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
+import { MONEY_MPC_SIGN_OPERATION } from '../../../../core/MpcMoneyKeyring/constants';
+import { isFiatOrderDeclineError } from '../../../../util/errorHandling/isFiatOrderDeclineError';
 import useMoneyToasts from './useMoneyToasts';
 import {
   clearMoneyAccountDepositIntent,
@@ -131,6 +145,24 @@ function isAwaitingHardwareSignature(
   );
 }
 
+// MPC signs only after 2-step verification, so the toast waits for it.
+function isFromMpcMoneyAccount(transactionMeta: TransactionMeta): boolean {
+  return (
+    isMpcMoneyAccount(transactionMeta.txParams?.from ?? '') ||
+    (isPerpsPredictMoneyDeposit(transactionMeta) &&
+      isMpcMoneyAccount(
+        selectPrimaryMoneyAccount(store.getState())?.address ?? '',
+      ))
+  );
+}
+
+function isAwaitingMpcSignature(transactionMeta: TransactionMeta): boolean {
+  return (
+    transactionMeta.status === TransactionStatus.approved &&
+    isFromMpcMoneyAccount(transactionMeta)
+  );
+}
+
 // The Redux copy of TransactionController state trails these messenger events
 // behind EngineService's update batcher. Activity rows would visibly lag the
 // toasts under a busy JS thread, and the hardware signing check would judge a
@@ -161,8 +193,10 @@ export const useMoneyTransactionStatus = () => {
   useEffect(() => {
     const pendingInProgress = pendingInProgressRef.current;
     const pendingCleanups = pendingCleanupsRef.current;
+    const awaitingMpcSignature = new Set<string>();
 
     const cancelPendingInProgress = (transactionId: string) => {
+      awaitingMpcSignature.delete(transactionId);
       const timeoutId = pendingInProgress.get(transactionId);
       if (timeoutId !== undefined) {
         clearTimeout(timeoutId);
@@ -192,9 +226,16 @@ export const useMoneyTransactionStatus = () => {
       getMoneyAccountDepositIntent(transactionMeta.batchId) ??
       resolveMoneyDepositIntent(transactionMeta);
 
-    const showInProgressFor = (transactionMeta: TransactionMeta) => {
+    const showInProgressFor = (
+      transactionMeta: TransactionMeta,
+      { isVerified = false } = {},
+    ) => {
       const isSend = isPerpsPredictMoneyDeposit(transactionMeta);
       const isRescue = isMusdRescueSendTx(transactionMeta);
+      const isBridge = isBridgeActivity(transactionMeta);
+      if (isBridge) {
+        return;
+      }
       if (!isMoneyAccountTx(transactionMeta) && !isSend && !isRescue) return;
       // The rescue pending toast is shown immediately by the review screen at
       // submission start; the monitor must not duplicate it on `approved`.
@@ -202,6 +243,10 @@ export const useMoneyTransactionStatus = () => {
       // Not reserved yet: a later `signed` event retries via
       // `showInProgressForSignedDeposits`.
       if (isAwaitingHardwareSignature(transactionMeta)) return;
+      if (!isVerified && isAwaitingMpcSignature(transactionMeta)) {
+        awaitingMpcSignature.add(transactionMeta.id);
+        return;
+      }
       if (!reserveToastKey(transactionMeta.id, IN_PROGRESS_KEY)) return;
       if (pendingInProgress.has(transactionMeta.id)) return;
       const onPress = () =>
@@ -229,15 +274,27 @@ export const useMoneyTransactionStatus = () => {
     ) => {
       if (!isTransactionStatusSignedOrLater(transactionMeta.status)) return;
       findDepositsAwaitingSignature(store.getState(), transactionMeta).forEach(
-        showInProgressFor,
+        (deposit) => showInProgressFor(deposit),
       );
     };
 
     const showFailedFor = (transactionMeta: TransactionMeta) => {
       const isSend = isPerpsPredictMoneyDeposit(transactionMeta);
       const isRescue = isMusdRescueSendTx(transactionMeta);
-      if (!isMoneyAccountTx(transactionMeta) && !isSend && !isRescue) return;
+      const isMembershipTopUp = isMembershipTopUpTx(transactionMeta);
+      if (
+        !isMoneyAccountTx(transactionMeta) &&
+        !isSend &&
+        !isRescue &&
+        !isMembershipTopUp
+      )
+        return;
+      if (isBridgeActivity(transactionMeta)) {
+        return;
+      }
       cancelPendingInProgress(transactionMeta.id);
+      // Declining 2-step verification is not a failure.
+      if (isUserRejectedError(transactionMeta.error, '')) return;
       if (!reserveToastKey(transactionMeta.id, FAILED_KEY)) return;
       const onPress = () =>
         navigateToMoneyTransactionDetails(transactionMeta.id);
@@ -245,9 +302,26 @@ export const useMoneyTransactionStatus = () => {
         showToast(MoneyToastOptions.rescue.failed());
       } else if (isSend) {
         showToast(MoneyToastOptions.send.failed({ onPress }));
-      } else if (isMoneyDepositTx(transactionMeta)) {
-        const intent = resolveDepositIntent(transactionMeta);
-        showToast(MoneyToastOptions.deposit.failed({ intent, onPress }));
+      } else if (isMoneyDepositTx(transactionMeta) || isMembershipTopUp) {
+        // A Pro top-up has no Money activity row, so its toast has no link.
+        const depositOnPress = isMembershipTopUp ? undefined : onPress;
+        if (isFiatOrderDeclineError(transactionMeta.error?.message)) {
+          showToast(
+            MoneyToastOptions.deposit.declined({ onPress: depositOnPress }),
+          );
+        } else {
+          // A Pro top-up adds mUSD to the Money Account, so it keeps the
+          // add-funds copy even though its type is not a Money deposit.
+          const intent = isMembershipTopUp
+            ? 'addMusd'
+            : resolveDepositIntent(transactionMeta);
+          showToast(
+            MoneyToastOptions.deposit.failed({
+              intent,
+              onPress: depositOnPress,
+            }),
+          );
+        }
         clearMoneyAccountDepositIntent(transactionMeta.batchId);
       } else {
         showToast(MoneyToastOptions.withdraw.failed());
@@ -266,6 +340,9 @@ export const useMoneyTransactionStatus = () => {
         !isRescue
       )
         return;
+      if (isBridgeActivity(transactionMeta)) {
+        return;
+      }
       // The in-progress toast has no timeout and is normally dismissed by the
       // final toast replacing it. It has actually been displayed only if its
       // key was reserved and its deferral timer already fired.
@@ -338,8 +415,7 @@ export const useMoneyTransactionStatus = () => {
           TransactionType.moneyAccountDeposit,
         );
         const amountBaseUnit = decodeTellerDepositAmount(
-          depositNested?.data ??
-            (transactionMeta.txParams?.data as string | undefined),
+          depositNested?.data ?? transactionMeta.txParams?.data,
         );
         const amountFiat =
           amountBaseUnit !== undefined
@@ -415,6 +491,13 @@ export const useMoneyTransactionStatus = () => {
           break;
         default:
           showInProgressForSignedDeposits(transactionMeta);
+          // Whitelisted signatures skip verification.
+          if (
+            transactionMeta.status === TransactionStatus.submitted &&
+            awaitingMpcSignature.delete(transactionMeta.id)
+          ) {
+            showInProgressFor(transactionMeta);
+          }
           break;
       }
     };
@@ -440,6 +523,33 @@ export const useMoneyTransactionStatus = () => {
       },
     );
 
+    // Relayed transactions skip `submitted`, so verification is the earliest signal.
+    let watchedFlow: MfaFlow | undefined;
+    const unsubscribeMfaFlows = subscribeToActiveMfaFlow(() => {
+      const flow = getActiveMfaFlow();
+      if (
+        !flow ||
+        flow === watchedFlow ||
+        flow.reason.operation !== MONEY_MPC_SIGN_OPERATION
+      )
+        return;
+      watchedFlow = flow;
+      flow.result.then(
+        () =>
+          awaitingMpcSignature.forEach((transactionId) => {
+            awaitingMpcSignature.delete(transactionId);
+            const transactionMeta = latestTransactionMeta(transactionId);
+            if (
+              transactionMeta?.status === TransactionStatus.approved ||
+              transactionMeta?.status === TransactionStatus.signed
+            ) {
+              showInProgressFor(transactionMeta, { isVerified: true });
+            }
+          }),
+        () => undefined,
+      );
+    });
+
     Engine.controllerMessenger.subscribe(
       'TransactionController:transactionStatusUpdated',
       handleTransactionStatusUpdated,
@@ -451,6 +561,7 @@ export const useMoneyTransactionStatus = () => {
 
     return () => {
       unsubscribeSetupFailures();
+      unsubscribeMfaFlows();
       Engine.controllerMessenger.unsubscribe(
         'TransactionController:transactionStatusUpdated',
         handleTransactionStatusUpdated,

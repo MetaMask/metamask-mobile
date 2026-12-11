@@ -2783,6 +2783,11 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
   }
 
   protected connect() {
+    // Providers must be built before any fetch: a standalone read before that
+    // falls back to a Hyperliquid-only provider, which would be cached as the
+    // aggregated list.
+    if (!this.ensureReady()) return;
+
     const controller = Engine.context.PerpsController;
     const currentProviderId =
       controller.state?.activeProvider || PROVIDER_CONFIG.DefaultProvider;
@@ -2947,10 +2952,14 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       } catch (error) {
         const fetchTime = Date.now() - fetchStartTime;
         const existing = this.cache.get('markets');
+        const normalizedError = ensureError(
+          error,
+          'PerpsStreamManager.fetchMarketData',
+        );
         const cacheStalenessMs = this.lastFetchTime
           ? Date.now() - this.lastFetchTime
           : null;
-        Logger.error(ensureError(error, 'PerpsStreamManager.fetchMarketData'), {
+        Logger.error(normalizedError, {
           tags: {
             feature: PERPS_CONSTANTS.FeatureName,
           },
@@ -2974,6 +2983,8 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
             },
           );
           this.notifySubscribers(existing, 'cache');
+        } else {
+          this.notifyError(normalizedError);
         }
       }
     })();

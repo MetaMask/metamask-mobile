@@ -119,7 +119,7 @@ Each channel's `connect()` calls `ensureReady()` before subscribing:
 
 Retries stop when no subscribers remain or after 150 attempts. Without the guard, the controller's `subscribeTo*` returns a no-op unsubscribe when no provider exists, the channel keeps it, and no callback ever fires, which leaves an endless skeleton.
 
-All channels except `candles` and `marketData` use `ensureReady()`; `marketData` does not use it. `CandleStreamChannel` runs its own reinitialization and `isInitialized` checks.
+All channels except `candles` use `ensureReady()`. `marketData` only waits for `isInitialized` (providers built), not for the WebSocket health check, and never defers while a connection is in progress. `CandleStreamChannel` runs its own reinitialization and `isInitialized` checks.
 
 Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `StreamChannel.ensureReady`, `deferConnect`, `awaitConnectionThenConnect`, `MAX_CONNECT_RETRIES`; `app/components/UI/Perps/providers/channels/CandleStreamChannel.ts`.
 

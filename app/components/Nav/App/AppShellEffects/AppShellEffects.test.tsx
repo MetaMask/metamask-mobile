@@ -1,9 +1,16 @@
 import React from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
+import { legacy_createStore as createStore } from 'redux';
 import configureMockStore from 'redux-mock-store';
 
 import { Authentication } from '../../../../core';
+import { Performance } from '../../../../core/Performance';
+import {
+  discardColdHomepageReadyTrace,
+  queueColdHomepageReadyTrace,
+} from '../../../../core/Performance/HomepageReady';
 import {
   CURRENT_APP_VERSION,
   LAST_APP_VERSION,
@@ -37,6 +44,17 @@ jest.mock('../../../../core', () => ({
   Authentication: {
     checkIsSeedlessPasswordOutdated: jest.fn(() => Promise.resolve()),
   },
+}));
+
+jest.mock('../../../../core/Performance', () => ({
+  Performance: {
+    appLaunchTime: 1_723_456_789_000,
+  },
+}));
+
+jest.mock('../../../../core/Performance/HomepageReady', () => ({
+  queueColdHomepageReadyTrace: jest.fn(),
+  discardColdHomepageReadyTrace: jest.fn(),
 }));
 
 jest.mock('../../../../selectors/seedlessOnboardingController', () => ({
@@ -243,6 +261,129 @@ describe('AppShellEffects', () => {
         LAST_APP_VERSION,
         expect.anything(),
       );
+    });
+  });
+
+  describe('cold Homepage Ready trace', () => {
+    const buildState = (existingUser: boolean, isUnlocked: boolean) => ({
+      ...initialRootState,
+      user: {
+        ...initialRootState.user,
+        existingUser,
+      },
+      engine: {
+        ...initialRootState.engine,
+        backgroundState: {
+          ...initialRootState.engine.backgroundState,
+          KeyringController: {
+            ...initialRootState.engine.backgroundState.KeyringController,
+            isUnlocked,
+          },
+        },
+      },
+    });
+
+    it('queues cold Homepage Ready on mount for an unlocked existing user', () => {
+      const store = configureMockStore()(buildState(true, true));
+
+      render(
+        <Provider store={store}>
+          <AppShellEffects />
+        </Provider>,
+      );
+
+      expect(queueColdHomepageReadyTrace).toHaveBeenCalledWith(
+        Performance.appLaunchTime,
+      );
+    });
+
+    it('queues cold Homepage Ready when a returning user unlocks after mount', () => {
+      const lockedState = buildState(true, false);
+      const unlockedState = buildState(true, true);
+      const store = createStore((state: unknown | undefined, action) => {
+        if (action.type === 'TEST/UNLOCK') {
+          return unlockedState;
+        }
+        return state ?? lockedState;
+      }, lockedState as unknown);
+
+      render(
+        <Provider store={store}>
+          <AppShellEffects />
+        </Provider>,
+      );
+      expect(queueColdHomepageReadyTrace).not.toHaveBeenCalled();
+
+      act(() => {
+        store.dispatch({ type: 'TEST/UNLOCK' });
+      });
+
+      expect(queueColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+      expect(queueColdHomepageReadyTrace).toHaveBeenCalledWith(
+        Performance.appLaunchTime,
+      );
+    });
+
+    it('does not queue cold Homepage Ready when a new user becomes an unlocked existing user after mount', () => {
+      const newUserState = buildState(false, false);
+      const onboardedState = buildState(true, true);
+      const store = createStore((state: unknown | undefined, action) => {
+        if (action.type === 'TEST/ONBOARDING_COMPLETE') {
+          return onboardedState;
+        }
+        return state ?? newUserState;
+      }, newUserState as unknown);
+
+      render(
+        <Provider store={store}>
+          <AppShellEffects />
+        </Provider>,
+      );
+
+      act(() => {
+        store.dispatch({ type: 'TEST/ONBOARDING_COMPLETE' });
+      });
+
+      expect(queueColdHomepageReadyTrace).not.toHaveBeenCalled();
+    });
+
+    it('discards cold Homepage Ready if backgrounded before unlock and cleans up listener on unlock', () => {
+      let appStateListener: ((state: AppStateStatus) => void) | undefined;
+      const removeListener = jest.fn();
+      const addEventListenerSpy = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockImplementation((_event, listener) => {
+          appStateListener = listener;
+          return { remove: removeListener };
+        });
+
+      const lockedState = buildState(true, false);
+      const unlockedState = buildState(true, true);
+      const store = createStore((state: unknown | undefined, action) => {
+        if (action.type === 'TEST/UNLOCK') {
+          return unlockedState;
+        }
+        return state ?? lockedState;
+      }, lockedState as unknown);
+
+      render(
+        <Provider store={store}>
+          <AppShellEffects />
+        </Provider>,
+      );
+
+      appStateListener?.('inactive');
+      expect(discardColdHomepageReadyTrace).not.toHaveBeenCalled();
+
+      appStateListener?.('background');
+      expect(discardColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        store.dispatch({ type: 'TEST/UNLOCK' });
+      });
+      expect(removeListener).toHaveBeenCalledTimes(1);
+
+      addEventListenerSpy.mockRestore();
     });
   });
 });

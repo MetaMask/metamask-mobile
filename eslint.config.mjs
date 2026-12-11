@@ -57,6 +57,8 @@ const cvFlakeSelectors = [
     message: CV_FIXED_SLEEP_MESSAGE,
   },
 ];
+const designTokens = require('@metamask/eslint-plugin-design-tokens');
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
   baseDirectory: here,
@@ -374,7 +376,9 @@ export default [
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   // Counts on this tree: nested findBy 13, fixed sleep 18, bare timeout 446,
   // clearAllMocks without a reset 43. Sleep and timeout moved with main;
-  // nested findBy is the same 13 sites.
+  // nested findBy is the same 13 sites. The two newer checks: 1801
+  // expect(await findBy*) sites in 153 files, and 260 sync content reads
+  // after an await in 40 files — both warn until those counts reach 0.
   {
     files: [
       '**/*.view.test.{js,ts,tsx,jsx}',
@@ -382,9 +386,31 @@ export default [
     ],
     plugins: { 'component-view': componentViewPlugin },
     rules: {
-      'component-view/no-restricted-syntax': ['warn', ...cvFlakeSelectors],
-      'component-view/no-bare-query-timeout': 'warn',
-      'component-view/no-clear-all-mocks-without-reset': 'warn',
+      'component-view/no-restricted-syntax': ['error', ...cvFlakeSelectors],
+      'component-view/no-bare-query-timeout': 'error',
+      'component-view/no-clear-all-mocks-without-reset': 'error',
+      // Warn, not error: the existing sites are not baselined in
+      // eslint-suppressions.json (that would be ~2000 entries across every
+      // feature team). The warnings ride along on changed files until the
+      // counts burn down, then flip to 'error'.
+      'component-view/no-expect-await-find': 'warn',
+      'component-view/no-sync-read-after-await': 'warn',
+    },
+  },
+  // Existing violations are baselined in eslint-suppressions.json. After
+  // fixing one, run `yarn eslint <file> --prune-suppressions`. The
+  // disable-reason rule keeps every exception to spacing-grid documented in
+  // the disable comment itself.
+  {
+    files: ['app/**/*.{js,jsx,ts,tsx}'],
+    ignores: [
+      '**/*.test.{js,jsx,ts,tsx}',
+      '**/__mocks__/**',
+    ],
+    plugins: { '@metamask/design-tokens': designTokens },
+    rules: {
+      '@metamask/design-tokens/spacing-grid': 'error',
+      '@metamask/design-tokens/spacing-grid-disable-reason': 'error',
     },
   },
 ];

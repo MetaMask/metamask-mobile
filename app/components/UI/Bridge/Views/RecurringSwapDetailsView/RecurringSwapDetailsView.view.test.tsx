@@ -3,7 +3,6 @@ import { userEvent, within } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
-import ToastService from '../../../../../core/ToastService';
 import { renderShortAddress } from '../../../../../util/address';
 import { formatTimestampToDateTime } from '../../../../../util/date';
 import {
@@ -66,18 +65,11 @@ describeForPlatforms('RecurringSwapDetailsView', () => {
       isInternetReachable: true,
     });
     setupRecurringOrdersDataServiceMock();
-    ToastService.toastRef = {
-      current: {
-        showToast: jest.fn(),
-        closeToast: jest.fn(),
-      },
-    };
   });
 
   afterEach(() => {
     clearRecurringOrdersDataServiceMock();
     netInfoMock.__resetMockNetInfo();
-    ToastService.resetForTesting();
     jest.restoreAllMocks();
   });
 
@@ -283,6 +275,18 @@ describeForPlatforms('RecurringSwapDetailsView', () => {
     expect(
       renderResult.queryByText(ADD_FUNDS_BUTTON_LABEL),
     ).not.toBeOnTheScreen();
+  });
+
+  it('shows a generic reason for an unknown skipped attempt', async () => {
+    const { renderResult } = await openSwapDetails(7);
+
+    expect(
+      within(
+        renderResult.getByTestId(
+          RecurringSwapDetailsViewSelectorsIDs.REASON_ROW,
+        ),
+      ).getByText(strings('bridge.recurring.unknown_skip_reason')),
+    ).toBeOnTheScreen();
   });
 
   it('hides Add funds when a successful swap occurred after the skipped swap', async () => {

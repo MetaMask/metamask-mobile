@@ -48,7 +48,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: defaultParams,
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -72,7 +72,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: defaultParams,
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -93,7 +93,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: { ...defaultParams, useBottomSheet: true },
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -122,7 +122,7 @@ describe('PerpsOrderRedirect', () => {
         initialParams: defaultParams,
         extraRoutes: [
           {
-            name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           },
         ],
       },
@@ -152,26 +152,39 @@ describe('PerpsOrderRedirect', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('hands a forced sheet off to the Perps stack balance order for Lighter', async () => {
+  it('replaces the redirect with the balance order sheet for Lighter in place', async () => {
     renderPerpsView(PerpsOrderRedirect, Routes.PERPS.ORDER_REDIRECT, {
       initialParams: { ...defaultParams, useBottomSheet: true },
       overrides: {
         engine: {
-          backgroundState: { PerpsController: { activeProvider: 'lighter' } },
+          backgroundState: {
+            PerpsController: {
+              activeProvider: 'aggregated',
+              effectiveProvider: 'lighter',
+            },
+          },
         },
       },
-      extraRoutes: [{ name: Routes.PERPS.BALANCE_ORDER, mount: 'perps-root' }],
+      extraRoutes: [
+        {
+          name: Routes.PERPS.BALANCE_ORDER,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.BALANCE_ORDER,
+          ) as ComponentType<unknown>,
+        },
+      ],
     });
 
-    expect(
-      await screen.findByTestId(`route-${Routes.PERPS.BALANCE_ORDER}`),
-    ).toBeOnTheScreen();
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.BALANCE_ORDER),
+    );
+    expect(probe).toHaveTextContent(/"providerId":"lighter"/);
     expect(
       Engine.context.PerpsController.depositWithOrder,
     ).not.toHaveBeenCalled();
   });
 
-  it('forwards stayOnCurrentScreen onto redesigned confirmations', async () => {
+  it('forwards stayOnCurrentScreen onto confirmations', async () => {
     renderPerpsView(PerpsOrderRedirect, Routes.PERPS.ORDER_REDIRECT, {
       initialParams: {
         ...defaultParams,
@@ -180,9 +193,9 @@ describe('PerpsOrderRedirect', () => {
       },
       extraRoutes: [
         {
-          name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           Component: createRouteParamsProbe(
-            Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
           ) as ComponentType<unknown>,
         },
       ],
@@ -191,7 +204,7 @@ describe('PerpsOrderRedirect', () => {
     expect(
       await screen.findByTestId(
         getRouteParamsProbeTestId(
-          Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
         ),
       ),
     ).toHaveTextContent(/"stayOnCurrentScreen":true/);

@@ -448,6 +448,21 @@ describe('usePerpsMarketFills', () => {
   });
 
   describe('REST API fetching', () => {
+    it('does not fetch REST fills when disabled', async () => {
+      mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
+        fills: [],
+        isInitialLoading: false,
+      });
+
+      renderHook(() => usePerpsMarketFills({ symbol: 'BTC', enabled: false }));
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockProvider.getOrderFills).not.toHaveBeenCalled();
+    });
+
     it('fetches REST fills on mount with 3-month lookback', async () => {
       // Arrange
       const mockNow = 1700000000000;

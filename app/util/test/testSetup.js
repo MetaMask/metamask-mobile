@@ -969,16 +969,7 @@ jest.mock('@metamask/design-system-react-native', () => {
 
   const BottomSheet = React.forwardRef(
     (
-      {
-        children,
-        onClose,
-        onOpen,
-        goBack,
-        style,
-        twClassName: _twClassName,
-        testID,
-        accessibilityLabel,
-      },
+      { children, onClose, onOpen, goBack, style, testID, accessibilityLabel },
       ref,
     ) => {
       React.useImperativeHandle(ref, () => ({
@@ -1015,7 +1006,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       PropTypes.array,
       PropTypes.number,
     ]),
-    twClassName: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
     testID: PropTypes.string,
     accessibilityLabel: PropTypes.string,
   };
@@ -1212,6 +1202,7 @@ jest.mock('@sentry/react-native', () => ({
     name: 'ReactNavigation',
     registerNavigationContainer: jest.fn(),
   })),
+  spotlightIntegration: jest.fn(() => ({ name: 'Spotlight' })),
 
   // User feedback
   lastEventId: jest.fn(),

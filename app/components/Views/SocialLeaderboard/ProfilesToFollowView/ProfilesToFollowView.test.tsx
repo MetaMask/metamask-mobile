@@ -41,6 +41,11 @@ jest.mock('../hooks/useFollowWithNotificationSetup', () => ({
   }),
 }));
 
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: (): boolean => true,
+}));
+
 const mockTraders: TopTrader[] = [
   {
     id: 'trader-1',
@@ -80,10 +85,13 @@ jest.mock('@metamask/design-system-react-native', () => {
 
 const loadedResult = (): UsePopularTradersResult => ({
   traders: mockTraders,
+  carouselTraders: mockTraders,
   isLoading: false,
   isFetching: false,
   hasFetched: true,
+  cacheState: 'warm',
   error: null,
+  leaderboardFetchedAt: 1,
   refresh: mockRefresh,
   toggleFollow: mockToggleFollow,
 });
@@ -187,10 +195,47 @@ describe('ProfilesToFollowView', () => {
     });
   });
 
+  it('drops a followed trader and shows the next suggestion', () => {
+    const second = {
+      ...mockTraders[0],
+      id: 'trader-2',
+      username: 'Second',
+      address: '0x0000000000000000000000000000000000000002',
+    };
+    const incoming = {
+      ...mockTraders[0],
+      id: 'trader-3',
+      username: 'Incoming',
+      address: '0x0000000000000000000000000000000000000003',
+    };
+    mockUsePopularTraders.mockReturnValue({
+      ...loadedResult(),
+      traders: [mockTraders[0], second],
+      carouselTraders: [mockTraders[0], second],
+    });
+    const { rerender } = renderWithProvider(<ProfilesToFollowView />);
+
+    mockUsePopularTraders.mockReturnValue({
+      ...loadedResult(),
+      traders: [mockTraders[0], second],
+      carouselTraders: [second, incoming],
+    });
+    rerender(<ProfilesToFollowView />);
+
+    expect(screen.queryByTestId(getConnectionRowTestId('trader-1'))).toBeNull();
+    expect(
+      screen.getByTestId(getConnectionRowTestId('trader-2')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(getConnectionRowTestId('trader-3')),
+    ).toBeOnTheScreen();
+  });
+
   it('shows a retry action when the leaderboard fails to load', () => {
     mockUsePopularTraders.mockReturnValue({
       ...loadedResult(),
       traders: [],
+      carouselTraders: [],
       error: 'network',
     });
 
@@ -212,6 +257,7 @@ describe('ProfilesToFollowView', () => {
     mockUsePopularTraders.mockReturnValue({
       ...loadedResult(),
       traders: [],
+      carouselTraders: [],
     });
 
     renderWithProvider(<ProfilesToFollowView />);

@@ -116,6 +116,21 @@ export const selectIsMoneyAccountPlusSubscriber = createSelector(
 );
 
 /**
+ * Whether any subscription is a Plus membership Pro Hub can show.
+ *
+ * @param subscriptions - Subscriptions from state or a fresh fetch.
+ * @returns True when a Plus subscription has a Pro Hub membership status.
+ */
+export const hasMoneyAccountPlusMembership = (
+  subscriptions: Subscription[],
+): boolean =>
+  subscriptions.some(
+    (subscription) =>
+      hasProduct(subscription, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS) &&
+      isHubMembershipSubscriptionStatus(subscription.status),
+  );
+
+/**
  * Selects whether the Plus subscription should open Pro Hub.
  *
  * Active, trialing, provisional, awaiting funds, past due, paused, and unpaid
@@ -127,12 +142,7 @@ export const selectIsMoneyAccountPlusSubscriber = createSelector(
  */
 export const selectHasMoneyAccountPlusMembership = createSelector(
   selectSubscriptions,
-  (subscriptions) =>
-    subscriptions.some(
-      (subscription) =>
-        hasProduct(subscription, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS) &&
-        isHubMembershipSubscriptionStatus(subscription.status),
-    ),
+  hasMoneyAccountPlusMembership,
 );
 
 /**

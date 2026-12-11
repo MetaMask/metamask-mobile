@@ -21,8 +21,11 @@ import {
   openVbaAccountSetup,
   openVbaEntry,
   resolveVbaOnboarding,
+  shouldShowVbaSplash,
+  shouldShowVbaSplashForState,
   useOpenVbaOnboarding,
 } from './useVbaOnboardingRouting';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
 import { readVbaKycStatusOverrideEnv } from '../vbaDevOverrides.env';
 import { EMPTY_VBA_ONBOARDING_SNAPSHOT } from '../vbaOnboardingSnapshot';
 import { VbaOnboardingRoutes } from '../routes';
@@ -31,6 +34,16 @@ import { buildVbaBaseProperties } from '../vbaAnalytics';
 import { TraceName } from '../../../../../../util/trace';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
+import { VBA_TEST_MUSD_ON_MONAD } from '../../../../../../../tests/component-view/presets/vba';
+import {
+  MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
+} from '../../../../../../selectors/featureFlagController/moneyAccount';
+
+jest.mock('react-native-device-info', () => ({
+  getVersion: jest.fn().mockReturnValue('99.0.0'),
+}));
 
 const mockNavigate = jest.fn();
 const mockDispatch = jest.fn();
@@ -84,8 +97,20 @@ jest.mock('@react-navigation/native', () => ({
 const mockHydrate = jest.fn();
 const mockRegisterWallet = jest.fn();
 const mockCreateAutoramp = jest.fn();
+const mockRefreshCustomerAbilities = jest.fn();
 const mockGetState = jest.fn();
+// The first-time splash gate reads the seen flag and the KYC session.
+const seenSplashState = {
+  address: '0xabc',
+  user: { vbaSplashSeen: true },
+  engine: { backgroundState: {} },
+};
+const unseenSplashState = {
+  ...seenSplashState,
+  user: { vbaSplashSeen: false },
+};
 const mockHasAcceptedVbaVendorTerms = jest.fn();
+const mockHasAcceptedVbaVendorTermsSync = jest.fn();
 const mockGetVbaVendorTermsAcceptance = jest.fn();
 const mockRecordVendorDisclaimers = jest.fn();
 const mockReadSessionStatus = jest.fn();
@@ -107,6 +132,7 @@ jest.mock('../../../../../../core/Engine', () => ({
       registerMoneyAccountWallet: (...args: unknown[]) =>
         mockRegisterWallet(...args),
       createAutoramp: (...args: unknown[]) => mockCreateAutoramp(...args),
+      refreshCustomerAbilities: () => mockRefreshCustomerAbilities(),
     },
     KycController: {
       get state() {
@@ -123,9 +149,11 @@ jest.mock('../../../../../../core/Engine', () => ({
   },
 }));
 
+const mockStoreDispatch = jest.fn();
 jest.mock('../../../../../../core/redux', () => ({
   store: {
     getState: () => mockGetState(),
+    dispatch: (...args: unknown[]): unknown => mockStoreDispatch(...args),
   },
 }));
 jest.mock('../vbaCufTrace', () => ({
@@ -140,6 +168,9 @@ jest.mock('../../../../../../selectors/rampsController', () => ({
   findUsableVbaAutoramp: jest.requireActual(
     '../../../../../../selectors/rampsController',
   ).findUsableVbaAutoramp,
+  selectRampsControllerState: jest.requireActual(
+    '../../../../../../selectors/rampsController',
+  ).selectRampsControllerState,
   selectSelectedVbaWalletAddress: jest.fn(
     (state: { address?: string }) => state.address ?? null,
   ),
@@ -160,6 +191,8 @@ jest.mock('../vbaDevOverrides.env', () => ({
 jest.mock('../vbaVendorTermsStorage', () => ({
   hasAcceptedVbaVendorTerms: (...args: unknown[]) =>
     mockHasAcceptedVbaVendorTerms(...args),
+  hasAcceptedVbaVendorTermsSync: (...args: unknown[]): unknown =>
+    mockHasAcceptedVbaVendorTermsSync(...args),
   getVbaVendorTermsAcceptance: (...args: unknown[]) =>
     mockGetVbaVendorTermsAcceptance(...args),
 }));
@@ -167,8 +200,9 @@ jest.mock('../vbaVendorTermsStorage', () => ({
 describe('useOpenVbaOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockGetState.mockReturnValue({ address: '0xabc' });
+    mockGetState.mockReturnValue(seenSplashState);
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
+    mockHasAcceptedVbaVendorTermsSync.mockReturnValue(false);
     mockGetVbaVendorTermsAcceptance.mockResolvedValue(null);
     mockRecordVendorDisclaimers.mockResolvedValue([]);
     mockKycState.email = null;
@@ -602,6 +636,259 @@ describe('useOpenVbaOnboarding', () => {
     expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
   });
 
+  describe('first-time splash', () => {
+    it('opens the splash before vendor terms when it has not been seen', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.SPLASH });
+    });
+
+    it('opens vendor terms when the splash has been seen', () => {
+      mockGetState.mockReturnValue(seenSplashState);
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
+    });
+
+    it('opens vendor terms when a KYC session already exists', () => {
+      mockGetState.mockReturnValue({
+        ...unseenSplashState,
+        engine: {
+          backgroundState: {
+            KycController: { sessionStatus: { sessionId: 'session-1' } },
+          },
+        },
+      });
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
+    });
+
+    it('does not gate destinations other than vendor terms', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+
+      navigateToVbaOnboardingDestination(navigation, 'email');
+
+      expectResetTo({ name: VbaOnboardingRoutes.EMAIL });
+    });
+  });
+
+  describe('shouldShowVbaSplash', () => {
+    const withBackgroundState = (
+      backgroundState: Record<string, unknown>,
+    ): typeof unseenSplashState & {
+      engine: { backgroundState: Record<string, unknown> };
+    } => ({
+      ...unseenSplashState,
+      engine: { backgroundState },
+    });
+
+    it('returns true for a first-time user with no KYC or account record', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(true);
+    });
+
+    describe('shouldShowVbaSplashForState', () => {
+      it('reads the provided state without touching ReduxService.store', () => {
+        mockGetState.mockClear();
+
+        const result = shouldShowVbaSplashForState(unseenSplashState as never);
+
+        expect(result).toBe(true);
+        expect(mockGetState).not.toHaveBeenCalled();
+      });
+
+      it('returns false when vbaSplashSeen is true in the provided state', () => {
+        const result = shouldShowVbaSplashForState(seenSplashState as never);
+
+        expect(result).toBe(false);
+      });
+
+      it('returns false when the provided state has a KYC session', () => {
+        const state = withBackgroundState({
+          KycController: { sessionStatus: { id: 'session-1' } },
+        });
+
+        const result = shouldShowVbaSplashForState(state as never);
+
+        expect(result).toBe(false);
+      });
+
+      it('returns false when the provided state has an autoramp', () => {
+        const state = withBackgroundState({
+          RampsController: {
+            autoramps: [
+              { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+            ],
+            moneyAccountWalletRegistrations: [],
+          },
+        });
+
+        const result = shouldShowVbaSplashForState(state as never);
+
+        expect(result).toBe(false);
+      });
+
+      it('returns false when local vendor terms were accepted for the state wallet', () => {
+        mockHasAcceptedVbaVendorTermsSync.mockReturnValue(true);
+
+        const result = shouldShowVbaSplashForState(unseenSplashState as never);
+
+        expect(result).toBe(false);
+        expect(mockHasAcceptedVbaVendorTermsSync).toHaveBeenCalledWith('0xabc');
+      });
+    });
+
+    it('returns false once the splash has been seen', () => {
+      mockGetState.mockReturnValue(seenSplashState);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+    });
+
+    it('returns false when vendor terms were accepted only on this device, before a KYC session exists', () => {
+      mockGetState.mockReturnValue(unseenSplashState);
+      mockHasAcceptedVbaVendorTermsSync.mockReturnValue(true);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+      expect(mockHasAcceptedVbaVendorTermsSync).toHaveBeenCalledWith('0xabc');
+    });
+
+    it('returns true when no wallet is selected to look up local vendor terms', () => {
+      mockGetState.mockReturnValue({
+        ...unseenSplashState,
+        address: undefined,
+      });
+      mockHasAcceptedVbaVendorTermsSync.mockReturnValue(true);
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(true);
+      expect(mockHasAcceptedVbaVendorTermsSync).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'a KYC session exists',
+        { KycController: { sessionStatus: { id: 'session-1' } } },
+      ],
+      [
+        'the identity provider flow has started',
+        {
+          KycController: {
+            sessionStatus: null,
+            providerFlowStatus: 'abandoned',
+          },
+        },
+      ],
+      [
+        'vendor terms were accepted',
+        {
+          KycController: {
+            sessionStatus: null,
+            providerFlowStatus: 'not_started',
+            vendorDisclaimersAccepted: {
+              moonpay: { disclaimerIds: ['terms'] },
+              iron: null,
+            },
+          },
+        },
+      ],
+      [
+        'an autoramp exists',
+        {
+          RampsController: {
+            autoramps: [
+              { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+            ],
+            moneyAccountWalletRegistrations: [],
+          },
+        },
+      ],
+      [
+        'the Money wallet is registered',
+        {
+          RampsController: {
+            autoramps: [],
+            moneyAccountWalletRegistrations: [
+              { walletAddress: '0xabc', status: 'active', updatedAt: 1 },
+            ],
+          },
+        },
+      ],
+    ])('returns false when %s', (_label, backgroundState) => {
+      mockGetState.mockReturnValue(withBackgroundState(backgroundState));
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+    });
+
+    it('returns false for a customer who finished onboarding before the splash flag existed', () => {
+      mockGetState.mockReturnValue({
+        address: '0xabc',
+        user: {},
+        engine: {
+          backgroundState: {
+            KycController: {
+              email: 'user@example.com',
+              vendor: 'moonpay',
+              geoCountry: 'US',
+              sessionStatus: {
+                id: 'session-1',
+                externalUserId: 'profile-1',
+                finalStatus: 'approved',
+              },
+              providerFlowStatus: 'submitted',
+              vendorDisclaimersAccepted: {
+                moonpay: { disclaimerIds: ['terms'] },
+                iron: null,
+              },
+            },
+            RampsController: {
+              autoramps: [
+                { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+              ],
+              moneyAccountWalletRegistrations: [
+                { walletAddress: '0xabc', status: 'active', updatedAt: 1 },
+              ],
+            },
+          },
+        },
+      });
+
+      const result = shouldShowVbaSplash();
+
+      expect(result).toBe(false);
+    });
+
+    it('opens vendor terms instead of the splash for a user with an existing autoramp', () => {
+      mockGetState.mockReturnValue(
+        withBackgroundState({
+          RampsController: {
+            autoramps: [
+              { id: 'ar-1', walletAddress: '0xabc', status: 'Approved' },
+            ],
+          },
+        }),
+      );
+
+      navigateToVbaOnboardingDestination(navigation, 'vendorTerms');
+
+      expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
+    });
+  });
+
   it('passes the hydrated snapshot only to the identity module', () => {
     const snapshot = {
       ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
@@ -920,6 +1207,74 @@ describe('useOpenVbaOnboarding', () => {
   });
 });
 
+describe('opening a bank account from a root screen', () => {
+  // A root screen, such as the Money sheet over Pro Hub, has no parent that
+  // holds the VBA routes. The main stack is a child of the root.
+  const rootScreenNavigation = () => {
+    const navigate = jest.fn();
+    const dispatch = jest.fn();
+    const navigation = {
+      navigate,
+      dispatch,
+      getState: () => ({
+        index: 1,
+        routeNames: ['HomeNav', 'ProHub', Routes.MONEY.MODALS.ROOT],
+        routes: [
+          { key: 'home-nav', name: 'HomeNav' },
+          { key: 'pro-hub', name: 'ProHub' },
+        ],
+      }),
+      getParent: () => undefined,
+    } as unknown as AppNavigationProp;
+
+    return { navigation, navigate, dispatch };
+  };
+
+  it('opens onboarding by name when no parent holds the VBA routes', () => {
+    const { navigation, navigate, dispatch } = rootScreenNavigation();
+
+    navigateToVbaOnboardingDestination(navigation, 'kycPending');
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(
+      Routes.RAMP.VBA_ONBOARDING,
+      { screen: VbaOnboardingRoutes.KYC_PENDING },
+      { pop: true },
+    );
+  });
+
+  it('opens the account details by name when no parent holds the VBA routes', () => {
+    const { navigation, navigate, dispatch } = rootScreenNavigation();
+
+    navigateToVbaOnboardingDestination(navigation, 'complete');
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(Routes.RAMP.VBA_DETAILS, undefined, {
+      pop: true,
+    });
+  });
+
+  it('does not navigate by name when a parent holds the VBA routes', () => {
+    const navigate = jest.fn();
+    const dispatch = jest.fn();
+    const navigation = {
+      navigate,
+      dispatch,
+      getState: () => ({
+        index: 0,
+        routeNames: ['Home', Routes.RAMP.VBA_ONBOARDING],
+        routes: [{ key: 'home-1', name: 'Home' }],
+      }),
+      getParent: () => undefined,
+    } as unknown as AppNavigationProp;
+
+    navigateToVbaOnboardingDestination(navigation, 'kycPending');
+
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
 describe('opening a bank account from card home', () => {
   const cardHomeState = (): {
     index: number;
@@ -1185,8 +1540,9 @@ describe('resolveVbaOnboarding', () => {
     jest.clearAllMocks();
     devGlobal.__DEV__ = true;
     jest.mocked(readVbaKycStatusOverrideEnv).mockReturnValue(undefined);
-    mockGetState.mockReturnValue({ address: '0xabc' });
+    mockGetState.mockReturnValue(seenSplashState);
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
+    mockHasAcceptedVbaVendorTermsSync.mockReturnValue(false);
     mockGetVbaVendorTermsAcceptance.mockResolvedValue(null);
     mockRecordVendorDisclaimers.mockResolvedValue([]);
     mockKycState.email = null;
@@ -1209,6 +1565,59 @@ describe('resolveVbaOnboarding', () => {
     expect(resolved).toEqual(
       expect.objectContaining({ status: 'ready', destinationId: 'complete' }),
     );
+  });
+
+  it('marks the splash seen when a user who has not seen it resolves to an existing account', async () => {
+    mockGetState.mockReturnValue(unseenSplashState);
+    mockHydrate.mockResolvedValue({
+      ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
+      sessionExists: true,
+      vendorDisclaimersComplete: true,
+      sessionDisclaimersComplete: true,
+      kycStatus: 'approved',
+      autorampStatus: 'ready',
+    });
+
+    const resolved = await resolveVbaOnboarding('vba-action-row-details');
+
+    expect(resolved).toEqual(
+      expect.objectContaining({ status: 'ready', destinationId: 'complete' }),
+    );
+    expect(mockStoreDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('marks the splash seen when a user who has not seen it resolves past vendor terms', async () => {
+    mockGetState.mockReturnValue(unseenSplashState);
+    mockHasAcceptedVbaVendorTerms.mockResolvedValue(true);
+
+    const resolved = await resolveVbaOnboarding('money-home-card');
+
+    expect(resolved).toEqual(
+      expect.objectContaining({ status: 'ready', destinationId: 'email' }),
+    );
+    expect(mockStoreDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('leaves the splash unseen when a first-time user resolves to vendor terms', async () => {
+    mockGetState.mockReturnValue(unseenSplashState);
+
+    const resolved = await resolveVbaOnboarding('money-home-card');
+
+    expect(resolved).toEqual(
+      expect.objectContaining({
+        status: 'ready',
+        destinationId: 'vendorTerms',
+      }),
+    );
+    expect(mockStoreDispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not dispatch again when the splash is already seen', async () => {
+    mockHasAcceptedVbaVendorTerms.mockResolvedValue(true);
+
+    await resolveVbaOnboarding('money-home-card');
+
+    expect(mockStoreDispatch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1552,6 +1961,187 @@ describe('resolveVbaOnboarding', () => {
   });
 });
 
+describe('resolveVbaOnboarding when mUSD may not be offered', () => {
+  const devGlobal = globalThis as { __DEV__?: boolean };
+  const approvedSnapshot = {
+    ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
+    sessionExists: true,
+    vendorDisclaimersComplete: true,
+    sessionDisclaimersComplete: true,
+    kycStatus: 'approved' as const,
+    autorampStatus: 'needs_source_currency' as const,
+  };
+  const euroOnramp = {
+    currency: { type: 'Fiat', code: 'EUR' },
+    flows: ['Onramp', 'Offramp'],
+  };
+  const abilities = ({
+    sepa = 'Active',
+    currencies = [euroOnramp],
+  }: { sepa?: string; currencies?: unknown[] } = {}) => ({
+    fiat_deposit: { eur: { sepa, sepa_thirdparty: sepa } },
+    fiat_payout: {},
+    currencies,
+    blocking_abilities: {},
+  });
+  const market = (currency: string, region: string) => ({
+    enabled: true,
+    minimumVersion: '0.0.0',
+    currency,
+    regions: [region],
+  });
+  const stateWith = ({
+    location = 'RO',
+    regionOverride,
+  }: { location?: string; regionOverride?: string } = {}) => ({
+    address: '0xabc',
+    engine: {
+      backgroundState: {
+        GeolocationController: { location, status: 'complete' },
+        RemoteFeatureFlagController: {
+          remoteFeatureFlags: {
+            [MONEY_MOVEMENT_NEOBANK_FLAG_KEY]: {
+              enabled: true,
+              minimumVersion: '0.0.0',
+              ...(regionOverride ? { regionOverride } : {}),
+            },
+            [MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY]: market('BRL', 'BR'),
+            [MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY]: market('EUR', 'RO'),
+          },
+        },
+      },
+    },
+  });
+  const resolveDestination = async () => {
+    const resolved = await resolveVbaOnboarding('money-home-card');
+    return resolved.status === 'ready' ? resolved.destinationId : 'error';
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    devGlobal.__DEV__ = true;
+    jest.mocked(readVbaKycStatusOverrideEnv).mockReturnValue(undefined);
+    mockGetState.mockReturnValue(stateWith());
+    mockHasAcceptedVbaVendorTerms.mockResolvedValue(true);
+    mockGetVbaVendorTermsAcceptance.mockResolvedValue(null);
+    mockReadSessionStatus.mockReturnValue({ id: 'session-1' });
+    mockStartSession.mockResolvedValue({ id: 'session-1' });
+    mockHydrate.mockResolvedValue(approvedSnapshot);
+    mockRefreshCustomerAbilities.mockResolvedValue(abilities());
+    mockRampsState.autoramps = [];
+  });
+
+  it.each(['needs_wallet_registration', 'needs_source_currency'] as const)(
+    'opens the unavailable screen without registering or creating when setup would start from %s',
+    async (autorampStatus) => {
+      mockHydrate.mockResolvedValue({ ...approvedSnapshot, autorampStatus });
+
+      await expect(resolveDestination()).resolves.toBe(
+        'accountCreateUnavailable',
+      );
+
+      expect(mockRefreshCustomerAbilities).toHaveBeenCalledTimes(1);
+      expect(mockRegisterWallet).not.toHaveBeenCalled();
+      expect(mockCreateAutoramp).not.toHaveBeenCalled();
+    },
+  );
+
+  it('navigates from the hook to the unavailable screen', async () => {
+    const { result } = renderHook(() => useOpenVbaOnboarding());
+
+    await result.current();
+
+    expectResetTo({
+      name: VbaOnboardingRoutes.ACCOUNT_CREATE_ERROR,
+      params: { variant: 'unavailable' },
+    });
+  });
+
+  it('marks the splash seen when a user who has not seen it resolves to the unavailable screen', async () => {
+    const destination = await resolveDestination();
+
+    expect(destination).toBe('accountCreateUnavailable');
+    expect(mockStoreDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it.each([
+    [
+      'mUSD is offered',
+      abilities({ currencies: [euroOnramp, VBA_TEST_MUSD_ON_MONAD] }),
+    ],
+    ['the rail is pending', abilities({ sepa: 'Pending' })],
+    ['the rail is blocked', abilities({ sepa: 'Blocked' })],
+    ['currencies are missing', { ...abilities(), currencies: undefined }],
+  ])('keeps Identity verified when %s', async (_, customerAbilities) => {
+    mockRefreshCustomerAbilities.mockResolvedValue(customerAbilities);
+
+    await expect(resolveDestination()).resolves.toBe('identityVerified');
+  });
+
+  it('keeps Identity verified when abilities cannot be read', async () => {
+    mockRefreshCustomerAbilities.mockRejectedValue(new Error('offline'));
+
+    await expect(resolveDestination()).resolves.toBe('identityVerified');
+  });
+
+  it('keeps Identity verified when the market cannot be read', async () => {
+    mockGetState.mockReturnValue({ address: '0xabc' });
+
+    await expect(resolveDestination()).resolves.toBe('identityVerified');
+
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
+  });
+
+  it.each(['not_ready', 'in_progress', 'retryable_failure'] as const)(
+    'does not check abilities while the autoramp status is %s',
+    async (autorampStatus) => {
+      mockHydrate.mockResolvedValue({ ...approvedSnapshot, autorampStatus });
+
+      await expect(resolveDestination()).resolves.toBe('identityVerified');
+
+      expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not check abilities before KYC is approved', async () => {
+    mockHydrate.mockResolvedValue({
+      ...approvedSnapshot,
+      kycStatus: 'pending',
+      providerFlowStatus: 'submitted',
+    });
+
+    await expect(resolveDestination()).resolves.toBe('kycPending');
+
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
+  });
+
+  it('does not check abilities when no open market serves the location', async () => {
+    mockGetState.mockReturnValue(stateWith({ location: 'JP' }));
+
+    await expect(resolveDestination()).resolves.toBe('identityVerified');
+
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
+  });
+
+  it('checks the market of the region override instead of the IP location', async () => {
+    mockGetState.mockReturnValue(
+      stateWith({ location: 'JP', regionOverride: 'RO' }),
+    );
+
+    await expect(resolveDestination()).resolves.toBe(
+      'accountCreateUnavailable',
+    );
+  });
+
+  it('keeps Identity verified for a dev KYC status override', async () => {
+    jest.mocked(readVbaKycStatusOverrideEnv).mockReturnValue('approved');
+
+    await expect(resolveDestination()).resolves.toBe('identityVerified');
+
+    expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
+  });
+});
+
 describe('navigateToVbaOnboardingDestination account create error', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -1697,7 +2287,7 @@ describe('openVbaEntry', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     devGlobal.__DEV__ = true;
-    mockGetState.mockReturnValue({ address: '0xabc' });
+    mockGetState.mockReturnValue(seenSplashState);
     mockHydrate.mockResolvedValue(EMPTY_VBA_ONBOARDING_SNAPSHOT);
     jest.mocked(readVbaKycStatusOverrideEnv).mockReturnValue(undefined);
     mockRampsState.autoramps = [

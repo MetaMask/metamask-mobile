@@ -8,6 +8,10 @@ export const AddressListViewedSource = {
   RECEIVE_BUTTON: 'receive_button',
   ACCOUNT_DETAILS: 'account_details',
   ACCOUNT_ACTIONS: 'account_actions',
+  /** Wallet home post-onboarding checklist, fund step Receive button. */
+  ONBOARDING_CHECKLIST: 'onboarding_checklist',
+  /** TMCU-1950 treatment funding list Receive row. */
+  HOME_FUNDING_SHEET: 'home_funding_sheet',
 } as const;
 
 /**

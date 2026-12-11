@@ -35,6 +35,7 @@ import {
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import { getPerpsPositionHeaderDisplay } from '../../utils/positionDisplay';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import {
   formatOrderLabel,
   resolveOrderDisplayPriceAndLabel,
@@ -98,8 +99,12 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
   const { track } = usePerpsEventTracking();
   const privacyMode = useSelector(selectPrivacyMode);
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
+  const { isMultiProviderEnabled } = usePerpsProvider();
 
   const symbol = position?.symbol || order?.symbol || '';
+  const venueId = position?.providerId ?? order?.providerId;
+  // The venue badge only means something when more than one exchange is on.
+  const badgeVenueId = isMultiProviderEnabled ? venueId : undefined;
 
   const positionDisplay = position
     ? getPerpsPositionHeaderDisplay(position)
@@ -131,12 +136,16 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
       } else if (position) {
         initialTab = 'position';
       }
+      // The card's own exchange, so the market page opens on the venue that
+      // holds this position/order instead of the saved default exchange.
+      const providerId = position?.providerId ?? order?.providerId;
       navigation.navigate(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.MARKET_DETAILS,
         params: {
           market,
           initialTab,
           source,
+          ...(providerId && { providerId }),
           ...(source_section && { source_section }),
         },
       });
@@ -217,9 +226,16 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
     <ListItem
       isInteractive
       variant={ListItemVariant.TwoLines}
-      twClassName={rowClassName}
+      className={rowClassName}
       avatar={
-        symbol ? <PerpsTokenLogo symbol={symbol} size={iconSize} /> : undefined
+        symbol ? (
+          <PerpsTokenLogo
+            symbol={symbol}
+            size={iconSize}
+            providerId={badgeVenueId}
+            testID={testID && venueId ? `${testID}-logo` : undefined}
+          />
+        ) : undefined
       }
       title={title}
       titleEndAccessory={
@@ -260,11 +276,19 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
  */
 const PerpsCardWithMarketLookup: React.FC<PerpsCardProps> = (props) => {
   const symbol = props.position?.symbol || props.order?.symbol || '';
+  const venueId = props.position?.providerId ?? props.order?.providerId;
   const { markets } = usePerpsMarkets();
-  const market = useMemo(
-    () => markets.find((m) => m.symbol === symbol),
-    [markets, symbol],
-  );
+  const market = useMemo(() => {
+    const symbolMarkets = markets.filter(
+      (candidate) => candidate.symbol === symbol,
+    );
+    // Prefer the row for the card's own exchange; fall back to any row for the
+    // symbol so navigation still works when that venue's row is not listed.
+    return (
+      symbolMarkets.find((candidate) => candidate.providerId === venueId) ??
+      symbolMarkets[0]
+    );
+  }, [markets, symbol, venueId]);
 
   return <PerpsCardContent {...props} market={market} />;
 };

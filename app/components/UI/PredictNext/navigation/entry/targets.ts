@@ -4,7 +4,7 @@ import type {
   PredictMarketDetailsParams,
   PredictModalsNavigationParamList,
 } from '../../../Predict/types/navigation';
-import type { PredictRootScreenParamList } from '../appRoutes';
+import type { PredictRootParams } from '../appRoutes';
 
 /**
  * A resolved navigation, as data, so resolution is testable without a
@@ -14,7 +14,7 @@ export type PredictIntentTarget =
   /** `navigate('Predict', params)`. */
   | {
       kind: 'predict';
-      params: NavigatorScreenParams<PredictRootScreenParamList>;
+      params: PredictRootParams;
     }
   /** `navigate('PredictModals', params)`. */
   | {

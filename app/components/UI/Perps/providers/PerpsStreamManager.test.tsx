@@ -2968,6 +2968,24 @@ describe('PerpsStreamManager', () => {
       unsubscribe();
     });
 
+    it('notifies subscribers when the initial market fetch fails', async () => {
+      const fetchError = new Error('Market fetch failed');
+      const onError = jest.fn();
+      mockGetMarketDataWithPrices.mockRejectedValue(fetchError);
+
+      const unsubscribe = testStreamManager.marketData.subscribe({
+        callback: jest.fn(),
+        onError,
+        throttleMs: 0,
+      });
+
+      await waitFor(() => {
+        expect(onError).toHaveBeenCalledWith(fetchError);
+      });
+
+      unsubscribe();
+    });
+
     it('passes useTerminalApi: true to getMarketDataWithPrices', async () => {
       const callback = jest.fn();
 
@@ -3442,9 +3460,9 @@ describe('PerpsStreamManager', () => {
       expect(new PerpsStreamManager().marketData.getSnapshot()).toBeNull();
     });
 
-    it('starts a standalone fetch even while the connection is not ready', async () => {
+    it('starts a standalone global-snapshot fetch while the connection health check is pending', async () => {
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
-        isInitialized: false,
+        isInitialized: true,
         isConnected: false,
         isConnecting: true,
         isDisconnecting: false,
@@ -3466,6 +3484,67 @@ describe('PerpsStreamManager', () => {
       unsubscribe();
     });
 
+    it('does not cache Hyperliquid-only data fetched before the aggregated provider exists', async () => {
+      const hyperliquidRows = mockMarketData.map((market) => ({
+        ...market,
+        providerId: 'hyperliquid' as const,
+      }));
+      const lighterRows = [
+        {
+          ...mockMarketData[0],
+          symbol: 'LIT',
+          name: 'Lighter token',
+          providerId: 'lighter' as const,
+        },
+      ];
+      // The controller has not built its providers yet.
+      let providersBuilt = false;
+      mockPerpsConnectionManager.getConnectionState.mockImplementation(() => ({
+        isInitialized: providersBuilt,
+        isConnected: false,
+        isConnecting: true,
+        isDisconnecting: false,
+        isInGracePeriod: false,
+        error: null,
+      }));
+      let finishConnecting: () => void = () => undefined;
+      mockPerpsConnectionManager.waitForConnection.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishConnecting = resolve;
+        }),
+      );
+      // Mirrors the controller: with no aggregated provider yet, a standalone
+      // read falls back to a Hyperliquid-only provider.
+      mockGetMarketDataWithPrices.mockImplementation(async () =>
+        providersBuilt ? [...hyperliquidRows, ...lighterRows] : hyperliquidRows,
+      );
+      const callback = jest.fn();
+      const streamManager = new PerpsStreamManager();
+
+      const unsubscribe = streamManager.marketData.subscribe({
+        callback,
+        throttleMs: 0,
+      });
+      // Let any (buggy) early fetch resolve before the providers exist.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
+
+      providersBuilt = true;
+      finishConnecting();
+
+      await waitFor(() => {
+        expect(mockGetMarketDataWithPrices).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenLastCalledWith([
+          ...hyperliquidRows,
+          ...lighterRows,
+        ]);
+      });
+      expect(callback).not.toHaveBeenCalledWith(hyperliquidRows);
+      unsubscribe();
+    });
+
     it('uses the Terminal snapshot for Lighter after TAT-4395/TAT-4407', () => {
       // The snapshot gate is no longer tied to `activeProvider ===
       // 'hyperliquid'`: the standalone fetch runs for every venue core can read from the snapshot (TAT-4407).
@@ -3474,7 +3553,7 @@ describe('PerpsStreamManager', () => {
         isTestnet: false,
       } as typeof mockEngine.context.PerpsController.state;
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
-        isInitialized: false,
+        isInitialized: true,
       } as never);
       const streamManager = new PerpsStreamManager();
 

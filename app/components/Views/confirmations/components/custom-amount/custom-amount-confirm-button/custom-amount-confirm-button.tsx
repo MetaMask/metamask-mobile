@@ -30,10 +30,16 @@ import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyA
 import { CONVERT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 export function CustomAmountConfirmButton({
+  beforeConfirm,
   isDisabled,
   onContinue,
   stage,
 }: Readonly<{
+  /**
+   * Runs on press, before the confirmation submits. Resolve `false` to stop
+   * the submit. Without it, the press submits at once.
+   */
+  beforeConfirm?: () => Promise<boolean>;
   isDisabled: boolean;
   onContinue?: () => void;
   stage: CustomAmountStage;
@@ -52,6 +58,13 @@ export function CustomAmountConfirmButton({
   } = usePredictWithdrawGasFeeToken();
 
   const handleConfirm = useCallback(async () => {
+    // Without `beforeConfirm` nothing is awaited before the submitting flag is
+    // set. With it, the flag waits for the check, so a dismissal during the
+    // check still rejects the transaction.
+    if (beforeConfirm && !(await beforeConfirm())) {
+      return;
+    }
+
     setIsConfirmationSubmitting(true);
 
     // The cached check can be stale by now. Check again so a withdraw pUSD
@@ -70,6 +83,7 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
+    beforeConfirm,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
@@ -112,7 +126,7 @@ function useButtonLabel() {
   const isMoneyAccountOverride = useIsMoneyAccountPaymentOverride();
 
   if (hasTransactionType(transaction, [TransactionType.moneyAccountWithdraw])) {
-    return strings('confirm.deposit_edit_amount_money_account_send');
+    return strings('confirm.deposit_edit_amount_money_account_move');
   }
 
   if (
@@ -123,7 +137,7 @@ function useButtonLabel() {
       TransactionType.predictDeposit,
     ])
   ) {
-    return strings('confirm.deposit_edit_amount_money_account_send');
+    return strings('confirm.deposit_edit_amount_money_account_move');
   }
 
   if (

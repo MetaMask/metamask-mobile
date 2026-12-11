@@ -38,6 +38,11 @@ import {
   ConfirmationParams,
   PayWithOption,
 } from '../../components/confirm/confirm-component';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 const CRYPTO_ACCOUNT_TYPES = new Set<string>(
@@ -90,7 +95,16 @@ export function useTransactionPayMetrics() {
   const recipientSource = CRYPTO_ACCOUNT_TYPES.has(source.selected)
     ? CRYPTO_PAY_SECTION_ID
     : source.selected;
-  const recipient = usePaySectionRecipientMetrics(recipientSource, hasPayToken);
+  const storedRecipientSwitchCount =
+    typeof storedMetrics?.properties
+      ?.mm_pay_recipient_mm_account_switch_count === 'number'
+      ? storedMetrics.properties.mm_pay_recipient_mm_account_switch_count
+      : 0;
+  const recipient = usePaySectionRecipientMetrics(
+    recipientSource,
+    hasPayToken,
+    storedRecipientSwitchCount,
+  );
 
   const isQuoteRequested =
     (storedMetrics?.properties?.mm_pay_quote_requested as boolean) ?? false;
@@ -305,6 +319,9 @@ export function useTransactionPayMetrics() {
         TransactionType.predictDepositAndOrder,
       ]) ||
       hasTransactionType(transactionMeta, [
+        TransactionType.predictKalshiDeposit,
+      ]) ||
+      hasTransactionType(transactionMeta, [
         TransactionType.moneyAccountDeposit,
       ]))
   ) {
@@ -373,9 +390,9 @@ type MmPayEntryPoint =
 const ENTRY_POINT_MAP: [TransactionType[], MmPayEntryPoint][] = [
   [
     [
-      TransactionType.perpsDeposit,
-      TransactionType.perpsDepositAndOrder,
-      TransactionType.perpsWithdraw,
+      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+      ...PERPS_WITHDRAW_TYPES,
     ],
     'perps',
   ],
@@ -383,6 +400,7 @@ const ENTRY_POINT_MAP: [TransactionType[], MmPayEntryPoint][] = [
     [
       TransactionType.predictDeposit,
       TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
       TransactionType.predictWithdraw,
     ],
     'predict',

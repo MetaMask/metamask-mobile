@@ -21,19 +21,15 @@ export interface UsePositionManagementOptions {
 export interface UsePositionManagementReturn {
   // Bottom sheet state
   showModifyActionSheet: boolean;
-  showAdjustMarginActionSheet: boolean;
   showReversePositionSheet: boolean;
 
   // Bottom sheet refs
   modifyActionSheetRef: React.RefObject<BottomSheetRef | null>;
-  adjustMarginActionSheetRef: React.RefObject<BottomSheetRef | null>;
   reversePositionSheetRef: React.RefObject<BottomSheetRef | null>;
 
   // Action handlers
   openModifySheet: () => void;
   closeModifySheet: () => void;
-  openAdjustMarginSheet: () => void;
-  closeAdjustMarginSheet: () => void;
   openReversePositionSheet: () => void;
   closeReversePositionSheet: () => void;
   handleReversePosition: (position: Position) => void;
@@ -45,10 +41,9 @@ export interface UsePositionManagementReturn {
  * Centralizes position management UI state and handlers for bottom sheets.
  * Extracted from PerpsMarketDetailsView to reduce component complexity.
  *
- * This hook manages the state and refs for three bottom sheets:
+ * This hook manages the state and refs for two bottom sheets:
  * 1. Modify Action Sheet - Shows position modification options (increase, reduce, flip, TP/SL, margin)
- * 2. Adjust Margin Action Sheet - Specific sheet for margin adjustment mode selection
- * 3. Reverse Position Sheet - Confirmation sheet for flipping position direction
+ * 2. Reverse Position Sheet - Confirmation sheet for flipping position direction
  *
  * @param options - Configuration for callbacks (currently unused but available for future extension)
  * @returns State, refs, and handlers for position management bottom sheets
@@ -77,14 +72,11 @@ export const usePositionManagement = (
 ): UsePositionManagementReturn => {
   // Bottom sheet state
   const [showModifyActionSheet, setShowModifyActionSheet] = useState(false);
-  const [showAdjustMarginActionSheet, setShowAdjustMarginActionSheet] =
-    useState(false);
   const [showReversePositionSheet, setShowReversePositionSheet] =
     useState(false);
 
   // Bottom sheet refs
   const modifyActionSheetRef = useRef<BottomSheetRef>(null);
-  const adjustMarginActionSheetRef = useRef<BottomSheetRef>(null);
   const reversePositionSheetRef = useRef<BottomSheetRef>(null);
 
   // Modify action sheet handlers
@@ -94,15 +86,6 @@ export const usePositionManagement = (
 
   const closeModifySheet = useCallback(() => {
     setShowModifyActionSheet(false);
-  }, []);
-
-  // Adjust margin action sheet handlers
-  const openAdjustMarginSheet = useCallback(() => {
-    setShowAdjustMarginActionSheet(true);
-  }, []);
-
-  const closeAdjustMarginSheet = useCallback(() => {
-    setShowAdjustMarginActionSheet(false);
   }, []);
 
   // Reverse position sheet handlers
@@ -121,19 +104,15 @@ export const usePositionManagement = (
   return {
     // State
     showModifyActionSheet,
-    showAdjustMarginActionSheet,
     showReversePositionSheet,
 
     // Refs
     modifyActionSheetRef,
-    adjustMarginActionSheetRef,
     reversePositionSheetRef,
 
     // Handlers
     openModifySheet,
     closeModifySheet,
-    openAdjustMarginSheet,
-    closeAdjustMarginSheet,
     openReversePositionSheet,
     closeReversePositionSheet,
     handleReversePosition,

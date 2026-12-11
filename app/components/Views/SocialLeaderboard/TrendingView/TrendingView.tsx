@@ -7,10 +7,15 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type {
-  ScrollHandlerProcessed,
-  SharedValue,
+import type { LayoutChangeEvent } from 'react-native';
+import {
+  type ScrollHandlerProcessed,
+  type SharedValue,
+  useAnimatedScrollHandler,
+  useComposedEventHandler,
+  useSharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import {
   SOCIAL_TRACE_TABS,
   type SocialPerformanceContext,
@@ -41,12 +46,16 @@ import { DEFAULT_FILTERS } from '../shell/filters/filterDefaults';
 import { filterSocialV1FeedPosts } from '../shell/filters/filterSocialV1FeedPosts';
 import TrendingFilterRail from '../shell/filters/TrendingFilterRail';
 import type { SocialShellFilters } from '../shell/filters/types';
+import { useIdleTimeout } from './hooks/useIdleTimeout';
 import { useTrendingHotTokens } from './hooks/useTrendingHotTokens';
 
 const { Interaction, Screen, Tab } = SocialEvent;
 
 /** The trending feed. The hot-token rail ranks the same query, unfiltered. */
 export const TRENDING_FEED_QUERY: SocialFeedQuery = { scope: 'trending' };
+
+/** Quiet time with no touch or scroll on Trending before the rail parks its crawl. */
+export const TRENDING_RAIL_IDLE_MS = 10_000;
 
 /** Insert the Popular traders rail after this many Trending posts. */
 export const TRENDING_POPULAR_TRADERS_INSERT_AFTER = 3;
@@ -55,20 +64,16 @@ const TRENDING_INLINE_ROWS: readonly SocialFeedInlineRow[] = [
   {
     key: 'popular-traders',
     afterIndex: TRENDING_POPULAR_TRADERS_INSERT_AFTER,
-    render: () => (
-      // The rail pulls itself 16px up and the header has no vertical padding,
-      // so 8px sits above the title. With the divider's 4px margin, that reads
-      // as 12px, the same gap a post keeps above its content.
-      <Box twClassName="pt-6 pb-2">
-        <PopularTradersCarousel />
-      </Box>
-    ),
+    // The carousel draws its own divider and spacing, and renders nothing
+    // once the rail is empty, so this row leaves no line behind.
+    withDivider: false,
+    render: () => <PopularTradersCarousel />,
   },
 ];
 
 // Cancels the padding above the slot so the copy starts 48px under the tabs.
 const TRENDING_EMPTY_STATE = (
-  <Box twClassName="-mt-4">
+  <Box className="-mt-4">
     <SocialV1FeedEmptyState tab="trending" />
   </Box>
 );
@@ -182,31 +187,78 @@ const TrendingView: React.FC<TrendingViewProps> = ({
     [performance],
   );
 
+  // The rail crawls only while the tab is open, the rail is on screen, and the
+  // viewer has touched or scrolled Trending recently.
+  const { isIdle, markActivity } = useIdleTimeout(
+    TRENDING_RAIL_IDLE_MS,
+    isActive,
+  );
+  const [isRailVisible, setIsRailVisible] = useState(true);
+  // Bottom edge of the rail inside the header. The floating header covers the
+  // top `contentTopInset` px of the viewport, so the rail is still visible
+  // while the scroll offset is above this edge.
+  const railBottom = useSharedValue(Number.POSITIVE_INFINITY);
+  const handleRailLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { y, height } = event.nativeEvent.layout;
+      railBottom.value = y + height;
+    },
+    [railBottom],
+  );
+  const railVisibilityHandler = useAnimatedScrollHandler<{
+    isRailVisible?: boolean;
+  }>(
+    {
+      onScroll: (event, context) => {
+        const visible = event.contentOffset.y < railBottom.value;
+        if (context.isRailVisible !== visible) {
+          context.isRailVisible = visible;
+          scheduleOnRN(setIsRailVisible, visible);
+        }
+      },
+      onBeginDrag: () => {
+        scheduleOnRN(markActivity);
+      },
+      onMomentumBegin: () => {
+        scheduleOnRN(markActivity);
+      },
+    },
+    [markActivity, railBottom],
+  );
+  const composedScrollHandler = useComposedEventHandler([
+    onScroll ?? null,
+    railVisibilityHandler,
+  ]);
+  const isRailCrawling = isActive && isRailVisible && !isIdle;
+
   const { tokens, isLoading: isRailLoading } = hotTokens;
   const renderHeader = useCallback(
     () => (
       // The filter rail cancels 16px of the space under it, which leaves 8px
       // above the first post's own 8px.
-      <Box twClassName="pt-4 pb-6">
-        <TrendingFilterRail
-          onOpenFilters={onOpenFilters}
-          isFilterActive={isFilterActive}
-          testID={SocialV1ViewSelectorsIDs.TRENDING_FILTER_BUTTON}
-        >
-          <HotTokensCarousel
-            tokens={tokens}
-            isLoading={isRailLoading}
-            selectedTokenId={selectedTokenId}
-            onTokenPress={handleTokenPress}
-            isActive={isActive}
-          />
-        </TrendingFilterRail>
+      <Box className="pb-6 pt-4">
+        <Box onLayout={handleRailLayout}>
+          <TrendingFilterRail
+            onOpenFilters={onOpenFilters}
+            isFilterActive={isFilterActive}
+            testID={SocialV1ViewSelectorsIDs.TRENDING_FILTER_BUTTON}
+          >
+            <HotTokensCarousel
+              tokens={tokens}
+              isLoading={isRailLoading}
+              selectedTokenId={selectedTokenId}
+              onTokenPress={handleTokenPress}
+              isActive={isRailCrawling}
+            />
+          </TrendingFilterRail>
+        </Box>
       </Box>
     ),
     [
+      handleRailLayout,
       handleTokenPress,
-      isActive,
       isFilterActive,
+      isRailCrawling,
       isRailLoading,
       onOpenFilters,
       selectedTokenId,
@@ -217,7 +269,7 @@ const TrendingView: React.FC<TrendingViewProps> = ({
   const emptyState = useMemo(() => {
     if (isFilterActive) {
       return (
-        <Box twClassName="-mt-4">
+        <Box className="-mt-4">
           <SocialFilterEmptyState
             onClear={onClearFilters ?? (() => undefined)}
           />
@@ -228,7 +280,7 @@ const TrendingView: React.FC<TrendingViewProps> = ({
   }, [isFilterActive, onClearFilters, selectedToken]);
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default" onTouchStart={markActivity}>
       {hasBeenActive ? (
         <SocialFeed
           {...TRENDING_FEED_QUERY}
@@ -246,15 +298,15 @@ const TrendingView: React.FC<TrendingViewProps> = ({
           emptyState={emptyState}
           onRefresh={handleRefresh}
           performance={feedPerformance}
-          onScroll={onScroll}
+          onScroll={composedScrollHandler}
           contentTopInset={contentTopInset}
           refreshProgressViewOffset={contentTopInset}
+          indicatorBottomInset={16}
           pendingPostsTopOffset={pendingPostsTopOffset}
           pageRef={feedPageRef}
           onAuthorPress={onAuthorPress}
           onCopyTrade={onCopyTrade}
           onPositionPress={onPositionPress}
-          requireSocialProfile
           testID={testID}
           scrollTestID={scrollTestID}
         />

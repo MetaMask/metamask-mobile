@@ -1,22 +1,17 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import Engine from '../../../../core/Engine';
-import { useTheme } from '../../../../util/theme';
 import { strings } from '../../../../../locales/i18n';
 import {
   selectIsCardAuthenticated,
   selectCardActiveProviderId,
 } from '../../../../selectors/cardController';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import Routes from '../../../../constants/navigation/Routes';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { CardActions, withCardProvider } from '../util/metrics';
 import { withBiometricAuth } from '../util/withBiometricAuth';
 import useAuthentication from '../../../../core/Authentication/hooks/useAuthentication';
@@ -38,11 +33,10 @@ export function useRevealCardDetails({
   capabilities,
 }: UseRevealCardDetailsParams) {
   const navigation = useNavigation<AppNavigationProp>();
+  const networkTier = useNetworkTier();
   const isAuthenticated = useSelector(selectIsCardAuthenticated);
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const theme = useTheme();
-  const { toastRef } = useContext(ToastContext);
   const { reauthenticate } = useAuthentication();
 
   const {
@@ -51,6 +45,7 @@ export function useRevealCardDetails({
     isImageLoading: isCardDetailsImageLoading,
     onImageLoad: onCardDetailsImageLoad,
     imageUrl: cardDetailsImageUrl,
+    hostedPageUrl: cardDetailsHostedPageUrl,
     clearImageUrl: clearCardDetailsImageUrl,
   } = useCardDetailsToken();
 
@@ -70,32 +65,24 @@ export function useRevealCardDetails({
 
   useEffect(() => () => clearCardDetails(), [clearCardDetails]);
 
-  const copyCardDetail = useCallback(
-    (value: string) => {
-      ClipboardManager.setString(value);
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('card.card_home.card_details.copied') },
-        ],
-        iconName: IconName.Copy,
-        iconColor: theme.colors.icon.default,
-        hasNoTimeout: false,
-      });
-    },
-    [toastRef, theme],
-  );
+  const copyCardDetail = useCallback((value: string) => {
+    ClipboardManager.setString(value);
+    toast({
+      title: strings('card.card_home.card_details.copied'),
+      severity: ToastSeverity.Default,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  }, []);
 
   const showCardDetailsErrorToast = useCallback(() => {
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        { label: strings('card.card_home.view_card_details_error') },
-      ],
+    toast({
+      title: strings('card.card_home.view_card_details_error'),
+      severity: ToastSeverity.Warning,
       hasNoTimeout: false,
-      iconName: IconName.Warning,
+      showCloseButton: false,
     });
-  }, [toastRef]);
+  }, []);
 
   const onCardDetailsImageError = useCallback(() => {
     clearCardDetailsImageUrl();
@@ -127,7 +114,19 @@ export function useRevealCardDetails({
     );
   }, [trackEvent, createEventBuilder, activeProviderId]);
 
+  // True when offline. Call before biometrics so the prompt and view event never run.
+  const rejectOfflineCardDetailsReveal = useCallback(() => {
+    if (networkTier !== 'NONE') {
+      return false;
+    }
+    showCardDetailsErrorToast();
+    return true;
+  }, [networkTier, showCardDetailsErrorToast]);
+
   const fetchAndShowCardDetails = useCallback(async () => {
+    if (rejectOfflineCardDetailsReveal()) {
+      return;
+    }
     trackViewDetails();
     try {
       await fetchCardDetailsToken(cardType);
@@ -139,6 +138,7 @@ export function useRevealCardDetails({
     showCardDetailsErrorToast,
     cardType,
     trackViewDetails,
+    rejectOfflineCardDetailsReveal,
   ]);
 
   const fetchAndShowSensitiveDetails = useCallback(async () => {
@@ -155,7 +155,8 @@ export function useRevealCardDetails({
     }
   }, [showCardDetailsErrorToast, trackViewDetails]);
 
-  const isDetailsVisible = Boolean(cardSensitiveDetails || cardDetailsImageUrl);
+  const detailsUrl = cardDetailsImageUrl ?? cardDetailsHostedPageUrl;
+  const isDetailsVisible = Boolean(cardSensitiveDetails || detailsUrl);
   const isDetailsLoading =
     isSensitiveDetailsLoading ||
     isCardDetailsLoading ||
@@ -174,16 +175,18 @@ export function useRevealCardDetails({
       await withBiometricAuth({
         reauthenticate,
         navigation,
-        toastRef,
         onSuccess: () => fetchAndShowSensitiveDetails(),
       });
+      return;
+    }
+
+    if (rejectOfflineCardDetailsReveal()) {
       return;
     }
 
     await withBiometricAuth({
       reauthenticate,
       navigation,
-      toastRef,
       onSuccess: () => fetchAndShowCardDetails(),
     });
   }, [
@@ -193,9 +196,9 @@ export function useRevealCardDetails({
     capabilities?.supportsSensitiveDetailsView,
     reauthenticate,
     navigation,
-    toastRef,
     fetchAndShowSensitiveDetails,
     fetchAndShowCardDetails,
+    rejectOfflineCardDetailsReveal,
   ]);
 
   const hideCardDetails = useCallback(() => {
@@ -220,21 +223,22 @@ export function useRevealCardDetails({
       await withBiometricAuth({
         reauthenticate,
         navigation,
-        toastRef,
         onSuccess: () => fetchAndShowSensitiveDetails(),
       });
       return;
     }
 
     if (isCardDetailsLoading || isCardDetailsImageLoading) return;
-    if (cardDetailsImageUrl) {
+    if (cardDetailsImageUrl ?? cardDetailsHostedPageUrl) {
       hideCardDetails();
+      return;
+    }
+    if (rejectOfflineCardDetailsReveal()) {
       return;
     }
     await withBiometricAuth({
       reauthenticate,
       navigation,
-      toastRef,
       onSuccess: () => fetchAndShowCardDetails(),
     });
   }, [
@@ -247,10 +251,11 @@ export function useRevealCardDetails({
     isCardDetailsLoading,
     isCardDetailsImageLoading,
     cardDetailsImageUrl,
+    cardDetailsHostedPageUrl,
+    rejectOfflineCardDetailsReveal,
     reauthenticate,
     fetchAndShowCardDetails,
     navigation,
-    toastRef,
   ]);
 
   return {
@@ -258,6 +263,7 @@ export function useRevealCardDetails({
     isCardDetailsImageLoading,
     onCardDetailsImageLoad,
     cardDetailsImageUrl,
+    cardDetailsHostedPageUrl,
     onCardDetailsImageError,
     cardSensitiveDetails,
     isSensitiveDetailsLoading,

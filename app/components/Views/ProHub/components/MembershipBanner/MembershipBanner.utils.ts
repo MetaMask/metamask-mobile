@@ -122,10 +122,10 @@ const addFundsAlert = (
     severity: BannerAlertSeverity.Info,
     titleKey: formattedDate
       ? 'pro_hub.membership_alert.low_balance.title'
-      : 'pro_hub.membership_alert.low_balance.description',
+      : 'pro_hub.membership_alert.low_balance.title_no_date',
     descriptionKey: formattedDate
       ? 'pro_hub.membership_alert.low_balance.description'
-      : undefined,
+      : 'pro_hub.membership_alert.low_balance.description_no_date',
     descriptionValues: formattedDate ? { date: formattedDate } : undefined,
     actionKey: 'pro_hub.membership_alert.low_balance.action',
     action: MembershipAlertAction.AddFunds,
@@ -182,7 +182,7 @@ const pendingCancellationAlert = (
     descriptionKey: alert.descriptionKey
       ? 'pro_hub.membership_alert.pending_cancel.description'
       : undefined,
-    actionKey: 'pro_hub.membership.resume_membership',
+    actionKey: 'pro_hub.membership_alert.pending_cancel.action',
     action: MembershipAlertAction.Resume,
   };
 };
@@ -204,18 +204,18 @@ const pendingCancellationModel = (
 /**
  * Maps a Money Account Plus subscription onto the Pro Hub status labels.
  *
- * Payment state is resolved before a scheduled cancel. `past_due` shows
- * Overdue. `paused` and `unpaid` show Deactivated. A plan waiting for funds,
- * or an active plan whose latest invoice failed, shows the add-funds or
- * renewal-failed alert. A period-end cancellation keeps the label Active and
- * shows the cancelled alert only after those states, while resume is still
- * available. That alert's action is Resume, which uncancels the plan. An
- * ended `canceled` plan keeps Renew, which opens the subscription screen.
- * `trialing` shows Free trial. A `provisional` plan shows Free trial only
- * while `trialPeriodDays` is greater than zero, because a free trial stays
- * provisional until CHOMP moves it to `trialing`. A provisional plan with no
- * trial shows Active, as do `active` and `awaiting_funds`. A missing plan,
- * or a status this screen does not map, shows Unavailable.
+ * An ended `canceled` plan keeps Renew, which opens the subscription screen.
+ * Otherwise, a pending period-end cancellation takes precedence over
+ * non-canceled statuses, keeping the label Active with the cancelled alert
+ * whose action is Resume. Next, payment states are resolved: `past_due` shows
+ * Overdue, `paused` and `unpaid` show Deactivated, and a plan waiting for
+ * funds or an active plan whose latest invoice failed shows the add-funds or
+ * renewal-failed alert. `trialing` shows Free trial. A `provisional` plan
+ * shows Free trial only while `trialPeriodDays` is greater than zero, because
+ * a free trial stays provisional until CHOMP moves it to `trialing`. A
+ * provisional plan with no trial shows Active, as do `active` and
+ * `awaiting_funds`. A missing plan, or a status this screen does not map,
+ * shows Unavailable.
  *
  * @param subscription - The displayed Plus subscription. Current wins over the last one.
  * @returns The status label, icon color, and alert for that status.
@@ -237,6 +237,10 @@ export const getMembershipBannerModel = (
         Boolean(subscription.currentPeriodEnd),
       ),
     };
+  }
+
+  if (canResumeMembership(subscription)) {
+    return pendingCancellationModel(subscription);
   }
 
   if (subscription.status === SUBSCRIPTION_STATUSES.pastDue) {
@@ -263,10 +267,6 @@ export const getMembershipBannerModel = (
       subscription.lastInvoice?.status === INVOICE_PAYMENT_STATUSES.FAILED)
   ) {
     return activeModel(subscription);
-  }
-
-  if (canResumeMembership(subscription)) {
-    return pendingCancellationModel(subscription);
   }
 
   if (isMoneyAccountPlusFreeTrial(subscription)) {

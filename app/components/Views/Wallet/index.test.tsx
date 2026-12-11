@@ -126,6 +126,10 @@ jest.mock('../../UI/Money/selectors/visibility', () => ({
   selectIsMoneyAccountVisible: jest.fn(() => mockMoneyAccountVisible),
 }));
 
+jest.mock('../../UI/Money/hooks/useMoneyMfaHomePrompt', () => ({
+  useMoneyMfaHomePrompt: jest.fn(),
+}));
+
 // Mock MoneyBalanceCard so the integration test does not depend on its hooks/contexts.
 jest.mock('../../UI/Money/components/MoneyBalanceCard', () => {
   const ReactMock = jest.requireActual('react');
@@ -470,7 +474,7 @@ import {
   createMockInternalAccount,
 } from '../../../util/test/accountsControllerTestUtils';
 import { WalletViewSelectorsIDs } from './WalletView.testIds';
-import { PullToRefreshTestIds } from './components/PullToRefresh/PullToRefresh';
+import { PullToRefreshTestIds } from '../../../component-library/components-temp/PullToRefresh';
 import { __fireRiveViewError } from '../../../__mocks__/rive-app-react-native';
 import { WalletHomeOnboardingStepsSelectors } from '../../UI/WalletHomeOnboardingSteps/WalletHomeOnboardingSteps.testIds';
 import Engine from '../../../core/Engine';
@@ -1717,6 +1721,7 @@ describe('HomepageScrollContext callbacks', () => {
 
 describe('Homepage deep links', () => {
   let mockNavigation: NavigationProp<ParamListBase>;
+  const mockSetParams = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -1724,6 +1729,7 @@ describe('Homepage deep links', () => {
 
     mockNavigation = {
       navigate: mockNavigate,
+      setParams: mockSetParams,
       setOptions: mockSetOptions,
       addListener: jest.fn(() => jest.fn()),
       isFocused: jest.fn(() => false),
@@ -1773,6 +1779,7 @@ describe('Homepage deep links', () => {
       screen: Routes.PERPS.PERPS_HOME,
       params: { source: 'deeplink' },
     });
+    expect(mockSetParams).toHaveBeenCalledWith({ initialTab: null });
   });
 
   it('navigates to network selector from deeplink params', () => {
@@ -1797,6 +1804,7 @@ describe('Homepage deep links', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MODAL.ROOT_MODAL_FLOW, {
       screen: Routes.SHEET.NETWORK_SELECTOR,
     });
+    expect(mockSetParams).toHaveBeenCalledWith({ openNetworkSelector: null });
   });
 });
 
@@ -1990,6 +1998,7 @@ describe('useHomeDeepLinkEffects', () => {
     testName: string;
     params: Record<string, unknown>;
     isPerpsEnabled: boolean;
+    routeName?: string;
     assertCase: (mocks: ReturnType<typeof arrangeMocks>) => void;
   }
 
@@ -2006,12 +2015,24 @@ describe('useHomeDeepLinkEffects', () => {
       },
     },
     {
-      testName: 'navigates to perps tab when initialTab is perps',
+      testName: 'clears perps params on the direct Trade route',
       params: { initialTab: 'perps' },
       isPerpsEnabled: true,
+      routeName: Routes.MODAL.TRADE_WALLET_ACTIONS,
       assertCase: (mocks) => {
         expect(mocks.mockOnPerpsTabsSelected).toHaveBeenCalled();
         expect(mocks.mockSetParams).toHaveBeenCalledWith({ initialTab: null });
+      },
+    },
+    {
+      testName: 'preserves unrelated params when clearing a deeplink',
+      params: { openNetworkSelector: true, source: 'test' },
+      isPerpsEnabled: false,
+      assertCase: (mocks) => {
+        expect(mocks.mockOnNetworkSelectorSelected).toHaveBeenCalledTimes(1);
+        expect(mocks.mockSetParams).toHaveBeenCalledWith({
+          openNetworkSelector: null,
+        });
       },
     },
     {
@@ -2039,13 +2060,14 @@ describe('useHomeDeepLinkEffects', () => {
     },
   ];
 
-  it.each(testCases)('$testName', ({ params, isPerpsEnabled, assertCase }) => {
+  it.each(testCases)('$testName', (testCase) => {
+    const { params, isPerpsEnabled, routeName, assertCase } = testCase;
     const mocks = arrangeMocks();
 
     // Setup the mocked useRoute to return the provided params.
     mocks.mockUseRoute.mockReturnValue({
       key: 'route',
-      name: 'route',
+      name: routeName ?? Routes.WALLET.HOME,
       params,
     });
     const mockUseFocusEffect = jest.mocked(useFocusEffect);

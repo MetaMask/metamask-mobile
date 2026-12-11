@@ -174,7 +174,7 @@ const KycOnboardingError = ({
         <TitleStandard
           title={title}
           bottomLabel={description}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         />
         {items.length > 0 ? (
           <Box testID={KycOnboardingErrorSelectorsIDs.LIST}>
@@ -184,12 +184,16 @@ const KycOnboardingError = ({
           </Box>
         ) : null}
       </ScrollView>
-      <Box twClassName="gap-2 px-4 pb-2 pt-4">
+      <Box className="gap-2 px-4 pb-2 pt-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
           isFullWidth
           isLoading={pendingAction === 'primary'}
+          // The loading state toggles whether Fabric flattens this row. If that
+          // lands in the same commit that removes the screen, Android crashes
+          // ("addViewAt: ... View already has a parent").
+          contentWrapperProps={{ collapsable: false }}
           isDisabled={isBusy}
           onPress={handlePrimaryPress}
           testID={
@@ -205,6 +209,9 @@ const KycOnboardingError = ({
             size={ButtonSize.Lg}
             isFullWidth
             isLoading={pendingAction === 'secondary'}
+            // See the primary button: avoids the Android "addViewAt: ... View
+            // already has a parent" crash when navigating away while loading.
+            contentWrapperProps={{ collapsable: false }}
             isDisabled={isBusy}
             onPress={handleSecondaryPress}
             testID={

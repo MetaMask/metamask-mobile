@@ -5,9 +5,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl, View } from 'react-native';
+import { View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import type { DeFiProtocolPositionGroup } from '@metamask/assets-controllers';
 import {
   Text,
@@ -31,7 +32,6 @@ import { DefiEmptyState } from '../../../DefiEmptyState';
 import DeFiPositionsControlBar from '../../../DeFiPositions/DeFiPositionsControlBar';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
-import { useTheme } from '../../../../../util/theme';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import DeFiPositionsListItemV2 from './DeFiPositionsListItemV2';
 import { useDeFiPositionsV2 } from '../hooks/useDeFiPositionsV2';
@@ -57,7 +57,6 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
 }) => {
   const { styles } = useStyles(styleSheet, undefined);
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { colors } = useTheme();
   const tw = useTailwind();
   const hasTrackedScreenViewRef = useRef(false);
 
@@ -115,15 +114,6 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
   const isReady = hasFetched && !isLoading && !isError;
   const showIdlePlaceholder = !hasFetched && !isLoading && !isError;
 
-  const refreshControl = (
-    <RefreshControl
-      colors={[colors.primary.default]}
-      tintColor={colors.icon.default}
-      refreshing={refreshing}
-      onRefresh={handleDeFiRefresh}
-    />
-  );
-
   useEffect(() => {
     if (!isFullView || !isReady || hasTrackedScreenViewRef.current) {
       return;
@@ -169,20 +159,26 @@ const DeFiPositionsListV2: React.FC<DeFiPositionsListV2Props> = ({
     );
   }
 
-  const emptyState = <DefiEmptyState twClassName="mx-auto mt-4" />;
+  const emptyState = <DefiEmptyState className="mx-auto mt-4" />;
 
   const listBody = isFullView ? (
-    <FlashList
-      data={formattedPositions}
-      renderItem={renderPositionItem}
-      keyExtractor={getPositionKey}
-      testID={WalletViewSelectorsIDs.DEFI_POSITIONS_LIST}
-      showsVerticalScrollIndicator={false}
-      removeClippedSubviews={false}
-      refreshControl={refreshControl}
-      ListEmptyComponent={emptyState}
-      contentContainerStyle={listLength === 0 ? tw`flex-grow` : undefined}
-    />
+    <PullToRefresh refreshing={refreshing} onRefresh={handleDeFiRefresh}>
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <FlashList
+          data={formattedPositions}
+          renderItem={renderPositionItem}
+          keyExtractor={getPositionKey}
+          testID={WalletViewSelectorsIDs.DEFI_POSITIONS_LIST}
+          showsVerticalScrollIndicator={false}
+          removeClippedSubviews={false}
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
+          ListEmptyComponent={emptyState}
+          contentContainerStyle={listLength === 0 ? tw`flex-grow` : undefined}
+        />
+      )}
+    </PullToRefresh>
   ) : listLength > 0 ? (
     <View testID={WalletViewSelectorsIDs.DEFI_POSITIONS_LIST}>
       {formattedPositions.map((position) => (

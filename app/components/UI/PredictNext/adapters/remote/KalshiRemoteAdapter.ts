@@ -29,15 +29,21 @@ import type { PredictErrorPhase } from '../../errors/commitOutcome';
 import type {
   FetchOrderPreviewParams,
   PredictDepositOperation,
+  PredictOrderPreview,
+  PredictOrderPreviewParams,
   PredictOrderReview,
   PredictVenueId,
   PredictWithdrawReceipt,
 } from '../../types';
-import type { SignOperationInput } from '../../auth/signing/signOperationTypes';
-import type { InvariantDisplay } from '../../auth/signing/profileTemplates';
+import type {
+  SignOperationInput,
+  VenueOperationPreview,
+  VenueProfilePin,
+} from '../../auth/signing/signOperationTypes';
 import {
   kalshiOrderSigningInput,
   loadFeeCeilingCentsPerContract,
+  loadMinimumOrderContracts,
   type KalshiOrderSigningInput,
 } from './kalshiOrderSigning';
 import {
@@ -55,6 +61,7 @@ import {
   type PredictApiReadTransport,
   PredictHttpError,
 } from './PredictApiReadClient';
+import { VenueProfilePreviewExpiredError } from './signedVenueCall';
 
 /** Canonical codes win over HTTP status, including authorization 403s. */
 const ERROR_CODE_BY_BACKEND_CODE: Record<string, PredictErrorCode | undefined> =
@@ -101,6 +108,15 @@ const ERROR_CODE_BY_BACKEND_CODE: Record<string, PredictErrorCode | undefined> =
     address_request_lost: PredictErrorCode.DEPOSIT_FAILED,
   };
 
+/** A funding refusal that asks for another identity check. Deposits and
+ * Withdrawals share it; the rest of the funding table is deposit-only. */
+const STEP_UP_ERROR_CODE_BY_BACKEND_CODE: Record<
+  string,
+  PredictErrorCode | undefined
+> = {
+  step_up_verification_required: PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+};
+
 /** Where the deposit routes read a shared code differently from the Order
  * routes. A deposit has no Preview or Order outcome to speak of. */
 const FUNDING_ERROR_CODE_BY_BACKEND_CODE: Record<
@@ -109,6 +125,7 @@ const FUNDING_ERROR_CODE_BY_BACKEND_CODE: Record<
 > = {
   operation_not_found: PredictErrorCode.DEPOSIT_NOT_FOUND,
   venue_preview_mismatch: PredictErrorCode.DEPOSIT_MISMATCH,
+  ...STEP_UP_ERROR_CODE_BY_BACKEND_CODE,
 };
 
 /** The product code a route reads where it differs from
@@ -205,6 +222,11 @@ const mapError = (
   if (isAbortError(error) || error instanceof PredictError) {
     throw error;
   }
+  if (error instanceof VenueProfilePreviewExpiredError) {
+    throw PredictError.from(PredictErrorCode.PREVIEW_EXPIRED, {
+      metadata: { phase, requestSent: true, outcome: 'not_placed' },
+    });
+  }
 
   if (error instanceof TypeError) {
     throw PredictError.from(PredictErrorCode.NETWORK_ERROR);
@@ -255,7 +277,7 @@ export interface KalshiOrderSigningDependencies {
   previewOperation?: (
     intent: 'order.place',
     input: SignOperationInput,
-  ) => Promise<InvariantDisplay | undefined>;
+  ) => Promise<VenueOperationPreview | undefined>;
 }
 
 const UUID =
@@ -279,7 +301,14 @@ interface PinnedOrderPreview {
   approvalGeneration: number | undefined;
   signing: KalshiOrderSigningInput | undefined;
   snapshot: string;
+  /** Retained only while a missing profile prevents local buy sizing. */
+  pendingSigning?: {
+    params: PredictOrderPreviewParams;
+    preview: PredictOrderPreview;
+  };
   review?: PredictOrderReview;
+  /** The profile snapshot the review's figures came from. */
+  profile?: VenueProfilePin;
 }
 
 const MAX_PINNED_PREVIEWS = 32;
@@ -310,9 +339,6 @@ export class KalshiRemoteAdapter {
         this.#previews.delete(previewId);
         throw unsentCommitError(PredictErrorCode.UNAUTHENTICATED);
       }
-      if (!pinned.signing) {
-        throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
-      }
       return pinned;
     };
     this.trading = {
@@ -323,15 +349,20 @@ export class KalshiRemoteAdapter {
         const approvalGeneration = signing?.getApprovalGeneration();
         try {
           // Version tolerance (ADR-0001): the deployed backend's strict
-          // request schema rejects unknown keys, so a buy keeps the exact
-          // PRED-1194 body without `action`; only a sell carries the
-          // discriminator.
+          // request schema rejects unknown keys, so a buy carries no
+          // `action`; only a sell carries the discriminator. A buy opts in
+          // to fractional counts (PRED-1615); the opt-in is the flag the
+          // signer floors with, so the backend quotes whole contracts
+          // whenever the phone will sign whole contracts. A sell offers the
+          // user's own count, fractional or not (PRED-1664).
           const wireParams: FetchOrderPreviewParams =
             params.action === 'buy'
               ? {
                   marketId: params.marketId,
                   side: params.side,
                   amount: params.amount,
+                  allowFractionalContracts:
+                    params.fractionalTradingEnabled === true,
                   idempotencyKey: params.idempotencyKey,
                 }
               : {
@@ -389,6 +420,11 @@ export class KalshiRemoteAdapter {
               this.#previews.delete(id);
             }
           }
+          const signingInput = kalshiOrderSigningInput(
+            params,
+            result,
+            feeCeilingCentsPerContract,
+          );
           const snapshot = JSON.stringify({ params, preview: result });
           const existing = this.#previews.get(result.previewId);
           if (
@@ -407,11 +443,10 @@ export class KalshiRemoteAdapter {
             this.#previews.set(result.previewId, {
               expiresAt: Date.parse(result.expiresAt),
               approvalGeneration,
-              signing: kalshiOrderSigningInput(
-                params,
-                result,
-                feeCeilingCentsPerContract,
-              ),
+              signing: signingInput,
+              ...(!signingInput
+                ? { pendingSigning: { params, preview: { ...result } } }
+                : {}),
               snapshot,
             });
           }
@@ -420,25 +455,44 @@ export class KalshiRemoteAdapter {
           return mapError(error, 'preview');
         }
       },
+      minimumSellContracts: loadMinimumOrderContracts,
       invalidatePreviews: () => {
         this.#previewGeneration += 1;
         this.#previews.clear();
       },
       reviewOrder: async (previewId) => {
         const pinned = currentPreview(previewId);
-        const display = await signing?.previewOperation?.('order.place', {
+        if (!pinned.signing && pinned.pendingSigning) {
+          const { params, preview: quote } = pinned.pendingSigning;
+          const feeCeiling =
+            params.action === 'buy'
+              ? await loadFeeCeilingCentsPerContract()
+              : undefined;
+          if (currentPreview(previewId) !== pinned) {
+            throw unsentCommitError(PredictErrorCode.PREVIEW_EXPIRED);
+          }
+          pinned.signing = kalshiOrderSigningInput(params, quote, feeCeiling);
+          if (pinned.signing) {
+            delete pinned.pendingSigning;
+          }
+        }
+        if (!pinned.signing) {
+          throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
+        }
+        const preview = await signing?.previewOperation?.('order.place', {
           ...pinned.signing,
           approvalGeneration: pinned.approvalGeneration,
         });
-        if (currentPreview(previewId) !== pinned || !display) {
+        if (currentPreview(previewId) !== pinned || !preview) {
           throw PredictError.from(PredictErrorCode.VENUE_SIGNING_REFUSED);
         }
+        pinned.profile = preview.profile;
         pinned.review = {
           previewId,
-          maxCost: display.maxCost,
-          contracts: display.contracts,
-          payout: display.payout,
-          proceedsIfFullyFilled: display.minProceeds,
+          maxCost: preview.display.maxCost,
+          contracts: preview.display.contracts,
+          payout: preview.display.payout,
+          proceedsIfFullyFilled: preview.display.minProceeds,
         };
         return { ...pinned.review };
       },
@@ -446,6 +500,9 @@ export class KalshiRemoteAdapter {
       commitOrder: async (previewId, approval, options) => {
         try {
           const pinned = currentPreview(previewId);
+          if (!pinned.signing) {
+            throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
+          }
           if (approval.kind !== 'user-approved' || !pinned.review) {
             throw unsentCommitError(PredictErrorCode.VENUE_SIGNING_REFUSED);
           }
@@ -456,6 +513,7 @@ export class KalshiRemoteAdapter {
             {
               ...pinned.signing,
               approvalGeneration: pinned.approvalGeneration,
+              ...(pinned.profile ? { profile: pinned.profile } : {}),
               confirmed: true,
             },
           );
@@ -552,7 +610,7 @@ export class KalshiRemoteAdapter {
           }
           return result;
         } catch (error) {
-          return mapError(error, 'preview');
+          return mapError(error, 'preview', STEP_UP_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       commitWithdraw: async (previewId, options, onDispatch) => {
@@ -565,7 +623,7 @@ export class KalshiRemoteAdapter {
           );
           return parseOwnWithdrawReceipt(value, this.venueId, previewId);
         } catch (error) {
-          return mapError(error, 'commit');
+          return mapError(error, 'commit', STEP_UP_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       observeWithdraw: async (previewId, options) => {
@@ -577,7 +635,7 @@ export class KalshiRemoteAdapter {
           );
           return parseOwnWithdrawReceipt(value, this.venueId, previewId);
         } catch (error) {
-          return mapError(error, 'observe');
+          return mapError(error, 'observe', STEP_UP_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       prepareDeposit: async (params, approval, options) => {

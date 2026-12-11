@@ -35,10 +35,14 @@ const convertUsdAmount = (
 
 /**
  * Hook for fetching the money account balance and converting it to the user's selected currency.
+ * @param options - `useMoneyAccountBalance`'s params
  * @returns The money account balance info.
  */
-export const useBridgeMoneyAccountBalance = () => {
-  const { tokenTotal, withdrawableMusd } = useMoneyAccountBalance();
+export const useBridgeMoneyAccountBalance = (
+  options?: Parameters<typeof useMoneyAccountBalance>[0],
+) => {
+  const { tokenTotal, withdrawableMusd, refetchBalance } =
+    useMoneyAccountBalance(options);
   const currentCurrency = useSelector(selectCurrentCurrency);
   const usdToFiatRate = getUsdToFiatConversionRate(
     useSelector(selectCurrencyRates),
@@ -58,6 +62,7 @@ export const useBridgeMoneyAccountBalance = () => {
       currency: currentCurrency,
       tokenTotal,
       withdrawableMusd,
+      refetchBalance,
       totalFiat,
       withdrawableFiat,
       totalFiatFormatted: totalFiat
@@ -67,5 +72,11 @@ export const useBridgeMoneyAccountBalance = () => {
         ? moneyFormatFiat(withdrawableFiat, currentCurrency)
         : undefined,
     };
-  }, [currentCurrency, tokenTotal, usdToFiatRate, withdrawableMusd]);
+  }, [
+    currentCurrency,
+    refetchBalance,
+    tokenTotal,
+    usdToFiatRate,
+    withdrawableMusd,
+  ]);
 };

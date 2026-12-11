@@ -146,11 +146,6 @@ jest.mock('../../../Views/Homepage/hooks/useSectionViewportVisible', () => ({
 jest.mock('../selectors/featureFlags', () => ({
   selectPredictEnabledFlag: jest.fn(() => true),
   selectPredictUpDownEnabledFlag: jest.fn(() => true),
-  selectPredictFeeCollectionFlag: jest.fn(() => ({
-    enabled: true,
-    metamaskFee: 0.02,
-    providerFee: 0.02,
-  })),
 }));
 
 jest.mock('../hooks/useLiveCryptoPrices', () => ({
@@ -573,8 +568,8 @@ describe('PredictionsSection', () => {
         expect(screen.getByText('Test Position 1')).toBeOnTheScreen();
       });
 
-      expect(screen.getByText('$95.04')).toBeOnTheScreen();
-      expect(screen.getByText('850.4%')).toBeOnTheScreen();
+      expect(screen.getByText('$99')).toBeOnTheScreen();
+      expect(screen.getByText('890%')).toBeOnTheScreen();
       expect(screen.queryByText('$12')).not.toBeOnTheScreen();
     });
 
@@ -674,6 +669,8 @@ describe('PredictionsSection', () => {
             surface: 'predict',
             variant: 'treatment',
             active_ab_tests: predictEmptyStateTreatmentActiveAbTests,
+            venue: 'polymarket',
+            predict_implementation: 'legacy',
           },
         });
       });
@@ -815,6 +812,8 @@ describe('PredictionsSection', () => {
           cta_name: 'browse_category',
           category_name: 'sports',
           active_ab_tests: predictEmptyStateTreatmentActiveAbTests,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
         },
       });
     });
@@ -847,6 +846,8 @@ describe('PredictionsSection', () => {
           cta_name: 'browse_category',
           category_name: 'sports',
           active_ab_tests: predictEmptyStateTreatmentActiveAbTests,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
         },
       });
     });

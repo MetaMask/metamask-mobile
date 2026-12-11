@@ -250,8 +250,23 @@ describe('Predict entry actions', () => {
 
   describe('on the next implementation (Kalshi rollout)', () => {
     it.each<[IntentName, unknown]>([
-      ['home', { screen: PredictNextRoutes.HOME }],
-      ['feed', { screen: PredictNextRoutes.HOME }],
+      [
+        'home',
+        {
+          screen: PredictNextRoutes.HOME,
+          predictEntry: {
+            entryPoint: 'main_trade_button',
+            attributionSource: 'organic',
+          },
+        },
+      ],
+      [
+        'feed',
+        {
+          screen: PredictNextRoutes.HOME,
+          predictEntry: { entryPoint: 'explore', attributionSource: 'organic' },
+        },
+      ],
       [
         'kalshiEvent',
         {
@@ -261,6 +276,7 @@ describe('Predict entry actions', () => {
             eventId: KALSHI_EVENT.id,
             titleSnapshot: KALSHI_EVENT.title,
           },
+          predictEntry: { attributionSource: 'organic' },
         },
       ],
       [
@@ -268,6 +284,7 @@ describe('Predict entry actions', () => {
         {
           screen: PredictNextRoutes.PORTFOLIO,
           params: { venueId: 'kalshi', initialTab: 'activity' },
+          predictEntry: { attributionSource: 'organic' },
         },
       ],
     ])('opens %s on its PredictNext route', async (name, expected) => {

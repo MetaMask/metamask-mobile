@@ -278,14 +278,11 @@ describe('executeDeeplinkIntent', () => {
     );
   });
 
-  it('preserves nested params when resetting to a startup target tab', async () => {
+  it('uses flat Browser params when resetting to a startup target tab', async () => {
     const browserParams = {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: 'https://example.com',
-        linkType: 'external',
-        timestamp: 123,
-      },
+      newTabUrl: 'https://example.com',
+      linkType: 'external',
+      timestamp: 123,
     };
     const intent: DeeplinkIntent = {
       target: {
@@ -312,6 +309,65 @@ describe('executeDeeplinkIntent', () => {
                 },
               ],
             },
+          },
+        ],
+      }),
+    );
+  });
+
+  it('forwards flat Browser params on a warm deeplink', async () => {
+    const browserParams = {
+      newTabUrl: 'https://example.com/warm',
+      linkType: 'external',
+      timestamp: 456,
+    };
+    const intent: DeeplinkIntent = {
+      target: {
+        type: 'main-stack',
+        routeName: Routes.BROWSER.HOME,
+        params: browserParams,
+      },
+    };
+
+    await executeDeeplinkIntent(intent);
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.BROWSER.HOME,
+      browserParams,
+    );
+    expect(mockReset).not.toHaveBeenCalled();
+  });
+
+  it('places a main-stack Browser target above HOME_TABS during startup reset', async () => {
+    const browserParams = {
+      newTabUrl: 'https://example.com/dapp',
+      linkType: 'external',
+      timestamp: 789,
+    };
+    const intent: DeeplinkIntent = {
+      target: {
+        type: 'main-stack',
+        routeName: Routes.BROWSER.HOME,
+        params: browserParams,
+      },
+    };
+
+    await expect(executeStartupDeeplinkIntent(intent)).resolves.toBe(true);
+
+    expect(mockReset).toHaveBeenCalledWith(
+      buildHomeNavResetState({
+        index: 1,
+        routes: [
+          {
+            name: Routes.HOME_TABS,
+            state: {
+              index: 0,
+              routes: [{ name: Routes.WALLET.HOME }],
+            },
+          },
+          {
+            name: Routes.BROWSER.HOME,
+            params: browserParams,
           },
         ],
       }),

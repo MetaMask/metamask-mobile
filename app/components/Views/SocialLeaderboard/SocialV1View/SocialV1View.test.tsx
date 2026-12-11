@@ -20,6 +20,7 @@ import {
   resetPendingPosts,
 } from '../pendingPosts/pendingPostsStore';
 import { LiveViewSelectorsIDs } from '../LiveView/LiveView.testIds';
+import { SocialEvent } from '../analytics/socialEvents';
 import { SocialFeedRealtimeSelectorsIDs } from '../../../UI/SocialFeed/components/SocialFeedRealtime';
 import type { UseMyProfileResult } from '../MyProfileView/hooks';
 import type { SocialShellTab } from '../shell/types';
@@ -192,10 +193,15 @@ jest.mock('../../../../hooks/useABTest', () => ({
 jest.mock('../analytics', () => {
   const events = jest.requireActual('../analytics/socialLeaderboardEvents');
   const socialEvents = jest.requireActual('../analytics/socialEvents');
+  const filterProperties = jest.requireActual(
+    '../analytics/buildFeedFilterAppliedProperties',
+  );
   return {
     ...events,
     ...socialEvents,
+    ...filterProperties,
     useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
+    useTrackSocialActionBlocked: () => jest.fn(),
     useSocialFeedInteractions: () => mockFeedInteractions,
     useSocialInteraction: () => mockTrack,
     useSocialScreenAnalytics: () => mockTrack,
@@ -302,6 +308,14 @@ jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
   selectHasSocialV1Access: () => true,
 }));
 
+let mockIsTraderSearchEnabled = true;
+jest.mock(
+  '../../../../selectors/featureFlagController/socialTraderSearch',
+  () => ({
+    selectSocialTraderSearchEnabled: (): boolean => mockIsTraderSearchEnabled,
+  }),
+);
+
 jest.mock('../TopTradersView', () => {
   const ReactActual = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -395,17 +409,54 @@ jest.mock('react-native-reanimated', () => {
         return processor();
       },
     }),
-    useAnimatedScrollHandler:
-      (
-        handlers:
-          | ((event: { contentOffset: { y: number } }) => void)
-          | { onScroll?: (event: { contentOffset: { y: number } }) => void },
-      ) =>
-      (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
+    // Each handler gets its own context, as Reanimated gives it, so a worklet
+    // that stores state on `context` (TrendingView's rail visibility) runs.
+    useAnimatedScrollHandler: (
+      handlers:
+        | ((
+            event: { contentOffset: { y: number } },
+            context: Record<string, unknown>,
+          ) => void)
+        | {
+            onScroll?: (
+              event: { contentOffset: { y: number } },
+              context: Record<string, unknown>,
+            ) => void;
+          },
+    ) => {
+      const context: Record<string, unknown> = {};
+      return (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
         const scrollEvent = event.nativeEvent ?? event;
         const onScroll =
           typeof handlers === 'function' ? handlers : handlers.onScroll;
-        onScroll?.(scrollEvent as { contentOffset: { y: number } });
+        onScroll?.(scrollEvent as { contentOffset: { y: number } }, context);
+      };
+    },
+    // Runs each composed handler's scroll callback in order, as the real hook
+    // does. TrendingView composes its rail visibility handler with the feed's.
+    useComposedEventHandler:
+      (
+        handlers: readonly (
+          | ((
+              event: { contentOffset: { y: number } },
+              context: Record<string, unknown>,
+            ) => void)
+          | {
+              onScroll?: (
+                event: { contentOffset: { y: number } },
+                context: Record<string, unknown>,
+              ) => void;
+            }
+          | null
+        )[],
+      ) =>
+      (event: { nativeEvent?: { contentOffset: { y: number } } }) => {
+        const scrollEvent = event.nativeEvent ?? event;
+        for (const handler of handlers) {
+          const onScroll =
+            typeof handler === 'function' ? handler : handler?.onScroll;
+          onScroll?.(scrollEvent as { contentOffset: { y: number } }, {});
+        }
       },
   };
 });
@@ -449,9 +500,17 @@ jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
   useScreenTransitionComplete: () => mockUseScreenTransitionComplete(),
 }));
 
+const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
+jest.mock('../hooks/useRequireSocialProfileOnboarding', () => ({
+  useRequireSocialProfileOnboarding: () => ({
+    ensureSocialProfileOnboarding: mockEnsureSocialProfileOnboarding,
+  }),
+}));
+
 describe('SocialV1View', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockUseScreenTransitionComplete.mockReturnValue(true);
     mockRouteParams = {};
     mockIsFocused = true;
@@ -803,7 +862,6 @@ describe('SocialV1View', () => {
         showMockedFields: true,
         isActive: true,
         onCopyTrade: expect.any(Function),
-        requireSocialProfile: true,
         performance: expect.objectContaining({ tab: 'trending' }),
         contentTopInset: expect.any(Number),
         pendingPostsTopOffset: expect.objectContaining({
@@ -872,11 +930,11 @@ describe('SocialV1View', () => {
     expect(mockMarkSocialTabVisited).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the account mask icon when no profile exists', () => {
+  it('shows the anonymous profile placeholder when no profile exists', () => {
     renderWithProvider(<SocialV1View />);
 
     expect(
-      screen.getByTestId(SocialV1ViewSelectorsIDs.ACCOUNT_AVATAR),
+      screen.getByTestId(SocialV1ViewSelectorsIDs.ANON_AVATAR),
     ).toBeOnTheScreen();
   });
 
@@ -887,6 +945,16 @@ describe('SocialV1View', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.MY_PROFILE);
     expect(mockPlaySelection).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens profile onboarding instead of My Profile without a linked social wallet', () => {
+    mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.AVATAR_BUTTON));
+
+    expect(mockEnsureSocialProfileOnboarding).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalledWith(Routes.SOCIAL.MY_PROFILE);
   });
 
   it('opens the post composer from the plus button', () => {
@@ -919,6 +987,7 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: 'home_banner',
+      postTrigger: 'feed_post_button',
     });
   });
 
@@ -930,7 +999,29 @@ describe('SocialV1View', () => {
     expect(mockOpenComposer).toHaveBeenCalledWith({
       composerEntry: 'social_feed',
       analyticsSource: undefined,
+      postTrigger: 'feed_post_button',
     });
+  });
+
+  it('opens trader search from the search button', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(screen.getByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.TRADER_SEARCH);
+  });
+
+  it('hides the search button when trader search is disabled', () => {
+    mockIsTraderSearchEnabled = false;
+    try {
+      renderWithProvider(<SocialV1View />);
+
+      expect(
+        screen.queryByTestId(SocialV1ViewSelectorsIDs.SEARCH_BUTTON),
+      ).toBeNull();
+    } finally {
+      mockIsTraderSearchEnabled = true;
+    }
   });
 
   it('opens Rewards from the gift button', () => {
@@ -1081,6 +1172,30 @@ describe('SocialV1View', () => {
     expect(filterBeforeApply).toEqual(expect.any(Function));
     expect(mockSocialFeed.mock.lastCall?.[0].filterPost).not.toBe(
       filterBeforeApply,
+    );
+  });
+
+  it('sends the applied Live filter values with filter_applied', () => {
+    renderWithProvider(<SocialV1View />);
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialV1ViewSelectorsIDs.TABS}-tab-3`),
+    );
+    fireEvent.press(screen.getByTestId(LiveViewSelectorsIDs.FILTER_BUTTON));
+    fireEvent.press(screen.getByTestId('social-filters-win-rate-50'));
+    fireEvent.press(screen.getByTestId('social-filters-position-size-1000'));
+    fireEvent.press(screen.getByTestId('social-filters-bottom-sheet-apply'));
+
+    expect(mockTrack).toHaveBeenCalledWith(
+      SocialEvent.Interaction.FILTER_APPLIED,
+      {
+        filter_name: SocialEvent.Filter.SOCIAL_FILTERS,
+        filter_asset_type: 'all',
+        filter_position_status: 'all',
+        filter_min_win_rate: '50',
+        filter_min_position_size: '1000',
+        changed_filters: ['min_win_rate', 'min_position_size'],
+      },
     );
   });
 
@@ -1350,7 +1465,6 @@ describe('SocialV1View', () => {
         showMockedFields: true,
         isActive: true,
         onCopyTrade: expect.any(Function),
-        requireSocialProfile: true,
         performance: expect.objectContaining({ tab: 'following' }),
       }),
     );
@@ -1386,7 +1500,7 @@ describe('SocialV1View', () => {
       screen.getByTestId(SocialV1ViewSelectorsIDs.AVATAR_BUTTON),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(SocialV1ViewSelectorsIDs.ACCOUNT_AVATAR),
+      screen.queryByTestId(SocialV1ViewSelectorsIDs.ANON_AVATAR),
     ).toBeNull();
   });
 

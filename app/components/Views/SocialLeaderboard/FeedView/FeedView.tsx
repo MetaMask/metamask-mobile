@@ -62,10 +62,7 @@ import {
 } from '../analytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { QuickBuyTarget } from '../../../UI/QuickBuy';
-import FeedAudienceToggle, {
-  DEFAULT_FEED_AUDIENCE_ORDER,
-  type FeedAudienceOrder,
-} from './components/FeedAudienceToggle';
+import FeedAudienceToggle from './components/FeedAudienceToggle';
 import FeedItemRow from './components/FeedItemRow';
 import FeedItemRowSkeleton from './components/FeedItemRowSkeleton';
 import FeedTypeEmptyState from './components/FeedTypeEmptyState';
@@ -110,12 +107,6 @@ export interface FeedViewProps {
    */
   isActive?: boolean;
   /**
-   * Audience the feed opens on. Set by the tabs container when an entry point
-   * requests a specific landing scope (TSA-1042 lands the homepage carousel on
-   * the Feed tab with "All" selected). Defaults to `following`.
-   */
-  initialAudience?: FeedAudience;
-  /**
    * Opens the QuickBuy sheet for a spot token. The sheet is hosted by the
    * parent (above the tab `PagerView`) rather than inside this page so it isn't
    * clipped by the pager and can leave the content behind it interactive (no
@@ -152,7 +143,6 @@ export interface FeedViewProps {
  */
 const FeedView: React.FC<FeedViewProps> = ({
   isActive = true,
-  initialAudience = 'following',
   onQuickBuy,
   onSpotAvailabilityChange,
   onScroll,
@@ -170,19 +160,7 @@ const FeedView: React.FC<FeedViewProps> = ({
   const { track } = useSocialLeaderboardAnalytics();
   const source = route.params?.source ?? 'nav_tab';
 
-  // Defaults to "Following" unless the entry point requested a landing scope
-  // (see `initialAudience`).
-  const [audience, setAudience] = useState<FeedAudience>(initialAudience);
-  // Keep the preselected audience as the leftmost segment. Read from the
-  // landing audience only (not the live selection) so toggling never reshuffles
-  // the segments under the user's finger.
-  const audienceOrder = useMemo<FeedAudienceOrder>(
-    () =>
-      initialAudience === 'all'
-        ? ['all', 'following']
-        : DEFAULT_FEED_AUDIENCE_ORDER,
-    [initialAudience],
-  );
+  const [audience, setAudience] = useState<FeedAudience>('following');
   const [typeFilter, setTypeFilter] = useState<FeedTypeFilter>('all');
   const audienceRef = useRef(audience);
   const typeFilterRef = useRef(typeFilter);
@@ -446,7 +424,7 @@ const FeedView: React.FC<FeedViewProps> = ({
 
   const renderSectionHeader = useCallback(
     ({ section }: { section: SectionListData<FeedItem, FeedSection> }) => (
-      <Box twClassName="px-4 pt-4 pb-1 bg-default">
+      <Box className="bg-default px-4 pb-1 pt-4">
         <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
           {section.dateLabel}
         </Text>
@@ -456,7 +434,7 @@ const FeedView: React.FC<FeedViewProps> = ({
   );
 
   const renderItemSeparator = useCallback(
-    () => <Box twClassName="h-px bg-muted my-1" />,
+    () => <Box className="my-1 h-px bg-muted" />,
     [],
   );
 
@@ -469,7 +447,7 @@ const FeedView: React.FC<FeedViewProps> = ({
     return (
       <Box
         alignItems={BoxAlignItems.Center}
-        twClassName="py-4"
+        className="py-4"
         testID={FeedViewSelectorsIDs.FOOTER_LOADING}
       >
         <ActivityIndicator size="small" color={colors.icon.default} />
@@ -508,21 +486,21 @@ const FeedView: React.FC<FeedViewProps> = ({
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="flex-1 px-8 py-16 gap-3"
+          className="flex-1 gap-3 px-8 py-16"
           testID={FeedViewSelectorsIDs.ERROR_STATE}
         >
           <Text
             variant={TextVariant.HeadingSm}
             fontWeight={FontWeight.Bold}
             color={TextColor.TextDefault}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('social_leaderboard.feed.error.title')}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('social_leaderboard.feed.error.description')}
           </Text>
@@ -530,7 +508,7 @@ const FeedView: React.FC<FeedViewProps> = ({
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
             onPress={refresh}
-            twClassName="self-center"
+            className="self-center"
             testID={FeedViewSelectorsIDs.RETRY_BUTTON}
           >
             {strings('social_leaderboard.feed.error.retry')}
@@ -588,7 +566,7 @@ const FeedView: React.FC<FeedViewProps> = ({
             ? BoxJustifyContent.Center
             : BoxJustifyContent.Between
         }
-        twClassName="px-4 py-3"
+        className="px-4 py-3"
         gap={3}
         onLayout={handleFilterRowLayout}
         testID={FeedViewSelectorsIDs.FILTER_ROW}
@@ -608,7 +586,6 @@ const FeedView: React.FC<FeedViewProps> = ({
         >
           <FeedAudienceToggle
             value={audience}
-            order={audienceOrder}
             onChange={handleAudienceChange}
           />
         </View>
@@ -617,7 +594,6 @@ const FeedView: React.FC<FeedViewProps> = ({
     [
       typeFilter,
       audience,
-      audienceOrder,
       handleAudienceChange,
       isFilterRowStacked,
       handleFilterRowLayout,
@@ -689,10 +665,7 @@ const FeedView: React.FC<FeedViewProps> = ({
   ]);
 
   return (
-    <Box
-      twClassName="flex-1 bg-default"
-      testID={FeedViewSelectorsIDs.CONTAINER}
-    >
+    <Box className="flex-1 bg-default" testID={FeedViewSelectorsIDs.CONTAINER}>
       {content}
 
       <TypeFilterSheet

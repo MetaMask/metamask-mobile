@@ -11,15 +11,12 @@ export const createBrowserDeeplinkIntent = ({
   url: string;
 }): DeeplinkIntent => ({
   target: {
-    type: 'home-tab',
+    type: 'main-stack',
     routeName: Routes.BROWSER.HOME,
     params: {
-      screen: Routes.BROWSER.VIEW,
-      params: {
-        newTabUrl: url,
-        linkType: EXTERNAL_LINK_TYPE,
-        timestamp: Date.now(),
-      },
+      newTabUrl: url,
+      linkType: EXTERNAL_LINK_TYPE,
+      timestamp: Date.now(),
     },
   },
 });

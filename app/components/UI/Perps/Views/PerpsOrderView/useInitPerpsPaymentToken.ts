@@ -11,12 +11,24 @@ import { useDefaultPayWithTokenWhenNoPerpsBalance } from '../../hooks/useDefault
 import { selectEvmAssetIdEncoder } from '../../../../../selectors/assets/assets-controller';
 import { isSameAssetId } from '../../../../../util/transactions/payment-token';
 
-export function useInitPerpsPaymentToken(initialAsset: string) {
+/**
+ * Seeds the Perps pay-with token for an order. Pass `disabled` for orders
+ * funded from the venue balance (no deposit), which must neither apply a wallet
+ * token nor reset the user's saved selection.
+ *
+ * @param initialAsset - Asset the order is for.
+ * @param options - Hook options.
+ * @param options.disabled - Skip every side effect.
+ */
+export function useInitPerpsPaymentToken(
+  initialAsset: string,
+  { disabled = false }: { disabled?: boolean } = {},
+) {
   const { payToken, setPayToken } = useTransactionPayToken();
   const encodeAssetId = useSelector(selectEvmAssetIdEncoder);
   const selectedPaymentToken = usePerpsPayWithToken();
   const defaultPayTokenWhenNoPerpsBalance =
-    useDefaultPayWithTokenWhenNoPerpsBalance();
+    useDefaultPayWithTokenWhenNoPerpsBalance(initialAsset);
   // Paying from the Money Account owns the pay token (mUSD on Monad). Letting
   // the allowlist default run would overwrite it and silently switch the
   // funding source back to the EOA.
@@ -36,15 +48,16 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
     appliedPendingTokenRef.current = undefined;
   }
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (disabled) return undefined;
+    return () => {
       Engine.context.PerpsController?.setSelectedPaymentToken?.(null);
-    },
-    [initialAsset],
-  );
+    };
+  }, [initialAsset, disabled]);
 
   useEffect(() => {
     if (
+      disabled ||
       isMoneyAccountSelected ||
       pendingConfigSelectedPaymentToken != null ||
       appliedPendingTokenRef.current != null
@@ -76,6 +89,7 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
     appliedPendingTokenRef.current = null;
     Engine.context.PerpsController?.setSelectedPaymentToken?.(null);
   }, [
+    disabled,
     isMoneyAccountSelected,
     pendingConfigSelectedPaymentToken,
     defaultPayTokenWhenNoPerpsBalance,
@@ -84,7 +98,12 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
   ]);
 
   useEffect(() => {
-    if (isMoneyAccountSelected || !pendingConfigSelectedPaymentToken) return;
+    if (
+      disabled ||
+      isMoneyAccountSelected ||
+      !pendingConfigSelectedPaymentToken
+    )
+      return;
 
     const pendingAddr = pendingConfigSelectedPaymentToken.address;
     const pendingChainId = pendingConfigSelectedPaymentToken.chainId;
@@ -120,6 +139,7 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
       });
     }
   }, [
+    disabled,
     initialAsset,
     isMoneyAccountSelected,
     payToken,

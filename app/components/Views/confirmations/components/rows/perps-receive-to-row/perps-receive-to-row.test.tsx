@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
 
-import { strings } from '../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
@@ -34,14 +34,41 @@ const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
 
-const ORIGINAL_CONFIRMATION_ENV =
-  process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED;
+const HOST_VIEW_TYPE: string = 'View';
 const ORIGINAL_PROVIDER_ENV = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
+const ORIGINAL_LOCALE = I18n.locale;
 
-function ControlledRow() {
-  const [destination, setDestination] = useState<PerpsReceiveDestination>(
-    DEFAULT_PERPS_RECEIVE_DESTINATION,
-  );
+type TestNode = ReturnType<ReturnType<typeof renderRow>['getByText']>;
+
+function findParentView(node: TestNode | null): TestNode | null {
+  let current = node?.parent ?? null;
+  while (current && current.type !== HOST_VIEW_TYPE) {
+    current = current.parent;
+  }
+  return current;
+}
+
+function findChildView(
+  node: TestNode | string | undefined,
+): TestNode | undefined {
+  if (!node || typeof node === 'string') {
+    return undefined;
+  }
+  if (node.type === HOST_VIEW_TYPE) {
+    return node;
+  }
+  return node.children
+    .map((child) => findChildView(child))
+    .find((view): view is TestNode => view !== undefined);
+}
+
+function ControlledRow({
+  initialDestination = DEFAULT_PERPS_RECEIVE_DESTINATION,
+}: {
+  initialDestination?: PerpsReceiveDestination;
+}) {
+  const [destination, setDestination] =
+    useState<PerpsReceiveDestination>(initialDestination);
   return (
     <PerpsReceiveToRow
       destination={destination}
@@ -53,6 +80,7 @@ function ControlledRow() {
 function renderRow(
   remoteEnabled: boolean | undefined = true,
   transactionType: TransactionType = TransactionType.perpsDeposit,
+  initialDestination: PerpsReceiveDestination = DEFAULT_PERPS_RECEIVE_DESTINATION,
 ) {
   mockUseTransactionMetadataRequest.mockReturnValue({
     id: 'tx-1',
@@ -71,24 +99,36 @@ function renderRow(
         }),
   };
 
-  return renderWithProvider(<ControlledRow />, {
-    state: {
-      engine: {
-        backgroundState: {
-          ...backgroundState,
-          RemoteFeatureFlagController: {
-            ...backgroundState.RemoteFeatureFlagController,
-            remoteFeatureFlags,
+  return renderWithProvider(
+    <ControlledRow initialDestination={initialDestination} />,
+    {
+      state: {
+        engine: {
+          backgroundState: {
+            ...backgroundState,
+            PerpsController: {
+              ...backgroundState.PerpsController,
+              perpsBalances: {
+                lighter: {
+                  totalBalance: '12.349',
+                  unrealizedPnl: '0',
+                  lastUpdated: 1,
+                },
+              },
+            },
+            RemoteFeatureFlagController: {
+              ...backgroundState.RemoteFeatureFlagController,
+              remoteFeatureFlags,
+            },
           },
         },
       },
     },
-  });
+  );
 }
 
 describe('PerpsReceiveToRow', () => {
   beforeEach(() => {
-    process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED = 'true';
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
     mockUsePerpsLiveAccount.mockReturnValue({
       account: { totalBalance: '50.389' },
@@ -97,9 +137,29 @@ describe('PerpsReceiveToRow', () => {
   });
 
   afterEach(() => {
-    process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED =
-      ORIGINAL_CONFIRMATION_ENV;
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = ORIGINAL_PROVIDER_ENV;
+    I18n.locale = ORIGINAL_LOCALE;
+  });
+
+  it('formats the balance with the app locale fiat formatter', () => {
+    I18n.locale = 'de-DE';
+
+    const { getByLabelText, getByText } = renderRow(
+      true,
+      TransactionType.perpsDeposit,
+      'hyperliquid',
+    );
+
+    expect(
+      getByText('($50,38)', { includeHiddenElements: true }),
+    ).toBeOnTheScreen();
+    expect(
+      getByLabelText(
+        `${strings('confirm.label.to')}, ${strings(
+          'confirm.perps_receive_to.hyperliquid',
+        )}, $50,38`,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('selects Lighter in the sheet and updates the row label only', () => {
@@ -138,7 +198,7 @@ describe('PerpsReceiveToRow', () => {
     ).toBeOnTheScreen();
     expect(
       getByText(
-        strings('confirm.perps_receive_to.available', { amount: 'XXX.XX' }),
+        strings('confirm.perps_receive_to.available', { amount: '$12.34' }),
       ),
     ).toBeOnTheScreen();
 
@@ -151,24 +211,52 @@ describe('PerpsReceiveToRow', () => {
       getByText(strings('confirm.perps_receive_to.lighter')),
     ).toBeOnTheScreen();
     expect(
-      getByText('(XXX.XX)', { includeHiddenElements: true }),
+      getByText('($12.34)', { includeHiddenElements: true }),
     ).toBeOnTheScreen();
     expect(
       getByLabelText(
         `${strings('confirm.label.to')}, ${strings(
           'confirm.perps_receive_to.lighter',
-        )}, XXX.XX`,
+        )}, $12.34`,
       ),
     ).toBeOnTheScreen();
   });
 
-  it('renders nothing when the confirmation env is off', () => {
-    process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED = 'false';
+  it.each([
+    [
+      'hyperliquid',
+      TransactionType.perpsDeposit,
+      strings('confirm.perps_receive_to.hyperliquid'),
+      '($50.38)',
+    ],
+    [
+      'lighter',
+      TransactionType.perpsLighterDeposit,
+      strings('confirm.perps_receive_to.lighter'),
+      '($12.34)',
+    ],
+  ] as const)(
+    'renders %s label and fiat balance inline with spacing after the badged avatar',
+    (destination, transactionType, expectedLabel, expectedBalance) => {
+      const { getByText } = renderRow(true, transactionType, destination);
 
-    const { queryByTestId } = renderRow();
+      const labelNode = getByText(expectedLabel);
+      const balanceNode = getByText(expectedBalance, {
+        includeHiddenElements: true,
+      });
 
-    expect(queryByTestId(PerpsReceiveToSelectorsIDs.ROW)).toBeNull();
-  });
+      const inlineGroupView = findParentView(labelNode);
+      expect(findParentView(balanceNode) === inlineGroupView).toBe(true);
+      expect(inlineGroupView).toHaveStyle({ flexDirection: 'row' });
+      expect(labelNode.props.numberOfLines).toBe(1);
+
+      const valueRowView = findParentView(inlineGroupView);
+      expect(valueRowView).toHaveStyle({ flexDirection: 'row', gap: 8 });
+      expect(findChildView(valueRowView?.children[0])).toHaveStyle({
+        marginRight: 4,
+      });
+    },
+  );
 
   it('renders nothing when the provider env is off', () => {
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'false';

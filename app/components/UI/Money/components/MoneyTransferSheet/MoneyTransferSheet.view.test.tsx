@@ -15,6 +15,16 @@ import {
   type PredictFundingVenue,
 } from '../../../../../../tests/component-view/renderers/predictFunding';
 import { MoneyTransferSheetTestIds } from './MoneyTransferSheet.testIds';
+import NavigationService from '../../../../../core/NavigationService';
+import { strings } from '../../../../../../locales/i18n';
+import {
+  subscribeToDesignSystemToast,
+  type DesignSystemToastCopy,
+} from '../../../../../../tests/component-view/designSystemToastBridge';
+import {
+  MONEY_TEST_EVM_ACCOUNT_ADDRESS,
+  withMoneyWithdrawState,
+} from '../../../../../../tests/component-view/presets/moneyAccount';
 
 const routeProbe = (routeName: string) => `route-${routeName}`;
 
@@ -43,7 +53,11 @@ const openSheet = async (
 describeForPlatforms('MoneyTransferSheet Predict funding gate', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockDepositWithConfirmation.mockResolvedValue(undefined as never);
+    // Reset first so a previous test's queued mockResolvedValueOnce cannot
+    // pre-empt this test's base implementation.
+    mockDepositWithConfirmation
+      .mockReset()
+      .mockResolvedValue(undefined as never);
   });
 
   afterEach(() => {
@@ -189,6 +203,90 @@ describeForPlatforms('MoneyTransferSheet Predict funding gate', () => {
           MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION,
         ),
       ).toBeNull();
+    });
+  });
+});
+
+describe('MoneyTransferSheet withdraw to accounts', () => {
+  let toasts: DesignSystemToastCopy[];
+  let unsubscribe: () => void;
+  let findNetworkClientIdSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    toasts = [];
+    unsubscribe = subscribeToDesignSystemToast((toast) => {
+      if (toast) toasts.push(toast);
+    });
+    NavigationService.navigation = {
+      navigate: jest.fn(),
+      getCurrentRoute: () => ({ name: Routes.MONEY.HOME }),
+    } as unknown as typeof NavigationService.navigation;
+    findNetworkClientIdSpy = jest
+      .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+      .mockReturnValue('network-client-1');
+  });
+
+  afterEach(() => {
+    unsubscribe();
+    findNetworkClientIdSpy.mockRestore();
+    NavigationService.resetForTesting();
+  });
+
+  const openWithdrawSheet = async (
+    options: Parameters<typeof withMoneyWithdrawState>[0] = {},
+  ) => {
+    const view = renderMoneyTransferSheetView({
+      venue: 'polymarket',
+      overrides: withMoneyWithdrawState(options),
+    });
+    fireEvent.press(
+      await view.findByTestId(PredictFundingRendererTestIds.OPEN_SHEET),
+    );
+    await view.findByTestId(MoneyTransferSheetTestIds.CONTAINER);
+    fireEvent.press(
+      view.getByTestId(MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION),
+    );
+    return view;
+  };
+
+  it.each(['evm', 'bitcoin', 'solana'] as const)(
+    'opens the withdrawal confirmation with the group EVM recipient when %s is selected',
+    async (selection) => {
+      const view = await openWithdrawSheet({ selection });
+
+      await view.findByTestId(routeProbe(Routes.MONEY.CONFIRMATIONS_ROOT));
+      expect(
+        view.getByTestId(routeProbe(Routes.MONEY.CONFIRMATIONS_ROOT)),
+      ).toBeOnTheScreen();
+
+      const addTransactionBatch = jest.mocked(
+        Engine.context.TransactionController.addTransactionBatch,
+      );
+      await waitFor(() => expect(addTransactionBatch).toHaveBeenCalledTimes(1));
+
+      const [batch] = addTransactionBatch.mock.calls[0];
+      expect(batch.transactions[1]?.params.data?.toLowerCase()).toContain(
+        MONEY_TEST_EVM_ACCOUNT_ADDRESS.slice(2),
+      );
+      expect(toasts).toHaveLength(0);
+    },
+  );
+
+  it('shows the withdrawal failed toast when a pre-navigation check fails', async () => {
+    const view = await openWithdrawSheet({ vaultConfig: null });
+
+    expect(
+      view.queryByTestId(routeProbe(Routes.MONEY.CONFIRMATIONS_ROOT)),
+    ).toBeNull();
+
+    await waitFor(() => {
+      expect(toasts.at(-1)?.title).toBe(
+        strings('money.toasts.withdraw_failed_title'),
+      );
+      expect(toasts.at(-1)?.description).toBe(
+        strings('money.toasts.withdraw_failed_body'),
+      );
     });
   });
 });

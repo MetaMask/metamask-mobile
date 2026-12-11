@@ -15,11 +15,13 @@ import { useTransactionPayToken } from '../pay/useTransactionPayToken';
 import { useIsMMPayHardwareEnabled } from '../pay/useIsMMPayHardwareEnabled';
 import { isHardwareAccount } from '../../../../../util/address';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 
 export const PAY_TYPES = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.perpsDeposit,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
 ];
 
 const INCOMPLETE_STATUSES = [

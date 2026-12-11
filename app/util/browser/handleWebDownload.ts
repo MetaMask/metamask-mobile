@@ -1,9 +1,14 @@
-import { Alert, InteractionManager, Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
 import { strings } from '../../../locales/i18n';
 import Logger from '../Logger';
+import {
+  WEB_VIEW_CALLBACK_BOUND_MS,
+  WEB_VIEW_DOWNLOAD_IOS_BOUND_MS,
+  yieldForWebViewCallback,
+} from './yieldForWebViewCallback';
 
 /** Base64 file payloads can exceed the normal dapp postMessage limit. */
 export const WEB_DOWNLOAD_MAX_MESSAGE_LENGTH = 15_000_000;
@@ -58,22 +63,6 @@ const scheduleTempFileCleanup = (path: string): void => {
     RNFS.unlink(path).catch(() => undefined);
   }, DOWNLOAD_FILE_RETENTION_MS);
 };
-
-const runAfterInteractions = (): Promise<void> =>
-  new Promise((resolve) => {
-    InteractionManager.runAfterInteractions(() => {
-      resolve();
-    });
-  });
-
-/** Avoid blocking forever when InteractionManager never idles (e.g. active WebView). */
-const runAfterInteractionsOrTimeout = (timeoutMs = 500): Promise<void> =>
-  Promise.race([
-    runAfterInteractions(),
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, timeoutMs);
-    }),
-  ]);
 
 /**
  * Matches the confirmation shown by the native WebView download flow ("Do you
@@ -154,13 +143,13 @@ export async function handleWebDownload(
 
   let tempPath: string | undefined;
   try {
-    if (Platform.OS === 'android') {
-      await runAfterInteractionsOrTimeout();
-    } else {
-      // Defer presenting the document picker until after the WebView message
-      // handler returns (same race as Android share/download sheets).
-      await runAfterInteractionsOrTimeout(300);
-    }
+    // Yield one macrotask, bounded by the existing timeout, so the WebView
+    // message handler can return before the download alert or document picker.
+    await yieldForWebViewCallback(
+      Platform.OS === 'android'
+        ? WEB_VIEW_CALLBACK_BOUND_MS
+        : WEB_VIEW_DOWNLOAD_IOS_BOUND_MS,
+    );
 
     const { base64, mimeType: dataUrlMime } = parseFileData(payload.data);
     const mimeType =

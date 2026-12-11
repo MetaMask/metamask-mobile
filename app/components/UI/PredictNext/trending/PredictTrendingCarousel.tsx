@@ -1,5 +1,7 @@
 import React, { useMemo, type ComponentProps } from 'react';
+import { useSelector } from 'react-redux';
 import PredictionsCarouselSection from '../../Predict/trending/PredictionsCarouselSection';
+import { selectPredictActiveVenueAnalyticsProperties } from '../analytics';
 import { toLegacyMarkets } from './internal/legacyMarkets';
 import { NextTrendingCarousel } from './internal/next/NextTrendingCarousel';
 import { readNextTrendingEvent } from './internal/nextMarkets';
@@ -7,7 +9,7 @@ import type { PredictTrendingMarket } from './types';
 
 export type PredictTrendingCarouselProps = Omit<
   ComponentProps<typeof PredictionsCarouselSection>,
-  'feed'
+  'feed' | 'predictActiveVenueProperties'
 > & {
   feed: { data: PredictTrendingMarket[]; isLoading: boolean };
 };
@@ -25,6 +27,9 @@ export const PredictTrendingCarousel = ({
   feed,
   ...props
 }: PredictTrendingCarouselProps) => {
+  const predictActiveVenueProperties = useSelector(
+    selectPredictActiveVenueAnalyticsProperties,
+  );
   const nextEvents = useMemo(
     () =>
       feed.data.flatMap((market) => {
@@ -41,6 +46,7 @@ export const PredictTrendingCarousel = ({
         isEnabled={props.isEnabled ?? true}
         events={nextEvents}
         isLoading={feed.isLoading}
+        predictActiveVenueProperties={predictActiveVenueProperties}
       />
     );
   }
@@ -48,6 +54,7 @@ export const PredictTrendingCarousel = ({
     <PredictionsCarouselSection
       {...props}
       feed={{ data: toLegacyMarkets(feed.data), isLoading: feed.isLoading }}
+      predictActiveVenueProperties={predictActiveVenueProperties}
     />
   );
 };

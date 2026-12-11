@@ -21,19 +21,14 @@ import Routes from '../../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../../reducers';
 import {
   isCopyTradingOnly,
-  refereeMoneySections,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
-  type MoneyDashboardPersona,
 } from '../../../../../../reducers/rewardsMoney/selectors';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { selectRewardsSubscriptionId } from '../../../../../../selectors/rewards';
 import { selectCandidateSubscriptionId } from '../../../../../../reducers/rewards/selectors';
-import {
-  navigateToSocialLeaderboard,
-  navigateToSocialTab,
-} from '../../../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { useOpenSocialPostComposer } from '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import type {
   ClaimDto,
   EarningsSummaryDto,
@@ -65,7 +60,6 @@ import { useClaimEarnings } from '../../../hooks/useClaimEarnings';
 import { useClaimMechanisms } from '../../../hooks/useFollowTradeClaimOpen';
 import { selectInternalAccounts } from '../../../../../../selectors/accountsController';
 import { useInFlightClaims } from '../../../hooks/useInFlightClaims';
-import { underReviewBlockedBaseUnits } from '../../../utils/earningsSummaryTotals';
 import { isShareableReferralCode } from '../../../utils/shareableReferralCode';
 import ClaimableRewardsCard from '../ClaimableRewardsCard';
 import type {
@@ -73,7 +67,7 @@ import type {
   ClaimsPausedTotals,
 } from '../RewardsMoneyClaimsPausedModal';
 import { EarningsHistoryRow } from '../EarningsHistoryRows';
-import RewardsPausedBanner from '../RewardsPausedBanner';
+import RewardsEarningsBanners from '../RewardsEarningsBanners';
 import TradingActivityListSkeleton from '../TradingActivityListSkeleton';
 
 import {
@@ -196,7 +190,7 @@ const EarningsErrorBanner: React.FC<{
   const copy =
     source === 'history'
       ? 'rewards.trading_activity_error'
-      : 'rewards.referral_details_error';
+      : 'rewards.earnings_summary_error';
   const retry = {
     summary: onRetrySummary,
     history: onRetryHistory,
@@ -234,8 +228,11 @@ const HistorySection: React.FC<{
   followsSection: boolean;
   /** Copy-trading-only sharers get the copy-trading empty copy and action. */
   copyTradingOnly: boolean;
-  /** Under-review base units from the summary, or null when none are held. */
-  pausedBaseUnits: string | null;
+  /**
+   * The summary the paused and held banners read, or null while it or the
+   * history is still loading.
+   */
+  bannerSummary: EarningsSummaryDto | null;
   onEmptyAction: () => void;
   onOpenList: () => void;
 }> = ({
@@ -243,7 +240,7 @@ const HistorySection: React.FC<{
   state,
   followsSection,
   copyTradingOnly,
-  pausedBaseUnits,
+  bannerSummary,
   onEmptyAction,
   onOpenList,
 }) => {
@@ -254,7 +251,7 @@ const HistorySection: React.FC<{
     body = <TradingActivityListSkeleton rows={HISTORY_PREVIEW_COUNT} />;
   } else if (listEmpty) {
     body = (
-      <Box twClassName="items-center py-4">
+      <Box className="items-center py-4">
         <TabEmptyState
           icon={
             <AvatarIcon
@@ -281,7 +278,7 @@ const HistorySection: React.FC<{
           actionButtonProps={{
             variant: ButtonVariant.Primary,
             size: ButtonSize.Lg,
-            twClassName: 'mt-3 self-stretch',
+            className: 'mt-3 self-stretch',
             testID: `${WAYS_TO_EARN_TAB_TEST_IDS.HISTORY_EMPTY}-action`,
           }}
           onAction={onEmptyAction}
@@ -291,7 +288,7 @@ const HistorySection: React.FC<{
     );
   } else {
     body = (
-      <Box twClassName="gap-4" testID={WAYS_TO_EARN_TAB_TEST_IDS.HISTORY}>
+      <Box className="gap-4" testID={WAYS_TO_EARN_TAB_TEST_IDS.HISTORY}>
         {items.map((item) => (
           <EarningsHistoryRow
             key={
@@ -314,18 +311,15 @@ const HistorySection: React.FC<{
         title={localizedText.history}
         isInteractive={!listEmpty}
         onPress={listEmpty ? undefined : onOpenList}
-        twClassName={followsSection ? 'pt-0 pb-4' : 'pt-4 pb-4'}
+        className={followsSection ? 'pb-4 pt-0' : 'py-4'}
         testID={WAYS_TO_EARN_TAB_TEST_IDS.HISTORY_HEADER}
       />
-      <Box twClassName="px-4 pb-8">
-        {pausedBaseUnits ? (
-          <Box twClassName="mb-4">
-            <RewardsPausedBanner
-              baseUnits={pausedBaseUnits}
-              localizedText={localizedText}
-            />
-          </Box>
-        ) : null}
+      <Box className="px-4 pb-8">
+        <RewardsEarningsBanners
+          summary={bannerSummary}
+          localizedText={localizedText}
+          className="mb-4"
+        />
         {body}
       </Box>
     </>
@@ -341,7 +335,6 @@ type NextStepRowKey = EarnActionRowKey | typeof NEXT_STEP_CAMPAIGN_KEY;
 
 interface WaysToEarnTabProps {
   profileId: string;
-  persona: MoneyDashboardPersona;
   /** Opens the share code sheet the dashboard owns. */
   onOpenShareCode: () => void;
   /** Switches the dashboard to its Campaigns tab. */
@@ -350,7 +343,6 @@ interface WaysToEarnTabProps {
 
 const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
   profileId,
-  persona,
   onOpenShareCode,
   onOpenCampaigns,
 }) => {
@@ -379,9 +371,10 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     referralMe?.referral_code_status,
   );
   const copyTradingOnly = isCopyTradingOnly(roles);
-  const openSocialTab = useCallback(() => {
-    navigateToSocialLeaderboard(navigation.navigate);
-  }, [navigation]);
+  const { openComposer } = useOpenSocialPostComposer();
+  const openComposerPress = useCallback(() => {
+    openComposer();
+  }, [openComposer]);
   const socialEnabled = useSelector(selectIsSocialV1Enabled);
   const {
     categorizedCampaigns: { active: activeCampaigns },
@@ -414,7 +407,7 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
           onOpenCampaigns();
         }
       } else {
-        navigateToSocialTab(navigation.navigate);
+        openComposerPress();
       }
     },
     [
@@ -422,6 +415,7 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
       navigation,
       onOpenCampaigns,
       onOpenShareCode,
+      openComposerPress,
       openTradeActions,
       subscriptionId,
     ],
@@ -567,12 +561,9 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     campaignRows = [optInActionRow(localizedText)];
   }
   const nextStepRows: EarnActionRow<NextStepRowKey>[] = [
-    ...earnActionRows(
-      persona,
-      localizedText,
-      refereeMoneySections(roles),
-      socialEnabled,
-    ).filter((row) => row.key !== 'referrals' || canShareCode),
+    ...earnActionRows(roles ?? [], localizedText, socialEnabled).filter(
+      (row) => row.key !== 'referrals' || canShareCode,
+    ),
     ...campaignRows,
   ];
 
@@ -581,7 +572,7 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
       {/* The banner and the card share one padded box so the gap between
           them matches. */}
       {errorSource || summary.show ? (
-        <Box twClassName="gap-3 px-4 pt-4">
+        <Box className="gap-3 px-4 pt-4">
           {errorSource ? (
             <EarningsErrorBanner
               source={errorSource}
@@ -670,12 +661,10 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
           state={history}
           followsSection={summary.show || nextStepRows.length > 0}
           copyTradingOnly={copyTradingOnly}
-          pausedBaseUnits={
-            summary.loading || history.loading
-              ? null
-              : underReviewBlockedBaseUnits(summary.data)
+          bannerSummary={
+            summary.loading || history.loading ? null : summary.data
           }
-          onEmptyAction={copyTradingOnly ? openSocialTab : openTradeActions}
+          onEmptyAction={copyTradingOnly ? openComposerPress : openTradeActions}
           onOpenList={openHistory}
         />
       ) : null}

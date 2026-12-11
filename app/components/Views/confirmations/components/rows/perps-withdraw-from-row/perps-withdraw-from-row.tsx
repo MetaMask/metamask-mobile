@@ -5,16 +5,11 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
-import { USDC_SYMBOL, USDC_TOKEN_ICON_URL } from '@metamask/perps-controller';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import {
-  AvatarToken,
-  AvatarTokenSize,
-  BadgeNetwork,
-  BadgeWrapper,
   BottomSheet,
   BottomSheetHeader,
   Box,
-  KeyValueSelect,
   ListItemSelect,
   RadioButton,
   Tag,
@@ -26,63 +21,19 @@ import {
 } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../../locales/i18n';
-import images from '../../../../../../images/image-icons';
-import LighterLogo from 'images/lighter.svg';
-import type { SvgProps } from 'react-native-svg';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
-import {
-  isLighterProviderEnabled,
-  isPerpsLighterConfirmationEnabled,
-} from '../../../../../UI/Perps/utils/lighterFeatureFlags';
+import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
+import { PerpsSelectRow } from '../perps-select-row';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
-export type PerpsWithdrawSource = 'hyperliquid' | 'lighter';
+export type PerpsWithdrawSource = PerpsProviderType;
 
 const SOURCES: PerpsWithdrawSource[] = ['hyperliquid', 'lighter'];
 
 export const DEFAULT_PERPS_WITHDRAW_SOURCE: PerpsWithdrawSource = 'hyperliquid';
-
-// Bundled images resolve to a numeric asset id.
-const HYPERLIQUID_BADGE_SRC = images.HYPE as number;
-
-// The SVG import requires a `name` prop; the design-system badge does not pass one.
-const LighterBadgeSrc = (props: SvgProps) => (
-  <LighterLogo {...props} name="Lighter" />
-);
-
-const SOURCE_NAME: Record<PerpsWithdrawSource, string> = {
-  hyperliquid: 'Hyperliquid',
-  lighter: 'Lighter',
-};
-
-function SourceAvatar({
-  source,
-  size = AvatarTokenSize.Md,
-}: {
-  source: PerpsWithdrawSource;
-  size?: AvatarTokenSize;
-}) {
-  return (
-    <BadgeWrapper
-      badge={
-        <BadgeNetwork
-          name={SOURCE_NAME[source]}
-          src={
-            source === 'hyperliquid' ? HYPERLIQUID_BADGE_SRC : LighterBadgeSrc
-          }
-        />
-      }
-    >
-      <AvatarToken
-        name={USDC_SYMBOL}
-        src={{ uri: USDC_TOKEN_ICON_URL }}
-        size={size}
-      />
-    </BadgeWrapper>
-  );
-}
 
 interface PerpsWithdrawFromRowProps {
   source: PerpsWithdrawSource;
@@ -118,29 +69,14 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
 
   return (
     <>
-      <Box twClassName="-mx-2">
-        <KeyValueSelect
-          accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
-          keyLabel={rowLabel}
-          onPress={() => setIsSheetVisible(true)}
-          selectButtonProps={{ placeholder: selectedLabel }}
-          testID={PerpsWithdrawFromSelectorsIDs.ROW}
-          value={selectedLabel}
-          valueStartAccessory={
-            <SourceAvatar source={source} size={AvatarTokenSize.Sm} />
-          }
-        />
-        <Text
-          variant={TextVariant.BodyMd}
-          color={TextColor.TextAlternative}
-          twClassName="self-end pr-4"
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        >
-          {`(${selectedBalance})`}
-        </Text>
-      </Box>
+      <PerpsSelectRow
+        balance={selectedBalance}
+        label={rowLabel}
+        onPress={() => setIsSheetVisible(true)}
+        provider={source}
+        testID={PerpsWithdrawFromSelectorsIDs.ROW}
+        valueLabel={selectedLabel}
+      />
       {isSheetVisible && (
         <Modal
           visible
@@ -149,7 +85,7 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
           presentationStyle="overFullScreen"
           onRequestClose={closeSheet}
         >
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <BottomSheet
               ref={sheetRef}
               testID={PerpsWithdrawFromSelectorsIDs.SHEET}
@@ -158,16 +94,16 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
               <BottomSheetHeader onClose={closeSheet}>
                 {rowLabel}
               </BottomSheetHeader>
-              <Box twClassName="px-4 pt-3 pb-2">
+              <Box className="px-4 pb-2 pt-3">
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
-                  twClassName="uppercase"
+                  className="uppercase"
                 >
                   {strings('confirm.perps_withdraw_from.section')}
                 </Text>
               </Box>
-              <Box twClassName="px-4 pb-4" gap={2}>
+              <Box className="px-4 pb-4" gap={2}>
                 {SOURCES.map((option) => {
                   const isSelected = option === source;
                   return (
@@ -185,7 +121,7 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
                         'confirm.perps_withdraw_from.available',
                         { amount: providerBalance[option] },
                       )}
-                      startAccessory={<SourceAvatar source={option} />}
+                      startAccessory={<PerpsBalanceAvatar provider={option} />}
                       endAccessory={
                         <RadioButton
                           isChecked={isSelected}
@@ -202,7 +138,7 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
                       }
                       isSelected={isSelected}
                       onPress={() => handleSelect(option)}
-                      twClassName={`rounded-xl border bg-muted ${
+                      className={`rounded-xl border bg-muted ${
                         isSelected ? 'border-default' : 'border-transparent'
                       }`}
                       testID={`${PerpsWithdrawFromSelectorsIDs.OPTION}-${option}`}
@@ -235,7 +171,6 @@ export const PerpsWithdrawFromRow: React.FC<PerpsWithdrawFromRowProps> = ({
   );
 
   const isVisible =
-    isPerpsLighterConfirmationEnabled() &&
     isLighterProviderEnabled() &&
     providerFlagEnabled &&
     hasTransactionType(transactionMeta, [

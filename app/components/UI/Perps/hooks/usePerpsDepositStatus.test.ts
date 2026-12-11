@@ -14,8 +14,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { ToastVariants } from '../../../../component-library/components/Toast/Toast.types';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import { NotificationMoment } from '../../../../util/haptics';
 import {
   USDC_ARBITRUM_MAINNET_ADDRESS,
@@ -125,55 +124,40 @@ describe('usePerpsDepositStatus', () => {
       accountManagement: {
         deposit: {
           success: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.CheckBold,
+            severity: ToastSeverity.Success,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Deposit successful', isBold: true },
-              { label: 'Your deposit has been processed' },
-            ],
+            title: 'Deposit successful',
+            description: 'Your deposit has been processed',
             hapticsType: NotificationMoment.Success,
           })),
           error: {
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Danger,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Deposit failed', isBold: true },
-              { label: 'Your deposit could not be processed' },
-            ],
+            title: 'Deposit failed',
+            description: 'Your deposit could not be processed',
             hapticsType: NotificationMoment.Error,
-          } as PerpsToastOptions,
+          },
           inProgress: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Loading,
+            severity: ToastSeverity.Default,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Deposit in progress', isBold: true },
-              { label: 'Processing your deposit...' },
-            ],
+            title: 'Deposit in progress',
+            description: 'Processing your deposit...',
             hapticsType: NotificationMoment.Success,
           })),
           takingLonger: {
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Warning,
             hasNoTimeout: true,
-            labelOptions: [
-              { label: 'Deposit taking longer', isBold: true },
-              { label: 'Your deposit is still processing' },
-            ],
+            title: 'Deposit taking longer',
+            description: 'Your deposit is still processing',
             hapticsType: NotificationMoment.Warning,
-          } as PerpsToastOptions,
+          },
           tradeCanceled: {
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Warning,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Trade canceled', isBold: true },
-              { label: 'Funds returned to account' },
-            ],
+            title: 'Trade canceled',
+            description: 'Funds returned to account',
             hapticsType: NotificationMoment.Warning,
-          } as PerpsToastOptions,
+          },
           orderNotPlaced: {} as PerpsToastOptions,
         },
         oneClickTrade: {
@@ -181,43 +165,31 @@ describe('usePerpsDepositStatus', () => {
         },
         withdrawal: {
           withdrawalInProgress: {
-            variant: ToastVariants.Icon,
-            iconName: IconName.Loading,
+            severity: ToastSeverity.Default,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Withdrawal in progress', isBold: true },
-              { label: 'Processing your withdrawal...' },
-            ],
+            title: 'Withdrawal in progress',
+            description: 'Processing your withdrawal...',
             hapticsType: NotificationMoment.Success,
-          } as PerpsToastOptions,
+          },
           withdrawalSuccess: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.CheckBold,
+            severity: ToastSeverity.Success,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Withdrawal successful', isBold: true },
-              { label: 'Your withdrawal has been processed' },
-            ],
+            title: 'Withdrawal successful',
+            description: 'Your withdrawal has been processed',
             hapticsType: NotificationMoment.Success,
           })),
           withdrawalFailed: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Danger,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Withdrawal failed', isBold: true },
-              { label: 'Your withdrawal could not be processed' },
-            ],
+            title: 'Withdrawal failed',
+            description: 'Your withdrawal could not be processed',
             hapticsType: NotificationMoment.Error,
           })),
           withdrawalStartFailed: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Danger,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Something went wrong', isBold: true },
-              { label: 'Your withdrawal was not started' },
-            ],
+            title: 'Something went wrong',
+            description: 'Your withdrawal was not started',
             hapticsType: NotificationMoment.Error,
           })),
         },
@@ -327,13 +299,10 @@ describe('usePerpsDepositStatus', () => {
       });
 
       expect(mockShowToast).toHaveBeenCalledWith({
-        variant: ToastVariants.Icon,
-        iconName: IconName.Loading,
+        severity: ToastSeverity.Default,
         hasNoTimeout: false,
-        labelOptions: [
-          { label: 'Deposit in progress', isBold: true },
-          { label: 'Processing your deposit...' },
-        ],
+        title: 'Deposit in progress',
+        description: 'Processing your deposit...',
         hapticsType: NotificationMoment.Success,
       });
       expect(
@@ -558,13 +527,10 @@ describe('usePerpsDepositStatus', () => {
       rerender({});
 
       expect(mockShowToast).toHaveBeenCalledWith({
-        variant: ToastVariants.Icon,
-        iconName: IconName.CheckBold,
+        severity: ToastSeverity.Success,
         hasNoTimeout: false,
-        labelOptions: [
-          { label: 'Deposit successful', isBold: true },
-          { label: 'Your deposit has been processed' },
-        ],
+        title: 'Deposit successful',
+        description: 'Your deposit has been processed',
         hapticsType: NotificationMoment.Success,
       });
       expect(
@@ -800,13 +766,10 @@ describe('usePerpsDepositStatus', () => {
       renderHook(() => usePerpsDepositStatus());
 
       expect(mockShowToast).toHaveBeenCalledWith({
-        variant: ToastVariants.Icon,
-        iconName: IconName.Warning,
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        labelOptions: [
-          { label: 'Deposit failed', isBold: true },
-          { label: 'Your deposit could not be processed' },
-        ],
+        title: 'Deposit failed',
+        description: 'Your deposit could not be processed',
         hapticsType: NotificationMoment.Error,
       });
     });

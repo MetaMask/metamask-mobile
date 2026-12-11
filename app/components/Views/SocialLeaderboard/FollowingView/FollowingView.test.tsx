@@ -75,10 +75,13 @@ const mockInvalidateFollowingFeed = jest.fn(
 const mockUsePopularTraders = jest.fn(
   (_enabled?: boolean): UsePopularTradersResult => ({
     traders: [],
+    carouselTraders: [],
     isLoading: false,
     isFetching: false,
     hasFetched: true,
+    cacheState: 'warm',
     error: null,
+    leaderboardFetchedAt: 1,
     refresh: jest.fn(),
     toggleFollow: jest.fn(),
   }),
@@ -256,7 +259,6 @@ describe('FollowingView', () => {
         showMockedFields: true,
         isActive: true,
         onCopyTrade,
-        requireSocialProfile: true,
         testID: 'following-content',
         scrollTestID: 'following-scroll',
       }),

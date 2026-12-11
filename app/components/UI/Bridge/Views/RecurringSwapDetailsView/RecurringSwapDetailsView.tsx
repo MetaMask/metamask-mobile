@@ -51,7 +51,10 @@ import {
 import { useAutoUpgradeEIP7702Account } from '../../hooks/useAutoUpgradeEIP7702Account';
 import { useBridgeSession } from '../../hooks/useBridgeSession';
 import { type BridgeToken } from '../../types';
-import { getRecurringOrderTokens } from '../../utils/recurringOrders';
+import {
+  getRecurringOrderTokens,
+  getRecurringSwapSkipReasonLabel,
+} from '../../utils/recurringOrders';
 import { showGenericErrorToast } from '../../utils/showGenericErrorToast';
 import { BridgeTabKey } from '../BridgeView/BridgeView.constants';
 import { RecurringSwapDetailsViewSelectorsIDs } from './RecurringSwapDetailsView.testIds';
@@ -100,7 +103,7 @@ function getReason(swap: RecurringSwap): string | undefined {
   }
 
   if (swap.status === RecurringSwapStatus.Skipped && swap.skipReason) {
-    return strings(`bridge.recurring.${swap.skipReason}`);
+    return getRecurringSwapSkipReasonLabel(swap.skipReason);
   }
 
   return undefined;
@@ -304,7 +307,7 @@ function RecurringSwapDetailsView() {
       style={tw.style('flex-1 bg-default')}
       testID={RecurringSwapDetailsViewSelectorsIDs.SCREEN}
     >
-      <Box twClassName="flex-1 bg-default">
+      <Box className="flex-1 bg-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}

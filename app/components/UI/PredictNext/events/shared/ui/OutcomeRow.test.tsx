@@ -1,6 +1,13 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { TextVariant } from '@metamask/design-system-react-native';
+import { lightTheme } from '@metamask/design-tokens';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { OutcomeRow } from './OutcomeRow';
 
 // Team colors come from the Venue, not design tokens.
@@ -52,6 +59,30 @@ describe('OutcomeRow', () => {
 
       expect(screen.queryByTestId('line')).toBeNull();
     });
+
+    it('uses BodyMd by default and accepts BodySm when specified', () => {
+      const { rerender } = render(
+        <OutcomeRow.Label label="Over" color={TEAM_COLOR} />,
+      );
+
+      expect(screen.getByText('Over')).toHaveStyle({
+        fontSize: 16,
+        lineHeight: 24,
+      });
+
+      rerender(
+        <OutcomeRow.Label
+          label="Over"
+          color={TEAM_COLOR}
+          variant={TextVariant.BodySm}
+        />,
+      );
+
+      expect(screen.getByText('Over')).toHaveStyle({
+        fontSize: 14,
+        lineHeight: 22,
+      });
+    });
   });
 
   describe('Price', () => {
@@ -99,7 +130,7 @@ describe('OutcomeRow', () => {
           isDisabled={false}
           onPress={jest.fn()}
           testID="price"
-          twClassName="min-w-[64px] h-[37px] px-3"
+          className="h-[37px] min-w-[64px] px-3"
         />,
       );
 
@@ -137,5 +168,193 @@ describe('OutcomeRow', () => {
       fireEvent.press(screen.getByTestId('price'));
       expect(onPress).not.toHaveBeenCalled();
     });
+  });
+
+  describe('Quote', () => {
+    it('composes in a row after the label', () => {
+      render(
+        <OutcomeRow.Root testID="row">
+          <OutcomeRow.Label label="Yes" percent={47} color={TEAM_COLOR} />
+          <OutcomeRow.Quote price="47%" onPress={jest.fn()} testID="quote" />
+        </OutcomeRow.Root>,
+      );
+
+      expect(screen.getByTestId('row')).toHaveTextContent('Yes47%');
+    });
+
+    it('renders a green buy button by default when given a price and onPress', () => {
+      render(
+        <OutcomeRow.Quote
+          price="47%"
+          onPress={jest.fn()}
+          accessibilityLabel="Arizona Cardinals, 47%, buy"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toBeEnabled();
+      expect(quote).toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp('hitSlop', { top: 4, bottom: 4 });
+      expect(quote).toHaveProp(
+        'accessibilityLabel',
+        'Arizona Cardinals, 47%, buy',
+      );
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.success.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(quote).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+    });
+
+    it('renders a red buy button when tone is error', () => {
+      const onPress = jest.fn();
+      render(
+        <OutcomeRow.Quote
+          price="58%"
+          tone="error"
+          onPress={onPress}
+          accessibilityLabel="Election winner, No 58%"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toBeEnabled();
+      expect(quote).toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp('hitSlop', { top: 4, bottom: 4 });
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.error.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(quote).getByText('58%')).toHaveStyle({
+        color: lightTheme.colors.error.default,
+      });
+
+      fireEvent.press(quote);
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits a press from the buy button', () => {
+      const onPress = jest.fn();
+      render(<OutcomeRow.Quote price="47%" onPress={onPress} testID="quote" />);
+
+      fireEvent.press(screen.getByTestId('quote'));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a neutral read-only pill without a button when onPress and tone are absent', () => {
+      render(
+        <OutcomeRow.Quote
+          price="47%"
+          accessibilityLabel="Arizona Cardinals, 47%"
+          testID="quote"
+        />,
+      );
+
+      const quote = screen.getByTestId('quote');
+      expect(quote).toHaveTextContent('47%');
+      expect(quote).not.toHaveProp('accessibilityRole', 'button');
+      expect(quote).toHaveProp('accessibilityLabel', 'Arizona Cardinals, 47%');
+      expect(quote).toHaveStyle({
+        borderColor: lightTheme.colors.border.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(within(quote).getByText('47%')).toHaveStyle({
+        color: lightTheme.colors.text.alternative,
+      });
+    });
+
+    it.each([
+      [
+        'success',
+        lightTheme.colors.success.muted,
+        lightTheme.colors.success.default,
+      ],
+      ['error', lightTheme.colors.error.muted, lightTheme.colors.error.default],
+    ] as const)(
+      'keeps the %s tone on a read-only pill without a button when tone is passed',
+      (tone, borderColor, textColor) => {
+        render(
+          <OutcomeRow.Quote
+            price="47%"
+            tone={tone}
+            accessibilityLabel="Arizona Cardinals, 47%"
+            testID="quote"
+          />,
+        );
+
+        const quote = screen.getByTestId('quote');
+        expect(quote).toHaveTextContent('47%');
+        expect(quote).not.toHaveProp('accessibilityRole', 'button');
+        expect(quote).toHaveProp(
+          'accessibilityLabel',
+          'Arizona Cardinals, 47%',
+        );
+        expect(quote).toHaveStyle({
+          borderColor,
+          backgroundColor: 'transparent',
+        });
+        expect(within(quote).getByText('47%')).toHaveStyle({
+          color: textColor,
+        });
+      },
+    );
+
+    it.each([
+      ['success', undefined],
+      ['success', ''],
+      ['error', undefined],
+      ['error', ''],
+    ] as const)(
+      'shows a disabled neutral "-" pill for tone %s when the price is %p',
+      (tone, missingPrice) => {
+        render(
+          <OutcomeRow.Quote
+            price={missingPrice}
+            tone={tone}
+            onPress={jest.fn()}
+            accessibilityLabel="Arizona Cardinals, price unavailable"
+            testID="quote"
+          />,
+        );
+
+        const quote = screen.getByTestId('quote');
+        expect(quote).toHaveTextContent(/^-$/);
+        expect(quote).toBeDisabled();
+        expect(quote).toHaveProp(
+          'accessibilityLabel',
+          'Arizona Cardinals, price unavailable',
+        );
+        expect(quote).toHaveStyle({
+          borderColor: lightTheme.colors.border.muted,
+          backgroundColor: 'transparent',
+        });
+        expect(within(quote).getByText('-')).toHaveStyle({
+          color: lightTheme.colors.text.alternative,
+        });
+      },
+    );
+
+    it.each([undefined, ''])(
+      'does not emit a press when the price is %p',
+      (missingPrice) => {
+        const onPress = jest.fn();
+        render(
+          <OutcomeRow.Quote
+            price={missingPrice}
+            onPress={onPress}
+            testID="quote"
+          />,
+        );
+
+        fireEvent.press(screen.getByTestId('quote'));
+
+        expect(onPress).not.toHaveBeenCalled();
+      },
+    );
   });
 });

@@ -2,6 +2,7 @@ import {
   buildChartScale,
   buildLinePath,
   buildLinePoints,
+  buildValueDomain,
   findNearestMarkerIndex,
   measurePolylineLength,
 } from './chartGeometry';
@@ -44,6 +45,47 @@ describe('chartGeometry', () => {
       const scale = buildChartScale({ values: [5, 5], frame: FRAME });
 
       expect(scale?.toY(5)).toBeCloseTo(50);
+    });
+
+    it('ends the line before the right inset', () => {
+      const scale = buildChartScale({
+        values: [1, 2, 3],
+        frame: { ...FRAME, insetRight: 40 },
+      });
+
+      expect(scale?.toX(2)).toBe(60);
+      expect(scale?.indexAtX(60)).toBe(2);
+      expect(scale?.indexAtX(95)).toBe(2);
+      expect(scale?.indexAtX(30)).toBe(1);
+    });
+
+    it('returns null when the right inset leaves no plot', () => {
+      const scale = buildChartScale({
+        values: [1, 2],
+        frame: { ...FRAME, insetRight: 100 },
+      });
+
+      expect(scale).toBeNull();
+    });
+  });
+
+  describe('buildValueDomain', () => {
+    it('spans the values and reference levels', () => {
+      const domain = buildValueDomain([10, 12], [20]);
+
+      expect(domain).toEqual({ min: 10, max: 20 });
+    });
+
+    it('pads a flat series by one percent', () => {
+      const domain = buildValueDomain([50, 50]);
+
+      expect(domain).toEqual({ min: 49.5, max: 50.5 });
+    });
+
+    it('returns null without finite values', () => {
+      const domain = buildValueDomain([Number.NaN]);
+
+      expect(domain).toBeNull();
     });
   });
 

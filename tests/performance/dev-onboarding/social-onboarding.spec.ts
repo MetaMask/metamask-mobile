@@ -1,5 +1,9 @@
 import { test as perfTest } from '../../framework/fixtures/playwright';
-import { AppiumAssertions } from '../../framework';
+import { AppiumAssertions, sleep } from '../../framework';
+import {
+  addOverheadSleep,
+  withImplicitWait,
+} from '../../framework/AppiumUtilities';
 import TabBarComponent from '../../page-objects/wallet/TabBarComponent';
 import SocialV1View from '../../page-objects/Social/SocialV1View';
 import SocialProfileOnboardingView from '../../page-objects/Social/SocialProfileOnboardingView';
@@ -11,7 +15,7 @@ import MetaMetricsOptInView from '../../page-objects/Onboarding/MetaMetricsOptIn
 import { createFreshSrpWallet } from '../onboarding/helpers/createFreshSrpWallet';
 import {
   closePredictModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
 } from '../../flows/wallet.flow';
 import { enableHermesAppProfiling } from '../helpers/appProfiling';
@@ -20,6 +24,77 @@ import {
   PerformanceOnboarding,
   System,
 } from '../../tags.performance.js';
+
+const ENTRY_STEP_POLL_INTERVAL_MS = 100;
+const ENTRY_STEP_TIMEOUT_MS = 15_000;
+
+const isElementInHierarchy = async (
+  elem: Promise<Awaited<typeof SocialProfileOnboardingView.gateSheet>>,
+): Promise<boolean> => {
+  try {
+    const resolved = await elem;
+    return await resolved.unwrap().isExisting();
+  } catch {
+    return false;
+  }
+};
+
+const isElementDisplayedNow = async (
+  elem: Promise<Awaited<typeof SocialProfileOnboardingView.intro>>,
+): Promise<boolean> => {
+  try {
+    const resolved = await elem;
+    return await resolved.isVisible();
+  } catch {
+    return false;
+  }
+};
+
+type SocialOnboardingEntryStep = 'gate-sheet' | 'intro' | 'username';
+
+/**
+ * Polls sequentially for the first Social profile onboarding surface using
+ * 0ms-implicit-wait non-recovering probes and tracked poll sleeps so no losing
+ * wait keeps polling, triggers guard recovery mid-flow, or inflates
+ * `socialIntroTimer` with untracked probe waits:
+ * - Variant B: `ProfileGateSheet` ("Create your Social profile" bottom sheet)
+ * - Variant A (`skipIntro`): `USERNAME_STEP` ("Create your profile")
+ * - Control: `INTRO`
+ */
+const waitForOnboardingEntryStep = async (
+  includeGateSheet = true,
+): Promise<SocialOnboardingEntryStep> =>
+  withImplicitWait(0, async () => {
+    const deadline = Date.now() + ENTRY_STEP_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (
+        includeGateSheet &&
+        (await isElementInHierarchy(
+          SocialProfileOnboardingView.gateSheetCreateManuallyButton,
+        ))
+      ) {
+        return 'gate-sheet' as const;
+      }
+      if (
+        await isElementDisplayedNow(SocialProfileOnboardingView.usernameStep)
+      ) {
+        return 'username' as const;
+      }
+      if (await isElementDisplayedNow(SocialProfileOnboardingView.intro)) {
+        return 'intro' as const;
+      }
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        break;
+      }
+      const delay = Math.min(ENTRY_STEP_POLL_INTERVAL_MS, remaining);
+      addOverheadSleep(delay);
+      await sleep(delay);
+    }
+    throw new Error(
+      `Social profile onboarding entry step not visible within ${ENTRY_STEP_TIMEOUT_MS}ms`,
+    );
+  });
 
 /**
  * Create-new-wallet onboarding, then Social profile onboarding, against the
@@ -54,7 +129,7 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
 
       // Optional post-onboarding prompts (setup, not timed).
       await MetaMetricsOptInView.tapIAgreeButton();
-      await dismissOnboardingInterestQuestionnaire();
+      await dismissPostMetricsOnboardingSteps();
       await dismissPushNotificationExistingUserSheet();
       await closePredictModal();
       await AppiumAssertions.expectElementToBeVisible(
@@ -63,12 +138,12 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       );
 
       // Wallet creation above is setup. Only the Social profile onboarding is
-      // timed. A wallet with no profile opens that intro from the Social tab,
-      // so there is no Social home or Post button yet. Create manually opens
-      // the terms sheet; Agree stays disabled until the terms are scrolled.
-      // Connect X is skipped because it needs an external X login.
+      // timed. Social V1 opens for browsing first (PR #40539), so a wallet with
+      // no profile triggers onboarding via a gated action (Post). Create
+      // manually opens the terms sheet; Agree stays disabled until the terms
+      // are scrolled. Connect X is skipped because it needs an external X login.
       const socialIntroTimer = new TimerHelper(
-        'Time since the user taps the Social tab until the profile onboarding intro is visible',
+        'Time since the user taps the Social Post button until the profile onboarding intro is visible',
         // Dev-build runs landed between 1.4s and 2.7s.
         { ios: 2_000, android: 3_000 },
         currentDeviceDetails.platform,
@@ -87,22 +162,35 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       );
 
       await TabBarComponent.tapSocial();
-      await socialIntroTimer.measure(async () => {
-        await AppiumAssertions.expectElementToBeVisible(
-          SocialProfileOnboardingView.intro,
-          { description: 'Profile onboarding intro should be visible' },
-        );
+      await AppiumAssertions.expectElementToBeVisible(SocialV1View.plusButton, {
+        description: 'Social home Post button should be visible',
       });
 
-      await SocialProfileOnboardingView.tapCreateManuallyButton();
-      await AppiumAssertions.expectElementToExist(SocialTermsSheet.sheet, {
-        description: 'Social terms sheet should be on screen',
+      await SocialV1View.tapPlusButton();
+      // Measures Post tap → first profile-onboarding surface across all A/B
+      // arms (ProfileGateSheet, intro, or skipIntro username step). The user
+      // choice ("Create manually") stays outside this timer, matching control.
+      let entryStep: SocialOnboardingEntryStep | undefined;
+      await socialIntroTimer.measure(async () => {
+        entryStep = await waitForOnboardingEntryStep();
       });
-      await SocialTermsSheet.acceptTerms();
-      await AppiumAssertions.expectElementToBeVisible(
-        SocialProfileOnboardingView.usernameStep,
-        { description: 'Username step should be visible' },
-      );
+
+      if (entryStep === 'gate-sheet') {
+        await SocialProfileOnboardingView.tapGateSheetCreateManuallyButton();
+        entryStep = await waitForOnboardingEntryStep(false);
+      }
+
+      if (entryStep === 'intro') {
+        await SocialProfileOnboardingView.tapCreateManuallyButton();
+        await AppiumAssertions.expectElementToExist(SocialTermsSheet.sheet, {
+          description: 'Social terms sheet should be on screen',
+        });
+        await SocialTermsSheet.acceptTerms();
+        await AppiumAssertions.expectElementToBeVisible(
+          SocialProfileOnboardingView.usernameStep,
+          { description: 'Username step should be visible' },
+        );
+      }
 
       // The username is generated by the app, so Continue needs no typing.
       await SocialProfileOnboardingView.tapContinueButton();

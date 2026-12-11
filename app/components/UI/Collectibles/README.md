@@ -1,13 +1,39 @@
-# Collectibles module foundation
+# Collectibles Pack Partner integration
 
-This branch registers `CollectiblesController` in Engine and uses the existing
-`CollectiblesLayout` and `CollectiblesHomeScreen` from the wallet homepage.
-Tapping the carousel section title opens that screen. Its back button returns to the wallet.
+This branch exposes Collectibles API query hooks and Pack Partner workflow hooks. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
+
+## PR stack
+
+The module initialization (#41012), API client (#41167), data service (#41229)
+execution provider (#41281) and controller (#41286) are on `main`. The remaining
+stack starts with 6.5 on `main`; subsequent branches build on their predecessor.
+Review follow-ups are kept in separate commits.
+
+| Order | Branch suffix                            | Scope                                                                       |
+| ----- | ---------------------------------------- | --------------------------------------------------------------------------- |
+| 6.5   | `collectibles-6.5-hooks`                 | Endpoint query hooks and provider command hooks                             |
+| 6.6   | `collectibles-6.6-engine-lifecycle`      | Collectibles cache cleanup in the existing wallet reset                     |
+| 7.1   | `collectibles-7.1-epic-interval-history` | Epic interval history endpoint, cache and query hook                        |
+| Rest  | `collectibles-rest`                      | Social implementation, USDC balance, presentation and remaining integration |
+
+Every branch has the `0xEdouardEth/` prefix. PR descriptions are stored in commit
+bodies. Tests ship with their owning block. The existing Social Engine
+registration remains in place; Social implementation is deferred to `rest`.
+Module registration stays with each module. Collectibles cache cleanup during
+wallet reset is reviewed separately in `collectibles-6.6-engine-lifecycle`;
+Engine's global reset and destruction order must remain unchanged.
+Legacy deletions accompany the replacement that makes them obsolete and can make
+the total diff larger than the new code being reviewed.
+
+When a lower branch merges, rebase descendants successively on `main` and retain
+only each branch's own change. Compare PRs against their immediate parent, not
+against `main`. `rest` must sit above the latest extracted branch and contain only unextracted work. Never
+replay the original POC commit above the extracted blocks.
 
 ## Naming convention
 
 The feature is **Collectibles**, always plural. Use `Collectibles` for class,
-component and type prefixes (`CollectiblesController`, `CollectiblesApiDataService`),
+component and type prefixes (`CollectiblesController`, `CollectiblesPack`),
 `collectibles` for functions, paths, query keys and feature-owned identifiers,
 and `COLLECTIBLES` for constants, routes and environment-variable prefixes
 (`MM_COLLECTIBLES_*`). The remote feature flag is `collectiblesEnabled`.
@@ -35,27 +61,39 @@ fall back to `MM_COLLECTIBLES_ENABLED=true`. Release builds have no local fallba
 Visibility does not depend on the selected account or its network. See the
 [shared flag rules](../../../../docs/readme/version-gated-feature-flags.md).
 
+## Pack Partner integration
+
+The [API client](services/clients/README.md) supplies typed responses and commands.
+The [DataService](services/data-services/README.md) owns reads and offline snapshots.
+The [provider](providers/pack-partner/README.md) orchestrates purchase/open/buyback
+sessions and delegates signing guards to the Solana Snap. The legacy direct
+partner client, schemas and model mappers have been removed.
+
+The controller activates the provider. [Endpoint and operation hooks](hooks/README.md)
+are available independently of screens; presentation and Social remain in rest.
+The homepage entry and existing screens are unchanged by this infrastructure.
+
 ## Controller registration and persistence
 
-`CollectiblesController` extends `BaseController` with an empty state. Engine
-creates its messenger and controller, passes `persistedState.CollectiblesController`
-(or the default state), and exposes it through `Engine.context` and `Engine.state`.
-The standard `getState` action and `stateChanged` event connect it to Redux and
-the existing controller storage discovery. Wallet reset calls `clearState`.
-Controller state is excluded from exported state logs.
+`CollectiblesController` uses BaseController metadata and the existing Engine
+registration. The [controller guide](controllers/README.md) describes its actions,
+API/Snap dependencies, unlock recovery and reset behavior.
 
-This preserves the standard persistence and restoration wiring. There are no
-persisted fields yet: `metadata` is empty, so `EngineService` has nothing to write
-to disk. Future state fields must declare their persistence metadata and default
-values. Do not introduce a custom storage implementation, immediate disk flush,
-or migration from the unreleased Gacha prototype.
+Only onboarding progress persists. Current-session operations and reveal state
+remain in memory; durable receipts and history belong to Collectibles API. No
+custom storage or immediate persistence implementation is introduced.
 
-Implementation references:
+### Environment
 
-- [Engine initializer](../../../core/Engine/controllers/collectibles-controller/index.ts)
-- [Messenger registration](../../../core/Engine/messengers/collectibles-controller-messenger/index.ts)
-- [Engine persistence](../../../core/EngineService/EngineService.ts)
-- [Controller storage](../../../store/persistConfig/index.ts)
+Set `MM_COLLECTIBLES_API_URL` to the API origin (without `/v1`) in local `.js.env`.
+Without an origin the client uses static fixtures and disables signing. Configured
+requests obtain the existing MetaMask bearer token. Partner keys stay on the API.
+The reviewed API settlement asset determines the Snap network; Mobile does not
+select a second network independently. The published Snap dependency is unchanged.
+
+`MM_PACK_PARTNER_WEBSITE_URL` is an optional HTTPS link for external browsing.
+Collectibles does not extend QuickBuy; future product screens disable Buy when
+USDC is insufficient until MetaMask Pay supports the destination.
 
 ## Module boundary
 
@@ -64,7 +102,7 @@ API, [`index.ts`](index.ts). It exports exactly what callers are supported in
 depending on; everything else is private. When a caller needs something new,
 add a named export to that file rather than reaching inside.
 
-Two rules follow from it:
+These rules follow from it:
 
 - **`index.ts` is a boundary, never a file name.** A module carries its own
   name (`routes/CollectiblesLayout.tsx`, `selectors/featureFlags.ts`): a lone file does not
@@ -74,6 +112,9 @@ Two rules follow from it:
   [component scaffold](../../../../.agents/skills/mms-component-scaffold/SKILL.md)
   requires one. Never use `export *` in either: Metro does not tree-shake
   barrels, so importing one symbol evaluates the whole file at startup.
+- **Internal files have explicit names and direct imports.** Provider contracts,
+  schemas, constants and utilities have named files; do not introduce barrels.
+  Shared contracts are not duplicate runtime schemas or mappers.
 - **Composition wiring is listed, not re-exported.** Engine init, its
   messenger, `Engine.types` and the navigation param list have to reach inside
   the module. They are named in the fence's composition allowlist, so the
@@ -82,22 +123,24 @@ Two rules follow from it:
 
 ## Scope for contributors and agents
 
-Keep this foundation limited to registration, persistence wiring, feature gating,
-minimal navigation and the homepage entry point. Do not copy the full POC into
-this branch. Providers, API clients, data services, mocks, onboarding, pack
-artwork, signing, purchases and sales belong to subsequent PRs.
+The controller exposes purchase, opening and buyback actions for the API-backed
+provider already on main. Its initializer injects state access, signing, read
+invalidation and the active account. The already-registered data service
+continues to own read caching and complete offline collection snapshots. Financial
+commands call the client directly and never inherit read retries.
 
-## Validation
+## Test layer placement
 
-Unit tests cover the controller, persisted-state forwarding, messenger, flag,
-Engine integration, standard storage discovery and state-log exclusion.
-Component-view tests exercise navigation from the homepage title, back navigation and the live kill switch
-with real Redux state and navigation on iOS and Android.
+Provider tests exercise command deduplication and purchase/open/buyback sessions
+with API and Snap I/O substituted. Adapter and utility tests cover signing requests,
+receipt projection and operation transitions. Controller integration tests exercise workflow actions, unlock recovery and
+read invalidation through the real Messenger. No screen consumes these commands yet.
+Existing service integration tests retain real HTTP client, Messenger, query bridge
+and storage behavior with HTTP/disk boundaries substituted.
 
 ```sh
-yarn jest app/components/UI/Collectibles/controllers app/components/UI/Collectibles/selectors app/core/Engine/controllers/collectibles-controller app/core/Engine/messengers/collectibles-controller-messenger --runInBand --coverage=false
-yarn jest app/core/Engine/Engine.test.ts -t 'matches initial state fixture' --runInBand --coverage=false
-yarn jest -c jest.config.view.js app/components/Views/Homepage/Sections/Collectibles --runInBand --coverage=false
+yarn jest app/components/UI/Collectibles/providers/pack-partner --runInBand
+yarn test:integration:one --testPathPattern="app/components/UI/Collectibles/.*\.integration\.test\.ts$" --runInBand --no-watchman
 ```
 
 ### Test conventions

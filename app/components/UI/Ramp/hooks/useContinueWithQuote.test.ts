@@ -2,6 +2,7 @@ import { renderHook, act } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../constants/navigation/Routes';
+import { toHeadlessBuyError } from '../headless/sessionRegistry';
 import { useContinueWithQuote } from './useContinueWithQuote';
 
 jest.mock('@react-navigation/native', () => ({
@@ -517,6 +518,48 @@ describe('useContinueWithQuote', () => {
         { message: 'Failed to route native provider flow' },
         'deposit.buildQuote.unexpectedError',
       );
+    });
+
+    it('preserves LimitExceededError classification through continueNative wrapping', async () => {
+      mockCheckExistingToken.mockResolvedValue(true);
+      mockGetBuyQuote.mockResolvedValue(MOCK_TRANSAK_QUOTE);
+      const limitError = new Error('Daily limit exceeded') as Error & {
+        headlessBuyErrorCode: string;
+        details: Record<string, unknown>;
+      };
+      limitError.name = 'LimitExceededError';
+      limitError.headlessBuyErrorCode = 'LIMIT_EXCEEDED';
+      limitError.details = {
+        period: 'daily',
+        remaining: 50,
+        currency: 'USD',
+      };
+      mockReportRampsError.mockReturnValue('Daily limit exceeded');
+      mockRouteAfterAuth.mockRejectedValue(limitError);
+
+      const { result } = renderHook(() => useContinueWithQuote());
+
+      const caught = await invoke(result, NATIVE_PROVIDER_QUOTE, {
+        ...CTX,
+        headlessSessionId: 'session-1',
+      });
+
+      expect(caught).toBeInstanceOf(Error);
+      expect(caught?.message).toBe('Daily limit exceeded');
+      expect(mockReportRampsError).toHaveBeenCalledWith(
+        limitError,
+        { message: 'Failed to route native provider flow' },
+        'deposit.buildQuote.unexpectedError',
+      );
+      expect(toHeadlessBuyError(caught)).toEqual({
+        code: 'LIMIT_EXCEEDED',
+        message: 'Daily limit exceeded',
+        details: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
     });
   });
 

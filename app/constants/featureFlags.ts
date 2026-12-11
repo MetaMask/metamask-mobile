@@ -10,12 +10,12 @@ export function isBftcConsolidationBuildEnabled(): boolean {
 }
 
 /**
- * Build-time gate for the Money MPC keyring stub. When enabled, the Money MPC
+ * Build-time gate for the Money MPC keyring. When enabled, the Money MPC
  * keyring builders are registered with the `KeyringController`.
  *
  * The variable is inlined from `.js.env` at build time; restart Metro after
  * changing it. Registration stays fenced while no released build can hold a
- * Money MPC keyring in its vault — see `buildMpcMoneyKeyringBuilder`.
+ * Money MPC keyring in its vault.
  */
 export function isMpcMoneyKeyringBuildEnabled(): boolean {
   return process.env.MM_MONEY_MPC_KEYRING_ENABLED === 'true';
@@ -32,6 +32,17 @@ export function isMpcMoneyKeyringBuildEnabled(): boolean {
  */
 export function isCollectiblesBuildEnabled(): boolean {
   return process.env.MM_COLLECTIBLES_ENABLED === 'true';
+}
+
+/**
+ * Build-time gate for development-only watch-only accounts. Always false
+ * outside dev builds. Inlined from `.js.env`; restart Metro after changing.
+ */
+export function isWatchOnlyAccountsBuildEnabled(): boolean {
+  return (
+    process.env.METAMASK_ENVIRONMENT === 'dev' &&
+    process.env.MM_WATCH_ONLY_ACCOUNTS_ENABLED === 'true'
+  );
 }
 
 /**
@@ -52,7 +63,7 @@ export enum FeatureFlagNames {
   googleLoginIosUnsupportedBlockingEnabled = 'googleLoginIosUnsupportedBlockingEnabled',
   telegramLoginEnabled = 'telegram_login_enabled',
   tronClaimUnstakedTrxButtonEnabled = 'tronClaimUnstakedTrxButtonEnabled',
-  addDeviceSyncEnabled = 'addDeviceSyncEnabled',
+  qrSyncEnabled = 'mobileQRUi',
   hapticsKillSwitch = 'hapticsKillSwitch',
   ledgerDmk = 'ledgerDmk',
   tokenDetailsBrandRefresh = 'tokenDetailsBrandRefresh',
@@ -69,11 +80,13 @@ export enum FeatureFlagNames {
   exploreBrandRefresh = 'exploreBrandRefresh',
   glassHeaders = 'glassHeaders',
   mfaUiKit = 'mfaUiKit',
+  mfaRecovery = 'mfaRecovery',
   slowNetworkBanner = 'slowNetworkBanner',
+  tokenDetailsChartSocialMarkers = 'tokenDetailsChartSocialMarkers',
 }
 
 /** Minimum expected app version required for QR add-device account sync. Will update if extends */
-export const ADD_DEVICE_SYNC_MINIMUM_VERSION = '9.0.0';
+export const QR_SYNC_MINIMUM_VERSION = '9.0.0';
 
 /** Minimum expected app version required for Ledger DMK (Device Management Key). */
 export const LEDGER_DMK_MINIMUM_VERSION = '8.2.0';
@@ -88,9 +101,9 @@ export const DEFAULT_FEATURE_FLAG_VALUES: Partial<
   [FeatureFlagNames.tokenDetailsV2ButtonLayout]: false,
   [FeatureFlagNames.tronClaimUnstakedTrxButtonEnabled]: false,
   [FeatureFlagNames.googleLoginIosUnsupportedBlockingEnabled]: false,
-  [FeatureFlagNames.addDeviceSyncEnabled]: {
+  [FeatureFlagNames.qrSyncEnabled]: {
     enabled: false,
-    minimumVersion: ADD_DEVICE_SYNC_MINIMUM_VERSION,
+    minimumVersion: QR_SYNC_MINIMUM_VERSION,
   },
   [FeatureFlagNames.ledgerDmk]: {
     enabled: false,
@@ -102,6 +115,10 @@ export const DEFAULT_FEATURE_FLAG_VALUES: Partial<
     minimumVersion: null,
   },
   [FeatureFlagNames.moneyVbaCompletedActivityEnabled]: {
+    enabled: false,
+    minimumVersion: null,
+  },
+  [FeatureFlagNames.tokenDetailsChartSocialMarkers]: {
     enabled: false,
     minimumVersion: null,
   },

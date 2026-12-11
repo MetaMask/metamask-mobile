@@ -5,17 +5,9 @@ import {
   type PerpsMarketData,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
-import {
-  selectAvailableProviderIds,
-  selectEffectivePerpsVenueFilter,
-} from '../selectors/marketListPreferences';
 import { selectPerpsDefaultProvider } from '../selectors/perpsController';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { usePerpsMarkets } from './usePerpsMarkets';
-
-// TAT-4407: the markets hook reads the venue filter from Redux. Default these
-// selectors to single-venue Hyperliquid for the legacy fixtures here.
-const DEFAULT_VENUE_FILTER: PerpsProviderType[] = ['hyperliquid'];
 
 let mockMarketContextReady = true;
 let mockMarketIdentityKey = 'testnet|hyperliquid|0';
@@ -45,7 +37,8 @@ let mockChannelMarketsSnapshot: PerpsMarketData[] | null | undefined;
 const mockMarketData = {
   subscribe: mockSubscribe,
   refresh: mockRefresh,
-  getSnapshot: () => mockChannelMarketsSnapshot,
+  getSnapshot: (): PerpsMarketData[] | null | undefined =>
+    mockChannelMarketsSnapshot,
   getLastDeliveredAt: jest.fn((): number | null => Date.now()),
 };
 
@@ -86,15 +79,7 @@ const mockLogger = DevLogger as jest.Mocked<typeof DevLogger>;
 
 describe('usePerpsMarkets', () => {
   beforeEach(() => {
-    (useSelector as jest.Mock).mockImplementation((selector: unknown) => {
-      if (selector === selectEffectivePerpsVenueFilter) {
-        return DEFAULT_VENUE_FILTER;
-      }
-      if (selector === selectAvailableProviderIds) {
-        return DEFAULT_VENUE_FILTER;
-      }
-      return undefined;
-    });
+    (useSelector as jest.Mock).mockReset();
     jest.clearAllMocks();
     jest.useFakeTimers();
     mockChannelMarketsSnapshot = undefined;
@@ -141,6 +126,23 @@ describe('usePerpsMarkets', () => {
       expect(result.current.isRefreshing).toBe(false);
       expect(result.current.error).toBeNull();
       expect(typeof result.current.refresh).toBe('function');
+    });
+
+    it('ends initial loading when the market stream fails', async () => {
+      mockSubscribe.mockImplementation(({ onError }) => {
+        setTimeout(() => onError(new Error('Market stream failed')), 0);
+        return mockUnsubscribe;
+      });
+
+      const { result } = renderHook(() => usePerpsMarkets());
+
+      await act(async () => {
+        jest.runOnlyPendingTimers();
+      });
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.hasResolvedInitialData).toBe(true);
+      expect(result.current.error).toBe('Market stream failed');
     });
 
     it('returns initial state with loading false when skipInitialFetch is true', () => {
@@ -297,6 +299,32 @@ describe('usePerpsMarkets', () => {
       expect(result.current.markets).toEqual([]);
       expect(result.current.error).toBeNull();
       expect(result.current.hasResolvedInitialData).toBe(true);
+    });
+
+    it('clears a previous error when an empty market update succeeds', async () => {
+      let emitMarkets: ((marketData: PerpsMarketData[]) => void) | undefined;
+      let emitError: ((error: Error) => void) | undefined;
+      mockSubscribe.mockImplementation(({ callback, onError }) => {
+        emitMarkets = callback;
+        emitError = onError;
+        return mockUnsubscribe;
+      });
+
+      const { result } = renderHook(() => usePerpsMarkets());
+
+      await waitFor(() => expect(mockSubscribe).toHaveBeenCalled());
+
+      act(() => {
+        emitError?.(new Error('Market stream failed'));
+      });
+      expect(result.current.error).toBe('Market stream failed');
+
+      act(() => {
+        emitMarkets?.([]);
+      });
+
+      expect(result.current.error).toBeNull();
+      expect(result.current.markets).toEqual([]);
     });
 
     it('returns to unresolved when the current market channel is cleared', async () => {
@@ -968,25 +996,16 @@ describe('usePerpsMarkets › grouped market rows (TAT-4407)', () => {
       row.symbol === 'BTC' ? { ...row, marketKey: 'BTC', priceScale: 1 } : row,
     );
 
-  const defaultVenueFilter = ['hyperliquid' as PerpsProviderType];
-
-  function configureVenueSelectors(
-    filter: PerpsProviderType[],
-    defaultProvider: PerpsProviderType,
-  ) {
+  function configureDefaultProvider(defaultProvider: PerpsProviderType) {
     (useSelector as jest.Mock).mockImplementation((selector: unknown) => {
-      if (selector === selectEffectivePerpsVenueFilter) return filter;
-      if (selector === selectAvailableProviderIds) {
-        return ['hyperliquid', 'lighter'];
-      }
       if (selector === selectPerpsDefaultProvider) return defaultProvider;
       return undefined;
     });
   }
 
   it('produces one row per backend marketKey, showing the default provider data', async () => {
-    // Both venues selected: the group keeps both members.
-    configureVenueSelectors(['hyperliquid', 'lighter'], 'hyperliquid');
+    // No venue filter: the group keeps both members.
+    configureDefaultProvider('hyperliquid');
     mockChannelMarketsSnapshot = groupableRows('hyperliquid');
 
     const { result } = renderHook(() => usePerpsMarkets());
@@ -1016,7 +1035,7 @@ describe('usePerpsMarkets › grouped market rows (TAT-4407)', () => {
   });
 
   it('retains both venue listings for enrichment even when one is hidden in the list', () => {
-    configureVenueSelectors(['hyperliquid'], 'hyperliquid');
+    configureDefaultProvider('hyperliquid');
     mockChannelMarketsSnapshot = groupableRows('hyperliquid');
     const { result } = renderHook(() => usePerpsMarkets({ fullCatalog: true }));
     expect(
@@ -1027,10 +1046,12 @@ describe('usePerpsMarkets › grouped market rows (TAT-4407)', () => {
     ).toEqual(['hyperliquid', 'lighter']);
   });
   it('shows the other provider data when the default provider is filtered out', async () => {
-    configureVenueSelectors(['lighter'], 'hyperliquid');
+    configureDefaultProvider('hyperliquid');
     mockChannelMarketsSnapshot = groupableRows('hyperliquid');
 
-    const { result } = renderHook(() => usePerpsMarkets());
+    const { result } = renderHook(() =>
+      usePerpsMarkets({ selectedProviderIds: ['lighter'] }),
+    );
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);

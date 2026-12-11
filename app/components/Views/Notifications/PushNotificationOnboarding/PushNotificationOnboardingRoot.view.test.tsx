@@ -5,7 +5,8 @@ import {
 } from '../../../../../tests/component-view/renderers/pushPrePrompt';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import { AuthorizationStatus } from '@notifee/react-native';
+import { mockNotifeeAuthorization } from '../../../../../tests/component-view/presets/notifications';
 import Routes from '../../../../constants/navigation/Routes';
 import { PUSH_PRE_PROMPT_SHOWN, TRUE } from '../../../../constants/storage';
 import storageWrapper from '../../../../store/storage-wrapper';
@@ -14,9 +15,7 @@ import { NewUserSheetSelectorsIDs } from './NewUserSheet/NewUserSheet.testIds';
 describeForPlatforms('push pre-prompt session', () => {
   beforeEach(async () => {
     await storageWrapper.removeItem(PUSH_PRE_PROMPT_SHOWN);
-    jest.mocked(notifee.getNotificationSettings).mockResolvedValue({
-      authorizationStatus: AuthorizationStatus.NOT_DETERMINED,
-    } as Awaited<ReturnType<typeof notifee.getNotificationSettings>>);
+    mockNotifeeAuthorization(AuthorizationStatus.NOT_DETERMINED);
   });
 
   afterEach(async () => {

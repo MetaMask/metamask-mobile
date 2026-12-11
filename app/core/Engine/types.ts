@@ -15,11 +15,6 @@ import {
   NftControllerActions,
   NftControllerEvents,
   NftDetectionController,
-  TokenListService,
-  TokensController,
-  TokensControllerActions,
-  TokensControllerEvents,
-  TokensControllerState,
   AssetsContractController,
   AssetsContractControllerActions,
   DeFiPositionsController,
@@ -85,6 +80,7 @@ import {
   ConfigRegistryApiService,
 } from '@metamask/config-registry-controller';
 import {
+  KeyringBuilder,
   KeyringController,
   KeyringControllerActions,
   KeyringControllerEvents,
@@ -156,6 +152,7 @@ import {
   SelectedNetworkControllerState,
 } from '@metamask/selected-network-controller';
 import {
+  PermissionConstraint,
   PermissionController,
   PermissionControllerActions,
   PermissionControllerEvents,
@@ -240,6 +237,8 @@ import {
   OHLCVService,
   OHLCVServiceActions,
   OHLCVServiceEvents,
+  MarketStatsServiceActions,
+  MarketStatsServiceEvents,
 } from '@metamask/core-backend';
 import {
   AccountsController,
@@ -247,7 +246,6 @@ import {
   AccountsControllerEvents,
   AccountsControllerState,
 } from '@metamask/accounts-controller';
-import { getPermissionSpecifications } from '../Permissions/specifications.js';
 import { STATELESS_NON_CONTROLLER_NAMES } from './constants';
 import {
   RemoteFeatureFlagController,
@@ -348,6 +346,16 @@ import {
   type CollectiblesControllerEvents,
   type CollectiblesControllerState,
 } from '../../components/UI/Collectibles/controllers/CollectiblesController';
+import type {
+  CollectiblesApiDataService,
+  CollectiblesApiDataServiceActions,
+  CollectiblesApiDataServiceEvents,
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
+import type {
+  CollectiblesSocialApiDataService,
+  CollectiblesSocialApiDataServiceActions,
+  CollectiblesSocialApiDataServiceEvents,
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
 import { UiSlotsController } from './controllers/ui-slots-controller/UiSlotsController';
 import type {
   UiSlotsControllerActions,
@@ -589,6 +597,10 @@ import {
   KycControllerActions,
   KycControllerEvents,
   KycControllerState,
+  VendorOnboardingController,
+  VendorOnboardingControllerActions,
+  VendorOnboardingControllerEvents,
+  VendorOnboardingControllerState,
   KycService,
   KycServiceActions,
   KycServiceEvents,
@@ -610,6 +622,16 @@ import type {
   MoneyAccountLifecycleControllerEvents,
   MoneyAccountLifecycleControllerState,
 } from '@metamask/money-account-lifecycle-controller';
+import type {
+  MfaRecoveryControllerActions,
+  MfaRecoveryControllerEvents,
+  MfaRecoveryControllerState,
+} from '@metamask/mfa-recovery-controller';
+import type { MobileMfaRecoveryController } from './controllers/mfa-recovery-controller/mobile-mfa-recovery-controller';
+import type {
+  WatchOnlyAccountService,
+  WatchOnlyAccountServiceActions,
+} from '@metamask/watch-only-account-service';
 import { captureException } from '@sentry/react-native';
 import { Wallet } from '@metamask/wallet';
 
@@ -629,6 +651,7 @@ type RequiredControllers = Omit<
   | 'ComplianceService'
   | 'KycService'
   | 'ChompApiService'
+  | 'WatchOnlyAccountService'
 >;
 
 /**
@@ -647,10 +670,8 @@ type OptionalControllers = Pick<
   | 'ComplianceService'
   | 'KycService'
   | 'ChompApiService'
+  | 'WatchOnlyAccountService'
 >;
-
-type PermissionsByRpcMethod = ReturnType<typeof getPermissionSpecifications>;
-type Permissions = PermissionsByRpcMethod[keyof PermissionsByRpcMethod];
 
 /**
  * Declared structurally to match `PerpsControllerAllowedActions`, which lists
@@ -685,7 +706,6 @@ export type GlobalActions =
   | CurrencyRateControllerActions
   | MultichainAssetsControllerGetStateAction
   | NftControllerActions
-  | TokensControllerActions
   | AddressBookControllerActions
   | ApprovalControllerActions
   | ConnectivityControllerActions
@@ -735,6 +755,8 @@ export type GlobalActions =
   | PerpsControllerActions
   | PredictControllerActions
   | CollectiblesControllerActions
+  | CollectiblesApiDataServiceActions
+  | CollectiblesSocialApiDataServiceActions
   | PredictMarketDataServiceActions
   | PredictLiveDataServiceActions
   | PredictPortfolioServiceActions
@@ -784,6 +806,7 @@ export type GlobalActions =
   | ComplianceControllerActions
   | ComplianceServiceActions
   | KycControllerActions
+  | VendorOnboardingControllerActions
   | KycServiceActions
   | TransakServiceActions
   | NeoBankServiceActions
@@ -792,13 +815,15 @@ export type GlobalActions =
   | ChompApiServiceActions
   | MoneyAccountUpgradeControllerActions
   | MoneyAccountLifecycleControllerActions
-  | SentinelApiServiceActions;
+  | MfaRecoveryControllerActions
+  | SentinelApiServiceActions
+  | MarketStatsServiceActions
+  | WatchOnlyAccountServiceActions;
 
 export type GlobalEvents =
   | SamplePetnamesControllerEvents
   | AssetsControllerEvents
   | NftControllerEvents
-  | TokensControllerEvents
   | AddressBookControllerEvents
   | ApprovalControllerEvents
   | ConnectivityControllerEvents
@@ -854,6 +879,8 @@ export type GlobalEvents =
   | PerpsControllerEvents
   | PredictControllerEvents
   | CollectiblesControllerEvents
+  | CollectiblesApiDataServiceEvents
+  | CollectiblesSocialApiDataServiceEvents
   | PredictMarketDataServiceEvents
   | PredictLiveDataServiceEvents
   | PredictPortfolioServiceEvents
@@ -889,11 +916,14 @@ export type GlobalEvents =
   | AuthenticatedUserStorageEvents
   | ComplianceControllerEvents
   | KycControllerEvents
+  | VendorOnboardingControllerEvents
   | KycServiceEvents
   | ChompApiServiceEvents
   | MoneyAccountUpgradeControllerEvents
   | MoneyAccountLifecycleControllerEvents
-  | SentinelApiServiceEvents;
+  | MfaRecoveryControllerEvents
+  | SentinelApiServiceEvents
+  | MarketStatsServiceEvents;
 
 /**
  * Type definition for the messenger used in the Engine.
@@ -948,7 +978,6 @@ export type MessengerClients = {
   NetworkController: NetworkController;
   NetworkEnablementController: NetworkEnablementController;
   NftController: NftController;
-  TokensController: TokensController;
   NftDetectionController: NftDetectionController;
   // TODO: Fix permission types
   // TODO: Replace "any" with type
@@ -1004,6 +1033,8 @@ export type MessengerClients = {
   PerpsController: PerpsController;
   PredictController: PredictController;
   CollectiblesController: CollectiblesController;
+  CollectiblesApiDataService: CollectiblesApiDataService;
+  CollectiblesSocialApiDataService: CollectiblesSocialApiDataService;
   PredictMarketDataService: PredictMarketDataService;
   PredictLiveDataService: PredictLiveDataService;
   PredictPortfolioService: PredictPortfolioService;
@@ -1041,11 +1072,14 @@ export type MessengerClients = {
   ComplianceController: ComplianceController;
   KycService: KycService;
   KycController: KycController;
+  VendorOnboardingController: VendorOnboardingController;
   TransakService: TransakService;
   NeoBankService: NeoBankService;
   ChompApiService: ChompApiService;
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
   MoneyAccountLifecycleController: MoneyAccountLifecycleController;
+  MfaRecoveryController: MobileMfaRecoveryController;
+  WatchOnlyAccountService: WatchOnlyAccountService;
 };
 
 /**
@@ -1078,7 +1112,6 @@ export type EngineState = {
   TransactionPayController: TransactionPayControllerState;
   SmartTransactionsController: SmartTransactionsControllerState;
   GasFeeController: GasFeeState;
-  TokensController: TokensControllerState;
   SubscriptionController: SubscriptionControllerState;
   ShieldController: ShieldControllerState;
   ClaimsController: ClaimsControllerState;
@@ -1093,7 +1126,7 @@ export type EngineState = {
   NotificationServicesPushController: NotificationServicesPushControllerState;
   SnapInterfaceController: SnapInterfaceControllerState;
   CronjobController: CronjobControllerState;
-  PermissionController: PermissionControllerState<Permissions>;
+  PermissionController: PermissionControllerState<PermissionConstraint>;
   ApprovalController: ApprovalControllerState;
   LoggingController: LoggingControllerState;
   AnalyticsController: AnalyticsControllerState;
@@ -1130,8 +1163,10 @@ export type EngineState = {
   ProfileController: ProfileControllerState;
   ComplianceController: ComplianceControllerState;
   KycController: KycControllerState;
+  VendorOnboardingController: VendorOnboardingControllerState;
   MoneyAccountUpgradeController: MoneyAccountUpgradeControllerState;
   MoneyAccountLifecycleController: MoneyAccountLifecycleControllerState;
+  MfaRecoveryController: MfaRecoveryControllerState;
 };
 
 /** Messenger client names */
@@ -1192,16 +1227,16 @@ export type MessengerClientsToInitialize =
   | 'DeFiPositionsControllerV2'
   | 'MultichainNetworkController'
   | 'NftController'
-  | 'TokensController'
   | 'NftDetectionController'
   | 'PhishingController'
-  | 'SignatureController'
   | 'SmartTransactionsController'
   | 'TokenSearchDiscoveryDataController'
   | 'TransactionPayController'
   | 'PerpsController'
   | 'PredictController'
   | 'CollectiblesController'
+  | 'CollectiblesApiDataService'
+  | 'CollectiblesSocialApiDataService'
   | 'PredictMarketDataService'
   | 'PredictLiveDataService'
   | 'PredictPortfolioService'
@@ -1243,9 +1278,12 @@ export type MessengerClientsToInitialize =
   | 'ComplianceController'
   | 'KycService'
   | 'KycController'
+  | 'VendorOnboardingController'
   | 'ChompApiService'
   | 'MoneyAccountUpgradeController'
-  | 'MoneyAccountLifecycleController';
+  | 'MoneyAccountLifecycleController'
+  | 'MfaRecoveryController'
+  | 'WatchOnlyAccountService';
 
 /**
  * Callback that returns a controller messenger for a specific controller.
@@ -1278,14 +1316,6 @@ export type MessengerClientInitRequest<
    * The token API service instance.
    */
   codefiTokenApiV2: CodefiTokenPricesServiceV2;
-
-  /**
-   * Shared token list service instance.
-   * Owns a TanStack Query cache (4-hour stale time) so that both
-   * TokenDetectionController and TokensController share the same in-memory
-   * cache without redundant network requests.
-   */
-  tokenListService: TokenListService;
 
   /**
    * Controller messenger for the client.
@@ -1353,7 +1383,7 @@ export type MessengerClientInitRequest<
  * Function to initialize a controller instance and return associated data.
  */
 export type MessengerClientInitFunction<
-  MessengerClientType extends MessengerClient,
+  MessengerClientType extends MessengerClient | undefined,
   ControllerMessengerType extends ControllerMessenger,
   InitMessengerType extends void | ControllerMessenger = void,
 > = (
@@ -1369,8 +1399,11 @@ export type MessengerClientInitFunction<
  * Map of messenger client init functions by messenger client name.
  */
 export type MessengerClientInitFunctionsByMessengerClientName = {
+  // Optional clients may be left uninitialized (see `EngineContext`).
   [Name in MessengerClientsToInitialize]: MessengerClientInitFunction<
-    MessengerClientsByName[Name],
+    Name extends keyof OptionalControllers
+      ? MessengerClientsByName[Name] | undefined
+      : MessengerClientsByName[Name],
     ReturnType<(typeof MESSENGER_FACTORIES)[Name]['getMessenger']>,
     ReturnType<(typeof MESSENGER_FACTORIES)[Name]['getInitMessenger']>
   >;
@@ -1384,7 +1417,6 @@ export interface InitMessengerClientsFunctionRequest {
   getState: () => RootState;
   analyticsId: string;
   codefiTokenApiV2: CodefiTokenPricesServiceV2;
-  tokenListService: TokenListService;
   removeAccount: (address: string) => Promise<void>;
   persistedState: MessengerClientPersistedState;
 }
@@ -1397,6 +1429,14 @@ export interface InitMessengerClientsFunctionRequest {
 export type InitializedMessengerClientsByName = {
   [Name in MessengerClientsToInitialize]: MessengerClientsByName[Name];
 };
+
+/**
+ * A non-atomic keyring builder, callable without a `KeyringBuilderContext`.
+ */
+export type LegacyKeyringBuilder = Extract<
+  KeyringBuilder,
+  { atomic?: undefined }
+>;
 
 /**
  * Function to initialize the messenger clients in the engine.

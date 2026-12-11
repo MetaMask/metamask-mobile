@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { usePredictWithdraw } from './usePredictWithdraw';
 import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component';
 import Routes from '../../../../constants/navigation/Routes';
@@ -35,28 +36,6 @@ jest.mock('@react-navigation/native', () => ({
     navigate: mockNavigate,
     goBack: mockGoBack,
   })),
-}));
-
-// Mock toast context
-const mockToastRef = {
-  current: {
-    showToast: jest.fn(),
-  },
-};
-
-jest.mock('../../../../component-library/components/Toast', () => ({
-  ToastContext: {
-    Consumer: ({ children }: { children: (value: unknown) => unknown }) =>
-      children({ toastRef: mockToastRef }),
-  },
-  ToastVariants: {
-    Icon: 'Icon',
-  },
-}));
-
-jest.mock('react', () => ({
-  ...jest.requireActual('react'),
-  useContext: jest.fn(() => ({ toastRef: mockToastRef })),
 }));
 
 // Mock react-redux
@@ -280,20 +259,11 @@ describe('usePredictWithdraw', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       expect(mockGoBack).toHaveBeenCalled();
-      expect(mockToastRef.current.showToast).toHaveBeenCalledWith(
+      expect(jest.mocked(toast)).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
-          iconName: 'Danger',
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'Withdraw Error',
-              isBold: true,
-            }),
-            expect.objectContaining({
-              label: 'Withdraw failed',
-              isBold: false,
-            }),
-          ]),
+          title: 'Withdraw Error',
+          description: 'Withdraw failed',
+          severity: ToastSeverity.Danger,
           hasNoTimeout: false,
         }),
       );
@@ -313,20 +283,11 @@ describe('usePredictWithdraw', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       expect(mockGoBack).toHaveBeenCalled();
-      expect(mockToastRef.current.showToast).toHaveBeenCalledWith(
+      expect(jest.mocked(toast)).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
-          iconName: 'Danger',
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'Withdraw Error',
-              isBold: true,
-            }),
-            expect.objectContaining({
-              label: 'Failed to prepare withdraw',
-              isBold: false,
-            }),
-          ]),
+          title: 'Withdraw Error',
+          description: 'Failed to prepare withdraw',
+          severity: ToastSeverity.Danger,
           hasNoTimeout: false,
         }),
       );
@@ -348,20 +309,11 @@ describe('usePredictWithdraw', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       expect(mockGoBack).toHaveBeenCalled();
-      expect(mockToastRef.current.showToast).toHaveBeenCalledWith(
+      expect(jest.mocked(toast)).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: 'Icon',
-          iconName: 'Danger',
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: 'Withdraw Error',
-              isBold: true,
-            }),
-            expect.objectContaining({
-              label: 'Provider not available',
-              isBold: false,
-            }),
-          ]),
+          title: 'Withdraw Error',
+          description: 'Provider not available',
+          severity: ToastSeverity.Danger,
           hasNoTimeout: false,
         }),
       );

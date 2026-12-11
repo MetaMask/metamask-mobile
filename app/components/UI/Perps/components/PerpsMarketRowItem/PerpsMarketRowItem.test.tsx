@@ -523,6 +523,17 @@ describe('PerpsMarketRowItem', () => {
       });
     });
 
+    it('opts out of live price subscriptions for constrained watchlist rows', () => {
+      render(
+        <PerpsMarketRowItem market={mockMarketData} enableLivePrices={false} />,
+      );
+
+      expect(mockUsePerpsLivePrices).toHaveBeenCalledWith({
+        symbols: [],
+        throttleMs: 3000,
+      });
+    });
+
     it('updates price when live price is available', () => {
       mockUsePerpsLivePrices.mockReturnValue({
         BTC: {
@@ -1111,6 +1122,40 @@ describe('PerpsMarketRowItem', () => {
 
       expect(mockOnAddPress).toHaveBeenCalledTimes(1);
       expect(mockOnPress).not.toHaveBeenCalled();
+    });
+
+    it('renders removeButton instead of addButton when isWatchlisted is true', () => {
+      const mockOnPress = jest.fn();
+      const mockOnWatchlistPress = jest.fn();
+      render(
+        <PerpsMarketRowItem
+          market={mockMarketData}
+          isWatchlisted
+          onPress={mockOnPress}
+          onWatchlistPress={mockOnWatchlistPress}
+        />,
+      );
+
+      expect(
+        screen.queryByTestId(getPerpsMarketRowItemSelector.addButton('BTC')),
+      ).toBeNull();
+      const removeButton = screen.getByTestId(
+        getPerpsMarketRowItemSelector.removeButton('BTC'),
+      );
+      expect(removeButton).toBeOnTheScreen();
+
+      fireEvent.press(removeButton);
+
+      expect(mockOnWatchlistPress).toHaveBeenCalledTimes(1);
+      expect(mockOnWatchlistPress.mock.calls[0][0].symbol).toBe('BTC');
+      expect(mockOnPress).not.toHaveBeenCalled();
+    });
+
+    it('renders the Perp type tag when showTypeTag is true', () => {
+      render(<PerpsMarketRowItem market={mockMarketData} showTypeTag />);
+
+      expect(screen.getByText('Perp')).toBeOnTheScreen();
+      expect(screen.getByText('50x')).toBeOnTheScreen();
     });
   });
 });

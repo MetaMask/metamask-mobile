@@ -83,9 +83,20 @@ describe('PerpsWithdrawInfo', () => {
     );
   });
 
-  it('calls useDefaultPaySelectedSection', () => {
-    render(<PerpsWithdrawInfo />);
+  it.each([
+    { canSelectWithdrawToken: true, disable: false },
+    { canSelectWithdrawToken: false, disable: true },
+  ])(
+    'passes disable=$disable to useDefaultPaySelectedSection when canSelectWithdrawToken=$canSelectWithdrawToken',
+    ({ canSelectWithdrawToken, disable }) => {
+      mockUseTransactionPayWithdraw.mockReturnValue({
+        canSelectWithdrawToken,
+        isWithdraw: true,
+      });
 
-    expect(useDefaultPaySelectedSection).toHaveBeenCalled();
-  });
+      render(<PerpsWithdrawInfo />);
+
+      expect(useDefaultPaySelectedSection).toHaveBeenCalledWith({ disable });
+    },
+  );
 });

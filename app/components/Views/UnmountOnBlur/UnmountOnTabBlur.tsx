@@ -2,9 +2,9 @@ import React, { useContext } from 'react';
 import {
   NavigationContext,
   NavigationRouteContext,
-  useNavigationState,
   useRoute,
 } from '@react-navigation/native';
+import { useIsTabRouteSelected } from '../../../contexts/TabSelectionContext';
 
 export interface UnmountOnTabBlurProps {
   children: React.ReactNode;
@@ -18,11 +18,9 @@ const UnmountOnSelectedRouteChange: React.FC<UnmountOnTabBlurProps> = ({
   children,
 }) => {
   const route = useRoute();
-  const selectedRouteKey = useNavigationState(
-    (state) => state.routes[state.index]?.key,
-  );
+  const isTabSelected = useIsTabRouteSelected(route.key);
 
-  if (selectedRouteKey !== route.key) {
+  if (!isTabSelected) {
     return null;
   }
 

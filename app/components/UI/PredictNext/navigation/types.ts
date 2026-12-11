@@ -1,4 +1,4 @@
-import type { PredictEntityId, PredictVenueId } from '../types';
+import type { PredictEntityId, PredictFeedKey, PredictVenueId } from '../types';
 import type { FeedScreenId } from './feedScreens';
 
 export interface PredictNextEventParams {
@@ -18,6 +18,8 @@ export interface PredictNextFeedParams {
   venueId: PredictVenueId;
   feedScreenId: FeedScreenId;
   selectedTabId?: string;
+  /** The Feed key of the Home Category chip that opened the screen. */
+  categoryFeedId?: PredictFeedKey;
 }
 
 export interface PredictNextSearchParams {
@@ -26,6 +28,10 @@ export interface PredictNextSearchParams {
 
 export interface PredictNextDepositParams {
   venueId: PredictVenueId;
+  /** Add funds fell back here. A new production payment must use MetaMask Pay. */
+  payFallback?: boolean;
+  /** Where the deposit was opened, for analytics. Absent: Home's Add funds. */
+  sourceSurface?: 'home_add_funds' | 'order_insufficient_balance';
 }
 
 export interface PredictNextWithdrawParams {
@@ -40,6 +46,11 @@ export type PredictNextStackParamList = {
   PredictNextEvent: PredictNextEventParams;
   PredictNextPortfolio: PredictNextPortfolioParams;
   PredictNextSearch: PredictNextSearchParams;
+  PredictNextKalshiOnboarding: undefined;
+  PredictNextKalshiStepUp: undefined;
   PredictNextDeposit: PredictNextDepositParams;
   PredictNextWithdraw: PredictNextWithdrawParams;
+  Confirmations: undefined;
+  ConfirmationPayWithModal: undefined;
+  ConfirmationPayWithBottomSheet: undefined;
 };

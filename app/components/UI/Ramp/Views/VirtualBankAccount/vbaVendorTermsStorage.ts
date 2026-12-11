@@ -43,6 +43,16 @@ export const hasAcceptedVbaVendorTerms = async (
     (await getVbaVendorTermsAcceptance(walletAddress))?.disclaimerIds.length,
   );
 
+/**
+ * Synchronous {@link hasAcceptedVbaVendorTerms} for decisions made during
+ * render. A failed read counts as not accepted.
+ */
+export const hasAcceptedVbaVendorTermsSync = (walletAddress: string): boolean =>
+  Boolean(
+    parseAcceptance(StorageWrapper.getItemSync(getStorageKey(walletAddress)))
+      ?.disclaimerIds.length,
+  );
+
 export const saveVbaVendorTermsAcceptance = async (
   walletAddress: string,
   disclaimerIds: string[],

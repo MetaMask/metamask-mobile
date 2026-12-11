@@ -11,9 +11,10 @@ import { useDefaultPaySelectedSection } from '../../../hooks/pay/useDefaultPaySe
 
 export function PerpsWithdrawInfo() {
   useNavbar(strings('confirm.title.perps_withdraw'));
-  useDefaultPaySelectedSection();
 
   const { canSelectWithdrawToken } = useTransactionPayWithdraw();
+
+  useDefaultPaySelectedSection({ disable: !canSelectWithdrawToken });
 
   useAddToken({
     chainId: CHAIN_IDS.ARBITRUM,

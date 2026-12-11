@@ -248,4 +248,40 @@ describeForPlatforms('MoneySplashView', () => {
       expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
     });
   });
+
+  it('returns to the previous screen when the CTA is pressed with a back redirect', async () => {
+    const { findByTestId, getByTestId, queryByTestId } = renderMoneySplashView({
+      pushedOverProbe: true,
+      params: { postOnboardingRedirect: { type: 'back' } },
+    });
+
+    fireEvent.press(await findByTestId(MoneySplashViewTestIds.CTA));
+
+    await waitFor(() => {
+      expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
+    });
+    expect(
+      getByTestId(getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT)),
+    ).toBeOnTheScreen();
+  });
+
+  it('redirects once when the back CTA is pressed twice', async () => {
+    const { findByTestId, getByTestId, queryByTestId } = renderMoneySplashView({
+      pushedOverProbe: true,
+      params: { postOnboardingRedirect: { type: 'back' } },
+    });
+
+    const cta = await findByTestId(MoneySplashViewTestIds.CTA);
+    act(() => {
+      fireEvent.press(cta);
+      fireEvent.press(cta);
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
+    });
+    expect(
+      getByTestId(getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT)),
+    ).toBeOnTheScreen();
+  });
 });

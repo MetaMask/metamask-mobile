@@ -52,7 +52,11 @@ function createQuoteMock(
 }
 
 function render(
-  options: { type?: TransactionType; isGasFeeSponsored?: boolean } = {},
+  options: {
+    type?: TransactionType;
+    nestedTypes?: TransactionType[];
+    isGasFeeSponsored?: boolean;
+  } = {},
 ) {
   const state = merge(
     {},
@@ -67,6 +71,10 @@ function render(
   ).transactions[0];
 
   tx.type = options.type ?? TransactionType.perpsDeposit;
+
+  if (options.nestedTypes) {
+    tx.nestedTransactions = options.nestedTypes.map((type) => ({ type }));
+  }
 
   if (options.isGasFeeSponsored !== undefined) {
     tx.isGasFeeSponsored = options.isGasFeeSponsored;
@@ -222,6 +230,46 @@ describe('BridgeFeeRow', () => {
 
     expect(getByText('$0.20')).toBeOnTheScreen();
     expect(getByText('$0.50')).toBeOnTheScreen();
+  });
+
+  it('shows the Lighter fee in the tooltip and adds it to the total', async () => {
+    useTransactionTotalsMock.mockReturnValue({
+      fees: {
+        provider: { fiat: '1', usd: '1' },
+        lighter: { fiat: '1', usd: '1' },
+        sourceNetwork: {
+          estimate: { fiat: '0', usd: '0', raw: '0', human: '0' },
+          max: { fiat: '0', usd: '0', raw: '0', human: '0' },
+        },
+        targetNetwork: { fiat: '0', usd: '0' },
+        metaMask: { fiat: '0', usd: '0' },
+      },
+    } as unknown as TransactionPayTotals);
+
+    const { getByTestId, getByText, getAllByText } = render({
+      type: TransactionType.perpsLighterWithdraw,
+    });
+
+    expect(getByText('$2')).toBeOnTheScreen();
+
+    await act(async () => {
+      fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+    });
+
+    expect(getByText('Lighter fee')).toBeOnTheScreen();
+    expect(getAllByText('$1')).toHaveLength(2);
+  });
+
+  it('does not show a Lighter fee row when there is no Lighter fee', async () => {
+    const { getByTestId, queryByText } = render({
+      type: TransactionType.perpsLighterWithdraw,
+    });
+
+    await act(async () => {
+      fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+    });
+
+    expect(queryByText('Lighter fee')).toBeNull();
   });
 
   it('renders tooltip for perps withdraw', async () => {
@@ -420,6 +468,22 @@ describe('BridgeFeeRow', () => {
       expect(getByTestId('info-row-tooltip-close-btn')).toBeOnTheScreen();
     });
 
+    it('renders the Base USDC fee copy for predictKalshiDeposit', async () => {
+      const { getByTestId, getByText } = render({
+        type: TransactionType.predictKalshiDeposit,
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
     it('renders moneyAccountDeposit tooltip via dotted fee underline without an info icon', async () => {
       const { getByTestId, getByText, queryByTestId } = render({
         type: TransactionType.moneyAccountDeposit,
@@ -439,6 +503,36 @@ describe('BridgeFeeRow', () => {
       ).toBeOnTheScreen();
     });
 
+    it('renders a non-empty fee tooltip for the Orange membership top-up batch', async () => {
+      const { getByTestId, getByText } = render({
+        type: TransactionType.batch,
+        nestedTypes: [
+          TransactionType.tokenMethodApprove,
+          TransactionType.membershipSubscription,
+        ],
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(getByTestId('info-row-tooltip-close-btn')).toBeOnTheScreen();
+      expect(
+        getByText(
+          'Conversion fees include network costs and may include provider fees.',
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('does not render a tooltip when no tooltip copy exists for the transaction type', () => {
+      const { queryByTestId } = render({
+        type: TransactionType.contractInteraction,
+      });
+
+      expect(queryByTestId('info-row-tooltip-open-btn')).toBeNull();
+      expect(queryByTestId('transaction-fee-pressable')).toBeNull();
+    });
+
     it.each([
       [TransactionType.perpsWithdraw],
       [TransactionType.predictWithdraw],
@@ -452,6 +546,44 @@ describe('BridgeFeeRow', () => {
       expect(
         getByText('MetaMask will swap to your desired token for you.'),
       ).toBeOnTheScreen();
+    });
+
+    it('renders the HyperCore fee copy for perpsDeposit', async () => {
+      const { getByTestId, getByText } = render({
+        type: TransactionType.perpsDeposit,
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it.each([
+      [TransactionType.perpsLighterDeposit],
+      [TransactionType.perpsLighterDepositAndOrder],
+    ])('renders the Lighter fee copy for %s', async (type) => {
+      const { getByTestId, getByText, queryByText } = render({ type });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        queryByText(
+          "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeNull();
     });
   });
 

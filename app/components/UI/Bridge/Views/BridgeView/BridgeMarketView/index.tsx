@@ -7,7 +7,10 @@ import React, {
 } from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import { useSelector, useDispatch } from 'react-redux';
-import { MetaMetricsSwapsEventSource } from '@metamask/bridge-controller';
+import {
+  MetaMetricsSwapsEventSource,
+  UnifiedSwapBridgeEventName,
+} from '@metamask/bridge-controller';
 import ScreenView from '../../../../../Base/ScreenView';
 import {
   MAX_INPUT_LENGTH,
@@ -49,6 +52,7 @@ import QuoteDetailsCard from '../../../components/QuoteDetailsCard';
 import QuoteDetailsCardSkeleton from '../../../components/QuoteDetailsCard/QuoteDetailsCardSkeleton';
 import { useBridgeQuoteRequest } from '../../../hooks/useBridgeQuoteRequest';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
+import Engine from '../../../../../../core/Engine';
 import { createStyles } from './BridgeMarketView.styles';
 import { useGasFeeEstimates } from '../../../../../Views/confirmations/hooks/gas/useGasFeeEstimates';
 import { selectSelectedNetworkClientId } from '../../../../../../selectors/networkController';
@@ -126,9 +130,11 @@ import {
   showPostTradeNotificationSurface,
 } from '../../../utils/postTradeNotifications';
 import { useStockMarketHours } from '../../../hooks/useStockMarketHours';
-import { getGaslessFeeAsset } from '../../../utils/getGaslessFeeAsset';
+import { getNetworkFeeAsset } from '../../../utils/getNetworkFeeAsset';
+import { isGaslessQuote } from '../../../utils/isGaslessQuote';
 import { useShouldRenderGasSponsoredBanner } from '../../../hooks/useShouldRenderGasSponsoredBanner';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { BridgeTabKey } from '../BridgeView.constants';
 
 const SCROLL_NEAR_BOTTOM_PX = 160;
 
@@ -260,7 +266,7 @@ const BridgeMarketViewContent = ({
   // oxlint-disable-next-line typescript/prefer-nullish-coalescing
   const hasDestinationPicker = isEvmNonEvmBridge || isNonEvmNonEvmBridge;
 
-  const { latestSourceBalance } = useBridgeSession();
+  const { latestSourceBalance, renderedTab } = useBridgeSession();
   const updateQuoteParams = useBridgeQuoteRequest({
     latestSourceAtomicBalance: latestSourceBalance?.atomicBalance,
   });
@@ -418,6 +424,8 @@ const BridgeMarketViewContent = ({
   );
 
   useBridgeQuoteEvents({
+    enabled: renderedTab === BridgeTabKey.Market,
+    eventName: UnifiedSwapBridgeEventName.QuotesReceived,
     hasInsufficientBalance,
     hasInsufficientNativeReserveError:
       quoteEventWarningState.hasInsufficientNativeReserveError,
@@ -449,7 +457,7 @@ const BridgeMarketViewContent = ({
       previousNonSlippageQuoteRequestKey === nonSlippageQuoteRequestKey;
 
     if (hasValidBridgeInputs && !isHydrationOnlySlippageChange) {
-      updateQuoteParams();
+      void updateQuoteParams();
     }
     return () => {
       updateQuoteParams.cancel();
@@ -469,9 +477,14 @@ const BridgeMarketViewContent = ({
     const wasClosed = wasStockMarketClosedRef.current;
     wasStockMarketClosedRef.current = isStockMarketClosed;
     if (wasClosed && !isStockMarketClosed && hasValidBridgeInputs) {
-      updateQuoteParams();
+      void updateQuoteParams();
     }
   }, [isStockMarketClosed, hasValidBridgeInputs, updateQuoteParams]);
+
+  const handleGetNewQuote = useCallback(() => {
+    Engine.context.BridgeController?.resetState?.();
+    void updateQuoteParams({ isRefresh: true });
+  }, [updateQuoteParams]);
 
   const handleSourceMaxPress = () => {
     if (latestSourceBalance?.displayBalance) {
@@ -527,8 +540,10 @@ const BridgeMarketViewContent = ({
     return 'quote';
   };
   const contentMode = getContentMode();
-  const gaslessFeeAsset = getGaslessFeeAsset(
-    activeQuote?.quote?.feeData?.txFee,
+  const networkFeeAsset = getNetworkFeeAsset(
+    isGaslessQuote(activeQuote?.quote)
+      ? activeQuote?.quote?.feeData?.txFee
+      : activeQuote?.quote?.feeData?.network,
   );
   const shouldShowDiscoveryFeed = contentMode === 'zero';
   const hasInteractiveDiscoverySurface =
@@ -581,6 +596,7 @@ const BridgeMarketViewContent = ({
                   selection={sourceAmountInput.selection}
                   token={sourceToken}
                   tokenBalance={latestSourceBalance?.displayBalance}
+                  tokenBalanceFiat={latestSourceBalance?.displayFiatBalance}
                   networkImageSource={
                     sourceToken?.chainId
                       ? getNetworkImageSource({
@@ -644,11 +660,6 @@ const BridgeMarketViewContent = ({
                     destToken?.isMoneyToken
                   }
                   secondaryValue={
-                    destToken?.isMoneyToken
-                      ? strings('bridge.money_name')
-                      : undefined
-                  }
-                  subtitle={
                     destToken?.apy !== undefined
                       ? strings('money.asset_overview.balance_cta.earn_apy', {
                           apy: destToken.apy,
@@ -693,7 +704,7 @@ const BridgeMarketViewContent = ({
                 <QuoteDetailsCard
                   location={location}
                   hasInsufficientBalance={hasInsufficientBalance}
-                  gaslessFeeAsset={gaslessFeeAsset}
+                  networkFeeAsset={networkFeeAsset}
                 />
               </Box>
             ) : null}
@@ -716,6 +727,7 @@ const BridgeMarketViewContent = ({
           location={location}
           transactionActiveAbTests={transactionActiveAbTests}
           rebatePercent={rebatePercent}
+          onGetNewQuote={handleGetNewQuote}
         />
       </Box>
 
@@ -733,13 +745,14 @@ const BridgeMarketViewContent = ({
               <RebateBanner
                 rebatePercent={rebatePercent}
                 testID={SWAPS_REBATE_BANNER_TEST_ID}
-                twClassName="-mt-3"
+                className="-mt-3"
               />
             ) : null}
             <SwapsMarketOrderConfirmButton
               location={location}
               transactionActiveAbTests={transactionActiveAbTests}
               testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
+              onGetNewQuote={handleGetNewQuote}
             />
           </>
         ) : (

@@ -8,6 +8,10 @@ import PerpsProOrderCard from './PerpsProOrderCard';
 
 jest.mock('../../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 
+jest.mock('../../../hooks/usePerpsVenueBadgeProviderId', () => ({
+  usePerpsVenueBadgeProviderId: jest.fn((id?: string) => id),
+}));
+
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: jest.fn(() => false),
@@ -475,5 +479,15 @@ describe('PerpsProOrderCard', () => {
       expect(screen.queryByText('$220 / $130')).toBeNull();
       expect(screen.getAllByText(DOTS_SHORT).length).toBeGreaterThanOrEqual(2);
     });
+  });
+
+  it('passes the venue to the token logo for the badge', () => {
+    render(
+      <PerpsProOrderCard order={{ ...baseOrder, providerId: 'lighter' }} />,
+    );
+
+    expect(
+      screen.UNSAFE_getByType('PerpsTokenLogo' as never).props.providerId,
+    ).toBe('lighter');
   });
 });
