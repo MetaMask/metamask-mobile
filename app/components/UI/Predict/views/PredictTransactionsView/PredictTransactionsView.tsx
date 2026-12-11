@@ -227,6 +227,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
 }) => {
   const tw = useTailwind();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const {
     activity,
     error,
@@ -509,17 +510,34 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   const hasFooterError =
     Boolean(error) && hasContentSections && (!hasActivityItems || hasNextPage);
 
-  const refreshAll = useCallback(async () => {
-    await Promise.allSettled([
+  const hasQueryError = (result: PromiseSettledResult<unknown>): boolean => {
+    if (result.status === 'rejected') {
+      return true;
+    }
+    if (result.value && typeof result.value === 'object') {
+      const { isError, error: queryError } = result.value as {
+        isError?: boolean;
+        error?: unknown;
+      };
+      return isError === true || Boolean(queryError);
+    }
+    return false;
+  };
+
+  const refreshAll = useCallback(async (): Promise<boolean> => {
+    const [activityResult, claimResult] = await Promise.allSettled([
       (async () => refetchActivity())(),
       (async () => onClaimPendingPositionsRefresh?.())(),
     ]);
+    return hasQueryError(activityResult) || claimResult.status === 'rejected';
   }, [onClaimPendingPositionsRefresh, refetchActivity]);
 
   const handleRefresh = useCallback(async () => {
+    setRefreshFailed(false);
     setIsRefreshing(true);
     try {
-      await refreshAll();
+      const failed = await refreshAll();
+      setRefreshFailed(failed);
     } finally {
       setIsRefreshing(false);
     }
@@ -607,6 +625,9 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       refreshing={isRefreshing}
       onRefresh={handleRefresh}
       isActive={isVisible ?? true}
+      updatedAnnouncement={
+        refreshFailed ? strings('predict.error.description_short') : undefined
+      }
     >
       {({ scrollProps, refreshControl, renderScrollComponent }) => (
         <SectionList<HistoryItem, ActivitySection>

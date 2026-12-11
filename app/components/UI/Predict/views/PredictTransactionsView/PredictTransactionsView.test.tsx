@@ -882,16 +882,43 @@ describe('PredictTransactionsView', () => {
     ).toBeOnTheScreen();
   });
 
-  it.each(['native', 'gesture'] as const)(
-    'keeps the %s refresh busy until both requests settle',
-    async (mode) => {
+  it.each([
+    {
+      mode: 'native' as const,
+      outcome: 'rejected' as const,
+      expectedAnnouncement: strings('predict.error.description_short'),
+    },
+    {
+      mode: 'gesture' as const,
+      outcome: 'rejected' as const,
+      expectedAnnouncement: strings('predict.error.description_short'),
+    },
+    {
+      mode: 'gesture' as const,
+      outcome: 'resolved-error' as const,
+      expectedAnnouncement: strings('predict.error.description_short'),
+    },
+    {
+      mode: 'gesture' as const,
+      outcome: 'success' as const,
+      expectedAnnouncement: strings('common.updated'),
+    },
+  ])(
+    'keeps the $mode refresh busy until both requests settle ($outcome)',
+    async ({ mode, outcome, expectedAnnouncement }) => {
       __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
       jest
         .mocked(AccessibilityInfo.isScreenReaderEnabled)
         .mockResolvedValueOnce(mode === 'native');
-      const mockRefetch = jest
-        .fn()
-        .mockRejectedValue(new Error('Activity unavailable'));
+      const mockRefetch =
+        outcome === 'rejected'
+          ? jest.fn().mockRejectedValue(new Error('Activity unavailable'))
+          : outcome === 'resolved-error'
+            ? jest.fn().mockResolvedValue({
+                isError: true,
+                error: new Error('Activity unavailable'),
+              })
+            : jest.fn().mockResolvedValue({ isError: false });
       let finishClaimRefresh: () => void = () => undefined;
       const claimRefresh = new Promise<void>((resolve) => {
         finishClaimRefresh = resolve;
@@ -934,7 +961,7 @@ describe('PredictTransactionsView', () => {
       expect(isBusy()).toBe(true);
       expect(
         AccessibilityInfo.announceForAccessibility,
-      ).not.toHaveBeenCalledWith(strings('common.updated'));
+      ).not.toHaveBeenCalledWith(expectedAnnouncement);
 
       await act(async () => {
         finishClaimRefresh();
@@ -942,8 +969,13 @@ describe('PredictTransactionsView', () => {
 
       expect(isBusy()).toBe(false);
       expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
-        strings('common.updated'),
+        expectedAnnouncement,
       );
+      if (outcome !== 'success') {
+        expect(
+          AccessibilityInfo.announceForAccessibility,
+        ).not.toHaveBeenCalledWith(strings('common.updated'));
+      }
     },
   );
 
