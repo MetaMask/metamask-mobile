@@ -338,9 +338,11 @@ function normalizePhaseKey(phase) {
  * suitable for `qa-stats.json` (Grafana time series).
  *
  * Emits per-platform `<platform>_<phase>_avg_ms`, `<platform>_<phase>_p95_ms`,
- * `<platform>_tests_timed`, and `<platform>_session_reuse_pct`.
+ * `<platform>_session_creation_{avg,p95}_ms`, `<platform>_tests_timed`, and
+ * `<platform>_session_reuse_pct`. Skipped tests are excluded: they record no
+ * phases and no session, so they would otherwise skew counts and reuse rate.
  *
- * @param {Array<{ platform: 'android'|'ios', payload: { tests?: Array<{ phases?: Record<string, number>, meta?: Record<string, unknown> }> } }>} suitePayloads
+ * @param {Array<{ platform: 'android'|'ios', payload: { tests?: Array<{ outcome?: string, phases?: Record<string, number>, meta?: Record<string, unknown> }> } }>} suitePayloads
  * @returns {Record<string, number>}
  */
 function aggregatePhaseTimingsForQaStats(suitePayloads) {
@@ -351,6 +353,9 @@ function aggregatePhaseTimingsForQaStats(suitePayloads) {
   for (const { platform, payload } of suitePayloads ?? []) {
     if (!platform || !Array.isArray(payload?.tests)) continue;
     for (const test of payload.tests) {
+      const outcome = test?.outcome ?? test?.meta?.outcome;
+      if (outcome === 'skipped') continue;
+
       testCounts.set(platform, (testCounts.get(platform) ?? 0) + 1);
 
       if (typeof test?.meta?.sessionReused === 'boolean') {
@@ -360,7 +365,14 @@ function aggregatePhaseTimingsForQaStats(suitePayloads) {
         sessionReuse.set(platform, stats);
       }
 
-      for (const [phase, ms] of Object.entries(test?.phases ?? {})) {
+      const timings = { ...(test?.phases ?? {}) };
+      const sessionCreationMs = test?.meta?.sessionCreationMs;
+      // Reused sessions have no creation cost to report.
+      if (typeof sessionCreationMs === 'number' && sessionCreationMs > 0) {
+        timings.session_creation = sessionCreationMs;
+      }
+
+      for (const [phase, ms] of Object.entries(timings)) {
         if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) continue;
         const normalized = normalizePhaseKey(phase);
         if (!normalized) continue;

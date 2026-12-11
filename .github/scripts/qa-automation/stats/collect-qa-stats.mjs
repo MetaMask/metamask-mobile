@@ -104,8 +104,19 @@ const PATTERN_PERF_SPEC_FILE = /\.spec\.js$/;
 let _runId = null;
 let _artifactList = null;
 
-/** Successful `push`/`schedule` ci.yml runs on main, newest first. */
-async function listRecentSuccessfulCiRuns() {
+let _successfulCiRunsPromise = null;
+
+/**
+ * Successful `push`/`schedule` ci.yml runs on main, newest first.
+ * Memoized: several collectors (Playwright counts, timings, phase timings,
+ * platform fallback) ask for the same list in one process.
+ */
+function listRecentSuccessfulCiRuns() {
+  _successfulCiRunsPromise ??= fetchRecentSuccessfulCiRuns();
+  return _successfulCiRunsPromise;
+}
+
+async function fetchRecentSuccessfulCiRuns() {
   const headers = {
     Authorization: `Bearer ${GITHUB_TOKEN}`,
     Accept: 'application/vnd.github+json',
@@ -188,7 +199,17 @@ async function getArtifactList() {
   return _artifactList;
 }
 
-async function listRunArtifacts(runId) {
+const _runArtifactsPromises = new Map();
+
+/** Memoized per run ID: the same run's artifact list is read more than once. */
+function listRunArtifacts(runId) {
+  if (!_runArtifactsPromises.has(runId)) {
+    _runArtifactsPromises.set(runId, fetchRunArtifacts(runId));
+  }
+  return _runArtifactsPromises.get(runId);
+}
+
+async function fetchRunArtifacts(runId) {
   const artifacts = [];
   let page = 1;
 

@@ -1,0 +1,146 @@
+import {
+  aggregatePhaseTimingsForQaStats,
+  getAppiumTimingsArtifactDimensions,
+  normalizePhaseKey,
+} from './qa-stats-e2e.mjs';
+
+describe('qa-stats-e2e', () => {
+  describe('getAppiumTimingsArtifactDimensions', () => {
+    it('parses android and ios phase-timing artifact names', () => {
+      expect(
+        getAppiumTimingsArtifactDimensions(
+          'appium-timings-appium-confirmations-android-smoke-1',
+        ),
+      ).toEqual({ platform: 'android', suiteTag: 'confirmations' });
+      expect(
+        getAppiumTimingsArtifactDimensions(
+          'appium-timings-appium-wallet-platform-ios-smoke-2',
+        ),
+      ).toEqual({ platform: 'ios', suiteTag: 'wallet_platform' });
+    });
+
+    it('ignores Playwright JSON artifacts and unrelated names', () => {
+      expect(
+        getAppiumTimingsArtifactDimensions(
+          'playwright-json-report-appium-swap-android-smoke-1',
+        ),
+      ).toBeNull();
+      expect(getAppiumTimingsArtifactDimensions('qa-stats')).toBeNull();
+    });
+  });
+
+  describe('normalizePhaseKey', () => {
+    it('flattens nested and mixed-case phase names into metric segments', () => {
+      expect(normalizePhaseKey('nested:login_app_ready')).toBe(
+        'nested_login_app_ready',
+      );
+      expect(normalizePhaseKey('Test Body')).toBe('test_body');
+    });
+  });
+
+  describe('aggregatePhaseTimingsForQaStats', () => {
+    it('emits avg and p95 per phase per platform', () => {
+      const result = aggregatePhaseTimingsForQaStats([
+        {
+          platform: 'android',
+          payload: {
+            tests: [
+              { phases: { login: 1000 }, meta: {} },
+              { phases: { login: 3000 }, meta: {} },
+            ],
+          },
+        },
+      ]);
+
+      expect(result.android_login_avg_ms).toBe(2000);
+      expect(result.android_login_p95_ms).toBe(3000);
+    });
+
+    it('excludes skipped tests from counts, reuse rate and phase stats', () => {
+      const result = aggregatePhaseTimingsForQaStats([
+        {
+          platform: 'android',
+          payload: {
+            tests: [
+              {
+                outcome: 'skipped',
+                phases: {},
+                meta: { sessionReused: false, outcome: 'skipped' },
+              },
+              {
+                outcome: 'passed',
+                phases: { login: 2000 },
+                meta: { sessionReused: true },
+              },
+            ],
+          },
+        },
+      ]);
+
+      expect(result.android_tests_timed).toBe(1);
+      expect(result.android_session_reuse_pct).toBe(100);
+      expect(result.android_login_avg_ms).toBe(2000);
+    });
+
+    it('excludes skipped tests when outcome is only on meta', () => {
+      const result = aggregatePhaseTimingsForQaStats([
+        {
+          platform: 'ios',
+          payload: {
+            tests: [
+              { phases: { login: 9000 }, meta: { outcome: 'skipped' } },
+              { phases: { login: 1000 }, meta: { outcome: 'passed' } },
+            ],
+          },
+        },
+      ]);
+
+      expect(result.ios_tests_timed).toBe(1);
+      expect(result.ios_login_avg_ms).toBe(1000);
+    });
+
+    it('reports session creation time for tests that created a session', () => {
+      const result = aggregatePhaseTimingsForQaStats([
+        {
+          platform: 'ios',
+          payload: {
+            tests: [
+              {
+                outcome: 'passed',
+                phases: {},
+                meta: { sessionReused: false, sessionCreationMs: 8000 },
+              },
+              {
+                outcome: 'passed',
+                phases: {},
+                meta: { sessionReused: true, sessionCreationMs: 0 },
+              },
+            ],
+          },
+        },
+      ]);
+
+      expect(result.ios_session_creation_avg_ms).toBe(8000);
+      expect(result.ios_session_creation_p95_ms).toBe(8000);
+      expect(result.ios_session_reuse_pct).toBe(50);
+    });
+
+    it('keeps platforms separate and returns nothing for empty input', () => {
+      expect(aggregatePhaseTimingsForQaStats([])).toEqual({});
+
+      const result = aggregatePhaseTimingsForQaStats([
+        {
+          platform: 'android',
+          payload: { tests: [{ phases: { login: 1000 }, meta: {} }] },
+        },
+        {
+          platform: 'ios',
+          payload: { tests: [{ phases: { login: 5000 }, meta: {} }] },
+        },
+      ]);
+
+      expect(result.android_login_avg_ms).toBe(1000);
+      expect(result.ios_login_avg_ms).toBe(5000);
+    });
+  });
+});
