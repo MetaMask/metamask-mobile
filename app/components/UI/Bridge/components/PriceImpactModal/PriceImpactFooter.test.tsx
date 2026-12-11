@@ -4,8 +4,8 @@ import { PriceImpactFooter } from './PriceImpactFooter';
 import { PriceImpactModalType } from './constants';
 import { strings } from '../../../../../../locales/i18n';
 
-const onConfirm = jest.fn();
-const onCancel = jest.fn();
+const onClose = jest.fn();
+const onProceed = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -17,8 +17,8 @@ describe('PriceImpactFooter', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -30,8 +30,8 @@ describe('PriceImpactFooter', () => {
       const { queryByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -43,8 +43,8 @@ describe('PriceImpactFooter', () => {
       const { queryByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -52,20 +52,20 @@ describe('PriceImpactFooter', () => {
       expect(queryByText(strings('bridge.cancel'))).toBeNull();
     });
 
-    it('calls onConfirm when Got it is pressed', () => {
+    it('calls onClose when Got it is pressed', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
 
       fireEvent.press(getByText(strings('bridge.got_it')));
 
-      expect(onConfirm).toHaveBeenCalledTimes(1);
-      expect(onCancel).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onProceed).not.toHaveBeenCalled();
     });
 
     it('does not pass loading or disabled props to the Got it button', () => {
@@ -74,15 +74,15 @@ describe('PriceImpactFooter', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading
         />,
       );
 
       fireEvent.press(getByText(strings('bridge.got_it')));
 
-      expect(onConfirm).toHaveBeenCalledTimes(1);
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -91,8 +91,8 @@ describe('PriceImpactFooter', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -104,8 +104,8 @@ describe('PriceImpactFooter', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -117,8 +117,8 @@ describe('PriceImpactFooter', () => {
       const { queryByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -126,36 +126,36 @@ describe('PriceImpactFooter', () => {
       expect(queryByText(strings('bridge.got_it'))).toBeNull();
     });
 
-    it('calls onCancel when Proceed is pressed', () => {
+    it('calls onProceed when Proceed is pressed', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
 
       fireEvent.press(getByText(strings('bridge.proceed')));
 
-      expect(onCancel).toHaveBeenCalledTimes(1);
-      expect(onConfirm).not.toHaveBeenCalled();
+      expect(onProceed).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('calls onConfirm when Cancel is pressed', () => {
+    it('calls onClose when Cancel is pressed', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
-          onConfirm={onConfirm}
-          onCancel={onCancel}
+          onClose={onClose}
+          onProceed={onProceed}
           loading={false}
         />,
       );
 
       fireEvent.press(getByText(strings('bridge.cancel')));
 
-      expect(onConfirm).toHaveBeenCalledTimes(1);
-      expect(onCancel).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onProceed).not.toHaveBeenCalled();
     });
 
     describe('loading state', () => {
@@ -163,8 +163,8 @@ describe('PriceImpactFooter', () => {
         const { getAllByRole } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
+            onClose={onClose}
+            onProceed={onProceed}
             loading
           />,
         );
@@ -178,8 +178,8 @@ describe('PriceImpactFooter', () => {
         const { getAllByRole } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
+            onClose={onClose}
+            onProceed={onProceed}
             loading
           />,
         );
@@ -188,42 +188,42 @@ describe('PriceImpactFooter', () => {
         expect(cancelButton.props.accessibilityState?.disabled).toBe(true);
       });
 
-      it('does not fire onCancel when Proceed is pressed while loading', () => {
+      it('does not fire onProceed when Proceed is pressed while loading', () => {
         const { getByText } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
+            onClose={onClose}
+            onProceed={onProceed}
             loading
           />,
         );
 
         fireEvent.press(getByText(strings('bridge.proceed')));
 
-        expect(onCancel).not.toHaveBeenCalled();
+        expect(onProceed).not.toHaveBeenCalled();
       });
 
-      it('does not fire onConfirm when Cancel is pressed while loading', () => {
+      it('does not fire onClose when Cancel is pressed while loading', () => {
         const { getByText } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
+            onClose={onClose}
+            onProceed={onProceed}
             loading
           />,
         );
 
         fireEvent.press(getByText(strings('bridge.cancel')));
 
-        expect(onConfirm).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
       });
 
       it('does not mark buttons as disabled when not loading', () => {
         const { getAllByRole } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
+            onClose={onClose}
+            onProceed={onProceed}
             loading={false}
           />,
         );
@@ -236,21 +236,40 @@ describe('PriceImpactFooter', () => {
         expect(cancelButton.props.accessibilityState?.disabled).not.toBe(true);
       });
 
+      it('disables only the Proceed button when isProceedDisabled is set', () => {
+        const { getAllByRole, getByText } = render(
+          <PriceImpactFooter
+            type={PriceImpactModalType.Execution}
+            onClose={onClose}
+            onProceed={onProceed}
+            loading={false}
+            isProceedDisabled
+          />,
+        );
+
+        fireEvent.press(getByText(strings('bridge.proceed')));
+
+        const [proceedButton, cancelButton] = getAllByRole('button');
+        expect(proceedButton.props.accessibilityState?.disabled).toBe(true);
+        expect(cancelButton.props.accessibilityState?.disabled).not.toBe(true);
+        expect(onProceed).not.toHaveBeenCalled();
+      });
+
       it('sets busy accessibilityState on the Proceed button but not on the Cancel button', () => {
         const { getAllByRole } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
+            onClose={onClose}
+            onProceed={onProceed}
             loading
           />,
         );
 
         const [proceedButton, cancelButton] = getAllByRole('button');
 
-        // Proceed (onCancel) shows a loading spinner — accessibilityState.busy = true
+        // Proceed shows a loading spinner — accessibilityState.busy = true
         expect(proceedButton.props.accessibilityState?.busy).toBe(true);
-        // Cancel (onConfirm) is disabled but has no loading spinner
+        // Cancel is disabled but has no loading spinner
         expect(cancelButton.props.accessibilityState?.busy).not.toBe(true);
       });
     });
