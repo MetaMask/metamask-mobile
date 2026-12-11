@@ -20,7 +20,7 @@ describe('PackTile', () => {
 
   it('calls the buy handler when the price button is pressed', () => {
     const onBuyPress = jest.fn();
-    render(<PackTile pack={pack} onOpenBuy={onBuyPress} />);
+    render(<PackTile pack={pack} onBuyPress={onBuyPress} />);
 
     fireEvent.press(
       screen.getByRole('button', {
@@ -50,7 +50,7 @@ describe('PackTile', () => {
   });
 
   it('tells screen readers which pack the price opens', () => {
-    render(<PackTile pack={pack} onOpenBuy={jest.fn()} />);
+    render(<PackTile pack={pack} onBuyPress={jest.fn()} />);
 
     expect(
       screen.getByHintText(
