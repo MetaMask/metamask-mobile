@@ -12628,7 +12628,7 @@
   },
   "app/components/UI/SocialFeed/components/SocialFeedPostShell.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 7
+      "count": 5
     }
   },
   "app/components/UI/SocialFeed/components/SocialFeedPostSkeleton.test.tsx": {

@@ -38,6 +38,8 @@ import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderbo
 import { hasPendingSocialEntry } from '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance';
 import { useSocialTermsGate } from '../../../Views/SocialLeaderboard/terms/useSocialTermsGate';
 import { useSocialEntryOptions } from './SocialEntryOptionsBottomSheet';
+import SocialCopyCountInfoSheet from './SocialCopyCountInfoSheet';
+import ShareButtonSpinner from '../../../Views/SocialLeaderboard/components/ShareButtonSpinner';
 import SocialTraderIdentityRow from './SocialTraderIdentityRow';
 import { useFeedPostReaction } from '../hooks/useFeedPostReaction';
 import { useSocialPostCopyTrade } from '../hooks/useSocialPostCopyTrade';
@@ -131,6 +133,8 @@ interface SocialFeedPostFooterProps {
   /** Set when the post can be shared here. Shows Share beside the copies count. */
   onShare?: () => void;
   isSharing?: boolean;
+  /** Opens the sheet that explains the copy count. */
+  onCopyCountPress: () => void;
 }
 
 /** Reactions, Share and the copy count under a post. Renders nothing when all are absent. */
@@ -148,6 +152,7 @@ const SocialFeedPostFooter = ({
   emojiColor,
   onShare,
   isSharing = false,
+  onCopyCountPress,
 }: SocialFeedPostFooterProps) => {
   if (!canReact && copyCount === undefined && !onShare) {
     return null;
@@ -209,14 +214,19 @@ const SocialFeedPostFooter = ({
           alignItems={BoxAlignItems.Center}
           gap={3}
         >
-          {onShare ? (
+          {/* While the share prepares (preview card, link) and the OS sheet
+          is requested, the spinner stands in for the Share button. */}
+          {onShare && isSharing ? (
+            <ShareButtonSpinner
+              testID={`${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-${postId}`}
+            />
+          ) : onShare ? (
             <ButtonBase
               size={ButtonBaseSize.Sm}
               className="w-8 bg-transparent px-0"
               accessibilityLabel={strings(
                 'social_leaderboard.entry_options.share_post',
               )}
-              isDisabled={isSharing}
               onPress={onShare}
               testID={`${SocialFeedPostShellSelectorsIDs.SHARE}-${postId}`}
             >
@@ -227,33 +237,43 @@ const SocialFeedPostFooter = ({
               />
             </ButtonBase>
           ) : null}
-          {/* Inert on purpose: the count is context, not a way into a list
-          of who copied. Absent on social-api builds that predate it, where
-          it would otherwise read as a false zero. */}
+          {/* Tapping explains the count; it does not list who copied.
+          Absent on social-api builds that predate it, where it would
+          otherwise read as a false zero. */}
           {copyCount !== undefined ? (
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              gap={1}
+            <ButtonBase
+              size={ButtonBaseSize.Sm}
+              className="bg-transparent px-0"
+              accessibilityLabel={strings(
+                'social_leaderboard.feed.copies_info.accessibility_label',
+                { count: copyCount },
+              )}
+              onPress={onCopyCountPress}
               testID={`${SocialFeedPostShellSelectorsIDs.COPIES}-${postId}`}
             >
-              <Icon
-                name={IconName.SwapHorizontal}
-                size={IconSize.Sm}
-                color={IconColor.IconAlternative}
-              />
-              {/* Default face keeps the count's look; AnimatedNumericText defaults to Hero.
-              No container glide until Reanimated 4.6+ (TSA-1725): it could
-              leave the count drawn over the post's GIF. */}
-              <AnimatedNumericText
-                animated={getHardwareTier() !== 'LOW'}
-                animateContainerLayout={false}
-                color={TextColor.TextAlternative}
-                fontFamily={FontFamily.Default}
-                value={String(copyCount)}
-                variant={TextVariant.BodySm}
-              />
-            </Box>
+              <Box
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+                gap={1}
+              >
+                <Icon
+                  name={IconName.SwapHorizontal}
+                  size={IconSize.Sm}
+                  color={IconColor.IconAlternative}
+                />
+                {/* Default face keeps the count's look; AnimatedNumericText defaults to Hero.
+                No container glide until Reanimated 4.6+ (TSA-1725): it could
+                leave the count drawn over the post's GIF. */}
+                <AnimatedNumericText
+                  animated={getHardwareTier() !== 'LOW'}
+                  animateContainerLayout={false}
+                  color={TextColor.TextAlternative}
+                  fontFamily={FontFamily.Default}
+                  value={String(copyCount)}
+                  variant={TextVariant.BodySm}
+                />
+              </Box>
+            </ButtonBase>
           ) : null}
         </Box>
       ) : null}
@@ -284,6 +304,9 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   const postRef = useRef<View>(null);
   const windowOffsetY = useContext(SocialFeedWindowOffsetContext);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [copyCountInfoOpen, setCopyCountInfoOpen] = useState(false);
+  const openCopyCountInfo = useCallback(() => setCopyCountInfoOpen(true), []);
+  const closeCopyCountInfo = useCallback(() => setCopyCountInfoOpen(false), []);
   const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
     onBlocked: tracked.onActionBlocked,
   });
@@ -580,6 +603,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
               emojiColor={colors.icon.alternative}
               onShare={showInlineShare ? shareFromFooter : undefined}
               isSharing={isSharing}
+              onCopyCountPress={openCopyCountInfo}
             />
           ) : null}
         </Box>
@@ -594,6 +618,9 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
         />
       ) : null}
       {optionsSheet}
+      {copyCountInfoOpen ? (
+        <SocialCopyCountInfoSheet onClose={closeCopyCountInfo} />
+      ) : null}
       {geoBlockSheet}
       {burst?.x != null && burst.y != null ? (
         <ReactionEmojiBurst
