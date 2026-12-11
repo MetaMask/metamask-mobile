@@ -23,7 +23,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import EmojiAddIcon from '../../../../images/emoji-add.svg';
 import AnimatedNumericText from '../../../../component-library/components-temp/AnimatedNumericText/AnimatedNumericText';
@@ -51,6 +51,7 @@ import {
   takePendingReactionResume,
 } from '../reactionResume';
 import type { SocialV1FeedPost } from '../types';
+import PressablePositionCard from './PressablePositionCard';
 import ReactionChip, {
   REACTION_PILL_TW_CLASS,
   type EmojiWindowFrame,
@@ -577,8 +578,8 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
             its letters, so the space above the card reads near 12px. */}
         <Box className="mt-2 gap-3">
           {onPositionPress ? (
-            <Pressable
-              accessibilityRole="button"
+            <PressablePositionCard
+              postId={post.id}
               onPress={handlePositionPress}
               testID={`${SocialFeedPostShellSelectorsIDs.POSITION_PRESS}-${post.id}`}
             >
@@ -587,7 +588,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
                 onCopyTrade={copyTradeHandler}
                 showCopyTrade={showCopyTrade}
               />
-            </Pressable>
+            </PressablePositionCard>
           ) : (
             <PositionCardBody
               item={post.item}

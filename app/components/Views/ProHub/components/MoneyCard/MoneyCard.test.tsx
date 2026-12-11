@@ -14,6 +14,8 @@ jest.mock('@metamask/design-system-twrnc-preset', () => ({
 
 const CARD_ID = 'money-card';
 
+const DEFAULT_MESSAGE = <Text testID="default-message">Add funds</Text>;
+
 const renderCard = (
   props: Partial<React.ComponentProps<typeof MoneyCard>>,
   themeAppearance: AppThemeKey.light | AppThemeKey.dark = AppThemeKey.dark,
@@ -26,6 +28,7 @@ const renderCard = (
         balance="$948.86"
         statusLabel="+$2.81 earned"
         availableLabel="$16,384.34 available"
+        message={DEFAULT_MESSAGE}
         testID={CARD_ID}
         {...props}
       />
@@ -48,6 +51,31 @@ describe('MoneyCard', () => {
     const { queryByTestId } = renderCard({ availableLabel: undefined });
 
     expect(queryByTestId(`${CARD_ID}-available`)).toBeNull();
+  });
+
+  it('masks the balance and available amount in privacy mode', () => {
+    const { getByTestId } = renderCard({ privacyMode: true });
+
+    expect(getByTestId(`${CARD_ID}-used`)).not.toHaveTextContent('$948.86');
+    expect(getByTestId(`${CARD_ID}-available`)).not.toHaveTextContent(
+      '$16,384.34 available',
+    );
+    expect(getByTestId(`${CARD_ID}-trailing`)).not.toHaveTextContent(
+      '+$2.81 earned',
+    );
+  });
+
+  it('keeps the primary status label visible in privacy mode', () => {
+    const { getByTestId } = renderCard({
+      privacyMode: true,
+      statusLabel: 'Start earning',
+      statusTone: 'primary',
+      onStatusPress: jest.fn(),
+    });
+
+    expect(getByTestId(`${CARD_ID}-trailing`)).toHaveTextContent(
+      'Start earning',
+    );
   });
 
   it('renders the status label', () => {
@@ -101,10 +129,26 @@ describe('MoneyCard', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('omits the message when none is given', () => {
-    const { queryByTestId } = renderCard({});
+  it('omits the message, available line, divider, and chamfer when no message is given', () => {
+    const view = renderCard({ message: undefined });
+    const { getByTestId, queryByTestId } = view;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Path } = require('react-native-svg');
 
-    expect(queryByTestId('message')).toBeNull();
+    expect(queryByTestId('default-message')).toBeNull();
+    expect(queryByTestId(`${CARD_ID}-available`)).toBeNull();
+    // No engraved line paths before layout.
+    expect(view.UNSAFE_queryAllByType(Path)).toHaveLength(0);
+
+    fireEvent(getByTestId(CARD_ID), 'layout', {
+      nativeEvent: { layout: { width: 361, height: 100, x: 0, y: 0 } },
+    });
+
+    // 3 shadow paths + 1 knockout + 3 dark card paths (fill, sheen, gradient border); no engraved line.
+    const paths = view.UNSAFE_queryAllByType(Path);
+    expect(paths).toHaveLength(7);
+    // Rounded rectangle path has no diagonal L segment.
+    expect(paths[4].props.d).not.toContain('L');
   });
 
   it('draws the dark card background with sheen once the card has a size', () => {

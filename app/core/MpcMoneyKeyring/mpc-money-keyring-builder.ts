@@ -1,7 +1,5 @@
-import type {
-  KeyringBuilder,
-  KeyringV2Builder,
-} from '@metamask/keyring-controller';
+import type { KeyringV2Builder } from '@metamask/keyring-controller';
+import type { LegacyKeyringBuilder } from '../Engine/types';
 import {
   MpcMoneyKeyring as MpcMoneyKeyringV2,
   type MpcMoneyKeyringOptions,
@@ -73,8 +71,8 @@ export function buildMpcMoneyKeyringBuilder({
   getPrimaryMnemonic,
   getTwoFactorApproval,
   getTwoFactorToken,
-}: MpcMoneyKeyringBuilderOptions): KeyringBuilder {
-  const builder: KeyringBuilder = () => {
+}: MpcMoneyKeyringBuilderOptions): LegacyKeyringBuilder {
+  const builder: LegacyKeyringBuilder = () => {
     // Loaded lazily so builds without the MPC keyring never load the native
     // module.
     // eslint-disable-next-line @typescript-eslint/no-require-imports

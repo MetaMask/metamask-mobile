@@ -31,7 +31,9 @@ export function PackTile({
   ctaLink,
 }: Props) {
   const { formatCurrency } = useFormatters();
-  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD', {
+    maximumFractionDigits: 0,
+  });
 
   return (
     <View

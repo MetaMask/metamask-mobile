@@ -116,6 +116,12 @@ jest.mock('../../hooks/useRampsPaymentMethods', () => ({
   useRampsPaymentMethods: () => mockUseRampsPaymentMethods(),
 }));
 
+const mockTrackEvent = jest.fn();
+jest.mock('../../hooks/useAnalytics', () => ({
+  __esModule: true,
+  default: () => mockTrackEvent,
+}));
+
 // Logger is fire-and-forget; silence it here so failed-path assertions stay
 // readable.
 const mockLoggerError = jest.fn();
@@ -223,7 +229,7 @@ describe('HeadlessHost', () => {
     );
     mockUseRampAccountAddress.mockReturnValue('0xWALLET');
     mockUseRampsUserRegion.mockReturnValue({
-      userRegion: { country: { currency: 'EUR' } },
+      userRegion: { country: { currency: 'EUR' }, regionCode: 'fr' },
     });
     mockUseRampsPaymentMethods.mockReturnValue({
       paymentMethods: [
@@ -642,7 +648,7 @@ describe('HeadlessHost', () => {
 
     it('forwards a nativeFlowError param as onError(AUTH_FAILED, ...) and closes the session', () => {
       const quote = buildNativeQuote();
-      const session = seedSession(quote);
+      const session = seedSession(quote, { rampSurface: 'money_account' });
       const callbacks = session.callbacks;
       renderHost({
         headlessSessionId: session.id,
@@ -652,9 +658,121 @@ describe('HeadlessHost', () => {
         code: 'AUTH_FAILED',
         message: 'OTP rejected',
       });
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.objectContaining({
+          ramp_type: 'HEADLESS',
+          ramp_surface: 'money_account',
+          error_message: 'OTP rejected',
+          region: 'fr',
+        }),
+      );
       expect(callbacks.onClose).not.toHaveBeenCalled();
       expect(getSession(session.id)).toBeUndefined();
       expect(mockContinueWithQuote).not.toHaveBeenCalled();
+    });
+
+    it('forwards nativeFlowErrorCode and nativeFlowErrorDetails when provided (e.g. LIMIT_EXCEEDED after OTP)', () => {
+      const quote = buildNativeQuote();
+      const session = seedSession(quote, { rampSurface: 'money_account' });
+      const callbacks = session.callbacks;
+      renderHost({
+        headlessSessionId: session.id,
+        nativeFlowError: 'Daily limit exceeded',
+        nativeFlowErrorCode: 'LIMIT_EXCEEDED',
+        nativeFlowErrorDetails: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
+      expect(callbacks.onError).toHaveBeenCalledWith({
+        code: 'LIMIT_EXCEEDED',
+        message: 'Daily limit exceeded',
+        details: {
+          period: 'daily',
+          remaining: 50,
+          currency: 'USD',
+        },
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
+      );
+      expect(callbacks.onClose).not.toHaveBeenCalled();
+      expect(getSession(session.id)).toBeUndefined();
+    });
+
+    it('emits HEADLESS RAMPS_ORDER_FAILED once when continueWithQuote rejects with a non-limit error', async () => {
+      mockContinueWithQuote.mockRejectedValueOnce(
+        new Error('limits check 500'),
+      );
+      const quote = buildNativeQuote();
+      const session = seedSession(quote, { rampSurface: 'money_account' });
+
+      renderHost({ headlessSessionId: session.id });
+
+      await waitFor(() => {
+        expect(session.callbacks.onError).toHaveBeenCalledWith({
+          code: 'UNKNOWN',
+          message: 'limits check 500',
+        });
+      });
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.objectContaining({
+          ramp_type: 'HEADLESS',
+          ramp_surface: 'money_account',
+          amount_source: SAMPLE_AMOUNT,
+          payment_method_id: '/payments/debit-credit-card',
+          region: 'fr',
+          chain_id: 'eip155:59144',
+          currency_destination: SAMPLE_ASSET_ID,
+          currency_destination_symbol: 'mUSD',
+          currency_source: 'EUR',
+          error_message: 'limits check 500',
+        }),
+      );
+    });
+
+    it('does not emit RAMPS_ORDER_FAILED for LIMIT_EXCEEDED or user_dismissed', async () => {
+      const limitError = new Error('Daily limit exceeded');
+      limitError.name = 'LimitExceededError';
+      mockContinueWithQuote.mockRejectedValueOnce(limitError);
+      const limitSession = seedSession(buildNativeQuote());
+
+      renderHost({ headlessSessionId: limitSession.id });
+
+      await waitFor(() => {
+        expect(limitSession.callbacks.onError).toHaveBeenCalledWith({
+          code: 'LIMIT_EXCEEDED',
+          message: 'Daily limit exceeded',
+        });
+      });
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
+      );
+
+      mockContinueWithQuote.mockImplementation(
+        async () => new Promise(() => undefined),
+      );
+      const dismissedSession = seedSession(buildAggregatorQuote());
+      const { unmount } = renderHost({
+        headlessSessionId: dismissedSession.id,
+      });
+      unmount();
+
+      expect(dismissedSession.callbacks.onClose).toHaveBeenCalledWith({
+        reason: 'user_dismissed',
+      });
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
+      );
     });
 
     it('does not crash when the consumer onError callback throws', async () => {

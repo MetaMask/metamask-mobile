@@ -89,38 +89,15 @@ These tasks are prerequisites for other work and have the highest impact on main
 
 ### Task 4: Create PredictProvider (App-Level Event Subscriptions)
 
-**Status**: ⬜ Pending
+**Status**: ✅ Superseded for toasts by `ControllerEventToastBridge`
 
 - **Files**:
-  - `app/components/UI/Predict/context/PredictProvider/PredictProvider.tsx`
-  - `app/components/UI/Predict/context/PredictProvider/usePredictTransactionEvents.ts`
-  - `app/components/Nav/App/App.tsx` (mount provider)
-- **Effort**: L (4-6 hours)
-- **Description**: Create app-level provider to handle TransactionController event subscriptions globally, fixing the issue where toast hooks miss events when user navigates away from Predict tab.
-
-**Problem Being Solved**:
-
-Currently, toast hooks (`usePredictDepositToasts`, etc.) are mounted only in `PredictTabView`. When the user switches tabs, these hooks unmount and unsubscribe from events, causing missed transaction notifications.
-
-**Implementation**:
-
-1. Create `PredictProvider` with event subscription to `TransactionController:transactionStatusUpdated`
-2. Create event queue for Predict transaction events
-3. Create `usePredictTransactionEvents` hook to consume events
-4. Mount `PredictProvider` in `App.tsx` (after `ToastContextWrapper`)
-5. Refactor existing toast hooks to use `usePredictTransactionEvents`
-
-**Verification**:
-
-```bash
-# Verify provider mounted in App.tsx
-grep -n "PredictProvider" app/components/Nav/App/App.tsx
-
-# Run tests
-yarn jest app/components/UI/Predict/context/PredictProvider/
-```
-
-- **Commit**: `feat(predict): add PredictProvider for global event subscriptions`
+  - `app/components/Nav/App/ControllerEventToastBridge/ControllerEventToastBridge.tsx` (current global event bridge)
+  - `app/components/Nav/App/App.tsx` (mounts `ControllerEventToastBridge` and `ToasterOverlay`)
+  - `app/components/UI/Predict/hooks/usePredictToastRegistrations.tsx`
+  - `app/components/UI/PredictNext/notifications/usePredictOrderToastRegistrations.ts`
+  - `app/components/UI/PredictNext/notifications/usePredictDepositToastRegistrations.ts`
+- **Description**: Global controller event subscriptions for Predict toasts are now handled at the app level via `ControllerEventToastBridge` in `App.tsx`, which subscribes to `Engine.controllerMessenger` events and invokes the registered toast/analytics handlers regardless of the active tab. If non-toast Predict state later needs to persist across navigation, a dedicated `PredictProvider` can be introduced separately.
 
 ---
 
@@ -293,27 +270,18 @@ yarn lint:tsc
 
 ### Task 11: Consolidate Toast Hooks
 
-**Status**: ⬜ Pending
+**Status**: ✅ Completed (replaced by `ControllerEventToastBridge` registrations)
 
 - **Files**:
-  - `app/components/UI/Predict/hooks/usePredictToasts.tsx`
-  - `app/components/UI/Predict/hooks/usePredictDepositToasts.tsx`
-  - `app/components/UI/Predict/hooks/usePredictClaimToasts.tsx`
-  - `app/components/UI/Predict/hooks/usePredictWithdrawToasts.ts`
-- **Effort**: M (2-3 hours)
-- **Current State**: 4 separate hooks with duplicated logic
-- **Target State**: 1 unified hook with backward-compatible exports
-- **Actions**:
-  - [ ] Create `usePredictToast(type: 'deposit' | 'claim' | 'withdraw' | 'order')`
-  - [ ] Re-export old hooks as aliases for backward compatibility
+  - `app/components/UI/Predict/hooks/usePredictToastRegistrations.tsx`
+  - `app/components/UI/PredictNext/notifications/usePredictOrderToastRegistrations.ts`
+  - `app/components/UI/PredictNext/notifications/usePredictDepositToastRegistrations.ts`
+- **Current State**: The legacy tab-scoped toast hooks have been replaced by app-level `ToastRegistration[]` hooks wired into `ControllerEventToastBridge` in `App.tsx`.
 - **Verification**:
   ```bash
-  yarn jest app/components/UI/Predict/hooks/usePredictToasts
-  yarn jest app/components/UI/Predict/hooks/usePredictDepositToasts
-  yarn jest app/components/UI/Predict/hooks/usePredictClaimToasts
-  yarn jest app/components/UI/Predict/hooks/usePredictWithdrawToasts
+  yarn jest app/components/UI/Predict/hooks/usePredictToastRegistrations
+  yarn jest app/components/UI/PredictNext/notifications/
   ```
-- **Commit**: `refactor(predict): consolidate toast hooks into unified usePredictToast`
 
 ---
 
@@ -512,7 +480,7 @@ These tasks are not included in the current plan but could be addressed later:
 1. **Performance Profiling**: Deep performance analysis with React DevTools Profiler
 2. **Accessibility Audit**: Ensure all components meet a11y standards
 3. **Error Boundary Implementation**: Add error boundaries around key components
-4. **Storybook Stories**: Add Storybook stories for new components
+4. **Component View Tests**: Add component view tests (`*.view.test.tsx`) for new components
 
 ---
 

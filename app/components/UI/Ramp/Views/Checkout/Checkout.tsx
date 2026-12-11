@@ -246,13 +246,13 @@ const Checkout = ({
   } = params ?? {};
 
   // Resolve the provider's iframe background color for the current theme.
-  // Applied to both the MMDS BottomSheet (via twClassName) and the WebView
+  // Applied to both the MMDS BottomSheet (via className) and the WebView
   // (via styles.webview) so the native chrome matches the embedded checkout
   // seamlessly. Unknown providers fall back to the BottomSheet default surface.
   const isDark = themeAppearance === AppThemeKey.dark;
   const providerBg = getProviderWebviewColors(providerCode, isDark);
   const { styles } = useStyles(styleSheet, { providerBg });
-  const providerBgTwClassName = `bg-[${providerBg}]`;
+  const providerBgClassName = `bg-[${providerBg}]`;
 
   const effectiveOrderId = (orderIdParam ?? customOrderId)?.trim() || null;
 
@@ -983,7 +983,7 @@ const Checkout = ({
         isFullscreen
         isInteractable={!Device.isAndroid()}
         keyboardAvoidingViewEnabled={false}
-        className={providerBgTwClassName}
+        className={providerBgClassName}
       >
         {sharedHeader}
         <WebView

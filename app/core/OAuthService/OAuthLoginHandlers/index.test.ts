@@ -29,6 +29,7 @@ const mockExpoAuthSessionPromptAsync = jest.fn().mockResolvedValue({
   type: 'success',
   params: {
     code: 'googleCode',
+    state: JSON.stringify({ nonce: 'mock-nonce' }),
   },
 });
 const mockOpenAuthSessionAsync = jest.fn().mockResolvedValue({
@@ -126,7 +127,7 @@ jest.mock('expo-apple-authentication', () => ({
   },
 }));
 
-const mockRandomUUID = jest.fn();
+const mockRandomUUID = jest.fn().mockReturnValue('mock-nonce');
 jest.mock('react-native-quick-crypto', () => ({
   randomBytes: jest.fn().mockReturnValue(new Uint8Array(32)),
   createHash: jest.fn().mockReturnValue({
