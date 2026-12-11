@@ -605,6 +605,7 @@ const AccountsMenu = () => {
         <View style={tw.style('flex-1')} />
         <Box style={tw.style({ paddingBottom: safeAreaBottom + 8 })}>
           <ActionListItem
+            startAccessory={<Icon name={IconName.Setting} size={IconSize.Lg} />}
             label={strings('accounts_menu.settings')}
             labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressSettings}
@@ -612,6 +613,7 @@ const AccountsMenu = () => {
           />
 
           <ActionListItem
+            startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
             label={'Support'}
             labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressSupport}
@@ -619,6 +621,7 @@ const AccountsMenu = () => {
           />
 
           <ActionListItem
+            startAccessory={<Icon name={IconName.Lock} size={IconSize.Lg} />}
             label={strings('accounts_menu.log_out')}
             labelTextProps={{ color: TextColor.TextAlternative }}
             onPress={onPressLogOut}
