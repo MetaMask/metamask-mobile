@@ -5,7 +5,7 @@ export const PasswordChangeItemId = 'PW_BACKUP';
  * UAT environment is used for E2E tests with QA mock endpoints
  */
 export const AUTH_SERVICE_BASE_URL =
-  'https://auth-service.uat-api.cx.metamask.io';
+  'https://auth-service.uat-api.cx.metamask.com';
 
 /**
  * Auth Server endpoints for OAuth token operations

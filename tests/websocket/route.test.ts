@@ -157,9 +157,9 @@ describe('resolveWebSocketTarget', () => {
     });
 
     it('does not rewrite a URL matching the shouldBypassProxy predicate', () => {
-      const url = 'wss://auth-service.uat-api.cx.metamask.io/socket';
+      const url = 'wss://auth-service.uat-api.cx.metamask.com/socket';
       const shouldBypassProxy = (targetUrl: string) =>
-        targetUrl.includes('auth-service.uat-api.cx.metamask.io');
+        targetUrl.includes('auth-service.uat-api.cx.metamask.com');
 
       const result = resolveWebSocketTarget(
         url,

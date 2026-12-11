@@ -44,7 +44,7 @@ jest.mock('./AgenticCliApprovalService', () => {
       ...actual.AgenticCliApprovalService,
       buildWebViewUrl: jest.fn(
         () =>
-          'https://developer.metamask.io/agentic/approval?projectId=project-1&approvalId=approval-1&mimirSignature=signature-1',
+          'https://developer.metamask.com/agentic/approval?projectId=project-1&approvalId=approval-1&mimirSignature=signature-1',
       ),
     },
   };
@@ -429,7 +429,7 @@ describe('AgenticCliApproval', () => {
         nativeEvent: {
           description: 'The request timed out',
           statusCode: 0,
-          url: 'https://developer.metamask.io/agentic/approval',
+          url: 'https://developer.metamask.com/agentic/approval',
         },
       });
     });

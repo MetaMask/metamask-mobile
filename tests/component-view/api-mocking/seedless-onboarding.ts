@@ -20,9 +20,9 @@ import { installDefaultApiMocks } from './defaults';
 
 /** Auth server origins used across dev / UAT / prod OAuth config. */
 export const SEEDLESS_AUTH_SERVER_ORIGINS = [
-  'https://auth-service.dev-api.cx.metamask.io',
-  'https://auth-service.uat-api.cx.metamask.io',
-  'https://auth-service.api.cx.metamask.io',
+  'https://auth-service.dev-api.cx.metamask.com',
+  'https://auth-service.uat-api.cx.metamask.com',
+  'https://auth-service.api.cx.metamask.com',
 ] as const;
 
 const MARKETING_OPT_IN_PATH = '/api/v1/oauth/marketing_opt_in_status';

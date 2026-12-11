@@ -1013,7 +1013,7 @@ export class OAuthMockttpService {
 
     // Mock ID token payload (client_id prefers env OAuth client ids, same as QA proxy body)
     const idTokenPayload = {
-      iss: 'https://auth-service.uat-api.cx.metamask.io',
+      iss: 'https://auth-service.uat-api.cx.metamask.com',
       sub: `e2e-user-${email}`,
       aud: 'metamask-mobile-e2e',
       email,

@@ -43,7 +43,7 @@ MetaMask Mobile requires an Infura project ID to connect to blockchain networks.
 
 #### External Contributors
 
-1. Go to [https://developer.metamask.io](https://developer.metamask.io) and create an account
+1. Go to [https://developer.metamask.com](https://developer.metamask.com) and create an account
 2. Generate an API key
 3. Add API key to `MM_INFURA_PROJECT_ID` in `.js.env.example`
 4. Rename `.js.env.example` to `.js.env`
