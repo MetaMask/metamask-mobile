@@ -362,12 +362,29 @@ class PerpsOrderView {
     );
   }
 
+  /**
+   * Asserts the amount slider accessibility percent is greater than 0.
+   *
+   * After a label tap or keypad Done, Android can briefly still expose `0%`
+   * before the remounted slider commits the new accessibility value. Poll with
+   * fresh queries (same shape as `expectAmountUsd`) instead of a one-shot read.
+   */
   async expectAmountSliderNotAtZero(): Promise<void> {
-    await this.waitForAmountSlider();
-    const percent = await this.getAmountSliderPercent();
-    if (!(percent > 0)) {
-      throw new Error(`Amount slider is at ${percent}% after keypad Done`);
-    }
+    await Utilities.executeWithRetry(
+      async () => {
+        await this.waitForAmountSlider();
+        const percent = await this.getAmountSliderPercent();
+        if (!(percent > 0)) {
+          throw new Error(
+            `Amount slider is at ${percent}% (expected > 0 after size update)`,
+          );
+        }
+      },
+      {
+        description: 'Amount slider percent > 0 after size update',
+        timeout: 10_000,
+      },
+    );
   }
 
   // Leverage — nested screen reusing the leverage picker bottom sheet.

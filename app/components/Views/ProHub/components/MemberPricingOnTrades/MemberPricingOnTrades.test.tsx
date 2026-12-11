@@ -55,6 +55,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
   });
 
@@ -110,6 +111,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -123,6 +125,26 @@ describe('MemberPricingOnTrades', () => {
     expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
   });
 
+  it('renders skeletons instead of cached rows while benefits refresh', () => {
+    mockUseMoneyAccountPlusBenefits.mockReturnValue({
+      status: MoneyAccountPlusBenefitsStatus.Ready,
+      items: MOCK_TRADE_ALLOWANCES,
+      resetsOn: 'Sep 15',
+      retry: jest.fn(),
+      benefitsPaused: false,
+      isRefreshing: true,
+    });
+
+    const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
+
+    expect(
+      getByTestId(MemberPricingOnTradesTestIds.LOADING_SKELETON),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
+    ).not.toBeOnTheScreen();
+  });
+
   it('renders an error with retry when benefits cannot be loaded', () => {
     const retry = jest.fn();
     mockUseMoneyAccountPlusBenefits.mockReturnValue({
@@ -131,6 +153,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -154,6 +177,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -177,6 +201,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: true,
+      isRefreshing: false,
     });
 
     const { getByTestId } = renderMemberPricingOnTrades();
@@ -196,6 +221,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: true,
+      isRefreshing: false,
     });
 
     const { getByTestId } = renderMemberPricingOnTrades();
@@ -212,6 +238,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -232,6 +259,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -251,6 +279,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { queryByTestId } = renderMemberPricingOnTrades();

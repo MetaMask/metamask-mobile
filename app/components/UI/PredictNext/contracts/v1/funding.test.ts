@@ -243,6 +243,10 @@ const DEPOSIT_FIXTURES = [
 ] as const;
 
 describe('parsePredictDepositOperation', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it.each(DEPOSIT_FIXTURES)(
     'parses the %s fixture',
     (_name, fixture, status, nextKind) => {
@@ -267,15 +271,22 @@ describe('parsePredictDepositOperation', () => {
     });
   });
 
-  it('carries the API signature fields unchanged onto the transfer plan on all read paths', () => {
+  it('preserves signature bytes and lifecycle hints together on all read paths', () => {
     const signedFields = {
       venueDepositId: '01a1d11a-2101-76b2-9b0f-d477e21a75c9',
       signature: 'eyJhbGciOiJFUzI1NiJ9.ewogICJleHAiOiAxCn0.abc_123',
       signatureType: 'JWT',
     };
-    const input = { ...awaitingTransfer, ...signedFields };
+    const hints = {
+      actions: { cancellable: true, resumable: true },
+      serverTime: awaitingTransfer.createdAt,
+    };
+    jest.spyOn(Date, 'now').mockReturnValue(12345);
+    const input = { ...awaitingTransfer, ...signedFields, ...hints };
     const expected = {
       ...awaitingTransfer,
+      ...hints,
+      receivedAt: 12345,
       next: { ...awaitingTransfer.next, ...signedFields },
     };
 
@@ -326,7 +337,7 @@ describe('parsePredictDepositOperation', () => {
   it.each([
     ['without cents', '25'],
     ['with one decimal', '25.5'],
-    ['with three decimals', '25.500'],
+    ['with seven decimals', '25.5000001'],
     ['negative', '-25.50'],
     ['zero-prefixed', '025.50'],
     ['in exponent notation', '2.55e1'],
@@ -342,6 +353,40 @@ describe('parsePredictDepositOperation', () => {
     const input = { ...clone(cancelled), amount: 25.5 };
 
     expect(() => parsePredictDepositOperation(input)).toThrow(INVALID_RESPONSE);
+  });
+
+  it('keeps an unknown wait reason distinct from a legacy response and anchors server time on receipt', () => {
+    jest.spyOn(Date, 'now').mockReturnValueOnce(12345);
+    const serverTime = transferReported.createdAt;
+    const actions = { cancellable: true, resumable: false };
+
+    expect(
+      parsePredictDepositOperation({
+        ...transferReported,
+        actions,
+        serverTime,
+        next: { kind: 'wait', reason: 'future_reason' },
+      }),
+    ).toMatchObject({
+      next: { reason: 'future_reason' },
+      actions,
+      serverTime,
+      receivedAt: 12345,
+    });
+    expect(parsePredictDepositOperation(transferReported).next).toEqual({
+      kind: 'wait',
+    });
+  });
+
+  it.each([
+    { actions: { cancellable: true } },
+    { actions: { cancellable: 'true', resumable: true } },
+    { serverTime: 'invalid' },
+    { next: { kind: 'wait', reason: null } },
+  ])('rejects malformed lifecycle hints: %j', (hints) => {
+    expect(() =>
+      parsePredictDepositOperation({ ...transferReported, ...hints }),
+    ).toThrow(INVALID_RESPONSE);
   });
 
   it('rejects a malformed amount inside the Funding Plan', () => {

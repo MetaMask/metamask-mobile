@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { Pressable } from 'react-native';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import {
   AvatarToken,
   Box,
