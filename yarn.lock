@@ -2078,20 +2078,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@consensys/on-ramp-sdk@npm:2.1.12":
-  version: 2.1.12
-  resolution: "@consensys/on-ramp-sdk@npm:2.1.12"
-  dependencies:
-    async: "npm:^3.2.3"
-    axios: "npm:^1.8.3"
-    axios-retry: "npm:^3.1.2"
-    crypto-js: "npm:^4.2.0"
-    reflect-metadata: "npm:^0.1.13"
-    uuid: "npm:^9.0.0"
-  checksum: 10/59c70f0cbec62a55e3de01422026600913b07c075f592f212cbd8e5fc11b9555d1da385a7f12704403e5d1bc21d0f3b0730b6ca37f0440a51c05d18ac5b1e7a9
-  languageName: node
-  linkType: hard
-
 "@contentful/content-source-maps@npm:^0.11.8":
   version: 0.11.16
   resolution: "@contentful/content-source-maps@npm:0.11.16"
@@ -10972,6 +10958,19 @@ __metadata:
     "@metamask/transaction-controller": "npm:^74.0.0"
     "@metamask/utils": "npm:^12.0.1"
   checksum: 10/670732f873c204b1d54bca5e20e34d0fc86d4e98bd192a3bd94fe79c0519c1d5d9753c9705827fc792876d0c3dc52d37a4807fe7d9fd915f9b4cab6348f0ae8a
+  languageName: node
+  linkType: hard
+
+"@metamask/money-mvmt-sdk@npm:^1.1.2":
+  version: 1.1.2
+  resolution: "@metamask/money-mvmt-sdk@npm:1.1.2"
+  dependencies:
+    async: "npm:^3.2.3"
+    axios: "npm:^1.8.3"
+    axios-retry: "npm:^3.1.2"
+    reflect-metadata: "npm:^0.1.13"
+    uuid: "npm:^11.1.1"
+  checksum: 10/c5f2251b7c9b0f0b36b1015d7609552d69abf08a24a1fc4eb39ebb5703a18a98d328b330718e1d2503094c1c96282768d40837c3cbd186c80ad45acce2fc2d92
   languageName: node
   linkType: hard
 
@@ -37593,7 +37592,6 @@ __metadata:
     "@babel/register": "npm:^7.24.6"
     "@babel/runtime": "npm:^7.25.0"
     "@braze/react-native-sdk": "npm:23.0.0"
-    "@consensys/on-ramp-sdk": "npm:2.1.12"
     "@craftzdog/react-native-buffer": "npm:^6.1.2"
     "@eslint/eslintrc": "npm:^3"
     "@eslint/js": "npm:^9.39.5"
@@ -37713,6 +37711,7 @@ __metadata:
     "@metamask/money-account-lifecycle-controller": "npm:^1.1.0"
     "@metamask/money-account-upgrade-controller": "npm:^7.0.0"
     "@metamask/money-account-utils": "npm:^2.2.1"
+    "@metamask/money-mvmt-sdk": "npm:^1.1.2"
     "@metamask/mpc-react-native": "npm:^0.3.0"
     "@metamask/multichain-account-service": "npm:^14.1.0"
     "@metamask/multichain-api-client": "npm:^0.11.0"

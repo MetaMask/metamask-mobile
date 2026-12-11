@@ -7,9 +7,9 @@ import {
   Provider,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
+  QuoteTags,
+} from '@metamask/money-mvmt-sdk';
 import { RampType } from '../../types';
-import { QuoteTags } from '@consensys/on-ramp-sdk/dist/API';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { selectIpfsGateway } from '../../../../../../selectors/preferencesController';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
