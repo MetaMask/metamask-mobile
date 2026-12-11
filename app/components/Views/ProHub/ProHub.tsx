@@ -125,9 +125,7 @@ const ProHub = () => {
     useProHubTotalEarnings();
   const { ratePercentFormatted, rate, vaultRateQuery } =
     useMoneyPremiumVaultRate();
-  const positions = vaultRateQuery.isError
-    ? undefined
-    : vaultRateQuery.data?.positions;
+  const positions = vaultRateQuery.data?.positions;
   const moneyBalanceApy = ratePercentFormatted ?? '—';
   // The balance is undefined while it loads and when the fetch fails. That is
   // not a zero balance, so show the last known balance, or a placeholder.
