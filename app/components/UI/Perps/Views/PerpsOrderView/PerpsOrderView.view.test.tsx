@@ -143,6 +143,29 @@ const emitEthPrice = (
   });
 };
 
+// The view clears the pending trade config and fires the TP/SL follow-up only
+// after the CUF confirm race settles. Deliver the fill on the next macrotask so
+// the race resolves from the positions stream instead of its 1s wall-clock
+// timeout, which a loaded CV shard can stretch past the assertion budget.
+const deliverFilledLongOnPlaceOrder = (stream: {
+  emitPositions: (positions: Position[] | null) => void;
+}): void => {
+  const filledLong = createLongPositionForViews({
+    size: '0.048',
+    marginUsed: '30',
+    positionValue: '120',
+    leverage: { value: 4, type: 'isolated' },
+  });
+  (Engine.context.PerpsController.placeOrder as jest.Mock).mockImplementation(
+    async () => {
+      setTimeout(() => {
+        stream.emitPositions([filledLong]);
+      }, 0);
+      return { success: true, orderId: 'component-view-order' };
+    },
+  );
+};
+
 const waitForDeferredOrderData = async (): Promise<void> => {
   await act(async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -249,21 +272,7 @@ describe('PerpsOrderView', () => {
       },
       extraRoutes: [marketDetailsRoute],
     });
-    // The view clears the pending trade config only after the CUF confirm race
-    // settles. Deliver the fill on the next macrotask so the race resolves from
-    // the positions stream instead of its 1s wall-clock timeout.
-    const filledLong = createLongPositionForViews({
-      size: '0.048',
-      marginUsed: '30',
-      positionValue: '120',
-      leverage: { value: 4, type: 'isolated' },
-    });
-    placeOrder.mockImplementation(async () => {
-      setTimeout(() => {
-        stream.emitPositions([filledLong]);
-      }, 0);
-      return { success: true, orderId: 'component-view-order' };
-    });
+    deliverFilledLongOnPlaceOrder(stream);
 
     expect(
       await screen.findByTestId(PerpsOrderHeaderSelectorsIDs.HEADER),
@@ -563,6 +572,7 @@ describe('PerpsOrderView', () => {
         },
         extraRoutes: [marketDetailsRoute],
       });
+      deliverFilledLongOnPlaceOrder(stream);
       await waitForDeferredOrderData();
       emitEthPrice(stream);
       await waitForEnabledPlaceOrderButton(
@@ -608,8 +618,7 @@ describe('PerpsOrderView', () => {
     },
   );
 
-  // Flaky test causing merge queue failures: https://github.com/MetaMask/metamask-mobile/actions/runs/46720318933/job/142905481636
-  it.skip('shows translated TP/SL copy for a missing error after submitting a market order', async () => {
+  it('shows translated TP/SL copy for a missing error after submitting a market order', async () => {
     const placeOrder = Engine.context.PerpsController.placeOrder as jest.Mock;
     const updatePositionTPSL = Engine.context.PerpsController
       .updatePositionTPSL as jest.Mock;
@@ -652,6 +661,7 @@ describe('PerpsOrderView', () => {
       },
       extraRoutes: [marketDetailsRoute],
     });
+    deliverFilledLongOnPlaceOrder(stream);
     await waitForDeferredOrderData();
     emitEthPrice(stream);
     await waitForEnabledPlaceOrderButton(
