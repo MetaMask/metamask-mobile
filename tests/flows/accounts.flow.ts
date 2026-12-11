@@ -1,4 +1,7 @@
 import ImportSrpView from '../page-objects/importSrp/ImportSrpView';
+import AddWalletView from '../page-objects/Onboarding/AddWalletView';
+import ManualBackupStep1View from '../page-objects/Onboarding/ManualBackupStep1View';
+import ManualBackupStep2View from '../page-objects/Onboarding/ManualBackupStep2View';
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import AddAccountBottomSheet from '../page-objects/wallet/AddAccountBottomSheet';
 import ImportAccountView from '../page-objects/importAccount/ImportAccountView';
@@ -251,4 +254,24 @@ export const startExportForKeyring = async (keyringId: string) => {
   await SettingsView.tapSecurityAndPrivacy();
   await SecurityAndPrivacyView.tapRevealSecretRecoveryPhraseButton();
   await SRPListItemComponent.tapListItem(keyringId);
+};
+
+/**
+ * Creates a new wallet (post-onboarding SRP) from the Account List and
+ * completes the 2-step manual Secret Recovery Phrase backup flow.
+ */
+export const createNewWalletAndBackupSrp = async (): Promise<void> => {
+  await AccountListBottomSheet.openAddWalletSheet();
+  await AddWalletView.expectScreenVisible();
+  await AddWalletView.tapCreateWallet();
+
+  await ManualBackupStep1View.expectScreenVisible();
+  await ManualBackupStep1View.tapRevealPhrase();
+  const seedWords = await ManualBackupStep1View.readSeedPhraseWords();
+  await ManualBackupStep1View.tapContinue();
+
+  await ManualBackupStep2View.expectScreenVisible();
+  await ManualBackupStep2View.completeMissingWords(seedWords);
+
+  await waitForWalletHomePlaywright();
 };
