@@ -45,6 +45,9 @@ outputs:
       Path to a 0600 file of `export KEY=value` lines, one per key in the signer secret.
       Source it only in the step that signs; the values are never written to GITHUB_ENV.
     value: ${{ steps.fetch.outputs.env-file }}
+  ios-provisioning-profile-uuid:
+    description: UUID of the provisioning profile installed on iOS; empty on Android.
+    value: ${{ steps.ios.outputs.profile-uuid }}
 
 runs:
   using: 'composite'
@@ -157,6 +160,7 @@ runs:
         fi
 
     - name: Configure iOS Signing Certificates
+      id: ios
       if: inputs.platform == 'ios'
       shell: bash
       env:
@@ -190,7 +194,12 @@ runs:
 
         mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
         cp "$PROFILE_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/
-        echo "✅ Installed provisioning profile"
+        PROFILE_PLIST="$RUNNER_TEMP/build_pp.plist"
+        security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
+        PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")
+        PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")
+        echo "profile-uuid=$PROFILE_UUID" >> "$GITHUB_OUTPUT"
+        echo "✅ Installed provisioning profile '$PROFILE_NAME' ($PROFILE_UUID)"
 
         # Add keychain to search list (codesign searches this; default-keychain alone is insufficient)
         security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"' | xargs)

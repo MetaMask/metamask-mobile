@@ -5,7 +5,7 @@
     <key>provisioningProfiles</key>
     <dict>
       <key>io.metamask.MetaMask-Internal</key>
-      <string>Bitrise AppStore io.metamask.MetaMask-Internal</string>
+      <string>appstore-metamask-internal</string>
     </dict>
     <key>uploadSymbols</key>
     <true/>

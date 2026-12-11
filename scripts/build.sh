@@ -382,6 +382,16 @@ generateIosBinary() {
 			echo "Overriding signing: using development certificate and profile for Release archive"
 		fi
 
+		# CI passes the UUID of the profile it installed, so the profile can be renamed
+		# in the Apple Developer portal without editing the Xcode project.
+		if [ "$scheme" = "MetaMask-Internal" ] && [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
+			archiveOverrides=("PROVISIONING_PROFILE_SPECIFIER=$IOS_PROVISIONING_PROFILE_UUID")
+			exportOptionsPlist="$(mktemp -d)/IosExportOptionsMetaMaskInternalRelease.plist"
+			cp MetaMask/IosExportOptionsMetaMaskInternalRelease.plist "$exportOptionsPlist"
+			/usr/libexec/PlistBuddy -c "Set :provisioningProfiles:io.metamask.MetaMask-Internal $IOS_PROVISIONING_PROFILE_UUID" "$exportOptionsPlist"
+			echo "Overriding signing: using provisioning profile $IOS_PROVISIONING_PROFILE_UUID"
+		fi
+
 		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}"
 		echo "Generating ipa for $scheme"
 		xcodebuild -exportArchive -archivePath build/$scheme.xcarchive -exportPath build/output -exportOptionsPlist $exportOptionsPlist

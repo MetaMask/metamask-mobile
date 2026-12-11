@@ -659,6 +659,8 @@ jobs:
           CMAKE_VERSION: '3.22.1'
           # Signer secret from configure-signing; empty when the build has no signing.
           SIGNING_ENV_FILE: ${{ steps.signing.outputs.env-file }}
+          # build.sh signs MetaMask-Internal with this profile instead of the one named in the Xcode project.
+          IOS_PROVISIONING_PROFILE_UUID: ${{ steps.signing.outputs.ios-provisioning-profile-uuid }}
           # App secrets are mapped on this step only, so no other step can read them. The
           # same list is in eas-update-platform.yml, build-rc-repack.yml and
           # build-android-upload-to-testmu.yml; keep them in sync.
