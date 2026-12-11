@@ -2,7 +2,11 @@ import React, { useCallback, useMemo } from 'react';
 import { TextColor } from '@metamask/design-system-react-native';
 import type { CampaignLeaderboardDto } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import { strings } from '../../../../../../locales/i18n';
-import { formatCompactUsd, formatPercentChange } from '../../utils/formatUtils';
+import {
+  formatCompactUsd,
+  formatNumber,
+  formatPercentChange,
+} from '../../utils/formatUtils';
 import CampaignEndedStats from './CampaignEndedStats';
 
 interface OndoCampaignEndedStatsProps {
@@ -70,7 +74,7 @@ const OndoCampaignEndedStats: React.FC<OndoCampaignEndedStatsProps> = ({
     <CampaignEndedStats
       totalParticipants={{
         label: strings('rewards.campaign_ended_stats.total_participants'),
-        value: stats ? stats.totalParticipants.toLocaleString() : '-',
+        value: stats ? formatNumber(stats.totalParticipants) : '-',
         isLoading: isStatsLoading,
       }}
       totalVolume={{
@@ -95,7 +99,7 @@ const OndoCampaignEndedStats: React.FC<OndoCampaignEndedStatsProps> = ({
       }}
       totalWinners={{
         label: strings('rewards.campaign_ended_stats.total_winners'),
-        value: stats ? String(stats.totalWinners) : '-',
+        value: stats ? formatNumber(stats.totalWinners) : '-',
         isLoading: isStatsLoading,
       }}
       hasError={hasError}

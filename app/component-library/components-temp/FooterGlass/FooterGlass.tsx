@@ -31,13 +31,6 @@ export interface FooterGlassProps {
    */
   className?: string;
   /**
-   * Tailwind classes merged onto the footer container.
-   *
-   * @deprecated Use `className` instead. Both are merged and `className` wins
-   * on conflicts.
-   */
-  twClassName?: string;
-  /**
    * Test ID for the footer container.
    */
   testID?: string;
@@ -52,7 +45,6 @@ const FooterGlass = ({
   secondaryButtonProps,
   tertiaryButtonProps,
   className,
-  twClassName,
   testID,
 }: FooterGlassProps) => {
   const tw = useTailwind();
@@ -78,7 +70,7 @@ const FooterGlass = ({
     <Box
       flexDirection={BoxFlexDirection.Column}
       gap={4}
-      className={['px-4', twClassName, className].filter(Boolean).join(' ')}
+      className={['px-4', className].filter(Boolean).join(' ')}
       testID={testID}
     >
       {primaryButtonProps &&

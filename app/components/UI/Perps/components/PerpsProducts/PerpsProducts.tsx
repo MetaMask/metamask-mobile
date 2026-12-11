@@ -148,7 +148,7 @@ const PerpsProducts: React.FC<PerpsProductsProps> = ({
         Skeleton={SectionPillsSkeleton}
         rowCount={PRODUCTS_ROW_COUNT}
         maxPills={categoriesWithLabels.length}
-        wrapperTwClassName="bg-transparent"
+        wrapperClassName="bg-transparent"
         listTestId={`${TEST_ID}-list`}
       />
     </Box>

@@ -122,10 +122,7 @@ const REMOTE_FEATURE_FLAG_STATE_WITH_SUBSCRIPTION_FEE_WAIVER = {
   ...DEFAULT_REMOTE_FEATURE_FLAG_STATE,
   remoteFeatureFlags: {
     ...DEFAULT_REMOTE_FEATURE_FLAG_STATE.remoteFeatureFlags,
-    predictSubscriptionFeeWaiverEnabled: {
-      enabled: true,
-      minimumVersion: '0.0.0',
-    },
+    predictSubscriptionFeeWaiverEnabled: true,
   },
 };
 

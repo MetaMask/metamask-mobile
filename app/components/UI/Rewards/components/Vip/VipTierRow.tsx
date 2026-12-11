@@ -24,7 +24,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { formatCompactValue, formatNumber } from '../../utils/formatUtils';
+import { formatCompactValue, formatPercent } from '../../utils/formatUtils';
 import type {
   VipLocalizedTextDto,
   VipTierDto,
@@ -152,11 +152,10 @@ const VipTierRow: React.FC<VipTierRowProps> = ({
   const iconColor = current ? undefined : IconColor.IconAlternative;
   const revenueSharePercentage =
     tier.revenueShareBps !== undefined
-      ? formatNumber(tier.revenueShareBps / 100, 2)
+      ? formatPercent(tier.revenueShareBps / 10000)
       : tier.revenueShareBps;
-  const referralPointsPercentage = formatNumber(
-    tier.referralCarryoverBps / 100,
-    2,
+  const referralPointsPercentage = formatPercent(
+    tier.referralCarryoverBps / 10000,
   );
 
   useEffect(() => {
@@ -232,7 +231,7 @@ const VipTierRow: React.FC<VipTierRowProps> = ({
           <Box className="gap-2 px-4 pb-5">
             <VipTierDetailRow
               label={localizedText.revenueShareTitle}
-              value={`${revenueSharePercentage}%`}
+              value={revenueSharePercentage}
               testID={VIP_TIER_ROW_TEST_IDS.REVENUE_SHARE_FEE}
             />
             <VipTierDetailRow
@@ -251,7 +250,7 @@ const VipTierRow: React.FC<VipTierRowProps> = ({
             />
             <VipTierDetailRow
               label={localizedText.referralPointsTitle}
-              value={`${referralPointsPercentage}%`}
+              value={referralPointsPercentage}
               testID={VIP_TIER_ROW_TEST_IDS.REFERRAL_POINTS}
             />
             {tier.maintainPointsRequirement != null &&

@@ -36,7 +36,8 @@ interface UseSocialScreenViewedOptions {
    * Sent on the view and on every interaction bound to it. Pass a memoized
    * object so the bound tracker stays stable.
    */
-  properties?: SocialScreenContextProperties;
+  properties?: SocialScreenContextProperties &
+    Pick<SocialScreenViewedProperties, 'post_id' | 'has_position'>;
   isActive?: boolean;
   /** Blur clears the latch. Manage Profile keeps one view for the visit. */
   resetWhenInactive?: boolean;

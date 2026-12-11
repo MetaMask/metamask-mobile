@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMoneyTokenListCta } from '../../../../UI/Money/hooks/useMoneyTokenListCta';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../../../UI/Money/utils/moneyPolling';
 import { SCREEN_NAMES } from '../../../../UI/Money/constants/moneyEvents';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -603,7 +604,10 @@ describe('TokensSection', () => {
       <TokensSection sectionIndex={0} totalSectionsLoaded={1} />,
     );
 
-    expect(useMoneyTokenListCta).toHaveBeenCalledWith(SCREEN_NAMES.WALLET_HOME);
+    expect(useMoneyTokenListCta).toHaveBeenCalledWith(
+      SCREEN_NAMES.WALLET_HOME,
+      MONEY_VAULT_POLL_DEADLINE,
+    );
   });
 
   it('limits displayed tokens to MAX_TOKENS_DISPLAYED (5)', () => {

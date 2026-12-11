@@ -6,7 +6,7 @@ jest.mock('../../locales/i18n', () => ({
   __esModule: true,
   default: {
     locale: 'en-US',
-    translations: { de: {}, en: {}, es: {}, fr: {} },
+    translations: { de: {}, en: {}, es: {}, fr: {}, pt: {} },
   },
 }));
 
@@ -101,6 +101,30 @@ describe('formatFiat', () => {
       expect(result).not.toContain('US$');
       expect(result).toBe('$1,000');
     });
+  });
+
+  describe('USD symbol placement', () => {
+    it.each([
+      ['de-DE', 13.82, 'USD', '$13,82'],
+      ['fr-FR', 13.82, 'USD', '$13,82'],
+      ['de-DE', 1234567.89, 'USD', '$1.234.567,89'],
+      ['de-DE', -13.82, 'USD', '-$13,82'],
+      ['de-DE', 0, 'USD', '$0'],
+      ['de-DE', 0.004, 'USD', '<$0,01'],
+      ['de-DE', 13.82, 'EUR', '13,82\u00a0€'],
+      ['pt-BR', 10.35, 'USD', '$10,35'],
+      ['pt-BR', -1.26, 'USD', '-$1,26'],
+      ['pt-BR', 13.82, 'EUR', '€\u00a013,82'],
+      ['en-US', 13.82, 'USD', '$13.82'],
+      ['en-US', -13.82, 'USD', '-$13.82'],
+    ] as const)(
+      'formats %s amount %s in %s as %s',
+      (locale, amount, currency, expected) => {
+        I18n.locale = locale;
+
+        expect(formatFiat(new BigNumber(amount), currency)).toBe(expected);
+      },
+    );
   });
 
   describe('shared formatter parity', () => {

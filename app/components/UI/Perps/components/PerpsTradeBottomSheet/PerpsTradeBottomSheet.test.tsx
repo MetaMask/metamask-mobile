@@ -248,11 +248,35 @@ describe('PerpsTradeBottomSheet', () => {
     );
     fireEvent.press(screen.getByTestId('open-leverage'));
 
-    expect(
-      StyleSheet.flatten(
-        screen.getByTestId(PerpsTradeSheetSelectorsIDs.CONTENT).props.style,
-      ),
-    ).toMatchObject({ height: expect.any(Number) });
+    const style = StyleSheet.flatten(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.CONTENT).props.style,
+    );
+    expect(style).toMatchObject({ height: expect.any(Number) });
+    expect(style).not.toHaveProperty('flexShrink');
+  });
+
+  it('lets the Trade screen shrink inside the dialog when its content overflows', () => {
+    render(
+      <PerpsTradeBottomSheet<PerpsTradeSheetScreen>
+        onClose={jest.fn()}
+        {...tradeSheetConfig}
+        screens={{
+          trade: <TradeTestScreen />,
+          ...emptyNestedScreens,
+        }}
+      />,
+    );
+
+    act(() => openCallback?.());
+
+    // The dialog clips overflow at its maxHeight; a shrinkable Trade screen
+    // hands that constraint to its own scroll area instead of losing the
+    // bottom of its content.
+    const style = StyleSheet.flatten(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.CONTENT).props.style,
+    );
+    expect(style).toMatchObject({ flexShrink: 1 });
+    expect(style).not.toHaveProperty('height');
   });
 
   it('lets content-sized nested screens grow to their own height', () => {

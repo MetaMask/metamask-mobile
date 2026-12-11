@@ -97,6 +97,7 @@ export const SocialEvent = {
     HOME_TOP_TRADERS: 'home_top_traders',
     TRADER_PREVIEW_SHEET: 'trader_preview_sheet',
     POST_OPTIONS_SHEET: 'post_options_sheet',
+    POST_VIEWED: 'social_post',
     TRADER_POSITION: 'trader_position',
     SHARE_POSITION_SHEET: 'share_position_sheet',
     POST_TRADE_SHARE_SHEET: 'post_trade_share_sheet',
@@ -120,6 +121,8 @@ export const SocialEvent = {
     NUX: 'nux',
     NOTIFICATION: 'notification',
     DEEP_LINK: 'deep_link',
+    FEED: 'feed',
+    FEED_OVERFLOW_MENU: 'feed_overflow_menu',
     HOME_CAROUSEL: 'home_carousel',
     TRENDING_CAROUSEL: 'trending_carousel',
     PROFILES_TO_FOLLOW: 'profiles_to_follow',
@@ -157,6 +160,7 @@ export const SocialEvent = {
   },
   ShareDestination: {
     EXTERNAL: 'external',
+    COPY_LINK: 'copy_link',
     METAMASK_POST: 'metamask_post',
   },
   Outcome: {
@@ -185,10 +189,7 @@ export const SocialEvent = {
     MY_PROFILE_AVATAR: 'my_profile_avatar',
     TRADER_PREVIEW_JOIN: 'trader_preview_join',
     MODERATION: 'moderation',
-    /**
-     * Reserved. No deeplink opens profile onboarding directly today: shared
-     * links open the trader preview, which sends `trader_preview_join`.
-     */
+    /** A shared post link opened profile onboarding before showing the post. */
     DEEPLINK: 'deeplink',
     /**
      * Reserved. The Social tab gate was removed in #40539, so tab entry no
@@ -299,6 +300,10 @@ export type SocialFilterValue =
   | EventValue<'ProfileAsset'>;
 export type SocialReactionType = EventValue<'Reaction'>;
 export type SocialEventSource = EventValue<'Source'>;
+export type SocialPostViewSource = Extract<
+  SocialEventSource,
+  'deep_link' | 'feed' | 'notification'
+>;
 export type SocialShareDestination = EventValue<'ShareDestination'>;
 export type SocialDirection = EventValue<'Direction'>;
 export type SocialPositionStatus = EventValue<'PositionStatus'>;
@@ -374,6 +379,8 @@ export interface SocialCopyTradeAnalyticsProperties
 export interface SocialScreenViewedProperties
   extends SocialPositionAnalyticsProperties {
   screen_name: SocialScreenName;
+  post_id?: string;
+  has_position?: boolean;
   tab_name?: SocialTabName;
   source?: SocialEventSource;
   outcome?: Extract<EventValue<'Outcome'>, 'content' | 'empty' | 'error'>;

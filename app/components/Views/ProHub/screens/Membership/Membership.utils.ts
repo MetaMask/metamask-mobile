@@ -2,6 +2,7 @@ import {
   PAYMENT_TYPES,
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
+  SUBSCRIPTION_STATUSES,
   type Currency,
   type Subscription,
 } from '@metamask/subscription-controller';
@@ -13,15 +14,44 @@ import {
   isMembershipPeriodEnded,
   isPeriodEndCancellationPending,
 } from '../../ProHub.utils';
-import {
-  MEMBERSHIP_UNAVAILABLE_VALUE,
-  MEMBERSHIP_VALUE_DEFAULT,
-} from './Membership.constants';
+import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
+
+/**
+ * True for a plan that is overdue, paused, or unpaid while its period end is
+ * still ahead. Such a plan will not renew on `currentPeriodEnd`, so the
+ * date is the last day of access, not a charge day.
+ *
+ * @param subscription - Money Account Plus subscription, when one exists.
+ * @param now - Clock used to compare `currentPeriodEnd`.
+ * @returns Whether the plan stops at a future period end without renewing.
+ */
+const isNonRenewingPeriodAhead = (
+  subscription: Subscription | undefined,
+  now: Date,
+): boolean => {
+  const status = subscription?.status;
+  const isNonRenewingStatus =
+    status === SUBSCRIPTION_STATUSES.pastDue ||
+    status === SUBSCRIPTION_STATUSES.paused ||
+    status === SUBSCRIPTION_STATUSES.unpaid;
+  const periodEnd = subscription?.currentPeriodEnd;
+  if (!isNonRenewingStatus || !periodEnd) {
+    return false;
+  }
+
+  const parsedPeriodEnd = new Date(periodEnd);
+  if (Number.isNaN(parsedPeriodEnd.getTime())) {
+    return false;
+  }
+
+  return parsedPeriodEnd.getTime() > now.getTime();
+};
 
 /**
  * Locale key for the date row. A period that has already ended says
  * "Ended on", even if it was never cancelled. A cancel that is still
- * scheduled says "Ends on". Otherwise the row says "Renews on".
+ * scheduled, or an overdue, paused, or unpaid plan with a future period end,
+ * says "Ends on". Otherwise the row says "Renews on".
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -34,7 +64,10 @@ export const getRenewalRowLabelKey = (
   if (isMembershipPeriodEnded(subscription, now)) {
     return 'pro_hub.membership.ended_on';
   }
-  if (isPeriodEndCancellationPending(subscription, now)) {
+  if (
+    isPeriodEndCancellationPending(subscription, now) ||
+    isNonRenewingPeriodAhead(subscription, now)
+  ) {
     return 'pro_hub.membership.ends_on';
   }
   return 'pro_hub.membership.renews_on';
@@ -50,7 +83,6 @@ export interface MembershipPricing {
 
 export interface MembershipDetails {
   plan: string;
-  membershipValue: string;
   total: string;
   totalOriginal?: string;
   savingsNote?: string;
@@ -73,8 +105,7 @@ export interface MembershipDetails {
  */
 const formatRenewalDate = (subscription: Subscription, now: Date): string => {
   const isEndOfAccessRow =
-    isMembershipPeriodEnded(subscription, now) ||
-    isPeriodEndCancellationPending(subscription, now);
+    getRenewalRowLabelKey(subscription, now) !== 'pro_hub.membership.renews_on';
 
   return (
     formatSubscriptionPeriodEnd(subscription.currentPeriodEnd, {
@@ -165,7 +196,6 @@ export const getMembershipDetails = (
   if (subscription === undefined) {
     return {
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,
@@ -197,7 +227,6 @@ export const getMembershipDetails = (
 
   return {
     plan: intervalLabel,
-    membershipValue: MEMBERSHIP_VALUE_DEFAULT,
     total,
     payingWith: formatPaymentMethod(subscription),
     renewsOn: formatRenewalDate(subscription, now),

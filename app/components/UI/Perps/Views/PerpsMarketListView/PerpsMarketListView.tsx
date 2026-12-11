@@ -177,8 +177,12 @@ const PerpsMarketListView = ({
     hardwareTier,
     networkTier,
   );
-  const showSingleVenueBadges =
-    (exchangeFilterState?.selectedProviderIds.length ?? 0) > 1;
+  // Venue badge only when a single provider is selected; none for "all".
+  const venueBadgeProviderId =
+    exchangeFilterState?.isVisible &&
+    exchangeFilterState.selectedProviderIds.length === 1
+      ? exchangeFilterState.selectedProviderIds[0]
+      : undefined;
 
   const { searchQuery, setSearchQuery } = searchState;
 
@@ -999,7 +1003,7 @@ const PerpsMarketListView = ({
           onMarketPress={handleMarketPress}
           sortBy={sortBy}
           showBadge={false}
-          showSingleVenueBadges={showSingleVenueBadges}
+          venueBadgeProviderId={venueBadgeProviderId}
           enableLivePrices={enableRowLivePrices}
           filterKey={marketTypeFilter}
           // Reset scroll to the top (revealing the rail) on category change and
