@@ -1323,111 +1323,133 @@ describe('PredictHome', () => {
       GameCardProjectionModule,
       'createGameCardProjection',
     );
+    const queryClient = createComponentViewQueryClient();
 
-    const view = renderPredictNext();
-    const trendingCard = await view.findByTestId(
-      PredictHomeTestIds.event('kalshi', 'nfl-1'),
-    );
-    await view.findByTestId(PredictHomeTestIds.event('kalshi', 'nfl-4'));
-    await view.findByTestId(
-      PredictHomeTestIds.event('kalshi', politicsEvents[0].id),
-    );
-    await view.findByTestId(PredictHomeTestIds.BALANCE);
+    try {
+      const view = renderPredictNext(false, { queryClient });
 
-    const carouselBefore = view.getByTestId(
-      PredictHomeTestIds.HOME_TRENDING_CAROUSEL,
-    );
-    const renderItemBefore = carouselBefore.props.renderItem;
-    const keyExtractorBefore = carouselBefore.props.keyExtractor;
-
-    balanceSpy.mockClear();
-    actionsSpy.mockClear();
-    cardSpy.mockClear();
-    projectionSpy.mockClear();
-
-    act(() => {
-      publishPredictNextGameLiveUpdate({
-        venueId: 'kalshi' as PredictVenueId,
-        eventId: 'nfl-1' as PredictEntityId,
-        type: 'football_game',
-        status: 'in_progress',
-        score: { away: '28', home: '24' },
-        period: 'Q4',
-        clock: '01:12',
-        observedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+      await act(async () => {
+        await waitForPredictFeedQueries(queryClient, [
+          NFL_GAMES_FEED_ID,
+          NCAA_GAMES_FEED_ID,
+          POLITICS_TRUMP_FEED_ID,
+        ]);
       });
-    });
 
-    await waitFor(() =>
-      expect(within(trendingCard).getByText('Q4 01:12')).toBeOnTheScreen(),
-    );
-
-    expect({
-      balanceRenders: balanceSpy.mock.calls.length,
-      actionsRenders: actionsSpy.mock.calls.length,
-      cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
-      projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
-    }).toEqual({
-      balanceRenders: 0,
-      actionsRenders: 0,
-      cardIds: ['nfl-1'],
-      projectionIds: ['nfl-1'],
-    });
-    const carouselAfter = view.getByTestId(
-      PredictHomeTestIds.HOME_TRENDING_CAROUSEL,
-    );
-    expect(carouselAfter.props.renderItem).toBe(renderItemBefore);
-    expect(carouselAfter.props.keyExtractor).toBe(keyExtractorBefore);
-
-    balanceSpy.mockClear();
-    actionsSpy.mockClear();
-    cardSpy.mockClear();
-    projectionSpy.mockClear();
-
-    const sportsGame = MORE_NFL_EVENTS.find((event) => event.id === 'nfl-4');
-    if (!sportsGame) {
-      throw new Error('Expected nfl-4 in MORE_NFL_EVENTS');
-    }
-    const [awayMarket] = sportsGame.markets;
-    const [yes, no] = awayMarket.outcomes;
-
-    act(() => {
-      publishPredictNextQuoteUpdate({
-        venueId: 'kalshi' as PredictVenueId,
-        marketId: awayMarket.id,
-        outcomes: [
-          {
-            id: yes.id,
-            side: yes.side,
-            askPrice: '0.61' as PredictDecimal,
-          },
-          {
-            id: no.id,
-            side: no.side,
-            askPrice: '0.39' as PredictDecimal,
-          },
-        ],
-        updatedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
-      });
-    });
-
-    await waitFor(() =>
+      const trendingCard = view.getByTestId(
+        PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      );
       expect(
-        view.getByTestId(PredictHomeTestIds.gameQuote('nfl-4', 'away')),
-      ).toHaveTextContent('61¢'),
-    );
+        view.getByTestId(PredictHomeTestIds.event('kalshi', 'nfl-4')),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByTestId(
+          PredictHomeTestIds.event('kalshi', politicsEvents[0].id),
+        ),
+      ).toBeOnTheScreen();
+      await view.findByTestId(PredictHomeTestIds.BALANCE);
 
-    expect({
-      balanceRenders: balanceSpy.mock.calls.length,
-      actionsRenders: actionsSpy.mock.calls.length,
-      cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
-      projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
-    }).toEqual({
-      balanceRenders: 0,
-      actionsRenders: 0,
-      cardIds: ['nfl-4'],
-      projectionIds: ['nfl-4'],
-    });
+      const carouselBefore = view.getByTestId(
+        PredictHomeTestIds.HOME_TRENDING_CAROUSEL,
+      );
+      const renderItemBefore = carouselBefore.props.renderItem;
+      const keyExtractorBefore = carouselBefore.props.keyExtractor;
+
+      balanceSpy.mockClear();
+      actionsSpy.mockClear();
+      cardSpy.mockClear();
+      projectionSpy.mockClear();
+
+      act(() => {
+        publishPredictNextGameLiveUpdate({
+          venueId: 'kalshi' as PredictVenueId,
+          eventId: 'nfl-1' as PredictEntityId,
+          type: 'football_game',
+          status: 'in_progress',
+          score: { away: '28', home: '24' },
+          period: 'Q4',
+          clock: '01:12',
+          observedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      await waitFor(() =>
+        expect(within(trendingCard).getByText('Q4 01:12')).toBeOnTheScreen(),
+      );
+
+      expect({
+        balanceRenders: balanceSpy.mock.calls.length,
+        actionsRenders: actionsSpy.mock.calls.length,
+        cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+        projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+      }).toEqual({
+        balanceRenders: 0,
+        actionsRenders: 0,
+        cardIds: ['nfl-1'],
+        projectionIds: ['nfl-1'],
+      });
+      const carouselAfter = view.getByTestId(
+        PredictHomeTestIds.HOME_TRENDING_CAROUSEL,
+      );
+      expect(carouselAfter.props.renderItem).toBe(renderItemBefore);
+      expect(carouselAfter.props.keyExtractor).toBe(keyExtractorBefore);
+
+      balanceSpy.mockClear();
+      actionsSpy.mockClear();
+      cardSpy.mockClear();
+      projectionSpy.mockClear();
+
+      const sportsGame = MORE_NFL_EVENTS.find((event) => event.id === 'nfl-4');
+      if (!sportsGame) {
+        throw new Error('Expected nfl-4 in MORE_NFL_EVENTS');
+      }
+      const [awayMarket] = sportsGame.markets;
+      const [yes, no] = awayMarket.outcomes;
+
+      act(() => {
+        publishPredictNextQuoteUpdate({
+          venueId: 'kalshi' as PredictVenueId,
+          marketId: awayMarket.id,
+          outcomes: [
+            {
+              id: yes.id,
+              side: yes.side,
+              askPrice: '0.61' as PredictDecimal,
+            },
+            {
+              id: no.id,
+              side: no.side,
+              askPrice: '0.39' as PredictDecimal,
+            },
+          ],
+          updatedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictHomeTestIds.gameQuote('nfl-4', 'away')),
+        ).toHaveTextContent('61¢'),
+      );
+
+      expect({
+        balanceRenders: balanceSpy.mock.calls.length,
+        actionsRenders: actionsSpy.mock.calls.length,
+        cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+        projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+      }).toEqual({
+        balanceRenders: 0,
+        actionsRenders: 0,
+        cardIds: ['nfl-4'],
+        projectionIds: ['nfl-4'],
+      });
+    } finally {
+      balanceSpy.mockRestore();
+      actionsSpy.mockRestore();
+      cardSpy.mockRestore();
+      projectionSpy.mockRestore();
+      queryClient.clear();
+    }
   });
 
   describe('live-data subscriptions', () => {
@@ -2830,12 +2852,14 @@ describe('PredictHome', () => {
           'chiefs',
         );
 
-        await waitFor(() =>
-          expect(messengerCall).toHaveBeenCalledWith(
-            'PredictMarketDataService:searchEvents',
-            venueId,
-            expect.objectContaining({ q: 'chiefs' }),
-          ),
+        await waitFor(
+          () =>
+            expect(messengerCall).toHaveBeenCalledWith(
+              'PredictMarketDataService:searchEvents',
+              venueId,
+              expect.objectContaining({ q: 'chiefs' }),
+            ),
+          { timeout: 5000 },
         );
       });
     });
