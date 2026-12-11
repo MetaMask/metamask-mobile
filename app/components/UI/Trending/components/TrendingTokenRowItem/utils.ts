@@ -142,7 +142,8 @@ export function formatUsdInCurrency(
         currencyCode,
         ROW_COMPACT_OPTIONS,
       )
-    : formatCompactCurrency(usdValue, 'USD', ROW_COMPACT_OPTIONS);
+    : // Intended: a row reads `€13B cap • $22M vol` until currency rates load.
+      formatCompactCurrency(usdValue, 'USD', ROW_COMPACT_OPTIONS);
 }
 
 /**
