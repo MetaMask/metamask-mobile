@@ -105,14 +105,13 @@ describe('useKalshiActivationStatus', () => {
       expect(result.current.status).toBe(settled);
     },
   );
-  it('resolves refresh with the status it read', async () => {
+  it('resolves refresh with an approved status', async () => {
     const client = {
       activate: jest.fn(),
       getStatus: jest
         .fn()
         .mockResolvedValueOnce({ state: 'kyc_review' })
-        .mockResolvedValueOnce({ state: 'approved' })
-        .mockRejectedValueOnce(new Error('down')),
+        .mockResolvedValueOnce({ state: 'approved' }),
     };
     const { result } = renderHook(() =>
       useKalshiActivationStatus({ client, enabled: true }),
@@ -122,6 +121,20 @@ describe('useKalshiActivationStatus', () => {
     await act(async () => {
       await expect(result.current.refresh()).resolves.toBe('approved');
     });
+  });
+  it('resolves refresh with an error when the read fails', async () => {
+    const client = {
+      activate: jest.fn(),
+      getStatus: jest
+        .fn()
+        .mockResolvedValueOnce({ state: 'kyc_review' })
+        .mockRejectedValueOnce(new Error('down')),
+    };
+    const { result } = renderHook(() =>
+      useKalshiActivationStatus({ client, enabled: true }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('other'));
+
     await act(async () => {
       await expect(result.current.refresh()).resolves.toBe('error');
     });
@@ -401,17 +414,25 @@ describe('useKalshiActivationStatus', () => {
       expect(result.current.source).toBe('focus');
     });
 
-    it('stops on no connection and starts again when it returns', async () => {
+    it('stops while there is no connection', async () => {
       const getStatus = jest.fn().mockResolvedValue({ state: 'kyc_review' });
       const { rerender } = renderPolling(getStatus);
       await flush();
 
       rerender({ networkTier: 'NONE' });
       await advance(60_000);
+
       expect(getStatus).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts again when the connection returns', async () => {
+      const getStatus = jest.fn().mockResolvedValue({ state: 'kyc_review' });
+      const { rerender } = renderPolling(getStatus, { networkTier: 'NONE' });
+      await flush();
 
       rerender({ networkTier: null });
       await advance(5_000);
+
       expect(getStatus).toHaveBeenCalledTimes(2);
     });
 
@@ -440,39 +461,67 @@ describe('useKalshiActivationStatus', () => {
       expect(getStatus).toHaveBeenCalledTimes(2);
     });
 
-    it('stops after consecutive failed reads, even after foregrounding', async () => {
+    const failUntilStopped = async (getStatus: jest.Mock): Promise<void> => {
+      renderPolling(getStatus);
+      await flush();
+      for (let i = 0; i < MAX_ACTIVATION_POLL_FAILURES + 3; i++) {
+        await advance(5_000);
+      }
+    };
+
+    it('stops after consecutive failed reads', async () => {
       const getStatus = jest
         .fn()
         .mockResolvedValueOnce({ state: 'kyc_review' })
         .mockRejectedValue(new Error('down'));
-      renderPolling(getStatus);
-      await flush();
 
-      for (let i = 0; i < MAX_ACTIVATION_POLL_FAILURES + 3; i++) {
-        await advance(5_000);
-      }
+      await failUntilStopped(getStatus);
 
       expect(getStatus).toHaveBeenCalledTimes(1 + MAX_ACTIVATION_POLL_FAILURES);
+    });
+
+    it('stays stopped after failed reads when the app is foregrounded', async () => {
+      const getStatus = jest
+        .fn()
+        .mockResolvedValueOnce({ state: 'kyc_review' })
+        .mockRejectedValue(new Error('down'));
+      await failUntilStopped(getStatus);
 
       changeAppState('background');
       changeAppState('active');
       await advance(60_000);
+
       expect(getStatus).toHaveBeenCalledTimes(1 + MAX_ACTIVATION_POLL_FAILURES);
     });
 
-    it('enforces the visit budget through an outage and resets it on refocus', async () => {
-      const getStatus = jest.fn().mockResolvedValue({ state: 'kyc_review' });
-      const { rerender } = renderPolling(getStatus, {
-        networkTier: 'SLOW_CELLULAR',
-      });
+    /** Polls on slow cellular, loses the connection for most of the visit
+     * budget, then reconnects: two reads in total use up the budget. */
+    const spendBudgetThroughOutage = async (
+      getStatus: jest.Mock,
+    ): Promise<
+      RenderHookResult<ReturnType<typeof useKalshiActivationStatus>, PollProps>
+    > => {
+      const view = renderPolling(getStatus, { networkTier: 'SLOW_CELLULAR' });
       await flush();
-
       await advance(10_000);
-      rerender({ networkTier: 'NONE' });
+      view.rerender({ networkTier: 'NONE' });
       await advance(MAX_ACTIVATION_POLL_DURATION_MS - 15_000);
-      rerender({ networkTier: 'SLOW_CELLULAR' });
+      view.rerender({ networkTier: 'SLOW_CELLULAR' });
       await advance(10_000);
+      return view;
+    };
+
+    it('enforces the visit budget through an outage', async () => {
+      const getStatus = jest.fn().mockResolvedValue({ state: 'kyc_review' });
+
+      await spendBudgetThroughOutage(getStatus);
+
       expect(getStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it('resets the visit budget on refocus', async () => {
+      const getStatus = jest.fn().mockResolvedValue({ state: 'kyc_review' });
+      const { rerender } = await spendBudgetThroughOutage(getStatus);
 
       mockIsFocused = false;
       rerender({ networkTier: 'SLOW_CELLULAR' });
@@ -480,6 +529,7 @@ describe('useKalshiActivationStatus', () => {
       rerender({ networkTier: 'SLOW_CELLULAR' });
       await flush();
       await advance(10_000);
+
       expect(getStatus).toHaveBeenCalledTimes(4);
     });
   });

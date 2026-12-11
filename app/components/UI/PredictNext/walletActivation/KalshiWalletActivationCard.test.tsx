@@ -149,10 +149,9 @@ describe('KalshiWalletActivationCard', () => {
       expect(mockSheet).not.toHaveBeenCalled();
     });
 
-    it('does not open setup on a later focus after the poll showed the card', () => {
+    const renderPollApprovalThenFocus = () => {
       mockSource = 'poll';
       const view = renderCard();
-
       mockSource = 'focus';
       view.rerender(
         <KalshiWalletActivationCard
@@ -160,9 +159,20 @@ describe('KalshiWalletActivationCard', () => {
           setupGuard={openGuard}
         />,
       );
+      return view;
+    };
+
+    it('does not open setup on a later focus after the poll showed the card', () => {
+      renderPollApprovalThenFocus();
 
       expect(mockSheet).not.toHaveBeenCalled();
+    });
+
+    it('opens setup from the card after the poll showed it', () => {
+      const view = renderPollApprovalThenFocus();
+
       fireEvent.press(view.getByText('Set up'));
+
       expect(mockSheet).toHaveBeenCalledTimes(1);
     });
   });
