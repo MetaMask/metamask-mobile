@@ -388,7 +388,7 @@ const Benefits = ({
           testID={BenefitsTestIds.CTA_BUTTON}
           isFullWidth
         >
-          {getSplashCtaLabel(selectedPlanTrialDays)}
+          {getSplashCtaLabel(sheetTrialDays)}
         </Button>
       </Box>
 
