@@ -19,7 +19,10 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import {
+  formatPerpsOrderBookPrice,
   getPerpsDisplaySymbol,
+  getPerpsOrderBookPriceFormat,
+  type PerpsOrderBookPriceFormat,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { AnimationDuration } from '@metamask/design-tokens';
@@ -67,11 +70,9 @@ import {
   calculateAggregationParams,
   calculateGroupingOptions,
   formatColumnValue,
-  formatOrderBookPrice,
   formatSpreadPercent,
   getDepthRatio,
   getDepthWidth,
-  getOrderBookPriceFormat,
   getOrderBookPriceValue,
   getProOrderBookCadence,
   groupOrderBook,
@@ -81,7 +82,6 @@ import {
   selectDefaultGrouping,
   type OrderBookListCurrency,
   type OrderBookListMetric,
-  type OrderBookPriceFormat,
 } from '../../../utils/orderBookGrouping';
 import {
   getPerpsOrderBookSizeOnClickPreference,
@@ -150,7 +150,7 @@ interface OrderBookRowProps {
   depthMax: number;
   depthBarColor: string;
   szDecimals?: number;
-  priceFormat: OrderBookPriceFormat | null;
+  priceFormat: PerpsOrderBookPriceFormat | null;
   onSelectPrice?: (price: string, size: string) => void;
   /** Side the order-book column is pinned to; mirrors the row when 'left'. */
   layout: PerpsProOrderBookPosition;
@@ -196,7 +196,7 @@ const OrderBookRow = ({
     return () => animation.stop();
   }, [animateDepth, depthWidth, depthScale]);
 
-  const priceLabel = formatOrderBookPrice(level.price, priceFormat);
+  const priceLabel = formatPerpsOrderBookPrice(level.price, priceFormat);
 
   const priceCell = (
     <Text
@@ -607,10 +607,14 @@ const PerpsProOrderBookPanel = ({
   }, [currentGrouping, midPriceValue]);
 
   // One shared price format for the whole ladder, derived from the grouping
-  // step — see `getOrderBookPriceFormat` for why per-row magnitude formatting
-  // is not usable here.
+  // step — see Core's `getPerpsOrderBookPriceFormat` for why per-row magnitude
+  // formatting is not usable here.
   const computedPriceFormat = useMemo(
-    () => getOrderBookPriceFormat(currentGrouping, midPriceValue, szDecimals),
+    () =>
+      getPerpsOrderBookPriceFormat(currentGrouping, {
+        midPrice: midPriceValue,
+        szDecimals,
+      }),
     [currentGrouping, midPriceValue, szDecimals],
   );
   // Ladder rows compare props by identity. The mid price moves on most ticks
@@ -619,7 +623,7 @@ const PerpsProOrderBookPanel = ({
   const priceDivisor = computedPriceFormat?.divisor;
   const priceSuffix = computedPriceFormat?.suffix;
   const priceDecimals = computedPriceFormat?.decimals;
-  const priceFormat = useMemo<OrderBookPriceFormat | null>(
+  const priceFormat = useMemo<PerpsOrderBookPriceFormat | null>(
     () =>
       priceDivisor === undefined ||
       priceSuffix === undefined ||

@@ -130,7 +130,18 @@ export const usePerpsMarketStats = (
       ) {
         return;
       }
-      if (update && matchesMarket(update)) {
+      if (update === undefined) {
+        // The channel cleared its data, as on a reconnect to this same market.
+        // Drop the figures it delivered until the next fresh tick, which must
+        // resolve the market again even when its stats are unchanged.
+        hasResolvedSubscription = false;
+        lastMarketData = undefined;
+        setMarketData({});
+        setMarketDataContextKey(undefined);
+        setMarketDataSymbol(undefined);
+        return;
+      }
+      if (matchesMarket(update)) {
         // Price ticks arrive many times per second; mark this subscription
         // as resolved once instead of scheduling the same state on each tick.
         if (!hasResolvedSubscription) {
