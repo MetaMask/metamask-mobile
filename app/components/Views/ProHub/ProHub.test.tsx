@@ -623,7 +623,7 @@ describe('ProHub', () => {
 
         // 4.1% APY: break-even is $1,511. Balance is $948.86.
         expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-          'Your membership could pay for itself if you add +$562.14 to your Money account',
+          'Your membership could pay for itself if you add +$562.14 to MetaMask Money',
         );
       });
 
@@ -696,7 +696,7 @@ describe('ProHub', () => {
       });
     });
 
-    it('hides the money message while the balance loads', () => {
+    it('hides the money message and available balance while the balance loads', () => {
       mockUseMoneyAccountBalance.mockReturnValue({
         totalFiatFormatted: undefined,
         tokenTotal: undefined,
@@ -705,6 +705,9 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+      expect(
+        queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+      ).toBeNull();
     });
 
     it('shows a placeholder, not $0.00, while the balance loads', () => {

@@ -13,7 +13,7 @@ export type MfaRecoveryStatus = 'Enabled' | 'NotEnabled';
 
 export type MfaRecoverySetupResult = 'already_enabled' | 'enabled';
 
-export interface CubistIdentifierChangeResult {
+export interface EscrowIdentifierChangeResult {
   identifierType: string;
   change: 'added' | 'removed';
   epoch: number;

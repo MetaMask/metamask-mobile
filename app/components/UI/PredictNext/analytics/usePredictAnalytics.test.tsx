@@ -34,7 +34,7 @@ const STATE = {
   engine: {
     backgroundState: {
       VendorOnboardingController: {
-        vendors: { kalshi: { step: 'sumsub', status: 'pending' } },
+        vendors: { kalshi: { step: { id: 'sumsub' }, status: 'pending' } },
       },
     },
   },

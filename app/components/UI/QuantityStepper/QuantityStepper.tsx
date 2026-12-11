@@ -33,6 +33,7 @@ export function QuantityStepper({
       <ButtonIcon
         accessibilityLabel="Decrease quantity"
         iconName={IconName.Minus}
+        hitSlop={8}
         isDisabled={value <= min}
         onPress={() => onChange(Math.max(min, value - 1))}
       />
@@ -58,6 +59,7 @@ export function QuantityStepper({
       <ButtonIcon
         accessibilityLabel="Increase quantity"
         iconName={IconName.Add}
+        hitSlop={8}
         isDisabled={value >= max}
         onPress={() => onChange(Math.min(max, value + 1))}
       />

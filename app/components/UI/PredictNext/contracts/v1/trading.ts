@@ -131,6 +131,8 @@ const buyReceiptSchema = object({
   filledContracts: nullable(amount),
   requestedMaxSpend: amount,
   actualSpend: nullable(amount),
+  actualDebit: optional(amount),
+  chargedFee: optional(amount),
   // Full resolution value of the filled contracts; each binary contract
   // pays one settlement unit. Present only for non-zero fills.
   payoutExposure: nullable(amount),
@@ -167,6 +169,8 @@ const SELL_ONLY_PREVIEW_FIELDS = [
 const BUY_ONLY_RECEIPT_FIELDS = [
   'requestedMaxSpend',
   'actualSpend',
+  'actualDebit',
+  'chargedFee',
   'payoutExposure',
 ] as const;
 const SELL_ONLY_RECEIPT_FIELDS = ['actualProceeds', 'netProceeds'] as const;

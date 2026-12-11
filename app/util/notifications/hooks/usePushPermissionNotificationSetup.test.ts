@@ -53,8 +53,6 @@ jest.mock('../../Logger', () => ({
 describe('usePushPermissionNotificationSetup', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Tests mutate Engine readiness flags; restore them so a failure or
-    // reordering cannot leak state into later cases.
     Engine.context.KeyringController.state.isUnlocked = true;
     Engine.context.AuthenticationController.state.isSignedIn = true;
     Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
@@ -86,7 +84,10 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(enableNotifications).not.toHaveBeenCalled();
 
     act(() => {
-      result.current.enableNotificationsInBackground(nativePermissionEnabled);
+      result.current.enableNotificationsInBackground(
+        nativePermissionEnabled,
+        true,
+      );
     });
 
     await waitFor(() => {
@@ -109,30 +110,52 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
   });
 
-  it('passes marketing options when initializing notification preferences from the prompt', async () => {
-    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+  it.each([
+    { label: 'accepted', marketingConsent: true },
+    { label: 'declined', marketingConsent: false },
+  ])(
+    'initializes notification preferences from the prompt with marketing $label',
+    async ({ marketingConsent }) => {
+      const { result } = renderHook(() => usePushPermissionNotificationSetup());
 
-    act(() => {
-      result.current.enableNotificationsInBackground(true);
-    });
-
-    await waitFor(() => {
-      expect(enableNotifications).toHaveBeenCalledWith({
-        hasMarketingConsent: true,
-        productAnnouncementEnabled: true,
-        registerPushNotifications: true,
+      await act(async () => {
+        await result.current.enableNotificationsInBackground(
+          true,
+          marketingConsent,
+        );
       });
-    });
-    expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
-    expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
-  });
 
-  it('updates existing marketing preferences when enabling notifications from the prompt', async () => {
+      await waitFor(() => {
+        expect(enableNotifications).toHaveBeenCalledWith({
+          hasMarketingConsent: marketingConsent,
+          productAnnouncementEnabled: marketingConsent,
+          registerPushNotifications: true,
+        });
+      });
+      expect(setMarketingNotificationPreferencesEnabled).not.toHaveBeenCalled();
+      expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    {
+      label: 'enables marketing preferences when marketing is accepted',
+      marketingConsent: true,
+    },
+    {
+      label:
+        'leaves marketing preferences unchanged when marketing is declined',
+      marketingConsent: false,
+    },
+  ])('with existing preferences, $label', async ({ marketingConsent }) => {
     jest.mocked(hasNotificationPreferences).mockResolvedValue(true);
     const { result } = renderHook(() => usePushPermissionNotificationSetup());
 
-    act(() => {
-      result.current.enableNotificationsInBackground(true);
+    await act(async () => {
+      await result.current.enableNotificationsInBackground(
+        true,
+        marketingConsent,
+      );
     });
 
     await waitFor(() => {
@@ -140,11 +163,14 @@ describe('usePushPermissionNotificationSetup', () => {
         registerPushNotifications: true,
       });
     });
-    await waitFor(() =>
+    expect(setMarketingNotificationPreferencesEnabled).toHaveBeenCalledTimes(
+      marketingConsent ? 1 : 0,
+    );
+    if (marketingConsent) {
       expect(setMarketingNotificationPreferencesEnabled).toHaveBeenCalledWith(
         true,
-      ),
-    );
+      );
+    }
     expect(updateNotificationSubscriptionExpiration).toHaveBeenCalledTimes(1);
   });
 
@@ -160,7 +186,10 @@ describe('usePushPermissionNotificationSetup', () => {
     expect(nativePermissionEnabled).toBe(false);
 
     act(() => {
-      result.current.enableNotificationsInBackground(nativePermissionEnabled);
+      result.current.enableNotificationsInBackground(
+        nativePermissionEnabled,
+        true,
+      );
     });
 
     await waitFor(() => {
@@ -211,7 +240,7 @@ describe('usePushPermissionNotificationSetup', () => {
     const { result } = renderHook(() => usePushPermissionNotificationSetup());
 
     act(() => {
-      result.current.enableNotificationsInBackground(true);
+      result.current.enableNotificationsInBackground(true, true);
     });
 
     await waitFor(() => {
@@ -219,6 +248,28 @@ describe('usePushPermissionNotificationSetup', () => {
     });
     expect(updateNotificationSubscriptionExpiration).not.toHaveBeenCalled();
   });
+
+  it('returns true and logs when expiration persistence fails after setup succeeds', async () => {
+    jest
+      .mocked(updateNotificationSubscriptionExpiration)
+      .mockRejectedValueOnce(new Error('storage failed'));
+    const { result } = renderHook(() => usePushPermissionNotificationSetup());
+
+    let enabled: boolean | undefined;
+    await act(async () => {
+      enabled = await result.current.enableNotificationsInBackground(
+        true,
+        false,
+      );
+    });
+
+    expect(enabled).toBe(true);
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Failed to persist notification subscription expiration',
+    );
+  });
+
   const onboardingBlockers = {
     locked: 'locked',
     'signed out': 'signed-out',
@@ -247,7 +298,10 @@ describe('usePushPermissionNotificationSetup', () => {
 
     let enabled: boolean | undefined;
     await act(async () => {
-      enabled = await result.current.enableNotificationsInBackground(true);
+      enabled = await result.current.enableNotificationsInBackground(
+        true,
+        true,
+      );
     });
 
     expect(enabled).toBe(false);
@@ -262,7 +316,10 @@ describe('usePushPermissionNotificationSetup', () => {
 
     let enabled: boolean | undefined;
     await act(async () => {
-      enabled = await result.current.enableNotificationsInBackground(false);
+      enabled = await result.current.enableNotificationsInBackground(
+        false,
+        true,
+      );
     });
 
     expect(enabled).toBe(false);
@@ -313,7 +370,7 @@ describe('usePushPermissionNotificationSetup', () => {
     );
 
     await act(async () => {
-      await result.current.enableNotificationsInBackground(true);
+      await result.current.enableNotificationsInBackground(true, true);
     });
 
     expect(
@@ -337,7 +394,10 @@ describe('usePushPermissionNotificationSetup', () => {
 
     let enabled: boolean | undefined;
     await act(async () => {
-      enabled = await result.current.enableNotificationsInBackground(true);
+      enabled = await result.current.enableNotificationsInBackground(
+        true,
+        true,
+      );
     });
 
     expect(enabled).toBe(false);

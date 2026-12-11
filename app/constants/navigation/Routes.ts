@@ -482,6 +482,7 @@ const Routes = {
     POST_DECISION: 'SocialPostDecisionView',
     POST_APPEAL: 'SocialPostAppealView',
     PROFILE_ONBOARDING: 'SocialProfileOnboardingView',
+    PROFILE_GATE_SHEET: 'SocialProfileGateSheet',
     TRADING_SIGNALS_SETUP: 'TradingSignalsSetupBottomSheet',
     TRADER_PREVIEW_SHEET: 'SocialTraderPreviewSheet',
     CHART_MARKERS_SHEET: 'SocialChartMarkersSheet',

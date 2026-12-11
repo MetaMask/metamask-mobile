@@ -5,6 +5,7 @@ import {
   parseVaultValue,
   parseSeedPhrase,
   isValidMnemonic,
+  isSecretRecoveryPhraseOrPrivateKey,
 } from './index';
 
 jest.mock('../../core/Encryptor', () => ({
@@ -127,6 +128,38 @@ describe('Validator Utilities', () => {
   describe('isValidMnemonic', () => {
     it('exposes ethers.utils.isValidMnemonic function', () => {
       expect(isValidMnemonic).toBe(ethers.utils.isValidMnemonic);
+    });
+  });
+
+  describe('isSecretRecoveryPhraseOrPrivateKey', () => {
+    const testMnemonic =
+      'test test test test test test test test test test test junk';
+    const testPrivateKey = 'a'.repeat(64);
+
+    it.each([
+      ['a 12-word mnemonic', testMnemonic],
+      [
+        'an upper-case mnemonic with extra whitespace',
+        `  ${testMnemonic.toUpperCase().replace(/ /gu, '\n')}  `,
+      ],
+      ['a 64-character hex private key', testPrivateKey],
+      ['a 0x-prefixed private key', `0x${testPrivateKey}`],
+      ['a private key with surrounding whitespace', ` ${testPrivateKey}\n`],
+    ])('returns true for %s', (_description, content) => {
+      expect(isSecretRecoveryPhraseOrPrivateKey(content)).toBe(true);
+    });
+
+    it.each([
+      ['an empty string', ''],
+      ['an Ethereum address', '0x0000000000000000000000000000000000000001'],
+      ['a URL', 'https://metamask.io'],
+      ['a short hex string', '0x1234'],
+      ['a 64-character non-hex string', 'z'.repeat(64)],
+      ['12 words that are not BIP-39 words', 'notaword '.repeat(12).trim()],
+      ['12 BIP-39 words with a bad checksum', 'abandon '.repeat(12).trim()],
+      ['plain text', 'hello world'],
+    ])('returns false for %s', (_description, content) => {
+      expect(isSecretRecoveryPhraseOrPrivateKey(content)).toBe(false);
     });
   });
 });

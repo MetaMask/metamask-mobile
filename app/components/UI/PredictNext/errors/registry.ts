@@ -54,6 +54,8 @@ export enum PredictErrorCode {
    * expected chain, to a safe address, with time to spare. Nothing was
    * sent; the deposit is cancelled. */
   DEPOSIT_PLAN_MISMATCH = 'DEPOSIT_PLAN_MISMATCH',
+  /** The venue's signature did not authorize this Funding Plan. */
+  PAYLOAD_SIGNATURE_INVALID = 'PAYLOAD_SIGNATURE_INVALID',
   UNKNOWN = 'UNKNOWN',
 }
 
@@ -245,6 +247,12 @@ export const predictErrorRegistry: Record<
     recoverable: false,
   },
   [PredictErrorCode.DEPOSIT_PLAN_MISMATCH]: {
+    category: 'action_failed',
+    message:
+      "This deposit couldn't be verified, so nothing was sent. Try again.",
+    recoverable: true,
+  },
+  [PredictErrorCode.PAYLOAD_SIGNATURE_INVALID]: {
     category: 'action_failed',
     message:
       "This deposit couldn't be verified, so nothing was sent. Try again.",

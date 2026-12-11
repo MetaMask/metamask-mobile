@@ -19,7 +19,7 @@ jest.mock('../../../../../core/Engine', () => ({
     context: {
       VendorOnboardingController: {
         state: {
-          vendors: { kalshi: { step: 'terms', status: 'none' } },
+          vendors: { kalshi: { step: { id: 'terms' }, status: 'none' } },
         },
       },
     },

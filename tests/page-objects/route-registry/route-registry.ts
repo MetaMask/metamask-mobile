@@ -41,6 +41,7 @@ import type NetworkListModal from '../Network/NetworkListModal';
 import type NetworkManager from '../wallet/NetworkManager';
 import type OnboardingCryptoExperienceQuestionnaireView from '../Onboarding/OnboardingCryptoExperienceQuestionnaireView';
 import type OnboardingInterestQuestionnaireView from '../Onboarding/OnboardingInterestQuestionnaireView';
+import type OnboardingNotificationPermissionView from '../Onboarding/OnboardingNotificationPermissionView';
 import type OnboardingSheet from '../Onboarding/OnboardingSheet';
 import type OrderDetailsView from '../Ramps/OrderDetailsView';
 import type AdvancedSettingsView from '../Settings/AdvancedView';
@@ -112,6 +113,7 @@ interface PageObjectModules {
   NetworkManager: typeof NetworkManager;
   OnboardingCryptoExperienceQuestionnaireView: typeof OnboardingCryptoExperienceQuestionnaireView;
   OnboardingInterestQuestionnaireView: typeof OnboardingInterestQuestionnaireView;
+  OnboardingNotificationPermissionView: typeof OnboardingNotificationPermissionView;
   OnboardingSheet: typeof OnboardingSheet;
   OrderDetailsView: typeof OrderDetailsView;
   AdvancedSettingsView: typeof AdvancedSettingsView;
@@ -194,6 +196,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   OnboardingCryptoExperienceQuestionnaire:
     'OnboardingCryptoExperienceQuestionnaireView',
   OnboardingInterestQuestionnaire: 'OnboardingInterestQuestionnaireView',
+  OnboardingNotificationPermission: 'OnboardingNotificationPermissionView',
   OnboardingSheet: 'OnboardingSheet',
   PerpsActivity: 'ActivitiesView',
   PerpsFundingTransaction: 'PerpsFundingTransactionView',
@@ -263,7 +266,6 @@ const NO_PAGE_OBJECT_ROUTES =
   MultichainAccountsExplorerWebview MultichainAccountsIntroModal MultichainAccountsLearnMoreBottomSheet MultichainPrivateKeyList MultichainTransactionDetails MultiRPcMigrationModal
   MyProfileView NetworkDetails NetworkSelector NetworksManagement NFTAutoDetectionModal NftDetails NftFullView NoHeaderConfirmations
   NotificationsDetails NotificationSettingsSection NotificationsSettings NotificationsView Onboarding OnboardingOAuthRehydrate OnboardingSuccess OpenLimitOrderDetailsModal
-  OnboardingNotificationPermission
   OptinMetrics OptionsSheet OrderCompleted OrderProcessing OriginSpamModal OTAUpdatesModal OtpCode PermittedNetworksInfoSheet
   OrderDetails PerpsAdjustMargin PerpsBalanceOrder PerpsCancelAllOrders PerpsCloseAllPositions PerpsClosePosition PerpsClosePositionModals PerpsCreatePriceAlert
   PerpsCrossMarginWarning PerpsGTMModal PerpsHIP3Debug PerpsModeSelection PerpsOrderBook PerpsOrderRedirect
@@ -288,7 +290,7 @@ const NO_PAGE_OBJECT_ROUTES =
   RWATokensFullView SampleFeature SDKConnectV2Otp SDKDisconnect SDKFeedback SDKLoading SDKManageConnections SDKSessionsManager
   SecurityBadgeBottomSheet SecuritySettings SecurityTrust SeedphraseModal SelectHardwareWallet SelectSRP Send SendTo
   SendTransaction SettingsAdvancedFiatOnTestnetsFriction SettingsRegionSelector ShareAddressQR ShowIpfs ShowNftDisplayMedia ShowTokenId SimpleWebview
-  SitesFullView SnapsSettingsList SocialChartMarkersSheet SocialLeaderboardTab SocialPositionDetailsSheet SocialPostAppealView SocialPostComposerView SocialPostDecisionView SocialTraderPreviewSheet SocialV0View
+  SitesFullView SnapsSettingsList SocialChartMarkersSheet SocialLeaderboardTab SocialPositionDetailsSheet SocialPostAppealView SocialPostComposerView SocialPostDecisionView SocialProfileGateSheet SocialTraderPreviewSheet SocialV0View
   SocialV1ProfileView SRPRevealQuiz SRPRevealQuizInMultichainAccountDetails SsnInfoModal StakeConfirmation SuccessErrorSheet SupportConsentSheet SwapCustomSlippageModal
   SwapDefaultSlippageModal SwapsLimitOrderActivity SwapsLimitOrderCustomCostToleranceModal SwapsLimitOrderDefaultCostToleranceModal SwapsLimitOrderExpirationModal TokenSort TokenWarningModal tooltipModal
   TraderPositionView TraderProfileView TraderSearchView TradeWalletActions TradingSignalsSetupBottomSheet TransactionDetailsBlockExplorer TrendingTokensFullView

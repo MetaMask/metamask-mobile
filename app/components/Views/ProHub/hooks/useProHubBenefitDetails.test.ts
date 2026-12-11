@@ -47,7 +47,7 @@ describe('useProHubBenefitDetails', () => {
       allowance: 1000,
       left: 1000,
     });
-    expect(result.current.resetDate).toBe('Next billing period');
+    expect(result.current.resetDate).toBeUndefined();
   });
 
   it.each([

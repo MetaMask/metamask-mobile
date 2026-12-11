@@ -167,39 +167,27 @@ class PerpsProMarketView {
   /**
    * Switches to Pro mode.
    *
-   * Perps home uses `variant="active"`: only the current-mode pill is mounted
-   * (Lite → `LITE_SEGMENT`, and tapping it requests Pro). Market headers may
-   * use the two-segment control where both segments exist — tap `PRO_SEGMENT`.
-   * If only `PRO_SEGMENT` is present, we are already on the Pro active pill.
+   * The market header mounts only the current-mode pill (Lite → `LITE_SEGMENT`,
+   * and tapping it requests Pro). If only `PRO_SEGMENT` is present, we are
+   * already on the Pro pill.
    */
   async switchToProMode(): Promise<void> {
-    // Lite active-pill is the common path; only spend a full wait on Pro if Lite is absent.
+    // Lite pill is the common path; only spend a full wait on Pro if Lite is absent.
     const liteSegmentVisible = await Utilities.isElementVisible(
       this.liteModeSegment,
       3000,
     );
-    const proSegmentVisible = await Utilities.isElementVisible(
-      this.proModeSegment,
-      liteSegmentVisible ? 500 : 3000,
-    );
 
-    if (liteSegmentVisible && !proSegmentVisible) {
-      // Active pill on Lite (home / market header) — tap to request Pro.
+    if (liteSegmentVisible) {
+      // Lite pill (market header) — tap to request Pro.
       await Gestures.waitAndTap(this.liteModeSegment, {
         elemDescription: 'Lite mode pill (switch to Pro)',
         timeout: 15000,
         checkForDisplayed: true,
       });
-    } else if (liteSegmentVisible && proSegmentVisible) {
-      // Two-segment toggle — tap Pro.
-      await Gestures.waitAndTap(this.proModeSegment, {
-        elemDescription: 'Pro mode toggle segment',
-        timeout: 15000,
-        checkForDisplayed: true,
-      });
-    } else if (!proSegmentVisible) {
+    } else if (!(await Utilities.isElementVisible(this.proModeSegment, 3000))) {
       throw new Error(
-        'Perps mode toggle not found (expected Lite pill or Pro segment)',
+        'Perps mode toggle not found (expected Lite or Pro pill)',
       );
     }
     // else: only Pro pill visible → already in Pro; continue to assert Pro view.

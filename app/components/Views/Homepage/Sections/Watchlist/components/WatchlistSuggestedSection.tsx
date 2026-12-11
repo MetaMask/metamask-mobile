@@ -26,11 +26,7 @@ interface WatchlistSuggestedSectionProps {
   onAddPress: (token: WatchlistTokenWithBalance) => void;
   tokenDetailsSource?: TokenDetailsSource;
   rowClassName?: string;
-  /** @deprecated Use `rowClassName` instead. */
-  rowTwClassName?: string;
   headerClassName?: string;
-  /** @deprecated Use `headerClassName` instead. */
-  headerTwClassName?: string;
   onPerpPress?: (market: PerpsMarketData) => void;
   onAddPerpPress?: (market: PerpsMarketData) => void;
   canUseLivePerpsPrices?: boolean;
@@ -45,19 +41,15 @@ const WatchlistSuggestedSection: React.FC<WatchlistSuggestedSectionProps> = ({
   onAddPress,
   tokenDetailsSource = TokenDetailsSource.WatchlistHomepage,
   rowClassName,
-  rowTwClassName,
   headerClassName,
-  headerTwClassName,
   onPerpPress,
   onAddPerpPress,
   canUseLivePerpsPrices = false,
   enableMotion = true,
   showTypeTag = false,
 }) => {
-  const resolvedRowClassName =
-    rowClassName ?? rowTwClassName ?? '-mx-4 w-auto px-4';
-  const resolvedHeaderClassName =
-    headerClassName ?? headerTwClassName ?? 'mb-1';
+  const resolvedRowClassName = rowClassName ?? '-mx-4 w-auto px-4';
+  const resolvedHeaderClassName = headerClassName ?? 'mb-1';
   const suggestedRows: SuggestedWatchlistRow[] =
     rows ??
     (tokens ?? []).map((token) => ({

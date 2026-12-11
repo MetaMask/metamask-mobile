@@ -16,6 +16,8 @@ import {
   TrxScope,
   XlmAccountType,
   XlmScope,
+  XrpAccountType,
+  XrpScope,
 } from '@metamask/keyring-api';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import {
@@ -73,6 +75,9 @@ function getAccountTypeScopes(accountType: KeyringAccountType): CaipChainId[] {
 
     // Stellar account types
     [XlmAccountType.Account]: [XlmScope.Pubnet],
+
+    // XRP Ledger account types
+    [XrpAccountType.Account]: [XrpScope.Mainnet],
 
     // Generic account type
     //

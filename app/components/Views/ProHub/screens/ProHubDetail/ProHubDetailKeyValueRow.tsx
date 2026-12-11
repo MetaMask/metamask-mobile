@@ -69,7 +69,10 @@ const ProHubDetailKeyValueRow = ({
     <KeyValueRow
       className="px-0"
       keyLabel={label}
-      keyTextProps={{ variant: TextVariant.BodySm }}
+      keyTextProps={{
+        variant: TextVariant.BodySm,
+        fontWeight: FontWeight.Medium,
+      }}
       value={valueContent}
       valueEndAccessory={
         trailingIconName ? (

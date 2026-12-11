@@ -2,7 +2,15 @@ import Routes from '../../../../constants/navigation/Routes';
 import { SOCIAL_TERMS_ACCEPTED } from '../../../../constants/storage';
 import ReduxService from '../../../../core/redux/ReduxService';
 import StorageWrapper from '../../../../store/storage-wrapper';
+import {
+  selectFeatureFlagThresholdGroups,
+  selectRemoteFeatureFlags,
+} from '../../../../selectors/featureFlagController';
 import { SocialEvent } from '../analytics/socialEvents';
+import {
+  SOCIAL_ONBOARDING_AB_KEY,
+  SocialOnboardingVariant,
+} from '../ProfileOnboarding/abTestConfig';
 import {
   SOCIAL_TERMS_VERSION,
   acceptSocialTerms,
@@ -22,6 +30,11 @@ jest.mock('../../../../store/storage-wrapper', () => ({
     setItem: jest.fn(() => Promise.resolve()),
     removeItem: jest.fn(() => Promise.resolve()),
   },
+}));
+
+jest.mock('../../../../selectors/featureFlagController', () => ({
+  selectRemoteFeatureFlags: jest.fn(() => ({})),
+  selectFeatureFlagThresholdGroups: jest.fn(() => ({})),
 }));
 
 const GATE = { trigger: SocialEvent.OnboardingTrigger.FOLLOW };
@@ -235,6 +248,62 @@ describe('socialTermsAcceptance', () => {
       ensureSocialTermsAccepted(jest.fn(), GATE);
 
       expect(takePendingSocialEntry()).toBeUndefined();
+    });
+
+    describe('contextual sheet variant (TSA-1925)', () => {
+      const assignContextualSheet = () => {
+        jest.spyOn(ReduxService, 'store', 'get').mockReturnValue({
+          getState: () => ({
+            engine: {
+              backgroundState: { ProfileController: { profile: {} } },
+            },
+          }),
+        } as typeof ReduxService.store);
+        jest.mocked(selectRemoteFeatureFlags).mockReturnValue({
+          [SOCIAL_ONBOARDING_AB_KEY]: SocialOnboardingVariant.ContextualSheet,
+        });
+        jest.mocked(selectFeatureFlagThresholdGroups).mockReturnValue({});
+      };
+
+      afterEach(() => {
+        jest.mocked(selectRemoteFeatureFlags).mockReturnValue({});
+      });
+
+      it('opens the gate sheet with the trader handle for a user without a profile', () => {
+        mockGetItemSync.mockReturnValue(null);
+        assignContextualSheet();
+        const navigate = jest.fn();
+
+        ensureSocialTermsAccepted(navigate, {
+          ...GATE,
+          targetUsername: 'hyeon',
+        });
+
+        expect(navigate).toHaveBeenCalledWith(
+          Routes.SOCIAL.PROFILE_GATE_SHEET,
+          {
+            trigger: SocialEvent.OnboardingTrigger.FOLLOW,
+            targetUsername: 'hyeon',
+          },
+        );
+      });
+
+      it('opens the gate sheet for every onboarding trigger', () => {
+        mockGetItemSync.mockReturnValue(null);
+        assignContextualSheet();
+        const navigate = jest.fn();
+
+        ensureSocialTermsAccepted(navigate, {
+          trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
+        });
+
+        expect(navigate).toHaveBeenCalledWith(
+          Routes.SOCIAL.PROFILE_GATE_SHEET,
+          {
+            trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
+          },
+        );
+      });
     });
 
     it('holds nothing when the terms are already accepted', () => {

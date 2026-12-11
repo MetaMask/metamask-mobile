@@ -7,6 +7,8 @@ import { renderScreen } from '../../../util/test/renderWithProvider';
 import QrScanner from './';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import ClipboardManager from '../../../core/ClipboardManager';
+import type { AssetsControllerState } from '@metamask/assets-controller';
+import type { CaipAssetType } from '@metamask/utils';
 
 const initialState = {
   engine: {
@@ -253,6 +255,60 @@ describe('NftDetails', () => {
 
     expect(queryByText('Price')).not.toBeOnTheScreen();
     expect(queryByText('Attributes')).not.toBeOnTheScreen();
+  });
+
+  it('shows the floor price in USD when there is no conversion rate', () => {
+    const { getByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+
+    expect(getByText('$1,206.43')).toBeOnTheScreen();
+  });
+
+  it('converts the floor price to the selected currency', () => {
+    const nativeEthAssetId = 'eip155:1/slip44:60';
+    const selectedCurrency: AssetsControllerState['selectedCurrency'] = 'eur';
+    const ethInfo: AssetsControllerState['assetsInfo'][CaipAssetType] = {
+      type: 'native',
+      symbol: 'ETH',
+      name: 'Ether',
+      decimals: 18,
+    };
+    const ethPrice: AssetsControllerState['assetsPrice'][CaipAssetType] = {
+      assetPriceType: 'fungible',
+      price: 2000,
+      usdPrice: 3000,
+      lastUpdated: Date.now(),
+    };
+    const state = {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          AssetsController: {
+            ...backgroundState.AssetsController,
+            selectedCurrency,
+            assetsInfo: {
+              ...backgroundState.AssetsController?.assetsInfo,
+              [nativeEthAssetId]: ethInfo,
+            },
+            assetsPrice: {
+              ...backgroundState.AssetsController?.assetsPrice,
+              [nativeEthAssetId]: ethPrice,
+            },
+          },
+        },
+      },
+    };
+
+    const { getByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state },
+    );
+
+    expect(getByText('€800.00')).toBeOnTheScreen();
   });
 
   it('copies the contract address when its copy icon is pressed', () => {

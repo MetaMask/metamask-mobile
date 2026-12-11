@@ -1053,12 +1053,6 @@ export type RootStackParamList = {
          * OS denied permission. Shows a one-shot, auto-dismissing nudge banner
          * on the leaderboard with a CTA to open device settings. */
         showNotificationsBanner?: boolean;
-        /** Tab the Follow Trading surface should open on. Set by the homepage
-         * Top Traders entry points from the TSA-1042 landing A/B test; absent
-         * for every other entry point, which keeps the leaderboard landing. */
-        landingTab?: 'leaderboard' | 'feed';
-        /** Audience preselected on the Feed tab when `landingTab` is `feed`. */
-        landingFeedAudience?: 'all' | 'following';
       }
     | undefined;
   /**
@@ -1087,8 +1081,23 @@ export type RootStackParamList = {
          * as `onboarding_trigger` and never changes the flow.
          */
         trigger?: SocialOnboardingTrigger;
+        /**
+         * Set when the contextual gate sheet (TSA-1925, Variant B) sent the
+         * user here. `path` is the choice made on the sheet: onboarding opens
+         * on the username step, or starts X sign-in straight away. Going back
+         * from X returns to the sheet.
+         */
+        entry?: 'gate_sheet';
+        path?: 'manual' | 'x';
+        /** The trader the tapped action targets, to reopen the sheet. */
+        targetUsername?: string;
       }
     | undefined;
+  SocialProfileGateSheet: {
+    trigger: SocialOnboardingTrigger;
+    /** Handle without the `@`. Worded generically when absent. */
+    targetUsername?: string;
+  };
   MyProfileView: SocialV1ProfileViewParams | undefined;
   SocialV1ProfileView: SocialV1ProfileViewParams | undefined;
   FollowConnectionsView: {

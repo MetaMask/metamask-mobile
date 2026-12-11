@@ -126,6 +126,7 @@ const PerpsLimitPriceBottomSheet: React.FC<PerpsLimitPriceBottomSheetProps> = ({
     isUnavailable: isAvailableToTradeStreamFailed,
   } = usePerpsLiveAvailableToTrade({
     symbol: asset,
+    providerId,
     enabled: isVisible && isOpenOrderPriceEdit,
   });
   // If the venue stream fails, fall back to the account spendable balance so

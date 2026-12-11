@@ -1320,7 +1320,9 @@ const Wallet = ({
         {walletHomeMainAssetDetailsActions}
         {growthBanner}
         {homepageDiscoveryPills}
-        {showMoneyBalanceCard && <MoneyBalanceCard isGlass={isHomeGlass} />}
+        {showMoneyBalanceCard && (
+          <MoneyBalanceCard isGlass={isHomeGlass} pollingEnabled={isFocused} />
+        )}
       </Box>
     </>
   );

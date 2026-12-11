@@ -6,6 +6,8 @@ import {
   DEFAULT_APPLE_PAY_LEARN_MORE_URL,
   selectApplePayLearnMoreUrl,
   selectCardFeatureFlag,
+  selectCardApplePayUnavailableCountries,
+  readCardApplePayUnavailableCountries,
   selectMetalCardCheckoutFeatureFlag,
   selectPushProvisioningEnabled,
   selectCardForgotPasswordFeatureEnabled,
@@ -1017,6 +1019,59 @@ describe('selectCardTravelEnabled', () => {
         cardTravelEnabled: { enabled: false, minimumVersion: '8.24.0' },
       }),
     ).toBe(false);
+  });
+});
+
+describe('selectCardApplePayUnavailableCountries', () => {
+  const stateWithFlags = (remoteFeatureFlags: Record<string, unknown>) =>
+    ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags,
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    }) as Parameters<typeof selectCardApplePayUnavailableCountries>[0];
+
+  it('returns the configured countries uppercased', () => {
+    expect(
+      selectCardApplePayUnavailableCountries.resultFunc({
+        cardApplePayUnavailableCountries: ['th', 'Br'],
+      }),
+    ).toEqual(['TH', 'BR']);
+  });
+
+  it('returns an empty list when the flag is absent', () => {
+    expect(
+      selectCardApplePayUnavailableCountries(mockedEmptyFlagsState),
+    ).toEqual([]);
+    expect(
+      selectCardApplePayUnavailableCountries(mockedUndefinedFlagsState),
+    ).toEqual([]);
+  });
+
+  it('returns an empty list when the flag is malformed', () => {
+    expect(
+      selectCardApplePayUnavailableCountries.resultFunc({
+        cardApplePayUnavailableCountries: 'TH',
+      }),
+    ).toEqual([]);
+    expect(
+      selectCardApplePayUnavailableCountries.resultFunc({
+        cardApplePayUnavailableCountries: [42],
+      }),
+    ).toEqual([]);
+  });
+
+  it('reads the same list through the reader', () => {
+    expect(
+      readCardApplePayUnavailableCountries({
+        cardApplePayUnavailableCountries: ['TH'],
+      }),
+    ).toEqual(['TH']);
+    expect(readCardApplePayUnavailableCountries(null)).toEqual([]);
   });
 });
 

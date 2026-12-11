@@ -25,6 +25,7 @@ import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayFiatPayment,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
@@ -169,11 +170,13 @@ function getMoneyAccountState(balanceRaw?: string) {
 function runHook({
   transactionMeta,
   stateOverrides,
+  hookOptions,
 }: {
   transactionMeta?: Partial<TransactionMeta>;
   stateOverrides?: Record<string, unknown>;
+  hookOptions?: Parameters<typeof useTransactionCustomAmount>[0];
 } = {}) {
-  return renderHookWithProvider(useTransactionCustomAmount, {
+  return renderHookWithProvider(() => useTransactionCustomAmount(hookOptions), {
     state: merge(
       {},
       simpleSendTransactionControllerMock,
@@ -226,6 +229,9 @@ describe('useTransactionCustomAmount', () => {
   );
   const useTransactionPayIsPostQuoteMock = jest.mocked(
     useTransactionPayIsPostQuote,
+  );
+  const useTransactionPayIsTrueExactOutputMock = jest.mocked(
+    useTransactionPayIsTrueExactOutput,
   );
   const useIsTransactionPayQuoteLoadingMock = jest.mocked(
     useIsTransactionPayQuoteLoading,
@@ -298,6 +304,7 @@ describe('useTransactionCustomAmount', () => {
     } as unknown as ReturnType<typeof useConfirmationMetricEvents>);
     useTransactionPayIsMaxAmountMock.mockReturnValue(false);
     useTransactionPayIsPostQuoteMock.mockReturnValue(false);
+    useTransactionPayIsTrueExactOutputMock.mockReturnValue(false);
     useIsTransactionPayQuoteLoadingMock.mockReturnValue(false);
     useTransactionPayQuotesLastUpdatedMock.mockReturnValue(undefined);
     useTransactionPayHasSourceAmountMock.mockReturnValue(true);
@@ -419,7 +426,7 @@ describe('useTransactionCustomAmount', () => {
   });
 
   it.each([',', '.'])(
-    'adds leading zero to amount fiat if starts with %s',
+    'adds leading zero and normalizes separator if amount starts with %s',
     async (char) => {
       const { result } = runHook();
 
@@ -427,7 +434,7 @@ describe('useTransactionCustomAmount', () => {
         result.current.updatePendingAmount(char + '123');
       });
 
-      expect(result.current.amountFiat).toBe('0' + char + '123');
+      expect(result.current.amountFiat).toBe('0.123');
     },
   );
 
@@ -441,6 +448,14 @@ describe('useTransactionCustomAmount', () => {
     });
 
     expect(result.current.amountFiat).toBe('1'.repeat(27));
+  });
+
+  it('does not throw when there is no pending transaction', () => {
+    jest.mocked(useTransactionMetadataRequest).mockReturnValue(undefined);
+
+    const { result } = runHook();
+
+    expect(result.current.amountFiat).toBe('0');
   });
 
   describe('fiat payment maximum purchase limit', () => {
@@ -465,6 +480,18 @@ describe('useTransactionCustomAmount', () => {
       await act(async () => {
         result.current.updatePendingAmount('3000');
         result.current.updatePendingAmount('30000');
+      });
+
+      expect(result.current.amountFiat).toBe('3000');
+    });
+
+    it('ignores comma-decimal input that exceeds the fiat maximum purchase', async () => {
+      mockFiatBuyLimit(3000);
+      const { result } = runHook();
+
+      await act(async () => {
+        result.current.updatePendingAmount('3000');
+        result.current.updatePendingAmount('3000,01');
       });
 
       expect(result.current.amountFiat).toBe('3000');
@@ -515,6 +542,74 @@ describe('useTransactionCustomAmount', () => {
     });
 
     expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('61.725');
+  });
+
+  it('updateTokenAmount answers true once updateTransactionPayAmount settles', async () => {
+    // `false` from the pay amount update means nothing new was written, for
+    // example an unchanged amount. The commit still counts as written.
+    updateTransactionPayAmountMock.mockResolvedValue(false);
+    const { result } = runHook();
+
+    await act(async () => {
+      result.current.updatePendingAmount('10');
+    });
+
+    let isWritten: boolean | undefined;
+    await act(async () => {
+      isWritten = await result.current.updateTokenAmount();
+    });
+
+    expect(isWritten).toBe(true);
+  });
+
+  describe('with commitAmount', () => {
+    const commitAmountMock = jest.fn<Promise<boolean>, [string]>();
+
+    beforeEach(() => {
+      commitAmountMock.mockResolvedValue(true);
+    });
+
+    it.each([true, false])(
+      'updateTokenAmount commits through commitAmount and answers %s from it',
+      async (isWritten) => {
+        commitAmountMock.mockResolvedValue(isWritten);
+        const { result } = runHook({
+          hookOptions: { commitAmount: commitAmountMock },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('123.45');
+        });
+
+        let answer: boolean | undefined;
+        await act(async () => {
+          answer = await result.current.updateTokenAmount();
+        });
+
+        expect(commitAmountMock).toHaveBeenCalledWith('61.725');
+        expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+        expect(answer).toBe(isWritten);
+      },
+    );
+
+    it('does not prefetch the amount while the user types', async () => {
+      useTransactionPayPrefetchMock.mockReturnValue({ enabled: true });
+      const { result } = runHook({
+        transactionMeta: { type: TransactionType.predictKalshiDeposit },
+        hookOptions: { commitAmount: commitAmountMock },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('123.45');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+      expect(commitAmountMock).not.toHaveBeenCalled();
+      expect(result.current.hasPrefetchedQuote).toBe(false);
+    });
   });
 
   it('prefetches an optimized amount update after the typing debounce', async () => {
@@ -3045,6 +3140,55 @@ describe('useTransactionCustomAmount', () => {
       expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('450');
     });
 
+    it('does not write the first-deposit cap for a flow with commitAmount', async () => {
+      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+      const commitAmountMock = jest.fn().mockResolvedValue(true);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          type: TransactionType.perpsDeposit,
+          id: transactionIdMock,
+          chainId: '0x1' as Hex,
+          txParams: { from: '0xabc' as Hex },
+        } as unknown as Partial<TransactionMeta>,
+        hookOptions: { commitAmount: commitAmountMock },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(
+        () =>
+          ({
+            ...actualHook(),
+            id: 'replacement-lighter-deposit',
+            type: TransactionType.perpsLighterDeposit,
+            nestedTransactions: [
+              { data: '0x095ea7b3' },
+              { data: '0x8a857083' },
+            ],
+          }) as TransactionMeta,
+      );
+      mockPayToken(undefined);
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+      mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+      expect(commitAmountMock).not.toHaveBeenCalled();
+      expect(result.current.isClampCommitPending).toBe(false);
+    });
+
     it('keeps a normal kept amount below the first-deposit cap unchanged', async () => {
       mockPayToken(ETHEREUM_USDT_ADDRESS, '1000');
 
@@ -4023,6 +4167,200 @@ describe('useTransactionCustomAmount', () => {
 
       // This was a user-initiated change, so prefill applies: 50% of 1200 = 600
       expect(result.current.amountFiat).toBe('600');
+    });
+  });
+
+  describe('exact-output transfer', () => {
+    it('encodes the typed USD amount at par with exactOutputAtPar', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(0.998);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('10');
+    });
+
+    it('keeps the typed USD amount at par with exactOutputAtPar while the token fiat rate is unknown', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      useTokenFiatRateMock.mockReturnValue(undefined);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.52');
+      });
+
+      expect(result.current.amountHuman).toBe('0.52');
+    });
+
+    it.each([
+      ['10.', '10'],
+      ['10.00', '10'],
+      ['1000000000000000000000', '1000000000000000000000'],
+      ['1.000000000000000000001', '1.000000000000000000001'],
+      ['not an amount', '0'],
+      ['Infinity', '0'],
+    ])(
+      'normalizes the exactOutputAtPar amount %s to %s',
+      async (input, normalized) => {
+        useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+        const { result } = runHook({
+          transactionMeta: {
+            id: transactionIdMock,
+            chainId: '0x2105',
+            type: TransactionType.predictKalshiDeposit,
+          },
+          hookOptions: { exactOutputAtPar: true },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount(input);
+        });
+
+        expect(result.current.amountHuman).toBe(normalized);
+      },
+    );
+
+    it('keeps the typed USD amount of a Money Account deposit as typed', async () => {
+      const { result } = runHook({
+        transactionMeta: {
+          type: TransactionType.moneyAccountDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10.');
+      });
+
+      expect(result.current.amountHuman).toBe('10.');
+    });
+
+    it('has no input while the exactOutputAtPar amount is 0 with a trailing decimal point', async () => {
+      useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('0.');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountHuman).toBe('0');
+      expect(result.current.hasInput).toBe(false);
+    });
+
+    it('converts through the token fiat rate with exactOutputAtPar when the transfer is not exact output', async () => {
+      useTokenFiatRateMock.mockReturnValue(2);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+        },
+        hookOptions: { exactOutputAtPar: true },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10');
+      });
+
+      expect(result.current.amountHuman).toBe('5');
+    });
+
+    it.each([
+      TransactionType.contractInteraction,
+      TransactionType.predictDeposit,
+      TransactionType.predictKalshiDeposit,
+    ])(
+      'converts a %s exact-output transfer through the token fiat rate without exactOutputAtPar',
+      async (type) => {
+        useTransactionPayIsTrueExactOutputMock.mockReturnValue(true);
+        useTokenFiatRateMock.mockReturnValue(2);
+        const { result } = runHook({
+          transactionMeta: {
+            id: transactionIdMock,
+            chainId: '0x2105',
+            type,
+          },
+        });
+
+        await act(async () => {
+          result.current.updatePendingAmount('10');
+        });
+
+        expect(result.current.amountHuman).toBe('5');
+      },
+    );
+  });
+
+  describe('comma-decimal amounts', () => {
+    it('normalizes comma-decimal input at updatePendingAmount before storing state or quoting', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          type: TransactionType.perpsLighterDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10,36');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountFiat).toBe('10.36');
+      expect(result.current.amountFiatDebounced).toBe('10.36');
+      expect(result.current.amountHuman).toBe('10.36');
+      expect(result.current.hasInput).toBe(true);
+
+      await act(async () => {
+        await result.current.updateTokenAmount();
+      });
+
+      expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('10.36');
+    });
+
+    it('normalizes comma-decimal default amount from navigation params', () => {
+      useTokenFiatRateMock.mockReturnValue(1);
+      useParamsMock.mockReturnValue({ amount: '10,36' });
+
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          type: TransactionType.perpsLighterDeposit,
+        },
+      });
+
+      expect(result.current.amountFiat).toBe('10.36');
+      expect(result.current.amountFiatDebounced).toBe('10.36');
+      expect(result.current.amountHuman).toBe('10.36');
     });
   });
 });

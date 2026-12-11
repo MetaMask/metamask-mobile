@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import {
   Box,
@@ -14,6 +14,8 @@ import {
   IconColor,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../../../hooks/useStyles';
+import { useIsScreenFocused } from '../../../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../../../contexts/TabSelectionContext';
 import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
 import { usePerpsLivePrices } from '../../../../../../UI/Perps/hooks/stream';
 import PerpsLeverage from '../../../../../../UI/Perps/components/PerpsLeverage/PerpsLeverage';
@@ -243,10 +245,14 @@ const PerpsMarketTileCard: React.FC<PerpsMarketTileCardProps> = ({
   deviceCapability,
   ...props
 }) => {
+  const isFocused = useIsScreenFocused();
+  const shouldSubscribe = useContext(TabSelectionContext) ?? isFocused;
   const throttleMs = getPerpsTileLivePriceThrottleMs(deviceCapability);
   const livePrices = usePerpsLivePrices({
     symbols:
-      throttleMs === null ? NO_LIVE_PRICE_SYMBOLS : [props.market.symbol],
+      !shouldSubscribe || throttleMs === null
+        ? NO_LIVE_PRICE_SYMBOLS
+        : [props.market.symbol],
     throttleMs: throttleMs ?? undefined,
   });
   const { price, changePercent, changeDirection } = getPerpsTileDisplayValues(

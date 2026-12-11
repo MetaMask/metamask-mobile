@@ -26,6 +26,11 @@ import {
   getAppLocale,
   getLocaleLanguageCode,
 } from '../../components/hooks/useFormatters';
+import {
+  FirstQuoteAbTestVariant,
+  SELECT_ASSET_INPUT_CACHE_AB_KEY,
+  selectFirstQuoteAbTestVariant,
+} from '../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
 import { TokenI } from '../../components/UI/Tokens/types';
 import { sortAssetsWithPriority } from '../../components/UI/Tokens/util/sortAssetsWithPriority';
 import { KnownCaip19Id } from '../../core/Multichain/constants';
@@ -668,11 +673,30 @@ export const makeSelectSortedAssetsBySelectedAccountGroupForChainIdsByBalance =
       chainIds,
     );
 
+interface SelectAssetParams {
+  address: string;
+  chainId: string;
+  isStaked?: boolean;
+}
+
+// Treatment calls the deep-equal input with state only, so per-row params
+// don't miss its arg cache. Control forwards params as reselect does.
+const selectAssetInput =
+  <Result>(selector: (state: RootState) => Result) =>
+  (state: RootState, params: SelectAssetParams): Result =>
+    selectFirstQuoteAbTestVariant(state, SELECT_ASSET_INPUT_CACHE_AB_KEY) ===
+    FirstQuoteAbTestVariant.Treatment
+      ? selector(state)
+      : (selector as (state: RootState, params: SelectAssetParams) => Result)(
+          state,
+          params,
+        );
+
 // TODO BIP44 - Remove this selector and instead pass down the asset from the token list to the list item to avoid unnecessary re-renders
 export const selectAsset = createSelector(
   [
-    selectAssetsBySelectedAccountGroup,
-    selectStakedAssets,
+    selectAssetInput(selectAssetsBySelectedAccountGroup),
+    selectAssetInput(selectStakedAssets),
     selectAllTokens,
     selectSelectedInternalAccountAddress,
     selectSelectedInternalAccountByScope,

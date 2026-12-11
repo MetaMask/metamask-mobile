@@ -1,11 +1,12 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { KycApiError } from '@metamask/kyc-controller';
+import { KycApiError, type KycStepObject } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiEmailEntrySelectorsIDs } from '../../KalshiEmailEntry';
+import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import { KalshiOtpLayoutSelectorsIDs } from '../../KalshiOtpLayout';
 import { clearKalshiEmailCodeSent } from '../../kalshiEmailCodeSent';
 import { createKalshiMfaSession } from '../../hooks/useKalshiMfa';
@@ -62,6 +63,23 @@ const typeEmail = (screen: Screen, email: string) =>
     email,
   );
 
+type RenderedNode = ReturnType<Screen['toJSON']>;
+
+const collectText = (node: RenderedNode | string): string[] => {
+  if (node === null) {
+    return [];
+  }
+  if (typeof node === 'string') {
+    return [node];
+  }
+  if (Array.isArray(node)) {
+    return node.flatMap(collectText);
+  }
+  return (node.children ?? []).flatMap(collectText);
+};
+
+const visibleText = (screen: Screen) => collectText(screen.toJSON());
+
 /** Opens the code page for the MetaMask email. */
 async function reachEmailCode(mfaSession = createKalshiMfaSession()) {
   // A new session: the held token creates it, and it sends the first code.
@@ -78,11 +96,11 @@ describe('EmailLinkStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     clearKalshiEmailCodeSent();
-    flow.refreshStep.mockResolvedValue('kalshi_email_link');
+    flow.refreshStep.mockResolvedValue({ id: 'kalshi_email_link' });
     flow.getPartnerEmail.mockResolvedValue(undefined);
-    flow.startSession.mockResolvedValue('kalshi_email_link');
-    flow.sendEmailOtp.mockResolvedValue('kalshi_email_link');
-    flow.verifyEmailOtp.mockResolvedValue('kalshi_phone_link');
+    flow.startSession.mockResolvedValue({ id: 'kalshi_email_link' });
+    flow.sendEmailOtp.mockResolvedValue({ id: 'kalshi_email_link' });
+    flow.verifyEmailOtp.mockResolvedValue({ id: 'kalshi_phone_link' });
     mockVerifyOrEnroll.mockResolvedValue({
       token: { accessToken: 'aal2' },
       credentials: [],
@@ -191,7 +209,7 @@ describe('EmailLinkStep', () => {
         .mockRejectedValueOnce(
           new Error('aal2Token is required to start a session'),
         )
-        .mockResolvedValueOnce('kalshi_email_link');
+        .mockResolvedValueOnce({ id: 'kalshi_email_link' });
       const screen = render();
       await waitFor(() => expect(flow.startSession).toHaveBeenCalledTimes(1));
 
@@ -243,7 +261,7 @@ describe('EmailLinkStep', () => {
 
   describe('the email', () => {
     it('keeps "Use a different email" disabled until the first code is sent', async () => {
-      let finishStart: (step: string) => void = () => undefined;
+      let finishStart: (step: KycStepObject) => void = () => undefined;
       flow.startSession.mockReturnValueOnce(
         new Promise((resolve) => {
           finishStart = resolve;
@@ -258,7 +276,7 @@ describe('EmailLinkStep', () => {
         screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
       ).toBeDisabled();
 
-      await act(async () => finishStart('kalshi_email_link'));
+      await act(async () => finishStart({ id: 'kalshi_email_link' }));
 
       expect(
         screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
@@ -267,7 +285,7 @@ describe('EmailLinkStep', () => {
 
     it('keeps the code page busy when the email page is left mid-send', async () => {
       const screen = await reachEmailCode();
-      let finishSend: (step: string) => void = () => undefined;
+      let finishSend: (step: KycStepObject) => void = () => undefined;
       flow.sendEmailOtp.mockReturnValueOnce(
         new Promise((resolve) => {
           finishSend = resolve;
@@ -290,7 +308,7 @@ describe('EmailLinkStep', () => {
         screen.getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
       ).toBeDisabled();
 
-      await act(async () => finishSend('kalshi_email_link'));
+      await act(async () => finishSend({ id: 'kalshi_email_link' }));
 
       expect(await screen.findByText(/o•••@b\.co/u)).toBeOnTheScreen();
       expect(
@@ -369,9 +387,151 @@ describe('EmailLinkStep', () => {
       typeCode(screen, '000000');
 
       expect(
-        await screen.findByText(/That code isn’t correct/u),
+        await screen.findByText(
+          'That code is wrong or has expired. Check it, or tap Resend code to get a new one.',
+        ),
       ).toBeOnTheScreen();
       expect(screen.getByText(/a•••@example\.com/u)).toBeOnTheScreen();
+    });
+
+    it('stops with a message for each Kalshi account it will not link', async () => {
+      const pages: Record<string, string[]> = {};
+      for (const code of [
+        'vendor_account_blocked',
+        'vendor_account_deactivated',
+        'vendor_user_id_bound_to_other_user',
+      ]) {
+        flow.verifyEmailOtp.mockRejectedValue(
+          new KycApiError(409, 'Refused', code),
+        );
+        const screen = await reachEmailCode();
+        typeCode(screen, '123456');
+        await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY);
+        expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+        pages[code] = visibleText(screen);
+        screen.unmount();
+      }
+
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+      expect(pages).toMatchInlineSnapshot(`
+        {
+          "vendor_account_blocked": [
+            "Can’t link this Kalshi account",
+            "Kalshi can’t link this account. Contact Kalshi support to continue.",
+            "Back",
+          ],
+          "vendor_account_deactivated": [
+            "Can’t link this Kalshi account",
+            "Kalshi can’t link this account. Contact Kalshi support to continue.",
+            "Back",
+          ],
+          "vendor_user_id_bound_to_other_user": [
+            "Can’t link this Kalshi account",
+            "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+            "Back",
+            "Use a different email",
+          ],
+        }
+      `);
+    });
+
+    it('opens the email field from the stop page of a Kalshi account linked from another sign-up', async () => {
+      flow.verifyEmailOtp.mockRejectedValueOnce(
+        new KycApiError(409, 'Refused', 'vendor_user_id_bound_to_other_user'),
+      );
+      const screen = await reachEmailCode();
+      typeCode(screen, '123456');
+      await screen.findByText('Use a different email');
+
+      fireEvent.press(screen.getByText('Use a different email'));
+      typeEmail(screen, 'other@b.co');
+      fireEvent.press(
+        screen.getByTestId(KalshiEmailEntrySelectorsIDs.SEND_BUTTON),
+      );
+
+      expect(await screen.findByText(/o•••@b\.co/u)).toBeOnTheScreen();
+      expect(flow.sendEmailOtp).toHaveBeenLastCalledWith({
+        vendor: 'kalshi',
+        email: 'other@b.co',
+      });
+    });
+
+    it('offers to start the link again when Kalshi’s binding changed during the link', async () => {
+      flow.verifyEmailOtp.mockRejectedValue(
+        new KycApiError(409, 'Conflict', 'vendor_account_conflict'),
+      );
+      const screen = await reachEmailCode();
+
+      typeCode(screen, '123456');
+
+      await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY);
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Start linking again",
+          "This Kalshi account changed while you were linking it. Start again to link it.",
+          "Start again",
+          "Use a different email",
+        ]
+      `);
+    });
+
+    it('sends a new code to the same email when the user starts the link again', async () => {
+      flow.verifyEmailOtp.mockRejectedValueOnce(
+        new KycApiError(409, 'Conflict', 'vendor_account_conflict'),
+      );
+      const screen = await reachEmailCode();
+      typeCode(screen, '123456');
+      await screen.findByText('Start again');
+
+      await act(async () => {
+        fireEvent.press(screen.getByText('Start again'));
+      });
+
+      expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        email: 'ann@example.com',
+      });
+      expect(
+        await screen.findByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the email field when the user starts the link again with another email', async () => {
+      flow.verifyEmailOtp.mockRejectedValueOnce(
+        new KycApiError(409, 'Conflict', 'vendor_account_conflict'),
+      );
+      const screen = await reachEmailCode();
+      typeCode(screen, '123456');
+      await screen.findByText('Start again');
+
+      fireEvent.press(screen.getByText('Use a different email'));
+      typeEmail(screen, 'other@b.co');
+      fireEvent.press(
+        screen.getByTestId(KalshiEmailEntrySelectorsIDs.SEND_BUTTON),
+      );
+
+      expect(await screen.findByText(/o•••@b\.co/u)).toBeOnTheScreen();
+      expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        email: 'other@b.co',
+      });
+    });
+
+    it('replaces the code page with Continue on Kalshi when the account never finished signing up', async () => {
+      flow.verifyEmailOtp.mockRejectedValue(
+        new KycApiError(409, 'unfinished', 'vendor_account_unfinished'),
+      );
+      const screen = await reachEmailCode();
+
+      typeCode(screen, '123456');
+
+      expect(
+        await screen.findByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toHaveTextContent('Continue on Kalshi');
+      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.ERROR)).toBeNull();
+      expect(flow.refreshStep).not.toHaveBeenCalled();
     });
 
     it('asks kyc-api where the user is when the session is past the email code', async () => {
