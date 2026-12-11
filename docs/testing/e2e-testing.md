@@ -1,6 +1,6 @@
 # MetaMask Mobile E2E Testing Guidelines
 
-> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](../../tests/.cursor/BUGBOT.md) and [`.cursor/BUGBOT.md`](../../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+> Bugbot reviews with condensed copies of these rules in [`tests/.cursor/BUGBOT.md`](../../tests/.cursor/BUGBOT.md) and [`.cursor/BUGBOT.md`](../../.cursor/BUGBOT.md). When you change a rule here, update each affected copy in the same PR.
 
 ## Core Principles
 
