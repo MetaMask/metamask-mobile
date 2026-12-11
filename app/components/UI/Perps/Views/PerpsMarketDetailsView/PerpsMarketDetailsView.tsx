@@ -1818,14 +1818,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     return status.isOpen ? 'market_hours' : 'after_hours_trading';
   })();
 
-  // Determine risk disclaimer source and HIP type based on market
-  const riskDisclaimerParams = useMemo(() => {
-    const isHip3 = !!market?.marketSource;
-    return {
-      source: isHip3 ? market.marketSource : 'Hyperliquid',
-    };
-  }, [market?.marketSource]);
-
   // Determine if any action buttons will be visible
   const hasLongShortButtons = useMemo(
     () => !isLoadingPosition,
@@ -2189,7 +2181,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
         >
-          {strings('perps.risk_disclaimer', riskDisclaimerParams)}{' '}
+          {strings('perps.risk_disclaimer')}{' '}
           <Text
             variant={TextVariant.BodyXs}
             color={TextColor.TextAlternative}
