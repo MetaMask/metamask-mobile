@@ -24527,11 +24527,6 @@
       "count": 4
     }
   },
-  "tests/component-view/renderers/socialLeaderboard.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "tests/component-view/renderers/tokenDetailsV1.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2

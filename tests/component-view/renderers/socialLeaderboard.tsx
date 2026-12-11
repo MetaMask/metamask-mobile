@@ -660,6 +660,7 @@ export function renderSocialProfileOnboarding(
       const nav = useNavigation<AppNavigationProp>();
       useEffect(() => {
         nav.dispatch(
+          // oxlint-disable-next-line typescript/no-deprecated -- CommonActions.navigate overload is deprecated in newer RN types but no non-deprecated alternative exists for action creators
           CommonActions.navigate({
             name: Routes.SOCIAL.PROFILE_ONBOARDING,
             params: options.initialParams ?? {},
@@ -675,6 +676,7 @@ export function renderSocialProfileOnboarding(
         {
           name: Routes.SOCIAL.PROFILE_ONBOARDING,
           Component:
+            // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- required on Linux where TS infers a narrower type
             SocialProfileOnboardingView as unknown as React.ComponentType<object>,
         },
         ...extraRoutes,
