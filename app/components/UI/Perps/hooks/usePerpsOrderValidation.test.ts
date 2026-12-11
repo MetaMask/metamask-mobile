@@ -1081,6 +1081,125 @@ describe('usePerpsOrderValidation', () => {
       expect(mockValidateOrder).toHaveBeenCalledTimes(1);
     });
 
+    it('applies a slow validation result across live price ticks', async () => {
+      const slowValidation = createDeferred<{
+        isValid: boolean;
+        error?: string;
+      }>();
+      mockValidateOrder.mockReturnValueOnce(slowValidation.promise);
+      const { result, rerender } = renderHook(
+        (props) => usePerpsOrderValidation(props),
+        { initialProps: defaultParams },
+      );
+      expect(result.current.isValidating).toBe(true);
+
+      for (const assetPrice of [50100, 50200, 50300]) {
+        rerender({ ...defaultParams, assetPrice });
+        act(() => {
+          jest.advanceTimersByTime(PERFORMANCE_CONFIG.ValidationDebounceMs);
+        });
+      }
+      await act(async () => {
+        slowValidation.resolve({ isValid: true });
+        await Promise.resolve();
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+      expect(result.current.isValid).toBe(true);
+      expect(mockValidateOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it('supersedes an in-flight validation when order inputs change', async () => {
+      const staleValidation = createDeferred<{
+        isValid: boolean;
+        error?: string;
+      }>();
+      mockValidateOrder
+        .mockReturnValueOnce(staleValidation.promise)
+        .mockResolvedValueOnce({ isValid: false, error: 'latest error' });
+      const { result, rerender } = renderHook(
+        (props) => usePerpsOrderValidation(props),
+        { initialProps: defaultParams },
+      );
+
+      rerender({ ...defaultParams, positionSize: '0.004' });
+      act(() => {
+        jest.advanceTimersByTime(PERFORMANCE_CONFIG.ValidationDebounceMs);
+      });
+      await act(async () => {
+        staleValidation.resolve({ isValid: true });
+        await Promise.resolve();
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+      expect(mockValidateOrder).toHaveBeenCalledTimes(2);
+      expect(result.current.isValid).toBe(false);
+    });
+
+    it('revalidates when inputs change and revert while a validation is in flight', async () => {
+      const staleValidation = createDeferred<{
+        isValid: boolean;
+        error?: string;
+      }>();
+      mockValidateOrder
+        .mockReturnValueOnce(staleValidation.promise)
+        .mockResolvedValueOnce({ isValid: true });
+      const { result, rerender } = renderHook(
+        (props) => usePerpsOrderValidation(props),
+        { initialProps: defaultParams },
+      );
+
+      rerender({ ...defaultParams, positionSize: '0.004' });
+      rerender(defaultParams);
+      act(() => {
+        jest.advanceTimersByTime(PERFORMANCE_CONFIG.ValidationDebounceMs);
+      });
+      await act(async () => {
+        staleValidation.resolve({ isValid: true });
+        await Promise.resolve();
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+      expect(mockValidateOrder).toHaveBeenCalledTimes(2);
+    });
+
+    it('revalidates on the next price tick after an in-flight validation settles', async () => {
+      const slowValidation = createDeferred<{
+        isValid: boolean;
+        error?: string;
+      }>();
+      mockValidateOrder
+        .mockReturnValueOnce(slowValidation.promise)
+        .mockResolvedValueOnce({ isValid: true });
+      const { result, rerender } = renderHook(
+        (props) => usePerpsOrderValidation(props),
+        { initialProps: defaultParams },
+      );
+      rerender({ ...defaultParams, assetPrice: 50100 });
+      await act(async () => {
+        slowValidation.resolve({ isValid: true });
+        await Promise.resolve();
+      });
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      rerender({ ...defaultParams, assetPrice: 50200 });
+      act(() => {
+        jest.advanceTimersByTime(PERFORMANCE_CONFIG.ValidationDebounceMs);
+      });
+
+      await fastWaitFor(() => {
+        expect(mockValidateOrder).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it('invalidates synchronously before a debounced protocol request runs', async () => {
       mockValidateOrder.mockResolvedValue({ isValid: true });
 
