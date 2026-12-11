@@ -193,7 +193,11 @@ describe('CollectibleCard', () => {
         includeHiddenElements: true,
       }),
     ).toBeOnTheScreen();
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockPopTo).toHaveBeenCalledWith(
+      collectiblesRoutes.home,
+      { tab: 'collection' },
+      { merge: true },
+    );
   });
 
   it('flips the slab after a deliberate swipe and can flip back in the other direction', async () => {

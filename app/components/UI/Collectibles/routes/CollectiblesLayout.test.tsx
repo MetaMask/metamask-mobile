@@ -212,7 +212,7 @@ describe('CollectiblesLayout', () => {
     ).toBeOnTheScreen();
   });
 
-  it('reveals a mock pull for a multi-pack purchase with dev mode off, then returns to Popular', async () => {
+  it('reveals a mock pull for a multi-pack purchase with dev mode off, then shows the collection', async () => {
     const devGlobal = globalThis as { __DEV__?: boolean };
     const originalDev = devGlobal.__DEV__;
     devGlobal.__DEV__ = false;
@@ -241,7 +241,7 @@ describe('CollectiblesLayout', () => {
       fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
 
       expect(
-        await screen.findByRole('button', { name: buyLink }),
+        await screen.findByTestId(collectiblesTestIds.collectionView),
       ).toBeOnTheScreen();
     } finally {
       mockHasPack = false;

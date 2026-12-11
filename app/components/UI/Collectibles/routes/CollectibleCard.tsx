@@ -5,6 +5,7 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -49,7 +50,8 @@ export function CollectibleCard() {
     useRoute<
       RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.card>
     >();
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatCurrency } = useFormatters();
   const {
     data: card,
@@ -207,7 +209,13 @@ export function CollectibleCard() {
             <Button
               isFullWidth
               variant={ButtonVariant.Secondary}
-              onPress={() => navigation.goBack()}
+              onPress={() =>
+                navigation.popTo(
+                  collectiblesRoutes.home,
+                  { tab: 'collection' },
+                  { merge: true },
+                )
+              }
               testID={collectiblesTestIds.keepCard}
             >
               {strings('collectibles.revealed_card.keep_card')}

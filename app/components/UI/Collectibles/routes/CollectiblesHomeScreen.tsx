@@ -29,7 +29,7 @@ export function CollectiblesHomeScreen() {
         onBack={() => navigation.goBack()}
         includesTopInset
       />
-      <HomeView initialTab={params?.tab} />
+      <HomeView key={params?.tab} initialTab={params?.tab} />
     </View>
   );
 }
