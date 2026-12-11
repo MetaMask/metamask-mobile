@@ -38,6 +38,8 @@ describe('getTokens', () => {
       'assetIds=eip155%3A1%2Fslip44%3A60%2Ceip155%3A1%2Ferc20%3A0xabc',
     );
     expect(calledWith).toContain('includeMarketData=true');
+    expect(calledWith).toContain('includeRwaData=true');
+    expect(calledWith).toContain('includeTokenSecurityData=true');
   });
 
   it('normalises the token.api response into WatchlistTokenMetadata shape', async () => {
@@ -76,6 +78,7 @@ describe('getTokens', () => {
           volume24h: undefined,
         },
         rwaData: undefined,
+        securityData: undefined,
       },
     ]);
   });
@@ -101,6 +104,32 @@ describe('getTokens', () => {
     const [token] = await getTokens(['eip155:1/erc20:0xabc']);
 
     expect(token.rwaData).toStrictEqual(rwaData);
+  });
+
+  it('preserves securityData from the token.api response', async () => {
+    const securityData = {
+      resultType: 'Warning',
+      features: [
+        {
+          featureId: 'HIGH_TRANSFER_FEE',
+          type: 'Warning',
+          description: 'High transfer fee',
+        },
+      ],
+    };
+    mockedHandleFetch.mockResolvedValue([
+      {
+        assetId: 'eip155:1/erc20:0xabc',
+        symbol: 'FEE',
+        name: 'Fee Token',
+        decimals: 18,
+        securityData,
+      },
+    ]);
+
+    const [token] = await getTokens(['eip155:1/erc20:0xabc']);
+
+    expect(token.securityData).toStrictEqual(securityData);
   });
 
   it('returns an empty array when the Token API returns a non-array payload', async () => {

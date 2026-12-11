@@ -10,6 +10,19 @@ const account: CollectiblesAccount = {
 };
 const cases: [string, (api: CollectiblesApiClient) => Promise<unknown>][] = [
   [
+    'providers/pack_partner/transactions?wallet=wallet%2F1',
+    async (api) => api.transactions({ wallet: account.address }),
+  ],
+  [
+    'providers/pack_partner/transactions?wallet=wallet2&status=pending&cursor=next',
+    async (api) =>
+      api.transactions({
+        wallet: 'wallet2',
+        status: 'pending',
+        cursor: 'next',
+      }),
+  ],
+  [
     'providers/pack_partner/transactions?wallet=wallet%2F1&operationId=op',
     async (api) =>
       api.transactions({ wallet: account.address, operationId: 'op' }),

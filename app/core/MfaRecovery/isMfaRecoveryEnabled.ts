@@ -3,12 +3,11 @@ import { isMfaRecoveryConfigured } from '../Engine/controllers/mfa-recovery-cont
 import ReduxService from '../redux';
 
 /**
- * Whether passwordless recovery is on: the `mfaRecovery` flag is enabled, or
- * missing or invalid on a dev build (the selector's `isMfaDevBuild()`
- * fallback), and Cubist is configured. Reads the flag through the app selector,
- * which returns no flags while Basic Functionality is off, so every consumer
- * (the controller's Cubist calls, the seedless `mfaFlag`, and the enrollment
- * sync) agrees. Read lazily on each call, never cached.
+ * Whether passwordless recovery is on: the `mfaRecovery` remote flag is valid
+ * and enabled, and a recovery escrow is configured. Reads the flag through the
+ * app selector, which returns no flags while Basic Functionality is off, so the
+ * seedless `mfaFlag` option and the recovery identifier sync agree. Read lazily
+ * on each call, never cached.
  *
  * @returns `true` when recovery may run.
  */

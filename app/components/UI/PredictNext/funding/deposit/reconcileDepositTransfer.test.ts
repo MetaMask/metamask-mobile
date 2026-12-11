@@ -75,7 +75,29 @@ const makeTx = (overrides: Partial<TransactionMeta> = {}): TransactionMeta =>
     ...overrides,
   });
 
+const payParent = (parent: Partial<TransactionMeta>): TransactionMeta[] => [
+  makePayRouteTxs(DEPOSIT_SOURCE, {
+    parent: { requiredTransactionIds: undefined, ...parent },
+  })[0],
+];
+
 const DISPATCHED_ROUTES: [string, TransactionMeta[]][] = [
+  ['a lost direct publish response', payParent({ rawTx: '0x02f8' })],
+  [
+    'a dropped signed payment',
+    payParent({ status: TransactionStatus.dropped, rawTx: '0x02f8' }),
+  ],
+  ['an external signer', payParent({ isExternalSign: true })],
+  [
+    'a Relay publish without a hash',
+    payParent({ metamaskPay: { strategy: 'relay' } }),
+  ],
+  [
+    'a signed payment leg without a hash',
+    makePayRouteTxs(DEPOSIT_SOURCE, {
+      source: { hash: undefined, rawTx: '0x02f8' },
+    }),
+  ],
   ['a source transaction with a hash', makePayRouteTxs(DEPOSIT_SOURCE)],
   [
     'a source transaction still in flight',

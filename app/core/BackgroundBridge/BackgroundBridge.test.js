@@ -17,10 +17,7 @@ import {
   TrxAccountType,
   TrxScope,
 } from '@metamask/keyring-api';
-import {
-  getPermittedEip155ChainIds,
-  getSessionCapabilities,
-} from '../RPCMethods/getSessionCapabilities';
+import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 
 jest.mock('../Engine', () => ({
   init: jest.fn(),
@@ -118,10 +115,11 @@ jest.mock('../Permissions', () => ({
 
 jest.mock('../RPCMethods/getSessionCapabilities', () => ({
   buildGetCapabilitiesHooks: jest.fn(() => ({})),
-  getSessionCapabilities: jest.fn(async () => ({
-    '0x1': { atomic: { status: 'supported' } },
-  })),
-  getPermittedEip155ChainIds: jest.fn(() => ['0x1']),
+  sessionCapabilities: {
+    getCapabilities: jest.fn(async () => ({
+      '0x1': { atomic: { status: 'supported' } },
+    })),
+  },
 }));
 
 // Wrap the real createMultichainApiMethodMiddleware so we can inspect the
@@ -1863,9 +1861,10 @@ describe('BackgroundBridge', () => {
 
       // Hydration is scoped to the authorization's permitted eip155 chains
       // (derived from the authorization itself, not a store lookup).
-      expect(getSessionCapabilities).toHaveBeenCalledWith(expect.any(String), [
-        '0x1',
-      ]);
+      expect(sessionCapabilities.getCapabilities).toHaveBeenCalledWith({
+        address: expect.any(String),
+        chainIds: ['0x1'],
+      });
     });
 
     it('still emits sessionScopes when capability hydration fails', async () => {
@@ -1873,7 +1872,7 @@ describe('BackgroundBridge', () => {
       const bridge = setupBackgroundBridge(url);
       bridge.multichainEngine = { emit: jest.fn() };
 
-      getSessionCapabilities.mockImplementationOnce(() =>
+      sessionCapabilities.getCapabilities.mockImplementationOnce(() =>
         Promise.reject(new Error('capabilities boom')),
       );
 
@@ -1924,7 +1923,7 @@ describe('BackgroundBridge', () => {
       // dropped because it was superseded by the newer generation).
       let resolveA;
       let resolveB;
-      getSessionCapabilities
+      sessionCapabilities.getCapabilities
         .mockImplementationOnce(
           () =>
             new Promise((resolve) => {
@@ -2068,18 +2067,14 @@ describe('BackgroundBridge', () => {
   });
 
   describe('getCapabilities session hook wiring', () => {
-    it('wires getSessionCapabilities into the multichain getCapabilities hook scoped to permitted chains', () => {
+    it('wires the session capabilities cache into the multichain getCapabilities hook', () => {
       const url = 'https://www.mock.io';
       setupBackgroundBridge(url);
 
       expect(createMultichainApiMethodMiddleware).toHaveBeenCalled();
       const options = createMultichainApiMethodMiddleware.mock.calls.at(-1)[0];
-      const address = '0x742C3cF9Af45f91B109a81EfEaf11535ECDe9571';
 
-      options.getCapabilities({ address });
-
-      expect(getPermittedEip155ChainIds).toHaveBeenCalled();
-      expect(getSessionCapabilities).toHaveBeenCalledWith(address, ['0x1']);
+      expect(options.getCapabilities).toBe(sessionCapabilities.getCapabilities);
     });
   });
 

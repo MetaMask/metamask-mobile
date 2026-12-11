@@ -29,7 +29,7 @@ import { navigateWithDetails } from '../../../util/navigation/navUtils';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
-import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
+import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { AddWalletTestIds } from './AddWallet.testIds';
 
@@ -47,7 +47,7 @@ const AddWallet = () => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
   const importOptionsSheetRef = useRef<BottomSheetRef>(null);
   const [showImportOptions, setShowImportOptions] = useState(false);
 
@@ -55,7 +55,7 @@ const AddWallet = () => {
     setShowImportOptions(true);
   }, []);
 
-  const hasMultipleImportMethods = isAddDeviceSyncEnabled;
+  const hasMultipleImportMethods = isQrSyncEnabled;
 
   const actionConfigs = useMemo<ActionConfig[]>(
     () => [

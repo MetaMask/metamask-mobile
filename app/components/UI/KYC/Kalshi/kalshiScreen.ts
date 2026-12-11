@@ -10,6 +10,7 @@ export type KalshiScreen =
   | 'confirm'
   | 'terms'
   | 'email'
+  | 'vendorMfa'
   | 'phone'
   | 'sumsub'
   | 'waiting'
@@ -39,6 +40,8 @@ export function deriveKalshiScreen(
       return 'terms';
     case 'kalshi_email_link':
       return 'email';
+    case 'kalshi_mfa_challenge':
+      return 'vendorMfa';
     case 'kalshi_phone_link':
       return 'phone';
     case 'sumsub':

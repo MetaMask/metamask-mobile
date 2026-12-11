@@ -1,8 +1,10 @@
-import { Country, Order, State } from '@consensys/on-ramp-sdk';
 import {
+  Country,
+  Order,
+  State,
   AggregatorNetwork,
   OrderOrderTypeEnum,
-} from '@consensys/on-ramp-sdk/dist/API';
+} from '@metamask/money-mvmt-sdk';
 import {
   DepositOrder,
   DepositOrderType,

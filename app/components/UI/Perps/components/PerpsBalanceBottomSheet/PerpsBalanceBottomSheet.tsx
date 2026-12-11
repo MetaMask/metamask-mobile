@@ -79,7 +79,7 @@ const PerpsVenueBalanceRow: React.FC<{
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={3}
-      twClassName="w-full"
+      className="w-full"
       testID={rowTestId}
     >
       <PerpsProviderLogos
@@ -87,7 +87,7 @@ const PerpsVenueBalanceRow: React.FC<{
         size={VENUE_ROW_LOGO_SIZE}
         isDecorative
       />
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -402,7 +402,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
             </Box>
 
             {showVenueBreakdown ? (
-              <Box twClassName="w-full gap-2 px-4 pb-4">
+              <Box className="w-full gap-2 px-4 pb-4">
                 {orderedVenues.map((venue) => (
                   <PerpsVenueBalanceRow
                     key={venue.providerId}

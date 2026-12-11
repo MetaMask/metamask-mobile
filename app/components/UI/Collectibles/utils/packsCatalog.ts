@@ -1,46 +1,43 @@
-import type {
-  CatalogPack,
-  ListedPack,
-  PackCategoryMapping,
-} from '../types/packs';
+import type { PackCatalogue } from '../services/clients/CollectiblesApi.types';
+import type { ListedPack } from '../types/packs';
+import { catalogPackFrom, isPackAvailable } from './packTypes';
 
 /**
- * Packs and chips for the Packs tab. Hides closed and unpriced packs, sorts by
- * price then chip order, and drops chips with no pack. Without a mapping only
- * "All" shows.
+ * Packs and chips for the Packs tab. Hides sold-out packs, sorts by price then
+ * chip order, and drops chips with no pack.
  */
 export function buildPacksCatalog(
-  packs: CatalogPack[],
-  mapping?: PackCategoryMapping,
+  items: PackCatalogue['items'],
+  categories: PackCatalogue['categories'],
 ) {
-  const mappedCategories = mapping?.categories ?? [];
+  const sortedCategories = [...categories].sort(
+    (a, b) => a.sortOrder - b.sortOrder,
+  );
   const chipOrder = new Map(
-    mappedCategories.map((category, index) => [category.id, index]),
+    sortedCategories.map((category, index) => [category.id, index]),
   );
 
-  const listedPacks: ListedPack[] = packs.flatMap((pack) => {
-    if (!pack.isMachineOpen || pack.priceUsd === undefined) {
-      return [];
-    }
-    const categoryId = mapping?.packCategories[pack.code];
-    return [
-      {
-        ...pack,
-        priceUsd: pack.priceUsd,
-        categoryId:
-          categoryId && chipOrder.has(categoryId) ? categoryId : undefined,
-      },
-    ];
-  });
+  const listedPacks: ListedPack[] = items
+    .filter(isPackAvailable)
+    .map((item) => ({
+      ...catalogPackFrom(item),
+      categoryId: chipOrder.has(item.pack.categoryId)
+        ? item.pack.categoryId
+        : undefined,
+    }));
 
   function rankOf(pack: ListedPack) {
-    return chipOrder.get(pack.categoryId ?? '') ?? mappedCategories.length;
+    return chipOrder.get(pack.categoryId ?? '') ?? sortedCategories.length;
   }
+
   listedPacks.sort((a, b) => a.priceUsd - b.priceUsd || rankOf(a) - rankOf(b));
 
-  const categories = mappedCategories.filter((category) =>
-    listedPacks.some((pack) => pack.categoryId === category.id),
-  );
-
-  return { packs: listedPacks, categories };
+  return {
+    packs: listedPacks,
+    categories: sortedCategories
+      .filter((category) =>
+        listedPacks.some((pack) => pack.categoryId === category.id),
+      )
+      .map(({ id, name }) => ({ id, name })),
+  };
 }

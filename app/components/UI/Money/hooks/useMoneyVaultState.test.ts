@@ -297,7 +297,7 @@ describe('useMoneyVaultState', () => {
     });
   });
 
-  it('pauses positions polling when the network tier is NONE', () => {
+  it('pauses vault polling when the network tier is NONE', () => {
     setup({ networkTier: 'NONE' });
 
     renderHook(() => useMoneyVaultState());
@@ -306,6 +306,7 @@ describe('useMoneyVaultState', () => {
       expect.objectContaining({ refetchInterval: false }),
     );
     expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      baseVaultRefetchInterval: false,
       positionsRefetchInterval: false,
     });
     expect(mockUseMoneyPremiumVaultRate).toHaveBeenCalledWith(
@@ -376,7 +377,7 @@ describe('useMoneyVaultState', () => {
     expect(result.current.isLoading).toBe(true);
   });
 
-  it('stays loading during a split downgrade while the base vault APY is pending', () => {
+  it('returns base without fetching the premium rate when not entitled and funds are in both vaults', () => {
     setup({
       isEntitled: false,
       positions: [
@@ -391,16 +392,23 @@ describe('useMoneyVaultState', () => {
           current_value_usd: '75',
         },
       ],
-      premiumRate: '0.08',
-      baseApyDecimal: undefined,
-      baseApyLoading: true,
+      premiumRate: undefined,
+      premiumRateLoading: true,
     });
 
     const { result } = renderHook(() => useMoneyVaultState());
 
-    expect(result.current.status).toBe('downgrading');
-    expect(result.current.apyDecimal).toBeUndefined();
-    expect(result.current.isLoading).toBe(true);
+    expect(mockUseMoneyPremiumVaultRate).toHaveBeenCalledWith({
+      enabled: false,
+      vaultAddress: PREMIUM_VAULT,
+      refetchInterval: false,
+    });
+    expect(mockUseQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ refetchInterval: 5 * 60 * 1000 }),
+    );
+    expect(result.current.status).toBe('base');
+    expect(result.current.apyDecimal).toBe(0.05);
+    expect(result.current.isLoading).toBe(false);
   });
 
   it('does not wait on the base vault APY when funds are only in the premium vault', () => {
@@ -457,6 +465,21 @@ describe('useMoneyVaultState', () => {
       ],
       enabled: false,
       refetchInterval: 5 * 60 * 1000,
+    });
+  });
+
+  it('pauses vault polling without disabling the positions query', () => {
+    renderHook(() => useMoneyVaultState(false));
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        refetchInterval: false,
+      }),
+    );
+    expect(mockUseMoneyVaultApy).toHaveBeenCalledWith({
+      baseVaultRefetchInterval: false,
+      positionsRefetchInterval: false,
     });
   });
 });

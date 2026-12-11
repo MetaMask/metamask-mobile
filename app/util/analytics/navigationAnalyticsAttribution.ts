@@ -1,4 +1,5 @@
 import type { Route } from '@react-navigation/native';
+import Routes from '../../constants/navigation/Routes';
 import { ACTIVITY_SCREEN_EVENTS } from '../../core/Analytics/events/activity/events';
 import { CONFIRMATION_EVENTS } from '../../core/Analytics/events/confirmations/events';
 import { EVENT_NAME } from '../../core/Analytics/MetaMetrics.events';
@@ -81,8 +82,7 @@ const SCREEN_VIEW_EVENT_NAMES: ReadonlySet<string> = new Set([
 /**
  * Focused route recorded from navigation container state.
  *
- * `name` is the value attached as `previous_screen`. `key` separates two
- * mounts of the same route.
+ * `key` separates two mounts of the same route.
  */
 export interface FocusedRouteIdentity {
   /** Registered route name. */
@@ -117,6 +117,17 @@ const isSameFocusedRoute = (
     return left.key === right.key;
   }
   return left.name === right.name;
+};
+
+const toAnalyticsScreenName = (name: string): string => {
+  switch (name) {
+    case Routes.WALLET.HOME:
+      return Routes.WALLET_VIEW;
+    case Routes.BROWSER.HOME:
+      return Routes.BROWSER_VIEW;
+    default:
+      return name;
+  }
 };
 
 /**
@@ -160,7 +171,7 @@ export const recordFocusedRoute = (
     return;
   }
   earlierRouteName = previousRouteName;
-  previousRouteName = recordedRoute.name;
+  previousRouteName = toAnalyticsScreenName(recordedRoute.name);
   recordedRoute = nextRoute;
 };
 
@@ -180,7 +191,9 @@ export const resolvePreviousScreenName = (
     return undefined;
   }
   if (!isSameFocusedRoute(recordedRoute, activeRoute)) {
-    return options?.departure ? previousRouteName : recordedRoute.name;
+    return options?.departure
+      ? previousRouteName
+      : toAnalyticsScreenName(recordedRoute.name);
   }
   if (options?.departure) {
     return earlierRouteName;

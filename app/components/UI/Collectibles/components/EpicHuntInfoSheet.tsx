@@ -5,14 +5,11 @@ import {
   Box,
   KeyValueRow,
   Text,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import {
-  formatEpicHuntGaugeDisplay,
-  getAveragePullsPerEpic,
-} from '../utils/epicOdds';
+import { useFormatters } from '../../../hooks/useFormatters';
+import { getAveragePullsPerEpic } from '../utils/epicOdds';
 import { gaugeRatioThresholds } from '../Collectibles.constants';
 import { Sheet, type SheetRef } from './Sheet';
 import { FlameCounter } from './FlameCounter';
@@ -32,6 +29,7 @@ interface Props {
 }
 
 export function EpicHuntInfoSheet({ ref }: Props) {
+  const { formatNumber } = useFormatters();
   const close = () => ref.current?.dismiss();
 
   return (
@@ -46,11 +44,9 @@ export function EpicHuntInfoSheet({ ref }: Props) {
       </BottomSheetHeader>
 
       <Box className="mb-4 gap-4 px-4">
-        <Text variant={TextVariant.BodyMd}>
-          {strings('collectibles.epic_hunt.info_ranking')}
-        </Text>
+        <Text>{strings('collectibles.epic_hunt.info_ranking')}</Text>
 
-        <Text variant={TextVariant.BodyMd}>
+        <Text className="text-alternative">
           {strings('collectibles.epic_hunt.info_independent')}
         </Text>
 
@@ -63,7 +59,9 @@ export function EpicHuntInfoSheet({ ref }: Props) {
               value={
                 <FlameCounter
                   value={(exampleAveragePulls + value) / exampleAveragePulls}
-                  displayText={formatEpicHuntGaugeDisplay(value)}
+                  displayText={formatNumber(value, {
+                    signDisplay: 'exceptZero',
+                  })}
                   thresholds={gaugeRatioThresholds}
                 />
               }

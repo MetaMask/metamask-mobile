@@ -15,9 +15,9 @@ let mockPackTypeResult: { data?: typeof mockPack; isPending: boolean } = {
 };
 
 jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPackType',
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
   () => ({
-    useCollectiblesPackType: () => mockPackTypeResult,
+    usePackType: () => mockPackTypeResult,
   }),
 );
 

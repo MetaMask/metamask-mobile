@@ -40,19 +40,7 @@ import ProHubDetailKeyValueRow from './ProHubDetailKeyValueRow';
 import ProHubDetailOffer from './ProHubDetailOffer';
 import ProHubDetailProgress from './ProHubDetailProgress';
 import EarningsLoadingSkeleton from './EarningsLoadingSkeleton';
-import {
-  MoneyAccountPlusBenefitsStatus,
-  useMoneyAccountPlusBenefits,
-} from '../../hooks/useMoneyAccountPlusBenefits';
 import { ProHubDetailTestIds } from './ProHubDetail.testIds';
-
-/**
- * True while the allowance data loads. Until then the allowance is 0, so copy
- * built from it would name a wrong amount.
- */
-const useAllowanceLoading = (): boolean =>
-  useMoneyAccountPlusBenefits().status ===
-  MoneyAccountPlusBenefitsStatus.Loading;
 
 /** Shown in a value column when the live rate is not available. */
 const NO_RATE_PLACEHOLDER = '—';
@@ -96,6 +84,7 @@ interface EarningsScreenProps {
   testID: string;
   /** True while the data behind the copy loads. Shows a skeleton, not copy. */
   isLoading?: boolean;
+  isAllowanceUnavailable?: boolean;
   /** Extra sections under the rows. */
   children?: ReactNode;
 }
@@ -117,6 +106,7 @@ const EarningsScreen = ({
   onCtaPress,
   testID,
   isLoading = false,
+  isAllowanceUnavailable = false,
   children,
 }: EarningsScreenProps) => (
   <ProHubDetailLayout
@@ -142,9 +132,19 @@ const EarningsScreen = ({
       )}
     </ProHubDetailHero>
 
-    {isLoading ? (
+    {isAllowanceUnavailable && (
+      <Text
+        variant={TextVariant.BodyMd}
+        color={TextColor.TextAlternative}
+        className="mt-6"
+      >
+        {strings('pro_hub.member_pricing.unavailable')}
+      </Text>
+    )}
+    {!isAllowanceUnavailable && isLoading && (
       <EarningsLoadingSkeleton screenTestId={testID} />
-    ) : (
+    )}
+    {!isAllowanceUnavailable && !isLoading && (
       <>
         <ProHubDetailOffer
           title={offerTitle}
@@ -193,6 +193,17 @@ const EarningsScreen = ({
   </ProHubDetailLayout>
 );
 
+const buildResetsRow = (resetDate: string | undefined): EarningsRow[] =>
+  resetDate
+    ? [
+        {
+          id: 'resets',
+          label: strings('pro_hub.details.allowance_resets'),
+          value: resetDate,
+        },
+      ]
+    : [];
+
 /**
  * Rows and bar for a dollar allowance. Swaps and Perps show the same rows, so
  * only the label of the used row changes.
@@ -207,7 +218,7 @@ const buildCurrencyAllowanceView = ({
   used: number;
   allowance: number;
   left: number;
-  resetDate: string;
+  resetDate: string | undefined;
   usedLabel: string;
 }): { rows: EarningsRow[]; progress: EarningsProgress } => ({
   rows: [
@@ -216,11 +227,7 @@ const buildCurrencyAllowanceView = ({
       label: strings('pro_hub.details.left_before_fees'),
       value: formatUsd(left),
     },
-    {
-      id: 'resets',
-      label: strings('pro_hub.details.allowance_resets'),
-      value: resetDate,
-    },
+    ...buildResetsRow(resetDate),
     {
       id: 'used',
       label: usedLabel,
@@ -380,11 +387,7 @@ export const CardEarnings = () => {
                 label: strings('pro_hub.details.left_on_eligible_spend'),
                 value: formatUsd(left),
               },
-              {
-                id: 'resets',
-                label: strings('pro_hub.details.allowance_resets'),
-                value: resetDate,
-              },
+              ...buildResetsRow(resetDate),
               {
                 id: 'purchases',
                 label: strings('pro_hub.details.purchases_this_month'),
@@ -471,8 +474,12 @@ export const SwapsEarnings = () => {
     leaveProHub(() => goToSwaps());
   }, [goToSwaps, leaveProHub]);
   const { swaps } = useProHubEarnings();
-  const isAllowanceLoading = useAllowanceLoading();
-  const { getAllowance, resetDate } = useProHubBenefitDetails();
+  const {
+    getAllowance,
+    resetDate,
+    isLoading: isAllowanceLoading,
+    isUnavailable,
+  } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.SWAPS);
   const allowanceView = buildCurrencyAllowanceView({
     used,
@@ -499,6 +506,7 @@ export const SwapsEarnings = () => {
       rows={allowanceView.rows}
       progress={allowanceView.progress}
       isLoading={isAllowanceLoading}
+      isAllowanceUnavailable={isUnavailable}
       ctaLabel={strings('pro_hub.details.go_to_swaps')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.SWAPS_EARNINGS}
@@ -509,8 +517,12 @@ export const SwapsEarnings = () => {
 export const PredictEarnings = () => {
   const { openPredict } = usePredictEntryActions();
   const { predict } = useProHubEarnings();
-  const isAllowanceLoading = useAllowanceLoading();
-  const { getAllowance, resetDate } = useProHubBenefitDetails();
+  const {
+    getAllowance,
+    resetDate,
+    isLoading: isAllowanceLoading,
+    isUnavailable,
+  } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PREDICT);
   const leaveProHub = useLeaveProHub();
   const handlePress = useCallback(() => {
@@ -542,11 +554,7 @@ export const PredictEarnings = () => {
             count: allowance,
           }),
         },
-        {
-          id: 'resets',
-          label: strings('pro_hub.details.allowance_resets'),
-          value: resetDate,
-        },
+        ...buildResetsRow(resetDate),
         {
           id: 'left',
           label: strings('pro_hub.details.left_this_month'),
@@ -564,6 +572,7 @@ export const PredictEarnings = () => {
       }}
       footnote={strings('pro_hub.details.predict_footnote')}
       isLoading={isAllowanceLoading}
+      isAllowanceUnavailable={isUnavailable}
       ctaLabel={strings('pro_hub.details.go_to_predict')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.PREDICT_EARNINGS}
@@ -574,8 +583,12 @@ export const PredictEarnings = () => {
 export const PerpsEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { perps } = useProHubEarnings();
-  const isAllowanceLoading = useAllowanceLoading();
-  const { getAllowance, resetDate } = useProHubBenefitDetails();
+  const {
+    getAllowance,
+    resetDate,
+    isLoading: isAllowanceLoading,
+    isUnavailable,
+  } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PERPS);
   const allowanceView = buildCurrencyAllowanceView({
     used,
@@ -622,6 +635,7 @@ export const PerpsEarnings = () => {
       rows={allowanceView.rows}
       progress={allowanceView.progress}
       isLoading={isAllowanceLoading}
+      isAllowanceUnavailable={isUnavailable}
       ctaLabel={strings('pro_hub.details.go_to_perps')}
       onCtaPress={handlePress}
       testID={ProHubDetailTestIds.PERPS_EARNINGS}

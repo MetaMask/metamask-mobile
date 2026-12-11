@@ -114,13 +114,13 @@ describe('getMembershipBannerModel', () => {
   });
 
   it.each([
-    [SUBSCRIPTION_STATUSES.pastDue, MembershipStatusKind.Overdue],
-    [SUBSCRIPTION_STATUSES.paused, MembershipStatusKind.Deactivated],
-    [SUBSCRIPTION_STATUSES.unpaid, MembershipStatusKind.Deactivated],
-    [SUBSCRIPTION_STATUSES.awaitingFunds, MembershipStatusKind.Active],
-  ] as const)(
-    'keeps the payment status for a scheduled %s cancel',
-    (status, statusKind) => {
+    SUBSCRIPTION_STATUSES.pastDue,
+    SUBSCRIPTION_STATUSES.paused,
+    SUBSCRIPTION_STATUSES.unpaid,
+    SUBSCRIPTION_STATUSES.awaitingFunds,
+  ])(
+    'shows the pending-cancel alert with Resume for a scheduled %s cancel',
+    (status) => {
       const model = getMembershipBannerModel(
         createSubscription({
           status,
@@ -129,12 +129,15 @@ describe('getMembershipBannerModel', () => {
         }),
       );
 
-      expect(model.statusKind).toBe(statusKind);
-      expect(model.alert?.action).toBe(MembershipAlertAction.AddFunds);
+      expect(model.statusKind).toBe(MembershipStatusKind.Active);
+      expect(model.alert?.titleKey).toBe(
+        'pro_hub.membership_alert.cancelled.title',
+      );
+      expect(model.alert?.action).toBe(MembershipAlertAction.Resume);
     },
   );
 
-  it('keeps the renewal-failed alert when an active plan is also scheduled to cancel', () => {
+  it('shows the pending-cancel alert with Resume when an active plan with a failed invoice is scheduled to cancel', () => {
     const model = getMembershipBannerModel(
       createSubscription({
         status: SUBSCRIPTION_STATUSES.active,
@@ -149,9 +152,9 @@ describe('getMembershipBannerModel', () => {
 
     expect(model.statusKind).toBe(MembershipStatusKind.Active);
     expect(model.alert?.titleKey).toBe(
-      'pro_hub.membership_alert.renewal_failed.title',
+      'pro_hub.membership_alert.cancelled.title',
     );
-    expect(model.alert?.action).toBe(MembershipAlertAction.AddFunds);
+    expect(model.alert?.action).toBe(MembershipAlertAction.Resume);
   });
 
   it('shows Active with no alert when a period-end cancel can no longer be resumed', () => {

@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import { IconName } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { expectButtonContentWrapperNotCollapsable } from '../../../../util/test/expectButtonContentWrapperNotCollapsable';
 import KycOnboardingError, {
   type KycOnboardingErrorItem,
   KycOnboardingErrorSelectorsIDs,
@@ -173,4 +174,30 @@ describe('KycOnboardingError', () => {
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['primary', KycOnboardingErrorSelectorsIDs.PRIMARY_BUTTON, 'Try again'],
+    [
+      'secondary',
+      KycOnboardingErrorSelectorsIDs.SECONDARY_BUTTON,
+      'Need help verifying?',
+    ],
+  ] as const)(
+    'keeps the %s button content wrapper non-collapsable',
+    (_name, buttonId, label) => {
+      const { getByTestId } = renderWithProvider(
+        <KycOnboardingError
+          title="Couldn't continue"
+          description="Something went wrong."
+          primaryAction={{ label: 'Try again', onPress: mockPrimaryPress }}
+          secondaryAction={{
+            label: 'Need help verifying?',
+            onPress: mockSecondaryPress,
+          }}
+        />,
+      );
+
+      expectButtonContentWrapperNotCollapsable(getByTestId(buttonId), label);
+    },
+  );
 });
