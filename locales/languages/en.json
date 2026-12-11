@@ -10898,7 +10898,7 @@
       "lifetime": "Lifetime",
       "projected_in_1_year": "Projected in 1 year",
       "projection_disclaimer": "Based on current balance and APY",
-      "payouts_disclaimer": "Interest payouts are accrued daily and paid in MetaMask USD",
+      "payouts_disclaimer": "Earnings accrue daily and are paid in MetaMask USD.",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, unavailable",
       "add_funds": "Add funds",
@@ -13490,7 +13490,7 @@
       "spend_and_earn_cta": "Link card"
     },
     "cashback_screen": {
-      "title": "mUSD Back",
+      "title": "mUSD back",
       "available_cashback": "Available mUSD",
       "network_fee": "Network fee",
       "expected_to_receive": "Expected to receive",
@@ -15170,10 +15170,10 @@
     },
     "earned": {
       "total_label": "Earned since joining Pro",
-      "interest_title": "Interest",
+      "interest_title": "APY earnings",
       "interest_subtitle": "Up to {{rate}} APY on Money balance",
       "interest_subtitle_unavailable": "A higher rate on Money balance",
-      "card_cashback_title": "Card cashback",
+      "card_cashback_title": "Card mUSD back",
       "card_cashback_subtitle": "3% in mUSD on {{amount}}",
       "paid_for_itself_title": "Pro has paid for itself",
       "paid_for_itself_description": "Earned back since joining — {{multiplier}}x your {{fee}} membership fee.",
@@ -15363,7 +15363,7 @@
           "Airdrop claims"
         ],
         "learn_more": "Learn more",
-        "notes": "Note: Transaction protection does not protect against losses that occur before or after a transaction."
+        "notes": "Transaction Protection doesn’t cover losses that happen before or after a transaction."
       },
       "support": {
         "description": "Get priority customer support from a real human—anytime, any day."
