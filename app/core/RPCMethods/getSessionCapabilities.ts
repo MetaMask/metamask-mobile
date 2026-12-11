@@ -61,6 +61,7 @@ export const sessionCapabilities = createSessionCapabilitiesCache({
   getHooks: buildGetCapabilitiesHooks,
   // `getCapabilities` only calls actions, and the Engine messenger is not
   // available at module load, so resolve it on each call.
+  // Only `messenger.call` is supported.
   messenger: {
     call: (...args: unknown[]) =>
       (Engine.controllerMessenger.call as (...a: unknown[]) => unknown)(
