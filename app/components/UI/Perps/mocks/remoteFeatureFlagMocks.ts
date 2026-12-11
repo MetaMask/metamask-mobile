@@ -23,7 +23,6 @@ export const mockedPerpsFeatureFlagsEnabledState: Record<
   perpsPositionModifyPreviewEnabled: mockEnabledPerpsLDFlag,
   perpsSocialEnabled: mockEnabledPerpsLDFlag,
   perpsMobileChase: mockEnabledPerpsLDFlag,
-  perpsTerminalBackendEnabled: mockEnabledPerpsLDFlag,
   perpsRecentlyAddedEnabled: mockEnabledPerpsLDFlag,
   perpsShowFullAssetNames: mockEnabledPerpsLDFlag,
   perpsClosePositionLimitOrderEnabled: mockEnabledPerpsLDFlag,

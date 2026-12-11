@@ -486,8 +486,7 @@ const PerpsHomeView = () => {
   const isExploreVisible =
     showExploreTable && (isLoading.markets || exploreTabs.length > 0);
 
-  // Independently gates the section from the Terminal backend flag that
-  // supplies `listedAt` data, so it can be hidden even when that data flows.
+  // Gated by the Recently Added flag.
   const isRecentlyAddedVisible =
     isRecentlyAddedEnabled && recentlyAddedMarkets.length > 0;
 

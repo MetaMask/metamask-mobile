@@ -1946,7 +1946,6 @@ describe('PerpsHomeView', () => {
       watchlistSymbols = [],
       productsEnabled = false,
       watchlistEnabled = true,
-      terminalEnabled = false,
       deferMarkets = false,
       withRoutes = false,
       forwardAbTests = false,
@@ -1956,7 +1955,6 @@ describe('PerpsHomeView', () => {
       watchlistSymbols?: string[];
       productsEnabled?: boolean;
       watchlistEnabled?: boolean;
-      terminalEnabled?: boolean;
       deferMarkets?: boolean;
       withRoutes?: boolean;
       forwardAbTests?: boolean;
@@ -1980,7 +1978,6 @@ describe('PerpsHomeView', () => {
                     .remoteFeatureFlags,
                   perpsProductsEnabled: enabledFlag(productsEnabled),
                   perpsWatchlistV2Enabled: enabledFlag(watchlistEnabled),
-                  perpsTerminalBackendEnabled: enabledFlag(terminalEnabled),
                 },
               },
             },
@@ -2598,7 +2595,6 @@ describe('PerpsHomeView', () => {
         variant: PerpsHomeExploreVariant.Treatment,
         markets: [btcMarket, recentUnflagged, flaggedButOld],
         productsEnabled: true,
-        terminalEnabled: true,
       });
 
       await userEvent.press(

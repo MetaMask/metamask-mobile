@@ -25,10 +25,7 @@ import {
   resetPerpsLifecycleContextForTests,
 } from '../utils/perpsLifecycleContext';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
-import {
-  selectHip3ConfigVersion,
-  selectPerpsTerminalBackendEnabledFlag,
-} from '../selectors/featureFlags';
+import { selectHip3ConfigVersion } from '../selectors/featureFlags';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -54,7 +51,6 @@ jest.mock('../../../../store', () => ({
 }));
 jest.mock('../selectors/featureFlags', () => ({
   selectHip3ConfigVersion: jest.fn(() => 0),
-  selectPerpsTerminalBackendEnabledFlag: jest.fn(() => true),
 }));
 jest.mock('../selectors/perpsController', () => ({
   selectPerpsNetwork: jest.fn(() => 'mainnet'),
@@ -81,8 +77,6 @@ const mockPerpsConnectionManager = PerpsConnectionManager as jest.Mocked<
 >;
 const mockStorageWrapper = StorageWrapper as jest.Mocked<typeof StorageWrapper>;
 const mockTrace = trace as jest.Mock;
-const mockSelectPerpsTerminalBackendEnabledFlag =
-  selectPerpsTerminalBackendEnabledFlag as unknown as jest.Mock;
 const mockSelectHip3ConfigVersion =
   selectHip3ConfigVersion as unknown as jest.Mock;
 const mockSelectPerpsNetwork = selectPerpsNetwork as unknown as jest.Mock;
@@ -137,8 +131,6 @@ const setupStreamManagerMocks = ({ provider }: { provider: string }): void => {
   jest.setSystemTime(new Date('2024-01-01T12:00:00.000Z'));
   resetPerpsLifecycleContextForTests();
 
-  // Restore the default Terminal flag state (enabled) after any per-test override.
-  mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
   mockSelectHip3ConfigVersion.mockReturnValue(0);
   mockSelectPerpsNetwork.mockReturnValue('mainnet');
   mockSelectPerpsProvider.mockReturnValue(provider);
@@ -3239,16 +3231,14 @@ describe('PerpsStreamManager', () => {
     it('uses controller preloaded cache when fresh', async () => {
       const callback = jest.fn();
 
-      // Controller preload cache is always direct-sourced, so it is only adopted
-      // when the Terminal backend is disabled.
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
-
+      // Only a complete source-marked global snapshot is adopted from the
+      // controller preload cache.
       // Set up controller with fresh cached market data via per-provider helper
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).getCachedMarketDataForActiveProvider = jest
         .fn()
-        .mockReturnValue(mockMarketData);
+        .mockReturnValue(mockGlobalSnapshot);
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).state = {
@@ -3256,7 +3246,9 @@ describe('PerpsStreamManager', () => {
         activeProvider: 'hyperliquid',
       };
 
-      const streamManager = new PerpsStreamManager();
+      const streamManager = new PerpsStreamManager(
+        'http://127.0.0.1:9332/v4/perpetuals',
+      );
 
       const unsubscribe = streamManager.marketData.subscribe({
         callback,
@@ -3269,7 +3261,7 @@ describe('PerpsStreamManager', () => {
       // with the same data, but the important thing is the FIRST call is
       // synchronous (eliminates skeleton flash).
       expect(callback).toHaveBeenCalled();
-      expect(callback.mock.calls[0][0]).toEqual(mockMarketData);
+      expect(callback.mock.calls[0][0]).toEqual(mockGlobalSnapshot);
 
       // getMarketDataWithPrices should NOT have been called (controller cache used)
       expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
@@ -3294,16 +3286,14 @@ describe('PerpsStreamManager', () => {
         callTimings.push({ data, callIndex: callTimings.length });
       });
 
-      // Controller preload cache is always direct-sourced, so it is only served
-      // synchronously when the Terminal backend is disabled.
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
-
+      // Only a complete source-marked global snapshot is served synchronously
+      // from the controller preload cache.
       // Set up controller with fresh cached market data via per-provider helper
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).getCachedMarketDataForActiveProvider = jest
         .fn()
-        .mockReturnValue(mockMarketData);
+        .mockReturnValue(mockGlobalSnapshot);
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).state = {
@@ -3311,7 +3301,9 @@ describe('PerpsStreamManager', () => {
         activeProvider: 'hyperliquid',
       };
 
-      const streamManager = new PerpsStreamManager();
+      const streamManager = new PerpsStreamManager(
+        'http://127.0.0.1:9332/v4/perpetuals',
+      );
 
       // subscribe() should call getCachedData() which reads the controller
       // cache as a fallback when the channel's internal cache is empty.
@@ -3324,7 +3316,7 @@ describe('PerpsStreamManager', () => {
       // Verify data was served synchronously — at least one call happened
       // immediately during subscribe(), before any microtask/async work
       expect(callTimings.length).toBeGreaterThanOrEqual(1);
-      expect(callTimings[0].data).toEqual(mockMarketData);
+      expect(callTimings[0].data).toEqual(mockGlobalSnapshot);
 
       // No API fetch should have been triggered — controller cache was used
       expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
@@ -3389,13 +3381,11 @@ describe('PerpsStreamManager', () => {
       };
     });
 
-    it('does not adopt controller preloaded cache when Terminal backend is enabled', async () => {
+    it('does not adopt a controller preloaded cache that is not a global snapshot', async () => {
       const callback = jest.fn();
 
-      // Terminal enabled: the controller's direct-sourced preload cache must not be
+      // The controller's direct-sourced preload cache must not be
       // served/cached as Terminal data — a fresh source-correct fetch must happen.
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
-
       const getCachedMock = jest.fn().mockReturnValue(mockMarketData);
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
@@ -3415,7 +3405,7 @@ describe('PerpsStreamManager', () => {
       });
 
       // getCachedData() must not synchronously serve the direct controller cache
-      // while in Terminal mode.
+      // for a non-snapshot cache.
       expect(callback).not.toHaveBeenCalled();
 
       // fetchMarketData() must skip the controller cache and fetch fresh Terminal data.
@@ -3443,8 +3433,7 @@ describe('PerpsStreamManager', () => {
       };
     });
 
-    it('accepts only a complete source-marked controller snapshot in Terminal mode', () => {
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
+    it('accepts only a complete source-marked controller snapshot', () => {
       const getCachedMarketData = jest
         .fn()
         .mockReturnValueOnce(mockGlobalSnapshot)
@@ -3460,7 +3449,6 @@ describe('PerpsStreamManager', () => {
     });
 
     it('starts a standalone global-snapshot fetch before connection readiness', async () => {
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
         isInitialized: false,
         isConnected: false,
@@ -3480,7 +3468,7 @@ describe('PerpsStreamManager', () => {
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
           standalone: true,
-          useTerminalApi: false,
+          useTerminalApi: true,
         });
         expect(callback).toHaveBeenCalledWith(mockMarketData);
       });
@@ -3512,23 +3500,6 @@ describe('PerpsStreamManager', () => {
         useTerminalApi: true,
       });
       unsubscribe();
-    });
-
-    it('does not replay direct channel data after the source changes', async () => {
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
-      const streamManager = new PerpsStreamManager();
-      const first = jest.fn();
-      streamManager.marketData.subscribe({ callback: first });
-      await waitFor(() => expect(first).toHaveBeenCalled());
-
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
-      mockGetMarketDataWithPrices.mockResolvedValueOnce(mockGlobalSnapshot);
-      const second = jest.fn();
-      streamManager.marketData.subscribe({ callback: second });
-      expect(second).not.toHaveBeenCalled();
-      await waitFor(() =>
-        expect(second).toHaveBeenCalledWith(mockGlobalSnapshot),
-      );
     });
   });
 
@@ -3676,7 +3647,7 @@ describe('PerpsStreamManager', () => {
 
       // Assert - DevLogger should log the discard
       expect(mockDevLogger.log).toHaveBeenCalledWith(
-        'PerpsStreamManager: Provider/network/flag changed during fetch, discarding data',
+        'PerpsStreamManager: Provider/network/source changed during fetch, discarding data',
         expect.objectContaining({
           fetchedFor: 'providerA:mainnet:0:terminal',
           current: 'providerB:mainnet:0:terminal',

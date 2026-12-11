@@ -380,12 +380,8 @@ export const usePerpsMarketListView = ({
   // `filterMarketsByCategory`'s own 'new' bucket is the controller's concept
   // of uncategorised HIP-3 markets; mobile's "New" means markets listed
   // within the last 30 days instead (same criterion as the home "Recently
-  // added" rail and the "New" pill/badge gated by useHasNewMarkets — see
-  // `relatedMarkets.ts` for the same distinction). `listedAt` is only
-  // populated when the Terminal backend flag is on (see useHasNewMarkets); a
-  // caller that reaches this filter directly (e.g. a deep link or restored
-  // navigation state) while that flag is off will simply see an empty list
-  // rather than an error, since every market's `listedAt` will be undefined.
+  // added" rail and the "New" pill/badge from useHasNewMarkets — see
+  // `relatedMarkets.ts` for the same distinction).
   const marketTypeFilteredMarkets = useMemo(() => {
     if (marketTypeFilter === 'new') {
       return searchedMarkets.filter((market) =>

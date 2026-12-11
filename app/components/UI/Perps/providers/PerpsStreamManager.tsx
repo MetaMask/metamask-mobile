@@ -34,10 +34,7 @@ import {
   findEvmAccount,
 } from '@metamask/perps-controller';
 import { store } from '../../../../store';
-import {
-  selectHip3ConfigVersion,
-  selectPerpsTerminalBackendEnabledFlag,
-} from '../selectors/featureFlags';
+import { selectHip3ConfigVersion } from '../selectors/featureFlags';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -1233,7 +1230,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     // We need the symbols to register subscribers, but we can return immediately
     controller
       .getMarkets({
-        useTerminalApi: selectPerpsTerminalBackendEnabledFlag(store.getState()),
+        useTerminalApi: true,
       })
       .then((markets) => {
         // If this promise is from a stale cycle, don't set up subscription
@@ -2793,7 +2790,6 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
   private getCurrentSourceKey(): string {
     const controller = Engine.context.PerpsController;
     const state = store.getState();
-    const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(state);
     const hip3ConfigVersion = selectHip3ConfigVersion(state);
     const activeProvider =
       controller.state.activeProvider ?? PROVIDER_CONFIG.DefaultProvider;
@@ -2801,12 +2797,9 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       activeProvider,
       controller.state.isTestnet,
     );
-    let source = 'direct';
-    if (this.isGlobalSnapshotActive()) {
-      source = 'global-snapshot';
-    } else if (terminalEnabled) {
-      source = 'terminal';
-    }
+    const source = this.isGlobalSnapshotActive()
+      ? 'global-snapshot'
+      : 'terminal';
     return `${providerNetworkKey}:${hip3ConfigVersion}:${source}`;
   }
 
@@ -2825,10 +2818,10 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       controller.state?.activeProvider || PROVIDER_CONFIG.DefaultProvider;
     const currentSourceKey = this.getCurrentSourceKey();
 
-    // Invalidate cache if provider, network, OR terminal flag changed
+    // Invalidate cache if provider, network, OR source changed
     if (this.cachedSourceKey && this.cachedSourceKey !== currentSourceKey) {
       DevLogger.log(
-        'PerpsStreamManager: Provider/network/flag changed, invalidating cache',
+        'PerpsStreamManager: Provider/network/source changed, invalidating cache',
         {
           from: this.cachedSourceKey,
           to: currentSourceKey,
@@ -2885,24 +2878,20 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       try {
         const controller = Engine.context.PerpsController;
 
-        // Read terminal flag once at the start of this fetch cycle.
-        const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(
-          store.getState(),
-        );
         const hasGlobalSnapshot = this.isGlobalSnapshotActive();
         const sourceKey = this.getCurrentSourceKey();
 
         // One-time read of controller-level preloaded cache (REST snapshot).
         // This avoids an HTTP round-trip when the controller already has fresh data.
-        // Include terminal flag in the key so a flag flip forces a fresh fetch.
+        // The key includes the data source so a source change forces a fresh fetch.
         const controllerNetworkKey = sourceKey;
 
         const cachedForProvider =
           controller.getCachedMarketDataForActiveProvider?.();
-        const controllerCacheSourceMatches = hasGlobalSnapshot
-          ? Array.isArray(cachedForProvider) &&
-            this.isCompleteGlobalSnapshot(cachedForProvider)
-          : !terminalEnabled;
+        const controllerCacheSourceMatches =
+          hasGlobalSnapshot &&
+          Array.isArray(cachedForProvider) &&
+          this.isCompleteGlobalSnapshot(cachedForProvider);
         if (
           !skipControllerCache &&
           controllerCacheSourceMatches &&
@@ -2935,25 +2924,25 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
           'PerpsStreamManager: Fetching fresh market data from API',
         );
 
-        // Snapshot provider + network + flag BEFORE the async call to avoid race conditions.
-        // If the user switches providers, toggles testnet, or the terminal flag flips while
+        // Snapshot provider + network + source BEFORE the async call to avoid race conditions.
+        // If the user switches providers, toggles testnet, or the data source changes while
         // getMarketDataWithPrices() is in-flight, we must not cache data under the new key.
         const preFetchNetworkKey = sourceKey;
 
         const data = await controller.getMarketDataWithPrices({
-          useTerminalApi: terminalEnabled,
+          useTerminalApi: true,
           ...(hasGlobalSnapshot ? { standalone: true } : {}),
         });
         const fetchTime = Date.now() - fetchStartTime;
 
-        // If provider, network, or terminal flag changed during fetch, discard stale data
+        // If provider, network, or source changed during fetch, discard stale data
         const postFetchNetworkKey = this.getCurrentSourceKey();
         if (
           preFetchNetworkKey !== postFetchNetworkKey ||
           fetchGeneration !== this.fetchGeneration
         ) {
           DevLogger.log(
-            'PerpsStreamManager: Provider/network/flag changed during fetch, discarding data',
+            'PerpsStreamManager: Provider/network/source changed during fetch, discarding data',
             {
               fetchedFor: preFetchNetworkKey,
               current: postFetchNetworkKey,
@@ -3048,16 +3037,12 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       return cached;
     }
 
-    // Only a source-marked atomic snapshot is safe under the v2 or legacy
-    // Terminal modes. Direct/unknown data must wait for a source-correct fetch.
-    const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(
-      store.getState(),
-    );
+    // Only a source-marked atomic snapshot is safe under the Terminal source.
+    // Direct/unknown data must wait for a source-correct fetch.
     const controller = Engine.context.PerpsController;
     const fromController =
       controller.getCachedMarketDataForActiveProvider?.() ?? null;
     if (
-      (this.isGlobalSnapshotActive() || terminalEnabled) &&
       fromController !== null &&
       !this.isCompleteGlobalSnapshot(fromController)
     ) {
