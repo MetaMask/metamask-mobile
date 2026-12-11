@@ -30,6 +30,7 @@ import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
 import Routes from '../../../../../constants/navigation/Routes';
 import { selectRWAEnabledFlag } from '../../../../../selectors/featureFlagController/rwa';
 import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
+import { BridgeTokenSelectorSelectorsIDs } from './BridgeTokenSelector.testIds';
 
 let mockBridgeFeatureFlags: {
   chainRanking?: { chainId: CaipChainId; name?: string }[];
@@ -487,9 +488,11 @@ jest.mock('@metamask/design-system-react-native', () => {
     HeaderStandard: ({
       title,
       onBack,
+      backButtonProps,
     }: {
       title?: string;
       onBack?: () => void;
+      backButtonProps?: { testID?: string };
     }) =>
       createElement(
         View,
@@ -503,7 +506,7 @@ jest.mock('@metamask/design-system-react-native', () => {
         onBack
           ? createElement(TouchableOpacity, {
               onPress: onBack,
-              testID: 'button-icon-arrowleft',
+              testID: backButtonProps?.testID ?? 'button-icon-arrowleft',
             })
           : null,
       ),
@@ -913,6 +916,9 @@ describe('BridgeTokenSelector', () => {
         <BridgeTokenSelector />,
       );
       expect(getByTestId('bridge-token-search-input')).toBeTruthy();
+      expect(
+        getByTestId(BridgeTokenSelectorSelectorsIDs.BACK_BUTTON),
+      ).toBeOnTheScreen();
       // Header is now inlined inside the screen instead of being set via
       // navigation.setOptions, so assert on the rendered title instead.
       // strings() is mocked to return the key.
@@ -1832,7 +1838,7 @@ describe('BridgeTokenSelector', () => {
     it('navigates back when header back button is pressed', () => {
       const { getByTestId } = renderWithReduxProvider(<BridgeTokenSelector />);
 
-      fireEvent.press(getByTestId('button-icon-arrowleft'));
+      fireEvent.press(getByTestId(BridgeTokenSelectorSelectorsIDs.BACK_BUTTON));
 
       expect(mockGoBack).toHaveBeenCalled();
     });

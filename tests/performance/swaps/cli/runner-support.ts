@@ -1,0 +1,196 @@
+const DEFAULT_METRO_PORT = 8081;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function extractTextForTestId(output: unknown, testId: string): string | null {
+  if (Array.isArray(output)) {
+    for (const value of output) {
+      const text = extractTextForTestId(value, testId);
+      if (text !== null) {
+        return text;
+      }
+    }
+    return null;
+  }
+
+  if (!isRecord(output)) {
+    return null;
+  }
+
+  if (output.testId === testId && typeof output.text === 'string') {
+    return output.text;
+  }
+
+  for (const value of Object.values(output)) {
+    const text = extractTextForTestId(value, testId);
+    if (text !== null) {
+      return text;
+    }
+  }
+  return null;
+}
+
+export function extractInteractionText(
+  output: unknown,
+  testId?: string,
+): string | null {
+  if (testId) {
+    const targetText = extractTextForTestId(output, testId);
+    if (targetText !== null) {
+      return targetText;
+    }
+  }
+
+  if (typeof output === 'string') {
+    return output;
+  }
+  if (!isRecord(output)) {
+    return null;
+  }
+
+  for (const key of ['text', 'value', 'result']) {
+    const text = extractInteractionText(output[key]);
+    if (text !== null) {
+      return text;
+    }
+  }
+  return null;
+}
+
+export interface ScreenBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function readBounds(value: unknown): ScreenBounds | null {
+  if (!isRecord(value)) return null;
+  const { x, y, width, height } = value;
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number' ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+  return { x, y, width, height };
+}
+
+export function getScreenBounds(
+  output: unknown,
+  testId?: string,
+): ScreenBounds | null {
+  if (
+    !isRecord(output) ||
+    !isRecord(output.a11y) ||
+    !Array.isArray(output.a11y.nodes)
+  ) {
+    return null;
+  }
+  for (const node of output.a11y.nodes) {
+    if (!isRecord(node)) continue;
+    if (
+      testId === undefined
+        ? node.role === 'Application'
+        : node.testId === testId
+    ) {
+      const bounds = readBounds(node.bounds);
+      if (bounds) return bounds;
+    }
+  }
+  // The newer idb complete tree labels its application root "Other".
+  const [root] = output.a11y.nodes;
+  if (testId === undefined && isRecord(root) && root.role === 'Other') {
+    const bounds = readBounds(root.bounds);
+    if (bounds?.x === 0 && bounds.y === 0) return bounds;
+  }
+  return null;
+}
+
+export function isCenterInside(
+  target: ScreenBounds,
+  viewport: ScreenBounds,
+): boolean {
+  const x = target.x + target.width / 2;
+  const y = target.y + target.height / 2;
+  return (
+    x >= viewport.x &&
+    x < viewport.x + viewport.width &&
+    y >= viewport.y &&
+    y < viewport.y + viewport.height
+  );
+}
+
+export function findVisibleTestId(
+  output: unknown,
+  testIds: readonly string[],
+): string | null {
+  const viewport = getScreenBounds(output);
+  if (!viewport) return null;
+  return (
+    testIds.find((testId) => {
+      const bounds = getScreenBounds(output, testId);
+      return bounds !== null && isCenterInside(bounds, viewport);
+    }) ?? null
+  );
+}
+
+export interface PostMeasurementCleanupResult<T> {
+  capture: T;
+  restorationError: unknown | null;
+}
+
+/**
+ * Freezes and reads the measured diagnostics before allowing navigation-based
+ * app-state cleanup to produce additional renders or network activity.
+ */
+export async function stopDiagnosticsThenRestoreAppState<T>(
+  stopAndReadDiagnostics: () => T,
+  restoreAppState: () => Promise<void>,
+): Promise<PostMeasurementCleanupResult<T>> {
+  const capture = stopAndReadDiagnostics();
+
+  try {
+    await restoreAppState();
+    return { capture, restorationError: null };
+  } catch (error) {
+    return { capture, restorationError: error };
+  }
+}
+
+export function appendAppStateRestorationFailure(
+  currentFailure: string | null,
+  restorationDetail: string,
+): string {
+  const restorationFailure = `App-state restoration failed: ${restorationDetail} The next run may not start from clean Swaps state.`;
+  return currentFailure
+    ? `${currentFailure} ${restorationFailure}`
+    : restorationFailure;
+}
+
+export function parseMetroPort(argv: string[]): number {
+  const flagIndex = argv.indexOf('--metro-port');
+  if (flagIndex === -1) {
+    return DEFAULT_METRO_PORT;
+  }
+
+  const value = Number(argv[flagIndex + 1]);
+  if (!Number.isInteger(value) || value <= 0 || value > 65_535) {
+    throw new Error('--metro-port must be an integer between 1 and 65535');
+  }
+  return value;
+}
+
+export function buildMmSessionProbeArgs(): string[] {
+  return ['describe-screen'];
+}
+
+export function formatMmSessionSetupCommand(metroPort: number): string {
+  return `yarn mm launch --metro-port ${metroPort}`;
+}

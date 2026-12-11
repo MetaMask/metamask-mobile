@@ -33,6 +33,10 @@ import { getNetworkImageSource } from '../../../../../util/networks';
 import { useABTest } from '../../../../../hooks';
 import { useChainValueOrder } from '../../hooks/useChainValueOrder';
 import {
+  BridgeTokenSelectorSelectorsIDs,
+  getBridgeNetworkPillTestId,
+} from './BridgeTokenSelector.testIds';
+import {
   CHAIN_VALUE_ORDER_AB_KEY,
   CHAIN_VALUE_ORDER_EXPOSURE_METADATA,
   CHAIN_VALUE_ORDER_VARIANTS,
@@ -234,6 +238,7 @@ const NetworkPillsContent: React.FC<NetworkPillsContentProps> = ({
         onPress={() => onChainSelect(chain.chainId)}
         size={ButtonSize.Md}
         style={tw.style('rounded-full py-2 px-4 h-auto min-h-10')}
+        testID={getBridgeNetworkPillTestId(chain.chainId)}
       />
     );
   };
@@ -291,7 +296,7 @@ const NetworkPillsContent: React.FC<NetworkPillsContentProps> = ({
           onPress={onMorePress}
           style={tw.style('rounded-full py-2 px-4 h-auto min-h-10')}
           size={ButtonSize.Md}
-          testID="network-pills-more-button"
+          testID={BridgeTokenSelectorSelectorsIDs.MORE_NETWORKS}
         />
       )}
     </ScrollView>
