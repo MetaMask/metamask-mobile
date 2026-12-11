@@ -83,21 +83,10 @@ jobs:
     timeout-minutes: 60
     # Same runner selection as build.yml: iOS needs macOS for codesign/fastlane, Android
     # needs the image that ships the Android SDK (aapt2, apksigner) and a JDK for apktool.
-    runs-on: >-
-      ${{
-        ((inputs.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || vars.NAMESPACE_RUNNER_ANDROID) ||
-         vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
-        (inputs.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build') ||
-        (inputs.platform == 'ios' && 'ghcr.io/cirruslabs/macos-runner:tahoe-xl' || 'ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg')
-      }}
+    runs-on: ${{ inputs.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build' }}
     # github_environment of main-rc in builds.yml; see the build_name input.
     environment: build-rc
     env:
-      RESOLVED_RUNNER_PROVIDER: >-
-        ${{
-          (inputs.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || vars.NAMESPACE_RUNNER_ANDROID) ||
-          vars.NAMESPACE_RUNNER_PROVIDER || 'current'
-        }}
       ARTIFACT_NAME: ${{ inputs.platform == 'ios' && format('ios-ipa-{0}', inputs.build_name) || format('android-apk-{0}', inputs.build_name) }}
       # Deliberately absent from builds.yml so apply-build-config cannot overwrite it.
       METAMASK_BUILD_ATTRIBUTION: ${{ inputs.build_attribution }}
@@ -108,12 +97,6 @@ jobs:
       built_commit_sha: ${{ steps.meta.outputs.built_commit_sha }}
     steps:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
-        with:
-          fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
-      - uses: actions/checkout@v6
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 1
           ref: ${{ inputs.source_branch }}
@@ -122,7 +105,6 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && 'yarn' || '' }}
 
       # Install before setup, as every other CI job here does: `yarn install` writes the
       # node_modules state file, without which `yarn <script>` cannot resolve anything

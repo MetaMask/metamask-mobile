@@ -13,11 +13,6 @@ name: Prime Appium Android Emulator Snapshot
 on:
   workflow_call:
     inputs:
-      runner_provider:
-        description: 'Runner provider (namespace or current)'
-        required: false
-        type: string
-        default: 'namespace'
       android-tag:
         description: 'Android system image tag (must match shard jobs)'
         required: false
@@ -31,12 +26,7 @@ permissions:
 jobs:
   prime-android-emulator-snapshot:
     name: Prime Android golden emulator snapshot
-    runs-on: >-
-      ${{
-        inputs.runner_provider == 'namespace' &&
-        'namespace-profile-metamask-android-e2e' ||
-        fromJSON('["ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg"]')
-      }}
+    runs-on: namespace-profile-metamask-android-e2e
     env:
       ANDROID_AVD_NAME: appium_smoke_avd
       ANDROID_SYSTEM_IMAGE_API_LEVEL: '36'
@@ -47,14 +37,8 @@ jobs:
     steps:
       - name: Checkout (Namespace)
         uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ inputs.runner_provider == 'namespace' }}
-
-      - name: Checkout
-        uses: actions/checkout@v6
-        if: ${{ inputs.runner_provider != 'namespace' }}
 
       - name: Configure Namespace cache
-        if: ${{ inputs.runner_provider == 'namespace' }}
         uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
         with:
           # Do NOT cache ~/.android/avd here — see workflow header.
@@ -76,7 +60,7 @@ jobs:
           android-device: pixel_5
           configure-keystores: 'false'
           install-foundry: 'false'
-          runner_provider: ${{ inputs.runner_provider }}
+          runner_provider: namespace
 
       - name: Resolve Android golden snapshot fingerprint
         run: yarn tsx .github/scripts/qa-automation/e2e-ci-orchestration/e2e-android-emulator-snapshot-ci.ts check
