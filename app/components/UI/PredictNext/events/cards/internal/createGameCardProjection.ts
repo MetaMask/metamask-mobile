@@ -15,6 +15,7 @@ import {
   getAskPricePercent,
   parsePredictDecimal,
 } from '../../shared/formatting';
+import { isOutcomeTradeable } from '../../shared/tradeable';
 import { formatMultiplier } from './formatMultiplier';
 
 export type { GameSelection };
@@ -226,7 +227,7 @@ const createTeamProjection = (
     multiplier: formatMultiplier(quote?.outcome.askPrice),
     percent,
     percentLabel: formatPercentLabel(percent),
-    canOrder: Boolean(formattedPrice && quote?.market.status === 'active'),
+    canOrder: Boolean(quote && isOutcomeTradeable(quote.market, quote.outcome)),
   };
 };
 
@@ -246,7 +247,7 @@ const createDrawProjection = (
     formattedPrice,
     percent,
     percentLabel: formatPercentLabel(percent),
-    canOrder: Boolean(formattedPrice && quote.market.status === 'active'),
+    canOrder: isOutcomeTradeable(quote.market, quote.outcome),
   };
 };
 

@@ -12,7 +12,7 @@ import { loginToAppPlaywright } from '../../../flows/wallet.flow.js';
 import { startNativeSendFiveEthToReview } from '../../../flows/confirmations.flow.js';
 import { withFixtures } from '../../../framework/fixtures/FixtureHelper.js';
 import RowComponents from '../../../page-objects/Browser/Confirmations/RowComponents.js';
-import { AnvilManager, Hardfork } from '../../../seeder/anvil-manager.js';
+import { AnvilManager } from '../../../seeder/anvil-manager.js';
 import {
   setupMockPostRequest,
   setupMockRequest,
@@ -217,7 +217,6 @@ appiumTest.describe.skip(
       {
         type: LocalNodeType.anvil,
         options: {
-          hardfork: 'prague' as Hardfork,
           loadState:
             './tests/smoke-appium/confirmations/transactions/7702/withDelegatorContracts.json',
         },

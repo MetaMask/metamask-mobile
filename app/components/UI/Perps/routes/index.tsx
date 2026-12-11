@@ -19,14 +19,15 @@ import { PerpsConnectionProvider } from '../providers/PerpsConnectionProvider';
 import { PerpsGlobalErrorGate } from '../components/PerpsGlobalErrorGate';
 import { PerpsStreamProvider } from '../providers/PerpsStreamManager';
 import PerpsHomeView from '../Views/PerpsHomeView/PerpsHomeView';
+import PerpsSettingsView from '../Views/PerpsSettingsView';
 import PerpsMarketDetailsRouter from '../Views/PerpsMarketDetailsRouter';
-import PerpsBalanceOrderView from '../Views/PerpsBalanceOrderView';
+import PerpsOrderView from '../Views/PerpsOrderView';
 import PerpsMarketListView from '../Views/PerpsMarketListView';
 import PerpsRedirect from '../Views/PerpsRedirect';
 import PerpsOrderRedirect from '../Views/PerpsOrderRedirect';
 import PerpsPositionsView from '../Views/PerpsPositionsView';
 import PerpsWithdrawView from '../Views/PerpsWithdrawView';
-import PerpsClosePositionRouter from '../Views/PerpsClosePositionRouter';
+import PerpsClosePositionBottomSheet from '../Views/PerpsClosePositionBottomSheet';
 import PerpsCloseAllPositionsView from '../Views/PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
 import PerpsCancelAllOrdersView from '../Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
 import PerpsQuoteExpiredModal from '../components/PerpsQuoteExpiredModal';
@@ -36,10 +37,8 @@ import { useTheme } from '../../../../util/theme';
 import PerpsGTMModal from '../components/PerpsGTMModal';
 import PerpsTooltipView from '../Views/PerpsTooltipView/PerpsTooltipView';
 import PerpsTPSLRouter from '../Views/PerpsTPSLRouter';
-import PerpsAdjustMarginView from '../Views/PerpsAdjustMarginView/PerpsAdjustMarginView';
 import PerpsAdjustMarginBottomSheet from '../components/PerpsAdjustMarginBottomSheet';
 import PerpsSelectModifyActionView from '../Views/PerpsSelectModifyActionView';
-import PerpsSelectAdjustMarginActionView from '../Views/PerpsSelectAdjustMarginActionView';
 import PerpsSelectOrderTypeView from '../Views/PerpsSelectOrderTypeView';
 import PerpsOrderDetailsView from '../Views/PerpsOrderDetailsView';
 import PerpsOrderBookView from '../Views/PerpsOrderBookView';
@@ -48,7 +47,6 @@ import ActivityScreen from '../../../Views/ActivityScreen';
 import PerpsStreamBridge from '../components/PerpsStreamBridge';
 import { HIP3DebugView } from '../Debug';
 import PerpsCrossMarginWarningBottomSheet from '../components/PerpsCrossMarginWarningBottomSheet';
-import PerpsSelectProviderView from '../Views/PerpsSelectProviderView';
 import PerpsModeSelectionView from '../Views/PerpsModeSelectionView';
 import PerpsOutreachDetailsView from '../Views/PerpsOutreachDetailsView';
 import PerpsSharePositionView from '../Views/PerpsSharePositionView';
@@ -61,7 +59,6 @@ import {
   buildDefaultProMarket,
   useIsPerpsProModeActive,
 } from '../utils/perpsModeSwitch';
-import { usePerpsScreenVsBottomSheetAbTest } from '../hooks/usePerpsScreenVsBottomSheetAbTest';
 
 /* eslint-disable-next-line */
 import { NavigationContext } from '@react-navigation/core';
@@ -69,6 +66,7 @@ import { CONFIRMATION_HEADER_CONFIG } from '../constants/perpsConfig';
 import {
   clearNativeStackNavigatorOptions,
   transparentModalScreenOptions,
+  transparentModalStackOptions,
 } from '../../../../constants/navigation/clearStackNavigatorOptions';
 import { getEmptyNavHeader } from '../../../Views/confirmations/components/UI/navbar/navbar';
 import { ConfirmationContextProvider } from '../../../Views/confirmations/context/confirmation-context';
@@ -87,23 +85,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
-
-/**
- * The bottom sheet draws its own backdrop fade and slide, so the native stack
- * animation must be cleared. Otherwise the stack would slide the whole
- * transparent screen, backdrop included, on dismiss instead of fading it.
- */
-export const getPerpsConversionScreenOptions = (
-  isBottomSheet: boolean,
-  baseOptions: NativeStackNavigationOptions,
-): NativeStackNavigationOptions =>
-  isBottomSheet
-    ? {
-        ...baseOptions,
-        ...clearNativeStackNavigatorOptions,
-        ...transparentModalScreenOptions,
-      }
-    : baseOptions;
 
 export function getConfirmationsHeaderOptions(
   params: PerpsNavigationParamList['Confirmations'] = {},
@@ -181,20 +162,6 @@ export const getPerpsHomeScreenOptions = (): NativeStackNavigationOptions => ({
   animationTypeForReplace: 'pop',
 });
 
-export const getAdjustMarginOptions = (
-  useBottomSheet: boolean | undefined,
-): NativeStackNavigationOptions =>
-  useBottomSheet
-    ? {
-        ...clearNativeStackNavigatorOptions,
-        ...transparentModalScreenOptions,
-        title: '',
-      }
-    : {
-        title: strings('perps.adjust_margin.title'),
-        headerShown: false,
-      };
-
 export const getMarketListOptions = (
   animation: NativeStackNavigationOptions['animation'] | undefined,
   animationDuration: NativeStackNavigationOptions['animationDuration'],
@@ -208,23 +175,38 @@ export const getMarketListOptions = (
   animationDuration,
 });
 
-export const getTpslOptions = (
-  useBottomSheet: boolean | undefined,
-): NativeStackNavigationOptions =>
-  useBottomSheet
-    ? {
-        // The sheet draws its own backdrop fade and slide. Leaving the stack
-        // animation on would slide the whole transparent screen, backdrop
-        // included, which is what separates this from the modify modal.
-        ...clearNativeStackNavigatorOptions,
-        ...transparentModalScreenOptions,
-        title: strings('perps.tpsl.title'),
-      }
-    : {
-        ...transparentModalScreenOptions,
-        title: strings('perps.tpsl.title'),
-        headerShown: false,
-      };
+export const getTpslOptions = (): NativeStackNavigationOptions => ({
+  // The sheet draws its own backdrop fade and slide. Leaving the stack
+  // animation on would slide the whole transparent screen, backdrop included.
+  ...clearNativeStackNavigatorOptions,
+  ...transparentModalScreenOptions,
+  title: strings('perps.tpsl.title'),
+});
+
+const PerpsConfirmationSheetProviders = ({
+  children,
+  withAlerts = true,
+}: {
+  children: React.ReactElement;
+  /** Alerts read the pending approval, so approval-less sheets must skip them. */
+  withAlerts?: boolean;
+}) => {
+  const content = (
+    <QRHardwareContextProvider>{children}</QRHardwareContextProvider>
+  );
+
+  return (
+    <ConfirmationContextProvider>
+      <ConfirmationAssetPollingProvider>
+        {withAlerts ? (
+          <PerpsConfirmationAlerts>{content}</PerpsConfirmationAlerts>
+        ) : (
+          content
+        )}
+      </ConfirmationAssetPollingProvider>
+    </ConfirmationContextProvider>
+  );
+};
 
 const PerpsConfirmScreen = () => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -249,15 +231,9 @@ const PerpsConfirmScreen = () => {
 
   if (params?.useBottomSheet) {
     return (
-      <ConfirmationContextProvider>
-        <ConfirmationAssetPollingProvider>
-          <PerpsConfirmationAlerts>
-            <QRHardwareContextProvider>
-              <ConfirmationInfo />
-            </QRHardwareContextProvider>
-          </PerpsConfirmationAlerts>
-        </ConfirmationAssetPollingProvider>
-      </ConfirmationContextProvider>
+      <PerpsConfirmationSheetProviders>
+        <ConfirmationInfo />
+      </PerpsConfirmationSheetProviders>
     );
   }
 
@@ -288,21 +264,41 @@ const PerpsConfirmScreen = () => {
   );
 };
 
+/**
+ * `BALANCE_ORDER` mounts the shared Trade sheet (no deposit transaction) for
+ * venue-balance orders such as Lighter.
+ */
+export const PerpsBalanceOrderRouter = () => (
+  <PerpsConfirmationSheetProviders withAlerts={false}>
+    <PerpsOrderView />
+  </PerpsConfirmationSheetProviders>
+);
+
 export const PerpsAdjustMarginRouter = () => {
+  const navigation = useNavigation<AppNavigationProp>();
   const { params } =
     useRoute<RouteProp<PerpsNavigationParamList, 'PerpsAdjustMargin'>>();
+  const position = params?.position;
+  const mode = params?.mode;
+  const hasParams = Boolean(position && mode);
 
-  if (params?.useBottomSheet && params.position && params.mode) {
-    return (
-      <PerpsAdjustMarginBottomSheet
-        position={params.position}
-        initialMode={params.mode}
-        enableHaptics={params.enableHaptics}
-      />
-    );
+  useEffect(() => {
+    if (!hasParams && navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [hasParams, navigation]);
+
+  if (!position || !mode) {
+    return null;
   }
 
-  return <PerpsAdjustMarginView />;
+  return (
+    <PerpsAdjustMarginBottomSheet
+      position={position}
+      initialMode={mode}
+      enableHaptics={params?.enableHaptics}
+    />
+  );
 };
 
 const PerpsModalStack = () => {
@@ -310,7 +306,6 @@ const PerpsModalStack = () => {
     selectBasicFunctionalityEnabled,
   );
   const { colors } = useTheme();
-
   if (!isBasicFunctionalityEnabled) {
     return (
       <SafeAreaView style={styles.container}>
@@ -361,13 +356,6 @@ const PerpsModalStack = () => {
             }}
           />
           <ModalStack.Screen
-            name={Routes.PERPS.MODALS.SELECT_PROVIDER}
-            component={PerpsSelectProviderView}
-            options={{
-              title: strings('perps.provider_selector.title'),
-            }}
-          />
-          <ModalStack.Screen
             name={Routes.PERPS.MODALS.MODE_SELECTION}
             component={PerpsModeSelectionView}
             options={{
@@ -390,9 +378,12 @@ const PerpsModalStack = () => {
             name={Routes.PERPS.SELECT_MODIFY_ACTION}
             component={PerpsSelectModifyActionView}
           />
+          {/* Close from outside the Perps stack (Social position sheet, and
+              Reduce in the modify sheet opened there). */}
           <ModalStack.Screen
-            name={Routes.PERPS.SELECT_ADJUST_MARGIN_ACTION}
-            component={PerpsSelectAdjustMarginActionView}
+            name={Routes.PERPS.CLOSE_POSITION}
+            component={PerpsClosePositionBottomSheet}
+            options={transparentModalStackOptions}
           />
           <ModalStack.Screen
             name={Routes.PERPS.SELECT_ORDER_TYPE}
@@ -405,6 +396,11 @@ const PerpsModalStack = () => {
           <ModalStack.Screen
             name={Routes.PERPS.ORDER_REDIRECT}
             component={PerpsOrderRedirect}
+          />
+          <ModalStack.Screen
+            name={Routes.PERPS.BALANCE_ORDER}
+            component={PerpsBalanceOrderRouter}
+            options={transparentModalStackOptions}
           />
           <ModalStack.Screen
             name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
@@ -465,9 +461,6 @@ const PerpsScreenStack = () => {
   // While Pro mode is active, `PerpsHomeView` must never be the landing
   // screen (TAT-3612): default straight to the Pro market instead.
   const isProModeActive = useIsPerpsProModeActive();
-  // Shared by every screen-to-bottom-sheet conversion in this navigator.
-  const { useBottomSheet: isPerpsBottomSheet } =
-    usePerpsScreenVsBottomSheetAbTest({ trackExposure: false });
   const lastViewedMarketSymbol = useSelector(selectPerpsLastViewedMarketSymbol);
   const initialRouteName = isProModeActive
     ? Routes.PERPS.MARKET_DETAILS
@@ -508,6 +501,15 @@ const PerpsScreenStack = () => {
               />
 
               <Stack.Screen
+                name={Routes.PERPS.SETTINGS}
+                component={PerpsSettingsView}
+                options={{
+                  title: strings('perps.settings.title'),
+                  headerShown: false,
+                }}
+              />
+
+              <Stack.Screen
                 name={Routes.PERPS.MARKET_LIST}
                 component={PerpsMarketListView}
                 options={({ route }) =>
@@ -527,8 +529,8 @@ const PerpsScreenStack = () => {
               {/* Withdrawal flow screens */}
               <Stack.Screen
                 name={Routes.PERPS.BALANCE_ORDER}
-                component={PerpsBalanceOrderView}
-                options={{ headerShown: false }}
+                component={PerpsBalanceOrderRouter}
+                options={transparentModalStackOptions}
               />
               <Stack.Screen
                 name={Routes.PERPS.WITHDRAW}
@@ -565,11 +567,11 @@ const PerpsScreenStack = () => {
 
               <Stack.Screen
                 name={Routes.PERPS.CLOSE_POSITION}
-                component={PerpsClosePositionRouter}
-                options={getPerpsConversionScreenOptions(isPerpsBottomSheet, {
+                component={PerpsClosePositionBottomSheet}
+                options={{
                   title: strings('perps.close_position.title'),
-                  headerShown: false,
-                })}
+                  ...transparentModalStackOptions,
+                }}
               />
 
               {/* Debug tools - only available in development builds */}
@@ -584,22 +586,18 @@ const PerpsScreenStack = () => {
                 />
               )}
 
-              {/* TP/SL View - Regular screen */}
+              {/* TP/SL sheet */}
               <Stack.Screen
                 name={Routes.PERPS.TPSL}
                 component={PerpsTPSLRouter}
-                options={({ route }) =>
-                  getTpslOptions(route.params?.useBottomSheet)
-                }
+                options={getTpslOptions()}
               />
 
-              {/* Adjust Margin View */}
+              {/* Adjust Margin sheet */}
               <Stack.Screen
                 name={Routes.PERPS.ADJUST_MARGIN}
                 component={PerpsAdjustMarginRouter}
-                options={({ route }) =>
-                  getAdjustMarginOptions(route.params?.useBottomSheet)
-                }
+                options={{ ...transparentModalStackOptions, title: '' }}
               />
 
               {/* Order Details View */}

@@ -3,7 +3,9 @@ import { Box } from '@metamask/design-system-react-native';
 import type { ListRenderItem } from '@shopify/flash-list';
 import type { PredictMarket as PredictMarketType } from '../types';
 import HorizontalCarousel from '../../../Views/TrendingView/components/HorizontalCarousel';
-import SectionHeader from '../../../Views/TrendingView/components/SectionHeader';
+import SectionHeader, {
+  type SectionHeaderProps,
+} from '../../../Views/TrendingView/components/SectionHeader';
 import PredictionsSkeleton from './PredictionsSkeleton';
 import { PredictionCarouselRowItem } from './PredictionRowItem';
 import {
@@ -11,6 +13,7 @@ import {
   type ExploreTabName,
   type ExploreSectionName,
 } from '../../../Views/TrendingView/search/analytics';
+import { getLegacyMarketVenueProperties } from '../utils/legacyVenueAnalytics';
 
 interface PredictionsCarouselSectionProps {
   feed: { data: PredictMarketType[]; isLoading: boolean };
@@ -22,6 +25,7 @@ interface PredictionsCarouselSectionProps {
   onViewAll: () => void;
   /** When false the section is hidden entirely (feature-flag guard). Defaults to true. */
   isEnabled?: boolean;
+  predictActiveVenueProperties?: SectionHeaderProps['predictActiveVenueProperties'];
 }
 
 /**
@@ -37,6 +41,7 @@ const PredictionsCarouselSection: React.FC<PredictionsCarouselSectionProps> = ({
   idPrefix,
   onViewAll,
   isEnabled = true,
+  predictActiveVenueProperties,
 }) => {
   const renderItem: ListRenderItem<PredictMarketType> = useCallback(
     ({ item, index }) => (
@@ -51,6 +56,7 @@ const PredictionsCarouselSection: React.FC<PredictionsCarouselSectionProps> = ({
             asset_type: 'prediction',
             position: index,
             item_clicked: item.id,
+            ...getLegacyMarketVenueProperties(item),
           })
         }
         onBuyButtonPress={({ market }) =>
@@ -59,6 +65,7 @@ const PredictionsCarouselSection: React.FC<PredictionsCarouselSectionProps> = ({
             tab_name: tabName,
             section_name: sectionName,
             item_clicked: market.id,
+            ...getLegacyMarketVenueProperties(market),
           })
         }
       />
@@ -76,6 +83,7 @@ const PredictionsCarouselSection: React.FC<PredictionsCarouselSectionProps> = ({
         testID={`section-header-view-all-${idPrefix}`}
         tabName={tabName}
         sectionName={sectionName}
+        predictActiveVenueProperties={predictActiveVenueProperties}
       />
       <HorizontalCarousel<PredictMarketType>
         data={feed.data.slice(0, 6)}

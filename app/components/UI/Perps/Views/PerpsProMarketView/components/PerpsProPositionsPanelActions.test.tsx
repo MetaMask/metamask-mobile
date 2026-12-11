@@ -5,19 +5,35 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { Order, Position } from '@metamask/perps-controller';
+import {
+  PERPS_CONSTANTS,
+  PERPS_EVENT_VALUE,
+  type Order,
+  type Position,
+} from '@metamask/perps-controller';
 import React from 'react';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { ImpactMoment, playImpact } from '../../../../../../util/haptics';
+import Logger from '../../../../../../util/Logger';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
 import { usePerpsProPositionsPanelActions } from '../../../hooks/usePerpsProPositionsPanelActions';
+import {
+  selectPerpsEligibility,
+  selectPerpsNetwork,
+  selectPerpsProvider,
+} from '../../../selectors/perpsController';
+import { PERPS_SHARE_POSITION_SOURCE } from '../../PerpsSharePositionView/PerpsSharePositionView.constants';
 import PerpsProPositionCard from './PerpsProPositionCard';
 import PerpsProOrderCard from './PerpsProOrderCard';
 import PerpsProUnrealizedPnl from './PerpsProUnrealizedPnl';
 
 jest.mock('../../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 jest.mock('../../../../../../util/haptics');
+jest.mock('../../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn(), log: jest.fn() },
+}));
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -28,7 +44,6 @@ const mockNavigate = jest.fn();
 const mockNavigateToClosePosition = jest.fn();
 const mockNavigateToAdjustMargin = jest.fn();
 const mockSharePosition = jest.fn();
-const mockScreenVsBottomSheetAbTest = { useBottomSheet: true };
 const mockCancelOrder = jest.fn();
 const mockEditOrder = jest.fn();
 const mockShowToast = jest.fn();
@@ -52,10 +67,6 @@ jest.mock('../../../hooks/usePerpsNavigation', () => ({
     navigateToClosePosition: mockNavigateToClosePosition,
     navigateToAdjustMargin: mockNavigateToAdjustMargin,
   }),
-}));
-
-jest.mock('../../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => mockScreenVsBottomSheetAbTest,
 }));
 
 jest.mock('../../../hooks/usePerpsSharePosition', () => ({
@@ -186,30 +197,6 @@ jest.mock(
         <View
           testID="perps-flip-position-confirm-sheet"
           accessibilityLabel={enableHaptics ? 'haptics-enabled' : 'haptics-off'}
-        />
-      );
-    };
-  },
-);
-
-jest.mock(
-  '../../../Views/PerpsSelectAdjustMarginActionView/PerpsSelectAdjustMarginActionView',
-  () => {
-    const { View } = jest.requireActual('react-native');
-    return function PerpsSelectAdjustMarginActionView({
-      enableHaptics,
-      useBottomSheet,
-    }: {
-      enableHaptics?: boolean;
-      useBottomSheet?: boolean;
-    }) {
-      return (
-        <View
-          testID="perps-select-adjust-margin-action-view"
-          accessibilityLabel={enableHaptics ? 'haptics-enabled' : 'haptics-off'}
-          accessibilityHint={
-            useBottomSheet ? 'bottom-sheet-treatment' : 'screen-control'
-          }
         />
       );
     };
@@ -382,6 +369,58 @@ describe('usePerpsProPositionsPanelActions', () => {
     expect(playImpact).not.toHaveBeenCalled();
   });
 
+  it('logs error with source, active provider, and Perps network when a gated action throws', async () => {
+    (useSelector as jest.Mock).mockImplementation((selector: unknown) => {
+      if (selector === selectPerpsEligibility) {
+        return true;
+      }
+      if (selector === selectPerpsProvider) {
+        return 'hyperliquid';
+      }
+      if (selector === selectPerpsNetwork) {
+        return 'testnet';
+      }
+      return '0x123';
+    });
+    const error = new Error('navigation failed');
+    mockNavigateToClosePosition.mockImplementationOnce(() => {
+      throw error;
+    });
+
+    let actions:
+      | ReturnType<typeof usePerpsProPositionsPanelActions>
+      | undefined;
+    render(
+      <ActionHarness
+        onReady={(readyActions) => {
+          actions = readyActions;
+        }}
+      />,
+    );
+
+    await act(async () => {
+      actions?.handleClosePosition(position);
+    });
+
+    await waitFor(() => {
+      expect(Logger.error).toHaveBeenCalledWith(error, {
+        tags: {
+          feature: PERPS_CONSTANTS.FeatureName,
+          provider: 'hyperliquid',
+          network: 'testnet',
+        },
+        context: {
+          name: 'usePerpsProPositionsPanelActions.runGatedEligibleAction',
+          data: {
+            source: PERPS_EVENT_VALUE.SOURCE.CLOSE_POSITION_ACTION,
+            provider: 'hyperliquid',
+            network: 'testnet',
+          },
+        },
+      });
+    });
+  });
+
   it('opens reverse confirmation sheet for the selected position', async () => {
     let actions:
       | ReturnType<typeof usePerpsProPositionsPanelActions>
@@ -424,7 +463,11 @@ describe('usePerpsProPositionsPanelActions', () => {
       actions?.handleSharePosition(position);
     });
 
-    expect(mockSharePosition).toHaveBeenCalledWith(position, '2900');
+    expect(mockSharePosition).toHaveBeenCalledWith(
+      position,
+      '2900',
+      PERPS_SHARE_POSITION_SOURCE.PRO_POSITIONS_PANEL,
+    );
     expect(playImpact).toHaveBeenCalledWith(ImpactMoment.PageNavigation);
   });
 
@@ -717,7 +760,6 @@ describe('PerpsProPositionsPanel action callbacks', () => {
     (useSelector as jest.Mock).mockReturnValue(true);
     mockCancelOrder.mockResolvedValue({ success: true });
     mockEditOrder.mockResolvedValue({ success: true });
-    mockScreenVsBottomSheetAbTest.useBottomSheet = true;
   });
 
   it('invokes position action callbacks from card controls', () => {
@@ -749,38 +791,7 @@ describe('PerpsProPositionsPanel action callbacks', () => {
     expect(onShare).toHaveBeenCalledWith(position);
   });
 
-  it('opens the action-choice sheet when edit margin is pressed for control', async () => {
-    mockScreenVsBottomSheetAbTest.useBottomSheet = false;
-
-    let actions:
-      | ReturnType<typeof usePerpsProPositionsPanelActions>
-      | undefined;
-
-    render(
-      <ActionHarness
-        onReady={(readyActions) => {
-          actions = readyActions;
-        }}
-      />,
-    );
-
-    await act(async () => {
-      actions?.handleEditPositionMargin(position);
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('perps-select-adjust-margin-action-view'),
-      ).toHaveProp('accessibilityLabel', 'haptics-enabled');
-    });
-    expect(
-      screen.getByTestId('perps-select-adjust-margin-action-view'),
-    ).toHaveProp('accessibilityHint', 'screen-control');
-    expect(mockNavigateToAdjustMargin).not.toHaveBeenCalled();
-    expect(playImpact).toHaveBeenCalledWith(ImpactMoment.PageNavigation);
-  });
-
-  it('skips the action-choice sheet when edit margin is pressed for treatment', async () => {
+  it('opens the adjust margin sheet directly when edit margin is pressed', async () => {
     let actions:
       | ReturnType<typeof usePerpsProPositionsPanelActions>
       | undefined;
@@ -799,11 +810,7 @@ describe('PerpsProPositionsPanel action callbacks', () => {
 
     expect(mockNavigateToAdjustMargin).toHaveBeenCalledWith(position, 'add', {
       enableHaptics: true,
-      useBottomSheet: true,
     });
-    expect(
-      screen.queryByTestId('perps-select-adjust-margin-action-view'),
-    ).toBeNull();
     expect(playImpact).toHaveBeenCalledWith(ImpactMoment.PageNavigation);
   });
 

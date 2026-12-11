@@ -9,14 +9,19 @@ import { useProSubscriptionPaymentMonitor } from '../../hooks/useProSubscription
  * Returning null while it is closed keeps that iOS overlay unmounted.
  */
 const ProSubscriptionPaymentMonitor: React.FC = () => {
-  const { isPaymentFailedSheetOpen, closePaymentFailedSheet } =
+  const { paymentFailedSheetTransition, closePaymentFailedSheet } =
     useProSubscriptionPaymentMonitor();
 
-  if (!isPaymentFailedSheetOpen) {
+  if (paymentFailedSheetTransition === null) {
     return null;
   }
 
-  return <PaymentFailedSheet onClose={closePaymentFailedSheet} />;
+  return (
+    <PaymentFailedSheet
+      transition={paymentFailedSheetTransition}
+      onClose={closePaymentFailedSheet}
+    />
+  );
 };
 
 export default ProSubscriptionPaymentMonitor;

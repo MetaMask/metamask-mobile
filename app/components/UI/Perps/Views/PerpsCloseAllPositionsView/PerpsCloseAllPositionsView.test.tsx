@@ -355,7 +355,7 @@ describe('PerpsCloseAllPositionsView', () => {
     render(<PerpsCloseAllPositionsView />);
 
     expect(mockPerpsRebateBanner).toHaveBeenCalledWith({
-      containerTwClassName: 'px-4 mb-3',
+      containerClassName: 'px-4 mb-3',
     });
   });
 });

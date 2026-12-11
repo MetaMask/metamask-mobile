@@ -24,6 +24,12 @@ export type SocialFilterVerification = 'all' | 'verified' | 'unverified';
  */
 export type SocialFilterPositionStatus = 'all' | 'open' | 'closed';
 
+/** Feed-tab minimum 30-day win rate, as a whole percent. */
+export type SocialFilterMinWinRate = 'all' | '25' | '50' | '75';
+
+/** Feed-tab minimum position size, in USD put into the position. */
+export type SocialFilterMinPositionSize = 'all' | '100' | '1000' | '10000';
+
 /**
  * Trailing window for the unified Filters sheet. The V0 sheet only offered
  * `7d` / `30d`; TSA-1115 adds `1h` / `24h` to match the new designs.
@@ -66,6 +72,13 @@ export interface SocialShellFilters {
    * the section, so a leftover value must not light their filter icon.
    */
   positionStatus: SocialFilterPositionStatus;
+  /**
+   * Trending, Following, and Live. Applied on the client to posts already
+   * loaded. The Leaderboard does not show the section.
+   */
+  minWinRate: SocialFilterMinWinRate;
+  /** Same tabs and behavior as `minWinRate`. */
+  minPositionSize: SocialFilterMinPositionSize;
   timeframe: SocialFilterTimeframe;
   network: SocialFilterNetwork;
   marketCap: SocialRangeFilter;

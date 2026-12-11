@@ -1,3 +1,10 @@
+import type {
+  SocialFilterMinPositionSize,
+  SocialFilterMinWinRate,
+  SocialFilterPositionStatus,
+  SocialFilterType,
+} from '../shell/filters/types';
+
 export const SocialEvent = {
   Interaction: {
     TAP: 'tap',
@@ -13,7 +20,19 @@ export const SocialEvent = {
     COPY_TRADE_TAPPED: 'copy_trade_tapped',
     /** Copy trade tap sent to the terms or profile onboarding gate instead. */
     COPY_TRADE_BLOCKED: 'copy_trade_blocked',
+    /**
+     * Any gated tap (copy trade, follow, react, post, ...) that the terms or
+     * profile onboarding gate redirected. `copy_trade_blocked` is kept for
+     * existing dashboards and still fires for copy trades.
+     */
+    ACTION_BLOCKED: 'action_blocked',
     COPY_TRADE_SUBMITTED: 'copy_trade_submitted',
+    /**
+     * Modify or Close on a perp the viewer already holds. `direction` is the
+     * viewer's position, not the trader's.
+     */
+    POSITION_MODIFY_TAPPED: 'position_modify_tapped',
+    POSITION_CLOSE_TAPPED: 'position_close_tapped',
     POST_SUBMITTED: 'post_submitted',
     POST_FAILED: 'post_failed',
     SUBMIT_BLOCKED: 'submit_blocked',
@@ -31,6 +50,18 @@ export const SocialEvent = {
     PROFILE_EDITED: 'profile_edited',
     AVATAR_CHANGED: 'avatar_changed',
     STREAM_TOGGLED: 'stream_toggled',
+    /** The terms footer (no-intro) or intro sentence (control) was shown. */
+    TERMS_FOOTER_SHOWN: 'terms_footer_shown',
+    /** The Privacy Notice was acknowledged in onboarding. */
+    PRIVACY_NOTICE_ACKNOWLEDGED: 'privacy_notice_acknowledged',
+    /** Account verification started. */
+    ACCOUNT_VERIFICATION_STARTED: 'account_verification_started',
+    /** Account verification succeeded, failed or timed out. */
+    ACCOUNT_VERIFICATION_COMPLETED: 'account_verification_completed',
+    /** The "Verifying your accounts" screen showed. */
+    ACCOUNT_VERIFICATION_LOADING_SHOWN: 'account_verification_loading_shown',
+    /** The account picker opened. */
+    ACCOUNT_PICKER_OPENED: 'account_picker_opened',
   },
   /** Profile onboarding intro choice. Sent on intro taps and completion. */
   Path: {
@@ -53,7 +84,21 @@ export const SocialEvent = {
     POSITION_DETAILS_SHEET: 'position_details_sheet',
     MANAGE_PROFILE: 'manage_profile',
     PROFILE_ONBOARDING: 'profile_onboarding',
+    /**
+     * Bottom sheet that names the tapped action (Follow, React, Copy trade)
+     * before profile onboarding opens. Contextual-sheet variant of TSA-1925.
+     */
+    PROFILE_GATE_SHEET: 'profile_gate_sheet',
     POST_COMPOSER: 'post_composer',
+    /**
+     * Surfaces with no Social screen view that can still send a gated tap to
+     * onboarding. Used as `screen_name` of `action_blocked` only.
+     */
+    HOME_TOP_TRADERS: 'home_top_traders',
+    TRADER_PREVIEW_SHEET: 'trader_preview_sheet',
+    POST_OPTIONS_SHEET: 'post_options_sheet',
+    POST_VIEWED: 'social_post',
+    TRADER_POSITION: 'trader_position',
     SHARE_POSITION_SHEET: 'share_position_sheet',
     POST_TRADE_SHARE_SHEET: 'post_trade_share_sheet',
     POST_TO_FEED_TOAST: 'post_to_feed_toast',
@@ -76,9 +121,13 @@ export const SocialEvent = {
     NUX: 'nux',
     NOTIFICATION: 'notification',
     DEEP_LINK: 'deep_link',
+    DEEPLINK: 'deeplink',
+    FEED: 'feed',
+    FEED_OVERFLOW_MENU: 'feed_overflow_menu',
     HOME_CAROUSEL: 'home_carousel',
     TRENDING_CAROUSEL: 'trending_carousel',
     PROFILES_TO_FOLLOW: 'profiles_to_follow',
+    TRADER_SEARCH: 'trader_search',
     LEADERBOARD: 'leaderboard',
     TRADER_PROFILE: 'trader_profile',
     TRADER_FEED: 'trader_feed',
@@ -96,6 +145,8 @@ export const SocialEvent = {
     PERP_ASSET_SCREEN: 'perp_asset_screen',
     TOKEN_DETAILS_FEED: 'token_details_feed',
     TOKEN_DETAILS_HOLDERS: 'token_details_holders',
+    /** Followed-trader avatar markers on the token details price chart. */
+    TOKEN_DETAILS_CHART: 'token_details_chart',
     PERPS_MARKET_FEED: 'perps_market_feed',
     PERPS_MARKET_HOLDERS: 'perps_market_holders',
     MY_PROFILE: 'my_profile',
@@ -110,6 +161,7 @@ export const SocialEvent = {
   },
   ShareDestination: {
     EXTERNAL: 'external',
+    COPY_LINK: 'copy_link',
     METAMASK_POST: 'metamask_post',
   },
   Outcome: {
@@ -120,6 +172,44 @@ export const SocialEvent = {
     FAILED: 'failed',
     DISMISSED: 'dismissed',
     CANCELLED: 'cancelled',
+    /** The terms sheet was closed without agreeing. */
+    DECLINED: 'declined',
+  },
+  /**
+   * The gated action the user tapped. Sent as `onboarding_trigger` on the
+   * profile onboarding view and its interactions, and as `blocked_action` on
+   * `action_blocked`. Additive only: never rename a shipped value.
+   */
+  OnboardingTrigger: {
+    COPY_TRADE: 'copy_trade',
+    FOLLOW: 'follow',
+    REACT: 'react',
+    POST_COMPOSER: 'post_composer',
+    POSITION_TRADE: 'position_trade',
+    /** The Social header avatar or the Create profile button on My Profile. */
+    MY_PROFILE_AVATAR: 'my_profile_avatar',
+    TRADER_PREVIEW_JOIN: 'trader_preview_join',
+    MODERATION: 'moderation',
+    /** A shared post link opened profile onboarding before showing the post. */
+    DEEPLINK: 'deeplink',
+    /**
+     * Reserved. The Social tab gate was removed in #40539, so tab entry no
+     * longer opens profile onboarding.
+     */
+    TAB_ENTRY: 'tab_entry',
+  },
+  /** How the user left profile onboarding without finishing it. */
+  DismissMethod: {
+    CLOSE_BUTTON: 'close_button',
+    /**
+     * Reserved. The header back arrow only steps between onboarding steps and
+     * never leaves the screen, so it is not a dismissal.
+     */
+    BACK: 'back',
+    /** iOS edge swipe. */
+    SWIPE: 'swipe',
+    /** Android back button or back gesture. */
+    SYSTEM_BACK: 'system_back',
   },
   Trade: { PERPS: 'perps', SPOT: 'spot' },
   Direction: { LONG: 'long', SHORT: 'short' },
@@ -136,6 +226,22 @@ export const SocialEvent = {
     MY_PROFILE: 'my_profile',
     TOKEN_DETAILS: 'token_details',
     PERPS_POSITION: 'perps_position',
+  },
+  /**
+   * The button that opened the post composer. Sent as `post_trigger` on the
+   * composer view and its interactions. Additive only: never rename a shipped
+   * value.
+   */
+  PostTrigger: {
+    FILL_SHARE_SHEET: 'fill_share_sheet',
+    FILL_TOAST: 'fill_toast',
+    POSITION_CARD_POST_BUTTON: 'position_card_post_button',
+    POSITION_CARD_SHARE_ICON: 'position_card_share_icon',
+    PRO_POSITIONS_PANEL: 'pro_positions_panel',
+    FEED_POST_BUTTON: 'feed_post_button',
+    PROFILE_POST_BUTTON: 'profile_post_button',
+    TOKEN_DETAILS_POST_BUTTON: 'token_details_post_button',
+    SWAPS_RESULT_SHEET: 'swaps_result_sheet',
   },
   StreamState: { LIVE: 'live', PAUSED: 'paused' },
   Filter: {
@@ -183,17 +289,71 @@ export type SocialTabName = EventValue<'Tab'>;
 export type SocialTradeType = EventValue<'Trade'>;
 export type SocialOnboardingStep = EventValue<'Step'>;
 export type SocialOnboardingPath = EventValue<'Path'>;
+/** Feed filter sheet fields named in `changed_filters`. */
+export type SocialFeedFilterField =
+  | 'asset_type'
+  | 'position_status'
+  | 'min_win_rate'
+  | 'min_position_size';
 export type SocialFilterValue =
   | EventValue<'StreamState'>
   | EventValue<'FeedSort'>
   | EventValue<'ProfileAsset'>;
 export type SocialReactionType = EventValue<'Reaction'>;
 export type SocialEventSource = EventValue<'Source'>;
+export type SocialPostViewSource = Extract<
+  SocialEventSource,
+  'deeplink' | 'feed' | 'notification'
+>;
 export type SocialShareDestination = EventValue<'ShareDestination'>;
 export type SocialDirection = EventValue<'Direction'>;
 export type SocialPositionStatus = EventValue<'PositionStatus'>;
 export type SocialBlockedReason = EventValue<'BlockedReason'>;
 export type SocialComposerEntry = EventValue<'ComposerEntry'>;
+export type SocialPostTrigger = EventValue<'PostTrigger'>;
+export type SocialOnboardingTrigger = EventValue<'OnboardingTrigger'>;
+export type SocialDismissMethod = EventValue<'DismissMethod'>;
+
+const ONBOARDING_TRIGGERS: readonly string[] = Object.values(
+  SocialEvent.OnboardingTrigger,
+);
+
+/**
+ * Route params and deeplinks are untyped at runtime, so the onboarding view
+ * checks the trigger before sending it. An unknown value is dropped, never
+ * forwarded to analytics.
+ */
+export const isSocialOnboardingTrigger = (
+  value: unknown,
+): value is SocialOnboardingTrigger =>
+  typeof value === 'string' && ONBOARDING_TRIGGERS.includes(value);
+
+/**
+ * A gated tap that the terms or profile onboarding gate may redirect.
+ */
+export interface SocialGate {
+  /** The gated action the user tapped. */
+  trigger: SocialOnboardingTrigger;
+  /** Perps or spot, when the action is a trade. */
+  tradeType?: SocialTradeType;
+  /**
+   * Handle of the trader the action targets, without the `@`. Used only to
+   * word the contextual gate sheet. Never sent to analytics.
+   */
+  targetUsername?: string;
+}
+
+/** What `action_blocked` reports for one redirected tap. */
+export interface SocialBlockedAction {
+  blocked_action: SocialOnboardingTrigger;
+  blocked_reason: SocialBlockedReason;
+  trade_type?: SocialTradeType;
+  /** Composer taps only: the post button that was tapped. */
+  composer_entry?: SocialComposerEntry;
+}
+
+/** Reports one gated tap that the terms or profile gate redirected. */
+export type SocialBlockedHandler = (blocked: SocialBlockedAction) => void;
 /**
  * Trader and position a Social event is about. The trader is the author of
  * the post or the owner of the profile, never the viewer.
@@ -220,12 +380,21 @@ export interface SocialCopyTradeAnalyticsProperties
 export interface SocialScreenViewedProperties
   extends SocialPositionAnalyticsProperties {
   screen_name: SocialScreenName;
+  post_id?: string;
+  has_position?: boolean;
   tab_name?: SocialTabName;
   source?: SocialEventSource;
   outcome?: Extract<EventValue<'Outcome'>, 'content' | 'empty' | 'error'>;
   step?: SocialOnboardingStep;
   /** Composer views only. */
   composer_entry?: SocialComposerEntry;
+  /** Composer views only. The button that opened the composer. */
+  post_trigger?: SocialPostTrigger;
+  /**
+   * `profile_onboarding` views only. The gated action that opened onboarding.
+   * Omitted when onboarding was not opened by a gated action.
+   */
+  onboarding_trigger?: SocialOnboardingTrigger;
   share_id?: string;
   order_id?: string;
   transaction_hash?: string;
@@ -280,11 +449,20 @@ export interface SocialUIInteractionProperties
   source?: SocialEventSource;
   outcome?: Extract<
     EventValue<'Outcome'>,
-    'success' | 'failed' | 'dismissed' | 'cancelled'
+    'success' | 'failed' | 'dismissed' | 'cancelled' | 'declined'
   >;
   filter_name?: EventValue<'Filter'>;
   filter_value?: SocialFilterValue;
   previous_filter_value?: SocialFilterValue;
+  /**
+   * Only sent with `filter_applied` from the Trending, Following, and Live
+   * filter sheet: the full applied selection, and which fields changed.
+   */
+  filter_asset_type?: SocialFilterType;
+  filter_position_status?: SocialFilterPositionStatus;
+  filter_min_win_rate?: SocialFilterMinWinRate;
+  filter_min_position_size?: SocialFilterMinPositionSize;
+  changed_filters?: SocialFeedFilterField[];
   reaction_type?: SocialReactionType;
   step?: SocialOnboardingStep;
   item_position?: number;
@@ -292,8 +470,27 @@ export interface SocialUIInteractionProperties
   share_destination?: SocialShareDestination;
   /** Only sent on the terms step. */
   terms_version?: string;
-  /** Only sent with `copy_trade_blocked`. */
+  /** Only sent with `copy_trade_blocked` and `action_blocked`. */
   blocked_reason?: SocialBlockedReason;
+  /** Only sent with `action_blocked`. The gated action that was redirected. */
+  blocked_action?: SocialOnboardingTrigger;
+  /**
+   * Every interaction inside profile onboarding. The gated action that opened
+   * onboarding. Omitted when onboarding was not opened by a gated action.
+   */
+  onboarding_trigger?: SocialOnboardingTrigger;
+  /**
+   * Only sent with `onboarding_completed`. True when the tapped action is
+   * queued to run once onboarding finishes. Decided when the profile is
+   * created, so a user who closes the Ready step instead of tapping Let's go
+   * still reports true.
+   */
+  is_action_resumed?: boolean;
+  /**
+   * Only sent with `button_clicked` and `outcome: dismissed` in profile
+   * onboarding.
+   */
+  dismiss_method?: SocialDismissMethod;
   /**
    * Profile onboarding path. Sent on intro/continue/ready `button_clicked`,
    * terms sheet events, `x_sign_in`, `username_claimed`, and
@@ -314,6 +511,8 @@ export interface SocialUIInteractionProperties
   metamask_fee?: number;
   /** Composer interactions only. */
   composer_entry?: SocialComposerEntry;
+  /** Composer interactions only. The button that opened the composer. */
+  post_trigger?: SocialPostTrigger;
   /**
    * `post_submitted` and `post_failed` only. A post always has a caption and
    * a position, so the GIF is the only optional content.
@@ -332,7 +531,31 @@ export interface SocialUIInteractionProperties
   order_id?: string;
   transaction_hash?: string;
   app_build?: string;
+  /** `terms_footer_shown` only. The Privacy Notice sentence is shown. */
+  has_privacy_notice?: boolean;
+  /** `account_verification_started` only. A retry after a failure. */
+  is_retry?: boolean;
+  /** `account_verification_completed` only. */
+  verification_status?: SocialAccountVerificationStatus;
+  /** `account_verification_completed` only, on failure. */
+  verification_failure_reason?: string;
+  /** `account_verification_completed` only. */
+  verification_duration_ms?: number;
+  /** `account_verification_completed` only. */
+  verification_attempted_account_count?: number;
+  /** `account_verification_completed` only. Accepted submissions. */
+  verification_submitted_account_count?: number;
+  /** `account_picker_opened` only. Rows the user can pick. */
+  verified_account_count?: number;
+  /** `account_picker_opened` only. Rows listed as unsupported. */
+  unsupported_account_count?: number;
+  /** `account_picker_opened` only. Wait on the verification screen. */
+  verification_wait_ms?: number;
 }
+export type SocialAccountVerificationStatus =
+  | 'succeeded'
+  | 'failed'
+  | 'timed_out';
 export const getSocialReactionType = (
   emoji: string,
 ): SocialReactionType | undefined =>

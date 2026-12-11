@@ -15,7 +15,12 @@ import { dedupeLatestPositions, positionKey } from '../../../utils/positions';
 interface PortfolioPositionsPanelProps {
   query: ReturnType<typeof usePositions>;
   isPrivacyMode: boolean;
-  onOpenEvent: (eventId: PredictEntityId, titleSnapshot: string) => void;
+  /** `itemPosition` is the row's index in the loaded list, from 0. */
+  onOpenEvent: (
+    eventId: PredictEntityId,
+    titleSnapshot: string,
+    itemPosition: number,
+  ) => void;
   onBrowseMarkets: () => void;
 }
 
@@ -58,10 +63,14 @@ export const PortfolioPositionsPanel = ({
   const handlePress = useCallback(
     (position: PredictPosition) => {
       if (position.context?.eventId) {
-        onOpenEvent(position.context.eventId, position.context.eventTitle);
+        onOpenEvent(
+          position.context.eventId,
+          position.context.eventTitle,
+          positions.indexOf(position),
+        );
       }
     },
-    [onOpenEvent],
+    [onOpenEvent, positions],
   );
 
   const renderItem = useCallback(

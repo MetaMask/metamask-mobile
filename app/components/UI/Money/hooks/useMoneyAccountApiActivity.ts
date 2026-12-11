@@ -15,7 +15,7 @@ import {
   TraceName,
   TraceOperation,
 } from '../../../../util/trace';
-import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import {
   selectMoneyAccountPremiumVaultConfig,
   selectMoneyAccountVaultConfig,
@@ -95,7 +95,7 @@ export function useMoneyAccountApiActivity({
   enabled: callerEnabled = true,
   refetchIntervalMs = false,
 }: UseMoneyAccountApiActivityOptions = {}): UseMoneyAccountApiActivityResult {
-  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+  const rawAddress = useSelector(selectMoneyAccountDisplayAddress);
   const cashbackMultisendContracts = useSelector(
     selectMoneyCardActivityCashbackMultisendContracts,
   );
@@ -124,7 +124,6 @@ export function useMoneyAccountApiActivity({
     }
     return tokens;
   }, [historicalValuationsEnabled, premiumVault, standardVault]);
-  const rawAddress = primaryMoneyAccount?.address;
   const moneyAddress = rawAddress ? toChecksumHexAddress(rawAddress) : '';
   const enabled = moneyAddress !== '' && callerEnabled;
   const isFocused = useIsFocused();

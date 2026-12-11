@@ -230,6 +230,7 @@ const buildResult = (
   isFetching: true,
   hasFetched: false,
   error: null,
+  leaderboardFetchedAt: 0,
   refresh: mockRefresh as () => Promise<void>,
   toggleFollow: mockToggleFollow,
   ...overrides,
@@ -880,6 +881,31 @@ describe('TopTradersView', () => {
       ).toBeOnTheScreen();
       expect(screen.getByText('giga-whale')).toBeOnTheScreen();
       expect(screen.getByText('alpha.eth')).toBeOnTheScreen();
+    });
+
+    it('pins the signed-in user by short address, never display name, when they have no handle', () => {
+      mockUseMyProfile.mockReturnValue({
+        profile: {
+          profileId: 'current-user',
+          displayName: 'Giga Whale',
+          handle: '',
+          linkedAccountAddress: '0x00000000000000000000000000000000000000AA',
+          pnlUsd: 7100,
+        },
+        isLoading: false,
+        error: null,
+        refresh: jest.fn(),
+      });
+
+      renderWithProvider(
+        <TopTradersView useV1Filters RowComponent={SocialV1TraderRow} />,
+      );
+
+      expect(
+        screen.getByTestId(TopTradersViewSelectorsIDs.VIEWER_CARD),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText('Giga Whale')).toBeNull();
+      expect(screen.getByText(/^0x00000\.\.\./)).toBeOnTheScreen();
     });
 
     it('omits the signed-in user from the list body when they appear in the ranking', () => {

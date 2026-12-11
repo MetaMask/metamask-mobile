@@ -119,14 +119,6 @@ export class MetaMaskMobileSessionManager implements ISessionManager {
 
       const { driver: mobileDriver, state } = await adapter.launch(resolved);
       this.platformDriver = mobileDriver;
-      // Core only keeps the `--metro-port` flag for `cdp`/`hermes-targets`;
-      // pass the resolved port so `MM_METRO_PORT` is kept as well.
-      mobileDriver.setHermesDefaults?.({
-        deviceId: resolved.deviceId,
-        ...(resolved.metroPort === undefined
-          ? {}
-          : { metroPort: resolved.metroPort }),
-      });
 
       const sessionId = generateSessionId();
       const startedAt = new Date().toISOString();
@@ -164,7 +156,13 @@ export class MetaMaskMobileSessionManager implements ISessionManager {
         // Non-blocking: launch succeeds even when metadata persistence fails.
       }
 
-      return { sessionId, extensionId: resolved.appId, state };
+      return {
+        sessionId,
+        extensionId: resolved.appId,
+        state,
+        metroPort: resolved.metroPort,
+        deviceId: resolved.deviceId,
+      };
     } catch (error) {
       const launchError = this.toLaunchError(error, requestedPlatform);
       try {

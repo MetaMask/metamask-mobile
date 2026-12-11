@@ -36,6 +36,7 @@ import {
   getTriggerMarketSlippageCapPrice,
 } from '../utils/orderSizing';
 import { canonicalizeOrderPrice } from '../utils/triggerOrderValidation';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 import { resolvePerpsMaxSlippageBps } from '../constants/slippageConfig';
 
 /**
@@ -199,21 +200,19 @@ export function usePerpsOrderForm(
       positions.find(
         (p) =>
           p.symbol === initialAsset &&
-          (!p.providerId ||
-            !params.providerId ||
-            p.providerId === params.providerId),
+          matchesPerpsProvider(p.providerId, params.providerId),
       )?.leverage?.value,
     [positions, initialAsset, params.providerId],
   );
 
   // Get saved trade configuration for this asset (user preference for new positions)
   const savedConfig = usePerpsSelector((state) =>
-    selectTradeConfiguration(state, initialAsset),
+    selectTradeConfiguration(state, initialAsset, params.providerId),
   );
 
   // Get pending trade configuration for this asset (temporary, expires after 30 seconds)
   const pendingConfig = usePerpsSelector((state) =>
-    selectPendingTradeConfiguration(state, initialAsset),
+    selectPendingTradeConfiguration(state, initialAsset, params.providerId),
   );
 
   const persistedOrderType = usePerpsSelector(selectSelectedOrderType);
@@ -270,6 +269,7 @@ export function usePerpsOrderForm(
   const { availableToTrade, isUnavailable: isAvailableToTradeStreamFailed } =
     usePerpsLiveAvailableToTrade({
       symbol: orderForm.asset,
+      providerId: params.providerId,
     });
   // A wallet or Money Account payment caps size at that balance. Perps
   // balance is the venue's available to trade for this market and side. It
@@ -617,13 +617,14 @@ export function usePerpsOrderForm(
         Engine.context.PerpsController.saveTradeConfiguration(
           initialAsset,
           updates.leverage,
+          params.providerId,
         );
       }
       if (updates.type !== undefined) {
         Engine.context.PerpsController.setSelectedOrderType(updates.type);
       }
     },
-    [initialAsset],
+    [initialAsset, params.providerId],
   );
 
   // Individual setters for common operations
@@ -638,9 +639,10 @@ export function usePerpsOrderForm(
       Engine.context.PerpsController.saveTradeConfiguration(
         initialAsset,
         leverage,
+        params.providerId,
       );
     },
-    [initialAsset],
+    [initialAsset, params.providerId],
   );
 
   const setDirection = useCallback((direction: 'long' | 'short') => {

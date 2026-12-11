@@ -1,61 +1,58 @@
-# Predict Agent Instructions
+# PredictNext agent instructions
 
-These instructions apply under `app/components/UI/PredictNext/`. Treat this directory as the effective root for PredictNext work.
+These instructions apply under `app/components/UI/PredictNext/`. Treat this directory as the root for PredictNext work.
 
 ## Start here
 
 Read, in order:
 
-1. `README.md` — scope, sources of truth, and current delivery direction.
-2. `CONTEXT.md` — canonical Predict domain language.
-3. Accepted Kalshi ADRs linked from `README.md`.
-4. `docs/architecture.md` — stable boundaries and invariants.
-5. `docs/canonical-read-model-and-api.md` — agreed working direction for public read types and routes.
-6. `docs/ui-components.md` — composition rules for PredictNext core UI work.
-7. `docs/module-structure.md` — feature ownership and public/internal module boundaries.
-8. The Jira issue being implemented. When migrating a caller outside Predict, also read `docs/adr/0002-permanent-public-api-private-legacy.md` and `docs/public-api-contract.md`.
+1. `CONTEXT.md` for canonical Predict domain language.
+2. `docs/adr/` for accepted PredictNext Architecture Decision Records.
+3. `docs/architecture.md` for module boundaries, trust boundaries, and invariants.
+4. `docs/canonical-read-model-and-api.md` and `docs/canonical-portfolio-activity-catalog-contract.md` for cross-repo API contracts.
+5. The Jira issue being implemented. When migrating a caller outside Predict, also read `docs/adr/0002-permanent-public-api-private-legacy.md` and `docs/public-api-contract.md`.
 
 ## Scope
 
 - Build the new architecture for Kalshi first.
 - Keep production Polymarket on the legacy `Predict/` stack with unchanged behavior.
 - Do not add Kalshi branches to legacy Predict controllers or providers.
-- External callers use the PredictNext public API and never branch on Venue. Its Polymarket branch passes through to legacy code moved as-is. Do not convert legacy Polymarket data into canonical types on the client, and do not expose legacy objects publicly.
-- Do not create Polymarket adapters or migration scaffolding beyond that pass-through until a ticket explicitly starts PRED-1356.
-- Implement only the capabilities required by the current vertical slice. Do not scaffold future services, UI tiers, or optional adapter capabilities.
+- External callers use the PredictNext public API (`index.ts`) and never branch on Venue. Its Polymarket branch passes through to legacy code moved as-is. Do not convert legacy Polymarket data into canonical types on the client, and do not expose legacy objects publicly.
+- Do not build Polymarket adapters or migration code beyond that pass-through until an explicit ticket starts the Polymarket backend migration (`PRED-1356`).
+- Implement only what the current vertical slice requires. Do not add unused services, UI tiers, or optional adapter capabilities.
 
 ## Sources of truth
 
-1. Accepted ADRs govern durable, contested decisions.
+1. Accepted ADRs in `docs/adr/` govern durable architecture and security decisions.
 2. Jira governs current scope and acceptance criteria.
 3. `CONTEXT.md` governs domain vocabulary.
-4. `docs/architecture.md` governs current module boundaries.
-5. `docs/canonical-read-model-and-api.md` governs the agreed next public-read contract until implementation supersedes it.
+4. `docs/architecture.md` governs module boundaries and invariants.
+5. `docs/canonical-read-model-and-api.md` and `docs/canonical-portfolio-activity-catalog-contract.md` govern cross-repo API contracts.
 6. Code and tests are the executable truth for implemented interfaces.
 
-Proposed ADRs and examples in these docs are working direction, not accepted contracts. Surface conflicts instead of silently choosing a side.
+Proposed ADRs and doc examples are working direction, not accepted contracts. Report conflicts instead of silently choosing a side.
 
 ## Working conventions
 
-- Issues and PRDs live in Consensys Jira project `PRED`; see `docs/agents/issue-tracker.md`.
+- Issues and PRDs live in Consensys Jira (`https://consensyssoftware.atlassian.net`, project `PRED`).
 - Use terms from `CONTEXT.md` in code, tests, issues, and docs.
 - Create Predict-local ADRs under `docs/adr/` only for durable, non-obvious decisions not governed elsewhere.
-- Never put credentials, bearer tokens, OTPs, PII/KYC values, or transfer-authorization material in Redux, persisted mobile storage, logs, analytics, traces, or fixtures.
+- Never put credentials, bearer tokens, OTPs, PII/KYC values, or transfer-authorization material in Redux, persisted mobile storage, logs, analytics, traces, or fixtures. See `docs/architecture.md` for the SecureKeychain exception for the Kalshi device key.
 - Follow repository TypeScript, testing, design-system, and security guidance.
-- For core UI, follow `docs/ui-components.md`: prefer explicit variants and children-based composition, avoid boolean mode props, and use compound components only where independently useful parts or shared state justify them.
-- For placement and imports, follow `docs/module-structure.md`: organize product UI by owning feature/domain, import across modules through deliberate `index.ts` APIs, and keep private implementation under the owner's `internal/` directory.
-- Work one behavior at a time: red → green → refactor.
+- For core UI, prefer explicit variants and children-based composition, avoid boolean mode props, and use compound components only when independently useful parts or shared state justify them. When a Kalshi slice has no Figma designs, use legacy `../Predict/` as a visual reference only and rebuild it as composable PredictNext components on canonical contracts.
+- For placement and imports, organize product UI by owning feature or domain, import across modules through deliberate `index.ts` APIs, and keep private implementation under the owner's `internal/` directory.
+- Work one behavior at a time (red, green, refactor).
 
 ## Testing locations and boundaries
 
 PredictNext test support also lives outside this directory:
 
-- `tests/component-view/renderers/predictNext.ts` owns the shared screen renderer and registered routes.
+- `tests/component-view/renderers/predictNext.tsx` owns the shared screen renderer and registered routes.
 - `tests/component-view/fixtures/predictNext.ts` owns reusable Event fixtures, Feed messenger setup, and card assertions.
 - `tests/integration/harnesses/predict-next.ts` owns the Engine-root-to-service integration harness.
 
-Keep screen loading, error, empty, cached-data, and navigation journeys in colocated `*.view.test.tsx` files. Reuse the shared component-view fixture instead of recreating Event builders or Feed messenger setup. Keep Feed contracts, pagination, retry, and circuit-breaker behavior in the integration harness; do not add a separate rendered-Home integration harness.
+Keep screen loading, error, empty, cached-data, and navigation journeys in colocated `*.view.test.tsx` files. Reuse the shared component-view fixture instead of recreating Event builders or Feed messenger setup. Keep Feed contracts, pagination, retry, and circuit-breaker behavior in the integration harness. Do not add a separate rendered-Home integration harness.
 
 ## Agent readiness
 
-`Selected for Development` is reserved for work that has explicit acceptance criteria, verification instructions, relevant context, and no unresolved product, design, or architecture questions.
+`Selected for Development` is reserved for work with explicit acceptance criteria, verification instructions, relevant context, and no unresolved product, design, or architecture questions.

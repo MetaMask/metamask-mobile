@@ -498,6 +498,81 @@ describe('Predict API canonical response parsers', () => {
     );
   });
 
+  it('parses a Market image URL', () => {
+    const input = createEvent({
+      markets: [
+        createMarket({ imageUrl: 'https://example.com/candidate.png' }),
+      ],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.markets[0].imageUrl).toBe(
+      'https://example.com/candidate.png',
+    );
+  });
+
+  it('parses a Market without an image URL', () => {
+    const input = createEvent({
+      imageUrl: 'https://example.com/event.png',
+      markets: [createMarket()],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.markets[0].imageUrl).toBeUndefined();
+  });
+
+  it.each([
+    '/images/candidate.png',
+    'http://example.com/candidate.png',
+    'data:image/png;base64,encoded-image',
+    'https:example.com/candidate.png',
+    '',
+    '   ',
+    null,
+    123,
+  ])('drops malformed Market image URL %j and keeps the Market', (imageUrl) => {
+    const input = createEvent({
+      imageUrl: 'https://example.com/event.png',
+      markets: [createMarket({ imageUrl })],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.imageUrl).toBe('https://example.com/event.png');
+    expect(result.markets[0].id).toBe('market-1');
+    expect(result.markets[0].imageUrl).toBeUndefined();
+  });
+
+  it('keeps the rest of a Feed when one Market has a malformed image URL', () => {
+    const input = {
+      venueId,
+      id: 'politics',
+      title: 'Politics',
+      events: [
+        createEvent({
+          id: 'event-1',
+          imageUrl: 'https://example.com/event-1.png',
+          markets: [
+            createMarket({ id: 'market-bad', imageUrl: 'http://insecure.png' }),
+            createMarket({
+              id: 'market-good',
+              imageUrl: 'https://example.com/candidate.png',
+            }),
+          ],
+        }),
+      ],
+    };
+
+    const result = parsePredictFeed(input);
+
+    expect(result.events[0].markets[0].imageUrl).toBeUndefined();
+    expect(result.events[0].markets[1].imageUrl).toBe(
+      'https://example.com/candidate.png',
+    );
+  });
+
   it('parses an American-football Game Event', () => {
     const input = createEvent({
       startsAt: '2026-09-11T00:20:00Z',

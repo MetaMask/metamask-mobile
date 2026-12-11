@@ -23,6 +23,11 @@ import {
 import ModalSafeAreaProvider from '../../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictDepositOperation } from '../../../types';
+import {
+  isCancellableDeposit,
+  isPendingDepositAddress,
+  isResumableDepositPlan,
+} from '../../../funding/deposit/depositLifecycle';
 import { formatUsd } from '../../../utils/formatUsd';
 import { PredictDepositScreenTestIds } from '../PredictDepositScreen.testIds';
 import type { DepositEnvironmentResolution } from './DepositEnvironment';
@@ -130,9 +135,15 @@ export const DepositInProgressSheet = ({
 }: DepositInProgressSheetProps): React.JSX.Element => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const close = useCallback(() => sheetRef.current?.onCloseBottomSheet(), []);
+  const cancellable = deposit !== null && isCancellableDeposit(deposit);
   const payable =
-    deposit?.status === 'awaiting_transfer' &&
-    deposit.next?.kind === 'wallet_transfer'
+    deposit &&
+    (hasSubmittedTransfer ||
+      isResumableDepositPlan(deposit) ||
+      isPendingDepositAddress(deposit) ||
+      (cancellable &&
+        deposit.next?.kind === 'wait' &&
+        deposit.next.reason === 'plan_closed'))
       ? deposit
       : null;
   const needsEnvironmentToContinue = payable !== null && !hasSubmittedTransfer;
@@ -185,7 +196,7 @@ export const DepositInProgressSheet = ({
               <BottomSheetHeader onClose={close}>
                 {strings('predict_next.deposit.in_progress.title')}
               </BottomSheetHeader>
-              <Box twClassName="gap-4 px-4 pb-6">
+              <Box className="gap-4 px-4 pb-6">
                 {reviewReference && deposit ? (
                   <Box
                     flexDirection={BoxFlexDirection.Row}
@@ -195,7 +206,7 @@ export const DepositInProgressSheet = ({
                     <Text
                       variant={TextVariant.BodyMd}
                       color={TextColor.TextAlternative}
-                      twClassName="shrink"
+                      className="shrink"
                     >
                       {strings(
                         'predict_next.deposit.in_progress.under_review_label',
@@ -266,7 +277,7 @@ export const DepositInProgressSheet = ({
                   </Text>
                 ) : null}
                 {payable ? (
-                  <Box twClassName="gap-3">
+                  <Box className="gap-3">
                     <Button
                       variant={ButtonVariant.Primary}
                       size={ButtonSize.Lg}
@@ -291,7 +302,9 @@ export const DepositInProgressSheet = ({
                         {strings('predict_next.deposit.retry')}
                       </Button>
                     ) : null}
-                    {hasSubmittedTransfer || !canCancel ? null : (
+                    {hasSubmittedTransfer ||
+                    !canCancel ||
+                    !cancellable ? null : (
                       <Button
                         variant={ButtonVariant.Secondary}
                         size={ButtonSize.Lg}

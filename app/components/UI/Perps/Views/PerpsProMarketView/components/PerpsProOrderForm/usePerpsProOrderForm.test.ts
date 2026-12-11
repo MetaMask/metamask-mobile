@@ -44,15 +44,10 @@ const mockInsufficientFundsMessage = strings(
 );
 const mockShowToast = jest.fn();
 const mockGetPerpsToastLabels = jest.fn(
-  (primary: string, secondary?: string) => [
-    { label: primary, isBold: true },
-    ...(secondary
-      ? [
-          { label: '\n', isBold: false },
-          { label: secondary, isBold: false },
-        ]
-      : []),
-  ],
+  (primary: string, secondary?: string) => ({
+    title: primary,
+    description: secondary,
+  }),
 );
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -216,7 +211,6 @@ let mockPositionModifyPreviewParams:
   | undefined;
 
 let mockIsAtCap = false;
-let mockUseBottomSheet = false;
 let mockSlippageReady = false;
 let mockCanFillWithinSlippage: boolean | null = null;
 let mockEstimatedSlippageBps: number | null = 50;
@@ -276,7 +270,13 @@ const mockPerpsToastOptions = {
       creationFailed: twapCreationFailed,
     },
   },
-  formValidation: { orderForm: { validationError, limitPriceRequired } },
+  formValidation: {
+    orderForm: {
+      validationError,
+      limitPriceRequired,
+      marginModeLocked: jest.fn(() => ({})),
+    },
+  },
   positionManagement: { tpsl: { updateTPSLError } },
 };
 
@@ -458,12 +458,6 @@ jest.mock('../../../../hooks/usePerpsOICap', () => ({
     mockUsePerpsOICap(...args);
     return { isAtCap: mockIsAtCap };
   },
-}));
-
-jest.mock('../../../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => ({
-    useBottomSheet: mockUseBottomSheet,
-  }),
 }));
 
 let mockFeeDisplayMode: 'dollar' | 'percentage' = 'dollar';
@@ -789,7 +783,6 @@ describe('usePerpsProOrderForm', () => {
     mockIsPositionModifyPreviewEnabled = true;
     mockLiquidationPrice = '80000';
     mockIsAtCap = false;
-    mockUseBottomSheet = false;
     mockEstimatedSlippageBps = 50;
     mockSlippageReady = false;
     mockCanFillWithinSlippage = null;
@@ -4030,6 +4023,36 @@ describe('usePerpsProOrderForm', () => {
         true,
       );
 
+    it('tracks a margin mode change from the previous mode', () => {
+      const { result } = renderWithCrossMargin();
+      mockTrack.mockClear();
+
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+      });
+      act(() => {
+        result.current.onMarginModeSelect('cross');
+      });
+
+      const changes = mockTrack.mock.calls.filter(
+        ([, properties]) =>
+          properties?.[PERPS_EVENT_PROPERTY.INTERACTION_TYPE] ===
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_CHANGED,
+      );
+      expect(changes).toStrictEqual([
+        [
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          {
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_CHANGED,
+            [PERPS_EVENT_PROPERTY.ASSET]: 'BTC',
+            [PERPS_EVENT_PROPERTY.FROM_MODE]: 'isolated',
+            [PERPS_EVENT_PROPERTY.TO_MODE]: 'cross',
+          },
+        ],
+      ]);
+    });
+
     it('sends cross margin mode after the trader selects Cross', async () => {
       const { result } = renderWithCrossMargin();
 
@@ -4590,6 +4613,24 @@ describe('usePerpsProOrderForm', () => {
         expect(result.current.isMarginModeLocked).toBe(true);
       });
 
+      it('tracks the blocked switch with the lock reason', () => {
+        const { result } = renderWithCrossMargin();
+
+        act(() => {
+          result.current.onLockedMarginModePress();
+        });
+
+        expect(mockTrack).toHaveBeenCalledWith(
+          MetaMetricsEvents.PERPS_UI_INTERACTION,
+          {
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SWITCH_BLOCKED,
+            [PERPS_EVENT_PROPERTY.ASSET]: 'BTC',
+            [PERPS_EVENT_PROPERTY.REASON]: 'open_order',
+          },
+        );
+      });
+
       it('sends the venue margin mode with the order', async () => {
         const { result } = renderWithCrossMargin();
 
@@ -5002,6 +5043,7 @@ describe('usePerpsProOrderForm', () => {
       expect(params.takeProfitPrice).toBeUndefined();
       expect(mockUpdatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'BTC',
+        providerId: 'hyperliquid',
         takeProfitPrice: '95000',
         stopLossPrice: undefined,
       });
@@ -5692,24 +5734,15 @@ describe('usePerpsProOrderForm', () => {
       expect(mockShowToast).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({
-          labelOptions: [
+          title: strings('perps.pro_order_form.scale.orders_submitted'),
+          description: strings(
+            'perps.pro_order_form.scale.submission_summary',
             {
-              label: strings('perps.pro_order_form.scale.orders_submitted'),
-              isBold: true,
+              totalCount: 3,
+              size: '3.725',
+              assetSymbol: 'BTC',
             },
-            {
-              label: '\n',
-              isBold: false,
-            },
-            {
-              label: strings('perps.pro_order_form.scale.submission_summary', {
-                totalCount: 3,
-                size: '3.725',
-                assetSymbol: 'BTC',
-              }),
-              isBold: false,
-            },
-          ],
+          ),
         }),
       );
     });
@@ -5737,25 +5770,13 @@ describe('usePerpsProOrderForm', () => {
 
       expect(mockShowToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [
-            {
-              label: strings('perps.pro_order_form.scale.orders_placed'),
-              isBold: true,
-            },
-            {
-              label: '\n',
-              isBold: false,
-            },
-            {
-              label: strings('perps.pro_order_form.scale.placement_summary', {
-                submittedCount: 3,
-                totalCount: 3,
-                size: '3.725',
-                assetSymbol: 'BTC',
-              }),
-              isBold: false,
-            },
-          ],
+          title: strings('perps.pro_order_form.scale.orders_placed'),
+          description: strings('perps.pro_order_form.scale.placement_summary', {
+            submittedCount: 3,
+            totalCount: 3,
+            size: '3.725',
+            assetSymbol: 'BTC',
+          }),
         }),
       );
     });
@@ -5782,30 +5803,16 @@ describe('usePerpsProOrderForm', () => {
 
       expect(mockShowToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [
+          title: strings('perps.pro_order_form.scale.orders_partially_placed'),
+          description: strings(
+            'perps.pro_order_form.scale.partial_placement_summary',
             {
-              label: strings(
-                'perps.pro_order_form.scale.orders_partially_placed',
-              ),
-              isBold: true,
+              submittedCount: 2,
+              totalCount: 3,
+              size: '2.222',
+              assetSymbol: 'BTC',
             },
-            {
-              label: '\n',
-              isBold: false,
-            },
-            {
-              label: strings(
-                'perps.pro_order_form.scale.partial_placement_summary',
-                {
-                  submittedCount: 2,
-                  totalCount: 3,
-                  size: '2.222',
-                  assetSymbol: 'BTC',
-                },
-              ),
-              isBold: false,
-            },
-          ],
+          ),
         }),
       );
     });
@@ -5858,25 +5865,13 @@ describe('usePerpsProOrderForm', () => {
 
         expect(mockShowToast).toHaveBeenLastCalledWith(
           expect.objectContaining({
-            labelOptions: [
-              {
-                label: strings(titleKey),
-                isBold: true,
-              },
-              {
-                label: '\n',
-                isBold: false,
-              },
-              {
-                label: strings(summaryKey, {
-                  submittedCount: acceptedCount,
-                  totalCount: 3,
-                  size: acceptedSize,
-                  assetSymbol: 'BTC',
-                }),
-                isBold: false,
-              },
-            ],
+            title: strings(titleKey),
+            description: strings(summaryKey, {
+              submittedCount: acceptedCount,
+              totalCount: 3,
+              size: acceptedSize,
+              assetSymbol: 'BTC',
+            }),
           }),
         );
       },
@@ -8761,9 +8756,8 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetStopLossPrice).toHaveBeenCalledWith('80000');
     });
 
-    it('opens TP/SL as a bottom sheet when assigned the bottom-sheet arm', () => {
+    it('opens TP/SL as a bottom sheet', () => {
       // Arrange
-      mockUseBottomSheet = true;
       const { result } = renderProForm();
 
       // Act
@@ -8774,24 +8768,7 @@ describe('usePerpsProOrderForm', () => {
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PERPS.TPSL,
-        expect.objectContaining({ useBottomSheet: true }),
-      );
-    });
-
-    it('omits useBottomSheet from the TP/SL route on the screen arm', () => {
-      // Arrange
-      mockUseBottomSheet = false;
-      const { result } = renderProForm();
-
-      // Act
-      act(() => {
-        result.current.onTPSLPress();
-      });
-
-      // Assert
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.TPSL,
-        expect.not.objectContaining({ useBottomSheet: expect.anything() }),
+        expect.objectContaining({ enableHaptics: true }),
       );
     });
 

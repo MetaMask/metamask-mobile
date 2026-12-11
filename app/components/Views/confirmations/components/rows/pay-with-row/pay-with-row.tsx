@@ -2,7 +2,7 @@ import React, { memo, useCallback, useMemo } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { RootState } from '../../../../../../reducers';
 import { selectPaymentOverrideByTransactionId } from '../../../../../../selectors/transactionPayController';
@@ -16,7 +16,6 @@ import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/u
 import { Image, TouchableOpacity } from 'react-native';
 import MoneyIcon from '../../../../../../images/money.png';
 import {
-  AvatarTokenSize,
   Box,
   FontWeight,
   Icon,
@@ -62,7 +61,8 @@ import {
 } from '../../../hooks/pay/usePerpsTransferTarget';
 import { getPerpsBalanceProvider } from '../../../utils/perps-balance-asset';
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
-import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
+import { PerpsProviderAvatar } from '../perps-select-row';
+import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
 
 interface PayWithRouteParams {
   preferredPaymentToken?: SetPayTokenRequest;
@@ -136,7 +136,7 @@ function PayWithRowLayout({
       testID={ConfirmationRowComponentIDs.PAY_WITH}
     >
       <Box
-        twClassName="flex-row items-center justify-between"
+        className="flex-row items-center justify-between"
         style={styles.container}
       >
         <Text
@@ -145,7 +145,7 @@ function PayWithRowLayout({
         >
           {label}
         </Text>
-        <Box twClassName="flex-row items-center gap-2">
+        <Box className="flex-row items-center gap-2">
           {children}
           {showArrow && (
             <Icon
@@ -381,6 +381,10 @@ function PayWithRowMoneyAccount() {
   const navigation = useNavigation<AppNavigationProp>();
   const { isWithdraw } = useTransactionPayWithdraw();
   const isPerpsTransfer = Boolean(usePerpsTransferTarget());
+  const showBalance = !isWithdraw && !isPerpsTransfer;
+  const { withdrawableFiatFormatted } = useMoneyAccountBalance({
+    enabled: showBalance,
+  });
   const { styles } = useStyles(styleSheet, {});
   const { setConfirmationMetric } = useConfirmationMetricEvents();
   const { preferredPaymentToken } = useParams<PayWithRouteParams>({});
@@ -411,6 +415,14 @@ function PayWithRowMoneyAccount() {
         testID={TransactionPayComponentIDs.PAY_WITH_SYMBOL}
       >
         {strings('confirm.pay_with_bottom_sheet.money_account')}
+        {showBalance && withdrawableFiatFormatted && (
+          <Text
+            color={TextColor.TextAlternative}
+            testID={TransactionPayComponentIDs.PAY_WITH_BALANCE}
+          >
+            {` (${withdrawableFiatFormatted})`}
+          </Text>
+        )}
       </Text>
     </PayWithRowLayout>
   );
@@ -444,7 +456,7 @@ function PayWithRowPerpsAccount({
       showArrow
       onPress={handleClick}
     >
-      <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
+      <PerpsProviderAvatar provider={provider} />
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
@@ -469,11 +481,11 @@ export function PayWithRowSkeleton() {
   return (
     <Box
       testID="pay-with-row-skeleton"
-      twClassName="flex-row items-center justify-between"
+      className="flex-row items-center justify-between"
       style={styles.container}
     >
       <Skeleton height={18} width={60} />
-      <Box twClassName="flex-row items-center gap-2">
+      <Box className="flex-row items-center gap-2">
         <Skeleton height={20} width={20} style={styles.skeletonCircle} />
         <Skeleton height={18} width={120} />
       </Box>

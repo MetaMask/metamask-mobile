@@ -43,6 +43,7 @@ import type {
 import {
   kalshiOrderSigningInput,
   loadFeeCeilingCentsPerContract,
+  loadMinimumOrderContracts,
   type KalshiOrderSigningInput,
 } from './kalshiOrderSigning';
 import {
@@ -107,6 +108,15 @@ const ERROR_CODE_BY_BACKEND_CODE: Record<string, PredictErrorCode | undefined> =
     address_request_lost: PredictErrorCode.DEPOSIT_FAILED,
   };
 
+/** A funding refusal that asks for another identity check. Deposits and
+ * Withdrawals share it; the rest of the funding table is deposit-only. */
+const STEP_UP_ERROR_CODE_BY_BACKEND_CODE: Record<
+  string,
+  PredictErrorCode | undefined
+> = {
+  step_up_verification_required: PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+};
+
 /** Where the deposit routes read a shared code differently from the Order
  * routes. A deposit has no Preview or Order outcome to speak of. */
 const FUNDING_ERROR_CODE_BY_BACKEND_CODE: Record<
@@ -115,6 +125,7 @@ const FUNDING_ERROR_CODE_BY_BACKEND_CODE: Record<
 > = {
   operation_not_found: PredictErrorCode.DEPOSIT_NOT_FOUND,
   venue_preview_mismatch: PredictErrorCode.DEPOSIT_MISMATCH,
+  ...STEP_UP_ERROR_CODE_BY_BACKEND_CODE,
 };
 
 /** The product code a route reads where it differs from
@@ -339,10 +350,11 @@ export class KalshiRemoteAdapter {
         try {
           // Version tolerance (ADR-0001): the deployed backend's strict
           // request schema rejects unknown keys, so a buy carries no
-          // `action`; only a sell carries the discriminator. Only a buy
-          // offers fractional counts (PRED-1615): a sell stays whole. The
-          // opt-in is the flag the signer floors with, so the backend quotes
-          // whole contracts whenever the phone will sign whole contracts.
+          // `action`; only a sell carries the discriminator. A buy opts in
+          // to fractional counts (PRED-1615); the opt-in is the flag the
+          // signer floors with, so the backend quotes whole contracts
+          // whenever the phone will sign whole contracts. A sell offers the
+          // user's own count, fractional or not (PRED-1664).
           const wireParams: FetchOrderPreviewParams =
             params.action === 'buy'
               ? {
@@ -443,6 +455,7 @@ export class KalshiRemoteAdapter {
           return mapError(error, 'preview');
         }
       },
+      minimumSellContracts: loadMinimumOrderContracts,
       invalidatePreviews: () => {
         this.#previewGeneration += 1;
         this.#previews.clear();
@@ -597,7 +610,7 @@ export class KalshiRemoteAdapter {
           }
           return result;
         } catch (error) {
-          return mapError(error, 'preview');
+          return mapError(error, 'preview', STEP_UP_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       commitWithdraw: async (previewId, options, onDispatch) => {
@@ -610,7 +623,7 @@ export class KalshiRemoteAdapter {
           );
           return parseOwnWithdrawReceipt(value, this.venueId, previewId);
         } catch (error) {
-          return mapError(error, 'commit');
+          return mapError(error, 'commit', STEP_UP_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       observeWithdraw: async (previewId, options) => {
@@ -622,7 +635,7 @@ export class KalshiRemoteAdapter {
           );
           return parseOwnWithdrawReceipt(value, this.venueId, previewId);
         } catch (error) {
-          return mapError(error, 'observe');
+          return mapError(error, 'observe', STEP_UP_ERROR_CODE_BY_BACKEND_CODE);
         }
       },
       prepareDeposit: async (params, approval, options) => {

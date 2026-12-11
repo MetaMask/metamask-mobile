@@ -22,6 +22,12 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+let mockRate: { ratePercentFormatted?: string; ratePercent?: number };
+jest.mock('../../../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
+  __esModule: true,
+  default: () => mockRate,
+}));
+
 // ─── Tailwind ─────────────────────────────────────────────────────────────────
 
 jest.mock('@metamask/design-system-twrnc-preset', () => ({
@@ -61,6 +67,32 @@ describe('Earned', () => {
     jest.clearAllMocks();
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
+    mockRate = { ratePercentFormatted: '7.1%', ratePercent: 7.1 };
+  });
+
+  describe('Live rate', () => {
+    it('shows the live rate on the interest row and in the grow text', () => {
+      const { getByText } = renderEarned();
+
+      expect(
+        getByText(
+          strings('pro_hub.earned.interest_subtitle', { rate: '7.1%' }),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('names no number when the rate is not loaded', () => {
+      mockRate = {};
+
+      const { getByText, getByTestId } = renderEarned();
+
+      expect(
+        getByText(strings('pro_hub.earned.interest_subtitle_unavailable')),
+      ).toBeOnTheScreen();
+      expect(getByTestId(EarnedTestIds.GROW_DESCRIPTION)).toHaveTextContent(
+        strings('pro_hub.earned.grow_description_unavailable'),
+      );
+    });
   });
 
   describe('Rendering', () => {
@@ -155,7 +187,10 @@ describe('Earned', () => {
 
       expect(growTitle).toHaveTextContent(strings('pro_hub.earned.grow_title'));
       expect(growDescription).toHaveTextContent(
-        strings('pro_hub.earned.grow_description'),
+        strings('pro_hub.earned.grow_description', {
+          rate: '7.1%',
+          yearly: '$71',
+        }),
       );
       expect(addMoneyButton).toHaveTextContent(
         strings('pro_hub.earned.add_money'),

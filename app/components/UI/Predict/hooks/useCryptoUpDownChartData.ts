@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { predictQueries } from '../queries';
 import { useLiveCryptoPrices } from './useLiveCryptoPrices';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import {
   getCryptoSymbol,
   getVariant,
@@ -216,7 +217,8 @@ export const useCryptoUpDownChartData = (
   targetPrice?: number,
   options: UseCryptoUpDownChartDataOptions = {},
 ): UseCryptoUpDownChartDataResult => {
-  const enabled = options.enabled ?? true;
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const enabled = (options.enabled ?? true) && !isEdgeBlocked;
   const liveUpdatesEnabled = options.liveUpdatesEnabled ?? true;
   const preserveHistoricalDataAcrossMarket =
     !liveUpdatesEnabled && Boolean(options.historicalWindow);

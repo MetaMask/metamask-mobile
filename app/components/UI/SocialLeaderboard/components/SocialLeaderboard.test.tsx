@@ -243,6 +243,7 @@ describe('SocialLeaderboard', () => {
       expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
         requireSocialTerms: true,
         requireSocialProfile: true,
+        screenName: 'social_leaderboard',
       });
     });
 
@@ -252,6 +253,7 @@ describe('SocialLeaderboard', () => {
       expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
         requireSocialTerms: true,
         requireSocialProfile: false,
+        screenName: 'social_leaderboard',
       });
     });
 
@@ -263,6 +265,7 @@ describe('SocialLeaderboard', () => {
       expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
         requireSocialTerms: true,
         requireSocialProfile: false,
+        screenName: 'social_leaderboard',
       });
     });
   });
@@ -589,7 +592,8 @@ describe('SocialLeaderboard', () => {
     expect(
       screen.getByTestId(SocialLeaderboardSelectorsIDs.VIEWER_CARD),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Me')).toBeOnTheScreen();
+    expect(screen.getByText('me')).toBeOnTheScreen();
+    expect(screen.queryByText('Me')).toBeNull();
     expect(screen.getByText('+$12.00')).toBeOnTheScreen();
     expect(screen.getByText('-')).toBeOnTheScreen();
     expect(rowIds()).toHaveLength(3);

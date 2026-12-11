@@ -67,6 +67,15 @@ concurrency:
 
 permissions: {}
 
+# Coverage is only consumed on pull_request and push runs: the coverage merge,
+# SonarCloud and Codecov jobs are all gated on
+# github.event_name != 'merge_group' (MMQA-2679), so merge queue runs skip the
+# expensive collection. The Jest jobs append $JEST_COVERAGE_FLAG, empty except
+# on merge_group, where Jest's --coverage=false overrides jest.config.js
+# collectCoverage and the yarn scripts' --coverage.
+env:
+  JEST_COVERAGE_FLAG: ${{ github.event_name == 'merge_group' && '--coverage=false' || '' }}
+
 jobs:
   get_requirements:
     name: Get workflow and job requirements
@@ -460,7 +469,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: yarn
+          package-manager-cache: false
       - name: Install Yarn dependencies with retry
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
         with:
@@ -516,44 +525,6 @@ jobs:
             exit 1
           fi
           echo "lint shards passed"
-
-  # Runs knip:check on a plain GitHub-hosted runner so it is never pulled onto a
-  # paid Namespace profile.
-  knip-check:
-    name: Run `knip:check`
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    if: ${{ needs.get_requirements.outputs.skip_everything != 'true' }}
-    needs:
-      - get_requirements
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 2
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-          package-manager-cache: false
-      - name: Install Yarn dependencies with retry
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
-        with:
-          timeout_minutes: 10
-          max_attempts: 3
-          retry_wait_seconds: 30
-          command: yarn install --immutable
-      - name: Clean state and following up dependencies installation
-        run: yarn setup:github-ci --node
-      - run: yarn knip:check
-      - name: Require clean working directory
-        shell: bash
-        run: |
-          if ! git diff --exit-code; then
-            echo "Working tree dirty at end of job"
-            exit 1
-          else
-            echo "No changes detected"
-          fi
 
   smart-e2e-contract-tests:
     name: Smart E2E contract tests
@@ -1102,10 +1073,14 @@ jobs:
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
-      - name: Download actionlint
+      - name: Download actionlint with retry
         id: download-actionlint
-        run: bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/62dc61a45fc95efe8c800af7a557ab0b9165d63b/scripts/download-actionlint.bash) 1.7.1
-        shell: bash
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
+        with:
+          timeout_minutes: 5
+          max_attempts: 3
+          retry_wait_seconds: 10
+          command: bash <(curl https://raw.githubusercontent.com/rhysd/actionlint/62dc61a45fc95efe8c800af7a557ab0b9165d63b/scripts/download-actionlint.bash) 1.7.1
       - name: Check workflow files
         # actionlint 1.7.1 predates the `cache-mode` workflow key and the
         # `output-env-credentials` input of aws-actions/configure-aws-credentials@v4.
@@ -1122,6 +1097,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      pages: write
     uses: ./.github/workflows/deploy-platform-api-docs.yml
 
   # Warms the Namespace cache volume before test shards run. On non-Namespace
@@ -1232,14 +1208,18 @@ jobs:
       # in sync with the length of matrix.shard
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
+        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
         env:
           NODE_OPTIONS: --max_old_space_size=12288
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-unit-${{ matrix.shard }}.json
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-unit-${{ matrix.shard }}.json
+          fi
           cp tests/results/unit-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/unit-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
@@ -1544,6 +1524,7 @@ jobs:
         run: |
           yarn test:view:ci \
             --shard=${{ matrix.shard }}/6 \
+            ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
         env:
@@ -1552,7 +1533,11 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-cv-${{ matrix.shard }}.json
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-cv-${{ matrix.shard }}.json
+          fi
           cp tests/results/cv-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/cv-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
@@ -1631,6 +1616,16 @@ jobs:
         env:
           CHANGED_CV_TEST_FILES: ${{ needs.get_requirements.outputs.changed_cv_test_files }}
           REPEAT_COUNT: '5'
+          # Modified files with readable changed it blocks get 18 repetitions
+          # of just those blocks (a handful of tests per run is affordable
+          # where whole files are not); everything else repeats whole at
+          # REPEAT_COUNT.
+          TARGETED_REPEAT_COUNT: '18'
+          # Load mode for the detection runs only: the Engine messenger and
+          # fetch mocks settle after a small random delay (tests/component-view/stress.ts),
+          # so timing races surface in isolation instead of only on a loaded
+          # shard. Normal component view runs are unaffected.
+          CV_FLAKINESS_STRESS: '1'
           MAX_FILES: '10'
           TIME_BUDGET_MINUTES: '60'
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1722,6 +1717,7 @@ jobs:
         run: |
           yarn test:integration:ci \
             --shard=${{ matrix.shard }}/2 \
+            ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} \
             --json \
             --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json
         env:
@@ -1730,7 +1726,11 @@ jobs:
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
-          mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-integration-${{ matrix.shard }}.json
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-integration-${{ matrix.shard }}.json
+          fi
           cp tests/results/integration-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
           count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/integration-test-results-${{ matrix.shard }}.json)
           echo "{\"count\": $count}" > ./tests/coverage/count.json
@@ -1744,6 +1744,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
+
+  # Non-blocking shadow of the Jest jobs above. Lists the suites `--findRelatedTests`
+  # selects for the changed files and runs no tests. Not in `check-all-jobs-pass`.
+  related-tests-shadow:
+    name: Related tests shadow
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.get_requirements.result == 'success' && needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+    needs:
+      - get_requirements
+    steps:
+      # Depth 2 keeps the first parent of the pull request merge commit.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-ci-js-deps
+      - run: node .github/scripts/related-tests-shadow.mjs
+        env:
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: related-tests-shadow
+          path: related-tests-shadow/
+          retention-days: 30
 
   smart-e2e-selection:
     name: 'Smart E2E Selection'
@@ -1985,7 +2012,13 @@ jobs:
       actions: write
       pull-requests: read
     # Include prepare to avoid a timings race; failure/skipped still run (equal-count fallback).
-    needs: [build-android-apks, smart-e2e-selection, prepare-e2e-timings, get_requirements]
+    needs:
+      [
+        build-android-apks,
+        smart-e2e-selection,
+        prepare-e2e-timings,
+        get_requirements,
+      ]
     uses: ./.github/workflows/run-appium-smoke-tests-android.yml
     with:
       build_type: 'main'
@@ -2026,7 +2059,13 @@ jobs:
       actions: read
       pull-requests: read
     # Include prepare to avoid a timings race; failure/skipped still run (equal-count fallback).
-    needs: [get_requirements, build-ios-apps, smart-e2e-selection, prepare-e2e-timings]
+    needs:
+      [
+        get_requirements,
+        build-ios-apps,
+        smart-e2e-selection,
+        prepare-e2e-timings,
+      ]
     uses: ./.github/workflows/run-appium-smoke-tests-ios.yml
     with:
       build_type: 'main'
@@ -2291,7 +2330,6 @@ jobs:
       - scripts
       - lint-shards
       - lint
-      - knip-check
       - unit-tests
       - component-view-tests
       - component-view-flakiness-detection

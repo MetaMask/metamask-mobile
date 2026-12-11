@@ -41,18 +41,18 @@ const MoneyMfaPasskeyIntro = ({ onAddPasskey }: MoneyMfaPasskeyIntroProps) => {
   useMountEffect(trackComponentViewed);
 
   return (
-    <Box twClassName="px-4 pb-4" testID={MoneyMfaTestIds.INTRO}>
-      <Box twClassName="items-center gap-4">
+    <Box className="px-4 pb-4" testID={MoneyMfaTestIds.INTRO}>
+      <Box className="items-center gap-4">
         <Image
           source={shieldImage}
           style={tw.style('w-[88px] h-[88px]')}
           resizeMode="contain"
           accessible={false}
         />
-        <Box twClassName="gap-2">
+        <Box className="gap-2">
           <Text
             variant={TextVariant.HeadingLg}
-            twClassName="text-center"
+            className="text-center"
             accessibilityRole="header"
           >
             {strings('money.mfa.intro_title')}
@@ -60,15 +60,15 @@ const MoneyMfaPasskeyIntro = ({ onAddPasskey }: MoneyMfaPasskeyIntroProps) => {
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('money.mfa.intro_description')}
           </Text>
         </Box>
       </Box>
-      <Box twClassName="mt-6 rounded-xl bg-muted px-4 py-2">
+      <Box className="mt-6 rounded-xl bg-muted px-4 py-2">
         {BENEFITS.map(({ icon, labelKey }) => (
-          <Box key={labelKey} twClassName="flex-row items-center gap-3 py-3">
+          <Box key={labelKey} className="flex-row items-center gap-3 py-3">
             <Icon
               name={icon}
               size={IconSize.Md}
@@ -85,7 +85,7 @@ const MoneyMfaPasskeyIntro = ({ onAddPasskey }: MoneyMfaPasskeyIntroProps) => {
         size={ButtonSize.Lg}
         isFullWidth
         onPress={onAddPasskey}
-        twClassName="mt-6"
+        className="mt-6"
         testID={MoneyMfaTestIds.INTRO_BUTTON}
       >
         {strings('money.mfa.intro_cta')}

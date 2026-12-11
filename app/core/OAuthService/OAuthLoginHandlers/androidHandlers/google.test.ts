@@ -30,6 +30,58 @@ describe('AndroidGoogleLoginHandler', () => {
   });
 
   describe('login', () => {
+    it('passes the provided nonce to Credential Manager and disables the legacy fallback', async () => {
+      mockSignInWithGoogle.mockResolvedValue({
+        type: 'google-signin',
+        idToken: 'google-id-token',
+      });
+
+      await handler.login('caller-nonce');
+
+      expect(mockSignInWithGoogle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nonce: 'caller-nonce',
+          disableLegacyFallback: true,
+        }),
+      );
+    });
+
+    it('falls back to the handler nonce and keeps the legacy fallback when none is provided', async () => {
+      mockSignInWithGoogle.mockResolvedValue({
+        type: 'google-signin',
+        idToken: 'google-id-token',
+      });
+
+      await handler.login();
+
+      expect(mockSignInWithGoogle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nonce: handler.nonce,
+          disableLegacyFallback: false,
+        }),
+      );
+    });
+
+    it('throws GoogleLoginOneTapFailure, not UserCancelled, when legacy fallback is disabled', async () => {
+      const nativeError = Object.assign(
+        new Error(
+          'Credential Manager failed and legacy sign-in is disabled: No credentials available',
+        ),
+        { code: 'E_LEGACY_FALLBACK_DISABLED' },
+      );
+      mockSignInWithGoogle.mockRejectedValue(nativeError);
+
+      await expect(handler.login('caller-nonce')).rejects.toMatchObject({
+        code: OAuthErrorType.GoogleLoginOneTapFailure,
+      });
+      expect(Logger.error).toHaveBeenCalledWith(
+        nativeError,
+        expect.objectContaining({
+          tags: expect.objectContaining({ acm_error: 'no_credential' }),
+        }),
+      );
+    });
+
     it('throws UserCancelled when user explicitly cancels', async () => {
       mockSignInWithGoogle.mockRejectedValue(new Error('User cancelled'));
 

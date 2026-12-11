@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { INotification } from '@metamask/notification-services-controller/notification-services';
@@ -12,6 +12,7 @@ import { sortNotifications } from '../../../util/notifications';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 import { useTheme } from '../../../util/theme';
+import { useBottomSafeAreaInset } from '../../hooks/useBottomSafeAreaInset';
 
 import {
   Button,
@@ -37,6 +38,8 @@ import NotificationsService from '../../../util/notifications/services/Notificat
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import Logger from '../../../util/Logger';
 import { NotificationMenuViewSelectorsIDs } from './NotificationMenuView.testIds';
+
+const STICKY_BUTTON_BOTTOM_ANDROID = 24;
 
 const logNotificationFailure =
   (message: string) =>
@@ -102,6 +105,18 @@ const NotificationsView = ({
   navigation: NavigationProp<ParamListBase>;
 }) => {
   const { colors } = useTheme();
+  // The root SafeAreaView has no bottom edge, and on Android `useSafeAreaInsets`
+  // can report 0 under edge-to-edge, so reserve the navigation bar explicitly.
+  const bottomInset = useBottomSafeAreaInset();
+  const stickyButtonStyle = useMemo(
+    () => [
+      styles.stickyButton,
+      Platform.OS === 'android' && {
+        bottom: STICKY_BUTTON_BOTTOM_ANDROID + bottomInset,
+      },
+    ],
+    [bottomInset],
+  );
   const { isLoading } = useListNotifications();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const isNotificationEnabled = useSelector(
@@ -176,7 +191,8 @@ const NotificationsView = ({
                 variant={ButtonVariant.Primary}
                 onPress={handleMarkAllAsRead}
                 size={ButtonSize.Lg}
-                style={styles.stickyButton}
+                style={stickyButtonStyle}
+                testID={NotificationsViewSelectorsIDs.MARK_ALL_AS_READ_BUTTON}
                 isDisabled={loading}
               >
                 {strings('notifications.mark_all_as_read')}

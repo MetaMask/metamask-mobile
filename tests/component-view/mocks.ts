@@ -3,6 +3,22 @@
  * - ONLY Engine (business) and minimal native mocks.
  */
 
+import Engine from '../../app/core/Engine';
+import { isStressEnabled, stressWrapMockImplementationSetters } from './stress';
+
+// Under `CV_FLAKINESS_STRESS=1` (the flakiness detection job's load mode),
+// the Engine messenger mock settles its thenable answers after a small
+// random delay, so awaiting one element no longer implies a sibling read has
+// settled. Normal runs are untouched.
+if (isStressEnabled()) {
+  // The cast avoids the unbound-method lint on the messenger's method type
+  // and adapts the real messenger's signature to the loose helper interface.
+  const messenger = Engine.controllerMessenger as unknown as {
+    call: Parameters<typeof stressWrapMockImplementationSetters>[0];
+  };
+  stressWrapMockImplementationSetters(messenger.call);
+}
+
 jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn().mockResolvedValue({
     type: 'success',
@@ -17,6 +33,13 @@ jest.mock('../../app/core/Engine', () => {
     acceptPendingApproval: jest.fn().mockResolvedValue(undefined),
     rejectPendingApproval: jest.fn().mockResolvedValue(undefined),
     context: {
+      ApprovalController: {
+        // View tests seed pending approvals through `seedEngineTransactions`
+        // and the Perps prewarm, so a request is always considered pending.
+        // `rejectRequest` stays a no-op unless a renderer seeds its own stub.
+        hasRequest: jest.fn().mockReturnValue(true),
+        rejectRequest: jest.fn(),
+      },
       KeyringController: {
         state: {
           keyrings: [],
@@ -100,6 +123,7 @@ jest.mock('../../app/core/Engine', () => {
         state: {
           securityAlertsEnabled: true,
         },
+        setAdvancedGasFee: jest.fn(),
         setDismissSmartAccountSuggestionEnabled: jest.fn(),
         setSmartTransactionsOptInStatus: jest.fn(),
         setTokenNetworkFilter() {
@@ -295,6 +319,12 @@ jest.mock('../../app/core/Engine', () => {
       },
       ProfileService: {
         checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+        searchProfiles: jest
+          .fn()
+          .mockResolvedValue({ results: [], next_cursor: null }),
+      },
+      SocialService: {
+        invalidateQueries: jest.fn().mockResolvedValue(undefined),
       },
       GeolocationController: {
         state: {
@@ -331,6 +361,12 @@ jest.mock('../../app/core/Engine', () => {
         launchProviderFlow: jest.fn().mockResolvedValue('abandoned'),
         refreshSessionStatus: jest.fn(),
         deleteEncryptedStorage: jest.fn().mockResolvedValue(undefined),
+      },
+      // Kalshi surfaces ask kyc-api for the step when they appear. The answer
+      // lives in Redux; this call only refreshes it.
+      VendorOnboardingController: {
+        refreshStep: jest.fn().mockResolvedValue(null),
+        reset: jest.fn(),
       },
       SeedlessOnboardingController: {
         state: {
@@ -433,10 +469,19 @@ jest.mock('../../app/core/Engine', () => {
         addTransactionBatch: jest.fn().mockResolvedValue({}),
         getTransactions: jest.fn().mockReturnValue([]),
         updateEditableParams: jest.fn(),
+        updateTransactionGasFees: jest.fn(),
         updateIncomingTransactions: jest.fn().mockResolvedValue(undefined),
         getNonceLock: jest
           .fn()
           .mockResolvedValue({ nextNonce: 0, releaseLock: jest.fn() }),
+      },
+      TransactionPayController: {
+        state: {
+          transactionData: {},
+        },
+        setTransactionConfig: jest.fn(),
+        updatePaymentToken: jest.fn(),
+        updateFiatPayment: jest.fn(),
       },
       NetworkController: {
         state: { networksMetadata: {}, networkConfigurationsByChainId: {} },
@@ -756,7 +801,7 @@ jest.mock('../../app/core/Engine', () => {
       },
     },
     controllerMessenger: {
-      subscribe: jest.fn(),
+      subscribe: jest.fn(() => jest.fn()),
       unsubscribe: jest.fn(),
       call: jest.fn((action: string, ...args: unknown[]) => {
         if (action === 'MoneyAccountApiDataService:fetchVaults') {

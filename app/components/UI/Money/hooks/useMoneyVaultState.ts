@@ -20,15 +20,18 @@ import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { parseApy, toApyPercent } from '../utils/apy';
 import {
   getMoneyVaultState,
-  hasPositiveUsd,
-  matchesVault,
+  getVaultPresence,
   type MoneyVaultKind,
   MoneyVaultStatus,
 } from '../utils/moneyVaultState';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
 import useMoneyVaultApy from './useMoneyVaultApy';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
+import {
+  MONEY_VAULT_POLL_DEADLINE,
+  moneyPollingDeadline,
+} from '../utils/moneyPolling';
 
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const THIRTY_SECONDS_MS = 30 * 1000;
 const SIXTY_SECONDS_MS = 60 * 1000;
 
@@ -49,7 +52,7 @@ export const getVaultPositionsRefetchInterval = (
     return false;
   }
   if (!isMigrating) {
-    return FIVE_MINUTES_MS;
+    return MONEY_VAULT_POLL_INTERVAL_MS;
   }
   if (networkTier === 'SLOW_CELLULAR' || hardwareTier === 'LOW') {
     return SIXTY_SECONDS_MS;
@@ -75,13 +78,18 @@ export interface UseMoneyVaultStateResult {
  * hardware, 30s otherwise while migrating, and 5 minutes when settled.
  *
  * Loading stays true until every rate that status displays has settled.
- * Standard and upgrading users, and a split downgrade, wait on the base vault
- * APY. Premium-only states do not. A settled query that returns no rate is
+ * Standard and upgrading users wait on the base vault APY. Premium and
+ * downgrading users do not. A settled query that returns no rate is
  * not loading, so Money home can record that miss.
  *
+ * @param pollingEnabled - Whether to run interval refetches without changing query eligibility.
+ * @param preserveDeadline - Whether the active observer should use the remaining time to its next poll.
  * @returns Vault status, current vault kind, effective APY, and loading flag.
  */
-const useMoneyVaultState = (): UseMoneyVaultStateResult => {
+const useMoneyVaultState = (
+  pollingEnabled = true,
+  preserveDeadline = false,
+): UseMoneyVaultStateResult => {
   const isEntitled = useSelector(selectHasMoneyAccountPremiumApyEntitlement);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const baseVaultConfig = useSelector(selectMoneyAccountVaultConfig);
@@ -95,15 +103,19 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   const premiumVaultAddress = premiumVaultConfig?.boringVault;
 
   const { baseApyDecimal, isBaseApyLoading } = useMoneyVaultApy({
+    baseVaultRefetchInterval:
+      pollingEnabled && networkTier !== 'NONE'
+        ? preserveDeadline
+          ? MONEY_VAULT_POLL_DEADLINE
+          : MONEY_VAULT_POLL_INTERVAL_MS
+        : false,
     positionsRefetchInterval: false,
   });
   const [isMigrating, setIsMigrating] = useState(false);
 
-  const refetchInterval = getVaultPositionsRefetchInterval(
-    isMigrating,
-    networkTier,
-    hardwareTier,
-  );
+  const refetchInterval = pollingEnabled
+    ? getVaultPositionsRefetchInterval(isMigrating, networkTier, hardwareTier)
+    : false;
 
   const positionsQuery = useQuery({
     queryKey: [
@@ -111,19 +123,21 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
       normalizedAddress as string,
     ],
     enabled: Boolean(normalizedAddress),
-    refetchInterval,
+    refetchInterval: preserveDeadline
+      ? moneyPollingDeadline(refetchInterval)
+      : refetchInterval,
   }) as UseQueryResult<PositionResponse>;
 
   const positions = positionsQuery.data?.positions;
-  const hasPremiumPosition =
-    positions?.some(
-      (position) =>
-        matchesVault(position, premiumVaultAddress, 'premium') &&
-        hasPositiveUsd(position.current_value_usd),
-    ) ?? false;
+  const { inBase, inPremium } = getVaultPresence({
+    positions,
+    baseVaultAddress,
+    premiumVaultAddress,
+  });
+  const needsPremiumRate = isEntitled || (inPremium && !inBase);
 
   const { rate, vaultRateQuery } = useMoneyPremiumVaultRate({
-    enabled: isEntitled || hasPremiumPosition,
+    enabled: needsPremiumRate,
     vaultAddress: premiumVaultAddress,
     // positionsQuery above is the only timer for this shared query key.
     refetchInterval: false,
@@ -175,7 +189,7 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   const isLoading =
     positionsQuery.isLoading ||
     (usesBaseApy && isBaseApyLoading) ||
-    ((isEntitled || hasPremiumPosition) &&
+    (needsPremiumRate &&
       vaultRateQuery.isLoading &&
       premiumApyDecimal === undefined);
 

@@ -1,5 +1,4 @@
-import { Order } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { Order, OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useCallback } from 'react';

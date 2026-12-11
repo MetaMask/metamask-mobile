@@ -3,7 +3,7 @@ import type { KnipConfig } from 'knip';
 /**
  * Knip configuration for MetaMask Mobile.
  *
- * Phase 1 scope: the check fails CI only on unused `files` and unused
+ * Phase 1 scope: the check fails only on unused `files` and unused
  * `dependencies`, plus `unlisted` dependencies (imports of packages that are
  * not declared in package.json — accurate once the intentional transitive and
  * Metro-only usages listed below are accounted for). Everything else (unused
@@ -11,11 +11,12 @@ import type { KnipConfig } from 'knip';
  * binaries, cycles, ...) is `off` for now: those reports are far too noisy in
  * a React Native codebase to gate on and can be enabled incrementally later.
  *
- * Findings never fail CI directly. `yarn knip:check` compares the knip report
- * against the committed baseline in `knip-baseline.json`
- * (scripts/knip-baseline.ts). The baseline is the work queue: new findings
- * fail, already-known findings are listed there and get cleaned up by the
- * owning teams over time.
+ * The check does not run automatically for now: run `yarn knip:check`
+ * manually; a scheduled cleanup automation can be set up later.
+ * `yarn knip:check` compares the knip report against the committed baseline
+ * in `knip-baseline.json` (scripts/knip-baseline.ts). The baseline is the
+ * work queue: new findings fail, already-known findings are listed there and
+ * get cleaned up by the owning teams over time.
  */
 const config: KnipConfig = {
   rules: {
@@ -56,10 +57,6 @@ const config: KnipConfig = {
     'tests/**/*.{js,mjs,cjs,ts,tsx}',
     '.github/**/*.{js,mjs,cjs,ts}',
     '.ai-pr-analyzer/**/*.{js,mjs,ts}',
-    // Storybook (React Native, on-device). Stories are also picked up from
-    // .rnstorybook/main.ts by the Storybook plugin.
-    '.rnstorybook/**/*.{ts,tsx}',
-    'app/**/*.stories.{js,jsx,ts,tsx}',
     // Node polyfills injected by Metro.
     'polyfills/**/*.js',
     // Standalone translator utility run by hand against locales/.

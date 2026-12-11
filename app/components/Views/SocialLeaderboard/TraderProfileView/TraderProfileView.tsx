@@ -220,6 +220,7 @@ const TraderProfileView = () => {
 
   const { isChipMuted, showMuteChip, onMutePress } = useTraderMuteActions();
   const { followWithSetup } = useFollowWithNotificationSetup({
+    screenName: SocialEvent.Screen.TRADER_PROFILE,
     requireSocialTerms: hasSocialV1Access,
     requireSocialProfile: hasSocialV1Access,
   });
@@ -246,8 +247,8 @@ const TraderProfileView = () => {
       })),
     [],
   );
-  const [openSort, setOpenSort] = useState<OpenSortKey>('value');
-  const [closedSort, setClosedSort] = useState<ClosedSortKey>('value');
+  const [openSort, setOpenSort] = useState<OpenSortKey>('recent');
+  const [closedSort, setClosedSort] = useState<ClosedSortKey>('recent');
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -310,15 +311,18 @@ const TraderProfileView = () => {
 
   const handleFollowPress = useCallback(
     async () =>
-      followWithSetup(isFollowing, () =>
-        toggleFollow({
-          source: 'trader_profile',
-          traderAddress: traderAddress || profile?.profile.address || '',
-          traderUsername: profile?.profile.name,
-          traderAvatarUri: profile?.profile.imageUrl,
-          // Rank only meaningful when arriving from a ranked surface; omit on
-          // trader_profile to keep schema clean.
-        }),
+      followWithSetup(
+        isFollowing,
+        () =>
+          toggleFollow({
+            source: 'trader_profile',
+            traderAddress: traderAddress || profile?.profile.address || '',
+            traderUsername: profile?.profile.name,
+            traderAvatarUri: profile?.profile.imageUrl,
+            // Rank only meaningful when arriving from a ranked surface; omit on
+            // trader_profile to keep schema clean.
+          }),
+        profile?.profile.name,
       ),
     [toggleFollow, traderAddress, profile, isFollowing, followWithSetup],
   );
@@ -460,7 +464,7 @@ const TraderProfileView = () => {
           testID: TraderProfileViewSelectorsIDs.BACK_BUTTON,
         }}
         endAccessory={
-          <SocialHeaderGlassSurface twClassName="px-1">
+          <SocialHeaderGlassSurface className="px-1">
             {isSharing ? (
               <ShareButtonSpinner
                 testID={TraderProfileViewSelectorsIDs.SHARE_SPINNER}
@@ -482,7 +486,7 @@ const TraderProfileView = () => {
         testID={TraderProfileViewSelectorsIDs.HEADER}
       />
 
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         <Animated.ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tw.style('pb-6')}
@@ -543,9 +547,9 @@ const TraderProfileView = () => {
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="px-4 pt-3 pb-1"
+                    className="px-4 pb-1 pt-3"
                   >
-                    <Box twClassName="flex-1">
+                    <Box className="flex-1">
                       <Button
                         variant={
                           isFollowing
@@ -573,14 +577,14 @@ const TraderProfileView = () => {
                     )}
                   </Box>
 
-                  <Box twClassName="h-px bg-muted mx-4 mt-5 mb-4" />
+                  <Box className="mx-4 mb-4 mt-5 h-px bg-muted" />
 
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="mb-2"
+                    className="mb-2"
                   >
-                    <Box twClassName="flex-1">
+                    <Box className="flex-1">
                       <TabsBar
                         tabs={positionTabs}
                         activeIndex={PROFILE_TABS.indexOf(activeTab)}
@@ -588,7 +592,7 @@ const TraderProfileView = () => {
                       />
                     </Box>
                     {activeTab !== 'posts' && positions.length > 0 && (
-                      <Box twClassName="pr-4">
+                      <Box className="pr-4">
                         <SortButton
                           label={strings(
                             activeTab === 'open'
@@ -637,7 +641,7 @@ const TraderProfileView = () => {
                             : handlePositionPress
                         }
                         isClosed={activeTab === 'closed'}
-                        showTradeDate={currentSortKey === 'recent'}
+                        showTradeDate
                         flaggedPresentation="excluded"
                       />
                     ))

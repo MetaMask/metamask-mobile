@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 
+import { PredictError, PredictErrorCode } from '../errors';
 import type { PredictFundingService } from '../services/PredictFundingService';
 import type {
   PredictAmount,
@@ -217,6 +218,33 @@ describe('useWithdrawReceipt', () => {
     expect(observeWithdraw).not.toHaveBeenCalled();
 
     await advance(1);
+    expect(observeWithdraw).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands a step-up refusal off instead of spending the failure budget', async () => {
+    const onStepUpRequired = jest.fn();
+    observeWithdraw.mockRejectedValue(
+      PredictError.from(PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED),
+    );
+    renderHook(() =>
+      useWithdrawReceipt({
+        service,
+        venueId: VENUE_ID,
+        receipt: receipt(),
+        networkTier: 'WIFI',
+        isWalletUnlocked: true,
+        onReceipt,
+        onStepUpRequired,
+      }),
+    );
+
+    await advance(2_000);
+    expect(observeWithdraw).toHaveBeenCalledTimes(1);
+    expect(onStepUpRequired).toHaveBeenCalledTimes(1);
+    expect(onReceipt).not.toHaveBeenCalled();
+
+    // The refusal does not resolve by reading again: observation is over.
+    await advance(60_000);
     expect(observeWithdraw).toHaveBeenCalledTimes(1);
   });
 

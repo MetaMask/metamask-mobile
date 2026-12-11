@@ -3,13 +3,16 @@ import {
   BottomSheetDialog,
   Box,
   IconName,
+  toast,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Modal, Platform, Pressable } from 'react-native';
@@ -19,12 +22,18 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { strings } from '../../../../../locales/i18n';
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
 import { useTheme } from '../../../../util/theme';
+import { getHardwareTier } from '../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
+import ShareButtonSpinner from '../../../Views/SocialLeaderboard/components/ShareButtonSpinner';
+import { useSocialPostShare } from '../../../Views/SocialLeaderboard/hooks/useSocialPostShare';
 import { useSocialBlockLists } from '../hooks/useSocialBlockLists';
 import {
   type SocialModerationTarget,
   useSocialModerationActions,
 } from '../hooks/useSocialModerationActions';
 import { SocialEntryReportReason } from '../reportReasons';
+import type { SocialV1FeedPost } from '../types';
 import { isViewerSocialAuthor } from '../utils/isViewerSocialAuthor';
 import SocialImpersonationSupport from './SocialImpersonationSupport';
 import SocialReportReasonPicker from './SocialReportReasonPicker';
@@ -35,11 +44,22 @@ import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagCont
 
 export { SocialEntryReportReason };
 
-export type SocialEntryOptionsTarget = SocialModerationTarget;
+export interface SocialEntryOptionsTarget extends SocialModerationTarget {
+  /** Feed data needed to share a published post or its underlying position. */
+  post?: SocialV1FeedPost;
+  /**
+   * Set `false` to hide Share post and Copy link, e.g. on the single-post page
+   * the link already leads to. Defaults to showing them.
+   */
+  allowShare?: boolean;
+}
 
 export interface SocialEntryOptionsBottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
+  post?: SocialV1FeedPost;
+  /** Whether Share post and Copy link are offered. Defaults to true. */
+  allowShare?: boolean;
   /** Whether the post can be reported: only a post with a comment can. */
   canReport?: boolean;
   /** Whether the post author can be blocked. */
@@ -58,26 +78,65 @@ const SocialEntryOptionsContext =
   createContext<SocialEntryOptionsContextValue | null>(null);
 
 /**
- * The post options sheet: report, hide the post, or block its author.
+ * The post options sheet: share, report, hide the post, or block its author.
  */
 const SocialEntryOptionsBottomSheetInner: React.FC<
   Omit<SocialEntryOptionsBottomSheetProps, 'isOpen'>
 > = ({
   onClose,
+  post,
   onReport,
   onHidePost,
   onBlockUser,
+  allowShare = true,
   canReport = true,
   canBlockUser = true,
 }) => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const glassHeadersEnabled = useSelector(selectGlassHeadersEnabled) === true;
+  const networkTier = useNetworkTier();
+  const isGlassHeader =
+    glassHeadersEnabled &&
+    getHardwareTier() !== 'LOW' &&
+    networkTier !== 'NONE';
   const tw = useTailwind();
   const { colors } = useTheme();
+  const { canShare, canCopyLink, share, copyLink, isSharing } =
+    useSocialPostShare({ post, source: SocialEvent.Source.FEED_OVERFLOW_MENU });
+  const [shareAction, setShareAction] = useState<'share' | 'copy'>('share');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return (): void => {
+      mounted.current = false;
+    };
+  }, []);
   const [step, setStep] = useState<'options' | 'reasons' | 'support'>(
     'options',
   );
   const [selectedReason, setSelectedReason] =
     useState<SocialEntryReportReason | null>(null);
+
+  const handleShare = (): void => {
+    setShareAction('share');
+    // Stay open with the spinner until the native share sheet is requested.
+    share(() => {
+      if (mounted.current) {
+        onClose();
+      }
+    });
+  };
+  const handleCopyLink = (): void => {
+    setShareAction('copy');
+    copyLink(() => {
+      if (mounted.current) {
+        onClose();
+      }
+      toast({
+        title: strings('social_leaderboard.entry_options.link_copied'),
+        showCloseButton: false,
+      });
+    });
+  };
 
   const handleReport = useCallback(() => {
     setStep('reasons');
@@ -109,7 +168,7 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
   const overlay = (
     <SafeAreaProvider>
       <GestureHandlerRootView style={tw.style('flex-1')}>
-        <Box twClassName="absolute inset-0">
+        <Box className="absolute inset-0">
           <Pressable
             style={tw.style('absolute inset-0', {
               backgroundColor: colors.overlay.default,
@@ -155,7 +214,46 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
                 onSubmit={handleSubmitReport}
               />
             ) : (
-              <Box twClassName="pb-4">
+              <Box className="pb-4">
+                {canShare && allowShare ? (
+                  <>
+                    <ActionListItem
+                      iconName={IconName.Share}
+                      label={strings(
+                        'social_leaderboard.entry_options.share_post',
+                      )}
+                      onPress={handleShare}
+                      isDisabled={isSharing}
+                      endAccessory={
+                        isSharing && shareAction === 'share' ? (
+                          <ShareButtonSpinner />
+                        ) : undefined
+                      }
+                      testID={
+                        SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST
+                      }
+                    />
+                    {canCopyLink ? (
+                      <ActionListItem
+                        iconName={IconName.Link}
+                        label={strings(
+                          'social_leaderboard.entry_options.copy_link',
+                        )}
+                        onPress={handleCopyLink}
+                        isDisabled={isSharing}
+                        endAccessory={
+                          isSharing && shareAction === 'copy' ? (
+                            <ShareButtonSpinner />
+                          ) : undefined
+                        }
+                        testID={
+                          SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK
+                        }
+                      />
+                    ) : null}
+                    <Box className="mx-4 my-2 border-b border-muted" />
+                  </>
+                ) : null}
                 {canReport ? (
                   <ActionListItem
                     iconName={IconName.Flag}
@@ -298,8 +396,11 @@ const SocialEntryOptionsHost: React.FC<{
     <SocialEntryOptionsContext.Provider value={value}>
       {children}
       <SocialEntryOptionsBottomSheet
+        key={target?.postId}
         isOpen={target !== null}
         onClose={onClose}
+        post={target?.post}
+        allowShare={target?.allowShare}
         canReport={Boolean(target?.commentId) && canModerateAuthor}
         canBlockUser={canModerateAuthor}
         onHidePost={handleHidePost}
@@ -375,6 +476,8 @@ export const useSocialEntryOptions = (
       <SocialEntryOptionsBottomSheet
         isOpen={localOpen}
         onClose={closeLocal}
+        post={target.post}
+        allowShare={target.allowShare}
         canReport={Boolean(target.commentId) && canModerateAuthor}
         canBlockUser={canModerateAuthor}
         onHidePost={() => hidePost(target, hideLocally)}

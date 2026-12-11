@@ -45,6 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
@@ -74,6 +75,10 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@mswjs/interceptors',
   '@open-draft/until',
   'rettime',
+  // mockttp 4.x depends on ESM-only milliparsec and get-port 7 (installed nested under mockttp).
+  'milliparsec',
+  'mockttp/node_modules/get-port',
+  'get-port',
   'react-native-wagmi-charts',
   'react-native-nitro-modules',
   '@notifee',
@@ -82,6 +87,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo(nent)?',
   '@expo(nent)?/.*',
   '@noble/.*',
+  // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
+  '@ethereumjs/util',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',
@@ -171,6 +178,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/design-system-twrnc-preset',
   '@metamask/design-system-react-native',
   '@metamask/messenger',
+  '@metamask/mfa-recovery-controller',
   '@metamask/native-utils',
   '@metamask/perps-controller',
   '@metamask/json-rpc-engine',
@@ -244,7 +252,6 @@ const config = {
   collectCoverageFrom: !isReassureRun
     ? [
         '<rootDir>/app/**/*.{js,ts,tsx,jsx}',
-        '!<rootDir>/app/**/*.stories.tsx',
         '!<rootDir>/app/**/*.test.{js,ts,tsx,jsx}',
         '!<rootDir>/app/**/*.spec.{js,ts,tsx,jsx}',
       ]

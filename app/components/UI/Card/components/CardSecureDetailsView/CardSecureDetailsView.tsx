@@ -1,5 +1,5 @@
-import React from 'react';
-import { Image, Pressable } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import {
   Box,
   BoxFlexDirection,
@@ -17,16 +17,37 @@ import { Skeleton } from '../../../../../component-library/components-temp/Skele
 import { strings } from '../../../../../../locales/i18n';
 import { CardHomeSelectors } from '../../Views/CardHome/CardHome.testIds';
 import type { CardSensitiveDetails } from '../../../../../core/Engine/controllers/card-controller/provider-types';
+import HostedCardDetailsPage, {
+  HOSTED_CARD_CORNER_RADIUS_RATIO,
+  HOSTED_CARD_DETAILS_ASPECT_RATIO,
+} from './HostedCardDetailsPage';
 
 export interface CardSecureDetailsViewProps {
   isLoading?: boolean;
   cardDetailsImageUrl?: string | null;
+  cardDetailsHostedPageUrl?: string | null;
   isCardDetailsImageLoading?: boolean;
   onImageLoad?: () => void;
   onImageError?: () => void;
   cardSensitiveDetails?: CardSensitiveDetails | null;
   onCopyDetail?: (value: string) => void;
 }
+
+const noop = () => undefined;
+
+const hostedCardSlotStyle = StyleSheet.create({
+  slot: {
+    flex: 0,
+    alignSelf: 'stretch',
+    width: '100%',
+    aspectRatio: HOSTED_CARD_DETAILS_ASPECT_RATIO,
+    overflow: 'hidden',
+  },
+  skeleton: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 10,
+  },
+});
 
 const formatPan = (pan: string): string =>
   pan
@@ -53,13 +74,13 @@ const DetailField = ({
   testID: string;
 }) => (
   <Box>
-    <Text variant={TextVariant.BodyXs} twClassName="text-white opacity-70">
+    <Text variant={TextVariant.BodyXs} className="text-white opacity-70">
       {label}
     </Text>
     <Text
       variant={TextVariant.BodyMd}
       fontWeight={FontWeight.Bold}
-      twClassName="text-white"
+      className="text-white"
       testID={testID}
     >
       {value}
@@ -70,6 +91,7 @@ const DetailField = ({
 const CardSecureDetailsView = ({
   isLoading = false,
   cardDetailsImageUrl = null,
+  cardDetailsHostedPageUrl = null,
   isCardDetailsImageLoading = false,
   onImageLoad,
   onImageError,
@@ -77,11 +99,13 @@ const CardSecureDetailsView = ({
   onCopyDetail,
 }: CardSecureDetailsViewProps) => {
   const tw = useTailwind();
+  const [slotWidth, setSlotWidth] = useState(0);
+  const cornerRadius = slotWidth * HOSTED_CARD_CORNER_RADIUS_RATIO;
 
   if (isLoading) {
     return (
       <Box
-        twClassName="w-full rounded-xl overflow-hidden"
+        className="w-full overflow-hidden rounded-xl"
         style={{ aspectRatio: 851 / 540 }}
       >
         <Skeleton
@@ -97,18 +121,18 @@ const CardSecureDetailsView = ({
   if (cardSensitiveDetails) {
     return (
       <Box
-        twClassName="w-full rounded-xl overflow-hidden"
+        className="w-full overflow-hidden rounded-xl"
         style={[
           { aspectRatio: 851 / 540 },
           { backgroundColor: CARD_DETAILS_ORANGE },
         ]}
         testID={CardHomeSelectors.CARD_SENSITIVE_DETAILS}
       >
-        <Box twClassName="flex-1 p-5 justify-end gap-4">
-          <Box twClassName="bg-white rounded-lg px-4 py-3">
+        <Box className="flex-1 justify-end gap-4 p-5">
+          <Box className="rounded-lg bg-white px-4 py-3">
             <Text
               variant={TextVariant.BodyXs}
-              twClassName="text-black opacity-60"
+              className="text-black opacity-60"
             >
               {strings('card.card_home.card_details.card_number_label')}
             </Text>
@@ -120,7 +144,7 @@ const CardSecureDetailsView = ({
               <Text
                 variant={TextVariant.HeadingMd}
                 fontWeight={FontWeight.Bold}
-                twClassName="text-black"
+                className="text-black"
                 testID={CardHomeSelectors.CARD_SENSITIVE_DETAILS_PAN}
               >
                 {formatPan(cardSensitiveDetails.pan)}
@@ -133,7 +157,7 @@ const CardSecureDetailsView = ({
                 <Icon
                   name={IconName.Copy}
                   size={IconSize.Md}
-                  twClassName="text-black"
+                  className="text-black"
                 />
               </Pressable>
             </Box>
@@ -142,7 +166,7 @@ const CardSecureDetailsView = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="gap-4"
+            className="gap-4"
           >
             <DetailField
               label={strings('card.card_home.card_details.expiry_label')}
@@ -154,7 +178,7 @@ const CardSecureDetailsView = ({
               value={cardSensitiveDetails.cvv2}
               testID={CardHomeSelectors.CARD_SENSITIVE_DETAILS_CVV}
             />
-            <Box twClassName="flex-1">
+            <Box className="flex-1">
               <DetailField
                 label={strings('card.card_home.card_details.name_label')}
                 value={cardSensitiveDetails.embossedName}
@@ -167,10 +191,42 @@ const CardSecureDetailsView = ({
     );
   }
 
+  if (cardDetailsHostedPageUrl) {
+    return (
+      <View
+        onLayout={(event) => {
+          const nextWidth = event.nativeEvent.layout.width;
+          setSlotWidth((current) =>
+            current === nextWidth ? current : nextWidth,
+          );
+        }}
+        style={[
+          hostedCardSlotStyle.slot,
+          cornerRadius > 0 ? { borderRadius: cornerRadius } : null,
+        ]}
+        testID={CardHomeSelectors.CARD_DETAILS_HOSTED_PAGE_FRAME}
+      >
+        {isCardDetailsImageLoading && (
+          <Skeleton
+            height={'100%'}
+            width={'100%'}
+            style={hostedCardSlotStyle.skeleton}
+            testID={CardHomeSelectors.CARD_DETAILS_IMAGE_SKELETON}
+          />
+        )}
+        <HostedCardDetailsPage
+          url={cardDetailsHostedPageUrl}
+          onLoad={onImageLoad ?? noop}
+          onError={onImageError ?? noop}
+        />
+      </View>
+    );
+  }
+
   if (cardDetailsImageUrl) {
     return (
       <Box
-        twClassName="w-full rounded-xl overflow-hidden"
+        className="w-full overflow-hidden rounded-xl"
         style={{ aspectRatio: 851 / 540 }}
       >
         {isCardDetailsImageLoading && (

@@ -31,7 +31,7 @@ const liveGame = (n: number) =>
   makePredictNextGameEvent(`live-${n}`, `Away ${n}`, `Home ${n}`, 'NBA');
 const LIVE_GAMES = [1, 2, 3, 4, 5, 6].map(liveGame);
 
-/** Serves Kalshi's catalog with PRED-1609's carousel, given `section`
+/** Serves Kalshi's catalog with the Live now carousel, given `section`
  * fields, above the Categories. */
 const configureLiveNow = (section: Record<string, unknown> = {}) =>
   configurePredictNextCatalog({

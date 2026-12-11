@@ -1,5 +1,6 @@
 export { formatAskPrice } from './formatAskPrice';
 export { formatAskPricePercent } from './formatAskPricePercent';
+export { formatEventCategory } from './formatEventCategory';
 export { formatMarketGroupOption } from './formatMarketGroupOption';
 export {
   formatThresholdLine,

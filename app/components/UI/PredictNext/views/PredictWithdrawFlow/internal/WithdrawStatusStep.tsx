@@ -27,6 +27,9 @@ interface RejectionCopy {
   body: string;
 }
 
+/** The screen hands a step-up rejection to KYC before it reaches the reducer,
+ * so `default` only covers a leaked refusal or a code a newer backend adds.
+ * It names the Venue's refusal instead of guessing a cause. */
 const rejectionCopy = (code: PredictWithdrawRejectionCode): RejectionCopy => {
   switch (code) {
     case 'insufficient_balance':
@@ -43,16 +46,8 @@ const rejectionCopy = (code: PredictWithdrawRejectionCode): RejectionCopy => {
           'predict_next.withdraw.rejection.amount_below_minimum_body',
         ),
       };
-    case 'step_up_verification_required':
-      return {
-        title: strings(
-          'predict_next.withdraw.rejection.step_up_verification_required',
-        ),
-        body: strings(
-          'predict_next.withdraw.rejection.step_up_verification_required_body',
-        ),
-      };
     case 'venue_rejected':
+    default:
       return {
         title: strings('predict_next.withdraw.rejection.venue_rejected'),
         body: strings('predict_next.withdraw.rejection.venue_rejected_body'),
@@ -194,7 +189,7 @@ export const WithdrawStatusStep = ({
       <Box
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="py-2"
+        className="py-2"
         testID={PredictWithdrawFlowTestIds.status(receipt.status)}
       >
         <Icon name={copy.icon} size={IconSize.Xl} color={copy.iconColor} />
@@ -219,7 +214,7 @@ export const WithdrawStatusStep = ({
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('predict_next.withdraw.status.sweep_remainder')}
           </Text>

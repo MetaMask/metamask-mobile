@@ -2,23 +2,8 @@ import {
   formatUsdcBalance,
   isCompleteDepositAmount,
   meetsDepositMinimum,
-  sanitizeDepositInput,
   toDepositAmount,
 } from './depositAmount';
-
-describe('sanitizeDepositInput', () => {
-  it.each([
-    ['25', '25'],
-    ['025', '25'],
-    ['.', '0.'],
-    ['1.234', '1.23'],
-    ['1..2', '1.2'],
-    ['1234567890', '123456789'],
-    ['12a', '12'],
-  ])('reads %p as %p', (input, expected) => {
-    expect(sanitizeDepositInput(input)).toBe(expected);
-  });
-});
 
 describe('isCompleteDepositAmount', () => {
   it.each([

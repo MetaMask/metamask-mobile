@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  AvatarToken,
+  AvatarTokenSize,
   Box,
   FontWeight,
   Skeleton,
@@ -7,7 +9,6 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../../locales/i18n';
 import {
   formatVaultCompositionProtocolName,
@@ -15,13 +16,12 @@ import {
 } from '../../../../utils/moneyVaultComposition';
 import { parseApy } from '../../../../utils/apy';
 import { formatPercentage } from '../../../../utils/formatPercentage';
-import { useTheme } from '../../../../../../../util/theme';
-import { getVaultCompositionComponentColor } from '../MoneyVaultCompositionChart/MoneyVaultCompositionChart.utils';
 import type { MoneyVaultCompositionMarketRowProps } from './MoneyVaultCompositionMarketRow.types';
 import { MoneyVaultCompositionMarketRowTestIds } from './MoneyVaultCompositionMarketRow.testIds';
-
-const formatMarketAssetSymbol = (assetSymbol: string): string =>
-  assetSymbol === 'mUSD' ? 'MetaMask USD' : assetSymbol;
+import {
+  formatMarketAssetSymbol,
+  getVaultCompositionMarketIconSource,
+} from './MoneyVaultCompositionMarketRow.utils';
 
 const getApyDisplayValue = (
   estimatedApy: string | null,
@@ -47,11 +47,9 @@ const getApyDisplayValue = (
 const MoneyVaultCompositionMarketRow = ({
   component,
   isLoading = false,
+  animationsEnabled = true,
   networkLabel,
 }: MoneyVaultCompositionMarketRowProps): React.ReactElement => {
-  const tw = useTailwind();
-  const { colors } = useTheme();
-
   if (isLoading) {
     return (
       <Box
@@ -59,32 +57,42 @@ const MoneyVaultCompositionMarketRow = ({
         accessible={false}
         className="flex-row items-center gap-3 py-3"
       >
-        <Skeleton width={8} height={40} accessible={false} />
+        <Skeleton
+          width={40}
+          height={40}
+          accessible={false}
+          className="rounded-full"
+          autoPlay={animationsEnabled}
+        />
         <Box accessible={false} className="min-w-0 flex-1 gap-1">
           <Skeleton
             width="85%"
             height={18}
             accessible={false}
-            twClassName="rounded-md"
+            className="rounded-md"
+            autoPlay={animationsEnabled}
           />
           <Skeleton
             width="55%"
             height={16}
             accessible={false}
-            twClassName="rounded-md"
+            className="rounded-md"
+            autoPlay={animationsEnabled}
           />
         </Box>
         <Skeleton
           width={64}
           height={18}
           accessible={false}
-          twClassName="rounded-md"
+          className="rounded-md"
+          autoPlay={animationsEnabled}
         />
         <Skeleton
           width={64}
           height={18}
           accessible={false}
-          twClassName="rounded-md"
+          className="rounded-md"
+          autoPlay={animationsEnabled}
         />
       </Box>
     );
@@ -102,9 +110,9 @@ const MoneyVaultCompositionMarketRow = ({
     component.protocol === 'liquidity_buffer'
       ? protocolLabel
       : `${protocolLabel} • ${networkLabel}`;
-  const secondaryLabel = formatMarketAssetSymbol(
-    getVaultCompositionPrimaryAssetSymbol(component),
-  );
+  const assetSymbol = getVaultCompositionPrimaryAssetSymbol(component);
+  const secondaryLabel = formatMarketAssetSymbol(assetSymbol);
+  const iconSource = getVaultCompositionMarketIconSource(component);
 
   return (
     <Box
@@ -112,18 +120,12 @@ const MoneyVaultCompositionMarketRow = ({
       accessible={false}
       className="flex-row items-center gap-3 py-3"
     >
-      <Box
-        testID={MoneyVaultCompositionMarketRowTestIds.INDICATOR(componentKey)}
+      <AvatarToken
+        testID={MoneyVaultCompositionMarketRowTestIds.ICON(componentKey)}
         accessible={false}
-        style={[
-          tw.style('h-10 w-2 shrink-0'),
-          {
-            backgroundColor: getVaultCompositionComponentColor(
-              componentKey,
-              colors,
-            ),
-          },
-        ]}
+        name={assetSymbol}
+        src={iconSource}
+        size={AvatarTokenSize.Lg}
       />
       <Box accessible={false} className="min-w-0 flex-1">
         <Text

@@ -55,15 +55,18 @@ const encode = (value: string): string =>
 export class RemoteVenueProfileClient {
   readonly #baseUrl: URL;
   readonly #clientVersion: string;
+  readonly #clientPlatform: string;
   readonly #fetch: typeof fetch;
 
   constructor({
     baseUrl = VENUE_PROFILE_REGISTRY_URL,
     clientVersion,
+    clientPlatform,
     fetch: fetchFn = global.fetch,
   }: {
     baseUrl?: string;
     clientVersion: string;
+    clientPlatform: string;
     fetch?: typeof fetch;
   }) {
     const url = new URL(baseUrl);
@@ -74,6 +77,7 @@ export class RemoteVenueProfileClient {
     url.pathname = `${pathname}/`;
     this.#baseUrl = url;
     this.#clientVersion = clientVersion;
+    this.#clientPlatform = clientPlatform;
     this.#fetch = fetchFn;
   }
 
@@ -134,6 +138,7 @@ export class RemoteVenueProfileClient {
           Accept: 'application/json',
           'x-metamask-clientproduct': 'metamask-mobile',
           'x-metamask-clientversion': this.#clientVersion,
+          'x-metamask-clientplatform': this.#clientPlatform,
           ...(etag ? { 'If-None-Match': etag } : {}),
         },
         signal: controller.signal,

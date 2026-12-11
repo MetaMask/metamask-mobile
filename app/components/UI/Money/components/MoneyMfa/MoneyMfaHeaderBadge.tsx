@@ -74,7 +74,7 @@ const MoneyMfaHeaderBadge = ({
   }));
 
   return (
-    <Box twClassName="items-center justify-center">
+    <Box className="items-center justify-center">
       <Animated.View
         pointerEvents="none"
         style={[

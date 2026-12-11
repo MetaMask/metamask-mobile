@@ -5,12 +5,11 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import {
-  AvatarTokenSize,
   BottomSheet,
   BottomSheetHeader,
   Box,
-  KeyValueSelect,
   ListItemSelect,
   RadioButton,
   Tag,
@@ -26,10 +25,11 @@ import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/s
 import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
-import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
+import { PerpsSelectRow } from '../perps-select-row';
+import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
-export type PerpsWithdrawSource = 'hyperliquid' | 'lighter';
+export type PerpsWithdrawSource = PerpsProviderType;
 
 const SOURCES: PerpsWithdrawSource[] = ['hyperliquid', 'lighter'];
 
@@ -69,29 +69,14 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
 
   return (
     <>
-      <Box twClassName="-mx-2">
-        <KeyValueSelect
-          accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
-          keyLabel={rowLabel}
-          onPress={() => setIsSheetVisible(true)}
-          selectButtonProps={{}}
-          testID={PerpsWithdrawFromSelectorsIDs.ROW}
-          value={selectedLabel}
-          valueStartAccessory={
-            <PerpsBalanceAvatar provider={source} size={AvatarTokenSize.Sm} />
-          }
-        />
-        <Text
-          variant={TextVariant.BodyMd}
-          color={TextColor.TextAlternative}
-          twClassName="self-end pr-4"
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        >
-          {`(${selectedBalance})`}
-        </Text>
-      </Box>
+      <PerpsSelectRow
+        balance={selectedBalance}
+        label={rowLabel}
+        onPress={() => setIsSheetVisible(true)}
+        provider={source}
+        testID={PerpsWithdrawFromSelectorsIDs.ROW}
+        valueLabel={selectedLabel}
+      />
       {isSheetVisible && (
         <Modal
           visible
@@ -100,7 +85,7 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
           presentationStyle="overFullScreen"
           onRequestClose={closeSheet}
         >
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <BottomSheet
               ref={sheetRef}
               testID={PerpsWithdrawFromSelectorsIDs.SHEET}
@@ -109,16 +94,16 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
               <BottomSheetHeader onClose={closeSheet}>
                 {rowLabel}
               </BottomSheetHeader>
-              <Box twClassName="px-4 pt-3 pb-2">
+              <Box className="px-4 pb-2 pt-3">
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
-                  twClassName="uppercase"
+                  className="uppercase"
                 >
                   {strings('confirm.perps_withdraw_from.section')}
                 </Text>
               </Box>
-              <Box twClassName="px-4 pb-4" gap={2}>
+              <Box className="px-4 pb-4" gap={2}>
                 {SOURCES.map((option) => {
                   const isSelected = option === source;
                   return (
@@ -153,7 +138,7 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
                       }
                       isSelected={isSelected}
                       onPress={() => handleSelect(option)}
-                      twClassName={`rounded-xl border bg-muted ${
+                      className={`rounded-xl border bg-muted ${
                         isSelected ? 'border-default' : 'border-transparent'
                       }`}
                       testID={`${PerpsWithdrawFromSelectorsIDs.OPTION}-${option}`}

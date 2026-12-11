@@ -599,7 +599,7 @@ describe('EarnWithdrawInputView', () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText('4000 USD')).toBeOnTheScreen();
+        expect(screen.getByText('$4,000.00')).toBeOnTheScreen();
       });
     });
   });
@@ -609,7 +609,7 @@ describe('EarnWithdrawInputView', () => {
       render(EarnWithdrawInputView);
 
       expect(screen.getByText('ETH')).toBeOnTheScreen();
-      fireEvent.press(screen.getByText('0 USD'));
+      fireEvent.press(screen.getByText('$0.00'));
 
       expect(screen.getByText('USD')).toBeOnTheScreen();
     });
@@ -1568,7 +1568,7 @@ describe('EarnWithdrawInputView', () => {
       mockTrackEvent.mockClear();
 
       await act(async () => {
-        fireEvent.press(screen.getByText('$0'));
+        fireEvent.press(screen.getByText('$0.00'));
       });
 
       expect(mockTrackEvent).toHaveBeenCalledWith(

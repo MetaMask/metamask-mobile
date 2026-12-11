@@ -1,4 +1,5 @@
-import SecureKeychain from '../SecureKeychain';
+import performance from 'react-native-performance';
+import SecureKeychain, { type CredentialReadTimings } from '../SecureKeychain';
 import Engine from '../Engine';
 import { Engine as EngineClass } from '../Engine/Engine';
 import {
@@ -15,6 +16,7 @@ import {
   passwordSet,
   setExistingUser,
   setMoneySplashSeen,
+  setVbaSplashSeen,
 } from '../../actions/user';
 import {
   clearOnboarding,
@@ -115,17 +117,40 @@ import { clearBrazeUser } from '../Braze';
 import { clearMoneyMfaDeviceState } from '../../lib/Money/mfa/clearMoneyMfaDeviceState';
 import { cancelDeeplinkNavigatedTrace } from '../Performance/DeeplinkPerformance';
 import {
+  cancelHomepageReadyTrace,
+  discardColdHomepageReadyTrace,
+  recordColdHomepageReadyContext,
+} from '../Performance/HomepageReady';
+import {
   clearUnlockAppStartType,
   getUnlockAppStartType,
   resumeUnlockDeeplinkNavigatedAfterOptIn,
 } from '../Performance/unlockTraces';
 import {
+  dropUnlockToHomepageReady,
+  markUnlockCompleted,
+  markUnlockNavigate,
+  recordUnlockStage,
+  startUnlockStage,
+  startUnlockToHomepageReady,
+  type UnlockHandBack,
+  type UnlockToHomepageReadyToken,
+} from '../Performance/unlockToHomepageReady';
+import {
+  noteStartupCredentialRequest,
+  noteStartupSeedlessPrecheck,
+} from '../Performance/startupStageSpans';
+import {
   checkAndShowSeedlessPasswordOutdatedModal,
   checkIsSeedlessPasswordOutdated,
   syncKeyringEncryptionKey,
   syncPasswordAndUnlockWallet,
+  type SeedlessPasswordCheckTimings,
 } from './seedlessPasswordSync';
-export type { CheckIsSeedlessPasswordOutdatedOptions } from './seedlessPasswordSync';
+export type {
+  CheckIsSeedlessPasswordOutdatedOptions,
+  SeedlessPasswordCheckTimings,
+} from './seedlessPasswordSync';
 
 type Incident1745IdentifySource =
   | 'rehydrateSeedPhrase'
@@ -570,6 +595,7 @@ class AuthenticationService {
     if (selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
       // Sign out and re-arm profile/social pairing for the next wallet.
       Engine.context.AuthenticationController.clearState();
+      Engine.context.MfaRecoveryController.clearState();
       await SeedlessOnboardingController.clearState();
     }
     await this.resetPassword();
@@ -941,6 +967,7 @@ class AuthenticationService {
    *
    * @param options - Options for unlocking the wallet.
    * @param options.password - The password to use to unlock the wallet.
+   * @param options.handBackAt - `performance.now()` when the user submitted `password`. `Unlock To Homepage Ready` starts here; defaults to when `unlockWallet` was called.
    * @param options.onBeforeNavigate - When set, awaited after unlock succeeds and before navigation to home/opt-in.
    * @param options.navigationBehavior - `preserve` leaves the current route in place. Resume uses it because the privacy cover is hiding that route. The default navigates to Home, a pending deeplink, or the metrics opt-in screen.
    * @returns - void
@@ -948,6 +975,7 @@ class AuthenticationService {
   unlockWallet = async (
     {
       password,
+      handBackAt,
       authPreference,
       onBeforeNavigate,
       navigationBehavior = 'default',
@@ -957,6 +985,7 @@ class AuthenticationService {
       parentContext,
     }: {
       password?: string;
+      handBackAt?: number;
       authPreference?: AuthData;
       onBeforeNavigate?: () => Promise<void>;
       navigationBehavior?: 'default' | 'preserve';
@@ -966,7 +995,9 @@ class AuthenticationService {
       authPreference: undefined,
     },
   ) => {
+    const unlockEnteredAt = performance.now();
     let passwordToUse: string | undefined;
+    let unlockToHomepageReadyToken: UnlockToHomepageReadyToken | null = null;
     try {
       const existingUser = selectExistingUser(ReduxService.store.getState());
 
@@ -975,34 +1006,64 @@ class AuthenticationService {
         // existing user is always false when user try to rehydrate
 
         let fallbackToPassword = false;
+        let handBack: UnlockHandBack;
         if (password !== undefined) {
           // Explicitly provided password.
           passwordToUse = password;
+          handBack = { source: 'typed', submittedAt: handBackAt };
         } else {
           // Derive password from biometric credentials. Ex. FaceID, TouchID, Pincode
-          const credentials = await SecureKeychain.getGenericPassword();
+          const credentialReadTimings: CredentialReadTimings = {};
+          const credentialRead = SecureKeychain.getGenericPassword(
+            credentialReadTimings,
+          );
+          noteStartupCredentialRequest(credentialReadTimings);
+          const credentials = await credentialRead;
           passwordToUse = credentials?.password;
+          handBack = { source: 'keychain', credentialReadTimings };
         }
 
         if (passwordToUse) {
           // Password available. Use password to unlock wallet.
+          unlockToHomepageReadyToken = startUnlockToHomepageReady({
+            handBack,
+            unlockEnteredAt,
+            existingUser,
+            beforeNavigate: onBeforeNavigate !== undefined,
+          });
+
+          const seedlessCheckTimings: SeedlessPasswordCheckTimings = {};
           if (authPreference?.oauth2Login) {
             // If seedless flow, rehydrate and nest OnboardingFetchSrps under
             // the onboarding journey when a parent context is supplied.
+            const stopSeedlessRehydrate =
+              startUnlockStage('seedless_rehydrate');
             await this.rehydrateSeedPhrase(passwordToUse, parentContext);
+            stopSeedlessRehydrate();
             fallbackToPassword = true;
           } else {
             const syncedAuthPreference =
-              await this.syncSeedlessPasswordIfNeeded(passwordToUse);
+              await this.syncSeedlessPasswordIfNeeded(
+                passwordToUse,
+                seedlessCheckTimings,
+              );
             if (syncedAuthPreference) {
               authPreference = syncedAuthPreference;
               fallbackToPassword = true;
             }
           }
+          recordUnlockStage(
+            'seedless_password_check',
+            seedlessCheckTimings.startedAt,
+            seedlessCheckTimings.endedAt,
+          );
 
           // Unlock keyrings.
+          const stopVaultUnlock = startUnlockStage('vault_unlock');
           await this.loginVaultCreation(passwordToUse);
+          stopVaultUnlock();
 
+          const stopUnlockFinalize = startUnlockStage('unlock_finalize');
           // Update authentication preference.
           if (authPreference) {
             await this.updateAuthPreference({
@@ -1032,10 +1093,14 @@ class AuthenticationService {
 
           // Mark user as existing after successful unlock
           ReduxService.store.dispatch(setExistingUser(true));
+          stopUnlockFinalize();
 
           if (onBeforeNavigate) {
+            const stopBeforeNavigate = startUnlockStage('before_navigate');
             await onBeforeNavigate();
+            stopBeforeNavigate();
           }
+          markUnlockNavigate();
 
           // Resume already has a route under the privacy cover. Leave it.
           if (navigationBehavior === 'preserve') {
@@ -1050,7 +1115,12 @@ class AuthenticationService {
           );
           if (!isOptinMetaMetricsUISeen && !isMetricsEnabled) {
             const deeplinkAppStartType = getUnlockAppStartType();
+            dropUnlockToHomepageReady(
+              'metrics_opt_in',
+              unlockToHomepageReadyToken,
+            );
             cancelDeeplinkNavigatedTrace({ reason: 'metrics_opt_in' });
+            cancelHomepageReadyTrace({ reason: 'metrics_opt_in' });
             clearUnlockAppStartType();
 
             NavigationService.navigation?.reset({
@@ -1077,6 +1147,7 @@ class AuthenticationService {
           } else {
             await navigateToPostUnlockHome();
           }
+          markUnlockCompleted();
         } else {
           // No password provided or derived. Navigate to login.
           NavigationService.navigation?.reset({
@@ -1096,6 +1167,8 @@ class AuthenticationService {
       // eslint-disable-next-line no-useless-catch
     } catch (error) {
       // Error while submitting password.
+      // Drop before the alert below, which waits on the user.
+      dropUnlockToHomepageReady('unlock_failed', unlockToHomepageReadyToken);
 
       let shouldResetOnLock = false;
       // Only check for specific error messages when the thrown value is an actual
@@ -1278,6 +1351,8 @@ class AuthenticationService {
       // Must run before the temporary vault unlocks so pairing/sync cannot
       // attach that wallet to the previous profile.
       Engine.context.AuthenticationController.clearState();
+      // Drop the previous profile's recovery lease and pending mutation.
+      Engine.context.MfaRecoveryController.clearState();
 
       // Disable automatic vault backups during OAuth error recovery
       EngineClass.disableAutomaticVaultBackup = true;
@@ -1628,6 +1703,7 @@ class AuthenticationService {
    */
   private readonly syncSeedlessPasswordIfNeeded = async (
     password: string,
+    timings?: SeedlessPasswordCheckTimings,
   ): Promise<AuthData | undefined> => {
     if (!selectSeedlessOnboardingLoginFlow(ReduxService.store.getState())) {
       return undefined;
@@ -1636,6 +1712,7 @@ class AuthenticationService {
     const isOutdated = await this.checkIsSeedlessPasswordOutdated({
       skipCache: false,
       captureSentryError: true,
+      timings,
     });
     const hasPendingLifecycle =
       Engine.context.SeedlessOnboardingController?.state
@@ -1645,12 +1722,16 @@ class AuthenticationService {
       return undefined;
     }
 
+    const stopSeedlessPasswordSync = startUnlockStage('seedless_password_sync');
     await syncPasswordAndUnlockWallet(password, {
       rehydrateSeedPhrase: this.rehydrateSeedPhrase,
       lockApp: this.lockApp,
       resetPassword: this.resetPassword,
     });
-    return await this.componentAuthenticationType(true, false);
+    // try to enable biometric/passcode as default
+    const authPreference = await this.componentAuthenticationType(true, false);
+    stopSeedlessPasswordSync();
+    return authPreference;
   };
 
   /**
@@ -1658,6 +1739,7 @@ class AuthenticationService {
    *
    * @param options.skipCache - whether to skip the cache (default: true)
    * @param options.captureSentryError - when true, failed checks are reported to Sentry via {@link Logger.error} (default: false)
+   * @param options.timings - filled with `performance.now()` around the controller check when the user is seedless
    * @returns true if password sync or recovery is required, false otherwise (or when not in seedless flow)
    */
   checkIsSeedlessPasswordOutdated = checkIsSeedlessPasswordOutdated;
@@ -1670,12 +1752,32 @@ class AuthenticationService {
   tryBiometricUnlock = async (options?: {
     navigationBehavior?: 'default' | 'preserve';
   }): Promise<void> => {
-    if (
+    const isColdStartAttempt = options?.navigationBehavior !== 'preserve';
+    if (isColdStartAttempt) {
+      const state = ReduxService.store.getState();
+      recordColdHomepageReadyContext({
+        authType: state?.security?.allowLoginWithRememberMe
+          ? 'remember_me'
+          : 'biometric',
+        seedlessPasswordCheck: Boolean(
+          state?.engine?.backgroundState &&
+            selectSeedlessOnboardingLoginFlow(state),
+        ),
+      });
+    }
+
+    const seedlessCheckTimings: SeedlessPasswordCheckTimings = {};
+    const isSeedlessPasswordOutdated =
       await this.checkIsSeedlessPasswordOutdated({
         skipCache: true,
         captureSentryError: false,
-      })
-    ) {
+        timings: seedlessCheckTimings,
+      });
+    noteStartupSeedlessPrecheck(seedlessCheckTimings);
+    if (isSeedlessPasswordOutdated) {
+      if (isColdStartAttempt) {
+        discardColdHomepageReadyTrace();
+      }
       NavigationService.navigation?.reset({
         routes: [
           {
@@ -1692,7 +1794,12 @@ class AuthenticationService {
       return;
     }
 
-    await this.unlockWallet();
+    try {
+      await this.unlockWallet();
+    } catch (error) {
+      discardColdHomepageReadyTrace();
+      throw error;
+    }
   };
 
   /**
@@ -1812,6 +1919,7 @@ class AuthenticationService {
     // The Money splash flag lives in persisted user state and is not wiped by
     // the Engine rebuild, so without this the splash is skipped after a reset.
     ReduxService.store.dispatch(setMoneySplashSeen(false));
+    ReduxService.store.dispatch(setVbaSplashSeen(false));
   };
 
   /**
@@ -1870,6 +1978,12 @@ class AuthenticationService {
         await Engine.context.SeedlessOnboardingController.clearState();
 
         Engine.context.KycController.clearState();
+        Engine.context.VendorOnboardingController.reset();
+
+        // Drop the previous profile's recovery lease and pending mutation. The
+        // controller persists both, and a leftover pending mutation fails every
+        // later recovery operation for the new profile.
+        Engine.context.MfaRecoveryController.clearState();
 
         // Drop VBA autoramp cursors. They are not keyed by wallet profile and
         // otherwise survive reset, so Money Activity can show another

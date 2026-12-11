@@ -7,6 +7,8 @@ import {
   BadgeWrapperPosition,
   Box,
   FontWeight,
+  Tag,
+  TagSeverity,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -17,9 +19,6 @@ import {
 } from '../../../../util/activity-adapters';
 import { getNetworkImageSource } from '../../../../util/networks';
 import { getTokenImageSource } from '../../../UI/ActivityListItemRow/tokenIcon';
-import TagColored, {
-  TagColor,
-} from '../../../../component-library/components-temp/TagColored';
 import { ActivityDetailsSelectorsIDs } from '../ActivityDetails.testIds';
 
 const FEE_NETWORK_BADGE_SIZE = 12;
@@ -56,25 +55,25 @@ export function ActivityFeeTokenValue({
   networkImageSource?: ImageSourcePropType;
 }) {
   return (
-    <Box twClassName="flex-row items-center justify-end gap-2 shrink">
+    <Box className="shrink flex-row items-center justify-end gap-2">
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
-        twClassName="shrink"
+        className="shrink"
         numberOfLines={1}
         ellipsizeMode="tail"
       >
         {value}
       </Text>
       {symbol ? (
-        <Box twClassName="flex-row items-center gap-1 shrink">
+        <Box className="shrink flex-row items-center gap-1">
           <BadgeWrapper
             position={BadgeWrapperPosition.BottomRight}
             style={styles.tokenAvatarWrapper}
             badge={
               networkImageSource ? (
                 <Box
-                  twClassName="overflow-hidden border border-background-default bg-default"
+                  className="overflow-hidden border border-background-default bg-default"
                   style={styles.networkBadge}
                   testID="fee-network-badge"
                 >
@@ -96,7 +95,7 @@ export function ActivityFeeTokenValue({
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
-            twClassName="ml-1 shrink"
+            className="ml-1 shrink"
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -123,12 +122,9 @@ export function ActivityDetailsFeeValue({
 
   if (fee.type === GAS_FEE_SPONSORED) {
     return (
-      <TagColored
-        color={TagColor.Success}
-        labelProps={{ testID: 'paid-by-metamask' }}
-      >
+      <Tag severity={TagSeverity.Success} testID="paid-by-metamask">
         {value}
-      </TagColored>
+      </Tag>
     );
   }
 

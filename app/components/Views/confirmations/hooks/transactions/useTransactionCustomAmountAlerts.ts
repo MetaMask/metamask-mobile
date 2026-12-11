@@ -6,6 +6,7 @@ import { Severity } from '../../types/alerts';
 import { strings } from '../../../../../../locales/i18n';
 
 const PENDING_AMOUNT_ALERTS: AlertKeys[] = [
+  AlertKeys.PredictDepositMinimum,
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.FiatBuyAmountLimit,
@@ -13,6 +14,8 @@ const PENDING_AMOUNT_ALERTS: AlertKeys[] = [
 ];
 
 const KEYBOARD_ALERTS: AlertKeys[] = [
+  AlertKeys.PredictDepositMinimum,
+  AlertKeys.PredictDepositAccountUnsupported,
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.SignedOrSubmitted,
@@ -22,6 +25,7 @@ const KEYBOARD_ALERTS: AlertKeys[] = [
 ];
 
 const ON_CHANGE_ALERTS = [
+  AlertKeys.PredictDepositMinimum,
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.FiatBuyAmountLimit,
@@ -70,7 +74,7 @@ export function useTransactionCustomAmountAlerts({
     });
   }, [confirmationAlerts, isInputChanged, isKeyboardVisible]);
 
-  const alerts = useMemo(() => {
+  const firstAlert = useMemo(() => {
     // An alert evaluated from the pending amount can also be registered as a
     // confirmation alert (deposit and fiat buy limits are both), which would
     // otherwise surface the same key twice. Keep the pending copy, which is
@@ -96,20 +100,20 @@ export function useTransactionCustomAmountAlerts({
       });
     }
 
-    // The hardware wallet alert can only be fixed by switching accounts, so
-    // its message takes priority over amount-level alerts.
-    return [
-      ...merged.filter((a) => a.key === AlertKeys.MMPayHardwareAccount),
-      ...merged.filter((a) => a.key !== AlertKeys.MMPayHardwareAccount),
-    ];
+    // Changing the amount cannot fix an unsupported account.
+    return (
+      merged.find((a) => a.key === AlertKeys.MMPayHardwareAccount) ??
+      merged.find(
+        (a) => a.key === AlertKeys.PredictDepositAccountUnsupported,
+      ) ??
+      merged[0]
+    );
   }, [
     filteredAlerts,
     pendingTokenAlerts,
     isClampCommitPending,
     isClampCommitFailed,
   ]);
-
-  const firstAlert = alerts?.[0];
 
   if (!firstAlert) {
     return {};

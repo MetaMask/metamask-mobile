@@ -34,6 +34,11 @@ export interface UseTopTradersResult {
   hasFetched: boolean;
   cacheState: SocialCacheState;
   error: string | null;
+  /**
+   * TanStack `dataUpdatedAt` for the leaderboard query. `0` until the first
+   * successful response. Popular traders uses a change here as a refetch.
+   */
+  leaderboardFetchedAt: number;
   refresh: () => Promise<void>;
   toggleFollow: (
     addressOrId: string,
@@ -146,17 +151,24 @@ export const useTopTraders = (
   // AppState → focusManager, and react-data-query uses staleTime: 0, so a
   // foreground/reconnect can otherwise run queryFn before React commits
   // enabled:false after background auto-lock. Unlock flips enabled true and fetches.
-  const { data, isLoading, isFetching, isFetched, error, refetch } =
-    useQuery<LeaderboardResponse>({
-      queryKey,
-      ...(tracedQueryFn ? { queryFn: tracedQueryFn } : {}),
-      enabled: isQueryEnabled,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-      placeholderData: options?.keepPreviousRanking
-        ? keepPreviousData
-        : undefined,
-    });
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isFetched,
+    error,
+    refetch,
+    dataUpdatedAt,
+  } = useQuery<LeaderboardResponse>({
+    queryKey,
+    ...(tracedQueryFn ? { queryFn: tracedQueryFn } : {}),
+    enabled: isQueryEnabled,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    placeholderData: options?.keepPreviousRanking
+      ? keepPreviousData
+      : undefined,
+  });
 
   useEffect(() => {
     if (
@@ -255,6 +267,7 @@ export const useTopTraders = (
       hasFetched: isFetched,
       cacheState,
       error: formatSocialQueryErrorMessage(error),
+      leaderboardFetchedAt: dataUpdatedAt,
       refresh,
       toggleFollow,
     }),
@@ -265,6 +278,7 @@ export const useTopTraders = (
       isFetching,
       isFetched,
       error,
+      dataUpdatedAt,
       refresh,
       toggleFollow,
     ],

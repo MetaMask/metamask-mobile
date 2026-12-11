@@ -6,6 +6,7 @@ jest.mock('../../locales/i18n', () => ({
   __esModule: true,
   default: {
     locale: 'en-US',
+    translations: { de: {}, en: {}, es: {}, fr: {}, pt: {} },
   },
 }));
 
@@ -102,6 +103,87 @@ describe('formatFiat', () => {
     });
   });
 
+  describe('USD symbol placement', () => {
+    it.each([
+      ['de-DE', 13.82, 'USD', '$13,82'],
+      ['fr-FR', 13.82, 'USD', '$13,82'],
+      ['de-DE', 1234567.89, 'USD', '$1.234.567,89'],
+      ['de-DE', -13.82, 'USD', '-$13,82'],
+      ['de-DE', 0, 'USD', '$0'],
+      ['de-DE', 0.004, 'USD', '<$0,01'],
+      ['de-DE', 13.82, 'EUR', '13,82\u00a0€'],
+      ['pt-BR', 10.35, 'USD', '$10,35'],
+      ['pt-BR', -1.26, 'USD', '-$1,26'],
+      ['pt-BR', 13.82, 'EUR', '€\u00a013,82'],
+      ['en-US', 13.82, 'USD', '$13.82'],
+      ['en-US', -13.82, 'USD', '-$13.82'],
+    ] as const)(
+      'formats %s amount %s in %s as %s',
+      (locale, amount, currency, expected) => {
+        I18n.locale = locale;
+
+        expect(formatFiat(new BigNumber(amount), currency)).toBe(expected);
+      },
+    );
+  });
+
+  describe('shared formatter parity', () => {
+    it.each([
+      ['en-US', '12', 'CAD', undefined, '$12'],
+      ['en-US', '1200', 'JPY', undefined, '¥1,200'],
+      ['de-DE', '12', 'EUR', undefined, '12\u00a0€'],
+      ['de-DE', '1234.5', 'EUR', undefined, '1.234,50\u00a0€'],
+      ['de-DE', '0.004', 'EUR', undefined, '<0,01\u00a0€'],
+      ['en-US', '0.004', 'USD', 2, '<$0.01'],
+      ['en-US', '3', 'usd', undefined, '$3'],
+      ['es-MX', '1234.5', 'USD', undefined, '$1,234.50'],
+      ['en-IN', '123456.5', 'USD', undefined, '$1,23,456.50'],
+      // No Persian translation, so numbers fall back to English like the text.
+      ['fa-IR', '1234.5', 'USD', undefined, '$1,234.50'],
+    ] as const)(
+      'formats %s %s %s (fraction digits: %s) as %s',
+      (locale, amount, currency, fractionDigits, expected) => {
+        I18n.locale = locale;
+
+        const result = formatFiat(
+          new BigNumber(amount),
+          currency,
+          fractionDigits,
+        );
+
+        expect(result).toBe(expected);
+      },
+    );
+
+    it('keeps the currency code for codes Intl does not accept', () => {
+      expect(formatFiat(new BigNumber(3), 'USDC')).toBe('3 USDC');
+      expect(formatFiat(new BigNumber(0.004), 'USDC')).toBe('<0.01 USDC');
+    });
+
+    it('returns the bare amount when no currency is given', () => {
+      expect(formatFiat(new BigNumber(1000))).toBe('1000');
+      expect(formatFiat(new BigNumber(1000), '')).toBe('1000');
+    });
+
+    it('returns an empty string for a non-finite amount', () => {
+      expect(formatFiat(new BigNumber('abc'), 'USD')).toBe('');
+      expect(formatFiat(new BigNumber(Infinity), 'USD')).toBe('');
+    });
+
+    it('returns the amount and currency code when Intl throws', () => {
+      const numberFormat = jest
+        .spyOn(Intl, 'NumberFormat')
+        .mockImplementation(() => {
+          throw new TypeError('Intl failure');
+        });
+
+      const result = formatFiat(new BigNumber(12), 'CHF');
+
+      numberFormat.mockRestore();
+      expect(result).toBe('12 CHF');
+    });
+  });
+
   describe('edge cases', () => {
     it('handles very small non-zero amounts', () => {
       expect(formatFiat(new BigNumber(0.001), 'USD')).toBe('<$0.01');
@@ -111,6 +193,10 @@ describe('formatFiat', () => {
     it('handles negative amounts', () => {
       expect(formatFiat(new BigNumber(-1000), 'USD')).toBe('-$1,000');
       expect(formatFiat(new BigNumber(-500.5), 'USD')).toBe('-$500.50');
+    });
+
+    it('displays "<$0.01" for very small negative amounts', () => {
+      expect(formatFiat(new BigNumber(-0.004), 'USD')).toBe('<$0.01');
     });
 
     it('handles amounts with many decimal places', () => {

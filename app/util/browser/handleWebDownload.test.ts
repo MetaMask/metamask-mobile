@@ -1,8 +1,12 @@
-import { Alert, InteractionManager, Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import RNFS from 'react-native-fs';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
-import { handleWebDownload } from './handleWebDownload';
+import {
+  handleWebDownload,
+  type WebDownloadPayload,
+} from './handleWebDownload';
+import { WEB_VIEW_CALLBACK_BOUND_MS } from './yieldForWebViewCallback';
 
 jest.mock('../Logger', () => ({
   __esModule: true,
@@ -40,6 +44,13 @@ jest.mock('react-native-share', () => ({
   },
 }));
 
+// Advances the callback-yield timer so tests can await the full download flow.
+const settleWebDownload = async (payload?: WebDownloadPayload) => {
+  const pending = handleWebDownload(payload);
+  await jest.advanceTimersByTimeAsync(0);
+  await pending;
+};
+
 /** Simulates the user pressing a button in the download confirmation dialog. */
 const pressDialogButton =
   (style: 'cancel' | 'default') =>
@@ -58,18 +69,6 @@ describe('handleWebDownload', () => {
     jest.useFakeTimers();
     // Default: accept the Android download confirmation dialog.
     jest.spyOn(Alert, 'alert').mockImplementation(pressDialogButton('default'));
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((task) => {
-        if (typeof task === 'function') {
-          task();
-        }
-        return {
-          then: jest.fn(),
-          done: jest.fn(),
-          cancel: jest.fn(),
-        };
-      });
   });
 
   afterEach(() => {
@@ -78,23 +77,74 @@ describe('handleWebDownload', () => {
   });
 
   it('ignores payloads without data', async () => {
-    await handleWebDownload(undefined);
-    await handleWebDownload({ filename: 'x.png' });
+    await settleWebDownload(undefined);
+    await settleWebDownload({ filename: 'x.png' });
 
     expect(RNFS.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('keeps the download prompt pending until the macrotask, then opens it once', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(33);
+    const pending = handleWebDownload({
+      filename: 'card.png',
+      mimeType: 'image/png',
+      data: 'data:image/png;base64,abc123',
+    });
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(RNFS.writeFile).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(0);
+    await pending;
+
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+    expect(RNFS.writeFile).toHaveBeenCalledTimes(1);
+
+    await jest.advanceTimersByTimeAsync(WEB_VIEW_CALLBACK_BOUND_MS);
+
+    expect(RNFS.writeFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the write failure after the macrotask and still schedules cleanup', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest.mocked(RNFS.writeFile).mockRejectedValueOnce(new Error('disk full'));
+    const pending = handleWebDownload({
+      filename: 'card.png',
+      mimeType: 'image/png',
+      data: 'data:image/png;base64,abc123',
+    });
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(0);
+    await pending;
+
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).toHaveBeenCalledWith('download_files.error');
+
+    const writtenPath = jest.mocked(RNFS.writeFile).mock.calls[0]?.[0];
+    expect(writtenPath).toEqual(
+      expect.stringMatching(/^\/cache\/web-download-\d+-card\.png$/),
+    );
+    expect(RNFS.unlink).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(120_000);
+
+    expect(RNFS.unlink).toHaveBeenCalledTimes(1);
+    expect(RNFS.unlink).toHaveBeenCalledWith(writtenPath);
   });
 
   it('saves to the Downloads MediaStore on Android 10+', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     jest.spyOn(Platform, 'Version', 'get').mockReturnValue(33);
 
-    await handleWebDownload({
+    await settleWebDownload({
       filename: 'mm-ten-card-blob.png',
       mimeType: 'image/png',
       data: 'data:image/png;base64,iVBORw0KGgo=',
     });
 
-    expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
     expect(RNFS.writeFile).toHaveBeenCalledWith(
       expect.stringMatching(
         /^\/cache\/web-download-\d+-mm-ten-card-blob\.png$/,
@@ -123,7 +173,7 @@ describe('handleWebDownload', () => {
     jest.spyOn(Platform, 'Version', 'get').mockReturnValue(33);
     (Alert.alert as jest.Mock).mockImplementation(pressDialogButton('cancel'));
 
-    await handleWebDownload({
+    await settleWebDownload({
       filename: 'card.png',
       mimeType: 'image/png',
       data: 'data:image/png;base64,abc123',
@@ -139,7 +189,7 @@ describe('handleWebDownload', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     jest.spyOn(Platform, 'Version', 'get').mockReturnValue(28);
 
-    await handleWebDownload({
+    await settleWebDownload({
       filename: 'report.pdf',
       mimeType: 'application/pdf',
       data: 'JVBERi0=',
@@ -158,7 +208,7 @@ describe('handleWebDownload', () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     jest.spyOn(Platform, 'Version', 'get').mockReturnValue(33);
 
-    await handleWebDownload({
+    await settleWebDownload({
       mimeType: 'image/png',
       data: 'data:image/png;base64,iVBORw0KGgo=',
     });
@@ -178,7 +228,7 @@ describe('handleWebDownload', () => {
   it('presents the share sheet with saveToFiles on iOS', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
 
-    await handleWebDownload({
+    await settleWebDownload({
       filename: 'card.png',
       mimeType: 'image/png',
       data: 'data:image/png;base64,abc123',
@@ -205,7 +255,7 @@ describe('handleWebDownload', () => {
     jest.spyOn(Platform, 'Version', 'get').mockReturnValue(33);
     (RNFS.writeFile as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
 
-    await handleWebDownload({
+    await settleWebDownload({
       filename: 'card.png',
       mimeType: 'image/png',
       data: 'data:image/png;base64,abc123',

@@ -106,7 +106,7 @@ export default function ManageNetworksComponent() {
           />
         }
         onPress={switchNetwork}
-        twClassName="self-start my-4"
+        className="my-4 self-start"
       />
     </View>
   );

@@ -41,6 +41,9 @@ export enum PredictErrorCode {
   /** The signed deposit, or its client operation ID, names another
    * request. Nothing was stored or relayed. */
   DEPOSIT_MISMATCH = 'DEPOSIT_MISMATCH',
+  /** Kalshi needs an additional identity check before this funding
+   * operation. Nothing was sent or transferred. */
+  STEP_UP_VERIFICATION_REQUIRED = 'STEP_UP_VERIFICATION_REQUIRED',
   /** The reported transfer does not fit the deposit: another chain, a
    * hash the backend refuses, another hash than the one it has, a hash
    * another deposit holds, or a deposit that takes no transfer. The backend
@@ -51,6 +54,8 @@ export enum PredictErrorCode {
    * expected chain, to a safe address, with time to spare. Nothing was
    * sent; the deposit is cancelled. */
   DEPOSIT_PLAN_MISMATCH = 'DEPOSIT_PLAN_MISMATCH',
+  /** The venue's signature did not authorize this Funding Plan. */
+  PAYLOAD_SIGNATURE_INVALID = 'PAYLOAD_SIGNATURE_INVALID',
   UNKNOWN = 'UNKNOWN',
 }
 
@@ -183,7 +188,7 @@ export const predictErrorRegistry: Record<
   // Venue evidence, so a local over-sell that slips through fails here.
   [PredictErrorCode.INSUFFICIENT_POSITION]: {
     category: 'action_failed',
-    message: 'Not enough contracts in this position.',
+    message: 'Not enough shares in this position.',
     recoverable: true,
   },
   [PredictErrorCode.POSITION_UNAVAILABLE]: {
@@ -231,12 +236,23 @@ export const predictErrorRegistry: Record<
     message: 'The signed deposit does not match this request. Start again.',
     recoverable: true,
   },
+  [PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED]: {
+    category: 'action_failed',
+    message: 'Verify your identity to keep using Predict. Nothing was sent.',
+    recoverable: true,
+  },
   [PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH]: {
     category: 'action_failed',
     message: 'The transfer does not match this deposit. Contact support.',
     recoverable: false,
   },
   [PredictErrorCode.DEPOSIT_PLAN_MISMATCH]: {
+    category: 'action_failed',
+    message:
+      "This deposit couldn't be verified, so nothing was sent. Try again.",
+    recoverable: true,
+  },
+  [PredictErrorCode.PAYLOAD_SIGNATURE_INVALID]: {
     category: 'action_failed',
     message:
       "This deposit couldn't be verified, so nothing was sent. Try again.",

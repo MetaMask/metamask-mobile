@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import packageJSON from '../../../../package.json';
 import {
   KalshiRemoteAdapter,
@@ -54,6 +55,7 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
     }),
@@ -110,6 +112,7 @@ export const predictPortfolioServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // Balance and position reads are device-signed; without signRead the
@@ -136,7 +139,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
   PredictOrderServiceInitMessenger
 > = ({ controllerMessenger, initMessenger, getState }) => {
   // Trading-capable composition lives here, at the Engine composition root —
-  // product modules never import concrete adapters (see venue-adapters.md).
+  // product modules never import concrete adapters (see PredictNext/docs/architecture.md).
   // Quote and Commit requests are single-flight workflow calls that must
   // bypass the shared query cache, so they get their own client instead of
   // the Engine-registered data services' cached reads.
@@ -144,6 +147,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The Commit is a device-signed call: without signOperation the client
@@ -199,7 +203,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
       resolveVenueAuthProfile(
         parsePredictConfig(
           getState().engine.backgroundState.RemoteFeatureFlagController
-            .remoteFeatureFlags.predictConfig,
+            ?.remoteFeatureFlags?.predictConfig,
         ),
       ) !== undefined,
     getIdentityScope: async () => {
@@ -279,6 +283,7 @@ export const predictFundingServiceInit: MessengerClientInitFunction<
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
+      clientPlatform: Platform.OS,
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The deposit address request is device-signed (funding.deposit).

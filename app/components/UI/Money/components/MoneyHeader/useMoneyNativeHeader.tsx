@@ -54,7 +54,7 @@ const MoneyNativeTitle = ({
     <Box
       ref={titleRef}
       onLayout={alignTitle}
-      twClassName="flex-row items-center gap-1 overflow-visible"
+      className="flex-row items-center gap-1 overflow-visible"
     >
       <Text
         variant={TextVariant.HeadingLg}
@@ -119,13 +119,13 @@ export const useMoneyNativeHeader = ({
       {
         type: 'custom',
         element: (
-          <Box twClassName="px-1">
+          <Box className="px-1">
             <ButtonIcon
               iconName={IconName.MoreVertical}
               onPress={onMenuPress}
               accessibilityLabel="Menu"
               testID={MoneyHeaderTestIds.MENU_BUTTON}
-              twClassName="bg-transparent"
+              className="bg-transparent"
             />
           </Box>
         ),

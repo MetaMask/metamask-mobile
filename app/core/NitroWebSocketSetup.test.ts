@@ -496,6 +496,137 @@ describe('NitroWebSocketSetup', () => {
     });
   });
 
+  describe('NitroWebSocketAdapter — dispatched events are Event instances', () => {
+    let ws: WebSocket;
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      ws = new global.WebSocket('wss://example.com');
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      {
+        type: 'open',
+        fire: () => mockWsInstance.onopen?.(),
+        fields: {},
+      },
+      {
+        type: 'message',
+        fire: () => mockWsInstance.onmessage?.({ isBinary: false, data: 'hi' }),
+        fields: { data: 'hi', origin: '' },
+      },
+      {
+        type: 'close',
+        fire: () =>
+          mockWsInstance.onclose?.({
+            code: 1006,
+            reason: 'gone',
+            wasClean: false,
+          }),
+        fields: { code: 1006, reason: 'gone', wasClean: false },
+      },
+      {
+        type: 'error',
+        fire: () => mockWsInstance.onerror?.('connection refused'),
+        fields: { message: 'connection refused' },
+      },
+    ])(
+      'dispatches $type as an Event that new event.constructor(type, init) can copy',
+      ({ type, fire, fields }) => {
+        const received: Event[] = [];
+        ws.addEventListener(type, (event: Event) => received.push(event));
+
+        fire();
+
+        const [event] = received;
+        expect(event).toBeInstanceOf(Event);
+        expect(event).toMatchObject({ type, ...fields });
+        const EventClass = event.constructor as new (
+          eventType: string,
+          init: object,
+        ) => Event;
+        const copy = new EventClass(type, fields);
+        expect(copy).toBeInstanceOf(Event);
+        expect(copy).toMatchObject({ type, ...fields });
+      },
+    );
+
+    it.each([
+      {
+        type: 'message',
+        fire: () => mockWsInstance.onmessage?.({ isBinary: false, data: 'hi' }),
+        defaults: { data: '', origin: '' },
+      },
+      {
+        type: 'close',
+        fire: () =>
+          mockWsInstance.onclose?.({
+            code: 1006,
+            reason: 'gone',
+            wasClean: true,
+          }),
+        defaults: { code: 0, reason: '', wasClean: false },
+      },
+      {
+        type: 'error',
+        fire: () => mockWsInstance.onerror?.('connection refused'),
+        defaults: { message: '', error: undefined },
+      },
+    ])(
+      'copies the $type event without an init dictionary using default fields',
+      ({ type, fire, defaults }) => {
+        const received: Event[] = [];
+        ws.addEventListener(type, (event: Event) => received.push(event));
+        fire();
+        const EventClass = received[0].constructor as new (
+          eventType: string,
+        ) => Event;
+
+        const copy = new EventClass(type);
+
+        expect(copy).toBeInstanceOf(Event);
+        expect(copy).toMatchObject({ type, ...defaults });
+      },
+    );
+
+    // Mirrors the error handler of @nktkas/rews (the Hyperliquid SDK socket):
+    // copy the event onto its own EventTarget, then settle the attempt when
+    // the socket failed while connecting.
+    it('lets an SDK listener re-dispatch a connecting-socket error and settle the attempt', () => {
+      const consoleErrorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const sdkTarget = new EventTarget();
+      const sdkErrorListener = jest.fn();
+      sdkTarget.addEventListener('error', sdkErrorListener);
+      const settle = jest.fn();
+      ws.addEventListener('error', (event: Event) => {
+        const { message } = event as Event & { message: string };
+        const EventClass = event.constructor as new (
+          eventType: string,
+          init: { message: string },
+        ) => Event;
+        sdkTarget.dispatchEvent(new EventClass('error', { message }));
+        if (ws.readyState === ws.CONNECTING) settle();
+      });
+
+      mockWsInstance.onerror?.('connection refused');
+
+      expect(sdkErrorListener).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'error',
+          message: 'connection refused',
+        }),
+      );
+      expect(settle).toHaveBeenCalledTimes(1);
+      expect(consoleErrorSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('NitroWebSocketAdapter — message binary handling', () => {
     let ws: WebSocket;
 

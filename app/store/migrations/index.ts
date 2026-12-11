@@ -166,6 +166,9 @@ import migration162 from './162';
 import migration163 from './163';
 import migration164 from './164';
 import migration165 from './165';
+import migration166 from './166';
+import migration167 from './167';
+import migration168 from './168';
 
 // Add migrations above this line
 import { ControllerStorage } from '../persistConfig';
@@ -371,6 +374,9 @@ export const migrationList: MigrationsList = {
   163: migration163,
   164: migration164,
   165: migration165,
+  166: migration166,
+  167: migration167,
+  168: migration168,
 };
 
 // Enable both synchronous and asynchronous migrations

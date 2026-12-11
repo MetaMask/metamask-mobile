@@ -1,70 +1,66 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useRoute } from '@react-navigation/native';
 import { strings } from '../../../../../locales/i18n';
 import render from '#app/util/test/renderWithProvider';
 import { getFormatters } from '#app/components/hooks/useFormatters';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
-import { mockHomePacks } from '#app/components/UI/Collectibles/mocks/homePacks';
+import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { homePackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
 import { PackTile } from '#app/components/UI/Collectibles/components/PackTile';
-import { Text } from '@metamask/design-system-react-native';
 
-const Stack = createNativeStackNavigator();
-const [pack] = mockHomePacks;
-
-function BuySheetStub() {
-  const { params } = useRoute();
-  return <Text>{`buy sheet: ${JSON.stringify(params)}`}</Text>;
-}
+const pack = homePackFrom(
+  createPackTypeItem({ imageUrl: 'https://example.com/pack.webp' }),
+);
 
 describe('PackTile', () => {
-  it.each([
-    [1, '1 open'],
-    [2, '2 opens'],
-    [20_000, '20,000 opens, trending'],
-  ])('labels a count of %d as "%s"', (openedCount, label) => {
-    render(<PackTile pack={{ ...pack, openedCount }} />);
-    expect(screen.getByLabelText(label)).toBeOnTheScreen();
-  });
-
-  it('shows the formatted count', () => {
+  it('does not render a badge when none is supplied', () => {
     render(<PackTile pack={{ ...pack, openedCount: 1234 }} />);
-    expect(screen.getByText('1,234')).toBeOnTheScreen();
+
+    expect(screen.queryByText('1,234')).not.toBeOnTheScreen();
   });
 
-  it('opens the buy sheet for its pack when the price is pressed', async () => {
-    render(
-      <Stack.Navigator>
-        <Stack.Screen name="Tile">
-          {() => <PackTile pack={pack} />}
-        </Stack.Screen>
-        <Stack.Screen
-          name={collectiblesRoutes.buySheet}
-          component={BuySheetStub}
-        />
-      </Stack.Navigator>,
-    );
+  it('calls the buy handler when the price button is pressed', () => {
+    const onBuyPress = jest.fn();
+    const ctaLink = {
+      href: undefined,
+      role: 'link' as const,
+      onPress: onBuyPress,
+    };
+    render(<PackTile pack={pack} ctaLink={ctaLink} />);
 
     fireEvent.press(
-      screen.getByRole('button', {
-        name: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+      screen.getByRole('link', {
+        name: strings('collectibles.packs.open_price', {
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
+        }),
       }),
     );
 
+    expect(onBuyPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show a buy button without a buy handler', () => {
+    render(<PackTile pack={pack} />);
+
     expect(
-      await screen.findByText(
-        `buy sheet: ${JSON.stringify({
-          packCode: pack.code,
-          name: pack.name,
-          priceUsd: pack.priceUsd,
-        })}`,
-      ),
-    ).toBeOnTheScreen();
+      screen.queryByRole('link', {
+        name: strings('collectibles.packs.open_price', {
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
+        }),
+      }),
+    ).not.toBeOnTheScreen();
   });
 
   it('tells screen readers which pack the price opens', () => {
-    render(<PackTile pack={pack} />);
+    render(
+      <PackTile
+        pack={pack}
+        ctaLink={{ href: undefined, role: 'link', onPress: jest.fn() }}
+      />,
+    );
 
     expect(
       screen.getByHintText(

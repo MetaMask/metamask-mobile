@@ -217,7 +217,7 @@ const PredictGameChart: React.FC<PredictGameChartProps> = ({
   // Loading state
   if (isLoading) {
     return (
-      <Box twClassName="flex-1" testID={testID}>
+      <Box className="flex-1" testID={testID}>
         <View style={tw.style(`h-[${CHART_HEIGHT}px] bg-background-alternative rounded-lg`)} />
         {onTimeframeChange && (
           <TimeframeSelector
@@ -233,7 +233,7 @@ const PredictGameChart: React.FC<PredictGameChartProps> = ({
   // No data state
   if (!hasData) {
     return (
-      <Box twClassName="flex-1 justify-center items-center" testID={testID}>
+      <Box className="flex-1 justify-center items-center" testID={testID}>
         <View style={tw.style(`h-[${CHART_HEIGHT}px] justify-center items-center`)}>
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             No price history available
@@ -252,7 +252,7 @@ const PredictGameChart: React.FC<PredictGameChartProps> = ({
   const overlaySeries = nonEmptySeries.slice(1);
 
   return (
-    <Box twClassName="flex-1" testID={testID}>
+    <Box className="flex-1" testID={testID}>
       <View
         style={tw.style(`h-[${CHART_HEIGHT}px]`)}
         {...panResponder.panHandlers}
@@ -377,7 +377,7 @@ const TimeframeSelector: React.FC<TimeframeSelectorProps> = ({
   return (
     <Box
       flexDirection={BoxFlexDirection.Row}
-      twClassName="justify-center gap-2 mt-3"
+      className="justify-center gap-2 mt-3"
     >
       {TIMEFRAMES.map(({ value, label }) => {
         const isSelected = selected === value;

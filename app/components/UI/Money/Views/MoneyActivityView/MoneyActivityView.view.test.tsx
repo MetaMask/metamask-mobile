@@ -176,7 +176,7 @@ describeForPlatforms('MoneyActivityView historical card amounts', () => {
     expect(
       await findByText(strings('card.transactions.details_title')),
     ).toBeOnTheScreen();
-    expect(await findByText('≈-968.40 mUSD')).toBeOnTheScreen();
+    expect(await findByText('≈-$968.40')).toBeOnTheScreen();
 
     await act(async () => {
       resolveValuation(
@@ -188,7 +188,7 @@ describeForPlatforms('MoneyActivityView historical card amounts', () => {
       await pendingValuation;
     });
 
-    expect(await findByText('-900.00 mUSD')).toBeOnTheScreen();
+    expect(await findByText('-$900.00')).toBeOnTheScreen();
     expect(valuationCallCount()).toBe(1);
   });
 });

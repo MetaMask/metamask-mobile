@@ -1,3 +1,4 @@
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics';
 import {
   Box,
   BoxAlignItems,
@@ -69,7 +70,7 @@ const FeedEmptyMegaphone: React.FC<{ animate: boolean }> = ({ animate }) => {
   }, []);
 
   return (
-    <Box twClassName="mb-4">
+    <Box className="mb-4">
       {showFallback || !riveFile ? (
         <Image
           source={megaphoneFallback}
@@ -112,12 +113,16 @@ const CreateBalancePostButton: React.FC<{ token: TokenDetailsRouteParams }> = ({
       return;
     }
     if (!sharePosition) {
-      openComposer({ composerEntry: 'token_details' });
+      openComposer({
+        composerEntry: 'token_details',
+        postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
+      });
       return;
     }
     openComposer({
       position: toComposerPosition(sharePosition),
       entryPoint: 'token_details',
+      postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
     });
   }, [isPositionLoading, openComposer, sharePosition]);
 
@@ -126,7 +131,7 @@ const CreateBalancePostButton: React.FC<{ token: TokenDetailsRouteParams }> = ({
       variant={ButtonVariant.Secondary}
       isLoading={isPositionLoading}
       onPress={handlePress}
-      twClassName="mt-4 self-center"
+      className="mt-4 self-center"
       testID={CREATE_POST_TEST_ID}
     >
       {strings('token_details_v1.feed_tab.empty.create_post')}
@@ -141,8 +146,13 @@ const CreatePostButton: React.FC = () => {
   return (
     <Button
       variant={ButtonVariant.Secondary}
-      onPress={() => openComposer({ composerEntry: 'token_details' })}
-      twClassName="mt-4 self-center"
+      onPress={() =>
+        openComposer({
+          composerEntry: 'token_details',
+          postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
+        })
+      }
+      className="mt-4 self-center"
       testID={CREATE_POST_TEST_ID}
     >
       {strings('token_details_v1.feed_tab.empty.create_post')}
@@ -166,14 +176,14 @@ const TokenDetailsFeedEmptyState: React.FC<TokenDetailsFeedEmptyStateProps> = ({
 }) => (
   <Box
     alignItems={BoxAlignItems.Center}
-    twClassName="w-full px-8 py-12"
+    className="w-full px-8 py-12"
     testID={TokenDetailsIds.feed.empty}
   >
     <FeedEmptyMegaphone animate={animate} />
     <Text
       variant={TextVariant.HeadingLg}
       color={TextColor.TextDefault}
-      twClassName="text-center"
+      className="text-center"
     >
       {strings(
         hasBalance
@@ -185,7 +195,7 @@ const TokenDetailsFeedEmptyState: React.FC<TokenDetailsFeedEmptyStateProps> = ({
       variant={TextVariant.BodyMd}
       fontWeight={FontWeight.Medium}
       color={TextColor.TextAlternative}
-      twClassName="mt-1 text-center"
+      className="mt-1 text-center"
     >
       {strings('token_details_v1.feed_tab.empty.description')}
     </Text>

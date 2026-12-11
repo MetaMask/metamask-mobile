@@ -6,6 +6,12 @@ import {
   MONEY_ACCOUNT_MIGRATION_STORAGE_KEY,
   moneyAccountMigration,
 } from './moneyAccountMigration';
+import { moneyAccountRestore } from './moneyAccountRestore';
+import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
+
+jest.mock('./restoreMpcMoneyAccount', () => ({
+  restoreMpcMoneyAccount: jest.fn(),
+}));
 
 jest.mock('../../../store/storage-wrapper', () => ({
   __esModule: true,
@@ -17,33 +23,38 @@ jest.mock('../../../store/storage-wrapper', () => ({
   },
 }));
 
-describe('clearMoneyMfaDeviceState', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
+jest.mock('../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      KeyringController: { isUnlocked: () => true },
+      MoneyAccountLifecycleController: {
+        startMigration: jest.fn(async () => Promise.resolve()),
+        refresh: jest.fn(async () => Promise.resolve()),
+        state: { moneyAccounts: { '0xabc': { type: 'mfa' } } },
+      },
+    },
+  },
+}));
 
+describe('clearMoneyMfaDeviceState', () => {
   afterEach(() => {
-    jest.useRealTimers();
     jest.clearAllMocks();
   });
 
   it('resets 2FA verification, migration and the home prompt, and removes the saved values', async () => {
     moneyMfaStore.setState({
       isMoneyAccountMfaEnabled: true,
-      isMigrationBannerDismissed: true,
       isHomePromptDismissed: true,
       hasUnseenEnabledConfirmation: false,
     });
     moneyMfaHomePromptSession.markPrompted();
-    const migration = moneyAccountMigration.start();
-    jest.runAllTimers();
-    await migration;
+    await moneyAccountMigration.start();
 
     await clearMoneyMfaDeviceState();
 
     expect(moneyMfaStore.getState()).toEqual({
       isMoneyAccountMfaEnabled: false,
-      isMigrationBannerDismissed: false,
       isHomePromptDismissed: false,
       hasUnseenEnabledConfirmation: false,
     });
@@ -55,5 +66,16 @@ describe('clearMoneyMfaDeviceState', () => {
     expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
       MONEY_ACCOUNT_MIGRATION_STORAGE_KEY,
     );
+  });
+
+  it('clears a failed Money account sign-in', async () => {
+    jest
+      .mocked(restoreMpcMoneyAccount)
+      .mockRejectedValue(new Error('restore failed'));
+    await moneyAccountRestore.restore('0xabc');
+
+    await clearMoneyMfaDeviceState();
+
+    expect(moneyAccountRestore.getStatus()).toBe('idle');
   });
 });

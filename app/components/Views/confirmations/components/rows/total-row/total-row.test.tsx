@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { BigNumber } from 'bignumber.js';
-import I18n from '../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../locales/i18n';
 import formatFiat from '../../../../../../util/formatFiat';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { merge } from 'lodash';
@@ -147,6 +147,22 @@ describe('TotalRow', () => {
 
       const { getByTestId, getByText, queryByTestId, queryByText } = render({
         type: TransactionType.moneyAccountDeposit,
+      });
+
+      expect(getByTestId('total-row')).toBeOnTheScreen();
+      expect(getByText('Total')).toBeOnTheScreen();
+      expect(getByText(TOTAL_FIAT_MOCK)).toBeOnTheScreen();
+      expect(queryByTestId('receive-row')).toBeNull();
+      expect(queryByText("You'll receive")).toBeNull();
+    });
+
+    it('renders the total row for target-based non-subsidized membershipSubscription', () => {
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({ isInputBased: false }),
+      );
+
+      const { getByTestId, getByText, queryByTestId, queryByText } = render({
+        type: TransactionType.membershipSubscription,
       });
 
       expect(getByTestId('total-row')).toBeOnTheScreen();
@@ -521,7 +537,9 @@ describe('TotalRow', () => {
         fireEvent.press(getByTestId('receive-pressable'));
 
         expect(getByTestId(MoneyMusdInfoSheetTestIds.TITLE)).toHaveTextContent(
-          `You'll receive ${formatFiat(new BigNumber(1000), 'usd')} of MetaMask USD`,
+          strings('confirm.money_deposit.musd_info_sheet.title', {
+            amount: formatFiat(new BigNumber(1000), 'usd'),
+          }),
         );
       } finally {
         I18n.locale = originalLocale;

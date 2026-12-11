@@ -1,95 +1,156 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { AccessibilityInfo } from 'react-native';
-import { G, Path, Svg } from 'react-native-svg';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { LayoutChangeEvent, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   Box,
   Skeleton,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../../locales/i18n';
-import { formatVaultCompositionLabel } from '../../../../utils/moneyVaultComposition';
-import { formatPercentage } from '../../../../utils/formatPercentage';
 import { useTheme } from '../../../../../../../util/theme';
 import {
+  buildVaultCompositionBarModel,
   buildVaultCompositionChartModel,
-  CHART_VIEWBOX_SIZE,
-  getVaultCompositionComponentColor,
+  COMPOSITION_BAR_HEIGHT,
+  COMPOSITION_BAR_GAP,
 } from './MoneyVaultCompositionChart.utils';
-import type {
-  ComponentKey,
-  MoneyVaultCompositionChartProps,
-} from './MoneyVaultCompositionChart.types';
+import type { MoneyVaultCompositionChartProps } from './MoneyVaultCompositionChart.types';
 import { MoneyVaultCompositionChartTestIds } from './MoneyVaultCompositionChart.testIds';
 import useMoneyVaultCompositionChartInteraction from './useMoneyVaultCompositionChartInteraction';
+import MoneyVaultCompositionHero from '../MoneyVaultCompositionHero';
+
+const COMPOSITION_BAR_REVEAL_DURATION = 800;
+const AnimatedBox = Animated.createAnimatedComponent(Box);
 
 const MoneyVaultCompositionChart = ({
   components,
   isLoading = false,
   setScrollEnabled,
+  isScreenTransitionComplete = true,
+  animationsEnabled = true,
+  onInteraction,
 }: MoneyVaultCompositionChartProps): React.ReactElement => {
   const { colors } = useTheme();
-  const model = useMemo(
+  const tw = useTailwind();
+  const barRef = useRef<View>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  const [barX, setBarX] = useState<number | null>(null);
+  const compositionModel = useMemo(
     () => buildVaultCompositionChartModel(components),
     [components],
   );
-  const readyWedges = model.status === 'ready' ? model.wedges : [];
-  const defaultActiveKey: ComponentKey | null =
-    model.status === 'ready' ? model.defaultActiveKey : null;
-  const { activeKey, isInteracting, panHandlers, selectNext, selectPrevious } =
+  const barModel = useMemo(
+    () => buildVaultCompositionBarModel(compositionModel, width),
+    [compositionModel, width],
+  );
+  const segments = barModel.status === 'ready' ? barModel.segments : [];
+  const barRevealWidth = useSharedValue(0);
+  const hasBarRevealStartedRef = useRef(false);
+  const { activeKey, isInteracting, panHandlers } =
     useMoneyVaultCompositionChartInteraction({
-      wedges: readyWedges,
-      defaultActiveKey,
+      segments,
+      width,
+      barX,
       setScrollEnabled,
+      onInteraction,
     });
-  const activeWedge =
-    model.status === 'ready'
-      ? (model.wedges.find(({ componentKey }) => componentKey === activeKey) ??
-        model.wedges[0])
-      : undefined;
-  const previousActiveKey = useRef<ComponentKey | null>(null);
+  const handleLayout = useCallback((event: LayoutChangeEvent): void => {
+    const measuredWidth = event.nativeEvent.layout.width;
+    setWidth(
+      Number.isFinite(measuredWidth) && measuredWidth > 0
+        ? measuredWidth
+        : null,
+    );
 
-  const centerPercentage = activeWedge
-    ? formatPercentage(activeWedge.allocationFraction)
-    : null;
-  const accessibilityText = activeWedge
-    ? strings('money.earnings.chart_allocation_accessibility_label', {
-        label: activeWedge.component.label,
-        percentage: centerPercentage,
-      })
-    : null;
+    barRef.current?.measureInWindow((x) => {
+      setBarX(Number.isFinite(x) ? x : null);
+    });
+  }, []);
+
+  const barWidth = barModel.status === 'ready' ? barModel.width : null;
+  const barRevealStyle = useAnimatedStyle(() => ({
+    width: animationsEnabled ? barRevealWidth.value : (barWidth ?? 0),
+  }));
 
   useEffect(() => {
-    if (!activeWedge || !accessibilityText) {
-      previousActiveKey.current = null;
+    if (!animationsEnabled) {
+      cancelAnimation(barRevealWidth);
+      if (barWidth !== null && barWidth > 0) {
+        barRevealWidth.value = barWidth;
+      }
       return;
     }
 
     if (
-      previousActiveKey.current !== null &&
-      previousActiveKey.current !== activeWedge.componentKey
+      isLoading ||
+      !isScreenTransitionComplete ||
+      compositionModel.status !== 'ready' ||
+      barWidth === null ||
+      barWidth <= 0
     ) {
-      AccessibilityInfo.announceForAccessibility(accessibilityText);
+      return;
     }
 
-    previousActiveKey.current = activeWedge.componentKey;
-  }, [accessibilityText, activeWedge]);
+    if (hasBarRevealStartedRef.current) {
+      cancelAnimation(barRevealWidth);
+      barRevealWidth.value = barWidth;
+      return;
+    }
+
+    hasBarRevealStartedRef.current = true;
+    barRevealWidth.value = withTiming(barWidth, {
+      duration: COMPOSITION_BAR_REVEAL_DURATION,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [
+    animationsEnabled,
+    barRevealWidth,
+    barWidth,
+    compositionModel.status,
+    isLoading,
+    isScreenTransitionComplete,
+  ]);
+
+  useEffect(() => () => cancelAnimation(barRevealWidth), [barRevealWidth]);
 
   if (isLoading) {
     return (
-      <Skeleton
-        testID={MoneyVaultCompositionChartTestIds.LOADING}
-        height={CHART_VIEWBOX_SIZE}
-        width={CHART_VIEWBOX_SIZE}
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={strings('money.earnings.allocation_loading')}
-        twClassName="rounded-full"
-      />
+      <Box className="w-full gap-6">
+        <MoneyVaultCompositionHero
+          components={components}
+          isLoading
+          animationsEnabled={animationsEnabled}
+          positionCount={0}
+        />
+        <Skeleton
+          testID={MoneyVaultCompositionChartTestIds.LOADING}
+          height={COMPOSITION_BAR_HEIGHT}
+          width="100%"
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={strings('money.earnings.allocation_loading')}
+          className="rounded-md"
+          autoPlay={animationsEnabled}
+        />
+      </Box>
     );
   }
 
-  if (model.status === 'empty') {
+  if (compositionModel.status === 'empty') {
     return (
       <Box
         testID={MoneyVaultCompositionChartTestIds.EMPTY}
@@ -102,7 +163,7 @@ const MoneyVaultCompositionChart = ({
     );
   }
 
-  if (model.status === 'invalid') {
+  if (compositionModel.status === 'invalid' || barModel.status === 'invalid') {
     return (
       <Box
         testID={MoneyVaultCompositionChartTestIds.INVALID}
@@ -116,103 +177,60 @@ const MoneyVaultCompositionChart = ({
     );
   }
 
-  if (!activeWedge) {
-    throw new Error('Ready vault composition chart has no active wedge');
-  }
-
-  const activeWedgeIndex = model.wedges.findIndex(
-    ({ componentKey }) => componentKey === activeWedge.componentKey,
-  );
-
   return (
     <Box
-      {...panHandlers}
       testID={MoneyVaultCompositionChartTestIds.CHART}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={accessibilityText ?? undefined}
-      accessibilityValue={{
-        min: 0,
-        max: model.wedges.length - 1,
-        now: activeWedgeIndex,
-        text: accessibilityText ?? undefined,
-      }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'increment') {
-          selectNext();
-        } else if (event.nativeEvent.actionName === 'decrement') {
-          selectPrevious();
-        }
-      }}
-      className="items-center justify-center"
-      style={{
-        width: CHART_VIEWBOX_SIZE,
-        height: CHART_VIEWBOX_SIZE,
-      }}
+      className="w-full gap-6"
     >
-      <Svg
-        width={CHART_VIEWBOX_SIZE}
-        height={CHART_VIEWBOX_SIZE}
-        viewBox={`0 0 ${CHART_VIEWBOX_SIZE} ${CHART_VIEWBOX_SIZE}`}
-        accessible={false}
-      >
-        <G
-          testID={MoneyVaultCompositionChartTestIds.RING}
-          transform={`translate(${CHART_VIEWBOX_SIZE / 2}, ${
-            CHART_VIEWBOX_SIZE / 2
-          })`}
-          accessible={false}
-        >
-          {model.wedges.map((wedge) => (
-            <Path
-              key={wedge.componentKey}
-              testID={MoneyVaultCompositionChartTestIds.WEDGE(
-                wedge.componentKey,
-              )}
-              d={
-                isInteracting && wedge.componentKey === activeWedge.componentKey
-                  ? wedge.pressedPath
-                  : wedge.path
-              }
-              fill={getVaultCompositionComponentColor(
-                wedge.componentKey,
-                colors,
-              )}
-              opacity={
-                isInteracting && wedge.componentKey !== activeWedge.componentKey
-                  ? 0.35
-                  : undefined
-              }
-              accessible={false}
-            />
-          ))}
-        </G>
-      </Svg>
+      <MoneyVaultCompositionHero
+        components={components}
+        animationsEnabled={animationsEnabled}
+        activeComponentKey={activeKey}
+        positionCount={
+          compositionModel.status === 'ready'
+            ? compositionModel.components.length
+            : 0
+        }
+      />
       <Box
-        pointerEvents="none"
+        {...panHandlers}
+        ref={barRef}
+        testID={MoneyVaultCompositionChartTestIds.BAR}
         accessible={false}
-        className="absolute inset-0 items-center justify-center px-8"
+        className="w-full flex-row"
+        style={{ height: COMPOSITION_BAR_HEIGHT }}
+        onLayout={handleLayout}
       >
-        <Text
-          testID={MoneyVaultCompositionChartTestIds.CENTER_PERCENTAGE}
-          variant={TextVariant.DisplayMd}
-          numberOfLines={1}
-          accessible={false}
+        <AnimatedBox
+          testID={MoneyVaultCompositionChartTestIds.BAR_REVEAL}
+          style={[barRevealStyle, tw.style('h-full flex-row overflow-hidden')]}
         >
-          {centerPercentage}
-        </Text>
-        <Text
-          testID={MoneyVaultCompositionChartTestIds.CENTER_LABEL}
-          variant={TextVariant.BodySm}
-          numberOfLines={2}
-          ellipsizeMode="tail"
-          accessibilityLabel={activeWedge.component.label}
-          accessible={false}
-          className="max-w-full text-center"
-        >
-          {formatVaultCompositionLabel(activeWedge.component)}
-        </Text>
+          {segments.map((segment) => {
+            const isActive = segment.componentKey === activeKey;
+            const backgroundColor =
+              isInteracting && !isActive
+                ? colors.border.muted
+                : colors.icon.default;
+
+            return (
+              <Box
+                key={segment.componentKey}
+                testID={MoneyVaultCompositionChartTestIds.SEGMENT(
+                  segment.componentKey,
+                )}
+                accessible={false}
+                style={tw.style('h-full', {
+                  width: segment.width,
+                  marginRight:
+                    segment === segments[segments.length - 1]
+                      ? 0
+                      : COMPOSITION_BAR_GAP,
+                  backgroundColor,
+                })}
+              />
+            );
+          })}
+        </AnimatedBox>
       </Box>
     </Box>
   );

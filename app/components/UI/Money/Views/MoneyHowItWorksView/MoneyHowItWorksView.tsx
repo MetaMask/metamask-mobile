@@ -20,6 +20,11 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../../constants/polling';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../utils/moneyPolling';
 import { selectMoneyNoFeeDepositTokens } from '../../selectors/featureFlags';
 import { formatNoFeeTokenBullets } from '../../utils/depositFaqTokens';
 import AppConstants from '../../../../../core/AppConstants';
@@ -41,13 +46,25 @@ const localStyles = StyleSheet.create({
   headerSpacer: { width: 40 },
 });
 
-const SectionDivider = () => <Box twClassName="h-px bg-border-muted my-5" />;
+const SectionDivider = () => <Box className="my-5 h-px bg-border-muted" />;
 
 const MoneyHowItWorksView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
   const { colors: themeColors } = useTheme();
-  const { apyPercent } = useMoneyVaultApy();
+  const isFocused = useIsScreenFocused();
+  const isTabSelected = React.useContext(TabSelectionContext);
+  const networkTier = useNetworkTier();
+  const refetchInterval =
+    !isFocused || isTabSelected === false || networkTier === 'NONE'
+      ? false
+      : isTabSelected
+        ? MONEY_VAULT_POLL_DEADLINE
+        : MONEY_VAULT_POLL_INTERVAL_MS;
+  const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: refetchInterval,
+    positionsRefetchInterval: refetchInterval,
+  });
 
   const noFeeTokens = useSelector(selectMoneyNoFeeDepositTokens);
   const tokenBullets = formatNoFeeTokenBullets(noFeeTokens);
@@ -82,14 +99,14 @@ const MoneyHowItWorksView = () => {
           backgroundColor: themeColors.background.default,
         },
       ]}
-      twClassName="flex-1"
+      className="flex-1"
       testID={MoneyHowItWorksViewTestIds.CONTAINER}
     >
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="px-1 py-2"
+        className="px-1 py-2"
       >
         <ButtonIcon
           iconName={IconName.ArrowLeft}
@@ -109,7 +126,7 @@ const MoneyHowItWorksView = () => {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         testID={MoneyHowItWorksViewTestIds.SCROLL_VIEW}
       >
-        <Box twClassName="px-4 pt-6 pb-3 gap-3">
+        <Box className="gap-3 px-4 pb-3 pt-6">
           <Text
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}
@@ -144,7 +161,7 @@ const MoneyHowItWorksView = () => {
 
         <SectionDivider />
 
-        <Box twClassName="py-5 px-4">
+        <Box className="px-4 py-5">
           <Text
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}
@@ -164,7 +181,7 @@ const MoneyHowItWorksView = () => {
 
         <SectionDivider />
 
-        <Box twClassName="py-5 px-4 gap-3">
+        <Box className="gap-3 px-4 py-5">
           <Text
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}

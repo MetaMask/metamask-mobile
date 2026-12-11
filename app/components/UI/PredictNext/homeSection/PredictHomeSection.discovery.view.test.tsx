@@ -18,6 +18,8 @@ import {
   makePredictNextGameEvent,
   makePredictNextPosition,
   messengerCall,
+  publishPredictNextGameLiveUpdate,
+  publishPredictNextQuoteUpdate,
 } from '../../../../../tests/component-view/fixtures/predictNext';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
@@ -40,6 +42,17 @@ import { PredictNextRoutes } from '../navigation/routes';
 import { PredictOrderFlowProvider } from '../views/PredictOrderFlow';
 import { PredictHomeTestIds } from '../views/PredictHome/PredictHome.testIds';
 import { PredictOrderFlowTestIds } from '../views/PredictOrderFlow/internal/PredictOrderFlow.testIds';
+import type {
+  PredictDecimal,
+  PredictEntityId,
+  PredictTimestamp,
+} from '../types';
+// eslint-disable-next-line import-x/no-namespace -- spy on named PredictEventCard export
+import * as PredictEventCardModule from '../events/cards/PredictEventCard';
+// eslint-disable-next-line import-x/no-namespace -- spy on named game card projection export
+import * as GameCardProjectionModule from '../events/cards/internal/createGameCardProjection';
+// eslint-disable-next-line import-x/no-namespace -- spy on default ViewMoreCard export
+import * as ViewMoreCardModule from '../../../Views/Homepage/components/ViewMoreCard/ViewMoreCard';
 import { HomeDiscoveryHostContext } from './internal/next/homeDiscoveryHost';
 import { NextHomeDiscovery } from './internal/next/NextHomeDiscovery';
 import { PredictHomeSectionTestIds } from './PredictHomeSection.testIds';
@@ -58,6 +71,12 @@ const rollout = (venues: {
 });
 
 const KALSHI_ONLY = rollout({ polymarket: false, kalshi: true });
+
+/** The visit entry of a press on the Homepage Predict section. */
+const HOME_SECTION_ENTRY = {
+  entryPoint: 'home_section',
+  attributionSource: 'organic',
+};
 const LEGACY_LANE: PredictConfig = {
   enabled: false,
   venues: {
@@ -607,6 +626,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
           eventId: 'nfl-1',
           titleSnapshot: 'Packers vs Steelers',
         },
+        predictEntry: HOME_SECTION_ENTRY,
       });
       expect(
         view.queryByTestId(PredictOrderFlowTestIds.SHEET),
@@ -662,6 +682,7 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
 
       expect(await readRootParams(view)).toEqual({
         screen: PredictNextRoutes.HOME,
+        predictEntry: HOME_SECTION_ENTRY,
       });
     });
   });
@@ -839,6 +860,99 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
         view.getAllByTestId(PredictHomeSectionTestIds.DISCOVERY_CARD_SKELETON),
       ).toHaveLength(2);
       expect(watchCalls()).toEqual([]);
+    });
+
+    it('re-renders only the updated card and skips ViewMoreCard and untouched cards on live updates', async () => {
+      const viewMoreSpy = jest.spyOn(ViewMoreCardModule, 'default');
+      const cardSpy = jest.spyOn(PredictEventCardModule, 'PredictEventCard');
+      const projectionSpy = jest.spyOn(
+        GameCardProjectionModule,
+        'createGameCardProjection',
+      );
+
+      const view = renderDiscovery();
+      const firstCard = await view.findByTestId(
+        PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      );
+      await view.findByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-2'));
+
+      act(() => onScreen.set(true));
+      await waitFor(() =>
+        expect(watchCalls()).toEqual([
+          { venueId: KALSHI_VENUE_ID, eventIds: ALL_CARDS },
+        ]),
+      );
+
+      viewMoreSpy.mockClear();
+      cardSpy.mockClear();
+      projectionSpy.mockClear();
+
+      act(() => {
+        publishPredictNextGameLiveUpdate({
+          venueId: KALSHI_VENUE_ID,
+          eventId: 'nfl-1' as PredictEntityId,
+          type: 'football_game',
+          status: 'in_progress',
+          score: { away: '28', home: '24' },
+          period: 'Q4',
+          clock: '01:12',
+          observedAt: '2026-09-11T03:00:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      await waitFor(() =>
+        expect(within(firstCard).getByText('Q4 01:12')).toBeOnTheScreen(),
+      );
+
+      expect({
+        viewMoreRenders: viewMoreSpy.mock.calls.length,
+        cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+        projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+      }).toEqual({
+        viewMoreRenders: 0,
+        cardIds: ['nfl-1'],
+        projectionIds: ['nfl-1'],
+      });
+
+      viewMoreSpy.mockClear();
+      cardSpy.mockClear();
+      projectionSpy.mockClear();
+
+      act(() => {
+        publishPredictNextQuoteUpdate({
+          venueId: KALSHI_VENUE_ID,
+          marketId: 'ncaa-2-away-market' as PredictEntityId,
+          outcomes: [
+            {
+              id: 'ncaa-2-yes' as PredictEntityId,
+              side: 'yes',
+              askPrice: '0.61' as PredictDecimal,
+            },
+            {
+              id: 'ncaa-2-no' as PredictEntityId,
+              side: 'no',
+              askPrice: '0.39' as PredictDecimal,
+            },
+          ],
+          updatedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictHomeTestIds.gameQuote('ncaa-2', 'away')),
+        ).toHaveTextContent('61%'),
+      );
+
+      expect({
+        viewMoreRenders: viewMoreSpy.mock.calls.length,
+        cardIds: cardSpy.mock.calls.map(([props]) => props.event.id),
+        projectionIds: projectionSpy.mock.calls.map(([event]) => event.id),
+      }).toEqual({
+        viewMoreRenders: 0,
+        cardIds: ['ncaa-2'],
+        projectionIds: ['ncaa-2'],
+      });
     });
   });
 

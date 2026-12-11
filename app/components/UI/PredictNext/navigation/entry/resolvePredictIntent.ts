@@ -1,3 +1,4 @@
+import { toPredictVisitEntry } from '../../analytics/visitEntry';
 import { getPredictCampaignVenue } from '../../campaigns/campaignVenues';
 import type {
   PredictConfiguredVenue,
@@ -10,7 +11,7 @@ import {
   type LegacyLinkFeedContext,
 } from './internal/legacy/resolveLegacyIntent';
 import { resolveNextIntent } from './internal/next/resolveNextIntent';
-import { unavailable, type PredictIntentResolution } from './targets';
+import { ready, unavailable, type PredictIntentResolution } from './targets';
 
 /** Whether the implementation serving the Active Venue serves `venue`. */
 export const servesVenue = (
@@ -41,14 +42,28 @@ export const resolvePredictIntent = (
 ): PredictIntentResolution => {
   const campaign = intent.type === 'home' ? intent.campaign : undefined;
   if (implementation.status === 'resolving') {
-    return (intent.type === 'home' && campaign === undefined) ||
+    if (
+      (intent.type === 'home' && campaign === undefined) ||
       intent.type === 'feed' ||
       intent.type === 'linkList'
-      ? // Without the link feeds: a legacy generic feed screen exists only on
-        // the legacy stack, so an unresolved link takes the market list,
-        // which serves whichever Venue resolves.
-        resolveLegacyIntent(intent)
-      : unavailable('resolving');
+    ) {
+      // Without the link feeds: a legacy generic feed screen exists only on
+      // the legacy stack, so an unresolved link takes the market list,
+      // which serves whichever Venue resolves. The visit entry rides along
+      // for the PredictNext stack, should it mount.
+      const resolution = resolveLegacyIntent(intent);
+      return resolution.status === 'ready' &&
+        resolution.target.kind === 'predict'
+        ? ready({
+            kind: 'predict',
+            params: {
+              ...resolution.target.params,
+              predictEntry: toPredictVisitEntry(intent),
+            },
+          })
+        : resolution;
+    }
+    return unavailable('resolving');
   }
   if (
     campaign !== undefined &&

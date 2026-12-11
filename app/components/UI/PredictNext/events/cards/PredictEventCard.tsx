@@ -1,11 +1,13 @@
 import React from 'react';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { getEventGame } from '../game';
+import { isUpDownCardEvent } from '../window';
 import { EventCardGame, type EventCardGameVariant } from './EventCardGame';
 import {
   EventCardStandard,
   type EventCardStandardVariant,
 } from './EventCardStandard';
+import { EventCardUpDown } from './EventCardUpDown';
 
 /**
  * The card's presentation. 'compact', 'featured' and 'small' style game
@@ -47,23 +49,32 @@ export interface PredictEventCardProps {
 
 /**
  * An Event card for a feed surface: the game card for an Event with a Game,
- * the standard card otherwise. Whether the Event shows as live is derived
- * inside the cards, never passed in.
+ * the Up/Down card for a Kalshi Event with a valid window, the standard card
+ * otherwise. Whether the Event shows as live is derived inside the cards,
+ * never passed in. A Feed key never picks the Up/Down card.
  */
 export const PredictEventCard = ({
   event,
   variant = 'compact',
   onPress,
   onOrder,
-}: PredictEventCardProps) =>
-  getEventGame(event) ? (
-    <EventCardGame
-      event={event}
-      variant={GAME_VARIANT[variant]}
-      onPress={onPress}
-      onOrder={onOrder}
-    />
-  ) : (
+}: PredictEventCardProps) => {
+  if (getEventGame(event)) {
+    return (
+      <EventCardGame
+        event={event}
+        variant={GAME_VARIANT[variant]}
+        onPress={onPress}
+        onOrder={onOrder}
+      />
+    );
+  }
+  if (isUpDownCardEvent(event)) {
+    return (
+      <EventCardUpDown event={event} onPress={onPress} onOrder={onOrder} />
+    );
+  }
+  return (
     <EventCardStandard
       event={event}
       variant={STANDARD_VARIANT[variant]}
@@ -71,3 +82,4 @@ export const PredictEventCard = ({
       onOrder={onOrder}
     />
   );
+};

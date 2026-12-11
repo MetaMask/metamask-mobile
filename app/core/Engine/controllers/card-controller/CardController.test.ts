@@ -529,6 +529,38 @@ describe('CardController — auth methods', () => {
       expect(result.done).toBe(true);
     });
 
+    it('tags the stored session with the profile it was signed in under', async () => {
+      const provider = buildMockProvider();
+      provider.initiateAuth.mockResolvedValue(mockSession);
+      provider.submitCredentials.mockResolvedValue({
+        done: true,
+        tokenSet: mockTokenSet,
+      });
+      mockTokenStore.set.mockResolvedValue(true);
+      const { controller, messenger } =
+        buildControllerWithMockMessenger(provider);
+      const base = (messenger.call as jest.Mock).getMockImplementation();
+      const bearer = `e30.${Buffer.from(JSON.stringify({ sub: 'profile-1' })).toString('base64url')}.sig`;
+      (messenger.call as jest.Mock).mockImplementation(
+        (action: string, ...args: unknown[]) =>
+          action === 'AuthenticationController:getBearerToken'
+            ? Promise.resolve(bearer)
+            : base?.(action, ...args),
+      );
+
+      await controller.initiateAuth('US');
+      await controller.submitCredentials({
+        type: 'email_password',
+        email: 'a@b.com',
+        password: 'pass',
+      });
+
+      expect(mockTokenStore.set).toHaveBeenCalledWith('baanx', {
+        ...mockTokenSet,
+        profileId: 'profile-1',
+      });
+    });
+
     it('clears restored card home data on connect so a persisted card cannot survive it', async () => {
       const provider = buildMockProvider();
       provider.initiateAuth.mockResolvedValue(mockSession);
@@ -1049,6 +1081,31 @@ describe('CardController — auth methods', () => {
         isAuthenticated: true,
         location: 'international',
       });
+    });
+
+    it('keeps the session profile tag across a refresh', async () => {
+      const provider = buildMockProvider();
+      mockTokenStore.get.mockResolvedValue({
+        ...mockTokenSet,
+        profileId: 'profile-1',
+      });
+      provider.validateTokens.mockReturnValue('needs_refresh');
+      provider.refreshTokens.mockResolvedValue({
+        ...mockTokenSet,
+        accessToken: 'new-at',
+      });
+      mockTokenStore.set.mockResolvedValue(true);
+      const controller = buildController(provider);
+
+      await controller.validateAndRefreshSession();
+
+      expect(mockTokenStore.set).toHaveBeenCalledWith(
+        'baanx',
+        expect.objectContaining({
+          accessToken: 'new-at',
+          profileId: 'profile-1',
+        }),
+      );
     });
 
     it('clears tokens and returns unauthenticated when the provider rejects the refresh token', async () => {
@@ -2420,9 +2477,9 @@ describe('CardController — freezeCard', () => {
         resolveFreeze = resolve;
       }),
     );
-    provider.getCardDetails.mockResolvedValue({
-      ...mockCard,
-      status: CardStatus.FROZEN,
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.FROZEN },
     });
 
     const { controller } = buildControllerWithMockMessenger(provider, {
@@ -2442,17 +2499,23 @@ describe('CardController — freezeCard', () => {
     await freezePromise;
   });
 
-  it('updates card with fresh data from getCardDetails after successful freeze', async () => {
+  it('replaces the home data with a fresh provider fetch after a successful freeze', async () => {
     const provider = buildMockProvider();
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
-    const freshCard = { ...mockCard, status: CardStatus.FROZEN };
-    provider.getCardDetails.mockResolvedValue(freshCard);
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.FROZEN },
+      actions: [],
+    });
 
     const { controller } = buildControllerWithMockMessenger(provider, {
       isAuthenticated: true,
-      cardHomeData: mockCardHomeData as unknown as Record<string, null>,
+      cardHomeData: {
+        ...mockCardHomeData,
+        actions: [{ type: 'add_funds', enabled: true }],
+      } as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
 
@@ -2461,6 +2524,7 @@ describe('CardController — freezeCard', () => {
     const finalData = controller.state
       .cardHomeData as unknown as typeof mockCardHomeData;
     expect(finalData?.card?.status).toBe(CardStatus.FROZEN);
+    expect(finalData?.actions).toEqual([]);
   });
 
   it('rolls back to previous state when API call fails', async () => {
@@ -2510,9 +2574,9 @@ describe('CardController — freezeCard', () => {
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
-    provider.getCardDetails.mockResolvedValue({
-      ...mockCard,
-      status: CardStatus.FROZEN,
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.FROZEN },
     });
 
     const { controller } = buildControllerWithMockMessenger(provider);
@@ -2527,9 +2591,9 @@ describe('CardController — freezeCard', () => {
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
-    // Freeze succeeds, but the follow-up getCardDetails 401s and the refresh is
+    // Freeze succeeds, but the follow-up getCardHomeData 401s and the refresh is
     // rejected, tearing down the session inside #withAuthRetry.
-    provider.getCardDetails.mockRejectedValue(mockUnauthorizedError);
+    provider.getCardHomeData.mockRejectedValue(mockUnauthorizedError);
     provider.refreshTokens.mockRejectedValue(mockRefreshRejectedError);
 
     const { controller } = buildControllerWithMockMessenger(provider, {
@@ -2554,7 +2618,7 @@ describe('CardController — freezeCard', () => {
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
     // Refresh fails for a non-auth (transient) reason: session stays intact and
-    provider.getCardDetails.mockRejectedValue(new Error('network blip'));
+    provider.getCardHomeData.mockRejectedValue(new Error('network blip'));
 
     const { controller } = buildControllerWithMockMessenger(provider, {
       isAuthenticated: true,
@@ -2591,9 +2655,9 @@ describe('CardController — unfreezeCard', () => {
         resolveUnfreeze = resolve;
       }),
     );
-    provider.getCardDetails.mockResolvedValue({
-      ...mockCard,
-      status: CardStatus.ACTIVE,
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.ACTIVE },
     });
 
     const frozenHomeData = {
@@ -2614,6 +2678,35 @@ describe('CardController — unfreezeCard', () => {
 
     resolveUnfreeze();
     await unfreezePromise;
+  });
+
+  it('restores Add funds from a fresh provider fetch after a successful unfreeze', async () => {
+    const provider = buildMockProvider();
+    mockTokenStore.get.mockResolvedValue(mockTokenSet);
+    provider.validateTokens.mockReturnValue('valid');
+    provider.unfreezeCard.mockResolvedValue(undefined);
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.ACTIVE },
+      actions: [{ type: 'add_funds', enabled: true }],
+    });
+
+    const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
+      cardHomeData: {
+        ...mockCardHomeData,
+        card: { ...mockCard, status: CardStatus.FROZEN },
+        actions: [],
+      } as unknown as Record<string, null>,
+      cardHomeDataStatus: 'success',
+    });
+
+    await controller.unfreezeCard('card-1');
+
+    const finalData = controller.state
+      .cardHomeData as unknown as typeof mockCardHomeData;
+    expect(finalData?.card?.status).toBe(CardStatus.ACTIVE);
+    expect(finalData?.actions).toEqual([{ type: 'add_funds', enabled: true }]);
   });
 
   it('rolls back to frozen status when unfreeze API call fails', async () => {
@@ -2671,9 +2764,9 @@ describe('CardController — unfreezeCard', () => {
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.unfreezeCard.mockResolvedValue(undefined);
-    // Unfreeze succeeds, but the follow-up getCardDetails 401s and the refresh
+    // Unfreeze succeeds, but the follow-up getCardHomeData 401s and the refresh
     // is rejected, tearing down the session inside #withAuthRetry.
-    provider.getCardDetails.mockRejectedValue(mockUnauthorizedError);
+    provider.getCardHomeData.mockRejectedValue(mockUnauthorizedError);
     provider.refreshTokens.mockRejectedValue(mockRefreshRejectedError);
 
     const frozenHomeData = {
@@ -2702,7 +2795,7 @@ describe('CardController — unfreezeCard', () => {
     provider.validateTokens.mockReturnValue('valid');
     provider.unfreezeCard.mockResolvedValue(undefined);
     // Refresh fails for a non-auth (transient) reason: session stays intact and
-    provider.getCardDetails.mockRejectedValue(new Error('network blip'));
+    provider.getCardHomeData.mockRejectedValue(new Error('network blip'));
 
     const frozenHomeData = {
       ...mockCardHomeData,

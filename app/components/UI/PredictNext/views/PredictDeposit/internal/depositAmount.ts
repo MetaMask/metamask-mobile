@@ -1,48 +1,37 @@
-import { toUsdcBaseUnits } from '../../../funding';
+import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../../../funding/deposit/checkDepositPlan';
+import {
+  meetsUsdMinimum,
+  toUsdcBaseUnits,
+} from '../../../funding/deposit/usdcTransfer';
 import type { PredictAmount } from '../../../types';
 
-/** The Polymarket deposit rules: at least 1 USD, no maximum. */
-export const MINIMUM_DEPOSIT_USD = 1;
-const MAX_INPUT_DIGITS = 9;
 const USDC_BASE_UNITS_PER_CENT = BigInt(10_000);
 const CENTS_PER_DOLLAR = BigInt(100);
-const MINIMUM_DEPOSIT_BASE_UNITS = BigInt(MINIMUM_DEPOSIT_USD * 1_000_000);
 
-/**
- * Keypad input as a USD amount: digits and one point, at most nine whole
- * digits and two decimals, no leading zeros. Extra keys are dropped, never
- * rounded into the amount.
- */
-export const sanitizeDepositInput = (next: string): string => {
-  const cleaned = next.replace(/[^0-9.]/gu, '');
-  const dotIndex = cleaned.indexOf('.');
-  const whole = (dotIndex === -1 ? cleaned : cleaned.slice(0, dotIndex))
-    .slice(0, MAX_INPUT_DIGITS)
-    .replace(/^0+(?=\d)/u, '');
-  if (dotIndex === -1) {
-    return whole;
-  }
-  const decimals = cleaned
-    .slice(dotIndex + 1)
-    .replace(/\./gu, '')
-    .slice(0, 2);
-  return `${whole.length > 0 ? whole : '0'}.${decimals}`;
-};
-
-/** Whether keypad input is a complete amount: digits, then at most two
- * decimals. `'25.'` is still being typed. */
-export const isCompleteDepositAmount = (amount: string): boolean =>
-  /^\d{1,9}(\.\d{1,2})?$/u.test(amount);
+/** A trailing point is incomplete, even if the amount otherwise meets the floor. */
+export const isCompleteDepositAmount = (
+  amount: string,
+  amountDecimals = 2,
+): boolean =>
+  /^\d{1,9}(\.\d+)?$/u.test(amount) &&
+  (amount.split('.')[1]?.length ?? 0) <= amountDecimals;
 
 /** Keypad input as USDC base units, or undefined while it is incomplete. */
-export const depositInputBaseUnits = (input: string): bigint | undefined =>
-  isCompleteDepositAmount(input) ? toUsdcBaseUnits(input) : undefined;
+export const depositInputBaseUnits = (
+  input: string,
+  amountDecimals = 2,
+): bigint | undefined =>
+  isCompleteDepositAmount(input, amountDecimals)
+    ? toUsdcBaseUnits(input)
+    : undefined;
 
-/** Whether complete keypad input reaches the 1 USD minimum. */
-export const meetsDepositMinimum = (input: string): boolean => {
-  const baseUnits = depositInputBaseUnits(input);
-  return baseUnits !== undefined && baseUnits >= MINIMUM_DEPOSIT_BASE_UNITS;
-};
+/** Whether complete keypad input reaches the catalog minimum. */
+export const meetsDepositMinimum = (
+  input: string,
+  policy = DEFAULT_DEPOSIT_AMOUNT_POLICY,
+): boolean =>
+  isCompleteDepositAmount(input, policy.amountDecimals) &&
+  meetsUsdMinimum(input, policy.minimumAmount);
 
 /** Complete keypad input as the funding routes carry it: USD with two
  * decimals, `'25'` as `'25.00'`. */

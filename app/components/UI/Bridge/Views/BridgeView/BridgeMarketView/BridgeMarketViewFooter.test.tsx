@@ -165,7 +165,11 @@ function renderFooter(
   props: Partial<React.ComponentProps<typeof BridgeMarketViewFooter>> = {},
 ) {
   return renderWithProvider(
-    <BridgeMarketViewFooter location={mockLocation} {...props} />,
+    <BridgeMarketViewFooter
+      location={mockLocation}
+      onGetNewQuote={jest.fn()}
+      {...props}
+    />,
     { state },
   );
 }

@@ -66,7 +66,7 @@ export const createStyles = ({ colors, typography }: Theme) =>
     ctaBtn: {
       width: '100%',
       alignSelf: 'center',
-      margin: 16,
+      marginTop: 16,
     },
     rightSection: {
       flex: 1,
@@ -133,15 +133,6 @@ export const createStyles = ({ colors, typography }: Theme) =>
       flex: 1,
       backgroundColor: colors.background.default,
     },
-    navContainer: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: 16,
-    },
-    header: {
-      paddingInline: 4,
-      flex: 1,
-    },
     announcementDescriptionText: {
       ...typography.sBodyMD,
       fontFamily: getFontFamily(TextVariant.BodyMD),
@@ -150,8 +141,5 @@ export const createStyles = ({ colors, typography }: Theme) =>
       // Announcement Description has some underlying padding that we want to remove.
       marginTop: -16,
       textAlign: 'justify',
-    },
-    backIcon: {
-      marginLeft: 16,
     },
   });

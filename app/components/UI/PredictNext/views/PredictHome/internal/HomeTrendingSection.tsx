@@ -7,7 +7,6 @@ import {
 } from '@metamask/design-system-react-native';
 import type { ListRenderItem } from '@shopify/flash-list';
 import { strings } from '../../../../../../../locales/i18n';
-import { PredictEventCard } from '../../../events/cards';
 import type {
   PredictEvent,
   PredictMarket,
@@ -16,6 +15,7 @@ import type {
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import { Carousel, type CarouselPagination } from './Carousel';
 import { CarouselPaginationDots } from './CarouselPaginationDots';
+import { HomeEventCard } from './HomeEventCard';
 
 // The design's card row: 340pt wide, 12pt apart; skeletons are 268pt tall.
 const CARD_WIDTH = 340;
@@ -53,13 +53,15 @@ interface HomeTrendingSectionProps {
   ) => void;
   /** Reports the section's frame within the scroll content. */
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** Called when the user pages the carousel to another card. */
+  onPageChange?: (page: number) => void;
 }
 
 const TrendingCardSkeleton = () => (
   <Skeleton
     width={CARD_WIDTH}
     height={SKELETON_HEIGHT}
-    twClassName="rounded-[20px]"
+    className="rounded-[20px]"
     testID={PredictHomeTestIds.HOME_TRENDING_SKELETON}
   />
 );
@@ -73,7 +75,7 @@ const TrendingCardSkeleton = () => (
  * cards stand in while loading, and nothing renders once loaded without an
  * Event.
  */
-export const HomeTrendingSection = ({
+const HomeTrendingSectionComponent = ({
   title,
   events,
   isLoading,
@@ -81,15 +83,16 @@ export const HomeTrendingSection = ({
   onOpenEvent,
   onOrder,
   onLayout,
+  onPageChange,
 }: HomeTrendingSectionProps) => {
   // The carousel takes a mutable array.
   const data = useMemo(() => [...events], [events]);
   const renderItem = useCallback<ListRenderItem<PredictEvent>>(
     ({ item }) => (
-      <PredictEventCard
+      <HomeEventCard
         event={item}
         variant="featured"
-        onPress={() => onOpenEvent(item)}
+        onOpenEvent={onOpenEvent}
         onOrder={onOrder}
       />
     ),
@@ -100,7 +103,7 @@ export const HomeTrendingSection = ({
   const renderFooter = useCallback(
     ({ activePage, totalPages }: CarouselPagination) =>
       isLoading || totalPages <= 1 ? null : (
-        <Box twClassName="pt-3">
+        <Box className="pt-3">
           <CarouselPaginationDots
             totalPages={totalPages}
             activePage={activePage}
@@ -118,13 +121,13 @@ export const HomeTrendingSection = ({
   return (
     <Box
       testID={PredictHomeTestIds.HOME_TRENDING}
-      twClassName="-mx-4 gap-4"
+      className="-mx-4 gap-4"
       onLayout={onLayout}
     >
       <SectionHeader
         testID={PredictHomeTestIds.HOME_TRENDING_HEADER}
         title={getCarouselTitle(title)}
-        twClassName="py-0"
+        className="py-0"
         {...(onOpen
           ? {
               isInteractive: true,
@@ -144,8 +147,12 @@ export const HomeTrendingSection = ({
         cardWidth={CARD_WIDTH}
         gap={CARD_GAP}
         renderFooter={renderFooter}
+        onPageChange={onPageChange}
         testID={PredictHomeTestIds.HOME_TRENDING_CAROUSEL}
       />
     </Box>
   );
 };
+
+export const HomeTrendingSection = React.memo(HomeTrendingSectionComponent);
+HomeTrendingSection.displayName = 'HomeTrendingSection';
