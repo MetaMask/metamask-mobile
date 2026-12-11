@@ -20,21 +20,6 @@ jest.mock('../../providers/PerpsStreamManager', () => ({
   usePerpsStream: jest.fn(() => mockPerpsStream),
 }));
 
-const mockPerpsControllerState: {
-  activeProvider: string;
-  defaultProvider: string | null;
-} = { activeProvider: 'aggregated', defaultProvider: 'hyperliquid' };
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: jest.fn((selector: (state: unknown) => unknown) =>
-    selector({
-      engine: {
-        backgroundState: { PerpsController: { ...mockPerpsControllerState } },
-      },
-    }),
-  ),
-}));
-
 // Mock DevLogger to suppress logs in tests
 jest.mock('../../../../../core/SDKConnect/utils/DevLogger');
 
@@ -57,8 +42,6 @@ describe('usePerpsLiveCandles', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockFetchHistoricalCandles.mockReset();
-    mockPerpsControllerState.activeProvider = 'aggregated';
-    mockPerpsControllerState.defaultProvider = 'hyperliquid';
   });
 
   it('subscribes to candles on mount', () => {
@@ -528,31 +511,9 @@ describe('usePerpsLiveCandles', () => {
     expect(result.current.isLoadingMore).toBe(false);
   });
 
-  it('does not fetch default-venue history for a pinned venue', async () => {
-    mockCandleSubscribe.mockReturnValue(jest.fn());
-    const { result } = renderHook(() =>
-      usePerpsLiveCandles({
-        symbol: 'BTC',
-        providerId: 'lighter',
-        interval: CandlePeriod.OneHour,
-        duration: TimeDuration.OneDay,
-      }),
-    );
-
-    await act(async () => {
-      await result.current.fetchMoreHistory();
-    });
-
-    expect(mockFetchHistoricalCandles).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['the aggregated routing default', 'aggregated', 'hyperliquid'],
-    ['the direct venue', 'lighter', 'lighter'],
-  ] as const)(
-    'fetches history for a chart tagged with %s',
-    async (_label, activeProvider, providerId) => {
-      mockPerpsControllerState.activeProvider = activeProvider;
+  it.each(['hyperliquid', 'lighter'] as const)(
+    'fetches history from the %s venue for a chart pinned to it',
+    async (providerId) => {
       mockCandleSubscribe.mockReturnValue(jest.fn());
       mockFetchHistoricalCandles.mockResolvedValue(undefined);
       const { result } = renderHook(() =>
