@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AccessibilityInfo } from 'react-native';
 import {
   type RouteProp,
@@ -24,6 +30,7 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { usePredictAnalytics } from '../../analytics';
 import {
@@ -57,6 +64,8 @@ import {
   toDepositAmount,
 } from './internal/depositAmount';
 import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
+import { formatUsd } from '../../utils/formatUsd';
+import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../../funding/deposit/checkDepositPlan';
 import { useDepositFlow } from './internal/useDepositFlow';
 import {
   findNetworkClientId,
@@ -111,8 +120,12 @@ const noticeFor = (outcome: DepositOutcome): DepositNotice | undefined => {
 
 /** Whether the amount is known to be more than the wallet holds. An unknown
  * balance never blocks: the wallet's confirmation still checks it. */
-const exceedsBalance = (input: string, balance: UsdcBalance): boolean => {
-  const baseUnits = depositInputBaseUnits(input);
+const exceedsBalance = (
+  input: string,
+  balance: UsdcBalance,
+  amountDecimals: number,
+): boolean => {
+  const baseUnits = depositInputBaseUnits(input, amountDecimals);
   return (
     balance.status === 'ready' &&
     baseUnits !== undefined &&
@@ -170,11 +183,26 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
   const environmentResolution = useDepositEnvironment(venueId);
-  const environment =
-    environmentResolution.status === 'ready'
-      ? environmentResolution.environment
-      : undefined;
   const isEnvironmentReady = environmentResolution.status === 'ready';
+  const catalogPolicy = isEnvironmentReady
+    ? environmentResolution.amountPolicy
+    : undefined;
+  // The signing request always uses integer cents, even if the catalog
+  // advertises finer precision, so the keypad stops at two decimals.
+  const amountDecimals = Math.min(
+    (catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY).amountDecimals,
+    2,
+  );
+  const amountPolicy = useMemo(
+    () => ({
+      ...(catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY),
+      amountDecimals,
+    }),
+    [catalogPolicy, amountDecimals],
+  );
+  const environment = isEnvironmentReady
+    ? environmentResolution.environment
+    : undefined;
   const isSimulated = environment?.transferMode === 'simulated';
   const setupMessage = !fundingWallet
     ? 'predict_next.deposit.wallet_required'
@@ -184,7 +212,9 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       : payFallback && environment?.transferMode === 'wallet'
         ? 'predict_next.deposit.reopen_pay'
         : undefined;
-  const isOffline = useNetworkTier() === 'NONE';
+  const networkTier = useNetworkTier();
+  const [hardwareTier] = useState(getHardwareTier);
+  const isOffline = networkTier === 'NONE';
   const balance = useUsdcBalance({
     network: environment?.network,
     address: fundingWallet,
@@ -241,7 +271,10 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     venueId,
     environment,
     fundingWallet,
-    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
+    addressPollIntervalMs:
+      hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR'
+        ? ADDRESS_POLL_INTERVAL_MS * 2
+        : ADDRESS_POLL_INTERVAL_MS,
     onTransferSent: () => {
       const run = runRef.current;
       if (run) {
@@ -272,20 +305,23 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     wasReviewRef.current = isReview;
   }, [reviewAmount, trackDepositSteps]);
 
-  const isComplete = isCompleteDepositAmount(input);
-  const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
+  const isComplete = isCompleteDepositAmount(input, amountDecimals);
+  const meetsMinimum = meetsDepositMinimum(input, amountPolicy);
+  const isBelowMinimum = isComplete && !meetsMinimum;
   const isShort =
-    isEnvironmentReady && !isSimulated && exceedsBalance(input, balance);
-  const canContinue =
     isEnvironmentReady &&
-    !setupMessage &&
-    meetsDepositMinimum(input) &&
-    !isShort;
+    !isSimulated &&
+    exceedsBalance(input, balance, amountDecimals);
+  const canContinue =
+    isEnvironmentReady && !setupMessage && meetsMinimum && !isShort;
 
-  const editAmount = useCallback((next: string) => {
-    setInput(sanitizeUsdInput(next));
-    setNotice(undefined);
-  }, []);
+  const editAmount = useCallback(
+    (next: string) => {
+      setInput(sanitizeUsdInput(next, amountDecimals));
+      setNotice(undefined);
+    },
+    [amountDecimals],
+  );
 
   const handleOutcome = useCallback(
     async (outcome: DepositOutcome | undefined) => {
@@ -450,7 +486,16 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       network: environment.network.networkName,
     });
   } else if (isBelowMinimum) {
-    alertText = strings('predict_next.deposit.minimum');
+    alertText = catalogPolicy
+      ? strings('predict_next.deposit.pay_errors.minimum', {
+          amount: formatUsd(
+            catalogPolicy.minimumAmount,
+            // The catalog's own precision: rounding could show a minimum
+            // the keypad still refuses.
+            Math.max(2, catalogPolicy.amountDecimals),
+          ),
+        })
+      : strings('predict_next.deposit.minimum');
   }
   const noticeText = notice ? strings(NOTICE_COPY[notice]) : undefined;
 
