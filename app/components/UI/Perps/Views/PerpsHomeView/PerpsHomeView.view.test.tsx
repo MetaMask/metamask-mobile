@@ -88,6 +88,7 @@ import {
   SOCIAL_FEED_RETRY_TEST_ID,
 } from '../../../SocialFeed/components/SocialFeedStates.testIds';
 import {
+  perpsProviderState,
   wirePerpsControllerForStore,
   withLighterBuildEnabled,
 } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
@@ -736,6 +737,162 @@ describe('PerpsHomeView', () => {
       expect(
         screen.queryByTestId(getPerpsHomePositionCardVenueBadgeSelector(0)),
       ).toBeNull();
+    });
+  });
+
+  describe('default exchange', () => {
+    withLighterBuildEnabled();
+
+    // The confirmation and the legacy withdraw screen open as screens nested
+    // in the Perps root stack.
+    const confirmationProbe = [
+      {
+        name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        mount: 'perps-root' as const,
+        Component: createRouteParamsProbe(
+          Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        ) as ComponentType<unknown>,
+      },
+      { name: Routes.PERPS.WITHDRAW, mount: 'perps-root' as const },
+    ];
+
+    const lighterUnavailableOverrides = (): DeepPartial<RootState> => ({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            activeProvider: 'aggregated' as const,
+            defaultProvider: 'lighter' as const,
+          },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              perpsLighterProviderEnabled: {
+                enabled: false,
+                minimumVersion: '0.0.0',
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const renderFunded = (overrides: DeepPartial<RootState>) =>
+      renderPerpsHomeView({
+        overrides: {
+          ...eligibleOverrides,
+          engine: {
+            backgroundState: {
+              ...eligibleOverrides.engine.backgroundState,
+              ...overrides.engine?.backgroundState,
+              // The preset seeds a pending confirmation transaction. Clear it
+              // so the deposit and withdraw navigate immediately.
+              TransactionController: { transactions: [] },
+              PerpsController: {
+                ...eligibleOverrides.engine.backgroundState.PerpsController,
+                ...overrides.engine?.backgroundState?.PerpsController,
+              },
+            },
+          },
+        },
+        extraRoutes: confirmationProbe,
+        streamOverrides: {
+          account: createFundedAccountForViews('100'),
+          positions: [],
+          orders: [],
+          marketData: [createEthMarketForViews()],
+        },
+      });
+
+    const readConfirmationParams = async (): Promise<{
+      perpsProvider?: string;
+    }> =>
+      JSON.parse(
+        (
+          await screen.findByTestId(
+            getRouteParamsProbeTestId(
+              Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            ),
+          )
+        ).props.children as string,
+      );
+
+    it('opens the Lighter deposit when Lighter is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'lighter'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBe('lighter');
+    });
+
+    it('withdraws from Lighter when Lighter is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'lighter'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBe('lighter');
+    });
+
+    it('keeps the controller routing for a deposit when Hyperliquid is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'hyperliquid'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBeUndefined();
+    });
+
+    it('keeps the legacy withdraw screen when Hyperliquid is the saved default exchange', async () => {
+      renderFunded(perpsProviderState('aggregated', 'hyperliquid'));
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(`route-${Routes.PERPS.WITHDRAW}`),
+      ).toBeOnTheScreen();
+    });
+
+    it('falls back to Hyperliquid for a deposit when the saved Lighter default is unavailable', async () => {
+      renderFunded(lighterUnavailableOverrides());
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      );
+
+      const params = await readConfirmationParams();
+      expect(params.perpsProvider).toBeUndefined();
+    });
+
+    it('falls back to the Hyperliquid withdraw when the saved Lighter default is unavailable', async () => {
+      renderFunded(lighterUnavailableOverrides());
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketBalanceActionsSelectorsIDs.WITHDRAW_BUTTON,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(`route-${Routes.PERPS.WITHDRAW}`),
+      ).toBeOnTheScreen();
     });
   });
 

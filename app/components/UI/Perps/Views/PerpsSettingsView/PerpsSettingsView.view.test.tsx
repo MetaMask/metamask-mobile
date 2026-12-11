@@ -244,6 +244,7 @@ describe('PerpsSettingsView', () => {
 
   it('saves and closes the sheet when an exchange is picked', async () => {
     const setDefaultProvider = mockSetDefaultProvider();
+    const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
     renderPerpsSettingsView({ overrides: settingsState(true) });
 
     fireEvent.press(
@@ -264,11 +265,24 @@ describe('PerpsSettingsView', () => {
     expect(
       screen.getByTestId(PerpsSettingsViewSelectorsIDs.CONTAINER),
     ).toBeOnTheScreen();
+    expect(trackEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PERPS_UI_INTERACTION.category,
+        properties: expect.objectContaining({
+          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+            // oxlint-disable-next-line typescript/no-deprecated
+            PERPS_EVENT_VALUE.INTERACTION_TYPE.SETTING_CHANGED,
+          [PERPS_EVENT_PROPERTY.PROVIDER]: 'lighter',
+        }),
+      }),
+    );
+    trackEventSpy.mockRestore();
   });
 
   it('keeps the sheet open on the saved exchange when saving fails', async () => {
     const setDefaultProvider = mockSetDefaultProvider();
     setDefaultProvider.mockReturnValue({ success: false });
+    const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
     renderPerpsSettingsView({ overrides: settingsState(true) });
 
     fireEvent.press(
@@ -295,6 +309,16 @@ describe('PerpsSettingsView', () => {
         `${PerpsDefaultExchangeSheetSelectorsIDs.COLUMN}-lighter`,
       ),
     ).toHaveProp('accessibilityState', { checked: false });
+    expect(trackEventSpy).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+            // oxlint-disable-next-line typescript/no-deprecated
+            PERPS_EVENT_VALUE.INTERACTION_TYPE.SETTING_CHANGED,
+        }),
+      }),
+    );
+    trackEventSpy.mockRestore();
   });
 
   it('saves when the exchange radio is pressed', async () => {
