@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  View,
   ActivityIndicator,
   FlatList,
   Pressable,
@@ -26,7 +27,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import RewardsErrorBanner from '../components/RewardsErrorBanner';
 import VipPerpsTransactionRow from '../components/Vip/VipPerpsTransactionRow';
@@ -88,6 +89,7 @@ const VipTransactionRowSkeleton: React.FC = () => {
 };
 
 const RewardsVipTransactionsView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -299,8 +301,7 @@ const RewardsVipTransactionsView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="RewardsVipTransactionsView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.CONTAINER}
       >
@@ -317,6 +318,7 @@ const RewardsVipTransactionsView: React.FC = () => {
         {renderListHeader()}
 
         <FlatList<TransactionListItem>
+          contentContainerStyle={{ paddingBottom: bottomInset }}
           testID={REWARDS_VIP_TRANSACTIONS_VIEW_TEST_IDS.LIST}
           data={groupedItems}
           renderItem={renderItem}
@@ -330,7 +332,7 @@ const RewardsVipTransactionsView: React.FC = () => {
           }
           showsVerticalScrollIndicator={false}
         />
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

@@ -3,7 +3,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -81,8 +81,7 @@ const RewardsSettingsView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="RewardsSettingsView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_SETTINGS_SAFE_AREA_TEST_ID}
       >
@@ -94,7 +93,7 @@ const RewardsSettingsView: React.FC = () => {
           backButtonProps={{ testID: 'header-back-button' }}
           includesTopInset
         />
-        <Box className="flex-1 gap-4 py-4">
+        <Box className="flex-1 gap-4 pt-4">
           <RewardSettingsAccountGroupList
             onRequestOptOut={handleRequestOptOut}
             offDeviceAccounts={offDeviceAccounts}
@@ -117,7 +116,7 @@ const RewardsSettingsView: React.FC = () => {
             onClose={handleOptOutClose}
           />
         )}
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
   BoxFlexDirection,
@@ -57,6 +57,7 @@ const getMetricColor = (value: number | null): TextColor => {
 };
 
 const PredictThePitchCampaignStatsView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route =
@@ -126,8 +127,7 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
       navigation={navigation}
       view="PredictThePitchCampaignStatsView"
     >
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={PREDICT_THE_PITCH_CAMPAIGN_STATS_VIEW_TEST_IDS.CONTAINER}
       >
@@ -140,7 +140,7 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
         />
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('pb-4')}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           <Box className="p-4">
             <PredictThePitchStatsHeader
@@ -286,7 +286,7 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
             )}
           </Box>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

@@ -16,7 +16,10 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
@@ -82,6 +85,7 @@ const vipTierCardSkeletonStyle = {
 };
 
 const RewardsVipViewContent: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const dispatch = useDispatch();
@@ -171,7 +175,7 @@ const RewardsVipViewContent: React.FC = () => {
   return (
     <ErrorBoundary navigation={navigation} view="RewardsVipView">
       <SafeAreaView
-        edges={{ top: 'additive', bottom: 'additive' }}
+        edges={{ top: 'additive' }}
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIEW_SELECTORS.VIP_VIEW}
       >
@@ -194,7 +198,10 @@ const RewardsVipViewContent: React.FC = () => {
         />
 
         <ScrollView
-          contentContainerStyle={tw.style('py-4 pb-8 gap-4')}
+          contentContainerStyle={[
+            tw.style('pt-4 gap-4'),
+            { paddingBottom: bottomInset + 32 },
+          ]}
           testID={REWARDS_VIP_VIEW_TEST_IDS.SCROLL}
         >
           {showSkeleton ? (

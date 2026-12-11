@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { Box, TextVariant } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
@@ -32,6 +32,7 @@ export const CAMPAIGN_MECHANICS_TEST_IDS = {
 } as const;
 
 const CampaignMechanicsView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
@@ -57,8 +58,7 @@ const CampaignMechanicsView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="CampaignMechanicsView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={CAMPAIGN_MECHANICS_TEST_IDS.CONTAINER}
       >
@@ -73,7 +73,10 @@ const CampaignMechanicsView: React.FC = () => {
         />
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('py-4')}
+          contentContainerStyle={[
+            tw.style('pt-4'),
+            { paddingBottom: bottomInset + 16 },
+          ]}
         >
           {howItWorks && !isMoneyAccountSweepstakes && (
             <Box
@@ -102,7 +105,7 @@ const CampaignMechanicsView: React.FC = () => {
             </Box>
           )}
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

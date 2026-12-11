@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import CampaignViewHeader from '../components/Campaigns/CampaignViewHeader';
@@ -30,6 +30,7 @@ export const PERPS_CAMPAIGN_LEADERBOARD_VIEW_TEST_IDS = {
 } as const;
 
 const PerpsTradingCampaignLeaderboardView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route =
@@ -82,8 +83,7 @@ const PerpsTradingCampaignLeaderboardView: React.FC = () => {
       navigation={navigation}
       view="PerpsTradingCampaignLeaderboardView"
     >
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={PERPS_CAMPAIGN_LEADERBOARD_VIEW_TEST_IDS.CONTAINER}
       >
@@ -96,7 +96,7 @@ const PerpsTradingCampaignLeaderboardView: React.FC = () => {
         />
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('pb-4')}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           {/* User position header */}
           {isOptedIn && hasPosition && (
@@ -128,7 +128,7 @@ const PerpsTradingCampaignLeaderboardView: React.FC = () => {
             />
           </Box>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };

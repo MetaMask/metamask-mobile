@@ -4,7 +4,10 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { Box, Skeleton } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import {
@@ -30,6 +33,7 @@ export const REWARDS_VIP_TIERS_VIEW_TEST_IDS = {
 } as const;
 
 const RewardsVipTiersViewContent: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -71,7 +75,7 @@ const RewardsVipTiersViewContent: React.FC = () => {
   return (
     <ErrorBoundary navigation={navigation} view="RewardsVipTiersView">
       <SafeAreaView
-        edges={{ top: 'additive', bottom: 'additive' }}
+        edges={{ top: 'additive' }}
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIP_TIERS_VIEW_TEST_IDS.ROOT}
       >
@@ -82,7 +86,12 @@ const RewardsVipTiersViewContent: React.FC = () => {
           onBack={() => navigation.goBack()}
           backButtonProps={{ testID: 'header-back-button' }}
         />
-        <ScrollView contentContainerStyle={tw.style('py-4 gap-2 pb-8')}>
+        <ScrollView
+          contentContainerStyle={[
+            tw.style('pt-4 gap-2'),
+            { paddingBottom: bottomInset + 32 },
+          ]}
+        >
           {showSkeleton ? (
             <Box
               className="gap-2 px-4"

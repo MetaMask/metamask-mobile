@@ -1,9 +1,9 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
   BoxAlignItems,
@@ -61,6 +61,7 @@ const CheckIcon: React.FC = () => (
 );
 
 const PerpsTradingCampaignStatsView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route =
@@ -137,8 +138,7 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
 
   return (
     <ErrorBoundary navigation={navigation} view="PerpsTradingCampaignStatsView">
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
+      <View
         style={tw.style('flex-1 bg-default')}
         testID={PERPS_CAMPAIGN_STATS_VIEW_TEST_IDS.CONTAINER}
       >
@@ -151,7 +151,7 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
         />
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={tw.style('pb-4')}
+          contentContainerStyle={{ paddingBottom: bottomInset + 16 }}
         >
           <Box className="p-4">
             <PerpsTradingCampaignStatsHeader
@@ -289,7 +289,7 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
             )}
           </Box>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     </ErrorBoundary>
   );
 };
