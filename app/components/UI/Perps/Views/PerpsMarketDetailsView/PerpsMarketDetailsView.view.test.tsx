@@ -518,6 +518,52 @@ describe('PerpsMarketDetailsView', () => {
       }
     });
 
+    it('keeps the HIP-3 DEX in a read-only row when trading is halted on a single-venue market', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid', {
+        marketSource: 'xyz',
+      });
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      jest
+        .mocked(Engine.context.PerpsController.subscribeToPrices)
+        .mockImplementation(({ callback }) => {
+          callback([
+            {
+              symbol: 'ETH',
+              price: '2000',
+              oraclePrice: '1000',
+              isTradable: true,
+              timestamp: Date.now(),
+              providerId: 'hyperliquid',
+            },
+          ] as never);
+          return () => undefined;
+        });
+      try {
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: { market: hyperliquidMarket },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            positions: [],
+            marketData: [hyperliquidMarket],
+          },
+        });
+
+        expect(await screen.findByText('at trade[XYZ]')).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(`${PerpsTradeOnSelectorsIDs.ROW}-chevron`),
+        ).toBeNull();
+        expect(
+          screen.queryByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON),
+        ).toBeNull();
+      } finally {
+        jest
+          .mocked(Engine.context.PerpsController.subscribeToPrices)
+          .mockImplementation(() => () => undefined);
+      }
+    });
+
     it('shows the row when a filtered markets list routes only one venue', async () => {
       const hyperliquidMarket = twoVenueEth('hyperliquid');
       const lighterMarket = twoVenueEth('lighter');

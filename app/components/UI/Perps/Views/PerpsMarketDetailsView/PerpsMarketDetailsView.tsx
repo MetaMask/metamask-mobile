@@ -2210,7 +2210,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   const hasTradeActions = hasLongShortButtons && !isTradingHalted;
   // The venue picker stays reachable when trade actions are hidden.
-  const hasActionsFooter = hasTradeActions || isSelectorVisible;
+  const showTradeOnRow =
+    isSelectorVisible || (isMultiProviderEnabled && !!dexName);
+  const hasActionsFooter = hasTradeActions || showTradeOnRow;
   const isFeedScroller = isPerpsSocialEnabled && feedAssetIds !== null;
   // One FlashList scrolls every tab. The disclaimer stays inside Overview
   // and Top traders, which unmount on Feed. A list footer would be recycled
@@ -2599,7 +2601,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
               )}
             </>
           )}
-          {isSelectorVisible || (isMultiProviderEnabled && dexName) ? (
+          {showTradeOnRow ? (
             <PerpsTradeOnRow
               providerId={tradeVenueId}
               dexName={dexName}
