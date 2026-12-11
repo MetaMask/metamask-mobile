@@ -340,6 +340,25 @@ describe('transactionTransforms', () => {
         expect(result).toHaveLength(2);
       });
 
+      it('does not aggregate same-symbol close fills from different venues', () => {
+        const hyperliquidFill = createFill({
+          orderId: 'hl-1',
+          direction: 'Close Long',
+          timestamp: 1700000000000,
+          providerId: 'hyperliquid',
+        });
+        const lighterFill = createFill({
+          orderId: 'lt-1',
+          direction: 'Close Long',
+          timestamp: 1700000000500,
+          providerId: 'lighter',
+        });
+
+        const result = aggregateFillsByOrder([hyperliquidFill, lighterFill]);
+
+        expect(result).toHaveLength(2);
+      });
+
       it('does not aggregate fills with different close directions', () => {
         const closeLongFill = createFill({
           direction: 'Close Long',

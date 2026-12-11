@@ -219,6 +219,9 @@ export function mapPerpsTransaction({
   collateralAssetId,
 }: MapPerpsTransactionArgs): ActivityListItem | null {
   const { id, timestamp } = transaction;
+  const perpsProviderId = transaction.providerId
+    ? { perpsProviderId: transaction.providerId }
+    : {};
 
   if (transaction.type === 'deposit' || transaction.type === 'withdrawal') {
     const dw = transaction.depositWithdrawal;
@@ -285,6 +288,7 @@ export function mapPerpsTransaction({
       timestamp,
       hash: id,
       data: {
+        ...perpsProviderId,
         ...(fill.amountNumber !== undefined && fill.isPositive !== undefined
           ? {
               token: toToken(
@@ -345,6 +349,7 @@ export function mapPerpsTransaction({
       hash: id,
       data: {
         ...(perpsTriggerOrderType ? { perpsTriggerOrderType } : {}),
+        ...perpsProviderId,
         token: toToken(Number(order.size), 'out', quoteAsset),
         sourceToken: {
           ...(assetSize ? { amount: assetSize } : {}),

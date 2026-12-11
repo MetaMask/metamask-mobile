@@ -95,6 +95,7 @@ function ResolvedActivityListItemRow({
           networkImageSource={networkImageSource}
           iconUrl={content.avatarIconUrl ?? nftImageUrl}
           perpsMarketSymbol={content.perpsMarketSymbol}
+          perpsProviderId={content.perpsProviderId}
           styles={styles}
           testIdSuffix={item.hash ?? index ?? 0}
           tokens={content.avatarTokens}
