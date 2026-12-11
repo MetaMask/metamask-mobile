@@ -30,7 +30,6 @@ import {
   type TabViewRoute,
 } from '../../../component-library/components-temp/Tabs';
 import { strings } from '../../../../locales/i18n';
-import Routes from '../../../constants/navigation/Routes';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import BasicFunctionalityEmptyState from '../../UI/BasicFunctionality/BasicFunctionalityEmptyState/BasicFunctionalityEmptyState';
 import TrendingFeedSessionManager from '../../UI/Trending/services/TrendingFeedSessionManager';
@@ -229,7 +228,6 @@ ExploreTabs.displayName = 'ExploreTabs';
 
 export const ExploreFeed: React.FC = () => {
   const tw = useTailwind();
-  const navigation = useNavigation<AppNavigationProp>();
   const tabProps = useExploreRefresh();
   const tabsListRef = useRef<ExploreTabsHandle>(null);
   const sessionManager = TrendingFeedSessionManager.getInstance();
@@ -258,10 +256,6 @@ export const ExploreFeed: React.FC = () => {
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
     useHeaderGlassInset(true, insets.top);
 
-  const handleHamburgerPress = useCallback(() => {
-    navigation.navigate(Routes.SETTINGS_VIEW);
-  }, [navigation]);
-
   const scenes = useMemo<Record<ExploreTabKey, React.ReactElement>>(
     () => ({
       now: <NowTab {...tabProps} />,
@@ -283,7 +277,6 @@ export const ExploreFeed: React.FC = () => {
       <HeaderHubGlass
         testID={TrendingViewSelectorsIDs.EXPLORE_HEADER_ROOT}
         leadingItem="avatar"
-        onLeadingPress={handleHamburgerPress}
         hasUnreadDot={hasAccountsMenuAttention}
         topInset={insets.top}
         onLayout={handleFloatingHeaderLayout}

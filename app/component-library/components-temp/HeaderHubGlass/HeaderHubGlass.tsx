@@ -21,7 +21,6 @@ import {
   ButtonIconSize,
   FontWeight,
   HeaderStandard,
-  Icon,
   IconColor,
   IconName,
   IconSize,
@@ -65,10 +64,13 @@ export interface HeaderHubActionItem {
   testID?: string;
 }
 
-export type HeaderHubGlassProps = HeaderGlassOptions & {
+export type HeaderHubGlassProps = Omit<HeaderGlassOptions, 'isGlass'> & {
   /** Leading control: 'menu' (default), 'avatar' (L1 profile), or 'back' (L2). */
   leadingItem?: HeaderHubLeadingItem;
-  /** Handler for tapping the leading item. */
+  /**
+   * Handler for tapping the leading item. Ignored for 'avatar': the avatar
+   * always opens the X-style accounts drawer (TMCU-1969 prototype).
+   */
   onLeadingPress?: () => void;
   /** Accessibility label for the leading item. */
   leadingAccessibilityLabel?: string;
@@ -81,8 +83,6 @@ export type HeaderHubGlassProps = HeaderGlassOptions & {
   avatar?: React.ReactNode;
   /** Custom testID for the default avatar's fallback (no-profile) artwork. */
   avatarTestID?: string;
-  /** Shows a chevron-down next to the leading avatar (account-selector affordance). */
-  hasLeadingChevron?: boolean;
   /** Optional centered title string. */
   title?: string;
   /** Custom testID for the centered title string. */
@@ -152,7 +152,6 @@ const renderLeadingAccessory = ({
   hasUnreadDot,
   avatar,
   avatarTestID,
-  hasLeadingChevron,
   leadingTestID,
 }: Pick<
   HeaderHubGlassProps,
@@ -162,7 +161,6 @@ const renderLeadingAccessory = ({
   | 'hasUnreadDot'
   | 'avatar'
   | 'avatarTestID'
-  | 'hasLeadingChevron'
   | 'leadingTestID'
 >): React.ReactNode => {
   if (leadingItem === 'back') {
@@ -197,20 +195,7 @@ const renderLeadingAccessory = ({
             ) : null
           }
         >
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            gap={1}
-          >
-            {avatar ?? <HeaderHubAvatar testID={avatarTestID} />}
-            {hasLeadingChevron ? (
-              <Icon
-                name={IconName.ArrowDown}
-                size={IconSize.Sm}
-                color={IconColor.IconDefault}
-              />
-            ) : null}
-          </Box>
+          {avatar ?? <HeaderHubAvatar testID={avatarTestID} />}
         </BadgeWrapper>
       </ButtonAnimated>
     );
@@ -317,17 +302,15 @@ const renderEndActions = (
  * Social header without wiring profile state itself.
  */
 const HeaderHubGlass = ({
-  isGlass: isGlassProp = true,
   backdrop,
   fadeInDistance,
-  isFloating: isFloatingProp,
+  isFloating = true,
   leadingItem = 'menu',
   onLeadingPress,
   leadingAccessibilityLabel,
   hasUnreadDot = false,
   avatar,
   avatarTestID,
-  hasLeadingChevron = false,
   title,
   titleTestID,
   centerAccessory,
@@ -346,10 +329,8 @@ const HeaderHubGlass = ({
   testID,
   leadingTestID,
 }: HeaderHubGlassProps) => {
-  // TMCU-1969 prototype: back and close stay glass even where the screen's
-  // flag is off. Those screens lay out for an in-flow header.
-  const isGlass = true;
-  const isFloating = isGlassProp ? isFloatingProp : false;
+  // TMCU-1969 prototype: the hub header is always glass, even where the
+  // screen's own flag is off. Those screens lay out for an in-flow header.
   const resolvedLeadingAccessory = renderLeadingAccessory({
     leadingItem,
     onLeadingPress,
@@ -357,7 +338,6 @@ const HeaderHubGlass = ({
     hasUnreadDot,
     avatar,
     avatarTestID,
-    hasLeadingChevron,
     leadingTestID,
   });
 
@@ -433,10 +413,6 @@ const HeaderHubGlass = ({
           ) : null))}
     </HeaderStandard>
   );
-
-  if (!isGlass) {
-    return header;
-  }
 
   return (
     <HeaderGlass

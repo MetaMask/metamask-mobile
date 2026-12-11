@@ -1091,7 +1091,6 @@ const Wallet = ({
       <HeaderHubGlass
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ROOT}
         leadingItem="avatar"
-        onLeadingPress={handleHamburgerPress}
         leadingAccessibilityLabel={displayName}
         hasUnreadDot={hasAccountsMenuAttention}
         titleMode="scroll"

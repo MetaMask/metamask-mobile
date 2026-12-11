@@ -836,9 +836,6 @@ const MoneyHomeView = () => {
 
   // TMCU-1969 prototype: Home header wiring for the Money tab.
   const hasAccountsMenuAttention = useAccountsMenuAttention();
-  const handleHamburgerPress = useCallback(() => {
-    navigation.navigate(Routes.SETTINGS_VIEW);
-  }, [navigation]);
   const handleSearchPress = useCallback(() => {
     navigateToExploreSearch(navigation, false);
   }, [navigation]);
@@ -1538,7 +1535,6 @@ const MoneyHomeView = () => {
         <HeaderHubGlass
           testID={MoneyHeaderTestIds.CONTAINER}
           leadingItem="avatar"
-          onLeadingPress={handleHamburgerPress}
           hasUnreadDot={hasAccountsMenuAttention}
           title={strings('money.title')}
           titleMode="scroll"
