@@ -8,6 +8,7 @@ import {
 } from './e2eStateExport';
 import { dispatchPerpsCommand } from './e2ePerpsCommandHandler';
 import { dispatchQrSyncCommand } from './e2eQrSyncCommandHandler';
+import { dispatchRampsCommand } from './e2eRampsCommandHandler';
 
 let hasStartedPolling = false;
 let pollTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -127,6 +128,16 @@ async function pollOnce(): Promise<void> {
               e,
             );
           }
+          break;
+        }
+        case E2ECommandTypes.seedTransakAccessToken: {
+          // Not awaited so a slow keychain write cannot stall later commands.
+          // Log only the type: args carry the access token.
+          dispatchRampsCommand(item).catch(() =>
+            DevLogger.log(
+              '[E2E Command Server Polling] Error handling ramps command',
+            ),
+          );
           break;
         }
         default:
