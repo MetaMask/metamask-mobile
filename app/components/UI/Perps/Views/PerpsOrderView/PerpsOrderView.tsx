@@ -75,7 +75,6 @@ import {
   calculateRoEForPrice,
   getPerpsDisplaySymbol,
   type InputMethod,
-  type MarketInfo,
   type OrderParams,
   type OrderType,
   type PerpsProviderType,
@@ -88,7 +87,6 @@ import {
 import {
   PERPS_ANALYTICS_PREVIOUS_LEVERAGE,
   PERPS_ANALYTICS_SIZE_UNIT,
-  PERPS_TRADE_ON_INTERACTION,
 } from '../../constants/perpsAnalytics';
 import {
   resolveShownPerpsSizeDenomination,
@@ -100,9 +98,8 @@ import {
   PerpsOrderProvider,
   usePerpsOrderContext,
 } from '../../contexts/PerpsOrderContext';
-import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import { usePerpsOtherVenueMarket } from '../../hooks/usePerpsOtherVenueMarket';
-import { useLeverageExchangePromptDismissal } from '../../hooks/useLeverageExchangePromptDismissal';
+import { usePerpsLeverageExchangePrompt } from '../../hooks/usePerpsLeverageExchangePrompt';
+import { isMarketDataForProvider } from '../../utils/marketUtils';
 import {
   useHasExistingPosition,
   useMinimumOrderAmount,
@@ -315,11 +312,6 @@ const logRejection = (operation: string) => (error: unknown) => {
     context: { name, data: {} },
   });
 };
-
-const isMarketDataForProvider = (
-  data: MarketInfo | null,
-  providerId: PerpsProviderType | undefined,
-) => !data?.providerId || !providerId || data.providerId === providerId;
 
 const TRADE_SHEET_SCREEN_DEPTH: Record<PerpsTradeSheetScreen, number> = {
   trade: 0,
@@ -664,71 +656,11 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const szDecimals = marketData?.szDecimals ?? defaultSzDecimals ?? null;
   const maxLeverage = marketData?.maxLeverage ?? defaultMaxLeverage ?? null;
 
-  const { isMultiProviderEnabled } = usePerpsProvider();
-  const { marketKey: exchangePromptMarketKey, otherVenueMarket } =
-    usePerpsOtherVenueMarket({
-      market:
-        isMultiProviderEnabled && orderVenueId
-          ? { symbol: orderForm.asset, providerId: orderVenueId }
-          : undefined,
-    });
-  const otherVenueProviderId = otherVenueMarket?.providerId;
-  const { marketData: otherVenueMarketData } = usePerpsMarketData({
-    asset:
-      otherVenueProviderId && otherVenueMarket ? otherVenueMarket.symbol : '',
-    providerId: otherVenueProviderId,
+  const exchangePrompt = usePerpsLeverageExchangePrompt({
+    asset: orderForm.asset,
+    providerId: orderVenueId,
+    enabled: isDataReady,
   });
-  const otherVenueMaxLeverage = isMarketDataForProvider(
-    otherVenueMarketData,
-    otherVenueProviderId,
-  )
-    ? otherVenueMarketData?.maxLeverage
-    : undefined;
-  const {
-    isDismissed: isExchangePromptDismissed,
-    dismiss: dismissExchangePrompt,
-  } = useLeverageExchangePromptDismissal(exchangePromptMarketKey);
-  const handleExchangePromptSwitch = useCallback(() => {
-    if (!otherVenueProviderId) return;
-    navigation.setParams({
-      providerId: otherVenueProviderId,
-      defaultMaxLeverage: otherVenueMaxLeverage,
-    });
-    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-        PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
-      [PERPS_EVENT_PROPERTY.PROVIDER]: otherVenueProviderId,
-      [PERPS_EVENT_PROPERTY.ASSET]: orderForm.asset,
-    });
-  }, [
-    navigation,
-    orderForm.asset,
-    otherVenueMaxLeverage,
-    otherVenueProviderId,
-    track,
-  ]);
-  const exchangePrompt = useMemo(
-    () =>
-      isMultiProviderEnabled &&
-      otherVenueProviderId &&
-      otherVenueMaxLeverage &&
-      !isExchangePromptDismissed
-        ? {
-            otherProviderId: otherVenueProviderId,
-            otherMaxLeverage: otherVenueMaxLeverage,
-            onSwitch: handleExchangePromptSwitch,
-            onDismiss: dismissExchangePrompt,
-          }
-        : undefined,
-    [
-      dismissExchangePrompt,
-      handleExchangePromptSwitch,
-      isExchangePromptDismissed,
-      isMultiProviderEnabled,
-      otherVenueMaxLeverage,
-      otherVenueProviderId,
-    ],
-  );
   // The first frame requests no asset (`isDataReady` is still false). Treat
   // that as loading, not a failed market, so entries without route defaults
   // (Social copy trade) do not flash the error.

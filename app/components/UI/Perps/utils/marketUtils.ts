@@ -9,6 +9,7 @@
 import {
   HYPERLIQUID_ASSET_ICONS_BASE_URL,
   METAMASK_PERPS_ICONS_BASE_URL,
+  type MarketInfo,
   type PerpsMarketData,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
@@ -64,6 +65,12 @@ export const shouldSubscribeToMarketRowPrices = (
  * @param market - Market data object (only needs marketType and marketSource fields)
  * @returns Badge type to display, or undefined for no badge (main DEX)
  */
+export const isMarketDataForProvider = (
+  data: MarketInfo | null,
+  providerId: PerpsProviderType | undefined,
+): boolean =>
+  !data?.providerId || !providerId || data.providerId === providerId;
+
 export const getMarketBadgeType = (
   market: Pick<PerpsMarketData, 'marketType' | 'marketSource'>,
 ): BadgeType | undefined =>

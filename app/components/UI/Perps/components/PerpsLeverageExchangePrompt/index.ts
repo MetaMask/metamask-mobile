@@ -1,2 +1,5 @@
 export { default } from './PerpsLeverageExchangePrompt';
-export type { PerpsLeverageExchangePromptProps } from './PerpsLeverageExchangePrompt.types';
+export type {
+  PerpsLeverageExchangePromptConfig,
+  PerpsLeverageExchangePromptProps,
+} from './PerpsLeverageExchangePrompt.types';

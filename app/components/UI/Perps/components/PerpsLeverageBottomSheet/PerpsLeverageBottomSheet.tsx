@@ -74,7 +74,7 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import PerpsLeverageExchangePrompt, {
-  type PerpsLeverageExchangePromptProps,
+  type PerpsLeverageExchangePromptConfig,
 } from '../PerpsLeverageExchangePrompt';
 
 interface PerpsLeverageBottomSheetProps {
@@ -96,10 +96,7 @@ interface PerpsLeverageBottomSheetProps {
   orderType?: OrderType;
   marginMode?: MarginMode;
   enableConfirmHaptics?: boolean;
-  exchangePrompt?: Omit<
-    PerpsLeverageExchangePromptProps,
-    'currentMaxLeverage' | 'testID'
-  >;
+  exchangePrompt?: PerpsLeverageExchangePromptConfig;
 }
 
 const LEVERAGE_ITEM_WIDTH = 56;

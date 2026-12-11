@@ -24,6 +24,7 @@ import {
   PERPS_EVENT_VALUE,
   type CandleData,
   type CrossLiquidationEstimate,
+  type MarketInfo,
   type PriceUpdate,
   type OrderBookData,
   type OrderBookLevel,
@@ -59,6 +60,7 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsAmountDisplaySelectorsIDs,
+  PerpsLeverageBottomSheetSelectorsIDs,
   PerpsLeverageExchangePromptSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
@@ -2326,25 +2328,27 @@ describe('leverage exchange prompt', () => {
   const ethOnBothExchanges = (
     hyperliquidMax: number,
     lighterMax: number,
-  ): Parameters<
-    jest.MockedFunction<
-      typeof Engine.context.PerpsController.getMarkets
-    >['mockResolvedValue']
-  >[0] => [
+    lighterSzDecimals = crossMarginMarketInfo.szDecimals,
+  ): MarketInfo[] => [
     { ...crossMarginMarketInfo, maxLeverage: hyperliquidMax },
     {
       ...crossMarginMarketInfo,
       maxLeverage: lighterMax,
+      szDecimals: lighterSzDecimals,
       providerId: 'lighter',
     },
   ];
   let restoreGetMarkets: () => void = () => undefined;
 
-  const installMarkets = (hyperliquidMax: number, lighterMax: number) => {
+  const installMarkets = (
+    hyperliquidMax: number,
+    lighterMax: number,
+    lighterSzDecimals?: number,
+  ) => {
     const getMarkets = jest.mocked(Engine.context.PerpsController.getMarkets);
     const previous = getMarkets.getMockImplementation();
     getMarkets.mockResolvedValue(
-      ethOnBothExchanges(hyperliquidMax, lighterMax),
+      ethOnBothExchanges(hyperliquidMax, lighterMax, lighterSzDecimals),
     );
     restoreGetMarkets = () => {
       if (previous) {
@@ -2357,7 +2361,13 @@ describe('leverage exchange prompt', () => {
     restoreGetMarkets();
   });
 
-  const openLeverageAtMax = async (leverage: number) => {
+  const openLeverageAtMax = async (
+    leverage: number,
+    {
+      defaultSzDecimals,
+      lighterSymbol = 'ETH',
+    }: { defaultSzDecimals?: number; lighterSymbol?: string } = {},
+  ) => {
     const twoExchange = perpsTwoExchangeState('sameMarketOnBoth');
     const { stream } = renderPerpsOrderView({
       ...twoExchange,
@@ -2381,6 +2391,7 @@ describe('leverage exchange prompt', () => {
         marketData: (['hyperliquid', 'lighter'] as const).map((providerId) =>
           createEthMarketForViews({
             providerId,
+            symbol: providerId === 'lighter' ? lighterSymbol : 'ETH',
             marketKey: 'ETH',
             priceScale: 1,
           }),
@@ -2392,6 +2403,7 @@ describe('leverage exchange prompt', () => {
         amount: '120',
         leverage,
         providerId: 'hyperliquid',
+        defaultSzDecimals,
       },
     });
     await waitForDeferredOrderData();
@@ -2399,6 +2411,7 @@ describe('leverage exchange prompt', () => {
     fireEvent.press(
       await screen.findByTestId(PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW),
     );
+    return stream;
   };
 
   describe('with both exchanges enabled', () => {
@@ -2454,9 +2467,7 @@ describe('leverage exchange prompt', () => {
       await screen.findByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH);
 
       const getMarkets = jest.mocked(Engine.context.PerpsController.getMarkets);
-      let resolvePending: (
-        markets: ReturnType<typeof ethOnBothExchanges>,
-      ) => void = () => undefined;
+      let resolvePending: (markets: MarketInfo[]) => void = () => undefined;
       getMarkets.mockImplementation(
         async () =>
           new Promise((resolve) => {
@@ -2480,6 +2491,59 @@ describe('leverage exchange prompt', () => {
       await act(async () => {
         resolvePending(ethOnBothExchanges(20, 50));
       });
+    });
+
+    it('sizes the order with the new exchange precision after a switch', async () => {
+      installMarkets(20, 50, 4);
+      const stream = await openLeverageAtMax(20, { defaultSzDecimals: 2 });
+      await screen.findByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH);
+      const lighterSize = calculatePositionSize({
+        amount: '120',
+        price: 2500,
+        szDecimals: 4,
+      });
+      const getMarkets = jest.mocked(Engine.context.PerpsController.getMarkets);
+      let resolvePending: (markets: MarketInfo[]) => void = () => undefined;
+      getMarkets.mockImplementation(
+        async () =>
+          new Promise((resolve) => {
+            resolvePending = resolve;
+          }),
+      );
+
+      fireEvent.press(
+        screen.getByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH),
+      );
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON,
+        ),
+      );
+      emitEthPrice(stream);
+
+      expect(
+        await screen.findByText(`${formatPositionSize(lighterSize)} ETH`),
+      ).toBeOnTheScreen();
+
+      await act(async () => {
+        resolvePending(ethOnBothExchanges(20, 50, 4));
+      });
+
+      expect(
+        await screen.findByText(`${formatPositionSize(lighterSize)} ETH`),
+      ).toBeOnTheScreen();
+    });
+
+    it('does not suggest an exchange that lists the market under another symbol', async () => {
+      installMarkets(20, 50);
+      await openLeverageAtMax(20, { lighterSymbol: '1000ETH' });
+
+      expect(
+        await screen.findByTestId(getPerpsLeveragePickerItemTestId(20)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
     });
 
     it('does not suggest an exchange that does not go higher', async () => {

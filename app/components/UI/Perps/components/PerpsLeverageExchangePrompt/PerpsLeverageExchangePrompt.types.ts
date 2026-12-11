@@ -8,3 +8,8 @@ export interface PerpsLeverageExchangePromptProps {
   onDismiss: () => void;
   testID?: string;
 }
+
+export type PerpsLeverageExchangePromptConfig = Omit<
+  PerpsLeverageExchangePromptProps,
+  'currentMaxLeverage' | 'testID'
+>;
