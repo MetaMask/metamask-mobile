@@ -16,7 +16,7 @@ import { toSumSubLocale } from '../../../utils/toSumSubLocale';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStatusScreen from '../../components/KalshiStatusScreen';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
-import { KALSHI_VENDOR } from '../../kalshiFlow';
+import { KALSHI_VENDOR, refreshKalshiStep } from '../../kalshiFlow';
 import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
 
 interface SumSubStepProps {
@@ -34,8 +34,10 @@ interface SumSubStepProps {
 /**
  * Opens SumSub as soon as the phone code is accepted.
  *
- * The fox stays underneath the SumSub experience. If SumSub cannot open, a
- * dialog offers another try or a way out. Closing SumSub early leaves the flow.
+ * The fox stays underneath the SumSub experience. If SumSub cannot open, the
+ * step is read again, since kyc-api may have moved the user past SumSub. If
+ * it has not, a dialog offers another try or a way out. Closing SumSub early
+ * leaves the flow.
  *
  * When SumSub still wants something after a submission (`retry`), nothing
  * opens by itself. A screen mapped from `reasons` explains what is needed and
@@ -89,6 +91,13 @@ const SumSubStep = ({ onBack, status, reasons }: SumSubStepProps) => {
           return;
         }
         if (outcome === 'failed') {
+          // kyc-api refuses a journey for a session already past SumSub
+          // (`session_already_finalized`), and the controller reports that as
+          // `failed` without the code. A step that moved on routes away.
+          const step = await refreshKalshiStep();
+          if (step && step.id !== 'sumsub') {
+            return;
+          }
           openRetryDialog();
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }

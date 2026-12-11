@@ -105,6 +105,7 @@ describe('SumSubStep', () => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     flow.launchProviderFlow.mockResolvedValue('submitted');
+    flow.refreshStep.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -168,6 +169,27 @@ describe('SumSubStep', () => {
     await pressAlertButton(0);
 
     expect(screen.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the step again and skips the dialog when SumSub cannot open because the step moved on', async () => {
+    flow.launchProviderFlow.mockResolvedValue('failed');
+    flow.refreshStep.mockResolvedValue({ id: 'decision' });
+    const screen = launch();
+
+    await waitFor(() =>
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+    );
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(screen.onBack).not.toHaveBeenCalled();
+  });
+
+  it('offers another try when SumSub cannot open and the step is still SumSub', async () => {
+    flow.launchProviderFlow.mockResolvedValue('failed');
+    flow.refreshStep.mockResolvedValue({ id: 'sumsub' });
+    launch();
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(flow.refreshStep).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the flow when the user closes SumSub early', async () => {
@@ -426,6 +448,20 @@ describe('SumSubStep', () => {
       await pressAlertButton(0);
 
       expect(screen.onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the dialog when SumSub cannot open because the step moved on', async () => {
+      flow.launchProviderFlow.mockResolvedValue('failed');
+      flow.refreshStep.mockResolvedValue({ id: 'decision' });
+      const screen = launch('retry', ['document_required']);
+
+      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+
+      await waitFor(() =>
+        expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+      );
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(screen.onBack).not.toHaveBeenCalled();
     });
 
     it('returns to the retry screen after another try is closed early', async () => {
