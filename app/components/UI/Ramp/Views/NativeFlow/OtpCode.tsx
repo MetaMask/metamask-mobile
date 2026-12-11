@@ -59,6 +59,7 @@ import { useRampsController } from '../../hooks/useRampsController';
 import { parseUserFacingError } from '../../utils/parseUserFacingError';
 import { useHeadlessRampProps } from '../../headless/useHeadlessRampProps';
 import { getChainIdFromAssetId, getSession } from '../../headless';
+import { toHeadlessBuyError } from '../../headless/sessionRegistry';
 import { OtpCodeSelectorsIDs } from './OtpCode.testIds';
 import { hasTestOverrides } from '../../../../../util/test/utils';
 import { useSelector } from 'react-redux';
@@ -299,22 +300,33 @@ const V2OtpCode = () => {
             .build(),
         );
 
-        if (amount && currency && assetId) {
+        const headlessSession = getSession(headlessSessionId);
+        const resolvedAmount =
+          amount ??
+          (headlessSession?.params.amount != null
+            ? String(headlessSession.params.amount)
+            : undefined);
+        const resolvedCurrency =
+          currency ??
+          headlessSession?.params.currency ??
+          userRegion?.country?.currency;
+        const resolvedAssetId = assetId ?? headlessSession?.params.assetId;
+
+        if (resolvedAmount && resolvedCurrency && resolvedAssetId) {
           try {
-            const headlessSession = getSession(headlessSessionId);
             const paymentMethod =
               headlessSession?.params.paymentMethodId ??
               headlessSession?.params.quote.quote.paymentMethod ??
               selectedPaymentMethod?.id ??
               '';
             const quoteArguments = [
-              currency,
-              assetId,
-              (headlessSessionId && getChainIdFromAssetId(assetId)) ||
+              resolvedCurrency,
+              resolvedAssetId,
+              (headlessSessionId && getChainIdFromAssetId(resolvedAssetId)) ||
                 selectedToken?.chainId ||
                 '',
               paymentMethod,
-              amount,
+              resolvedAmount,
             ] as const;
             // Fee-on-top: request the native quote with the default fee mode
             // (the fee is added on top of the amount).
@@ -326,9 +338,14 @@ const V2OtpCode = () => {
               strings('deposit.otp_code.error'),
             );
             if (headlessSessionId) {
+              const typedError = toHeadlessBuyError(routeError);
               navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
                 headlessSessionId,
                 nativeFlowError,
+                nativeFlowErrorCode: typedError.code,
+                ...(typedError.details
+                  ? { nativeFlowErrorDetails: typedError.details }
+                  : {}),
               });
             } else {
               navigation.navigate(Routes.RAMP.AMOUNT_INPUT, {
@@ -337,14 +354,14 @@ const V2OtpCode = () => {
             }
           }
         } else if (headlessSessionId) {
-          // Successful auth with no amount/currency/assetId: route back to the
-          // still-mounted Host. This is a programmatic refocus, not a user
-          // back-out, so flag it to disable the host's focus-dismissal
-          // heuristic — otherwise the regained focus would be misread as
-          // `user_dismissed` and kill the live session.
+          // Without amount/currency/assetId, OtpCode cannot re-fetch the
+          // quote and the Host's session is already `continued`, so returning
+          // silently would leave the consumer on an endless spinner. Surface
+          // an error so HeadlessHost fails the session and dismisses the
+          // modal.
           navigation.navigate(Routes.RAMP.HEADLESS_HOST, {
             headlessSessionId,
-            suppressFocusDismissal: true,
+            nativeFlowError: strings('deposit.buildQuote.unexpectedError'),
           });
         } else {
           navigation.navigate(Routes.RAMP.AMOUNT_INPUT);
@@ -377,6 +394,7 @@ const V2OtpCode = () => {
     value,
     currentStateToken,
     userRegion?.regionCode,
+    userRegion?.country?.currency,
     trackEvent,
     createEventBuilder,
     amount,

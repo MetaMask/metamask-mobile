@@ -30,7 +30,6 @@ const MarketingMomentTitle = ({
   variant = TextVariant.DisplayXl,
   style,
   className,
-  twClassName,
   children,
   ...props
 }: TextProps) => {
@@ -63,8 +62,7 @@ const MarketingMomentTitle = ({
       {...props}
       variant={presentation.variant}
       fontFamily={presentation.fontFamily ?? FontFamily.Default}
-      // `className` wins over the deprecated `twClassName`.
-      className={className ?? twClassName}
+      className={className}
       style={titleStyle.length > 0 ? titleStyle : undefined}
     >
       {children}

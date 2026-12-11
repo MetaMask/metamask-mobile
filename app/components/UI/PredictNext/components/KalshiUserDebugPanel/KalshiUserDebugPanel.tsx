@@ -102,7 +102,7 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
   const loadStatuses = useCallback((): void => {
     const vendor =
       Engine.context.VendorOnboardingController.state.vendors[KALSHI_VENDOR];
-    setKycStep(`${vendor?.step ?? '—'} / ${vendor?.status ?? '—'}`);
+    setKycStep(`${vendor?.step?.id ?? '—'} / ${vendor?.status ?? '—'}`);
     setVenueState(LOADING);
     createKalshiActivationClient()
       .getStatus()

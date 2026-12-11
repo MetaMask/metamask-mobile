@@ -36,6 +36,7 @@ import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayFiatPayment } from '../pay/useTransactionPayData';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
@@ -92,11 +93,21 @@ export enum DepositPrefillStatus {
 
 export function useDepositPrefillAmount({
   autoSelectFiatPayment = false,
+  disableDepositPrefill = false,
 }: {
+  /**
+   * Turns prefill off. A prefill submits Continue on its own, so a flow whose
+   * Continue only a user's tap may run sets this.
+   */
+  disableDepositPrefill?: boolean;
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
-  const { amount } = useParams<{ amount?: string }>();
+  const { amount: rawAmount } = useParams<{ amount?: string }>();
+  const amount =
+    rawAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawAmount);
   const { payToken } = useTransactionPayToken();
   const fiatPayment = useTransactionPayFiatPayment();
   const { availableTokens } = useTransactionPayAvailableTokens();
@@ -136,6 +147,10 @@ export function useDepositPrefillAmount({
   // CustomAmountInfo flows (perps/predict/withdraw) must not read or apply it.
   // Experiment Viewed is emitted from MoneyAccountDepositInfo via useABTest.
   const enabled = useMemo(() => {
+    if (disableDepositPrefill) {
+      return false;
+    }
+
     if (!isMoneyAccountDeposit) {
       return prefilledAmountConfig.enabled;
     }
@@ -178,6 +193,7 @@ export function useDepositPrefillAmount({
   }, [
     amount,
     depositIntent,
+    disableDepositPrefill,
     isMoneyAccountDeposit,
     prefilledAmountConfig.enabled,
     remoteFeatureFlags,

@@ -11,6 +11,7 @@ export const ProHubTestIds = {
   HERO: 'pro-hub-hero',
   HERO_TITLE: 'pro-hub-hero-title',
   HERO_VALUE: 'pro-hub-hero-value',
+  HERO_VALUE_LINK: 'pro-hub-hero-value-link',
   HERO_VALUE_LABEL: 'pro-hub-hero-value-label',
   MEMBERSHIP_ALERT_BANNER: (kind: string) =>
     `pro-hub-membership-alert-banner-${kind}`,

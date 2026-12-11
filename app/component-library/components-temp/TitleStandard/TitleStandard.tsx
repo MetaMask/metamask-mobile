@@ -42,16 +42,12 @@ const TitleStandard: React.FC<TitleStandardProps> = ({
   bottomLabelProps,
   testID,
   className,
-  twClassName,
 }) => {
   const hasTopContent = topAccessory || topLabel;
   const hasBottomContent = bottomAccessory || bottomLabel;
 
   return (
-    <Box
-      className={[twClassName, className].filter(Boolean).join(' ')}
-      testID={testID}
-    >
+    <Box className={className} testID={testID}>
       {hasTopContent && (
         <Box>
           {topLabel ? (

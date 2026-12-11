@@ -3,29 +3,18 @@ import { Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { KycStepStatus } from '@metamask/kyc-controller';
 import {
-  AvatarIcon,
-  AvatarIconSeverity,
-  AvatarIconSize,
   Box,
   BoxAlignItems,
   BoxJustifyContent,
-  IconName,
-  ListItem,
-  ListItemVariant,
-  Text,
-  TextButton,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import VbaFoxLoader from '../../../../Ramp/Views/VirtualBankAccount/VbaFoxLoader';
-import { IDENTITY_VERIFICATION_LEARN_MORE_URL } from '../../../constants';
 import { toSumSubLocale } from '../../../utils/toSumSubLocale';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
-import KalshiStepLayout from '../../components/KalshiStepLayout';
+import KalshiStatusScreen from '../../components/KalshiStatusScreen';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
 import {
@@ -50,6 +39,7 @@ const RETRY_ROWS = [
     title: 'kyc.verify_identity.step_take_selfie',
   },
 ] as const;
+import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
 
 /**
  * kyc-api can still report the SumSub step for a while after a submission,
@@ -83,10 +73,13 @@ const nextSubmittedReadDelayMs = (reads: number): number => {
 interface SumSubStepProps {
   onBack: () => void;
   /**
-   * How kyc-api reports verification. `retry` shows a page before SumSub
-   * opens. Any other value, or none, opens SumSub as soon as the page mounts.
+   * How kyc-api reports verification. `retry` shows the reason-specific retry
+   * screen before SumSub opens. Any other value, or none, opens SumSub as soon
+   * as the page mounts.
    */
   status?: KycStepStatus | null;
+  /** Retry reasons reported by kyc-api when `status === 'retry'`. */
+  reasons?: readonly string[] | null;
 }
 
 /**
@@ -106,7 +99,7 @@ interface SumSubStepProps {
  * passes. A submission this app run is remembered for a while, so reopening
  * the flow in that time shows the pending page instead of opening SumSub.
  */
-const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
+const SumSubStep = ({ onBack, status, reasons }: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
   const [recentSubmission] = useState(getRecentKalshiSumSubSubmission);
@@ -264,49 +257,12 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   }
 
   return (
-    <KalshiStepLayout
+    <KalshiStatusScreen
+      content={getKalshiRetryScreenContent(reasons)}
+      onPrimary={handleContinue}
+      onSecondary={onBack}
       onBack={onBack}
-      title={strings('kyc.kalshi_onboarding.sumsub_retry_title')}
-      primary={{
-        label: strings('kyc.kalshi_onboarding.continue'),
-        onPress: handleContinue,
-      }}
-      secondary={{
-        label: strings('kyc.kalshi_onboarding.not_now'),
-        onPress: onBack,
-      }}
-    >
-      <Text
-        variant={TextVariant.BodyMd}
-        color={TextColor.TextAlternative}
-        className="mt-2"
-      >
-        {strings('kyc.kalshi_onboarding.sumsub_retry_body')}{' '}
-        <TextButton
-          variant={TextVariant.BodyMd}
-          onPress={handleLearnMore}
-          testID={KalshiOnboardingTestIds.LEARN_MORE}
-        >
-          {strings('kyc.verify_identity.learn_more')}
-        </TextButton>
-      </Text>
-      <Box className="mt-4">
-        {RETRY_ROWS.map((row) => (
-          <ListItem
-            key={row.id}
-            variant={ListItemVariant.OneLine}
-            avatar={
-              <AvatarIcon
-                iconName={row.icon}
-                severity={AvatarIconSeverity.Neutral}
-                size={AvatarIconSize.Lg}
-              />
-            }
-            title={strings(row.title)}
-          />
-        ))}
-      </Box>
-    </KalshiStepLayout>
+    />
   );
 };
 

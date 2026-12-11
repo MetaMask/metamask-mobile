@@ -6,6 +6,12 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import Routes from '../../../../constants/navigation/Routes';
+import { transparentModalStackOptions } from '../../../../constants/navigation/clearStackNavigatorOptions';
+import { Confirm } from '../../../Views/confirmations/components/confirm';
+import { PayWithBottomSheet } from '../../../Views/confirmations/components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet';
+import { PayWithModal } from '../../../Views/confirmations/components/modals/pay-with-modal/pay-with-modal';
+import { useEmptyNavHeaderForConfirmations } from '../../../Views/confirmations/hooks/ui/useEmptyNavHeaderForConfirmations';
 import {
   hasPredictVisitEntry,
   PredictVisitProvider,
@@ -24,7 +30,10 @@ import { PredictEventScreen } from '../views/PredictEvent/PredictEventScreen';
 import { PredictFeedScreen } from '../views/PredictFeedScreen/PredictFeedScreen';
 import { PredictPortfolioScreen } from '../views/PredictPortfolio/PredictPortfolioScreen';
 import { PredictSearchScreen } from '../views/PredictSearch/PredictSearchScreen';
-import { PredictDepositScreen } from '../views/PredictDeposit/PredictDepositScreen';
+import {
+  PredictDepositScreen,
+  useCancelDepositOnPredictExit,
+} from '../views/PredictDeposit';
 import PredictKalshiStepUp from '../views/PredictKalshiStepUp/PredictKalshiStepUpScreen';
 import type { PredictAppRouteParamList } from './appRoutes';
 import type { PredictNextStackParamList } from './types';
@@ -55,6 +64,7 @@ const ResolvedVenueChangeReporter = () => {
  * replaces its params but keeps the visit's entry.
  */
 const PredictNextStack = () => {
+  useCancelDepositOnPredictExit();
   const navigation = useNavigation();
   const { key, params } =
     useRoute<RouteProp<PredictAppRouteParamList, 'Predict'>>();
@@ -78,6 +88,7 @@ const PredictNextStack = () => {
       ? routeName
       : PredictNextRoutes.HOME;
   }, [key, navigation]);
+  const emptyNavHeaderOptions = useEmptyNavHeaderForConfirmations();
 
   return (
     <PredictVisitProvider
@@ -128,6 +139,23 @@ const PredictNextStack = () => {
             <Stack.Screen
               name={PredictNextRoutes.KALSHI_STEP_UP}
               component={PredictKalshiStepUp}
+            />
+            {/* The MetaMask Pay deposit: Add funds opens the shared custom
+                amount confirmation, and its Pay with pickers, on this stack. */}
+            <Stack.Screen
+              name={Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS}
+              component={Confirm}
+              options={emptyNavHeaderOptions}
+            />
+            <Stack.Screen
+              name={Routes.CONFIRMATION_PAY_WITH_MODAL}
+              component={PayWithModal}
+              options={transparentModalStackOptions}
+            />
+            <Stack.Screen
+              name={Routes.CONFIRMATION_PAY_WITH_BOTTOM_SHEET}
+              component={PayWithBottomSheet}
+              options={transparentModalStackOptions}
             />
           </Stack.Navigator>
         </PredictOrderFlowProvider>

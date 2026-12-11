@@ -770,6 +770,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                       <PerpsMarginModeTag
                         marginMode={marginMode}
                         testID={PerpsTradeSheetSelectorsIDs.MARGIN_MODE_TAG}
+                        className="self-center"
                       />
                       <Icon
                         name={IconName.Info}

@@ -62,6 +62,7 @@ const HIDE_FOOTER_BY_DEFAULT_TYPES = [
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 

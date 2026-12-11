@@ -221,7 +221,7 @@ const PredictGameDetailsContent: React.FC<PredictGameDetailsContentProps> = ({
         />
 
         {/* Chart - subscribes to useLiveMarketPrices internally */}
-        <Box twClassName="px-4 mt-4">
+        <Box className="px-4 mt-4">
           <PredictGameChart
             data={chartData}
             tokenIds={tokenIds}
@@ -233,7 +233,7 @@ const PredictGameDetailsContent: React.FC<PredictGameDetailsContentProps> = ({
 
         {/* Positions - each row subscribes to useLiveTokenPrice internally */}
         {positions.length > 0 && (
-          <Box twClassName="px-4">
+          <Box className="px-4">
             <PredictGamePositionsSection
               positions={positions}
               game={game}
@@ -303,7 +303,7 @@ const GameDetailsHeader: React.FC<GameDetailsHeaderProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName="px-4 py-3"
+      className="px-4 py-3"
     >
       <Pressable
         onPress={onBack}
@@ -337,7 +337,7 @@ const GameDetailsHeader: React.FC<GameDetailsHeaderProps> = ({
           />
         </Pressable>
       ) : (
-        <Box twClassName="w-6" />
+        <Box className="w-6" />
       )}
     </Box>
   );
@@ -430,7 +430,7 @@ const GameScoreboard: React.FC<GameScoreboardProps> = ({
 
     if (game.status === 'ended') {
       return (
-        <Box twClassName="px-3 py-1 rounded-full bg-background-alternative">
+        <Box className="px-3 py-1 rounded-full bg-background-alternative">
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextDefault}
@@ -447,9 +447,9 @@ const GameScoreboard: React.FC<GameScoreboardProps> = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-2 px-3 py-1 rounded-full bg-error-muted"
+        className="gap-2 px-3 py-1 rounded-full bg-error-muted"
       >
-        <Box twClassName="w-2 h-2 rounded-full bg-error-default" />
+        <Box className="w-2 h-2 rounded-full bg-error-default" />
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.ErrorDefault}
@@ -463,9 +463,9 @@ const GameScoreboard: React.FC<GameScoreboardProps> = ({
   };
 
   return (
-    <Box twClassName="px-4 py-6">
+    <Box className="px-4 py-6">
       {/* Status badge */}
-      <Box twClassName="items-center mb-4">
+      <Box className="items-center mb-4">
         {renderStatusBadge()}
       </Box>
 
@@ -476,11 +476,11 @@ const GameScoreboard: React.FC<GameScoreboardProps> = ({
         justifyContent={BoxJustifyContent.Between}
       >
         {/* Away team */}
-        <Box twClassName="items-center flex-1">
+        <Box className="items-center flex-1">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-3"
+            className="gap-3"
           >
             <TeamHelmet color={game.awayTeam.color} size={56} flipped />
             {awayHasPossession && <FootballIcon size={20} />}
@@ -495,14 +495,14 @@ const GameScoreboard: React.FC<GameScoreboardProps> = ({
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="mt-1"
+            className="mt-1"
           >
             {game.awayTeam.alias}
           </Text>
         </Box>
 
         {/* VS divider */}
-        <Box twClassName="items-center justify-center px-4">
+        <Box className="items-center justify-center px-4">
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextMuted}
@@ -512,11 +512,11 @@ const GameScoreboard: React.FC<GameScoreboardProps> = ({
         </Box>
 
         {/* Home team */}
-        <Box twClassName="items-center flex-1">
+        <Box className="items-center flex-1">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-3"
+            className="gap-3"
           >
             {homeHasPossession && <FootballIcon size={20} />}
             <TeamHelmet color={game.homeTeam.color} size={56} />
@@ -531,7 +531,7 @@ const GameScoreboard: React.FC<GameScoreboardProps> = ({
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="mt-1"
+            className="mt-1"
           >
             {game.homeTeam.alias}
           </Text>
@@ -614,7 +614,7 @@ const GameDetailsFooter: React.FC<GameDetailsFooterProps> = ({
   if (game.status === 'ended' && hasClaimablePosition) {
     return (
       <Box
-        twClassName="px-4 pt-3 bg-background-default border-t border-border-muted"
+        className="px-4 pt-3 bg-background-default border-t border-border-muted"
         style={{ paddingBottom: Math.max(insets.bottom, 16) }}
       >
         <Pressable
@@ -641,14 +641,14 @@ const GameDetailsFooter: React.FC<GameDetailsFooterProps> = ({
   if (game.status !== 'ended') {
     return (
       <Box
-        twClassName="px-4 pt-3 bg-background-default border-t border-border-muted"
+        className="px-4 pt-3 bg-background-default border-t border-border-muted"
         style={{ paddingBottom: Math.max(insets.bottom, 16) }}
       >
         {/* Market info bar */}
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="mb-3"
+          className="mb-3"
         >
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
             Pick a winner
@@ -659,7 +659,7 @@ const GameDetailsFooter: React.FC<GameDetailsFooterProps> = ({
         </Box>
 
         {/* Action buttons */}
-        <Box flexDirection={BoxFlexDirection.Row} twClassName="gap-3">
+        <Box flexDirection={BoxFlexDirection.Row} className="gap-3">
           <Pressable
             onPress={onBuyAway}
             style={({ pressed }) =>
@@ -667,7 +667,7 @@ const GameDetailsFooter: React.FC<GameDetailsFooterProps> = ({
             }
           >
             <Box
-              twClassName="py-4 rounded-xl items-center justify-center"
+              className="py-4 rounded-xl items-center justify-center"
               style={{ backgroundColor: game.awayTeam.color }}
             >
               <Text
@@ -686,7 +686,7 @@ const GameDetailsFooter: React.FC<GameDetailsFooterProps> = ({
             }
           >
             <Box
-              twClassName="py-4 rounded-xl items-center justify-center"
+              className="py-4 rounded-xl items-center justify-center"
               style={{ backgroundColor: game.homeTeam.color }}
             >
               <Text

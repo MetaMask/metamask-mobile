@@ -244,18 +244,28 @@ The Predict feature will introduce providers that mount at the app level to solv
 
 ```
 Root (app/components/Views/Root/index.tsx)
-└── SafeAreaProvider
-    └── Redux Provider
-        └── PersistGate
-            └── ThemeProvider
-                └── NavigationProvider
-                    └── ControllersGate
-                        └── ToastContextWrapper
-                            └── ErrorBoundary
-                                └── App
-                                    └── PredictProvider (NEW - global subscriptions)
-                                        └── PredictQueryProvider (NEW - data cache)
-                                            └── AppFlow
+└── GestureHandlerRootView
+    └── SafeAreaProvider
+        └── KeyboardProvider
+            └── ReduxProvider
+                └── PersistGate
+                    └── ErrorBoundary (view="Root")
+                        └── QueryClientProvider
+                            └── FeatureFlagOverrideProvider
+                                └── ThemeProvider
+                                    └── NavigationProvider
+                                        └── ControllersGate
+                                            └── UIMessengerProvider
+                                                └── HardwareWalletProvider
+                                                    └── App (app/components/Nav/App/App.tsx)
+                                                        └── AccessRestrictedProvider
+                                                            └── WebSocketHealthToastProvider
+                                                                ├── PredictProvider (NEW - global subscriptions)
+                                                                │   └── PredictQueryProvider (NEW - data cache)
+                                                                │       └── AppFlow
+                                                                ├── ToasterOverlay             (toast host)
+                                                                ├── ControllerEventToastBridge (headless: controller events -> toast/analytics handlers)
+                                                                └── ...
 ```
 
 **Why App-Level?**

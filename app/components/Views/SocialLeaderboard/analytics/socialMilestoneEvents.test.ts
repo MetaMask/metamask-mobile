@@ -16,7 +16,8 @@ import {
 } from './socialMilestoneEvents';
 import { useSocialAnalytics } from './useSocialV1Analytics';
 
-const { Interaction, Outcome, Path, Screen, Step, Tab, Trade } = SocialEvent;
+const { DismissMethod, Interaction, Outcome, Path, Screen, Step, Tab, Trade } =
+  SocialEvent;
 
 const mockTrack = jest.fn();
 let mockIsSocialV1Enabled = true;
@@ -314,6 +315,7 @@ describe('getSocialInteractionMilestones', () => {
         outcome: Outcome.SUCCESS,
         composer_entry: 'social_feed',
         trade_type: Trade.PERPS,
+        asset: 'BTC',
         has_gif: false,
       }),
     ).toEqual([
@@ -322,6 +324,7 @@ describe('getSocialInteractionMilestones', () => {
         properties: {
           composer_entry: 'social_feed',
           trade_type: Trade.PERPS,
+          asset: 'BTC',
           has_gif: false,
         },
       },
@@ -461,13 +464,87 @@ describe('getSocialInteractionMilestones', () => {
       }),
     ).toEqual([]);
   });
+
+  it('reports closing the contextual gate sheet as onboarding dismissed', () => {
+    expect(
+      getSocialInteractionMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
+        interaction_type: Interaction.SHEET_DISMISSED,
+        outcome: Outcome.DISMISSED,
+        dismiss_method: DismissMethod.CLOSE_BUTTON,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+        properties: { exit_method: 'close' },
+      },
+    ]);
+
+    expect(
+      getSocialInteractionMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
+        interaction_type: Interaction.SHEET_DISMISSED,
+        outcome: Outcome.DISMISSED,
+        dismiss_method: DismissMethod.SWIPE,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED,
+        properties: { exit_method: 'swipe' },
+      },
+    ]);
+  });
 });
 
 describe('getSocialScreenViewedMilestones', () => {
+  it('reports the loaded post, including when it has no position', () => {
+    expect(
+      getSocialScreenViewedMilestones({
+        screen_name: Screen.POST_VIEWED,
+        outcome: Outcome.CONTENT,
+        source: SocialEvent.Source.DEEPLINK,
+        post_id: 'post-id',
+        has_position: false,
+      }),
+    ).toEqual([
+      {
+        event: MetaMetricsEvents.SOCIAL_POST_VIEWED,
+        properties: {
+          source: 'deeplink',
+          post_id: 'post-id',
+          has_position: false,
+        },
+      },
+    ]);
+  });
+
+  it('does not report an unavailable post as viewed', () => {
+    expect(
+      getSocialScreenViewedMilestones({
+        screen_name: Screen.POST_VIEWED,
+        outcome: Outcome.EMPTY,
+        source: SocialEvent.Source.DEEPLINK,
+        post_id: 'post-id',
+        has_position: false,
+      }),
+    ).toEqual([]);
+  });
+
   it('reports the onboarding screen as onboarding viewed', () => {
     expect(
       getSocialScreenViewedMilestones({
         screen_name: Screen.PROFILE_ONBOARDING,
+        outcome: Outcome.CONTENT,
+      }),
+    ).toEqual([
+      { event: MetaMetricsEvents.SOCIAL_ONBOARDING_VIEWED, properties: {} },
+    ]);
+  });
+
+  it('reports the contextual gate sheet as onboarding viewed', () => {
+    expect(
+      getSocialScreenViewedMilestones({
+        screen_name: Screen.PROFILE_GATE_SHEET,
         outcome: Outcome.CONTENT,
       }),
     ).toEqual([

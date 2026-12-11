@@ -78,6 +78,7 @@ import type { DeepLinkModalParams } from '../../components/UI/DeepLinkModal/type
 import type { DeleteWalletModalParams } from '../../components/UI/DeleteWalletModal/DeleteWalletModal.types';
 import type { OptinMetricsRouteParams } from '../../components/UI/OptinMetrics/OptinMetrics.types';
 import type { OnboardingInterestQuestionnaireRouteParams } from '../../components/Views/OnboardingInterestQuestionnaire/OnboardingInterestQuestionnaire.types.ts';
+import type { OnboardingNotificationPermissionRouteParams } from '../../components/Views/OnboardingNotificationPermission/OnboardingNotificationPermission.types.ts';
 import type { OnboardingCryptoExperienceQuestionnaireRouteParams } from '../../components/Views/OnboardingCryptoExperienceQuestionnaire/OnboardingCryptoExperienceQuestionnaire.types.ts';
 import type { QRTabSwitcherParams } from '../../components/Views/QRTabSwitcher/QRTabSwitcher';
 import type {
@@ -763,6 +764,7 @@ export type RootStackParamList = {
     | undefined;
   ChoosePassword: ChoosePasswordRouteParams | undefined;
   OptinMetrics: OptinMetricsRouteParams | undefined;
+  OnboardingNotificationPermission: OnboardingNotificationPermissionRouteParams;
   OnboardingInterestQuestionnaire: OnboardingInterestQuestionnaireRouteParams;
   OnboardingCryptoExperienceQuestionnaire: OnboardingCryptoExperienceQuestionnaireRouteParams;
   AccountAlreadyExists: AccountStatusParams | undefined;
@@ -1051,12 +1053,6 @@ export type RootStackParamList = {
          * OS denied permission. Shows a one-shot, auto-dismissing nudge banner
          * on the leaderboard with a CTA to open device settings. */
         showNotificationsBanner?: boolean;
-        /** Tab the Follow Trading surface should open on. Set by the homepage
-         * Top Traders entry points from the TSA-1042 landing A/B test; absent
-         * for every other entry point, which keeps the leaderboard landing. */
-        landingTab?: 'leaderboard' | 'feed';
-        /** Audience preselected on the Feed tab when `landingTab` is `feed`. */
-        landingFeedAudience?: 'all' | 'following';
       }
     | undefined;
   /**
@@ -1074,6 +1070,7 @@ export type RootStackParamList = {
       }
     | undefined;
   SocialPostComposerView: SocialPostComposerViewParams | undefined;
+  SocialPostPage: { commentId: string; traderId?: string };
   SocialPostDecisionView: SocialPostDecisionViewParams;
   SocialPostAppealView: SocialPostAppealViewParams;
   SocialProfileOnboardingView:
@@ -1085,8 +1082,23 @@ export type RootStackParamList = {
          * as `onboarding_trigger` and never changes the flow.
          */
         trigger?: SocialOnboardingTrigger;
+        /**
+         * Set when the contextual gate sheet (TSA-1925, Variant B) sent the
+         * user here. `path` is the choice made on the sheet: onboarding opens
+         * on the username step, or starts X sign-in straight away. Going back
+         * from X returns to the sheet.
+         */
+        entry?: 'gate_sheet';
+        path?: 'manual' | 'x';
+        /** The trader the tapped action targets, to reopen the sheet. */
+        targetUsername?: string;
       }
     | undefined;
+  SocialProfileGateSheet: {
+    trigger: SocialOnboardingTrigger;
+    /** Handle without the `@`. Worded generically when absent. */
+    targetUsername?: string;
+  };
   MyProfileView: SocialV1ProfileViewParams | undefined;
   SocialV1ProfileView: SocialV1ProfileViewParams | undefined;
   FollowConnectionsView: {
@@ -1150,6 +1162,14 @@ export type RootStackParamList = {
     | NavigatorScreenParams<MoneyModalsNavigationParamList>
     | undefined;
   ProHubCancelMembership: undefined;
+  ProHubMembershipValue: undefined;
+  ProHubMoneyEarnings: undefined;
+  ProHubCardEarnings: undefined;
+  ProHubSwapsEarnings: undefined;
+  ProHubPredictEarnings: undefined;
+  ProHubPerpsEarnings: undefined;
+  ProHubPrioritySupport: undefined;
+  ProHubTransactionProtection: undefined;
 
   // Notification routes
   NotificationsView: undefined;

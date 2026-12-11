@@ -1,6 +1,8 @@
 import {
   CANCEL_TYPES,
-  INVOICE_PAYMENT_STATUSES,
+  PRODUCT_TYPES,
+  RECURRING_INTERVALS,
+  SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
 import I18n from '../../../../locales/i18n';
@@ -8,14 +10,12 @@ import {
   getIntlDateTimeFormatter,
   getIntlNumberFormatter,
 } from '../../../util/intl';
-import { isConfirmedSubscriptionStatus } from '../../../util/subscription/moneyAccountPlusStatus';
 
 /**
  * Whether a period-end cancellation is still inside its end date.
  *
- * This is the date-row check. It does not ask whether Resume is offered, so
- * a past-due, paused, unpaid, or awaiting-funds plan that is still scheduled
- * to end keeps "Ends on".
+ * This is the date-row check and does not filter by subscription status, so
+ * any plan scheduled to end keeps "Ends on" while `currentPeriodEnd` is ahead.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -69,10 +69,9 @@ export const isMembershipPeriodEnded = (
 /**
  * Whether a pending period-end cancellation can still be reversed.
  *
- * Resume stays available only for an active or trialing plan whose latest
- * invoice has not failed, while the period-end cancellation is still open.
- * Past due, paused, unpaid, and awaiting-funds plans keep their payment
- * state. A missing or past period end means uncancel would fail.
+ * Resume stays available for any non-canceled plan while the period-end
+ * cancellation is still open. A missing or past period end means uncancel
+ * would fail.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -82,14 +81,7 @@ export const canResumeMembership = (
   subscription: Subscription | undefined,
   now: Date = new Date(),
 ): boolean => {
-  if (!subscription) {
-    return false;
-  }
-
-  if (
-    !isConfirmedSubscriptionStatus(subscription.status) ||
-    subscription.lastInvoice?.status === INVOICE_PAYMENT_STATUSES.FAILED
-  ) {
+  if (!subscription || subscription.status === SUBSCRIPTION_STATUSES.canceled) {
     return false;
   }
 
@@ -125,9 +117,9 @@ export type MembershipManageAction =
  * Which manage row the Membership screen should show.
  *
  * Resume while a period-end cancellation can still be reversed. Hide the row
- * once that window has closed, and while a payment problem blocks resume.
- * When the server refuses cancellation, show the Cancel row disabled.
- * Otherwise offer cancel.
+ * when `cancelAtPeriodEnd` is set but the window has closed or the plan is
+ * already `canceled`. When the server refuses cancellation, show the Cancel
+ * row disabled. Otherwise offer cancel.
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -227,6 +219,33 @@ export const formatSubscriptionPeriodEnd = (
 };
 
 /**
+ * Formats the month and year a member joined, such as `January 2027`.
+ *
+ * The subscription has no join date. The trial start is the first date we
+ * know, so it wins over the start of the current billing period.
+ *
+ * @param subscription - Money Account Plus subscription, when one exists.
+ * @returns The month and year, or undefined when no valid date exists.
+ */
+export const formatMemberSince = (
+  subscription: Subscription | undefined,
+): string | undefined => {
+  const timestamp =
+    subscription?.trialStart ?? subscription?.currentPeriodStart;
+  const date = timestamp ? new Date(timestamp) : undefined;
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  return getIntlDateTimeFormatter(I18n.locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+};
+
+/**
  * Formats a number with thousands separators for the app language.
  *
  * @param amount - The number to format, such as `16384.3`.
@@ -266,3 +285,40 @@ export const formatWholeUsd = (amount: number): string =>
  * @returns e.g. `$16,384.34`.
  */
 export const formatUsd = (amount: number): string => formatUsdAmount(amount, 2);
+
+const MONTHS_PER_YEAR = 12;
+
+/**
+ * What the user pays for Money Account Plus over one year on their current
+ * plan, in USD. This is not the price of the annual plan: a monthly member
+ * pays 12 monthly charges a year, so monthly plans are multiplied by 12.
+ * Returns undefined when the subscription or its Plus product is missing.
+ */
+export const getAnnualMembershipPrice = (
+  subscription: Subscription | undefined,
+): number | undefined => {
+  if (!subscription) {
+    return undefined;
+  }
+
+  const plusProduct = subscription.products?.find(
+    (product) => product.name === PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+  );
+  if (!plusProduct) {
+    return undefined;
+  }
+
+  const amount = plusProduct.unitAmount / 10 ** plusProduct.unitDecimals;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return undefined;
+  }
+
+  if (subscription.interval === RECURRING_INTERVALS.year) {
+    return amount;
+  }
+  if (subscription.interval === RECURRING_INTERVALS.month) {
+    return amount * MONTHS_PER_YEAR;
+  }
+
+  return undefined;
+};

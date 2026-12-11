@@ -71,6 +71,7 @@ const PerpsProOrderEditSheets = ({
         leverage={editingOrderLeverage}
         reduceOnly={editingOrder.reduceOnly}
         direction={getOrderPositionDirection(editingOrder)}
+        providerId={editingOrder.providerId}
         isMarketDataReady={isEditingOrderMarketDataReady}
         onClose={onClose}
         onConfirm={onConfirmSize}

@@ -197,21 +197,30 @@ class TabBarComponent {
   async tapAccountsMenu(): Promise<void> {
     await Utilities.executeWithRetry(
       async () => {
-        await Gestures.waitAndTap(this.tabBarWalletButton, { timeout: 2000 });
-        if (PlatformDetector.isIOS()) {
-          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-        } else {
-          await Assertions.expectElementToBeVisible(WalletView.container, {
-            timeout: 500,
+        const isWalletHeaderVisible = await Utilities.isElementVisible(
+          WalletView.hamburgerMenuButton,
+          500,
+        );
+        if (!isWalletHeaderVisible) {
+          await Gestures.waitAndTap(this.tabBarWalletButton, {
+            elemDescription: 'Tab Bar - Wallet Button',
+            timeout: 2_000,
           });
+          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
         }
-        await Gestures.waitAndTap(WalletView.hamburgerMenuButton);
+        await Gestures.waitAndTap(WalletView.hamburgerMenuButton, {
+          elemDescription: 'Hamburger Menu Button',
+          // Just probed visible; re-reading displayed/enabled on wallet home costs ~35s on CI.
+          checkForDisplayed: !isWalletHeaderVisible,
+          checkEnabled: !isWalletHeaderVisible,
+        });
         await Assertions.expectElementToBeVisible(AccountMenu.container, {
-          timeout: 500,
+          description: 'Account Menu should be visible',
+          timeout: 5_000,
         });
       },
       {
-        timeout: 45000,
+        timeout: 45_000,
         description: 'Tap Accounts Menu Button',
       },
     );

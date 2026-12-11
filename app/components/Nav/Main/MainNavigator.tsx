@@ -135,6 +135,10 @@ import { useSocialTabNewBadge } from './HomeTabs/useSocialTabNewBadge';
 import NativeSocialTabBadge from './HomeTabs/NativeSocialTabBadge';
 import { useHomeTabFlatParamsBridge } from './homeTabFlatParamsBridge';
 import {
+  TabSelectionContext,
+  useIsTabRouteSelected,
+} from '../../../contexts/TabSelectionContext';
+import {
   TAB_BAR_VISIBLE_STYLE,
   toJsTabOptions,
   toNativeTabOptions,
@@ -219,6 +223,7 @@ import {
   SocialV0View,
   SocialV1View,
   SocialPostComposerView,
+  SocialPostPage,
   SocialPostDecisionView,
   SocialPostAppealView,
   MyProfileView,
@@ -236,6 +241,7 @@ import {
   SocialProfileOnboardingView,
   TradingSignalsSetupBottomSheet,
   TraderPreviewSheet,
+  ProfileGateSheet,
 } from '../../Views/SocialLeaderboard';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsChartSocialMarkersAvailable } from '../../../selectors/featureFlagController/chartSocialMarkers';
@@ -383,6 +389,7 @@ const WalletTabStackFlow = () => {
 };
 
 const WalletTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
   const { normalizedRoute } = useHomeTabFlatParamsBridge({
     route,
     navigation,
@@ -391,8 +398,19 @@ const WalletTabHomeHost = ({ route, navigation }: HomeTabHostProps) => {
 
   return (
     <NavigationRouteContext.Provider value={normalizedRoute}>
-      <WalletTabStackFlow />
+      <TabSelectionContext.Provider value={isTabSelected}>
+        <WalletTabStackFlow />
+      </TabSelectionContext.Provider>
     </NavigationRouteContext.Provider>
+  );
+};
+
+const MoneyTabHomeHost = ({ route }: HomeTabHostProps) => {
+  const isTabSelected = useIsTabRouteSelected(route.key);
+  return (
+    <TabSelectionContext.Provider value={isTabSelected}>
+      <MoneyTabScreenStack />
+    </TabSelectionContext.Provider>
   );
 };
 
@@ -760,7 +778,7 @@ const HOME_TAB_COMPONENTS = {
   explore: ExploreFeed,
   browser: BrowserTabHomeHost,
   activity: TransactionsHomeUnmountOnTabBlur,
-  money: MoneyTabScreenStack,
+  money: MoneyTabHomeHost,
   // Rewards stays mounted. Leaving the tab used to throw the tree away, so
   // every return rebuilt the screen. Data refreshes on focus instead.
   rewards: RewardsHome,
@@ -1617,6 +1635,10 @@ const MainNavigator = () => {
             name={Routes.SOCIAL.POST_COMPOSER}
             component={SocialPostComposerView}
           />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_PAGE}
+            component={SocialPostPage}
+          />
           {isSocialPostAppealEnabled && (
             <NativeStack.Screen
               name={Routes.SOCIAL.POST_DECISION}
@@ -1683,11 +1705,18 @@ const MainNavigator = () => {
         </NativeStack.Group>
       )}
       {isSocialV1Enabled && (
-        <NativeStack.Screen
-          name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
-          component={TraderPreviewSheet}
-          options={transparentModalStackOptions}
-        />
+        <>
+          <NativeStack.Screen
+            name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
+            component={TraderPreviewSheet}
+            options={transparentModalStackOptions}
+          />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.PROFILE_GATE_SHEET}
+            component={ProfileGateSheet}
+            options={transparentModalStackOptions}
+          />
+        </>
       )}
       {isSocialExperienceEnabled && (
         <>

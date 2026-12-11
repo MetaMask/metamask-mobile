@@ -1,7 +1,13 @@
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -94,7 +100,7 @@ const PerpsWithdrawView: React.FC = () => {
 
   // Hooks
   const { showToast, PerpsToastOptions } = usePerpsToasts();
-  const { account } = usePerpsLiveAccount();
+  const { account, isInitialLoading: isAccountLoading } = usePerpsLiveAccount();
 
   const perpsNetwork = usePerpsNetwork();
   const isTestnet = perpsNetwork === 'testnet';
@@ -165,6 +171,27 @@ const PerpsWithdrawView: React.FC = () => {
       [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.WITHDRAW_BUTTON,
     },
   });
+
+  const { track } = usePerpsEventTracking();
+  // Before the account loads, validation compares against a zero balance; the
+  // event latches, so judging then would record `withdrawable` as 0.
+  const isWithdrawBlocked =
+    !isAccountLoading && Boolean(hasAmount) && hasInsufficientBalance;
+  const wasWithdrawBlockedRef = useRef(false);
+  useEffect(() => {
+    if (isWithdrawBlocked && !wasWithdrawBlockedRef.current) {
+      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_EVENT_VALUE.INTERACTION_TYPE
+            .WITHDRAW_BLOCKED_INSUFFICIENT_WITHDRAWABLE,
+        [PERPS_EVENT_PROPERTY.REQUESTED]: Number.parseFloat(
+          withdrawAmountDetailed,
+        ),
+        [PERPS_EVENT_PROPERTY.WITHDRAWABLE]: withdrawableBalance,
+      });
+    }
+    wasWithdrawBlockedRef.current = isWithdrawBlocked;
+  }, [isWithdrawBlocked, track, withdrawAmountDetailed, withdrawableBalance]);
 
   const handleKeypadChange = useCallback(
     ({ value }: { value: string; valueAsNumber: number }) => {

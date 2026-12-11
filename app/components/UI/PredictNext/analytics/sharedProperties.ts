@@ -6,6 +6,12 @@ import type {
   PredictImplementation,
 } from '../implementation/types';
 
+/** Properties that identify Predict's native trade funnel. */
+export const PREDICT_TRADE_FUNNEL_PROPERTIES = {
+  trade_type: 'Predict',
+  implementation_type: 'native',
+} as const;
+
 /** Venues an event may name. The schema rejects any other value. */
 export const PREDICT_ANALYTICS_VENUES = [
   PredictEventValues.VENUE.KALSHI,

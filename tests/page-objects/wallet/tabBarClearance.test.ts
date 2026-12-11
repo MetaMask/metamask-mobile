@@ -1,4 +1,4 @@
-import { pixelsToClearTabBar } from './tabBarClearance';
+import { floatingTabBarBandTop, pixelsToClearTabBar } from './tabBarClearance';
 
 describe('pixelsToClearTabBar', () => {
   const tabBarTop = 2000;
@@ -27,5 +27,32 @@ describe('pixelsToClearTabBar', () => {
     const deep = pixelsToClearTabBar({ y: 2100, height: 80 }, tabBarTop);
 
     expect(deep - shallow).toBe(100);
+  });
+});
+
+describe('floatingTabBarBandTop', () => {
+  it('reserves the bar, inset and lift margin at 4x on Android', () => {
+    const windowHeight = 3120;
+
+    const bandTop = floatingTabBarBandTop(windowHeight, true);
+
+    expect(bandTop).toBe(3120 - 166 * 4);
+  });
+
+  it('uses points on iOS', () => {
+    const windowHeight = 852;
+
+    const bandTop = floatingTabBarBandTop(windowHeight, false);
+
+    expect(bandTop).toBe(852 - 166);
+  });
+
+  it('sits above the measured CI tab bar', () => {
+    // CI Android smoke logs the Wallet tab button top at y=2787 on a 3120px screen.
+    const windowHeight = 3120;
+
+    const bandTop = floatingTabBarBandTop(windowHeight, true);
+
+    expect(bandTop).toBeLessThan(2787);
   });
 });

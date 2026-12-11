@@ -3,6 +3,7 @@ import { withSocialAccountGate } from './shared/withSocialAccountGate';
 import SocialV0ViewScreen from './SocialV0View';
 import SocialV1ViewScreen from './SocialV1View';
 import SocialPostComposerViewScreen from './SocialPostComposerView/SocialPostComposerView';
+import SocialPostPageScreen from './SocialPostPage';
 import MyProfileViewScreen from './MyProfileView';
 import FollowConnectionsViewScreen from './FollowConnectionsView';
 import ProfilesToFollowViewScreen from './ProfilesToFollowView';
@@ -24,6 +25,7 @@ export const SocialV1View = withSocialAccountGate(SocialV1ViewScreen);
 export const SocialPostComposerView = withSocialAccountGate(
   SocialPostComposerViewScreen,
 );
+export const SocialPostPage = withSocialAccountGate(SocialPostPageScreen);
 export const MyProfileView = withSocialAccountGate(MyProfileViewScreen);
 export const FollowConnectionsView = withSocialAccountGate(
   FollowConnectionsViewScreen,
@@ -64,3 +66,4 @@ export { default as FeedView } from './FeedView';
 export { default as PositionDetailsSheet } from './PositionDetailsSheet';
 export { default as TradingSignalsSetupBottomSheet } from './components/TradingSignalsSetupBottomSheet';
 export { default as TraderPreviewSheet } from './TraderPreviewSheet';
+export { default as ProfileGateSheet } from './ProfileGateSheet';

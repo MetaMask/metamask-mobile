@@ -26,7 +26,7 @@ describe('ErrorStep', () => {
   });
 
   it('asks kyc-api for the step again', async () => {
-    refreshStep.mockResolvedValue('error');
+    refreshStep.mockResolvedValue({ id: 'error' });
     const screen = renderWithProvider(<ErrorStep onBack={jest.fn()} />);
     expect(screen.getByText('Can’t finish setup')).toBeOnTheScreen();
 

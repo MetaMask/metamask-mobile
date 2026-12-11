@@ -1,8 +1,7 @@
-import { RootMessenger } from '../types';
+import { LegacyKeyringBuilder, RootMessenger } from '../types';
 import { providerErrors } from '@metamask/rpc-errors';
 import { encodeMnemonic } from '@metamask/keyring-sdk';
 import {
-  KeyringBuilder,
   KeyringControllerOptions,
   KeyringV2Builder,
 } from '@metamask/keyring-controller';
@@ -39,15 +38,25 @@ import { legacySnapKeyringBuilder } from '../../SnapKeyring/SnapKeyring';
 import {
   buildMpcMoneyKeyringBuilder,
   buildMpcMoneyKeyringV2Builder,
-  buildRealMpcMoneyKeyringBuilder,
 } from '../../MpcMoneyKeyring/mpc-money-keyring-builder';
-import {
-  isMpcMoneyKeyringBuildEnabled,
-  isRealMpcMoneyKeyringBuildEnabled,
-} from '../../../constants/featureFlags';
+import { isMpcMoneyKeyringBuildEnabled } from '../../../constants/featureFlags';
 import { createMpcTwoFactorApproval } from '../../MpcMoneyKeyring/mpc-two-factor-approval';
 import { MONEY_MPC_SIGN_OPERATION } from '../../MpcMoneyKeyring/constants';
 import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
+// eslint-disable-next-line import-x/no-namespace
+import type * as WatchOnlyKeyringBuilderModule from '../../WatchOnly/watch-only-keyring-builder';
+
+/**
+ * Dev-only watch-only keyring builders. The literal env checks (the same gate
+ * as `isWatchOnlyAccountsBuildEnabled`) let Metro fold the condition, so
+ * release bundles do not include `@metamask/watch-only-keyring`.
+ */
+const watchOnlyKeyringBuilders: typeof WatchOnlyKeyringBuilderModule | null =
+  process.env.METAMASK_ENVIRONMENT === 'dev' &&
+  process.env.MM_WATCH_ONLY_ACCOUNTS_ENABLED === 'true'
+    ? // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require -- intentional dead-code-eliminated lazy load; keeps the dev-only keyring out of prod bundles
+      require('../../WatchOnly/watch-only-keyring-builder')
+    : null;
 
 // This is initialized globally as it is used in lots of UI contexts.
 export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
@@ -104,6 +113,50 @@ async function verifyMoneyMpc(
 }
 
 /**
+ * Build the Money MPC keyring builder, wired to the messenger for tokens, the
+ * primary mnemonic and 2-step verification.
+ *
+ * @param messenger - The root messenger.
+ * @returns The Money MPC keyring builder.
+ */
+function getMpcMoneyKeyringBuilder(
+  messenger: RootMessenger,
+): LegacyKeyringBuilder {
+  const getPrimaryMnemonic = async () =>
+    (await messenger.call(
+      'KeyringController:withKeyringV2Unsafe',
+      { type: KeyringType.Hd, index: 0 },
+      async ({
+        keyring,
+      }) /* NOSONAR: this messenger action requires async */ => {
+        const hdKeyring = keyring as HdKeyringV2;
+        if (!hdKeyring.mnemonic) {
+          throw new Error(
+            'Primary keyring mnemonic unavailable for MPC backups.',
+          );
+        }
+        return encodeMnemonic(hdKeyring.mnemonic);
+      },
+    )) as number[];
+
+  return buildMpcMoneyKeyringBuilder({
+    getBearerToken: async () =>
+      await messenger.call('AuthenticationController:getBearerToken'),
+    getPrimaryMnemonic,
+    getTwoFactorApproval: createMpcTwoFactorApproval({
+      requestMfaApproval: async (request) =>
+        messenger.call('AuthenticationController:requestMfaApproval', request),
+      verify: async () => {
+        // Every transfer needs its own verification.
+        await verifyMoneyMpc(MONEY_MPC_SIGN_OPERATION, 0);
+      },
+    }),
+    getTwoFactorToken: async () =>
+      verifyMoneyMpc('money.mpcRestore', MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS),
+  });
+}
+
+/**
  * Build the list of keyring builders.
  *
  * @param messenger - Needed by some builders that interact with the shared bus.
@@ -116,8 +169,8 @@ async function verifyMoneyMpc(
 export function getKeyringBuilders(
   messenger: RootMessenger,
   useDmk: boolean,
-): KeyringControllerOptions['keyringBuilders'] {
-  const keyrings: KeyringBuilder[] = [];
+): LegacyKeyringBuilder[] {
+  const keyrings: LegacyKeyringBuilder[] = [];
 
   const qrKeyringBuilder = () => {
     const keyring = new QrKeyring({ bridge: qrKeyringBridge });
@@ -188,50 +241,15 @@ export function getKeyringBuilders(
   // The Money MPC keyring is fenced behind the `MM_MONEY_MPC_KEYRING_ENABLED`
   // compile-time gate while the feature is unreleased: no released build can
   // yet hold a Money MPC keyring in its vault, so a build without the flag
-  // never needs to recognize the type. See `buildMpcMoneyKeyringBuilder`.
-  // With `MM_MONEY_MPC_REAL_KEYRING` on top, the real keyring (DKLS23/CL24
-  // via `@metamask/mpc-react-native`) replaces the stub.
+  // never needs to recognize the type.
   if (isMpcMoneyKeyringBuildEnabled()) {
-    keyrings.push(
-      isRealMpcMoneyKeyringBuildEnabled()
-        ? buildRealMpcMoneyKeyringBuilder({
-            getBearerToken: async () =>
-              await messenger.call('AuthenticationController:getBearerToken'),
-            getPrimaryMnemonic: async () =>
-              await (messenger.call(
-                'KeyringController:withKeyringV2Unsafe',
-                { type: KeyringType.Hd, index: 0 },
-                async ({
-                  keyring,
-                }) /* NOSONAR: this messenger action requires async */ => {
-                  const hdKeyring = keyring as HdKeyringV2;
-                  if (!hdKeyring.mnemonic) {
-                    throw new Error(
-                      'Primary keyring mnemonic unavailable for MPC backups.',
-                    );
-                  }
-                  return encodeMnemonic(hdKeyring.mnemonic);
-                },
-              ) as Promise<number[]>),
-            getTwoFactorApproval: createMpcTwoFactorApproval({
-              requestMfaApproval: async (request) =>
-                messenger.call(
-                  'AuthenticationController:requestMfaApproval',
-                  request,
-                ),
-              verify: async () => {
-                // Every transfer needs its own verification.
-                await verifyMoneyMpc(MONEY_MPC_SIGN_OPERATION, 0);
-              },
-            }),
-            getTwoFactorToken: async () =>
-              verifyMoneyMpc(
-                'money.mpcRestore',
-                MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS,
-              ),
-          })
-        : buildMpcMoneyKeyringBuilder(),
-    );
+    keyrings.push(getMpcMoneyKeyringBuilder(messenger));
+  }
+
+  // Dev-only; the controller keeps an unrecognised keyring in the vault as is.
+  if (watchOnlyKeyringBuilders) {
+    // @ts-expect-error: `addAccounts` is missing in `WatchOnlyKeyringV1Adapter`.
+    keyrings.push(watchOnlyKeyringBuilders.buildWatchOnlyKeyringBuilder());
   }
 
   return keyrings;
@@ -309,9 +327,13 @@ export function getKeyringV2Builders(): KeyringControllerOptions['keyringV2Build
 
   // The Money MPC keyring is fenced behind the `MM_MONEY_MPC_KEYRING_ENABLED`
   // compile-time gate while the feature is unreleased, for the same reason as
-  // in `getKeyringBuilders` above. See `buildMpcMoneyKeyringBuilder`.
+  // in `getKeyringBuilders` above.
   if (isMpcMoneyKeyringBuildEnabled()) {
     builders.push(buildMpcMoneyKeyringV2Builder());
+  }
+
+  if (watchOnlyKeyringBuilders) {
+    builders.push(watchOnlyKeyringBuilders.buildWatchOnlyKeyringV2Builder());
   }
 
   return builders;

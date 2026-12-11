@@ -284,6 +284,7 @@ describe('PerpsOrderView', () => {
         isMaker: false,
         amount: '120',
         symbol: 'ETH',
+        providerId: 'hyperliquid',
       });
       expect(
         screen.getByTestId(PerpsOrderViewSelectorsIDs.FEES_VALUE),
@@ -422,12 +423,14 @@ describe('PerpsOrderView', () => {
         isMaker: false,
         amount: '120',
         symbol: 'ETH',
+        providerId: 'hyperliquid',
       });
       expect(calculateFees).toHaveBeenNthCalledWith(2, {
         orderType: 'limit',
         isMaker: true,
         amount: '120',
         symbol: 'ETH',
+        providerId: 'hyperliquid',
       });
       // The base FEES_VALUE id stays mounted (on the row container) so an
       // E2E readiness wait keyed on it still resolves under treatment.
@@ -592,6 +595,7 @@ describe('PerpsOrderView', () => {
       expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
       expect(updatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'ETH',
+        providerId: 'hyperliquid',
         takeProfitPrice: '3500',
         stopLossPrice: undefined,
       });
@@ -679,6 +683,7 @@ describe('PerpsOrderView', () => {
     expect(updatePositionTPSL).toHaveBeenCalledTimes(1);
     expect(updatePositionTPSL).toHaveBeenCalledWith({
       symbol: 'ETH',
+      providerId: 'hyperliquid',
       takeProfitPrice: '3500',
       stopLossPrice: undefined,
     });

@@ -21,8 +21,9 @@ import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 
 // Legacy deposit lifecycle cases retain the Hyperliquid route. Lighter routing
 // is covered with real Redux state in PerpsOrderRedirect.view.test.tsx.
+let mockOrderProvider = 'hyperliquid';
 jest.mock('react-redux', () => ({
-  useSelector: () => 'hyperliquid',
+  useSelector: () => mockOrderProvider,
 }));
 
 jest.mock('@react-navigation/native', () => ({
@@ -96,6 +97,7 @@ const mockUsePerpsScreenVsBottomSheetAbTest = jest.mocked(
 describe('PerpsOrderRedirect', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockOrderProvider = 'hyperliquid';
 
     mockUseNavigation.mockReturnValue({
       navigate: mockNavigate,
@@ -293,6 +295,59 @@ describe('PerpsOrderRedirect', () => {
           asset: 'BTC',
         }),
       );
+    });
+  });
+
+  describe('venue-balance (Lighter) order', () => {
+    const arrange = (isBottomSheetExperiment: boolean) => {
+      mockOrderProvider = 'lighter';
+      mockUsePerpsConnection.mockReturnValue({
+        isConnected: true,
+        isInitialized: true,
+      } as never);
+      mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
+        useBottomSheet: isBottomSheetExperiment,
+      });
+      (StackActions.replace as jest.Mock).mockReturnValue({ type: 'REPLACE' });
+    };
+
+    it('replaces with the balance order sheet in the sheet arm without a deposit', async () => {
+      arrange(true);
+
+      render(<PerpsOrderRedirect />);
+
+      await waitFor(() => {
+        expect(StackActions.replace).toHaveBeenCalledWith(
+          Routes.PERPS.BALANCE_ORDER,
+          expect.objectContaining({
+            providerId: 'lighter',
+            useBottomSheet: true,
+          }),
+        );
+      });
+      expect(startPerpsTradeSheetInteractiveTrace).toHaveBeenCalledWith(
+        PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN,
+      );
+      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('replaces with the full-screen balance order in the screen arm', async () => {
+      arrange(false);
+
+      render(<PerpsOrderRedirect />);
+
+      await waitFor(() => {
+        expect(StackActions.replace).toHaveBeenCalledWith(
+          Routes.PERPS.BALANCE_ORDER,
+          expect.objectContaining({ providerId: 'lighter' }),
+        );
+      });
+      expect(StackActions.replace).not.toHaveBeenCalledWith(
+        Routes.PERPS.BALANCE_ORDER,
+        expect.objectContaining({ useBottomSheet: true }),
+      );
+      expect(startPerpsTradeSheetInteractiveTrace).not.toHaveBeenCalled();
     });
   });
 

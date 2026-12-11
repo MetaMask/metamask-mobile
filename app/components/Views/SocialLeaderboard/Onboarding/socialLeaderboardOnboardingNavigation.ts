@@ -7,13 +7,10 @@ import type { SocialShellTab } from '../shell/types';
 
 /**
  * Params forwarded to Follow Trading home.
- * `landingTab` is only meaningful on the legacy `SocialV0View` (TSA-1042), and
- * `initialTab` only on `SocialV1View`.
+ * Only `SocialV1View` reads `initialTab`.
  */
 interface SocialLeaderboardViewParams {
   source?: string;
-  landingTab?: 'leaderboard' | 'feed';
-  landingFeedAudience?: 'all' | 'following';
   showNotificationsBanner?: boolean;
   initialTab?: SocialShellTab;
 }
@@ -34,22 +31,6 @@ export const getFollowTradingHomeRoute = ():
   | typeof Routes.SOCIAL.V0 =>
   isSocialV1Treatment() ? Routes.SOCIAL.V1 : Routes.SOCIAL.V0;
 
-const toHomeRouteParams = (
-  params: SocialLeaderboardViewParams | undefined,
-): SocialLeaderboardViewParams | undefined => {
-  if (!params) {
-    return undefined;
-  }
-  if (isSocialV1Treatment()) {
-    return {
-      source: params.source,
-      showNotificationsBanner: params.showNotificationsBanner,
-      initialTab: params.initialTab,
-    };
-  }
-  return params;
-};
-
 /**
  * Opens Follow Trading home (legacy or Social V1) as a pushed screen on top of
  * the current flow. The control arm of `navigateToSocialLeaderboard` uses this.
@@ -61,7 +42,7 @@ export const pushSocialLeaderboard = (
   navigate: SocialLeaderboardNavigate,
   params?: SocialLeaderboardViewParams,
 ): void => {
-  navigate(getFollowTradingHomeRoute(), toHomeRouteParams(params));
+  navigate(getFollowTradingHomeRoute(), params);
 };
 
 /**
@@ -82,7 +63,7 @@ export const navigateToSocialLeaderboard = (
   }
   navigate(
     Routes.HOME_TABS,
-    { screen: Routes.SOCIAL.TAB, params: toHomeRouteParams(params) },
+    { screen: Routes.SOCIAL.TAB, params },
     { pop: true },
   );
 };
@@ -96,7 +77,7 @@ export const navigateToSocialTab = (
   navigate: SocialLeaderboardNavigate,
   params?: SocialLeaderboardViewParams,
 ): void => {
-  navigate(Routes.SOCIAL.TAB, toHomeRouteParams(params));
+  navigate(Routes.SOCIAL.TAB, params);
 };
 
 /**

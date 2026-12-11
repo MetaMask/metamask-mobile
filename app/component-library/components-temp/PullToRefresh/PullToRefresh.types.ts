@@ -35,8 +35,8 @@ export interface PullToRefreshRenderProps {
   /** Props to spread onto the underlying scrollable (`ScrollView`, `FlashList`, `FlatList`, `SectionList`). */
   scrollProps: PullToRefreshScrollProps;
   /**
-   * Native `<RefreshControl>` fallback when Rive is disabled or unavailable,
-   * or `undefined` when the custom Fox Rive gesture is active.
+   * Native `<RefreshControl>` kept mounted to preserve the scroll subtree.
+   * Its `enabled` prop indicates whether the native fallback handles pulls.
    */
   refreshControl: React.ReactElement<RefreshControlProps> | undefined;
   /** Whether the custom Rive pull-to-refresh gesture is currently active. */

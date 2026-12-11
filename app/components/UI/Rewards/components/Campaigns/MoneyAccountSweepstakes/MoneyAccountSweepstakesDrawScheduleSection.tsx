@@ -20,7 +20,7 @@ import {
   formatCampaignDateRange,
   getCampaignStatus,
 } from '../CampaignTile.utils';
-import { formatUsd } from '../../../utils/formatUtils';
+import { formatNumber, formatUsd } from '../../../utils/formatUtils';
 import {
   ENTRIES_COUNT_PLACEHOLDER,
   WEEK_NUMBER_PLACEHOLDER,
@@ -170,7 +170,7 @@ const WeekRow: React.FC<WeekRowProps> = ({
             <Text variant={TextVariant.BodySm} color={TextColor.SuccessDefault}>
               {localizedText.entriesCountValue.replace(
                 ENTRIES_COUNT_PLACEHOLDER,
-                entryCount == null ? '-' : String(entryCount),
+                entryCount == null ? '-' : formatNumber(entryCount),
               )}
             </Text>
           ) : (

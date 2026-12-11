@@ -65,21 +65,20 @@ export const formatAvailableValue = (item: TradeAllowanceItem): string => {
 };
 
 /**
- * Fill percent for the allowance bar. An empty bar means nothing is used.
+ * Fill percent for an allowance bar, from 0 to 100. Use the same rule on every
+ * Pro Hub bar so one allowance draws the same bar on every screen.
  *
  * A full or exhausted amount fills the bar, matching the text. Spend below
  * the allowance rounds to the nearest percent, then stops at 99 so cents
  * just under the cap cannot draw a full bar. Rounding keeps a bar under 1%
  * visible.
  */
-export const calculateProgressPercent = (item: TradeAllowanceItem): number => {
-  if (item.allowance <= 0) {
+export const toProgressPercent = (used: number, allowance: number): number => {
+  if (allowance <= 0) {
     return 0;
   }
 
-  const used = getUsed(item);
-
-  if (used >= item.allowance) {
+  if (used >= allowance) {
     return 100;
   }
 
@@ -87,5 +86,9 @@ export const calculateProgressPercent = (item: TradeAllowanceItem): number => {
     return 0;
   }
 
-  return Math.min(99, Math.max(1, Math.round((used / item.allowance) * 100)));
+  return Math.min(99, Math.max(1, Math.round((used / allowance) * 100)));
 };
+
+/** Fill percent for a trade allowance row, using the amount that counts as used. */
+export const calculateProgressPercent = (item: TradeAllowanceItem): number =>
+  toProgressPercent(getUsed(item), item.allowance);

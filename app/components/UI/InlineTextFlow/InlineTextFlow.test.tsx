@@ -43,19 +43,4 @@ describe('InlineTextFlow', () => {
       expect.objectContaining({ marginBottom: 12 }),
     );
   });
-
-  it('still applies the deprecated twClassName alongside className', () => {
-    const { getByText } = render(
-      <InlineTextFlow
-        text="in"
-        keyPrefix="cn"
-        twClassName="mt-2"
-        className="mb-3"
-      />,
-    );
-
-    expect(StyleSheet.flatten(getByText('in').props.style)).toEqual(
-      expect.objectContaining({ marginTop: 8, marginBottom: 12 }),
-    );
-  });
 });

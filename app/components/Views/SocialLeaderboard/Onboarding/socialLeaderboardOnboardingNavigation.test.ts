@@ -75,8 +75,6 @@ describe('socialLeaderboardOnboardingNavigation', () => {
 
       navigateToSocialLeaderboard(navigate, {
         source: 'home_carousel',
-        landingTab: 'feed',
-        landingFeedAudience: 'all',
       });
 
       expect(navigate).toHaveBeenCalledTimes(1);
@@ -115,7 +113,6 @@ describe('socialLeaderboardOnboardingNavigation', () => {
       pushSocialLeaderboard(navigate, {
         source: 'perps_home',
         initialTab: 'leaderboard',
-        landingTab: 'feed',
       });
 
       expect(navigate).toHaveBeenCalledTimes(1);
@@ -130,12 +127,10 @@ describe('socialLeaderboardOnboardingNavigation', () => {
 
       pushSocialLeaderboard(navigate, {
         source: 'perps_home',
-        landingTab: 'feed',
       });
 
       expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.V0, {
         source: 'perps_home',
-        landingTab: 'feed',
       });
     });
   });

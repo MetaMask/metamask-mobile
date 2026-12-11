@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { act, renderHook } from '@testing-library/react-native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { PredictConfiguredVenue } from '../implementation/types';
@@ -22,7 +22,7 @@ const getItemSync = StorageWrapper.getItemSync as jest.Mock;
 const setItem = StorageWrapper.setItem as jest.Mock;
 
 interface Kyc {
-  step: KycStep | null;
+  step: KycStepObject | null;
   status: KycStepStatus | null;
 }
 
@@ -93,7 +93,7 @@ describe('usePredictAccountReadinessTracking', () => {
   });
 
   it('only stores the first readiness it sees', () => {
-    render(createStore({ step: 'terms', status: 'none' }));
+    render(createStore({ step: { id: 'terms' }, status: 'none' }));
 
     expect(readinessEvents()).toHaveLength(0);
     expect(stored).toBe('setup_required');
@@ -102,7 +102,7 @@ describe('usePredictAccountReadinessTracking', () => {
   it('sends nothing when readiness is unchanged since the last report', () => {
     stored = 'setup_in_progress';
 
-    render(createStore({ step: 'sumsub', status: 'none' }));
+    render(createStore({ step: { id: 'sumsub' }, status: 'none' }));
 
     expect(readinessEvents()).toHaveLength(0);
   });
@@ -110,7 +110,7 @@ describe('usePredictAccountReadinessTracking', () => {
   it('sends a change made while Predict was closed on the next open', () => {
     stored = 'setup_in_progress';
 
-    render(createStore({ step: 'decision', status: 'rejected' }));
+    render(createStore({ step: { id: 'decision' }, status: 'rejected' }));
 
     expect(readinessEvents()).toEqual([
       [
@@ -129,12 +129,12 @@ describe('usePredictAccountReadinessTracking', () => {
 
   it('sends each change once while Predict is open', () => {
     stored = 'setup_required';
-    const store = createStore({ step: 'terms', status: 'none' });
+    const store = createStore({ step: { id: 'terms' }, status: 'none' });
     const { rerender } = render(store);
 
-    act(() => store.setKyc({ step: 'sumsub', status: 'none' }));
+    act(() => store.setKyc({ step: { id: 'sumsub' }, status: 'none' }));
     rerender({});
-    act(() => store.setKyc({ step: 'sumsub', status: 'retry' }));
+    act(() => store.setKyc({ step: { id: 'sumsub' }, status: 'retry' }));
     rerender({});
 
     // A step-up keeps the user in progress: no second change.
@@ -151,7 +151,7 @@ describe('usePredictAccountReadinessTracking', () => {
 
   it('waits for the onboarding read before reporting an approved KYC', () => {
     stored = 'setup_in_progress';
-    const store = createStore({ step: 'decision', status: 'approved' });
+    const store = createStore({ step: { id: 'decision' }, status: 'approved' });
     render(store);
 
     expect(readinessEvents()).toHaveLength(0);
@@ -173,7 +173,7 @@ describe('usePredictAccountReadinessTracking', () => {
 
   it('sends nothing when KYC is approved but the wallet is not active yet', () => {
     stored = 'setup_in_progress';
-    render(createStore({ step: 'decision', status: 'approved' }));
+    render(createStore({ step: { id: 'decision' }, status: 'approved' }));
 
     act(() => recordKalshiOnboardingStatus('approved'));
 
@@ -182,7 +182,7 @@ describe('usePredictAccountReadinessTracking', () => {
   });
 
   it('starts over for another primary Secret Recovery Phrase', () => {
-    const store = createStore({ step: 'decision', status: 'rejected' });
+    const store = createStore({ step: { id: 'decision' }, status: 'rejected' });
     const { rerender } = render(store);
     expect(stored).toBe('ineligible');
 
@@ -205,7 +205,7 @@ describe('usePredictAccountReadinessTracking', () => {
   });
 
   it('does not track without a primary keyring', () => {
-    const store = createStore({ step: 'decision', status: 'rejected' });
+    const store = createStore({ step: { id: 'decision' }, status: 'rejected' });
     store.setKeyring(undefined);
 
     render(store);
@@ -216,7 +216,10 @@ describe('usePredictAccountReadinessTracking', () => {
   it('does not track Polymarket', () => {
     stored = 'setup_required';
 
-    render(createStore({ step: 'decision', status: 'rejected' }), 'polymarket');
+    render(
+      createStore({ step: { id: 'decision' }, status: 'rejected' }),
+      'polymarket',
+    );
 
     expect(readinessEvents()).toHaveLength(0);
     expect(setItem).not.toHaveBeenCalled();

@@ -1992,6 +1992,7 @@ describe('PredictFundingService deposit flow', () => {
     });
 
     it('cancels an awaiting_transfer deposit when its wallet transaction was rejected or failed', async () => {
+      funding.getDeposit.mockResolvedValueOnce(deposit(awaitingTransfer));
       funding.listOpenDeposits.mockResolvedValueOnce([
         deposit(awaitingTransfer),
       ]);

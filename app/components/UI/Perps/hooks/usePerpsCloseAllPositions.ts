@@ -7,10 +7,13 @@ import Engine from '../../../../core/Engine';
 import { recordPerpsAction } from '../utils/perpsActivityStorage';
 import {
   type Position,
+  type ClosePositionsParams,
   type ClosePositionsResult,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import { useNavigateToPerpsHome } from '../utils/perpsModeSwitch';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
 
 export interface UsePerpsCloseAllPositionsOptions {
   /** Callback invoked when closing succeeds */
@@ -42,6 +45,36 @@ export interface UsePerpsCloseAllPositionsReturn {
 }
 
 /**
+ * With several venues registered the controller refuses a batch that names no
+ * venue, so positions spanning venues are listed one by one with their own
+ * venue. An untagged position means a single-venue provider, which routes on
+ * its own.
+ *
+ * @param positions - The positions the sheet lists.
+ * @returns The `closePositions` request.
+ */
+export const buildClosePositionsParams = (
+  positions: Position[],
+): ClosePositionsParams => {
+  const symbols = positions.map((position) => position.symbol);
+  const providerIds = positions.map((position) => position.providerId);
+  if (!providerIds.every((id): id is PerpsProviderType => id !== undefined)) {
+    return { symbols };
+  }
+  const venues = new Set(providerIds);
+  if (venues.size > 1) {
+    return {
+      targets: positions.map((position, index) => ({
+        symbol: position.symbol,
+        providerId: providerIds[index],
+      })),
+    };
+  }
+  const [providerId] = venues;
+  return { providerId, symbols };
+};
+
+/**
  * Hook for managing close all positions business logic
  *
  * Handles:
@@ -63,6 +96,7 @@ export const usePerpsCloseAllPositions = (
   const navigation = useNavigation<AppNavigationProp>();
   const navigateToPerpsHome = useNavigateToPerpsHome();
   const [isClosing, setIsClosing] = useState(false);
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
   const [error, setError] = useState<Error | null>(null);
 
   const {
@@ -75,6 +109,9 @@ export const usePerpsCloseAllPositions = (
   const positionCount = positions?.length || 0;
 
   const handleCloseAll = useCallback(async () => {
+    if (guardWatchOnly()) {
+      return;
+    }
     if (!positions || positions.length === 0) {
       DevLogger.log('[usePerpsCloseAllPositions] No positions to close');
       return;
@@ -93,9 +130,9 @@ export const usePerpsCloseAllPositions = (
     });
 
     try {
-      const result = await Engine.context.PerpsController.closePositions({
-        symbols: positions.map((p) => p.symbol),
-      });
+      const result = await Engine.context.PerpsController.closePositions(
+        buildClosePositionsParams(positions),
+      );
 
       const executionTime = Date.now() - startTime;
 
@@ -152,6 +189,7 @@ export const usePerpsCloseAllPositions = (
       setIsClosing(false);
     }
   }, [
+    guardWatchOnly,
     positions,
     calculations,
     onSuccess,

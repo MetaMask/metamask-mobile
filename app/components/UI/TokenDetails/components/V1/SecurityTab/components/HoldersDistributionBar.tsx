@@ -24,12 +24,12 @@ const REMAINING_SWATCH = 'bg-primary-muted';
 const LEGEND_DECIMALS = 1;
 
 const LegendEntry = ({
-  swatchTwClassName,
+  swatchClassName,
   label,
   value,
   testID,
 }: {
-  swatchTwClassName: string;
+  swatchClassName: string;
   label: string;
   value: string | null;
   testID: string;
@@ -40,7 +40,7 @@ const LegendEntry = ({
     className="shrink gap-1.5"
     testID={testID}
   >
-    <Box className={`size-2 rounded-full ${swatchTwClassName}`} />
+    <Box className={`size-2 rounded-full ${swatchClassName}`} />
     <Text
       variant={TextVariant.BodySm}
       color={TextColor.TextDefault}
@@ -106,13 +106,13 @@ export const HoldersDistributionBar: React.FC<HoldersDistributionBarProps> = ({
         className="gap-5"
       >
         <LegendEntry
-          swatchTwClassName={TOP_TEN_SWATCH}
+          swatchClassName={TOP_TEN_SWATCH}
           label={strings('token_details_v1.security_tab.holders.top_ten')}
           value={formatPercent(topTenPercentage, LEGEND_DECIMALS)}
           testID={SecurityTabSelectors.LEGEND_TOP_TEN}
         />
         <LegendEntry
-          swatchTwClassName={REMAINING_SWATCH}
+          swatchClassName={REMAINING_SWATCH}
           label={strings('token_details_v1.security_tab.holders.remaining')}
           value={formatPercent(100 - topTenPercentage, LEGEND_DECIMALS)}
           testID={SecurityTabSelectors.LEGEND_REMAINING}

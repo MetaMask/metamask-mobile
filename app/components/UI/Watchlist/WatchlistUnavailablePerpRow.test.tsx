@@ -31,21 +31,4 @@ describe('WatchlistUnavailablePerpRow', () => {
     expect(getByText('Market data unavailable')).toBeOnTheScreen();
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
-
-  it('applies className and the deprecated twClassName', () => {
-    const { getByTestId } = render(
-      <WatchlistUnavailablePerpRow
-        item={ITEM}
-        onRemove={jest.fn()}
-        twClassName="mt-2"
-        className="mb-3"
-      />,
-    );
-
-    expect(
-      StyleSheet.flatten(
-        getByTestId(getUnavailablePerpRowTestId(ITEM.symbol)).props.style,
-      ),
-    ).toEqual(expect.objectContaining({ marginTop: 8, marginBottom: 12 }));
-  });
 });

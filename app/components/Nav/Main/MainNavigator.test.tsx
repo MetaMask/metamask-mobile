@@ -35,6 +35,11 @@ jest.mock('../../../hooks/useNetworkTier', () => ({
   useNetworkTier: jest.fn(() => 'WIFI'),
 }));
 
+jest.mock('../../../contexts/TabSelectionContext', () => ({
+  ...jest.requireActual('../../../contexts/TabSelectionContext'),
+  useIsTabRouteSelected: jest.fn(() => true),
+}));
+
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackNavigator: jest.fn().mockReturnValue({
     Navigator: 'Navigator',
@@ -945,6 +950,7 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.V1,
         Routes.SOCIAL.POST_COMPOSER,
+        Routes.SOCIAL.POST_PAGE,
         Routes.SOCIAL.POST_DECISION,
         Routes.SOCIAL.POST_APPEAL,
         Routes.SOCIAL.MY_PROFILE,
@@ -2162,6 +2168,7 @@ describe('MainNavigator', () => {
 
     expect(screenNames).not.toContain(Routes.SOCIAL.V1);
     expect(screenNames).not.toContain(Routes.SOCIAL.POST_COMPOSER);
+    expect(screenNames).not.toContain(Routes.SOCIAL.POST_PAGE);
     expect(screenNames).not.toContain(Routes.SOCIAL.MY_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
