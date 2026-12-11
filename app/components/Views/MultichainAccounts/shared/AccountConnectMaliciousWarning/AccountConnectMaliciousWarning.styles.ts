@@ -57,9 +57,6 @@ const createStyles = (params: { theme: Theme }) => {
     buttonContainer: {
       paddingHorizontal: 16,
     },
-    connectAnywayButton: {
-      width: '100%',
-    },
   });
 };
 

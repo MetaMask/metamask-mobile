@@ -13,7 +13,7 @@ import Icon, {
   IconSize,
   IconColor,
 } from '../../../../../component-library/components/Icons/Icon';
-import StyledButton from '../../../../UI/StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import ButtonIcon, {
   ButtonIconSizes,
 } from '../../../../../component-library/components/Buttons/ButtonIcon';
@@ -108,16 +108,17 @@ const AccountConnectMaliciousWarning = ({
 
         {/* Connect Anyway button */}
         <View style={styles.buttonContainer}>
-          <StyledButton
-            type="danger"
+          <Button
+            variant={ButtonVariant.Primary}
+            isDanger
+            isFullWidth
             onPress={onConnectAnyway}
-            containerStyle={styles.connectAnywayButton}
             testID={
               AccountConnectMaliciousWarningSelectorsIDs.CONNECT_ANYWAY_BUTTON
             }
           >
             {strings('accounts.connect_anyway')}
-          </StyledButton>
+          </Button>
         </View>
       </View>
     </SafeAreaView>

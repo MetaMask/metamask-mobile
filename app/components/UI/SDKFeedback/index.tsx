@@ -9,7 +9,7 @@ import { EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Device from '../../../../app/util/device';
 import { strings } from '../../../../locales/i18n';
 import { useTheme } from '../../../util/theme';
-import StyledButton from '../StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 
 interface SDKFeedbackProps {
   onConfirm: () => void;
@@ -66,9 +66,9 @@ export const SDKFeedback = ({ onConfirm }: SDKFeedbackProps) => {
       <Text style={styles.title}>{strings('sdk_feedback_modal.title')}</Text>
       <Text style={styles.info}>{strings('sdk_feedback_modal.info')}</Text>
       <View style={styles.action}>
-        <StyledButton type={'confirm'} onPress={onConfirm}>
+        <Button variant={ButtonVariant.Primary} isFullWidth onPress={onConfirm}>
           {strings('sdk_feedback_modal.ok')}
-        </StyledButton>
+        </Button>
       </View>
     </View>
   );
