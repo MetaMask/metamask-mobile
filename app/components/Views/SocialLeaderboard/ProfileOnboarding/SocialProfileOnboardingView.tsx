@@ -1246,7 +1246,9 @@ const SocialProfileOnboardingView: React.FC = () => {
           // row exists but xLinkedRef is still false so the close-path cleanup
           // won't run. A spurious disconnect when nothing was linked is safe —
           // the 404 is swallowed by .catch.
-          disconnectXAccount().catch(() => undefined);
+          pendingDisconnectRef.current = disconnectXAccount().catch(
+            () => undefined,
+          );
           return;
         }
         if (
