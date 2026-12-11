@@ -1,6 +1,5 @@
 /* eslint-disable import-x/no-namespace */
 import * as AddressUtilsModule from '../../../../../util/address';
-import * as NetworksUtilsModule from '../../../../../util/networks';
 import * as TransactionsUtilsModule from '../../../../../util/transactions';
 import Engine from '../../../../Engine';
 import NotificationManager from '../../../../NotificationManager';
@@ -20,14 +19,21 @@ const MOCK_INTERNAL_ACCOUNT = createMockInternalAccount(
   'Account 1',
 );
 
-jest.mock('../../../../../util/networks');
 jest.mock('../../../../../util/transactions');
 jest.mock('../../../../../util/address');
 jest.mock('../../../../Engine', () => ({
   context: {
     NetworkController: {
+      state: { selectedNetworkClientId: 'linea-mainnet' },
+      getNetworkClientById: jest.fn(() => ({
+        configuration: { chainId: '0xe708' },
+      })),
+      setActiveNetwork: jest.fn(),
       setProviderType: jest.fn(),
       findNetworkClientIdByChainId: jest.fn(),
+    },
+    MultichainNetworkController: {
+      setActiveNetwork: jest.fn(),
     },
     PreferencesController: {
       state: { selectedAddress: MOCK_SENDER_ADDRESS },
@@ -69,9 +75,7 @@ describe('handleApproveUrl', () => {
   // Spies are created per test and restored in afterEach, so an implementation
   // set by one test (e.g. spyGetAddress.mockResolvedValue) cannot bleed into the
   // next one — jest.clearAllMocks() only clears calls, not implementations.
-  let spyGetNetworkTypeById: jest.SpyInstance;
   let spyGenerateApproveData: jest.SpyInstance;
-  let spySetProviderType: jest.SpyInstance;
   let spyGetAddress: jest.SpyInstance;
   let spyShowSimpleNotification: jest.SpyInstance;
   let spyFindNetworkClientIdByChainId: jest.SpyInstance;
@@ -80,20 +84,19 @@ describe('handleApproveUrl', () => {
 
   const spyValidateWithPPOM = validateWithPPOM as jest.Mock;
 
+  const expectSelectedNetworkUnchanged = () => {
+    const { MultichainNetworkController, NetworkController } = Engine.context;
+    expect(MultichainNetworkController.setActiveNetwork).not.toHaveBeenCalled();
+    expect(NetworkController.setActiveNetwork).not.toHaveBeenCalled();
+    expect(NetworkController.setProviderType).not.toHaveBeenCalled();
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
 
-    spyGetNetworkTypeById = jest.spyOn(
-      NetworksUtilsModule,
-      'getNetworkTypeById',
-    );
     spyGenerateApproveData = jest.spyOn(
       TransactionsUtilsModule,
       'generateApprovalData',
-    );
-    spySetProviderType = jest.spyOn(
-      Engine.context.NetworkController,
-      'setProviderType',
     );
     spyGetAddress = jest.spyOn(AddressUtilsModule, 'getAddress');
     spyShowSimpleNotification = jest.spyOn(
@@ -105,7 +108,6 @@ describe('handleApproveUrl', () => {
       'findNetworkClientIdByChainId',
     );
 
-    spyGetNetworkTypeById.mockReturnValue('fakeNetworkType');
     spyGenerateApproveData.mockReturnValue('fakeApproveData');
     spyFindNetworkClientIdByChainId.mockReturnValue('mockNetworkClientId');
   });
@@ -114,22 +116,67 @@ describe('handleApproveUrl', () => {
     jest.restoreAllMocks();
   });
 
-  it('calls setProviderType with the correct network type', async () => {
-    const fakeNetworkType = 'fakeNetworkType';
-
-    spyGetNetworkTypeById.mockReturnValue(fakeNetworkType);
+  it('adds the approval on the chain in the link without changing the selected network', async () => {
+    spyGetAddress.mockResolvedValue('0xMockAddress');
 
     await handleApproveUrl({
       // TODO: Replace "any" with type
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ethUrl: mockEthUrl as any,
+      ethUrl: { ...mockEthUrl, chain_id: '8453' } as any,
       origin: mockOrigin,
     });
 
-    expect(
-      Engine.context.NetworkController.setProviderType,
-    ).toHaveBeenCalledWith(fakeNetworkType);
+    expect(spyFindNetworkClientIdByChainId).toHaveBeenCalledWith(toHex('8453'));
+    expect(spyAddTransaction).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ networkClientId: 'mockNetworkClientId' }),
+    );
+    expectSelectedNetworkUnchanged();
   });
+
+  it('uses the selected network when the link has no chain', async () => {
+    spyGetAddress.mockResolvedValue('0xMockAddress');
+
+    await handleApproveUrl({
+      // TODO: Replace "any" with type
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ethUrl: { ...mockEthUrl, chain_id: undefined } as any,
+      origin: mockOrigin,
+    });
+
+    expect(spyGetAddress).toHaveBeenCalledWith('0xMockAddress', '0xe708');
+    expect(spyFindNetworkClientIdByChainId).not.toHaveBeenCalled();
+    expect(spyAddTransaction).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ networkClientId: 'linea-mainnet' }),
+    );
+    expectSelectedNetworkUnchanged();
+  });
+
+  it.each([
+    { name: 'is not in the wallet', chainId: '137' },
+    { name: 'is invalid', chainId: 'invalidChainId' },
+  ])(
+    'throws before doing anything else when the chain $name',
+    async ({ chainId }) => {
+      spyFindNetworkClientIdByChainId.mockImplementation(() => {
+        throw new Error(`Invalid chain ID "${chainId}"`);
+      });
+
+      await expect(
+        handleApproveUrl({
+          // TODO: Replace "any" with type
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          ethUrl: { ...mockEthUrl, chain_id: chainId } as any,
+          origin: mockOrigin,
+        }),
+      ).rejects.toThrow('Invalid chain ID');
+
+      expect(spyGetAddress).not.toHaveBeenCalled();
+      expect(spyAddTransaction).not.toHaveBeenCalled();
+      expectSelectedNetworkUnchanged();
+    },
+  );
 
   it('calls generateApprovalData with the correct parameters', async () => {
     spyGetAddress.mockResolvedValue('0xMockAddress');
@@ -276,26 +323,6 @@ describe('handleApproveUrl', () => {
         origin: mockOrigin,
       }),
     ).rejects.toThrow('The parameter uint256 should be an integer');
-  });
-
-  it('calls spySetProviderType with the correct network type', async () => {
-    const mockEthUrlWithInvalidChainId = {
-      ...mockEthUrl,
-      chain_id: 'invalidChainId',
-    };
-
-    const fakeNetworkType = 'fakeNetworkType';
-
-    spyGetNetworkTypeById.mockReturnValue(fakeNetworkType);
-
-    await handleApproveUrl({
-      // TODO: Replace "any" with type
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ethUrl: mockEthUrlWithInvalidChainId as any,
-      origin: mockOrigin,
-    });
-
-    expect(spySetProviderType).toHaveBeenCalledWith(fakeNetworkType);
   });
 
   it('calls validateWithPPOM with the correct parameters', async () => {

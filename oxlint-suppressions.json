@@ -19925,7 +19925,7 @@
   },
   "app/core/DeeplinkManager/handlers/__tests__/handleEthereumUrl.test.ts": {
     "typescript/no-floating-promises": {
-      "count": 11
+      "count": 9
     }
   },
   "app/core/DeeplinkManager/handlers/__tests__/handleUniversalLink.test.ts": {
@@ -20037,7 +20037,7 @@
   },
   "app/core/DeeplinkManager/handlers/legacy/handleApproveUrl.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
