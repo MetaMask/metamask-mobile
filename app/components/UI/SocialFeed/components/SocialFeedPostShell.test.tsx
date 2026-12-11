@@ -1138,7 +1138,25 @@ describe('SocialFeedPostShell', () => {
       ).toBeNull();
     });
 
-    it('keeps the trailing group on a trade-only card that has Share', () => {
+    it('puts Share outside the copy-count group on a trade-only card, so Share leads the footer', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          copyCount: 3,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      const trailingGroup = screen.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+      );
+
+      expect(within(trailingGroup).getByTestId(copiesTestId)).toBeOnTheScreen();
+      expect(within(trailingGroup).queryByTestId(shareTestId)).toBeNull();
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
+    it('shows Share alone on a trade-only card with no copy count, with no copy-count group', () => {
       renderShell(
         basePost({
           commentId: undefined,
@@ -1146,12 +1164,12 @@ describe('SocialFeedPostShell', () => {
         }),
       );
 
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
       expect(
-        screen.getByTestId(
+        screen.queryByTestId(
           `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
         ),
-      ).toBeOnTheScreen();
-      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+      ).toBeNull();
     });
 
     it('hides Share on a pending post', () => {
