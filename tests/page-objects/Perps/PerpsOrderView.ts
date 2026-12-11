@@ -4,76 +4,47 @@ import Assertions from '../../framework/Assertions';
 import Utilities from '../../framework/Utilities';
 import { waitForStableEnabledIOS } from './waitForStableEnabledIOS';
 import {
-  PerpsOrderHeaderSelectorsIDs,
-  PerpsOrderViewSelectorsIDs,
   PerpsAmountDisplaySelectorsIDs,
-  PerpsLimitPriceBottomSheetSelectorsIDs,
-  PerpsTPSLViewSelectorsIDs,
   PerpsLeverageBottomSheetSelectorsIDs,
+  PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
 } from '../../../app/components/UI/Perps/Perps.testIds';
 import { type AppiumElement, PlatformDetector } from '../../framework';
 
 /**
- * Order entry surface. `screen` is the full-page PerpsOrderView (A/B control);
- * `sheet` is the PerpsTradeScreen bottom sheet (A/B treatment).
+ * Order entry surface. Perps orders always open the PerpsTradeScreen bottom
+ * sheet; this page object drives that sheet.
  */
-export type PerpsOrderSurface = 'screen' | 'sheet';
-
 class PerpsOrderView {
-  /** Place order button - wdio uses 'perps-order-view-place-order-button' */
+  /** Place order button on the trade sheet */
   get placeOrderButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(
-      PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
+      PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON,
     );
   }
 
   /**
-   * Fees row value — only mounted after fee loading finishes
-   * Useful readiness signal before tapping Long/Short on Appium.
+   * Fee caption — only mounted after fee loading finishes (the sheet renders a
+   * skeleton first). Useful readiness signal before tapping Long/Short.
    */
   get feesValue(): Promise<AppiumElement> {
-    return Matchers.getElementByID(PerpsOrderViewSelectorsIDs.FEES_VALUE);
+    return Matchers.getElementByID(PerpsTradeSheetSelectorsIDs.FEE_TEXT);
   }
 
   async waitForFeesReady(timeout = 30_000): Promise<void> {
     await Assertions.expectElementToBeVisible(this.feesValue, {
       timeout,
-      description: 'Perps order fees value (fees finished loading)',
+      description: 'Perps order fee caption (fees finished loading)',
     });
   }
 
-  /**
-   * Opens Auto close / TPSL from the order form. The row is labeled TP/SL in UI;
-   * production uses STOP_LOSS_BUTTON testID on that touchable (see PerpsOrderView.tsx).
-   */
+  /** Auto close row — opens the sheet's nested TP/SL screen. */
   get takeProfitButton(): Promise<AppiumElement> {
-    return Matchers.getElementByID(PerpsOrderViewSelectorsIDs.STOP_LOSS_BUTTON);
-  }
-
-  get turnNotificationsOnButton() {
-    return Matchers.getElementByID(
-      PerpsOrderViewSelectorsIDs.TURN_ON_NOTIFICATION_BUTTON,
-    );
+    return Matchers.getElementByID(PerpsTradeSheetSelectorsIDs.AUTO_CLOSE_ROW);
   }
 
   get keypadDeleteButton(): Promise<AppiumElement> {
     return Matchers.getElementByID('keypad-delete-button');
-  }
-
-  // Leverage chip by visible text, e.g., "3x", "10x", "20x"
-  leverageOption(leverageX: number, index = 0): Promise<AppiumElement> {
-    return Matchers.getElementByText(`${leverageX}x`, index);
-  }
-
-  /** Row label to open the leverage modal */
-  get leverageRowLabel(): Promise<AppiumElement> {
-    return Matchers.getElementByID(PerpsOrderViewSelectorsIDs.LEVERAGE_ROW);
-  }
-
-  // Modal title to ensure the leverage bottom sheet is visible
-  get leverageModalTitle(): Promise<AppiumElement> {
-    return Matchers.getElementByText('Set Leverage');
   }
 
   async tapPlaceOrderButton(): Promise<void> {
@@ -98,68 +69,127 @@ class PerpsOrderView {
   }
 
   async tapTakeProfitButton() {
-    await Gestures.scrollToElement(
-      this.takeProfitButton,
-      Matchers.scrollContainer(PerpsOrderViewSelectorsIDs.SCROLL_VIEW),
-      {
-        direction: 'down',
-        scrollAmount: 250,
-        elemDescription: 'Scroll Perps order view to TP/SL row',
-      },
-    );
     await Gestures.waitAndTap(this.takeProfitButton, {
-      elemDescription: 'Open TP/SL sheet from order form',
+      elemDescription: 'Open the TP/SL screen from the auto close row',
+      checkForDisplayed: true,
       checkStability: true,
+      timeout: 15000,
     });
   }
 
-  async tapTurnOnNotificationsButton() {
-    await Gestures.waitAndTap(this.turnNotificationsOnButton, {
-      elemDescription: 'Turn on Notifications Button',
+  // Order type — the sheet header is a direct Market/Limit toggle.
+
+  private get orderTypeToggle(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      PerpsTradeSheetSelectorsIDs.ORDER_TYPE_BUTTON,
+    );
+  }
+
+  private get limitPriceRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID(PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_ROW);
+  }
+
+  private get limitPricePresetMid(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_MID,
+    );
+  }
+
+  /**
+   * Taps the order type toggle to switch to Limit. The sheet starts on Market,
+   * so one tap lands on Limit; the limit price row appearing is the proof.
+   */
+  async toggleOrderTypeToLimit(): Promise<void> {
+    await Gestures.waitAndTap(this.orderTypeToggle, {
+      elemDescription: 'Toggle order type to Limit',
+      checkForDisplayed: true,
+      checkEnabled: true,
+      timeout: 20000,
+    });
+    await Assertions.expectElementToBeVisible(this.limitPriceRow, {
+      description: 'Limit price row appears after switching to Limit',
+      timeout: 15000,
     });
   }
 
-  async selectLeverage(leverageX: number) {
-    // Open leverage modal
-    await Gestures.waitAndTap(this.leverageRowLabel, {
-      elemDescription: 'Open leverage modal',
-    });
+  // Limit price — the sheet has an inline editor (presets + keypad) opened
+  // from the limit price row, committed with its Done button.
 
-    // Wait for the modal to be visible
-    await Assertions.expectElementToBeVisible(this.leverageModalTitle, {
-      description: 'Leverage modal title visible',
+  /** Opens the inline limit price editor (presets + keypad) from the row. */
+  async openLimitPriceEditor(): Promise<void> {
+    await Gestures.waitAndTap(this.limitPriceRow, {
+      elemDescription: 'Open the limit price editor',
+      checkForDisplayed: true,
+      timeout: 15000,
     });
+    await Assertions.expectElementToBeVisible(this.limitPricePresetMid, {
+      description: 'Limit price presets are visible',
+      timeout: 15000,
+    });
+  }
 
-    // Tap quick option (2x/5x/10x/20x/40x) deterministically using visibility checks
-    // Detect the highest existing index and use it (button > slider label)
-    const label = `${leverageX}x`;
-    let chosenIdx = -1;
-    for (const idx of [3, 2, 1, 0]) {
-      const candidate = this.leverageOption(leverageX, idx);
-      const exists = await Utilities.isElementVisible(candidate, 250);
-      if (exists) {
-        chosenIdx = idx;
-        break;
-      }
+  /**
+   * Applies a named preset inside the limit price editor. The sheet exposes a
+   * single book preset — bid for a long, ask for a short.
+   */
+  async setLimitPricePreset(preset: 'Mid' | 'Bid' | 'Ask'): Promise<void> {
+    const presetButton =
+      preset === 'Mid'
+        ? this.limitPricePresetMid
+        : Matchers.getElementByID(
+            PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_BOOK,
+          );
+    await Gestures.scrollIntoView(presetButton);
+    await Gestures.waitAndTap(presetButton, {
+      checkForDisplayed: true,
+      timeout: 20000,
+      elemDescription: `Select limit price preset ${preset}`,
+    });
+  }
+
+  /**
+   * Applies a percentage preset inside the limit price editor. The sheet only
+   * offers the first and second percentage presets (sign is direction
+   * relative: −1%/−2% for a long, +1%/+2% for a short).
+   */
+  async setLimitPricePresetPercent(percentage: number): Promise<void> {
+    const magnitude = Math.abs(percentage);
+    if (magnitude !== 1 && magnitude !== 2) {
+      throw new Error(
+        `Unsupported limit price percentage preset ${percentage}%. The sheet only offers 1% and 2% presets.`,
+      );
     }
-    if (chosenIdx < 0) {
-      throw new Error(`Leverage option ${label} not found`);
-    }
-
-    // Tap the detected option index
-    const option = this.leverageOption(leverageX, chosenIdx);
-    await Gestures.waitAndTap(option, {
-      elemDescription: `Select leverage ${label} at index ${chosenIdx}`,
-    });
-
-    // Confirm by tapping footer button "Set Xx"
-    const confirm = Matchers.getElementByText(`Set ${leverageX}x`);
-    await Gestures.waitAndTap(confirm, {
-      elemDescription: `Confirm leverage ${leverageX}x`,
+    const presetButton = Matchers.getElementByID(
+      magnitude === 1
+        ? PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_PERCENTAGE_1
+        : PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_PERCENTAGE_2,
+    );
+    await Gestures.scrollIntoView(presetButton);
+    await Gestures.waitAndTap(presetButton, {
+      checkForDisplayed: true,
+      timeout: 20000,
+      elemDescription: `Select limit price preset ${percentage}%`,
     });
   }
 
-  // Amount handling
+  /** Commits the limit price with the editor's Done button. */
+  async confirmLimitPrice(): Promise<void> {
+    const doneButton = Matchers.getElementByID(
+      PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON,
+    );
+    await Gestures.waitAndTap(doneButton, {
+      elemDescription: 'Confirm limit price (Done)',
+      checkForDisplayed: true,
+      timeout: 15000,
+    });
+    await Assertions.expectElementToNotBeVisible(this.limitPricePresetMid, {
+      timeout: 10_000,
+      description: 'Limit price editor closed after Done',
+    });
+  }
+
+  // Amount display and keypad
+
   get amountDisplay(): Promise<AppiumElement> {
     return Matchers.getElementByID(PerpsAmountDisplaySelectorsIDs.CONTAINER);
   }
@@ -176,9 +206,9 @@ class PerpsOrderView {
   /**
    * Opens the amount keypad via the touchable press target.
    *
-   * Prefer `TOUCHABLE` over `AMOUNT_LABEL`: on the full-screen order surface the
-   * label sits under an accessible parent and iOS Appium intermittently reports
-   * `~perps-amount-display-amount` as not displayed after slider/amount updates.
+   * Prefer `TOUCHABLE` over `AMOUNT_LABEL`: iOS Appium intermittently reports
+   * `~perps-amount-display-amount` as not displayed after slider/amount
+   * updates.
    */
   async openAmountKeypad(): Promise<void> {
     await Assertions.expectElementToExist(this.amountTouchable, {
@@ -194,16 +224,209 @@ class PerpsOrderView {
     });
   }
 
-  getKeypadKey(key: string): Promise<AppiumElement> {
-    if (PlatformDetector.isAndroid()) {
-      return Matchers.getElementByID(`keypad-key-${key}`);
-    }
-    return Matchers.getElementByText(key);
+  /** Amount keypad key by testID (the text matcher is ambiguous on iOS). */
+  private amountKeypadKey(key: string): Promise<AppiumElement> {
+    return Matchers.getElementByID(`keypad-key-${key}`);
   }
 
-  getDoneButton(): Promise<AppiumElement> {
-    return Matchers.getElementByText('Done');
+  get amountSlider(): Promise<AppiumElement> {
+    return Matchers.getElementByID(PerpsTradeSheetSelectorsIDs.AMOUNT_SLIDER);
   }
+
+  get amountKeypadDoneButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+    );
+  }
+
+  /** Percentage label under the amount slider (only rendered while the keypad is closed). */
+  amountSliderLabel(
+    label: '25%' | '50%' | '75%' | '100%',
+  ): Promise<AppiumElement> {
+    return Matchers.getElementByText(label);
+  }
+
+  /** First text glyph of the amount display, e.g. "$10". */
+  private get amountValueText(): Promise<AppiumElement> {
+    if (PlatformDetector.isAndroid()) {
+      return Matchers.getElementByNativeXPath(
+        `//*[@resource-id='${PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}']//android.widget.TextView`,
+      );
+    }
+    // The amount container itself has no text on iOS; read its static text.
+    return Matchers.getElementByNativeXPath(
+      `//*[@name='${PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}']//XCUIElementTypeStaticText`,
+    );
+  }
+
+  async waitForAmountSlider(): Promise<void> {
+    await Assertions.expectElementToBeVisible(this.amountSlider, {
+      description: 'Perps trade sheet amount slider is visible',
+      timeout: 30_000,
+    });
+  }
+
+  async tapAmountSliderLabel(
+    label: '25%' | '50%' | '75%' | '100%',
+  ): Promise<void> {
+    await Gestures.waitAndTap(this.amountSliderLabel(label), {
+      elemDescription: `Amount slider ${label} label`,
+      checkForDisplayed: true,
+    });
+  }
+
+  /** Opens the amount keypad, clears the current amount and types `amount`. */
+  async typeAmountOnKeypad(amount: string): Promise<void> {
+    await this.openAmountKeypad();
+    await Assertions.expectElementToBeVisible(this.amountKeypadDoneButton, {
+      description: 'Amount keypad Done button is visible',
+    });
+    const current = (await this.getAmountUsdText()).replace(/[^0-9.]/g, '');
+    for (const digit of current) {
+      await Gestures.waitAndTap(this.keypadDeleteButton, {
+        checkForDisplayed: true,
+        elemDescription: `Keypad: delete ${digit}`,
+      });
+    }
+    for (const ch of amount) {
+      await Gestures.waitAndTap(this.amountKeypadKey(ch), {
+        checkForDisplayed: true,
+        elemDescription: `Keypad: ${ch}`,
+      });
+    }
+    await this.expectAmountUsd(
+      amount || '0',
+      `Keypad shows $${amount || '0'} before Done`,
+    );
+  }
+
+  /**
+   * Real driver tap on the amount keypad Done button, then waits for the
+   * keypad to close so callers cannot read the amount before the slider
+   * remount and amount commit have happened.
+   */
+  async tapAmountKeypadDone(): Promise<void> {
+    await Gestures.waitAndTap(this.amountKeypadDoneButton, {
+      elemDescription: 'Amount keypad Done',
+      checkForDisplayed: true,
+    });
+    await this.waitForAmountKeypadClosed();
+  }
+
+  /**
+   * Waits until the amount keypad has closed after Done. The keypad's Done
+   * button is only rendered while the keypad is open, so its disappearance is
+   * the point where the slider remount and amount commit have happened.
+   */
+  private async waitForAmountKeypadClosed(): Promise<void> {
+    await Assertions.expectElementToNotBeVisible(this.amountKeypadDoneButton, {
+      timeout: 10_000,
+      description: 'Amount keypad closed after Done',
+    });
+  }
+
+  /** Current USD amount without thousands separators, e.g. "$5970". */
+  async getAmountUsdText(): Promise<string> {
+    const amountElement = await this.amountValueText;
+    return ((await amountElement.textContent()) ?? '').trim().replace(/,/g, '');
+  }
+
+  /**
+   * Slider position in percent, read from the accessibility value the slider
+   * exposes ("Order amount, 25%").
+   */
+  async getAmountSliderPercent(): Promise<number> {
+    const slider = await this.amountSlider;
+    const raw =
+      (await slider.getAttribute(
+        PlatformDetector.isAndroid() ? 'content-desc' : 'value',
+      )) ?? '';
+    const match = raw.match(/(\d+(?:\.\d+)?)%/);
+    if (!match) {
+      throw new Error(`Could not read amount slider percent from "${raw}"`);
+    }
+    return Number(match[1]);
+  }
+
+  /** Asserts the USD amount, ignoring thousands separators ("$5,000"). */
+  async expectAmountUsd(amount: string, description: string): Promise<void> {
+    const expected = `$${amount}`;
+    await Utilities.executeWithRetry(
+      async () => {
+        const actual = await this.getAmountUsdText();
+        if (actual !== expected) {
+          throw new Error(`Expected amount "${expected}" but got "${actual}"`);
+        }
+      },
+      { description: `Assert ${description}` },
+    );
+  }
+
+  /**
+   * Asserts the amount slider accessibility percent is greater than 0.
+   *
+   * After a label tap or keypad Done, Android can briefly still expose `0%`
+   * before the remounted slider commits the new accessibility value. Poll with
+   * fresh queries (same shape as `expectAmountUsd`) instead of a one-shot read.
+   */
+  async expectAmountSliderNotAtZero(): Promise<void> {
+    await Utilities.executeWithRetry(
+      async () => {
+        await this.waitForAmountSlider();
+        const percent = await this.getAmountSliderPercent();
+        if (!(percent > 0)) {
+          throw new Error(
+            `Amount slider is at ${percent}% (expected > 0 after size update)`,
+          );
+        }
+      },
+      {
+        description: 'Amount slider percent > 0 after size update',
+        timeout: 10_000,
+      },
+    );
+  }
+
+  // Leverage — nested screen reusing the leverage picker bottom sheet.
+
+  private get leverageRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID(PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW);
+  }
+
+  /**
+   * Opens the sheet's leverage screen from the leverage row, scrolls the
+   * picker to the target value, taps it, then confirms with Set.
+   */
+  async setLeverage(leverageX: number): Promise<void> {
+    await Gestures.waitAndTap(this.leverageRow, {
+      elemDescription: 'Open the sheet leverage screen',
+    });
+
+    const pickerItem = Matchers.getElementByID(
+      `${PerpsLeverageBottomSheetSelectorsIDs.PICKER_ITEM}-${leverageX}`,
+    );
+    const picker = await Matchers.getElementByID(
+      PerpsLeverageBottomSheetSelectorsIDs.PICKER,
+    );
+
+    // The picker is a snapping horizontal ScrollView; items outside the
+    // visible window must be scrolled into view before they can be tapped.
+    for (let attempt = 0; attempt < 15; attempt++) {
+      if (await Utilities.isElementVisible(pickerItem, 500)) break;
+      await Gestures.swipe(picker, 'left');
+    }
+
+    await Gestures.waitAndTap(pickerItem, {
+      elemDescription: `Select leverage ${leverageX}x`,
+    });
+
+    await Gestures.waitAndTap(
+      Matchers.getElementByID(PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON),
+      { elemDescription: `Confirm leverage ${leverageX}x` },
+    );
+  }
+
+  // TP/SL nested screen
 
   getTpslDoneButton(): Promise<AppiumElement> {
     if (PlatformDetector.isAndroid()) {
@@ -235,236 +458,9 @@ class PerpsOrderView {
     return Matchers.getElementByText('Auto close');
   }
 
-  // Amount slider and keypad, per order surface
-
-  amountSlider(surface: PerpsOrderSurface): Promise<AppiumElement> {
-    return Matchers.getElementByID(
-      surface === 'sheet'
-        ? PerpsTradeSheetSelectorsIDs.AMOUNT_SLIDER
-        : PerpsOrderViewSelectorsIDs.AMOUNT_SLIDER,
-    );
-  }
-
-  amountKeypadDoneButton(surface: PerpsOrderSurface): Promise<AppiumElement> {
-    return Matchers.getElementByID(
-      surface === 'sheet'
-        ? PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON
-        : PerpsOrderViewSelectorsIDs.KEYPAD_DONE,
-    );
-  }
-
-  /** Percentage label under the amount slider (only rendered while the keypad is closed). */
-  amountSliderLabel(
-    label: '25%' | '50%' | '75%' | '100%',
-  ): Promise<AppiumElement> {
-    return Matchers.getElementByText(label);
-  }
-
-  /** First text glyph of the amount display, e.g. "$10". */
-  private get amountValueText(): Promise<AppiumElement> {
-    if (PlatformDetector.isAndroid()) {
-      return Matchers.getElementByNativeXPath(
-        `//*[@resource-id='${PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}']//android.widget.TextView`,
-      );
-    }
-    // The amount container itself has no text on iOS; read its static text.
-    return Matchers.getElementByNativeXPath(
-      `//*[@name='${PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}']//XCUIElementTypeStaticText`,
-    );
-  }
-
-  /** Amount keypad key by testID (the text matcher is ambiguous on iOS). */
-  private amountKeypadKey(key: string): Promise<AppiumElement> {
-    return Matchers.getElementByID(`keypad-key-${key}`);
-  }
-
-  async waitForAmountSlider(surface: PerpsOrderSurface): Promise<void> {
-    await Assertions.expectElementToBeVisible(this.amountSlider(surface), {
-      description: `Perps ${surface} amount slider is visible`,
-      timeout: 30_000,
-    });
-  }
-
-  async tapAmountSliderLabel(
-    label: '25%' | '50%' | '75%' | '100%',
-  ): Promise<void> {
-    await Gestures.waitAndTap(this.amountSliderLabel(label), {
-      elemDescription: `Amount slider ${label} label`,
-      checkForDisplayed: true,
-    });
-  }
-
-  /** Opens the amount keypad, clears the current amount and types `amount`. */
-  async typeAmountOnKeypad(
-    surface: PerpsOrderSurface,
-    amount: string,
-  ): Promise<void> {
-    await this.openAmountKeypad();
-    await Assertions.expectElementToBeVisible(
-      this.amountKeypadDoneButton(surface),
-      { description: 'Amount keypad Done button is visible' },
-    );
-    const current = (await this.getAmountUsdText()).replace(/[^0-9.]/g, '');
-    for (const digit of current) {
-      await Gestures.waitAndTap(this.keypadDeleteButton, {
-        checkForDisplayed: true,
-        elemDescription: `Keypad: delete ${digit}`,
-      });
-    }
-    for (const ch of amount) {
-      await Gestures.waitAndTap(this.amountKeypadKey(ch), {
-        checkForDisplayed: true,
-        elemDescription: `Keypad: ${ch}`,
-      });
-    }
-    await this.expectAmountUsd(
-      amount || '0',
-      `Keypad shows $${amount || '0'} before Done`,
-    );
-  }
-
   /**
-   * Real driver tap on the amount keypad Done button, then waits for the
-   * keypad to close so callers cannot read the amount before the slider
-   * remount and amount commit have happened.
-   */
-  async tapAmountKeypadDone(surface: PerpsOrderSurface): Promise<void> {
-    await Gestures.waitAndTap(this.amountKeypadDoneButton(surface), {
-      elemDescription: 'Amount keypad Done',
-      checkForDisplayed: true,
-    });
-    await this.waitForAmountKeypadClosed(surface);
-  }
-
-  /**
-   * Waits until the amount keypad has closed after Done. The keypad's Done
-   * button is only rendered while the keypad is open, so its disappearance is
-   * the point where the slider remount and amount commit have happened.
-   */
-  private async waitForAmountKeypadClosed(
-    surface: PerpsOrderSurface,
-  ): Promise<void> {
-    await Assertions.expectElementToNotBeVisible(
-      this.amountKeypadDoneButton(surface),
-      {
-        timeout: 10_000,
-        description: 'Amount keypad closed after Done',
-      },
-    );
-  }
-
-  /** Current USD amount without thousands separators, e.g. "$5970". */
-  async getAmountUsdText(): Promise<string> {
-    const amountElement = await this.amountValueText;
-    return ((await amountElement.textContent()) ?? '').trim().replace(/,/g, '');
-  }
-
-  /**
-   * Slider position in percent, read from the accessibility value the slider
-   * exposes ("25%" on the screen, "Order amount, 25%" on the sheet).
-   */
-  async getAmountSliderPercent(surface: PerpsOrderSurface): Promise<number> {
-    const slider = await this.amountSlider(surface);
-    const raw =
-      (await slider.getAttribute(
-        PlatformDetector.isAndroid() ? 'content-desc' : 'value',
-      )) ?? '';
-    const match = raw.match(/(\d+(?:\.\d+)?)%/);
-    if (!match) {
-      throw new Error(`Could not read amount slider percent from "${raw}"`);
-    }
-    return Number(match[1]);
-  }
-
-  /** Asserts the USD amount, ignoring thousands separators ("$5,000"). */
-  async expectAmountUsd(amount: string, description: string): Promise<void> {
-    const expected = `$${amount}`;
-    await Utilities.executeWithRetry(
-      async () => {
-        const actual = await this.getAmountUsdText();
-        if (actual !== expected) {
-          throw new Error(`Expected amount "${expected}" but got "${actual}"`);
-        }
-      },
-      { description: `Assert ${description}` },
-    );
-  }
-
-  async expectAmountSliderNotAtZero(surface: PerpsOrderSurface): Promise<void> {
-    await this.waitForAmountSlider(surface);
-    const percent = await this.getAmountSliderPercent(surface);
-    if (!(percent > 0)) {
-      throw new Error(`Amount slider is at ${percent}% after keypad Done`);
-    }
-  }
-
-  // Required for next test
-  async setAmountUSD(amount: string): Promise<void> {
-    await this.openAmountKeypad();
-    await Gestures.waitAndTap(this.keypadDeleteButton, {
-      checkForDisplayed: true,
-      checkEnabled: true,
-    });
-    await Gestures.waitAndTap(this.keypadDeleteButton, {
-      checkForDisplayed: true,
-      checkEnabled: true,
-    });
-    for (const ch of amount) {
-      await Gestures.waitAndTap(this.getKeypadKey(ch), {
-        checkForDisplayed: true,
-        delay: 300,
-        elemDescription: `Keypad: ${ch}`,
-      });
-    }
-    await Gestures.waitAndTap(this.getDoneButton(), {
-      checkForDisplayed: true,
-      elemDescription: 'Tap Done (by text) to close keypad',
-    });
-  }
-
-  // Order type / Limit Price helpers
-  private get orderTypeMarket(): Promise<AppiumElement> {
-    return Matchers.getElementByText('Market');
-  }
-
-  private get orderTypeSelector(): Promise<AppiumElement> {
-    return Matchers.getElementByID(
-      PerpsOrderHeaderSelectorsIDs.ORDER_TYPE_BUTTON,
-    );
-  }
-  private get orderTypeLimit(): Promise<AppiumElement> {
-    return Matchers.getElementByText('Limit');
-  }
-
-  async openOrderTypeSelector(): Promise<void> {
-    await Assertions.expectElementToBeVisible(this.orderTypeSelector, {
-      description: 'Order type selector button',
-      timeout: 20000,
-    });
-    await Gestures.waitAndTap(this.orderTypeSelector, {
-      elemDescription: 'Open order type selector',
-      timeout: 20000,
-      checkForDisplayed: true,
-      checkEnabled: true,
-    });
-  }
-
-  async selectLimitOrderType() {
-    await Gestures.waitAndTap(this.orderTypeLimit, {
-      elemDescription: 'Select Limit order type',
-      checkForDisplayed: true,
-      timeout: 15000,
-    });
-  }
-
-  async selectMarketOrderType() {
-    await Gestures.waitAndTap(this.orderTypeMarket, {
-      elemDescription: 'Select Market order type',
-    });
-  }
-
-  /**
-   * On PerpsTPSL (Auto close), focus TP or SL trigger price, enter via keypad, Done, Set.
+   * On the sheet's Auto close screen, focus TP or SL trigger price, enter via
+   * keypad, Done, Set.
    */
   private async enterTpslTriggerPriceViaKeypad(
     price: string,
@@ -535,8 +531,8 @@ class PerpsOrderView {
   }
 
   /**
-   * On PerpsTPSL (Auto close), focus TP trigger price and enter value via the in-view Keypad,
-   * then dismiss the keypad and confirm with Set.
+   * On the sheet's Auto close screen, focus TP trigger price and enter value
+   * via the in-view keypad, then dismiss the keypad and confirm with Set.
    */
   async enterCustomTakeProfitTriggerPrice(price: string): Promise<void> {
     await this.enterTpslTriggerPriceViaKeypad(
@@ -547,96 +543,14 @@ class PerpsOrderView {
   }
 
   /**
-   * On PerpsTPSL (Auto close), focus SL trigger price and enter value via the in-view Keypad,
-   * then dismiss the keypad and confirm with Set.
+   * On the sheet's Auto close screen, focus SL trigger price and enter value
+   * via the in-view keypad, then dismiss the keypad and confirm with Set.
    */
   async enterCustomStopLossTriggerPrice(price: string): Promise<void> {
     await this.enterTpslTriggerPriceViaKeypad(
       price,
       PerpsTPSLViewSelectorsIDs.STOP_LOSS_PRICE_INPUT,
       'Focus stop loss trigger price input',
-    );
-  }
-
-  async setLimitPricePreset(preset: string) {
-    const presetButton =
-      preset === 'Mid'
-        ? Matchers.getElementByID(
-            PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_MID,
-          )
-        : Matchers.getElementByText(preset);
-    await Gestures.scrollIntoView(presetButton);
-    await Gestures.waitAndTap(presetButton, {
-      checkForDisplayed: true,
-      timeout: 20000,
-      elemDescription: `Select limit price preset ${preset}`,
-    });
-  }
-
-  /** @deprecated Use {@link setLimitPricePreset} */
-  async setLimitPricePresetLong(preset: string) {
-    await this.setLimitPricePreset(preset);
-  }
-
-  async setLimitPricePresetNamed(preset: 'Bid' | 'Ask') {
-    const testId =
-      preset === 'Bid'
-        ? PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_BID
-        : PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_ASK;
-    await Gestures.waitAndTap(Matchers.getElementByID(testId), {
-      elemDescription: `Select limit price preset ${preset}`,
-    });
-  }
-
-  async setLimitPricePresetPercent(percentage: number) {
-    const presetButton = Matchers.getElementByID(
-      `${PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_PERCENT}${percentage}`,
-    );
-    await Gestures.waitAndTap(presetButton, {
-      elemDescription: `Select limit price preset ${percentage}%`,
-    });
-  }
-
-  async confirmLimitPrice() {
-    const setButton = Matchers.getElementByID(
-      PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
-    );
-    await Gestures.waitAndTap(setButton, {
-      elemDescription: 'Confirm limit price',
-    });
-  }
-
-  /**
-   * Set leverage — opens the modal, scrolls the horizontal picker to the
-   * target value, taps it, then confirms with the Set button.
-   *
-   * The picker is a snapping horizontal ScrollView; items outside the visible
-   * window must be scrolled into view before they can be tapped.
-   */
-  async setLeverageAppium(leverageX: number): Promise<void> {
-    await Gestures.waitAndTap(this.leverageRowLabel, {
-      elemDescription: 'Open leverage modal',
-    });
-
-    const pickerItem = Matchers.getElementByID(
-      `${PerpsLeverageBottomSheetSelectorsIDs.PICKER_ITEM}-${leverageX}`,
-    );
-    const picker = await Matchers.getElementByID(
-      PerpsLeverageBottomSheetSelectorsIDs.PICKER,
-    );
-
-    for (let attempt = 0; attempt < 15; attempt++) {
-      if (await Utilities.isElementVisible(pickerItem, 500)) break;
-      await Gestures.swipe(picker, 'left');
-    }
-
-    await Gestures.waitAndTap(pickerItem, {
-      elemDescription: `Select leverage ${leverageX}x`,
-    });
-
-    await Gestures.waitAndTap(
-      Matchers.getElementByID(PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON),
-      { elemDescription: `Confirm leverage ${leverageX}x` },
     );
   }
 
