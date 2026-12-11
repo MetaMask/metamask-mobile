@@ -114,12 +114,18 @@ const FillRows = ({
   );
 };
 
+/** What the last manual check found: nothing new, or no answer at all. */
+export interface OrderCheckStatus {
+  message: string;
+  testID: string;
+}
+
 interface OrderReconcilingOutcomeProps {
   isRechecking: boolean;
   /** Keep checking is disabled; leaving never is. */
   areActionsDisabled?: boolean;
-  /** Why the last manual check said nothing new. */
-  checkFailureMessage?: string;
+  /** What the last manual check found, until the Order resolves. */
+  checkStatus?: OrderCheckStatus;
   onKeepChecking: () => void;
   onDone: () => void;
 }
@@ -133,7 +139,7 @@ interface OrderReconcilingOutcomeProps {
 export const OrderReconcilingOutcome = ({
   isRechecking,
   areActionsDisabled = false,
-  checkFailureMessage,
+  checkStatus,
   onKeepChecking,
   onDone,
 }: OrderReconcilingOutcomeProps): React.JSX.Element => (
@@ -156,14 +162,14 @@ export const OrderReconcilingOutcome = ({
     >
       {strings('predict_next.order_receipt.reconciling_description')}
     </Text>
-    {checkFailureMessage ? (
+    {checkStatus ? (
       <Text
         variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
         className="text-center"
-        testID={PredictOrderFlowTestIds.CHECK_FAILED}
+        testID={checkStatus.testID}
       >
-        {checkFailureMessage}
+        {checkStatus.message}
       </Text>
     ) : null}
     <Box className="w-full gap-2">
@@ -249,8 +255,8 @@ interface OrderReceiptOutcomeProps {
   /** The sheet is stale: re-quote and keep-checking are disabled. The
    * service keeps observing the operation either way. */
   areActionsDisabled?: boolean;
-  /** Why the last manual check of an unresolved receipt said nothing new. */
-  checkFailureMessage?: string;
+  /** What the last manual check of an unresolved receipt found. */
+  checkStatus?: OrderCheckStatus;
   onKeepChecking: () => void;
   onRequote: () => void;
   onDone: () => void;
@@ -278,7 +284,7 @@ export const OrderReceiptOutcome = ({
   quotedPrice,
   isRechecking,
   areActionsDisabled = false,
-  checkFailureMessage,
+  checkStatus,
   onKeepChecking,
   onRequote,
   onDone,
@@ -489,7 +495,7 @@ export const OrderReceiptOutcome = ({
         <OrderReconcilingOutcome
           isRechecking={isRechecking}
           areActionsDisabled={areActionsDisabled}
-          checkFailureMessage={checkFailureMessage}
+          checkStatus={checkStatus}
           onKeepChecking={onKeepChecking}
           onDone={onDone}
         />
