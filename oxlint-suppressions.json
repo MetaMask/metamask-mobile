@@ -16524,9 +16524,6 @@
     }
   },
   "app/components/Views/Snaps/SnapSettings/SnapSettings.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
