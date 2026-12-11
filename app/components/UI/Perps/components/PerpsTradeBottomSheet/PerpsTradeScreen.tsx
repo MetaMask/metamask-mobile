@@ -204,6 +204,15 @@ const styles = StyleSheet.create({
   scrollView: {
     flexShrink: 1,
   },
+  // Spacing the content wrapper previously provided around the sections
+  // (design-token spacing 3 = 12, 4 = 16).
+  scrollContent: {
+    paddingTop: 12,
+    gap: 16,
+  },
+  scrollContentPaddedBottom: {
+    paddingBottom: 12,
+  },
 });
 
 interface ActionRowProps {
@@ -583,6 +592,11 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
         testID={PerpsTradeSheetSelectorsIDs.CONTENT_SCROLL}
         ref={scrollViewRef}
         style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          !isEditing && styles.scrollContentPaddedBottom,
+        ]}
+        accessible={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
@@ -590,311 +604,302 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
       >
         <Box
           accessible={false}
-          paddingTop={3}
-          paddingBottom={isEditing ? undefined : 3}
+          paddingHorizontal={4}
           gap={4}
-        >
-          <Box
-            accessible={false}
-            paddingHorizontal={4}
-            gap={4}
-            // Nothing to size without funds: dim and block the amount input,
-            // leaving the Add funds CTA as the way forward. Hide it from
-            // screen readers too so they do not land on controls that cannot
-            // respond.
-            {...(showAmountWarning
-              ? {
-                  className: 'opacity-50',
-                  pointerEvents: 'none' as const,
-                  accessibilityElementsHidden: true,
-                  importantForAccessibility: 'no-hide-descendants' as const,
-                  testID: PerpsTradeSheetSelectorsIDs.AMOUNT_SECTION_DISABLED,
-                }
-              : {})}
-          >
-            <PerpsAmountDisplay
-              amount={amount}
-              tokenAmount={
-                showAssetValue && isInputFocused ? assetDraft : tokenAmount
+          // Nothing to size without funds: dim and block the amount input,
+          // leaving the Add funds CTA as the way forward. Hide it from
+          // screen readers too so they do not land on controls that cannot
+          // respond.
+          {...(showAmountWarning
+            ? {
+                className: 'opacity-50',
+                pointerEvents: 'none' as const,
+                accessibilityElementsHidden: true,
+                importantForAccessibility: 'no-hide-descendants' as const,
+                testID: PerpsTradeSheetSelectorsIDs.AMOUNT_SECTION_DISABLED,
               }
-              tokenSymbol={asset}
-              showTokenAmount={showAssetValue}
-              variant="tradeSheet"
-              accessibilityLabel={`${strings(
-                'perps.trade_sheet.amount_slider_accessibility_label',
-              )}, ${amount || '0'}`}
-              onPress={onAmountPress}
-              onDisplayToggle={onDisplayToggle}
-              displayToggleAccessibilityLabel={strings(
-                showAssetValue
-                  ? 'perps.trade_sheet.show_fiat_value'
-                  : 'perps.trade_sheet.show_asset_value',
-              )}
-              displayToggleTestID={PerpsTradeSheetSelectorsIDs.AMOUNT_TOGGLE}
-              // Figma uses the Material swap glyph here, which MMDS does not
-              // publish; other Trade-sheet-style callers keep the MMDS icon.
-              displayToggleIcon={<PerpsSwapIcon direction="vertical" />}
-              isActive={isInputFocused}
-              isLoading={isAmountLoading}
-              hasError={hasAmountError}
-            />
-            {!isInputFocused ? (
-              // The same full-size slider as the close-position sheet, so both
-              // A/B bottom sheets share one control.
-              <PerpsSlider
-                value={Number.parseFloat(amount || '0')}
-                onValueChange={onSliderValueChange}
-                onDragEnd={onSliderDragEnd}
-                minimumValue={0}
-                maximumValue={sliderMaximum}
-                step={1}
-                showPercentageLabels
-                disabled={isAmountDisabled}
-                testID={PerpsTradeSheetSelectorsIDs.AMOUNT_SLIDER}
-                ignoreUntilLayout
-                layoutTestID={PerpsTradeSheetSelectorsIDs.AMOUNT_SLIDER_LAYOUT}
-                accessibilityLabel={strings(
-                  'perps.trade_sheet.amount_slider_accessibility_label',
-                )}
-              />
-            ) : null}
-          </Box>
-
+            : {})}
+        >
+          <PerpsAmountDisplay
+            amount={amount}
+            tokenAmount={
+              showAssetValue && isInputFocused ? assetDraft : tokenAmount
+            }
+            tokenSymbol={asset}
+            showTokenAmount={showAssetValue}
+            variant="tradeSheet"
+            accessibilityLabel={`${strings(
+              'perps.trade_sheet.amount_slider_accessibility_label',
+            )}, ${amount || '0'}`}
+            onPress={onAmountPress}
+            onDisplayToggle={onDisplayToggle}
+            displayToggleAccessibilityLabel={strings(
+              showAssetValue
+                ? 'perps.trade_sheet.show_fiat_value'
+                : 'perps.trade_sheet.show_asset_value',
+            )}
+            displayToggleTestID={PerpsTradeSheetSelectorsIDs.AMOUNT_TOGGLE}
+            // Figma uses the Material swap glyph here, which MMDS does not
+            // publish; other Trade-sheet-style callers keep the MMDS icon.
+            displayToggleIcon={<PerpsSwapIcon direction="vertical" />}
+            isActive={isInputFocused}
+            isLoading={isAmountLoading}
+            hasError={hasAmountError}
+          />
           {!isInputFocused ? (
-            <Box accessible={false} paddingHorizontal={4}>
-              <ActionRow
-                testID={PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW}
-                label={strings('perps.order.leverage')}
-                accessibilityLabel={`${strings(
-                  'perps.order.leverage',
-                )}, ${leverage}x`}
-                value={
+            // The same full-size slider as the close-position sheet, so both
+            // A/B bottom sheets share one control.
+            <PerpsSlider
+              value={Number.parseFloat(amount || '0')}
+              onValueChange={onSliderValueChange}
+              onDragEnd={onSliderDragEnd}
+              minimumValue={0}
+              maximumValue={sliderMaximum}
+              step={1}
+              showPercentageLabels
+              disabled={isAmountDisabled}
+              testID={PerpsTradeSheetSelectorsIDs.AMOUNT_SLIDER}
+              ignoreUntilLayout
+              layoutTestID={PerpsTradeSheetSelectorsIDs.AMOUNT_SLIDER_LAYOUT}
+              accessibilityLabel={strings(
+                'perps.trade_sheet.amount_slider_accessibility_label',
+              )}
+            />
+          ) : null}
+        </Box>
+
+        {!isInputFocused ? (
+          <Box accessible={false} paddingHorizontal={4}>
+            <ActionRow
+              testID={PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW}
+              label={strings('perps.order.leverage')}
+              accessibilityLabel={`${strings(
+                'perps.order.leverage',
+              )}, ${leverage}x`}
+              value={
+                <Text
+                  variant={TextVariant.BodyMd}
+                  fontWeight={FontWeight.Medium}
+                >
+                  {leverage}x
+                </Text>
+              }
+              onPress={() => navigateWithHaptic('leverage')}
+            />
+            {orderType === 'limit' ? (
+              // Measured against the shrunken scroll viewport when the limit
+              // keypad opens, so the row being edited and its warning stay
+              // readable.
+              <View ref={limitPriceSectionRef} collapsable={false}>
+                <ActionRow
+                  testID={PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_ROW}
+                  label={strings('perps.order.limit_price')}
+                  accessibilityLabel={`${strings(
+                    'perps.order.limit_price',
+                  )}, ${limitPriceDisplay}`}
+                  value={
+                    <Text
+                      variant={TextVariant.BodyMd}
+                      fontWeight={FontWeight.Medium}
+                      color={
+                        limitPrice
+                          ? TextColor.TextDefault
+                          : TextColor.ErrorDefault
+                      }
+                    >
+                      {limitPriceDisplay}
+                    </Text>
+                  }
+                  showEndIcon={false}
+                  onPress={onLimitPricePress}
+                />
+                {limitPriceWarning ? (
                   <Text
-                    variant={TextVariant.BodyMd}
-                    fontWeight={FontWeight.Medium}
+                    accessibilityRole="alert"
+                    variant={TextVariant.BodySm}
+                    color={TextColor.ErrorDefault}
                   >
-                    {leverage}x
+                    {limitPriceWarning}
                   </Text>
-                }
-                onPress={() => navigateWithHaptic('leverage')}
-              />
-              {orderType === 'limit' ? (
-                // Measured against the shrunken scroll viewport when the limit
-                // keypad opens, so the row being edited and its warning stay
-                // readable.
-                <View ref={limitPriceSectionRef} collapsable={false}>
+                ) : null}
+              </View>
+            ) : null}
+            {!isLimitPriceFocused ? (
+              <>
+                {showAutoClose ? (
                   <ActionRow
-                    testID={PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_ROW}
-                    label={strings('perps.order.limit_price')}
+                    testID={PerpsTradeSheetSelectorsIDs.AUTO_CLOSE_ROW}
+                    label={strings('perps.auto_close.title')}
                     accessibilityLabel={`${strings(
-                      'perps.order.limit_price',
-                    )}, ${limitPriceDisplay}`}
+                      'perps.auto_close.title',
+                    )}, ${autoCloseText}`}
                     value={
                       <Text
                         variant={TextVariant.BodyMd}
                         fontWeight={FontWeight.Medium}
-                        color={
-                          limitPrice
-                            ? TextColor.TextDefault
-                            : TextColor.ErrorDefault
-                        }
                       >
-                        {limitPriceDisplay}
+                        {autoCloseText}
                       </Text>
                     }
-                    showEndIcon={false}
-                    onPress={onLimitPricePress}
+                    onPress={() => navigateWithHaptic('tpsl')}
                   />
-                  {limitPriceWarning ? (
-                    <Text
-                      accessibilityRole="alert"
-                      variant={TextVariant.BodySm}
-                      color={TextColor.ErrorDefault}
-                    >
-                      {limitPriceWarning}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-              {!isLimitPriceFocused ? (
-                <>
-                  {showAutoClose ? (
-                    <ActionRow
-                      testID={PerpsTradeSheetSelectorsIDs.AUTO_CLOSE_ROW}
-                      label={strings('perps.auto_close.title')}
-                      accessibilityLabel={`${strings(
-                        'perps.auto_close.title',
-                      )}, ${autoCloseText}`}
-                      value={
-                        <Text
-                          variant={TextVariant.BodyMd}
-                          fontWeight={FontWeight.Medium}
-                        >
-                          {autoCloseText}
-                        </Text>
-                      }
-                      onPress={() => navigateWithHaptic('tpsl')}
-                    />
-                  ) : null}
-                  {showPayWith ? (
-                    <ActionRow
-                      testID={PerpsTradeSheetSelectorsIDs.PAY_WITH_ROW}
-                      label={strings('confirm.label.pay_with')}
-                      accessibilityLabel={`${strings(
-                        'confirm.label.pay_with',
-                      )}, ${payWithLabel}`}
-                      value={
-                        isPayWithLoading ? (
-                          <Skeleton
-                            testID={
-                              PerpsTradeSheetSelectorsIDs.PAY_WITH_SKELETON
-                            }
-                            width={152}
-                            height={20}
-                          />
-                        ) : (
-                          <Box
-                            accessible={false}
-                            flexDirection={BoxFlexDirection.Row}
-                            alignItems={BoxAlignItems.Center}
-                            gap={2}
-                          >
-                            {payWithIcon}
-                            <Text
-                              variant={TextVariant.BodyMd}
-                              fontWeight={FontWeight.Medium}
-                            >
-                              {payWithName}{' '}
-                              <Text
-                                variant={TextVariant.BodyMd}
-                                color={TextColor.TextAlternative}
-                              >
-                                ({payWithBalance})
-                              </Text>
-                            </Text>
-                          </Box>
-                        )
-                      }
-                      isDisabled={isPayWithDisabled}
-                      onPress={handlePayWithPress}
-                    />
-                  ) : null}
+                ) : null}
+                {showPayWith ? (
                   <ActionRow
-                    testID={PerpsTradeSheetSelectorsIDs.MARGIN_ROW}
-                    label={strings('perps.order.margin')}
+                    testID={PerpsTradeSheetSelectorsIDs.PAY_WITH_ROW}
+                    label={strings('confirm.label.pay_with')}
                     accessibilityLabel={`${strings(
-                      'perps.order.margin',
-                    )}, ${marginModeLabel}, ${margin}. ${strings(
-                      'perps.trade_sheet.margin_info_accessibility_label',
-                    )}`}
-                    labelEndAccessory={
-                      <>
-                        <PerpsMarginModeTag
-                          marginMode={marginMode}
-                          testID={PerpsTradeSheetSelectorsIDs.MARGIN_MODE_TAG}
-                          className="self-center"
-                        />
-                        <Icon
-                          name={IconName.Info}
-                          size={IconSize.Sm}
-                          color={IconColor.IconAlternative}
-                        />
-                      </>
-                    }
+                      'confirm.label.pay_with',
+                    )}, ${payWithLabel}`}
                     value={
-                      isMarginLoading ? (
+                      isPayWithLoading ? (
                         <Skeleton
-                          testID={PerpsTradeSheetSelectorsIDs.MARGIN_SKELETON}
-                          width={64}
+                          testID={PerpsTradeSheetSelectorsIDs.PAY_WITH_SKELETON}
+                          width={152}
                           height={20}
                         />
                       ) : (
-                        <Text
-                          variant={TextVariant.BodyMd}
-                          fontWeight={FontWeight.Medium}
+                        <Box
+                          accessible={false}
+                          flexDirection={BoxFlexDirection.Row}
+                          alignItems={BoxAlignItems.Center}
+                          gap={2}
                         >
-                          {margin}
-                        </Text>
-                      )
-                    }
-                    showEndIcon={false}
-                    onPress={() => navigateTo('marginInfo')}
-                  />
-                  <ActionRow
-                    testID={PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_ROW}
-                    label={strings('perps.order.liquidation_price')}
-                    accessibilityLabel={`${strings(
-                      'perps.order.liquidation_price',
-                    )}, ${liquidationPrice}${
-                      liquidationDistance ? `, ${liquidationDistance}` : ''
-                    }. ${strings(
-                      'perps.trade_sheet.liquidation_price_info_accessibility_label',
-                    )}`}
-                    showInfo
-                    value={
-                      isLiquidationLoading ? (
-                        <Skeleton
-                          testID={
-                            PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_SKELETON
-                          }
-                          width={112}
-                          height={20}
-                        />
-                      ) : (
-                        <>
+                          {payWithIcon}
                           <Text
                             variant={TextVariant.BodyMd}
                             fontWeight={FontWeight.Medium}
-                            testID={
-                              PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE
-                            }
                           >
-                            {liquidationPrice}
+                            {payWithName}{' '}
+                            <Text
+                              variant={TextVariant.BodyMd}
+                              color={TextColor.TextAlternative}
+                            >
+                              ({payWithBalance})
+                            </Text>
                           </Text>
-                          {liquidationDistance ? (
-                            <>
-                              <Icon
-                                name={
-                                  direction === 'long'
-                                    ? IconName.TrendDown
-                                    : IconName.TrendUp
-                                }
-                                size={IconSize.Sm}
-                                color={IconColor.IconAlternative}
-                                testID={
-                                  PerpsTradeSheetSelectorsIDs.LIQUIDATION_TREND_ICON
-                                }
-                              />
-                              <Text
-                                variant={TextVariant.BodyMd}
-                                color={TextColor.TextAlternative}
-                                testID={
-                                  PerpsTradeSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE
-                                }
-                              >
-                                {liquidationDistance}
-                              </Text>
-                            </>
-                          ) : null}
-                        </>
+                        </Box>
                       )
                     }
-                    showEndIcon={false}
-                    onPress={() => navigateTo('liquidationInfo')}
+                    isDisabled={isPayWithDisabled}
+                    onPress={handlePayWithPress}
                   />
-                  {!isAtOICap ? (
-                    <PerpsRebateBanner
-                      coin={asset}
-                      direction={direction}
-                      notionalUsd={amount}
-                      className="mt-2"
-                    />
-                  ) : null}
-                </>
-              ) : null}
-            </Box>
-          ) : null}
-        </Box>
+                ) : null}
+                <ActionRow
+                  testID={PerpsTradeSheetSelectorsIDs.MARGIN_ROW}
+                  label={strings('perps.order.margin')}
+                  accessibilityLabel={`${strings(
+                    'perps.order.margin',
+                  )}, ${marginModeLabel}, ${margin}. ${strings(
+                    'perps.trade_sheet.margin_info_accessibility_label',
+                  )}`}
+                  labelEndAccessory={
+                    <>
+                      <PerpsMarginModeTag
+                        marginMode={marginMode}
+                        testID={PerpsTradeSheetSelectorsIDs.MARGIN_MODE_TAG}
+                        className="self-center"
+                      />
+                      <Icon
+                        name={IconName.Info}
+                        size={IconSize.Sm}
+                        color={IconColor.IconAlternative}
+                      />
+                    </>
+                  }
+                  value={
+                    isMarginLoading ? (
+                      <Skeleton
+                        testID={PerpsTradeSheetSelectorsIDs.MARGIN_SKELETON}
+                        width={64}
+                        height={20}
+                      />
+                    ) : (
+                      <Text
+                        variant={TextVariant.BodyMd}
+                        fontWeight={FontWeight.Medium}
+                      >
+                        {margin}
+                      </Text>
+                    )
+                  }
+                  showEndIcon={false}
+                  onPress={() => navigateTo('marginInfo')}
+                />
+                <ActionRow
+                  testID={PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_ROW}
+                  label={strings('perps.order.liquidation_price')}
+                  accessibilityLabel={`${strings(
+                    'perps.order.liquidation_price',
+                  )}, ${liquidationPrice}${
+                    liquidationDistance ? `, ${liquidationDistance}` : ''
+                  }. ${strings(
+                    'perps.trade_sheet.liquidation_price_info_accessibility_label',
+                  )}`}
+                  showInfo
+                  value={
+                    isLiquidationLoading ? (
+                      <Skeleton
+                        testID={
+                          PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_SKELETON
+                        }
+                        width={112}
+                        height={20}
+                      />
+                    ) : (
+                      <>
+                        <Text
+                          variant={TextVariant.BodyMd}
+                          fontWeight={FontWeight.Medium}
+                          testID={
+                            PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE
+                          }
+                        >
+                          {liquidationPrice}
+                        </Text>
+                        {liquidationDistance ? (
+                          <>
+                            <Icon
+                              name={
+                                direction === 'long'
+                                  ? IconName.TrendDown
+                                  : IconName.TrendUp
+                              }
+                              size={IconSize.Sm}
+                              color={IconColor.IconAlternative}
+                              testID={
+                                PerpsTradeSheetSelectorsIDs.LIQUIDATION_TREND_ICON
+                              }
+                            />
+                            <Text
+                              variant={TextVariant.BodyMd}
+                              color={TextColor.TextAlternative}
+                              testID={
+                                PerpsTradeSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE
+                              }
+                            >
+                              {liquidationDistance}
+                            </Text>
+                          </>
+                        ) : null}
+                      </>
+                    )
+                  }
+                  showEndIcon={false}
+                  onPress={() => navigateTo('liquidationInfo')}
+                />
+                {!isAtOICap ? (
+                  <PerpsRebateBanner
+                    coin={asset}
+                    direction={direction}
+                    notionalUsd={amount}
+                    className="mt-2"
+                  />
+                ) : null}
+              </>
+            ) : null}
+          </Box>
+        ) : null}
       </ScrollView>
 
       {isInputFocused ? (
