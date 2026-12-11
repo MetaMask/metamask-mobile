@@ -30,7 +30,7 @@ describe('getKalshiBannerState', () => {
   it.each([
     [undefined, undefined, { state: 'getStarted' }],
     [null, undefined, { state: 'getStarted' }],
-    ['none', [], { state: 'needMoreInfo' }],
+    ['none', [], { state: 'getStarted' }],
     ['pending', [], { state: 'verifying' }],
     ['approved', [], { state: 'verified' }],
     ['rejected', [], { state: 'cantVerify' }],
@@ -38,6 +38,19 @@ describe('getKalshiBannerState', () => {
     ['rejected', ['sanctions', 'compliance'], { state: 'cantVerify' }],
   ] as const)('maps status %s with reasons %s', (status, reasons, expected) => {
     expect(getKalshiBannerState(status, reasons)).toEqual(expected);
+  });
+
+  // kyc-api reports `none` when no session exists, so only a step past
+  // `mfa` and `terms` means the user has a session to resume.
+  it.each([
+    [null, { state: 'getStarted' }],
+    [{ id: 'mfa' }, { state: 'getStarted' }],
+    [{ id: 'terms' }, { state: 'getStarted' }],
+    [{ id: 'kalshi_email_link' }, { state: 'needMoreInfo' }],
+    [{ id: 'kalshi_phone_link' }, { state: 'needMoreInfo' }],
+    [{ id: 'sumsub' }, { state: 'needMoreInfo' }],
+  ] as const)('maps status none at step %o', (step, expected) => {
+    expect(getKalshiBannerState('none', [], step)).toEqual(expected);
   });
 
   it.each([

@@ -68,13 +68,17 @@ const controller = Engine.context.VendorOnboardingController as unknown as {
 const runAction = (_: string, action: () => void) => action();
 const mockGuard = jest.fn(runAction);
 
-const render = (status?: KycStepStatus | null, reasons: string[] = []) =>
+const render = (
+  status?: KycStepStatus | null,
+  reasons: string[] = [],
+  step?: KycStepObject,
+) =>
   renderWithProvider(<GetStartedBanner setupGuard={{ guard: mockGuard }} />, {
     state: {
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: status ? { kalshi: { status, reasons } } : {},
+            vendors: status ? { kalshi: { status, reasons, step } } : {},
           },
         },
       },
@@ -129,7 +133,7 @@ describe('GetStartedBanner', () => {
 
   it('continues onboarding through the setup guard, which may hold it back', () => {
     mockGuard.mockImplementation(() => undefined);
-    const screen = render('none');
+    const screen = render('none', [], { id: 'kalshi_phone_link' });
 
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
 
@@ -147,8 +151,14 @@ describe('GetStartedBanner', () => {
     openURL.mockRestore();
   });
 
+  it('invites the user to get started when kyc-api reports no session', () => {
+    const screen = render('none', [], { id: 'mfa' });
+
+    expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
+  });
+
   it('resumes onboarding from the need-more-info card', () => {
-    const screen = render('none');
+    const screen = render('none', [], { id: 'kalshi_phone_link' });
 
     expect(screen.getByText(copy('need_more_info', 'title'))).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
@@ -388,6 +398,7 @@ describe('GetStartedBanner', () => {
 
     it.each([
       [undefined, undefined, [], 'get_started'],
+      ['mfa', 'none', [], 'get_started'],
       ['kalshi_phone_link', 'none', [], 'need_more_info'],
       ['sumsub', 'retry', ['document_resubmit'], 'need_more_info'],
       ['sumsub', 'retry', ['edd_required', 'poa_required'], 'step_up'],
