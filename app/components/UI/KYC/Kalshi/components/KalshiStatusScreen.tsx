@@ -3,18 +3,21 @@ import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
+  AvatarIcon,
+  AvatarIconSeverity,
   Box,
   BoxJustifyContent,
   Button,
   ButtonSize,
   ButtonVariant,
+  ListItem,
+  ListItemVariant,
   Text,
   TextColor,
   TextVariant,
   TitleStandard,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { strings } from '../../../../../../locales/i18n';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { KalshiOnboardingTestIds } from '../KalshiOnboarding.testIds';
@@ -30,7 +33,8 @@ interface KalshiStatusScreenProps {
 
 /**
  * Full-screen status view for Kalshi retry and rejected outcomes: hero artwork,
- * centered title and body, primary CTA, and optional secondary CTA.
+ * centered title and body, optional rows naming what to redo, primary CTA, and
+ * optional secondary CTA.
  */
 const KalshiStatusScreen = ({
   content,
@@ -72,7 +76,7 @@ const KalshiStatusScreen = ({
                   className="w-full text-center"
                   accessibilityRole="header"
                 >
-                  {strings(content.titleKey)}
+                  {content.title}
                 </Text>
               }
               bottomLabel={
@@ -81,7 +85,7 @@ const KalshiStatusScreen = ({
                   color={TextColor.TextAlternative}
                   className="text-center"
                 >
-                  {strings(content.bodyKey)}
+                  {content.body}
                 </Text>
               }
               titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
@@ -89,6 +93,25 @@ const KalshiStatusScreen = ({
                 justifyContent: BoxJustifyContent.Center,
               }}
             />
+            {content.items?.length ? (
+              <Box className="mt-6" testID={KalshiOnboardingTestIds.LIST}>
+                {content.items.map((item) => (
+                  <ListItem
+                    key={item.id}
+                    variant={ListItemVariant.MultiLine}
+                    avatar={
+                      <AvatarIcon
+                        iconName={item.icon}
+                        severity={AvatarIconSeverity.Neutral}
+                      />
+                    }
+                    title={item.title}
+                    description={item.description}
+                    testID={`${KalshiOnboardingTestIds.LIST_ITEM}-${item.id}`}
+                  />
+                ))}
+              </Box>
+            ) : null}
           </Box>
         </ScrollView>
         <Box className="gap-2 p-4">
@@ -99,9 +122,9 @@ const KalshiStatusScreen = ({
             onPress={onPrimary}
             testID={KalshiOnboardingTestIds.PRIMARY}
           >
-            {strings(content.primaryLabelKey)}
+            {content.primaryLabel}
           </Button>
-          {content.secondaryLabelKey && onSecondary ? (
+          {content.secondaryLabel && onSecondary ? (
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
@@ -109,7 +132,7 @@ const KalshiStatusScreen = ({
               onPress={onSecondary}
               testID={KalshiOnboardingTestIds.SECONDARY}
             >
-              {strings(content.secondaryLabelKey)}
+              {content.secondaryLabel}
             </Button>
           ) : null}
         </Box>

@@ -133,6 +133,7 @@ describe('KalshiOnboarding', () => {
     ['sumsub', 'none', 'sumsub:none'],
     ['sumsub', 'retry', 'sumsub:retry'],
     ['decision', 'pending', 'waiting'],
+    ['decision', 'retry', 'sumsub:retry'],
     ['decision', 'rejected', 'rejected'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],

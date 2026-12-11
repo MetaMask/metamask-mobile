@@ -32,6 +32,7 @@ describe('deriveKalshiScreen', () => {
   it.each([
     ['approved', 'done'],
     ['rejected', 'rejected'],
+    ['retry', 'sumsub'],
     ['pending', 'waiting'],
     ['none', 'waiting'],
   ] as const)('shows a %s decision as the %s page', (status, expected) => {

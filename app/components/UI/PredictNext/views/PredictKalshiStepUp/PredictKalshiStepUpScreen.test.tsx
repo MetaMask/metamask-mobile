@@ -24,10 +24,12 @@ describe('PredictKalshiStepUpScreen', () => {
     expect(
       view.getByText(strings('predict_next.step_up.body'), { exact: false }),
     ).toBeOnTheScreen();
-    // The funding refusal has its own copy; the KYC retry page's trading
+    // The funding refusal has its own copy; the KYC retry page's step-up
     // wording would say nothing about the deposit or withdrawal.
     expect(
-      view.queryByText(strings('kyc.kalshi_onboarding.sumsub_retry_body')),
+      view.queryByText(
+        strings('kyc.kalshi_onboarding.status_screen.titles.step_up'),
+      ),
     ).not.toBeOnTheScreen();
 
     fireEvent.press(view.getByTestId(KalshiOnboardingTestIds.PRIMARY));
