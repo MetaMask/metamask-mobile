@@ -195,44 +195,44 @@
   "previewBuilds": {
     "@metamask/eth-hd-keyring": {
       "type": "non-breaking",
-      "previewVersion": "16.0.1-preview-f79e552"
+      "previewVersion": "16.0.1-preview-ec8e0d7"
     },
     "@metamask/eth-ledger-bridge-keyring": {
       "type": "non-breaking",
-      "previewVersion": "13.2.1-preview-f79e552"
+      "previewVersion": "13.2.1-preview-ec8e0d7"
     },
     "@metamask/eth-qr-keyring": {
       "type": "non-breaking",
-      "previewVersion": "3.0.3-preview-f79e552"
+      "previewVersion": "3.0.3-preview-ec8e0d7"
     },
     "@metamask/eth-snap-keyring": {
       "type": "non-breaking",
-      "previewVersion": "24.2.0-preview-f79e552"
+      "previewVersion": "24.2.0-preview-ec8e0d7"
     },
     "@metamask/keyring-sdk": {
       "type": "non-breaking",
-      "previewVersion": "4.3.1-preview-f79e552"
+      "previewVersion": "4.3.1-preview-ec8e0d7"
     },
     "@metamask/keyring-utils": {
       "type": "non-breaking",
-      "previewVersion": "5.0.0-preview-f79e552"
+      "previewVersion": "5.0.0-preview-ec8e0d7"
     },
     "@metamask/keyring-controller": {
       "type": "non-breaking",
-      "previewVersion": "28.3.0-preview-1a03916fe"
+      "previewVersion": "28.3.0-preview-d18b9a30f"
     },
     "@metamask/transaction-controller": {
       "type": "non-breaking",
-      "previewVersion": "74.9.0-preview-1a03916fe"
+      "previewVersion": "74.9.0-preview-d18b9a30f"
     },
     "@metamask/utils": {
       "type": "non-breaking",
-      "previewVersion": "12.1.0-preview-1a03916fe"
+      "previewVersion": "12.1.0-preview-d18b9a30f"
     }
   },
   "resolutions": {
-    "@metamask/eth-simple-keyring@npm:^13.0.2": "npm:@metamask-previews/eth-simple-keyring@13.0.4-preview-f79e552",
-    "@metamask/eth-simple-keyring@npm:^13.0.3": "npm:@metamask-previews/eth-simple-keyring@13.0.4-preview-f79e552",
+    "@metamask/eth-simple-keyring@npm:^13.0.2": "npm:@metamask-previews/eth-simple-keyring@13.0.4-preview-ec8e0d7",
+    "@metamask/eth-simple-keyring@npm:^13.0.3": "npm:@metamask-previews/eth-simple-keyring@13.0.4-preview-ec8e0d7",
     "@metamask/seedless-onboarding-controller": "13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",
     "@metamask/mfa-wallet-network": "0.2.0",
