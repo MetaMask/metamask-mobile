@@ -8,7 +8,10 @@ import { providerErrors } from '@metamask/rpc-errors';
 import { Hex } from '@metamask/utils';
 import { TransactionType } from '@metamask/transaction-controller';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { createMoneyAccountBatchId } from '../utils/createMoneyAccountBatchId';
@@ -377,7 +380,9 @@ export function useMoneyAccountDeposit() {
 }
 
 export function useMoneyAccountWithdrawal() {
-  const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const baseVaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
+  const vaultConfig = baseVaultConfig ?? premiumVaultConfig;
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const { assertMoneyAccountAccessible } = useMoneyAccountAvailability();
   const selectedEvmAccount = useSelector(
