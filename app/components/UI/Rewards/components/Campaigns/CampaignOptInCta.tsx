@@ -17,6 +17,8 @@ import { getCampaignStatus } from './CampaignTile.utils';
 import { strings } from '../../../../../../locales/i18n';
 import useCampaignGeoRestriction from '../../hooks/useCampaignGeoRestriction';
 import useRewardsToast from '../../hooks/useRewardsToast';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 /**
  * Social V1 treatment plus a campaign that requires a profile, and this user
@@ -69,6 +71,7 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
   const hasSocialProfile = Boolean(
     useSelector(selectProfileControllerProfile)?.profileId,
   );
+  const analytics = useAnalytics();
   const { showToast, RewardsToastOptions } = useRewardsToast();
   const { isGeoRestricted, isGeoLoading } = useCampaignGeoRestriction(
     campaign,
@@ -83,13 +86,22 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
   const isActive = !isLoading && campaignStatus === 'active';
 
   const handleGeoLockedPress = useCallback(() => {
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED)
+        .addProperties({
+          button_type: 'campaign_geo_locked',
+          campaign_id: campaign.id,
+        })
+        .build(),
+    );
     showToast(
       RewardsToastOptions.entriesClosed(
         strings('rewards.campaign.geo_locked_toast_title'),
         strings('rewards.campaign.geo_locked_toast_description'),
       ),
     );
-  }, [showToast, RewardsToastOptions]);
+  }, [analytics, campaign.id, showToast, RewardsToastOptions]);
 
   const opensSocialOnboarding = shouldOpenSocialTabBeforeCampaignOptIn({
     isSocialV1Enabled,
@@ -130,10 +142,35 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
           onPress={() => {
             if (isGeoLoading) return;
             if (opensSocialOnboarding) {
+              analytics.trackEvent(
+                analytics
+                  .createEventBuilder(
+                    MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED,
+                  )
+                  .addProperties({
+                    button_type: 'campaign_create_username',
+                    campaign_id: campaign.id,
+                  })
+                  .build(),
+              );
               openComposer();
               return;
             }
-            onJoinPress?.();
+            if (onJoinPress) {
+              onJoinPress();
+            } else {
+              analytics.trackEvent(
+                analytics
+                  .createEventBuilder(
+                    MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED,
+                  )
+                  .addProperties({
+                    button_type: 'campaign_join',
+                    campaign_id: campaign.id,
+                  })
+                  .build(),
+              );
+            }
             setIsOptInSheetOpen(true);
           }}
           testID={CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON}

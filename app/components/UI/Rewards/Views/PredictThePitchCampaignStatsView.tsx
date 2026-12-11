@@ -20,6 +20,7 @@ import PredictThePitchStatsHeader from '../components/Campaigns/PredictThePitchS
 import { StatCell } from '../components/Campaigns/OndoCampaignStatsSummary';
 import { useGetPredictThePitchLeaderboardPosition } from '../hooks/useGetPredictThePitchLeaderboardPosition';
 import { useGetCampaignParticipantStatus } from '../hooks/useGetCampaignParticipantStatus';
+import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
 import { selectCampaignById } from '../../../../reducers/rewards/selectors';
 import {
@@ -67,6 +68,12 @@ const PredictThePitchCampaignStatsView: React.FC = () => {
       >
     >();
   const { campaignId } = route.params;
+
+  useTrackRewardsPageView({
+    page_type: 'predict_the_pitch_campaign_stats',
+    campaign_id: campaignId,
+    enabled: Boolean(campaignId),
+  });
 
   const selectCampaign = useMemo(
     () => selectCampaignById(campaignId),

@@ -67,6 +67,20 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
   const isLoading = onOptIn ? isCustomOptingIn : isOptingIn;
   const displayedOptInError = onOptIn ? customOptInError : optInError;
 
+  const trackOptInFailed = useCallback(
+    (failureReason: string) => {
+      trackEvent(
+        createEventBuilder(MetaMetricsEvents.REWARDS_CAMPAIGN_OPT_IN_FAILED)
+          .addProperties({
+            campaign_id: campaign.id,
+            failure_reason: failureReason,
+          })
+          .build(),
+      );
+    },
+    [trackEvent, createEventBuilder, campaign.id],
+  );
+
   const handleOptIn = useCallback(async () => {
     try {
       if (onOptIn) {
@@ -78,14 +92,18 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
             setCustomOptInError(
               strings('rewards.campaign_details.opt_in_error'),
             );
+            trackOptInFailed('opt_in_rejected');
             return;
           }
         } catch (error) {
+          const reason =
+            error instanceof Error ? error.message : 'unknown_error';
           setCustomOptInError(
             error instanceof Error
               ? error.message
               : strings('rewards.campaign_details.opt_in_error'),
           );
+          trackOptInFailed(reason);
           return;
         } finally {
           setIsCustomOptingIn(false);
@@ -93,6 +111,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
       } else {
         const result = await optInToCampaign(campaign.id);
         if (!result?.optedIn) {
+          trackOptInFailed('not_opted_in');
           return;
         }
       }
@@ -108,8 +127,10 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
         ),
       );
       onClose?.();
-    } catch {
+    } catch (error) {
       // Default path: error is handled by useOptInToCampaign; sheet stays open.
+      const reason = error instanceof Error ? error.message : 'unknown_error';
+      trackOptInFailed(reason);
       setIsCustomOptingIn(false);
     }
   }, [
@@ -118,6 +139,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
     campaign.id,
     trackEvent,
     createEventBuilder,
+    trackOptInFailed,
     showToast,
     RewardsToastOptions,
     onClose,
