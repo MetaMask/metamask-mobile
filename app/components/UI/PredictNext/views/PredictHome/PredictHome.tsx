@@ -49,12 +49,17 @@ import type {
 import { TraceName } from '../../../../../util/trace';
 import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
-import { KalshiWalletActivationCard } from '../../walletActivation';
-import { useVenueActionGuard } from '../../venueRestrictions';
 import {
-  BalanceSummary,
-  BalanceUnavailableInRegion,
-} from './internal/BalanceSummary';
+  KalshiWalletActivationCard,
+  useHomeKalshiActivationStatus,
+} from '../../walletActivation';
+import { usePredictAccountReadiness } from '../../accountReadiness';
+import { useVenueActionGuard } from '../../venueRestrictions';
+import { HomeBalanceSlot } from './internal/HomeBalanceSlot';
+import {
+  getHomeBalanceState,
+  getHomePortfolioMode,
+} from './internal/homePortfolioMode';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
@@ -93,8 +98,6 @@ import {
   useHomeViewed,
   useTrackFeedInteraction,
 } from './internal/useHomeAnalytics';
-import { PredictError, PredictErrorCode } from '../../errors';
-
 const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
@@ -570,8 +573,21 @@ const PredictHomeView = ({
     onSectionLayout,
     onScrollSettled,
   } = useVisibleSections({ keys: sectionKeys, scrollY });
-  const summaryQuery = usePortfolioSummary(venueId);
-  const openPositions = useOpenPositionCount(venueId);
+  // Home owns the one onboarding status read; readiness and the activation
+  // card both follow it.
+  const activationStatus = useHomeKalshiActivationStatus(venueId);
+  const accountReadiness = usePredictAccountReadiness(venueId);
+  const portfolioMode = getHomePortfolioMode(accountReadiness);
+  // An account that is not set up has no balance or Positions to read, and
+  // reading them would only fail.
+  const isPortfolioReadable = portfolioMode === 'ready';
+  const summaryQuery = usePortfolioSummary(venueId, {
+    enabled: isPortfolioReadable,
+  });
+  const openPositions = useOpenPositionCount(venueId, {
+    enabled: isPortfolioReadable,
+  });
+  const venueGuard = useVenueActionGuard(venueId);
   const shownEventCount = useMemo(
     () =>
       home.sections.reduce(
@@ -604,19 +620,15 @@ const PredictHomeView = ({
     [capabilities],
   );
   useHomeViewed(isHomeSettled, () => {
-    const summaryError = summaryQuery.error;
-    let balanceState: string = 'ready';
-    if (summaryQuery.isPending) {
-      balanceState = 'loading';
-    } else if (
-      !summaryQuery.data &&
-      summaryError instanceof PredictError &&
-      summaryError.code === PredictErrorCode.GEO_BLOCKED
-    ) {
-      balanceState = 'geo_blocked';
-    } else if (!summaryQuery.data) {
-      balanceState = 'error';
-    }
+    const balanceState = getHomeBalanceState({
+      isBlocked: venueGuard.isBlocked,
+      portfolioMode,
+      summary: {
+        isPending: summaryQuery.isPending,
+        hasData: summaryQuery.data !== undefined,
+        error: summaryQuery.error,
+      },
+    });
     return {
       sections_rendered: getRenderedHomeSections(home.sections, hasCategories),
       has_open_positions:
@@ -648,7 +660,6 @@ const PredictHomeView = ({
     });
   }, [navigation, trackFeedInteraction, venueId]);
   const canDeposit = usePredictNextDepositAvailable(venueId);
-  const venueGuard = useVenueActionGuard(venueId);
   const { guard } = venueGuard;
   const openDepositScreen = useCallback(
     () =>
@@ -679,6 +690,12 @@ const PredictHomeView = ({
     summaryQuery.refetch().catch(() => undefined);
   }, [summaryQuery, trackFeedInteraction]);
   const withdrawResolution = usePredictWithdrawAvailable();
+  const headerVariant = isGlassHeader ? 'glass' : 'standard';
+  const openPositionCount =
+    openPositions.status === 'ready' ? openPositions.count : undefined;
+  const onAddFundsPress = canDeposit ? openDeposit : undefined;
+  const onWithdrawPress =
+    withdrawResolution.status === 'ready' ? openWithdraw : undefined;
   const openSearch = useCallback(
     () =>
       navigation.navigate(PredictNextRoutes.SEARCH, {
@@ -699,7 +716,7 @@ const PredictHomeView = ({
         titleSectionHeight={titleSectionHeightSv}
         endAccessory={
           <HomeHeaderActions
-            variant={isGlassHeader ? 'glass' : 'standard'}
+            variant={headerVariant}
             onSearch={
               isVenueSearchSupported(capabilities) ? openSearch : undefined
             }
@@ -735,44 +752,40 @@ const PredictHomeView = ({
               <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
             </Box>
             <Box className="gap-6">
-              {venueGuard.isBlocked ? (
-                <BalanceUnavailableInRegion venueId={venueId} />
-              ) : (
-                <BalanceSummary
-                  venueId={venueId}
-                  summary={summaryQuery.data}
-                  isLoading={summaryQuery.isPending}
-                  error={summaryQuery.error}
-                  onRetry={retryBalance}
-                  openPositions={openPositions}
-                  depositStatus={
-                    <DepositStatusLine
-                      venueId={venueId}
-                      testID={PredictHomeTestIds.DEPOSIT_STATUS}
-                    />
-                  }
-                />
-              )}
+              <HomeBalanceSlot
+                venueId={venueId}
+                isBlocked={venueGuard.isBlocked}
+                portfolioMode={portfolioMode}
+                accountCheck={accountReadiness.check}
+                isOffline={isOffline}
+                summary={summaryQuery.data}
+                isSummaryLoading={summaryQuery.isPending}
+                summaryError={summaryQuery.error}
+                onRetryBalance={retryBalance}
+                onRefreshAccountStatus={activationStatus.refresh}
+                openPositions={openPositions}
+                depositStatus={
+                  <DepositStatusLine
+                    venueId={venueId}
+                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                  />
+                }
+              />
               <GetStartedBanner setupGuard={venueGuard} />
               <KalshiWalletActivationCard
                 venueId={venueId}
                 setupGuard={venueGuard}
+                activationStatus={activationStatus}
               />
-              <PortfolioActions
-                variant={isGlassHeader ? 'glass' : 'standard'}
-                onPositionsPress={openPortfolio}
-                openPositionCount={
-                  openPositions.status === 'ready'
-                    ? openPositions.count
-                    : undefined
-                }
-                onAddFundsPress={canDeposit ? openDeposit : undefined}
-                onWithdrawPress={
-                  withdrawResolution.status === 'ready'
-                    ? openWithdraw
-                    : undefined
-                }
-              />
+              {portfolioMode === 'ready' ? (
+                <PortfolioActions
+                  variant={headerVariant}
+                  onPositionsPress={openPortfolio}
+                  openPositionCount={openPositionCount}
+                  onAddFundsPress={onAddFundsPress}
+                  onWithdrawPress={onWithdrawPress}
+                />
+              ) : null}
             </Box>
           </Box>
           <HomeLiveSections

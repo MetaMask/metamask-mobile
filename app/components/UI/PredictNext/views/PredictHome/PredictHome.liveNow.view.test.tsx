@@ -171,9 +171,13 @@ describe('PredictHome Live now carousel', () => {
     await view.findByTestId(PredictHomeTestIds.CATEGORIES);
     await waitFor(() => expect(liveNowReads()).toBe(1));
 
-    expect(
-      view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
-    ).not.toBeOnTheScreen();
+    // The messenger call starts the read; the placeholder can remain until
+    // the empty result is rendered.
+    await waitFor(() =>
+      expect(
+        view.queryByTestId(PredictHomeTestIds.HOME_TRENDING),
+      ).not.toBeOnTheScreen(),
+    );
   });
 
   describe('refetch', () => {

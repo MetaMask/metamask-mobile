@@ -33,7 +33,7 @@ import type { VenueActionGuard } from '../venueRestrictions';
 import { createKalshiActivationClient } from './createKalshiActivationClient';
 import type { KalshiPayoutDestinationMode } from './kalshiPayoutDestination';
 import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
-import { useKalshiActivationStatus } from './useKalshiActivationStatus';
+import type { KalshiActivationStatusRead } from './useKalshiActivationStatus';
 import { useKalshiWalletActivation } from './useKalshiWalletActivation';
 import { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
@@ -134,11 +134,15 @@ interface KalshiWalletActivationCardProps {
    * card's action shows the unavailable sheet and the sheet never opens on
    * its own. It opens on its own only once the block is settled. */
   setupGuard: SetupGuard;
+  /** Home's onboarding status read. The card shows while it says
+   * `approved`, and refreshes it once the wallet is activated. */
+  activationStatus: KalshiActivationStatusRead;
 }
 
 const KalshiCard = ({
   venueId,
   setupGuard,
+  activationStatus: status,
 }: KalshiWalletActivationCardProps) => {
   const config = useSelector(selectPredictConfig);
   const signedIn = useSelector(selectIsSignedIn);
@@ -171,7 +175,6 @@ const KalshiCard = ({
     () => (enabled ? createKalshiActivationClient() : undefined),
     [enabled],
   );
-  const status = useKalshiActivationStatus({ client, enabled });
   // Prompt once per Home mount. After "Not now" the card remains as the
   // entry point, so returning to Home does not reopen the sheet.
   const { isBlocked, isSettled, guard } = setupGuard;
@@ -209,7 +212,12 @@ const KalshiCard = ({
 export const KalshiWalletActivationCard = ({
   venueId,
   setupGuard,
+  activationStatus,
 }: KalshiWalletActivationCardProps) =>
   venueId === KALSHI_VENUE_ID ? (
-    <KalshiCard venueId={venueId} setupGuard={setupGuard} />
+    <KalshiCard
+      venueId={venueId}
+      setupGuard={setupGuard}
+      activationStatus={activationStatus}
+    />
   ) : null;

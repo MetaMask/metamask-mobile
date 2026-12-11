@@ -11,13 +11,15 @@ import {
 import {
   getKalshiAccountReadiness,
   getKalshiOnboardingStateFromKyc,
+  getKalshiOnboardingStatusSnapshot,
   getRecordedKalshiOnboardingStatus,
+  recordKalshiOnboardingRead,
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
   selectPredictAccountReadiness,
   subscribeToKalshiOnboardingStatus,
 } from './accountReadiness';
-import type { PredictAccountReadiness } from './sharedProperties';
+import type { PredictAccountReadiness } from '../analytics/sharedProperties';
 
 describe('getKalshiAccountReadiness', () => {
   const expected: Record<KalshiOnboardingState, PredictAccountReadiness> = {
@@ -113,6 +115,34 @@ describe('recorded Kalshi onboarding status', () => {
     unsubscribe();
     recordKalshiOnboardingStatus('active');
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the recorded state and publishes a stable snapshot for each read phase', () => {
+    recordKalshiOnboardingStatus('active');
+    const settled = getKalshiOnboardingStatusSnapshot();
+    const listener = jest.fn();
+    const unsubscribe = subscribeToKalshiOnboardingStatus(listener);
+
+    recordKalshiOnboardingRead('reading');
+    const reading = getKalshiOnboardingStatusSnapshot();
+    recordKalshiOnboardingRead('reading');
+
+    expect(settled).toEqual({ state: 'active', read: 'idle' });
+    expect(reading).toEqual({ state: 'active', read: 'reading' });
+    expect(getKalshiOnboardingStatusSnapshot()).toBe(reading);
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it('resets the read phase after recording another successful read', () => {
+    recordKalshiOnboardingRead('failed');
+
+    recordKalshiOnboardingStatus('approved');
+
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      state: 'approved',
+      read: 'idle',
+    });
   });
 });
 

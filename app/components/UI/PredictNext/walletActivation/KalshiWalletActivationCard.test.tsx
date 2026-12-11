@@ -1,12 +1,20 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  type RenderResult,
+} from '@testing-library/react-native';
 
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { DEMO_PAYOUT_WALLET } from './walletActivationConfig';
 import { KalshiWalletActivationCard } from './KalshiWalletActivationCard';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
+import type {
+  KalshiActivationStatus,
+  KalshiActivationStatusRead,
+} from './useKalshiActivationStatus';
 
-let mockStatus: 'approved' | 'active' | 'other' = 'approved';
 const mockRefresh = jest.fn();
 const mockSheet = jest.fn();
 const mockClient = { activate: jest.fn(), getStatus: jest.fn() };
@@ -61,12 +69,6 @@ jest.mock('../selectors/predictConfig', () => ({
 jest.mock('./createKalshiActivationClient', () => ({
   createKalshiActivationClient: () => mockClient,
 }));
-jest.mock('./useKalshiActivationStatus', () => ({
-  useKalshiActivationStatus: () => ({
-    status: mockStatus,
-    refresh: mockRefresh,
-  }),
-}));
 jest.mock('./useKalshiPayoutDestinationMode', () => ({
   useKalshiPayoutDestinationMode: () => mockDestination,
 }));
@@ -90,18 +92,27 @@ const openGuard = {
   guard: (_: string, action: () => void) => action(),
 };
 const blockedGuard = { isBlocked: true, isSettled: true, guard: jest.fn() };
+const statusRead = (
+  status: KalshiActivationStatus = 'approved',
+): KalshiActivationStatusRead => ({
+  status,
+  refresh: mockRefresh,
+});
 
-const renderCard = (setupGuard = openGuard) =>
+const renderCard = (
+  setupGuard = openGuard,
+  status?: KalshiActivationStatus,
+): RenderResult =>
   render(
     <KalshiWalletActivationCard
       venueId={KALSHI_VENUE_ID}
       setupGuard={setupGuard}
+      activationStatus={statusRead(status)}
     />,
   );
 
 describe('KalshiWalletActivationCard', () => {
   beforeEach(() => {
-    mockStatus = 'approved';
     mockDestination = {
       status: 'ready',
       mode: { kind: 'demo', address: DEMO_PAYOUT_WALLET, network: 'base' },
@@ -115,6 +126,7 @@ describe('KalshiWalletActivationCard', () => {
       <KalshiWalletActivationCard
         venueId={'other' as never}
         setupGuard={openGuard}
+        activationStatus={statusRead()}
       />,
     );
     expect(toJSON()).toBeNull();
@@ -128,15 +140,12 @@ describe('KalshiWalletActivationCard', () => {
   });
 
   it('hides the card once the wallet is active', () => {
-    mockStatus = 'active';
-    const { toJSON } = renderCard();
+    const { toJSON } = renderCard(openGuard, 'active');
     expect(toJSON()).toBeNull();
   });
 
   it('hides the card while the destination or status is unresolved', () => {
-    mockStatus = 'other';
-    expect(renderCard().toJSON()).toBeNull();
-    mockStatus = 'approved';
+    expect(renderCard(openGuard, 'other').toJSON()).toBeNull();
     mockDestination = { status: 'loading' };
     expect(renderCard().toJSON()).toBeNull();
   });
@@ -180,6 +189,7 @@ describe('KalshiWalletActivationCard', () => {
       <KalshiWalletActivationCard
         venueId={KALSHI_VENUE_ID}
         setupGuard={blockedGuard}
+        activationStatus={statusRead()}
       />,
     );
     expect(mockSheet).not.toHaveBeenCalled();
@@ -192,6 +202,7 @@ describe('KalshiWalletActivationCard', () => {
       <KalshiWalletActivationCard
         venueId={KALSHI_VENUE_ID}
         setupGuard={openGuard}
+        activationStatus={statusRead()}
       />,
     );
 
