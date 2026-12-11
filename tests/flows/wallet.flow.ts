@@ -42,6 +42,9 @@ import AppiumUtilities, {
   isOptionalElementVisible,
 } from '../framework/AppiumUtilities';
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
+import NetworkManager from '../page-objects/wallet/NetworkManager';
+import TokensFullView from '../page-objects/wallet/HomeSections';
+import { WalletViewSelectorsIDs } from '../../app/components/Views/Wallet/WalletView.testIds';
 import { isPerformanceSuiteActive } from '../framework/ai-locator/PerformanceLocatorRecovery.ts';
 import MetaMetricsOptInView from '../page-objects/Onboarding/MetaMetricsOptInView';
 import OnboardingNotificationPermissionView from '../page-objects/Onboarding/OnboardingNotificationPermissionView';
@@ -150,6 +153,44 @@ const completeUnlockedWalletHome = async (
  * may have hidden the tab bar or wallet chrome. Backs out until wallet home or
  * the list is reachable, then taps the identicon if needed.
  */
+/**
+ * Navigate to TokensFullView via the homepage Tokens section header so the
+ * network filter control bar becomes accessible.
+ */
+export const navigateToTokensFullView = async (): Promise<void> => {
+  await WalletView.tapOnNewTokensSection();
+  await TokensFullView.waitForVisible();
+};
+
+/**
+ * Navigate back from TokensFullView to the homepage and wait until wallet home
+ * is ready. Back can leave wallet chrome mid-settle, which makes the next
+ * Explore tab step burn its retry budget.
+ */
+export const navigateBackFromTokensFullView = async (): Promise<void> => {
+  const backButton = Matchers.getElementByID(
+    WalletViewSelectorsIDs.BACK_BUTTON,
+  );
+  await Gestures.waitAndTap(backButton, {
+    elemDescription: 'Back button (return from TokensFullView)',
+  });
+  await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+};
+
+/**
+ * Open the network manager from the redesigned homepage. The
+ * TOKEN_NETWORK_FILTER control only exists in TokensFullView, so this
+ * navigates there first, then opens the network manager sheet.
+ */
+export const openNetworkManagerFromHomepage = async (): Promise<void> => {
+  await navigateToTokensFullView();
+  await Gestures.waitAndTap(NetworkManager.openNetworkManagerButton, {
+    elemDescription: 'Open Network Manager Button (from TokensFullView)',
+    timeout: 10_000,
+  });
+  await NetworkManager.waitForNetworkManagerToLoad();
+};
+
 export const ensureAccountListOpenPlaywright = async (
   timeout: number = resolveE2EWaitTimeoutMs(30_000),
 ): Promise<void> => {

@@ -15,6 +15,10 @@ import AccountMenu from '../page-objects/AccountMenu/AccountMenu';
 import CommonView from '../page-objects/CommonView';
 import AccountDetails from '../page-objects/MultichainAccounts/AccountDetails';
 import EditAccountName from '../page-objects/MultichainAccounts/EditAccountName';
+import ManageAccounts from '../page-objects/MultichainAccounts/ManageAccounts';
+import AccountActionsBottomSheet from '../page-objects/wallet/AccountActionsBottomSheet';
+import EditAccountNameView from '../page-objects/wallet/EditAccountNameView';
+import Gestures from '../framework/Gestures';
 import Utilities from '../framework/Utilities';
 import ContactsView from '../page-objects/Settings/Contacts/ContactsView';
 import AddContactView from '../page-objects/Settings/Contacts/AddContactView';
@@ -244,6 +248,83 @@ export const assertAccountCount = async (
       interval: 500,
     },
   );
+};
+
+/** Taps back on Manage Accounts and waits for the account list to be visible again. */
+export const tapBackToAccountList = async (): Promise<void> => {
+  await ManageAccounts.waitForManageAccountsVisible();
+  await ManageAccounts.tapBackButton();
+  await AccountListBottomSheet.waitForAccountListVisible();
+};
+
+/**
+ * Detects whether the multichain account details UI is currently shown.
+ * Returns true if multichain flow is active, false if legacy flow is active.
+ */
+const detectMultichainFlow = async (): Promise<boolean> => {
+  if (await Utilities.isElementVisible(AccountDetails.container, 5000)) {
+    return true;
+  }
+  if (
+    await Utilities.isElementVisible(
+      AccountActionsBottomSheet.editAccount,
+      5000,
+    )
+  ) {
+    return false;
+  }
+  throw new Error(
+    'Unable to detect rename UI flow - neither multichain nor legacy UI elements found',
+  );
+};
+
+/** Handles the modern multichain rename flow. */
+const handleMultichainRename = async (newName: string): Promise<void> => {
+  await Utilities.waitForElementToBeVisible(AccountDetails.container, 5000);
+  await AccountDetails.tapEditAccountName();
+  await EditAccountName.updateAccountName(newName);
+  await EditAccountName.tapSave();
+  await AccountDetails.tapBackButton();
+};
+
+/** Handles the legacy rename flow. */
+const handleLegacyRename = async (newName: string): Promise<void> => {
+  await Gestures.typeText(EditAccountNameView.accountNameInput, newName, {
+    hideKeyboard: true,
+    clearFirst: true,
+  });
+  await EditAccountNameView.tapSave();
+};
+
+/**
+ * Force multichain rename flow (for testing edge cases - use with mocked feature flag).
+ * Use renameActiveAccount() instead for normal scenarios.
+ */
+export const renameActiveAccountMultichain = async (
+  newName: string,
+): Promise<void> => {
+  await handleMultichainRename(newName);
+};
+
+/**
+ * Force legacy rename flow (for testing edge cases - use with mocked feature flag).
+ * Use renameActiveAccount() instead for normal scenarios.
+ */
+export const renameActiveAccountLegacy = async (
+  newName: string,
+): Promise<void> => {
+  await AccountActionsBottomSheet.tapEditAccount();
+  await handleLegacyRename(newName);
+};
+
+/** This method adapts to feature flag changes for multichain accounts. */
+export const renameActiveAccount = async (newName: string): Promise<void> => {
+  if (await detectMultichainFlow()) {
+    await handleMultichainRename(newName);
+  } else {
+    await AccountActionsBottomSheet.tapEditAccount();
+    await handleLegacyRename(newName);
+  }
 };
 
 export const startExportForKeyring = async (keyringId: string) => {
