@@ -26,7 +26,10 @@ import {
 import { getPositionDirection } from '../../utils/positionCalculations';
 import { calculateTotalPnL } from '../../utils/pnlCalculations';
 import { createStyles } from './PerpsPositionsView.styles';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { PerpsPositionsViewSelectorsIDs } from '../../Perps.testIds';
 import {
   FontWeight,
@@ -38,6 +41,7 @@ import {
 } from '@metamask/design-system-react-native';
 
 const PerpsPositionsView: React.FC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const { styles } = useStyles(createStyles, {});
   const navigation = useNavigation<AppNavigationProp>();
   const privacyMode = useSelector(selectPrivacyMode);
@@ -137,7 +141,7 @@ const PerpsPositionsView: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
         <ButtonIcon
           iconName={IconName.ArrowLeft}
@@ -152,7 +156,10 @@ const PerpsPositionsView: React.FC = () => {
         <View style={styles.headerPlaceholder} />
       </View>
 
-      <ScrollView style={styles.container}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
+        style={styles.container}
+      >
         {/* Account Summary */}
         <View style={styles.accountSummary}>
           <Text

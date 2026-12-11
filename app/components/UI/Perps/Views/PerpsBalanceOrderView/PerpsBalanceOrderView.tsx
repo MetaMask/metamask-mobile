@@ -121,7 +121,7 @@ const PerpsBalanceOrderView = () => {
   return (
     <Box
       className="flex-1 bg-default"
-      style={tw.style({ paddingTop: insets.top, paddingBottom: insets.bottom })}
+      style={tw.style({ paddingTop: insets.top })}
       accessible={false}
       testID={PerpsBalanceOrderViewSelectorsIDs.CONTAINER}
     >
@@ -145,7 +145,9 @@ const PerpsBalanceOrderView = () => {
         <ScrollView
           ref={scrollViewRef}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={tw.style('p-4 pb-12')}
+          contentContainerStyle={tw.style('p-4', {
+            paddingBottom: insets.bottom + 48,
+          })}
         >
           <PerpsOrderProvider
             providerId={market?.providerId}
