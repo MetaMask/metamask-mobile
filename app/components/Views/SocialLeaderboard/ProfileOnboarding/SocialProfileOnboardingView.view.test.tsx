@@ -4726,8 +4726,12 @@ describe('SocialProfileOnboardingView', () => {
           screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
         );
 
-        // disconnectX is called synchronously inside disconnectXAccount (before
-        // the first await), so no act flush is needed to observe the absence.
+        // disconnectXAccount awaits getSocialProfileId before calling
+        // disconnectX, so flush pending promises to let any queued microtask
+        // run before asserting the absence.
+        await act(async () => {
+          await new Promise(setImmediate);
+        });
         expect(
           Engine.context.ProfileController.disconnectX,
         ).not.toHaveBeenCalled();
@@ -4744,6 +4748,12 @@ describe('SocialProfileOnboardingView', () => {
           screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
         );
 
+        // disconnectXAccount awaits getSocialProfileId before calling
+        // disconnectX, so flush pending promises to let any queued microtask
+        // run before asserting the absence.
+        await act(async () => {
+          await new Promise(setImmediate);
+        });
         expect(
           Engine.context.ProfileController.disconnectX,
         ).not.toHaveBeenCalled();
