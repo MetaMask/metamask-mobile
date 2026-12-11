@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActivityIndicator, RefreshControl } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -55,6 +56,7 @@ export const createOrderDetailsNavDetails =
   createNavigationDetails<OrderDetailsParams>(Routes.RAMP.ORDER_DETAILS);
 
 const OrderDetails = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const trackEvent = useAnalytics();
   const params = useParams<OrderDetailsParams>();
@@ -189,7 +191,7 @@ const OrderDetails = () => {
     }
     hasAttemptedInitialCreatedRefreshRef.current = true;
     if (order?.state === FIAT_ORDER_STATES.CREATED) {
-      handleOnRefresh();
+      void handleOnRefresh();
     }
   }, [order?.state, handleOnRefresh]);
 
@@ -204,7 +206,7 @@ const OrderDetails = () => {
 
   useInterval(
     () => {
-      handleOnRefresh({ fromInterval: true });
+      void handleOnRefresh({ fromInterval: true });
     },
     {
       delay:
@@ -273,7 +275,7 @@ const OrderDetails = () => {
   }
 
   return (
-    <ScreenLayout>
+    <ScreenLayout disableBottomInset>
       <HeaderStandardGlass
         isGlass={isGlassHeader}
         isFloating={false}
@@ -282,6 +284,7 @@ const OrderDetails = () => {
         onBack={() => navigation.goBack()}
       />
       <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomInset }}
         refreshControl={
           <RefreshControl
             colors={[colors.primary.default]}

@@ -9817,9 +9817,6 @@
     }
   },
   "app/components/UI/Ramp/Aggregator/Views/OrderDetails/OrderDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
