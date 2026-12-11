@@ -36,7 +36,10 @@ import {
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
-import { renderPerpsHomeView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  renderPerpsHomeView,
+  type PerpsStreamControls,
+} from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
 import { buildActivityCvPerpsOverviewOrderFill } from '../../../../../../tests/component-view/presets/activity';
 import {
@@ -308,41 +311,62 @@ describe('PerpsHomeView', () => {
     });
   });
 
-  it.each([
-    { kind: 'empty', fills: [], hasActivity: false },
-    {
-      kind: 'nonempty',
-      fills: [buildActivityCvPerpsOverviewOrderFill('closeLong')],
-      hasActivity: true,
-    },
-  ])(
-    'keeps Recent activity loading after a reset until an $kind snapshot arrives',
-    async ({ fills, hasActivity }) => {
-      const title = strings('perps.home.recent_activity');
-      const rowId = PerpsRecentActivityListSelectorsIDs.ROW(0);
-      const { stream } = renderPerpsHomeView({ overrides: eligibleOverrides });
-      act(() => {
-        stream.emitFills([buildActivityCvPerpsOverviewOrderFill('openLong')]);
-      });
-      await waitFor(() => expect(screen.getByTestId(rowId)).toBeOnTheScreen());
+  describe('Recent activity stream reset', () => {
+    const rowId = PerpsRecentActivityListSelectorsIDs.ROW(0);
+
+    const renderActivityWaitingForReplacement =
+      async (): Promise<PerpsStreamControls> => {
+        const { stream } = renderPerpsHomeView({
+          overrides: eligibleOverrides,
+        });
+        act(() => {
+          stream.emitFills([buildActivityCvPerpsOverviewOrderFill('openLong')]);
+        });
+        await waitFor(() =>
+          expect(screen.getByTestId(rowId)).toBeOnTheScreen(),
+        );
+
+        act(() => {
+          stream.emitFills(null);
+        });
+
+        expect(
+          screen.getByText(strings('perps.home.recent_activity')),
+        ).toBeOnTheScreen();
+        expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
+        return stream;
+      };
+
+    it('keeps Recent activity loading until an empty replacement snapshot arrives', async () => {
+      const stream = await renderActivityWaitingForReplacement();
 
       act(() => {
-        stream.emitFills(null);
-      });
-
-      expect(screen.getByText(title)).toBeOnTheScreen();
-      expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
-
-      act(() => {
-        stream.emitFills(fills);
+        stream.emitFills([]);
       });
 
       await waitFor(() => {
-        expect(Boolean(screen.queryByText(title))).toBe(hasActivity);
-        expect(Boolean(screen.queryByTestId(rowId))).toBe(hasActivity);
+        expect(
+          screen.queryByText(strings('perps.home.recent_activity')),
+        ).not.toBeOnTheScreen();
+        expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
       });
-    },
-  );
+    });
+
+    it('keeps Recent activity loading until a nonempty replacement snapshot arrives', async () => {
+      const stream = await renderActivityWaitingForReplacement();
+
+      act(() => {
+        stream.emitFills([buildActivityCvPerpsOverviewOrderFill('closeLong')]);
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(strings('perps.home.recent_activity')),
+        ).toBeOnTheScreen();
+        expect(screen.getByTestId(rowId)).toBeOnTheScreen();
+      });
+    });
+  });
 
   it('deposits from Add funds and reflects the updated Perps balance from the account stream', async () => {
     const depositWithConfirmation = Engine.context.PerpsController
