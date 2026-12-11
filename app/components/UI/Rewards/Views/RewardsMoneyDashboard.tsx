@@ -16,6 +16,8 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  BadgeStatus,
+  BadgeStatusStatus,
   ButtonAnimated,
   ButtonIconSize,
   FontWeight,
@@ -307,11 +309,15 @@ const RewardsMoneyDashboard: React.FC = () => {
         endAccessory: showClaimDot ? (
           // Absolute so the dot drops out of the tab layout and does not
           // widen the underline. top-1 cancels the tab's py-1 so it sits on
-          // the label's top-right corner.
-          <Box
-            testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB_DOT}
-            className="absolute -right-1 top-1 size-1.5 flex-none rounded-full bg-success-default"
-          />
+          // the label's top edge. -right-3 moves the badge (8px dot plus a
+          // 2px ring on each side, 12px in all) fully past the label's right
+          // edge, so its ring does not cover the last letter.
+          <Box className="absolute -right-3 top-1 flex-none">
+            <BadgeStatus
+              status={BadgeStatusStatus.Active}
+              testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB_DOT}
+            />
+          </Box>
         ) : undefined,
       },
       {

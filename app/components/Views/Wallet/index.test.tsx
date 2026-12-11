@@ -447,6 +447,13 @@ jest.mock('../../../hooks/usePrefetchMoneyAccountPlusSubscriptions', () => ({
   usePrefetchMoneyAccountPlusSubscriptions: jest.fn(),
 }));
 
+jest.mock('../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
+  useRewardsEarningsStatus: jest.fn(() => ({
+    showClaimIndicator: false,
+    claimableBaseUnits: undefined,
+  })),
+}));
+
 import Wallet, { useHomeDeepLinkEffects } from './';
 import renderWithProvider, {
   renderScreen,
