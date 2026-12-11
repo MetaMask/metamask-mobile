@@ -19,7 +19,8 @@ import {
 } from '../../../../../util/networks/customNetworks';
 import { caipChainIdToHex } from '../../../Rewards/utils/formatUtils';
 import { TimeOption } from '../TrendingTokensBottomSheet/TrendingTokenTimeBottomSheet';
-import { getCurrencySymbol } from '../../../../../util/number/bigint';
+import { NumberFormatPresets } from '@metamask/client-utils';
+import { getFormatters } from '../../../../hooks/useFormatters';
 
 export const getCaipChainIdFromAssetId = (assetId: string): CaipChainId =>
   assetId.split('/')[0] as CaipChainId;
@@ -59,10 +60,10 @@ export const getNetworkBadgeSrc = (
   getNetworkBadgeSource(caipChainId) as ImageOrSvgSrc | undefined;
 
 /**
- * Formats a number as compact currency string with magnitude abbreviations
+ * Formats an amount in the app language, compact from 1,000 up.
  * @param value - The number to format
  * @param currencyCode - ISO 4217 currency code (e.g. 'USD', 'EUR'). Defaults to 'USD'.
- * @returns Formatted string (e.g., "$13B", "€34.2M", "£850.5K", "$532.50")
+ * @returns Formatted string (e.g., "$13.45B", "€34.2M", "$532.50", or "1,5 Mrd. €" in German)
  */
 export function formatCompactCurrency(
   value: number,
@@ -71,32 +72,11 @@ export function formatCompactCurrency(
   const num = Number(value);
   if (isNaN(num)) return 'Invalid number';
 
-  const absNum = Math.abs(num);
-  const lowercaseCode = currencyCode.toLowerCase();
-  // TypeScript doesn't know if lowercaseCode is a valid currency, but getCurrencySymbol handles unknown codes
-  const symbolFromMap = getCurrencySymbol(
-    lowercaseCode as Parameters<typeof getCurrencySymbol>[0],
-  );
-
-  // If getCurrencySymbol returned the code itself (no symbol found), use uppercase
-  const symbol =
-    symbolFromMap === lowercaseCode
-      ? currencyCode.toUpperCase()
-      : symbolFromMap;
-
-  let formatted: string;
-
-  if (absNum >= 1_000_000_000) {
-    formatted = `${symbol}${(num / 1_000_000_000).toFixed(0)}B`; // e.g. 13B
-  } else if (absNum >= 1_000_000) {
-    formatted = `${symbol}${(num / 1_000_000).toFixed(1)}M`; // e.g. 34.2M
-  } else if (absNum >= 1_000) {
-    formatted = `${symbol}${(num / 1_000).toFixed(1)}K`; // e.g. 850.5K
-  } else {
-    formatted = `${symbol}${num.toFixed(2)}`; // e.g. 532.50
-  }
-
-  return formatted;
+  const currency = currencyCode.toUpperCase();
+  const { formatCurrency } = getFormatters();
+  return Math.abs(num) < 1_000
+    ? formatCurrency(num, currency)
+    : formatCurrency(num, currency, NumberFormatPresets.compact);
 }
 
 /**
@@ -118,19 +98,37 @@ export function formatMarketCap(
 /**
  * Formats market cap and volume as a combined string
  * Shows dash for zero values
- * @param marketCap - Market capitalization value
- * @param volume - Trading volume value
+ * @param marketCap - Market capitalization, already in `currencyCode`
+ * @param usdVolume - Trading volume in USD, as the API returns it
  * @param currencyCode - ISO 4217 currency code (e.g. 'USD', 'EUR'). Defaults to 'USD'.
+ * @param usdToCurrencyRate - Units of `currencyCode` per US dollar. Without it the volume stays in USD and is labelled as USD.
  * @returns Formatted string (e.g., "$13B cap • $34.2M vol" or "- cap • - vol" for zeros)
  */
 export function formatMarketStats(
   marketCap: number,
-  volume: number,
+  usdVolume: number,
   currencyCode: string = 'USD',
+  usdToCurrencyRate?: number,
 ): string {
   const volStr =
-    volume === 0 ? '-' : formatCompactCurrency(volume, currencyCode);
+    usdVolume === 0
+      ? '-'
+      : formatUsdInCurrency(usdVolume, currencyCode, usdToCurrencyRate);
   return `${formatMarketCap(marketCap, currencyCode)} • ${volStr} vol`;
+}
+
+/**
+ * Compact amount for a USD value: converted to `currencyCode` when the rate is
+ * known, otherwise shown in USD so it is never labelled with the wrong currency.
+ */
+export function formatUsdInCurrency(
+  usdValue: number,
+  currencyCode: string,
+  usdToCurrencyRate: number | undefined,
+): string {
+  return usdToCurrencyRate
+    ? formatCompactCurrency(usdValue * usdToCurrencyRate, currencyCode)
+    : formatCompactCurrency(usdValue, 'USD');
 }
 
 /**

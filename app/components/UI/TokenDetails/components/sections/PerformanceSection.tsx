@@ -8,7 +8,8 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
+import { getFormatters } from '../../../../hooks/useFormatters';
+import { formatSignedPercent } from '../../../AssetOverview/Price/liveBalanceFormat';
 import type { TokenPerformance } from '../../hooks/useTokenPerformance';
 import { TokenDetailsIds } from '../../testIds';
 
@@ -19,12 +20,6 @@ const PERFORMANCE_VALUE_TEST_ID_PREFIX =
 
 const COMPACT_PERCENT_THRESHOLD = 1000;
 
-const compactPercentFormatter = getIntlNumberFormatter('en-US', {
-  notation: 'compact',
-  compactDisplay: 'short',
-  maximumFractionDigits: 1,
-});
-
 interface PerformanceCellProps {
   label: string;
   value: number | null;
@@ -33,11 +28,16 @@ interface PerformanceCellProps {
 }
 
 const formatPerformanceValue = (value: number): string => {
-  const sign = value > 0 ? '+' : '';
   if (Math.abs(value) >= COMPACT_PERCENT_THRESHOLD) {
-    return `${sign}${compactPercentFormatter.format(value)}%`;
+    // Not formatPercentWithMinThreshold: with compact notation it drops the % sign.
+    return getFormatters().formatNumber(value / 100, {
+      style: 'percent',
+      notation: 'compact',
+      maximumFractionDigits: 1,
+      signDisplay: 'always',
+    });
   }
-  return `${sign}${value.toFixed(2)}%`;
+  return formatSignedPercent(value);
 };
 
 const PerformanceCell = ({

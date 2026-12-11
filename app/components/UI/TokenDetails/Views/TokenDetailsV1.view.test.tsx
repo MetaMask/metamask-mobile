@@ -113,14 +113,14 @@ const TOKEN_DETAILS_PAGE_PENDING_TEST_ID = TokenDetailsIds.pending;
 
 const STAT_VALUES: [TokenStatKey, string][] = [
   [TokenStatKey.MarketCap, '$12.4M'],
-  [TokenStatKey.Liquidity, '$1.2M'],
+  [TokenStatKey.Liquidity, '$1.24M'],
   [TokenStatKey.Volume24h, '$3.2M'],
-  [TokenStatKey.Holders, '8.4K'],
+  [TokenStatKey.Holders, '8.42K'],
   [TokenStatKey.Top10, '18.4%'],
   [TokenStatKey.LiquidityToMarketCap, '10.00%'],
   [TokenStatKey.Tax, '1% / 2%'],
   [TokenStatKey.HighLow24h, '$2.50 / $1.10'],
-  [TokenStatKey.CirculatingSupply, '420.0M'],
+  [TokenStatKey.CirculatingSupply, '420M'],
 ];
 
 const CHECK_VALUES: [ContractCheckKey, 'pass' | 'fail'][] = [
@@ -256,7 +256,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     ).toHaveTextContent('Sep 26, 2026');
     expect(
       getByTestId(SecurityTabSelectors.rowValue(TokenStatKey.Holders)),
-    ).toHaveTextContent('8.4K');
+    ).toHaveTextContent('8.42K');
 
     await userEvent.press(
       getByTestId(SecurityTabSelectors.rowLabel(ContractCheckKey.NoHoneypot)),

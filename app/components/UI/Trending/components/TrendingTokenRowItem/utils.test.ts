@@ -1,9 +1,11 @@
+import I18n from '../../../../../../locales/i18n';
 import type { CaipChainId } from '@metamask/utils';
 import {
   caipChainIdToHex,
   formatCompactCurrency,
   formatMarketStats,
   formatSearchStats,
+  formatUsdInCurrency,
   getCaipChainIdFromAssetId,
   getNetworkBadgeSource,
   getNetworkBadgeSrc,
@@ -12,466 +14,120 @@ import {
 import { TimeOption } from '../TrendingTokensBottomSheet/TrendingTokenTimeBottomSheet';
 
 describe('formatCompactCurrency', () => {
-  describe('Billions formatting', () => {
-    it('formats billions with B suffix and no decimals', () => {
-      const value = 13000000000;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$13B');
-    });
-
-    it('formats large billions correctly', () => {
-      const value = 999999999999;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1000B');
-    });
-
-    it('formats billions with rounding', () => {
-      const value = 2500000000;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$3B');
-    });
+  it.each([
+    [13_000_000_000, '$13B'],
+    [2_500_000_000, '$2.5B'],
+    [75_641_301_011.76, '$75.64B'],
+    [999_999_999_999, '$1T'],
+    [34_200_000, '$34.2M'],
+    [974_248_822.2, '$974.25M'],
+    [999_999_999, '$1B'],
+    [850_500, '$850.5K'],
+    [123_456, '$123.46K'],
+    [999_999, '$1M'],
+    [1_000, '$1K'],
+    [1_000_000, '$1M'],
+  ])('formats %d as %s, with up to two decimals', (value, expected) => {
+    expect(formatCompactCurrency(value)).toBe(expected);
   });
 
-  describe('Millions formatting', () => {
-    it('formats millions with M suffix and one decimal', () => {
-      const value = 34200000;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$34.2M');
-    });
-
-    it('formats millions with rounding', () => {
-      const value = 974248822.2;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$974.2M');
-    });
-
-    it('formats large millions correctly', () => {
-      const value = 999999999;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1000.0M');
-    });
+  it.each([
+    [532.5, '$532.50'],
+    [123.45, '$123.45'],
+    [999.99, '$999.99'],
+    [0.01, '$0.01'],
+    [0, '$0.00'],
+  ])('formats %d below 1,000 as a full amount (%s)', (value, expected) => {
+    expect(formatCompactCurrency(value)).toBe(expected);
   });
 
-  describe('Thousands formatting', () => {
-    it('formats thousands with K suffix and one decimal', () => {
-      const value = 850500;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$850.5K');
-    });
-
-    it('formats thousands with rounding', () => {
-      const value = 123456;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$123.5K');
-    });
-
-    it('formats large thousands correctly', () => {
-      const value = 999999;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1000.0K');
-    });
+  it('returns Invalid number for NaN', () => {
+    expect(formatCompactCurrency(NaN)).toBe('Invalid number');
   });
 
-  describe('Small values formatting', () => {
-    it('formats values less than 1000 with two decimals', () => {
-      const value = 532.5;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$532.50');
-    });
-
-    it('formats small decimal values correctly', () => {
-      const value = 123.45;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$123.45');
-    });
-
-    it('formats very small values correctly', () => {
-      const value = 0.01;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$0.01');
-    });
+  it.each([
+    ['EUR', 13_000_000_000, '€13B'],
+    ['eur', 1_500_000, '€1.5M'],
+    ['JPY', 50_000_000, '¥50M'],
+    ['GBP', 5_000_000, '£5M'],
+  ])('formats in %s', (currency, value, expected) => {
+    expect(formatCompactCurrency(value, currency)).toBe(expected);
   });
 
-  describe('Zero and edge cases', () => {
-    it('formats zero correctly', () => {
-      const value = 0;
+  describe('in another app language', () => {
+    const originalLocale = I18n.locale;
 
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$0.00');
+    afterEach(() => {
+      I18n.locale = originalLocale;
     });
 
-    it('formats exactly 1000 correctly', () => {
-      const value = 1000;
+    it('uses its separators, suffixes and sign position', () => {
+      I18n.locale = 'de';
 
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1.0K');
-    });
-
-    it('formats exactly 1000000 correctly', () => {
-      const value = 1000000;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1.0M');
-    });
-
-    it('formats exactly 1000000000 correctly', () => {
-      const value = 1000000000;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1B');
-    });
-  });
-  describe('Invalid inputs', () => {
-    it('returns Invalid number for NaN', () => {
-      const value = NaN;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('Invalid number');
-    });
-
-    it('returns Invalid number for string that converts to NaN', () => {
-      const value = Number('invalid');
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('Invalid number');
-    });
-  });
-
-  describe('Boundary conditions', () => {
-    it('formats value just below 1000', () => {
-      const value = 999.99;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$999.99');
-    });
-
-    it('formats value just above 1000', () => {
-      const value = 1000.01;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1.0K');
-    });
-
-    it('formats value just below 1000000', () => {
-      const value = 999999.99;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1000.0K');
-    });
-
-    it('formats value just above 1000000', () => {
-      const value = 1000000.01;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1.0M');
-    });
-
-    it('formats value just below 1000000000', () => {
-      const value = 999999999.99;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1000.0M');
-    });
-
-    it('formats value just above 1000000000', () => {
-      const value = 1000000000.01;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1B');
-    });
-  });
-
-  describe('Currency parameter', () => {
-    it('formats with EUR symbol', () => {
-      const value = 13000000000;
-
-      const result = formatCompactCurrency(value, 'EUR');
-
-      expect(result).toBe('€13B');
-    });
-
-    it('formats with JPY symbol', () => {
-      const value = 50000000;
-
-      const result = formatCompactCurrency(value, 'JPY');
-
-      expect(result).toBe('¥50.0M');
-    });
-
-    it('formats with lowercase currency code', () => {
-      const value = 1500000;
-
-      const result = formatCompactCurrency(value, 'eur');
-
-      expect(result).toBe('€1.5M');
-    });
-
-    it('defaults to USD when no currency provided', () => {
-      const value = 1000000;
-
-      const result = formatCompactCurrency(value);
-
-      expect(result).toBe('$1.0M');
-    });
-
-    it('uses currency code for unknown currencies', () => {
-      const value = 5000000;
-
-      const result = formatCompactCurrency(value, 'GBP');
-
-      expect(result).toBe('GBP5.0M');
+      expect(formatCompactCurrency(13_450_000_000, 'EUR')).toBe('13,45 Mrd. €');
+      expect(formatCompactCurrency(532.5, 'EUR')).toBe('532,50 €');
     });
   });
 });
 
 describe('formatMarketStats', () => {
-  describe('Combined formatting', () => {
-    it('formats market cap and volume with correct format', () => {
-      const marketCap = 75641301011.76;
-      const volume = 974248822.2;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$76B cap • $974.2M vol');
-    });
-
-    it('formats both values as billions', () => {
-      const marketCap = 13000000000;
-      const volume = 5000000000;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$13B cap • $5B vol');
-    });
-
-    it('formats both values as millions', () => {
-      const marketCap = 34200000;
-      const volume = 15000000;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$34.2M cap • $15.0M vol');
-    });
-
-    it('formats both values as thousands', () => {
-      const marketCap = 850500;
-      const volume = 123400;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$850.5K cap • $123.4K vol');
-    });
-
-    it('formats both values as small numbers', () => {
-      const marketCap = 532.5;
-      const volume = 123.45;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$532.50 cap • $123.45 vol');
-    });
+  it('formats market cap and volume', () => {
+    expect(formatMarketStats(75_641_301_011.76, 974_248_822.2)).toBe(
+      '$75.64B cap • $974.25M vol',
+    );
+    expect(formatMarketStats(5_000, 123.45)).toBe('$5K cap • $123.45 vol');
   });
 
-  describe('Mixed value ranges', () => {
-    it('formats billion market cap with million volume', () => {
-      const marketCap = 13000000000;
-      const volume = 50000000;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$13B cap • $50.0M vol');
-    });
-
-    it('formats million market cap with thousand volume', () => {
-      const marketCap = 5000000;
-      const volume = 123400;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$5.0M cap • $123.4K vol');
-    });
-
-    it('formats thousand market cap with small volume', () => {
-      const marketCap = 5000;
-      const volume = 123.45;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$5.0K cap • $123.45 vol');
-    });
+  it('formats zero values as dashes', () => {
+    expect(formatMarketStats(0, 0)).toBe('- cap • - vol');
+    expect(formatMarketStats(0, 1_000_000)).toBe('- cap • $1M vol');
+    expect(formatMarketStats(1_000_000, 0)).toBe('$1M cap • - vol');
   });
 
-  describe('Zero values', () => {
-    it('formats zero market cap and volume as dashes', () => {
-      const marketCap = 0;
-      const volume = 0;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('- cap • - vol');
-    });
-
-    it('formats zero market cap with non-zero volume', () => {
-      const marketCap = 0;
-      const volume = 1000000;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('- cap • $1.0M vol');
-    });
-
-    it('formats non-zero market cap with zero volume', () => {
-      const marketCap = 1000000;
-      const volume = 0;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$1.0M cap • - vol');
-    });
+  it('handles NaN values', () => {
+    expect(formatMarketStats(NaN, NaN)).toBe(
+      'Invalid number cap • Invalid number vol',
+    );
   });
 
-  describe('Invalid inputs', () => {
-    it('handles NaN market cap', () => {
-      const marketCap = NaN;
-      const volume = 1000000;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('Invalid number cap • $1.0M vol');
-    });
-
-    it('handles NaN volume', () => {
-      const marketCap = 1000000;
-      const volume = NaN;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$1.0M cap • Invalid number vol');
-    });
-
-    it('handles both NaN values', () => {
-      const marketCap = NaN;
-      const volume = NaN;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('Invalid number cap • Invalid number vol');
-    });
+  it('converts the USD volume to the selected currency', () => {
+    expect(formatMarketStats(13_000_000_000, 22_000_000, 'EUR', 0.92)).toBe(
+      '€13B cap • €20.24M vol',
+    );
   });
 
-  describe('Very large values', () => {
-    it('formats very large market cap and volume', () => {
-      const marketCap = 999999999999;
-      const volume = 500000000000;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$1000B cap • $500B vol');
-    });
+  it('keeps the volume in USD when the rate is unknown', () => {
+    expect(formatMarketStats(13_000_000_000, 22_000_000, 'EUR')).toBe(
+      '€13B cap • $22M vol',
+    );
   });
 
-  describe('Very small values', () => {
-    it('formats very small market cap and volume', () => {
-      const marketCap = 0.01;
-      const volume = 0.005;
+  it('accepts a lowercase currency code', () => {
+    expect(formatMarketStats(1_000_000, 500_000, 'eur', 1)).toBe(
+      '€1M cap • €500K vol',
+    );
+  });
+});
 
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$0.01 cap • $0.01 vol');
-    });
+describe('formatUsdInCurrency', () => {
+  it('converts with the rate', () => {
+    expect(formatUsdInCurrency(1_000_000, 'EUR', 0.5)).toBe('€500K');
   });
 
-  describe('Currency parameter', () => {
-    it('formats with EUR symbol', () => {
-      const marketCap = 13000000000;
-      const volume = 50000000;
-
-      const result = formatMarketStats(marketCap, volume, 'EUR');
-
-      expect(result).toBe('€13B cap • €50.0M vol');
-    });
-
-    it('formats with JPY symbol', () => {
-      const marketCap = 5000000;
-      const volume = 123400;
-
-      const result = formatMarketStats(marketCap, volume, 'JPY');
-
-      expect(result).toBe('¥5.0M cap • ¥123.4K vol');
-    });
-
-    it('formats with lowercase currency code', () => {
-      const marketCap = 1000000;
-      const volume = 500000;
-
-      const result = formatMarketStats(marketCap, volume, 'eur');
-
-      expect(result).toBe('€1.0M cap • €500.0K vol');
-    });
-
-    it('defaults to USD when no currency provided', () => {
-      const marketCap = 1000000;
-      const volume = 500000;
-
-      const result = formatMarketStats(marketCap, volume);
-
-      expect(result).toBe('$1.0M cap • $500.0K vol');
-    });
-
-    it('handles zero values with EUR', () => {
-      const marketCap = 0;
-      const volume = 1000000;
-
-      const result = formatMarketStats(marketCap, volume, 'EUR');
-
-      expect(result).toBe('- cap • €1.0M vol');
-    });
+  it('formats in USD without a rate', () => {
+    expect(formatUsdInCurrency(1_000_000, 'EUR', undefined)).toBe('$1M');
   });
 });
 
 describe('formatSearchStats', () => {
   it('formats the symbol and market cap', () => {
-    expect(formatSearchStats('USDC', 75641301011.76)).toBe('USDC · $76B cap');
+    expect(formatSearchStats('USDC', 75641301011.76)).toBe(
+      'USDC · $75.64B cap',
+    );
   });
 
   it('omits the symbol when it is missing', () => {
-    expect(formatSearchStats(undefined, 75641301011.76)).toBe('$76B cap');
+    expect(formatSearchStats(undefined, 75641301011.76)).toBe('$75.64B cap');
   });
 
   it('formats a zero market cap as a dash', () => {
@@ -489,7 +145,7 @@ describe('formatSearchStats', () => {
   it('omits an empty symbol', () => {
     const result = formatSearchStats('', 75641301011.76);
 
-    expect(result).toBe('$76B cap');
+    expect(result).toBe('$75.64B cap');
   });
 });
 

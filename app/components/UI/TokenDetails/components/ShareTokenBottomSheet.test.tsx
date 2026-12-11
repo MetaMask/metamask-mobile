@@ -6,13 +6,17 @@ import type {
   TokenSecurityData,
 } from '@metamask/assets-controllers';
 import type { Hex } from '@metamask/utils';
-import { strings } from '../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../locales/i18n';
 import ShareTokenBottomSheet, {
   type ShareTokenBottomSheetProps,
 } from './ShareTokenBottomSheet';
 import type { ShareTokenCardProps } from './ShareTokenCard';
 import type { TokenI } from '../../Tokens/types';
-import { selectConversionRateBySymbol } from '../../../../selectors/currencyRateController';
+import {
+  selectConversionRateBySymbol,
+  selectCurrencyRates,
+  selectCurrentCurrency,
+} from '../../../../selectors/currencyRateController';
 import { selectTokenMarketData } from '../../../../selectors/tokenRatesController';
 import {
   isAssetFromSearch,
@@ -171,6 +175,7 @@ jest.mock('../../../../selectors/tokenRatesController', () => ({
 jest.mock('../../../../selectors/currencyRateController', () => ({
   selectConversionRateBySymbol: jest.fn(() => 1),
   selectCurrentCurrency: jest.fn(() => 'usd'),
+  selectCurrencyRates: jest.fn(() => ({})),
 }));
 
 jest.mock('../../../../selectors/networkController', () => ({
@@ -210,6 +215,8 @@ jest.mock('./ShareTokenCard', () => ({
   default: (props: ShareTokenCardProps) => mockShareTokenCard(props),
 }));
 
+const mockSelectCurrentCurrency = jest.mocked(selectCurrentCurrency);
+const mockSelectCurrencyRates = jest.mocked(selectCurrencyRates);
 const mockSelectTokenMarketData = selectTokenMarketData as jest.MockedFunction<
   typeof selectTokenMarketData
 >;
@@ -392,22 +399,34 @@ describe('ShareTokenBottomSheet', () => {
       );
     });
 
-    it('falls back to fixed decimal formatting when Intl throws', () => {
-      const originalNumberFormat = Intl.NumberFormat;
-      Intl.NumberFormat = jest.fn(() => {
-        throw new Error('invalid currency');
-      }) as unknown as typeof Intl.NumberFormat;
-
+    it('still renders the amount when the currency code is invalid', () => {
       const { getByTestId } = renderSheet({
         currentPrice: 1.23,
         currentCurrency: 'INVALID',
       });
 
-      expect(getByTestId('share-token-card-price').props.children).toBe(
-        '1.23 INVALID',
-      );
+      expect(getByTestId('share-token-card-price').props.children).toBe('1.23');
+    });
 
-      Intl.NumberFormat = originalNumberFormat;
+    describe('in another app language', () => {
+      const originalLocale = I18n.locale;
+
+      afterEach(() => {
+        I18n.locale = originalLocale;
+      });
+
+      it('uses its separators and sign position', () => {
+        I18n.locale = 'de';
+
+        const { getByTestId } = renderSheet({
+          currentPrice: 0.005071,
+          currentCurrency: 'eur',
+        });
+
+        expect(getByTestId('share-token-card-price').props.children).toBe(
+          '0,005071 €',
+        );
+      });
     });
   });
 
@@ -485,6 +504,49 @@ describe('ShareTokenBottomSheet', () => {
       expect(getByTestId('share-token-card-volume').props.children).toBe(
         '$75.57M',
       );
+    });
+
+    describe('liquidity in another currency', () => {
+      afterEach(() => {
+        mockSelectCurrentCurrency.mockReturnValue('usd');
+        mockSelectCurrencyRates.mockReturnValue({});
+      });
+
+      it('converts the USD reserves with the USD rate', () => {
+        mockSelectCurrentCurrency.mockReturnValue('eur');
+        mockSelectCurrencyRates.mockReturnValue({
+          ETH: {
+            conversionRate: 1840,
+            usdConversionRate: 2000,
+            conversionDate: 0,
+          },
+        });
+
+        renderSheet();
+
+        expect(formatMarketDetails).toHaveBeenCalledWith(
+          { marketCap: 11630000 },
+          expect.objectContaining({
+            currentCurrency: 'eur',
+            needsConversion: true,
+            conversionRate: 0.92,
+          }),
+        );
+      });
+
+      it('labels the reserves as USD when the rate is unknown', () => {
+        mockSelectCurrentCurrency.mockReturnValue('eur');
+
+        renderSheet();
+
+        expect(formatMarketDetails).toHaveBeenCalledWith(
+          { marketCap: 11630000 },
+          expect.objectContaining({
+            currentCurrency: 'usd',
+            needsConversion: false,
+          }),
+        );
+      });
     });
 
     it('formats holdersCount below one thousand as a plain integer string', () => {

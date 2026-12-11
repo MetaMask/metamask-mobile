@@ -357,7 +357,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText(/\$76B cap • \$974\.2M vol/)).toBeTruthy();
+    expect(getByText(/\$75\.64B cap • \$974\.25M vol/)).toBeTruthy();
   });
 
   it('renders the symbol and market cap subtitle for search rows', () => {
@@ -369,7 +369,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('USDC · $76B cap')).toBeTruthy();
+    expect(getByText('USDC · $75.64B cap')).toBeTruthy();
   });
 
   it('renders a dash market cap and omits volume when search rows have no market cap', () => {
@@ -409,7 +409,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('USDC · €76B cap')).toBeTruthy();
+    expect(getByText('USDC · €75.64B cap')).toBeTruthy();
   });
 
   it('renders formatted price', () => {
@@ -455,7 +455,7 @@ describe('TrendingTokenRowItem', () => {
     expect(getByText('-2.50%')).toBeTruthy();
   });
 
-  it('renders zero percentage change without indicator', () => {
+  it('renders zero percentage change as +0.00%', () => {
     const token = createMockToken({
       priceChangePct: {
         h24: '0.00',
@@ -471,7 +471,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('0.00%')).toBeTruthy();
+    expect(getByText('+0.00%')).toBeTruthy();
   });
 
   it('renders dash when price is zero', () => {
@@ -728,7 +728,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText(/\$1500B cap • \$5B vol/)).toBeTruthy();
+    expect(getByText(/\$1\.5T cap • \$5B vol/)).toBeTruthy();
   });
 
   describe('time options', () => {

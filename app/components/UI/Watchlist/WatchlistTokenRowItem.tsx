@@ -14,6 +14,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { formatPriceWithSubscriptNotation } from '../../../util/number/subscriptNotation';
 import { selectCurrentCurrency } from '../../../selectors/currencyRateController';
+import { useUsdToFiatRate } from '../TokenDetails/TraderPositionPnl/useUsdToFiatRate';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../locales/i18n';
 import { TokenDetailsSource } from '../TokenDetails/constants/constants';
@@ -100,6 +101,7 @@ const WatchlistTokenRowItem = ({
   onAccessibilityAction,
 }: WatchlistTokenRowItemProps): React.JSX.Element => {
   const currentCurrency = useSelector(selectCurrentCurrency) ?? 'usd';
+  const { rate: usdToCurrencyRate } = useUsdToFiatRate();
   const { onPress: defaultOnPress } = useTrendingTokenPress({
     token,
     index: position,
@@ -169,6 +171,7 @@ const WatchlistTokenRowItem = ({
         token.marketCap ?? 0,
         token.aggregatedUsdVolume ?? 0,
         currentCurrency,
+        usdToCurrencyRate,
       )}`}
       descriptionProps={{
         numberOfLines: 1,

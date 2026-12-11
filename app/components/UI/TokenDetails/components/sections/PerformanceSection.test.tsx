@@ -37,7 +37,7 @@ describe('PerformanceSection', () => {
     // Zero is a real value — only missing data renders the dash.
     expect(
       getByTestId('token-details-overview-tab-performance-value-4h'),
-    ).toHaveTextContent('0.00%');
+    ).toHaveTextContent('+0.00%');
   });
 
   it('compacts large percentages into K / M / B units', () => {
