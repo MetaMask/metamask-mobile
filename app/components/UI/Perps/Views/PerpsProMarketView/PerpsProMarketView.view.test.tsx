@@ -5553,6 +5553,8 @@ describe('Pro order book size on click', () => {
         formatPerpsInput('722.1'),
       ),
     );
+    // The fill makes the order a maker; the max waits for that quote.
+    await waitForFeeQuoteToSettle();
     const filledMargin = marginText();
 
     fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'valueChange', 50);
@@ -5934,6 +5936,26 @@ describe('Pro order form available to trade', () => {
 
     expect(screen.getByTestId(ids.AVAILABLE_BALANCE)).toHaveTextContent(
       availableLabel('$8.65'),
+    );
+  });
+
+  it('keeps the placeholder when only the stream fails on a funded account', async () => {
+    renderPerpsProMarketView({
+      streamOverrides: {
+        availableToTrade: null,
+        account: createFundedAccountForViews('1000'),
+      },
+    });
+    await screen.findByTestId(ids.AVAILABLE_BALANCE);
+
+    act(() => {
+      latestAvailableToTradeSubscription()?.onError?.(
+        new Error('available to trade unavailable'),
+      );
+    });
+
+    expect(screen.getByTestId(ids.AVAILABLE_BALANCE)).toHaveTextContent(
+      unknownLabel,
     );
   });
 

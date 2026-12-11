@@ -156,6 +156,11 @@ export interface UsePerpsOrderFormReturn {
    */
   perpsAvailableToTrade: number | undefined;
   /**
+   * The venue's available to trade for this market and side, without the
+   * account fallback. Undefined until the venue reports it.
+   */
+  marketAvailableToTrade: number | undefined;
+  /**
    * True while the perps balance is unknown: the venue figure has not arrived
    * and the stream has not failed. A selected payment balance does not wait on
    * the stream. `balanceForValidation` is 0 while this is true, so callers
@@ -842,6 +847,7 @@ export function usePerpsOrderForm(
       // 0 only while `isAvailableToTradeLoading`; callers gate on that flag.
       balanceForValidation: balanceForMax ?? 0,
       perpsAvailableToTrade,
+      marketAvailableToTrade: venueAvailableToTrade,
       isAvailableToTradeLoading,
     }),
     [
@@ -876,6 +882,7 @@ export function usePerpsOrderForm(
       setEstimatedFeeRate,
       balanceForMax,
       perpsAvailableToTrade,
+      venueAvailableToTrade,
       isAvailableToTradeLoading,
     ],
   );

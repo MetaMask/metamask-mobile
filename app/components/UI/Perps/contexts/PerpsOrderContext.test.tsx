@@ -60,6 +60,7 @@ describe('PerpsOrderContext', () => {
     setEstimatedFeeRate: jest.fn(),
     balanceForValidation: 1000,
     perpsAvailableToTrade: 1000,
+    marketAvailableToTrade: 1000,
     isAvailableToTradeLoading: false,
   };
 

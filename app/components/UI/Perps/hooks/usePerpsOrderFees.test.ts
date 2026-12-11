@@ -1083,6 +1083,64 @@ describe('usePerpsOrderFees', () => {
         expect(result.current.protocolFee).toBe(90);
       });
     });
+
+    it('drops the maker rate while the market quote is pending', async () => {
+      mockCalculateFees
+        .mockResolvedValueOnce({
+          feeRate: 0.00015,
+          protocolFeeRate: 0.00015,
+          metamaskFeeRate: 0,
+        })
+        .mockReturnValueOnce(new Promise(() => undefined));
+      const { result, rerender } = renderHook(
+        (props: { orderType: 'market' | 'limit' }) =>
+          usePerpsOrderFees({
+            ...props,
+            amount: '1000',
+            direction: 'long',
+            limitPrice: '49000',
+            currentAskPrice: 50000,
+            currentBidPrice: 49900,
+          }),
+        {
+          initialProps: { orderType: 'limit' as 'market' | 'limit' },
+          wrapper: createWrapper(),
+        },
+      );
+      await waitFor(() => {
+        expect(result.current.totalFeeRate).toBe(0.00015);
+      });
+      expect(mockCalculateFees).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ orderType: 'limit', isMaker: true }),
+      );
+
+      rerender({ orderType: 'market' });
+
+      expect(result.current.totalFeeRate).toBeUndefined();
+      expect(result.current.totalFee).toBeUndefined();
+    });
+
+    it('keeps the rate while an amount change is re-quoted', async () => {
+      mockCalculateFees
+        .mockResolvedValueOnce({
+          feeRate: 0.00045,
+          protocolFeeRate: 0.00045,
+          metamaskFeeRate: 0,
+        })
+        .mockReturnValueOnce(new Promise(() => undefined));
+      const { result, rerender } = renderHook(
+        ({ amount }) => usePerpsOrderFees({ orderType: 'market', amount }),
+        { initialProps: { amount: '1000' }, wrapper: createWrapper() },
+      );
+      await waitFor(() => {
+        expect(result.current.totalFeeRate).toBe(0.00045);
+      });
+
+      rerender({ amount: '2000' });
+
+      expect(result.current.totalFeeRate).toBe(0.00045);
+    });
   });
 
   describe('MetaMask fee integration', () => {

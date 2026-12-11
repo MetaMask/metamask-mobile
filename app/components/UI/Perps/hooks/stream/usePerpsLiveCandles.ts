@@ -1,5 +1,11 @@
 import { useEffect, useState, useRef } from 'react';
+import { useSelector } from 'react-redux';
 import { usePerpsStream } from '../../providers/PerpsStreamManager';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsProvider,
+} from '../../selectors/perpsController';
+import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import {
   CandlePeriod,
   TimeDuration,
@@ -91,6 +97,13 @@ export function usePerpsLiveCandles(
     providerId,
   } = options;
   const stream = usePerpsStream();
+  const activeProvider = useSelector(selectPerpsProvider);
+  const defaultProvider = useSelector(selectPerpsDefaultProvider);
+  // Venue Core's history read uses: the direct venue, else the routing default.
+  const historyProvider =
+    activeProvider && activeProvider !== 'aggregated'
+      ? activeProvider
+      : (defaultProvider ?? PROVIDER_CONFIG.DefaultProvider);
   const route = JSON.stringify([symbol, providerId, interval, resetKey]);
   const [dataRoute, setDataRoute] = useState<string>();
   const [candleData, setCandleData] = useState<CandleData | null>(null);
@@ -244,7 +257,11 @@ export function usePerpsLiveCandles(
    */
   const fetchMoreHistory = async (): Promise<void> => {
     // Core's history endpoint still reads the routing default.
-    if (!symbol || isLoadingMore || providerId !== undefined) {
+    if (
+      !symbol ||
+      isLoadingMore ||
+      (providerId !== undefined && providerId !== historyProvider)
+    ) {
       return;
     }
 
