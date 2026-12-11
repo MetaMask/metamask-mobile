@@ -2884,34 +2884,35 @@ describe('MainNavigator', () => {
           },
         );
 
-        it('opens the points dashboard for a plain user with a subscription', () => {
+        it('opens the Money dashboard for a plain user with a subscription', () => {
           expect(
             findRewardsHomeInitialRouteName('test-subscription-id', {
               moneyEnabled: true,
               moneyReferralResolved: true,
               moneyPersona: 'plain',
             }),
-          ).toBe(Routes.REWARDS_DASHBOARD);
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
         });
 
-        it('opens the points dashboard for a plain user without a subscription', () => {
+        it('opens the Money dashboard for a plain user without a subscription', () => {
           expect(
             findRewardsHomeInitialRouteName(null, {
               moneyEnabled: true,
               moneyReferralResolved: true,
               moneyPersona: 'plain',
             }),
-          ).toBe(Routes.REWARDS_DASHBOARD);
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
         });
 
-        it('opens the points dashboard when the referral fetch resolved with no persona', () => {
+        it('opens the Money dashboard when the referral fetch resolved with no persona', () => {
+          // The dashboard shows its own error banner with retry.
           expect(
             findRewardsHomeInitialRouteName(null, {
               moneyEnabled: true,
               moneyReferralResolved: true,
               moneyPersona: undefined,
             }),
-          ).toBe(Routes.REWARDS_DASHBOARD);
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
         });
 
         it('keeps the points path when Money is disabled', () => {
@@ -2949,7 +2950,9 @@ describe('MainNavigator', () => {
           ).not.toHaveLength(0);
         });
 
-        it('remounts the nested stack when a plain user becomes a referee', () => {
+        it('remounts the nested stack when the Money flag is turned off', () => {
+          // The key follows the flag, so turning Money off leaves the Money
+          // family and the stack opens the points dashboard.
           const RewardsHome = getScreenComponent(
             homeTabsRoot,
             Routes.REWARDS_VIEW,
@@ -2959,7 +2962,7 @@ describe('MainNavigator', () => {
             moneyEnabled: true,
             moneyReferralResolved: true,
             moneyPersona: 'plain',
-            navigatorKey: 'profile-a:rewards',
+            navigatorKey: 'profile-a:rewards-money',
           });
           const rendered = renderWithProvider(
             <RewardsHome route={{ params: {} }} />,
@@ -2973,26 +2976,26 @@ describe('MainNavigator', () => {
               },
             },
           );
-          const pointsNavigator = rendered.UNSAFE_root.findAll(
-            (node: ReactTestInstance) =>
-              node.type?.toString?.() === 'Navigator',
-          )[0];
-
-          mockUseRewardsMoneyTabRouting.mockReturnValue({
-            moneyEnabled: true,
-            moneyReferralResolved: true,
-            moneyPersona: 'referee',
-            navigatorKey: 'profile-a:rewards-money',
-          });
-          rendered.rerender(<RewardsHome route={{ params: {} }} />);
           const moneyNavigator = rendered.UNSAFE_root.findAll(
             (node: ReactTestInstance) =>
               node.type?.toString?.() === 'Navigator',
           )[0];
 
-          expect(moneyNavigator).not.toBe(pointsNavigator);
-          expect(moneyNavigator.props.initialRouteName).toBe(
-            Routes.REWARDS_MONEY_DASHBOARD,
+          mockUseRewardsMoneyTabRouting.mockReturnValue({
+            moneyEnabled: false,
+            moneyReferralResolved: false,
+            moneyPersona: undefined,
+            navigatorKey: 'profile-a:rewards',
+          });
+          rendered.rerender(<RewardsHome route={{ params: {} }} />);
+          const pointsNavigator = rendered.UNSAFE_root.findAll(
+            (node: ReactTestInstance) =>
+              node.type?.toString?.() === 'Navigator',
+          )[0];
+
+          expect(pointsNavigator).not.toBe(moneyNavigator);
+          expect(pointsNavigator.props.initialRouteName).toBe(
+            Routes.REWARDS_DASHBOARD,
           );
         });
       });
