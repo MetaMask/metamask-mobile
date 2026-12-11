@@ -576,7 +576,6 @@ const Routes = {
       MFA_PROMPT_SHEET: 'MoneyMfaPromptSheet',
       MFA_ENABLED_SHEET: 'MoneyMfaEnabledSheet',
       MFA_SETTING_UP_SHEET: 'MoneyMfaSettingUpSheet',
-      MFA_TURN_OFF_SHEET: 'MoneyMfaTurnOffSheet',
     },
   },
   FULL_SCREEN_CONFIRMATIONS: {

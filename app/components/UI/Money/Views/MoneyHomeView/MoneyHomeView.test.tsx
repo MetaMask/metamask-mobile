@@ -2811,7 +2811,6 @@ describe('MoneyHomeView', () => {
       'setting_up',
       'failed',
       'enabled',
-      'off',
       'sign_in_required',
       'signing_in',
       'sign_in_failed',
@@ -3181,8 +3180,8 @@ describe('MoneyHomeView', () => {
       });
     });
 
-    it('omits the header badge when 2-step verification is off', () => {
-      mockMfaStatus('off');
+    it('omits the header badge when 2-step verification is not set up', () => {
+      mockMfaStatus('not_set_up');
 
       const { queryByTestId } = renderWithProvider(<MoneyHomeView />);
 

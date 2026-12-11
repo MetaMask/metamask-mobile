@@ -31,7 +31,6 @@ import {
   MoneyMfaEnabledSheet,
   MoneyMfaPromptSheet,
   MoneyMfaSettingUpSheet,
-  MoneyMfaTurnOffSheet,
 } from '../components/MoneyMfa';
 import MoneyDeeplinkModal from '../components/MoneyDeeplinkModal/MoneyDeeplinkModal';
 import type {
@@ -114,7 +113,6 @@ const MFA_SHEETS: ReadonlySet<string> = new Set([
   Routes.MONEY.MODALS.MFA_PROMPT_SHEET,
   Routes.MONEY.MODALS.MFA_ENABLED_SHEET,
   Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET,
-  Routes.MONEY.MODALS.MFA_TURN_OFF_SHEET,
 ]);
 
 const MoneyModalStack = () => {
@@ -197,11 +195,6 @@ const MoneyModalStack = () => {
       <ModalStack.Screen
         name={Routes.MONEY.MODALS.MFA_SETTING_UP_SHEET}
         component={MoneyMfaSettingUpSheet}
-        options={{ headerShown: false }}
-      />
-      <ModalStack.Screen
-        name={Routes.MONEY.MODALS.MFA_TURN_OFF_SHEET}
-        component={MoneyMfaTurnOffSheet}
         options={{ headerShown: false }}
       />
     </ModalStack.Navigator>

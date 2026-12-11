@@ -10,6 +10,7 @@ import { moneyAccountRestore } from './moneyAccountRestore';
 import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
 
 jest.mock('./restoreMpcMoneyAccount', () => ({
+  ...jest.requireActual('./restoreMpcMoneyAccount'),
   restoreMpcMoneyAccount: jest.fn(),
 }));
 
