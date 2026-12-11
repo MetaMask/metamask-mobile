@@ -11119,8 +11119,7 @@
       "perps_account": "Perps account",
       "predictions_account": "Predictions account",
       "send_external": "External address",
-      "back_to_account": "Back to account",
-      "withdraw_to_bank": "Bank account"
+      "back_to_account": "Back to account"
     },
     "musd_rescue_send": {
       "title": "Send",
