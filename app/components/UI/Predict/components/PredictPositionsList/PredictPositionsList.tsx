@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import React, { useCallback } from 'react';
 import { ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Box } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
@@ -56,6 +57,7 @@ const PredictPositionsList = ({
 }: PredictPositionsListProps) => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const openPositions = portfolio.openPositions.filter(
     (position) => position.status === PredictPositionStatus.OPEN,
   );
@@ -85,7 +87,9 @@ const PredictPositionsList = ({
 
   return (
     <ScrollView
-      contentContainerStyle={tw.style('pb-8 pt-3')}
+      contentContainerStyle={tw.style('pt-3', {
+        paddingBottom: bottomInset + 32,
+      })}
       showsVerticalScrollIndicator={false}
       style={tw.style('flex-1')}
       testID={PredictPositionsListSelectorsIDs.CONTAINER}
